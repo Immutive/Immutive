@@ -36,7 +36,7 @@ Case("span", "s[0] = 3;", Violation, 2, start + "Span<int> s = b;", site: "s[0]"
 Case("as-span", "s[0] = 3;", Violation, 2, start + "var s = b.AsSpan();", site: "s[0]");
 Case("span-reset", "s = new int[1]; s[0] = 3;", Local, before: start + "Span<int> s = b;");
 Case("memory", "m.Span[0] = 3;", Violation, 2, start + "var m = b.AsMemory();", site: "m.Span[0]");
-Case("slice", "s[0] = 3;", Unknown, 2, start + "var s = b.AsSpan(0);");
+Case("slice", "s[0] = 3;", Violation, 2, start + "var s = b.AsSpan(0);", site: "s[0]");
 Case("argument", "Write(b);", Unknown, 2);
 Case("no-escape-helper", "Observe(b);", Unknown);
 Case("field", "cache[0] = 8;", Unknown, 2, start + "cache = b;");
@@ -76,6 +76,28 @@ foreach (var type in new[] { "int", "double" })
                     { 0 => Local, 2 => Violation, _ => Unknown }, changed, changed == 2 ? "b[0]" : null));
                 }
 
+// Keep the original 84 names stable. Read the element actually covered by each offset view.
+const string array = "var a = new int[4]; ";
+foreach (var (name, view, write) in new[]
+{
+    ("span", "a.AsSpan(2, 1)", "s[0]"),
+    ("memory", "a.AsMemory(2)", "s.Span[0]"),
+    ("nested", "a.AsMemory(1, 3).Slice(1, 2).Span.Slice(0, 1)", "s[0]")
+})
+{
+    string setup = array + $"var s = {view}; ";
+    const string read = " return v[2];";
+    tests.Add(($"{name}-before", setup + write + "=7; " + move + read, Local, 0, null));
+    tests.Add(($"{name}-after", setup + move + write + "=7;" + read, Violation, 2, write));
+    string reset = $"s = new int[1]; {write}=7;";
+    tests.Add(($"{name}-fresh", setup + move + reset + read, Local, 0, null));
+    tests.Add(($"{name}-branch", setup + move + "if(flag) " + reset + read, Unknown, 1, null));
+}
+Case("slice-empty", "", Unknown, before: array + "var s = a.AsSpan(4, 0); ");
+Case("slice-read", "_ = s[0];", Violation, before: array + "var s = a.AsSpan(1); ", site: "s[0]");
+Case("slice-range", "s[0]=8;", Unknown, 2, array + "var s = a.AsSpan(..1); ");
+Case("slice-offset", "s[0]=8;", Unknown, 1, array + "var s = a.AsSpan(flag ? 0 : 1); ");
+
 var source = """
     using System;
     using Immutive.ValueCollections;
@@ -100,6 +122,16 @@ for (int i = 0; i < tests.Count; i++)
                    .Replace("ValueArray<double>.UnsafeMoveFrom", "Copy");
     source += $"public static double C{i}(bool flag) {{ {copy} }}\n";
 }
+// These inputs would throw. They have no snapshot result to compare and must stay unclassified.
+string[] bounds =
+[
+    "var s = a.AsSpan(-1); ",
+    "var s = a.AsMemory(2, 3).Span; ",
+    "var s = a.AsSpan(1, 1).Slice(0, 2); ",
+    "var s = a.AsMemory(2, 1).Span; "
+];
+for (int i = 0; i < bounds.Length; i++)
+    source += $"public static double Bounds{i}(bool flag) {{ {array}{bounds[i]}{move}s[1]=5; return v[3]; }}\n";
 var tree = CSharpSyntaxTree.ParseText(source + "}", new CSharpParseOptions(LanguageVersion.CSharp12));
 var library = MetadataReference.CreateFromFile(typeof(ValueArray<>).Assembly.Location);
 var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
@@ -117,8 +149,11 @@ if (existing.Length != 0) throw new Exception(string.Join("\n", existing));
 var assembly = Assembly.Load(buffer.ToArray()).GetType("Cases")!;
 var model = compilation.GetSemanticModel(tree);
 var inspect = new Inspection((IAssemblySymbol)compilation.GetAssemblyOrModuleSymbol(library)!);
-var methods = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>()
-    .Where(m => m.Identifier.Text.StartsWith("M")).ToArray();
+var declarations = tree.GetRoot().DescendantNodes().OfType<MethodDeclarationSyntax>().ToArray();
+foreach (var method in declarations.Where(m => m.Identifier.Text.StartsWith("Bounds")))
+    if (inspect.Check((IMethodBodyOperation)model.GetOperation(method)!).Kind != Unknown)
+        throw new Exception($"Expected unknown for {method.Identifier.Text}");
+var methods = declarations.Where(m => m.Identifier.Text.StartsWith("M")).ToArray();
 Console.Error.WriteLine($"Runtime {Environment.Version}, Roslyn {typeof(Compilation).Assembly.GetName().Version}, VC diagnostics {existing.Length}");
 Console.WriteLine("case,expected,actual,changedPaths,site");
 int failures = 0;

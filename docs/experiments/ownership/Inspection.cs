@@ -34,10 +34,27 @@ sealed class Inspection(IAssemblySymbol package)
         return left.Kind == right.Kind && left.Site?.Span == right.Site?.Span ? left : new(Unknown);
     }
 
-    sealed class Region(int length)
+    // Bounds belong to the view. Ownership moves for the entire array, even for disjoint slices.
+    sealed class Region(int length, Region? owner = null)
     {
         public int Length => length;
-        public bool Moved;
+        Region Storage => owner ?? this;
+        bool moved;
+        public bool Moved => Storage.moved;
+        public void Move() => Storage.moved = length != 0;
+
+        public Region? Slice(IInvocationOperation call, int first)
+        {
+            var args = call.Arguments.AsSpan()[first..];
+            if (args.Length == 0) return this;
+            if (args.Length > 2 || args[0].Parameter?.Ordinal != first ||
+                args[0].Value is not ILiteralOperation { ConstantValue.Value: int start } ||
+                start < 0 || start >= length) return null;
+            int remaining = length - start;
+            if (args.Length == 1) return new(remaining, Storage);
+            return args[1].Value is ILiteralOperation { ConstantValue.Value: int size } &&
+                size > 0 && size <= remaining ? new(size, Storage) : null;
+        }
     }
 
     Finding Follow(ControlFlowGraph graph, bool flag, CancellationToken token)
@@ -59,10 +76,14 @@ sealed class Inspection(IAssemblySymbol package)
                 Initializer: null, Type: IArrayTypeSymbol a
             } when Scalar(a.ElementType) && size > 0 => new(size),
             IPropertyReferenceOperation p when p.Property.Name == "Span" && Builtin(p.Instance?.Type, "Memory`1")
-                => Slot(p.Instance),
+                => View(p.Instance),
             IInvocationOperation call when call.TargetMethod.Name is "AsSpan" or "AsMemory" &&
-                Builtin(call.TargetMethod.ContainingType, "MemoryExtensions") && call.Arguments.Length == 1
-                => Slot(call.Arguments[0].Value),
+                Builtin(call.TargetMethod.ContainingType, "MemoryExtensions") &&
+                call.Arguments is [{ Parameter.Ordinal: 0, Value.Type: IArrayTypeSymbol } array, ..]
+                => Slot(array.Value)?.Slice(call, 1),
+            IInvocationOperation call when call.TargetMethod.Name == "Slice" &&
+                (Builtin(call.TargetMethod.ContainingType, "Span`1") || Builtin(call.TargetMethod.ContainingType, "Memory`1"))
+                => View(call.Instance)?.Slice(call, 0),
             IConversionOperation c when Builtin(c.Type, "Span`1") || Builtin(c.Type, "Memory`1") => View(c.Operand),
             _ => Slot(op)
         };
@@ -94,7 +115,7 @@ sealed class Inspection(IAssemblySymbol package)
                         Slot(source) is { } origin)
                     {
                         if (origin.Moved) return new(Violation, source.Syntax);
-                        origin.Moved = origin.Length != 0;
+                        origin.Move();
                         aliases[source.Local] = new(0); // The ref slot now points at the empty replacement.
                         snapshots[to.Local] = origin.Length;
                     }
