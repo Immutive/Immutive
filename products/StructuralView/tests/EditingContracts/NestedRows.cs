@@ -62,6 +62,19 @@ internal static class NestedRows
                 "Same cell through its full path");
         }
         VerifyTargets();
+        void Restricted(EditTargets locations)
+        {
+            var result = locations.Problems(edit.Fields, "Private", "secret");
+            Require(result is [{ Target: "?", Code: "Private", Message: "" }],
+                "An unresolved diagnostic must not reveal text or guess another cell");
+        }
+        Restricted(EditTargets.Rows(StructurePath.Root, [42], "Capacity"));
+        Restricted(EditTargets.Rows(table, [6L], "Count"));
+        Restricted(EditTargets.Rows(table, [5, 404], "Count", limit));
+        Restricted(EditTargets.Rows(table, [6], "Id")); // The key is display-only.
+        Restricted(EditTargets.Rows(table, [6], "Capacity"));
+        Restricted(EditTargets.At(table.AppendIndex(0).AppendMember("Count")));
+        Restricted(EditTargets.At(table.AppendKey(5, EqualityComparer<int>.Default, "other").AppendMember("Count")));
         reads = 0;
         Require(count.Value == 10 && reads <= 5, $"Five row guards read {reads} source counts");
         Console.WriteLine($"Five nested rows: {reads} source counts for one attached scalar read");
@@ -86,11 +99,13 @@ internal static class NestedRows
         view.Sort(count.Id, false);
         Require(view.Project(items)!.Select(x => x.Key).SequenceEqual([5, 6]), "Sorted child table");
         parents.Remove(1);
+        Restricted(targets);
         Require(edit.Problems.Count == 0 && view.Project(sibling) == null && view.Project(parents) == null,
             "A removed parent does not break projection of other tables");
         try { count.Set(3); throw new Exception("Detached write succeeded"); }
         catch (InvalidOperationException) { }
         Require(edit.Undo(), "Restore parent");
+        VerifyTargets();
         Invalid();
         Require(view.Project(items)!.Select(x => x.Key).SequenceEqual([5, 6]), "Restored child table");
         Require(edit.Redo() && edit.Problems.Count == 0 && edit.Undo(), "History tracks the parent");

@@ -70,9 +70,9 @@ public sealed class EditTargets : IReadOnlyList<StructurePath>
         ArgumentException.ThrowIfNullOrWhiteSpace(code);
         ArgumentNullException.ThrowIfNull(message);
         var result = new EditProblem[Count];
-        var resolver = new Resolver();
-        if (single is not null) resolver.Bind(fields, single, null, result, code, message, warning);
-        if (column is not null) resolver.Bind(fields, column.Table, column, result, code, message, warning);
+        var resolver = new Resolver(result, code, message, warning);
+        if (single is not null) resolver.Bind(fields, single, null);
+        if (column is not null) resolver.Bind(fields, column.Table, column);
         if (result[^1] is null)
             return [new EditProblem("?", "", warning) { Code = code }];
         return result;
@@ -80,26 +80,23 @@ public sealed class EditTargets : IReadOnlyList<StructurePath>
 
     // The generated visitor supplies the local member ID at each level. Never parse
     // display text, assume a column number, or match a leaf in a different parent.
-    internal sealed class Resolver : IEditVisitor
+    internal sealed class Resolver(EditProblem[] problems, string code, string message, bool warning) : IEditVisitor
     {
         private StructurePath path = null!;
         private Column? column;
         private EditMember? selected;
         private int step, count;
-        private EditProblem[] problems = null!;
-        private string code = "", message = "";
-        private bool warning;
 
         internal EditMember? Match(Cursor cursor, int slot, string id)
         {
             if (selected != null || id != (step < path.Count ? path[step].MemberId : column?.Member)) return null;
-            return selected = cursor.Describe(slot, id);
+            return selected = cursor.DescribeTarget(slot, id);
         }
 
-        internal void Bind(IEditFields root, StructurePath location, Column? rows, EditProblem[] result,
-            string diagnostic, string text, bool warn)
+        internal void Bind(IEditFields root, StructurePath location, Column? rows)
         {
-            (path, column, problems, code, message, warning) = (location, rows, result, diagnostic, text, warn);
+            if (location.IsRoot) return;
+            (path, column) = (location, rows);
             Visit(root, 0);
         }
 
@@ -117,7 +114,6 @@ public sealed class EditTargets : IReadOnlyList<StructurePath>
         public void Field<V>(EditMember member, EditField<V> field, bool nullable)
         {
             if (!ReferenceEquals(member, selected) || step != (column == null ? path.Count - 1 : path.Count)) return;
-            _ = field.Value; // Includes row lifetime and session checks.
             problems[count++] = new(member.Address, message, warning) { Code = code };
         }
 

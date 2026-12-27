@@ -298,6 +298,8 @@ Check(edit.Fields.Fee.Value == 12m, "New baseline");
 var exact = EqualityComparer<decimal>.Create((a,b) => decimal.GetBits(a).SequenceEqual(decimal.GetBits(b)), x => x.GetHashCode());
 var fields = Shipment.StructureFields;
 var reduced = schema.Without(fields.Fee).BeginEdit(original);
+Check(EditTargets.At(StructurePath.Root.AppendMember("Fee")).Problems(reduced.Fields, "Fee", "secret")
+    is [{ Message: "", Target: "?" }], "A removed placement cannot receive a diagnostic");
 try
 {
     reduced.Fields.Fee.Set(100m);

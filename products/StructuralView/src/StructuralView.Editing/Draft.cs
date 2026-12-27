@@ -32,6 +32,8 @@ internal sealed class Draft(DefinitionContext context, Action notify)
 {
     internal DefinitionContext Context => context;
     internal Node? Root;
+    // Only schema placements, never row keys, addresses or permissions.
+    internal List<Cursor.Placement>? Targets;
     internal bool Expired;
     internal bool Saving;
     internal bool Batching;
@@ -72,6 +74,22 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
         draft.Check();
         var column = parent != null && ReferenceEquals(parent.Path, path) ? parent.Column(id) : Resolve(id);
         return column is { } c ? new(c.Id, Address(slot), c.Label) : null;
+    }
+
+    internal sealed record Placement(string?[] Steps, string Name, string Id, Func<System.Globalization.CultureInfo, string> Label);
+
+    // All rows share the same placement. Resolve it once per draft, including
+    // exclusions from Without, but always check the lifetime and bind the current address.
+    internal EditMember? DescribeTarget(int slot, string id)
+    {
+        Find();
+        var targets = draft.Targets ??= [];
+        foreach (var known in targets)
+            if (known.Name == id && path.Steps.AsSpan().SequenceEqual(known.Steps))
+                return new(known.Id, Address(slot), known.Label);
+        if (Resolve(id) is not { } column) return null;
+        targets.Add(new(path.Steps, id, column.Id, column.Label));
+        return new(column.Id, Address(slot), column.Label);
     }
 
     private DefinitionPath Path => path;

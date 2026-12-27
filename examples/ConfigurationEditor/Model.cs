@@ -84,8 +84,9 @@ internal sealed class QueueValidation(int? minimum, int? capacity, int count)
     internal static readonly StructurePath Pool = StructurePath.Root.AppendMember(nameof(Draft.Pool));
     internal static readonly StructurePath Queues = StructurePath.Root.AppendMember(nameof(Draft.Queues));
     private readonly HashSet<int> ids = new(count);
-    private List<SettingsIssue>? issues;
-    private int? sum = 0;
+    private static readonly StructurePath Capacity = Pool.AppendMember(nameof(Limits.Capacity));
+    private List<SettingsIssue>? issues = count == 0 ? [new("Shape", EditTargets.At(Queues))] : null;
+    private int? sum = count == 0 ? null : 0;
 
     private static EditTargets Slots(int key) => EditTargets.Rows(Queues, [key], nameof(QueueRule.Slots));
 
@@ -142,7 +143,7 @@ internal sealed class QueueValidation(int? minimum, int? capacity, int count)
             // Raising capacity cannot fix the absolute allocation limit.
             var paths = member == nameof(Budget.Allocated)
                 ? EditTargets.Rows(Queues, ids, nameof(QueueRule.Slots),
-                    rule.Code == "Total" ? Pool.AppendMember(nameof(Limits.Capacity)) : null)
+                    rule.Code == "Total" ? Capacity : null)
                 : EditTargets.At(Pool.AppendMember(member));
             (issues ??= []).Add(new(rule.Code, paths, value, capacity, rule));
         }
