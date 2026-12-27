@@ -92,10 +92,6 @@
   sources.open.pulls = search("is:pr is:open");
   source("history", search("is:issue", 50), 1, searchResult);
   sources.history.pulls = search("is:pr", 50);
-  for (const [id, status] of [["active", "In progress"], ["reviewing", "In review"], ["todo", "Todo"]]) {
-    source(id, search('is:issue is:open status:"' + status + '"'), 1, searchResult);
-    sources[id].lane = status;
-  }
   source("main", api + "/repos/" + repo + "/git/ref/heads/main", 3, data => {
     if (!/^[0-9a-f]{40,64}$/.test(data.object?.sha)) throw Error("ref");
     return data.object.sha;
@@ -134,14 +130,6 @@
     }
   }
   async function sample(s) {
-    const {open} = sources;
-    if (s.lane && open.value && !open.failed && !limited(open)) {
-      const issues = items(open).filter(i => !i.pull_request);
-      if (issues.every(i => typeof i.status?.name === "string")) {
-        const matches = issues.filter(i => i.status.name === s.lane);
-        return {total_count: matches.length, items: matches};
-      }
-    }
     const first = await request(s, s.url);
     if (!s.pulls) return first;
     const second = await request(s, s.pulls);
@@ -178,7 +166,7 @@
   }
 
   function work() {
-    const {open, active, reviewing, todo} = sources;
+    const {open} = sources;
     const all = items(open);
     const issues = all.filter(i => !i.pull_request);
     const prs = all.filter(i => i.pull_request);
@@ -187,8 +175,9 @@
     metric("decide", open, decisions.length, true);
     metric("blocked", open, external.length);
     metric("pulls", open, prs.length);
-    metric("started", active, items(active).length);
-    metric("review", reviewing, items(reviewing).length);
+    const available = issues.filter(i => !["blocked","decision"].some(l => label(i,l)));
+    const active = available.filter(i => label(i, "in-progress"));
+    metric("started", open, active.length);
     const alerts = [];
     for (const [name, text, tone] of [["incident","重大障害","bad"], ["decision","判断待ち","wait"],
                                      ["blocked","外部待ち","dim"]]) {
@@ -198,16 +187,14 @@
       (open.at ? time(open.at) + " 時点の記録です。" : ""), true));
     rows("attention", alerts);
     const tasks = [];
-    const lane = (data, name, list) => {
-      if (data.failed) tasks.push(note(name + "を取得できません。" + (data.at ? time(data.at) + " 時点" : ""), true));
-      tasks.push(...list);
-    };
-    lane(open, "PR", prs.map(i => itemLink(i, i.draft ? "下書き" : "PR")));
-    lane(active, "作業中", items(active).map(i => itemLink(i, "作業中")));
-    lane(reviewing, "レビュー中", items(reviewing).map(i => itemLink(i, "レビュー")));
-    const ready = items(todo).filter(i => level(i) && !["blocked","decision","incident"].some(l => label(i,l)))
+    const ready = available.filter(i => label(i, "ready") && !label(i, "in-progress") &&
+      !label(i, "incident") && level(i) && i.labels.some(l => /^area-.+/.test(l.name)))
       .sort((a,b) => "SABC".indexOf(level(a)) - "SABC".indexOf(level(b)));
-    lane(todo, "着手候補", ready.map(i => itemLink(i, "候補 " + level(i), "dim")));
+    metric("ready", open, ready.length);
+    if (open.failed) tasks.push(note("作業一覧を取得できません。" + (open.at ? time(open.at) + " 時点" : ""), true));
+    tasks.push(...prs.map(i => itemLink(i, i.draft ? "下書き" : "PR")),
+      ...active.map(i => itemLink(i, "作業中")),
+      ...ready.map(i => itemLink(i, "候補 " + level(i), "dim")));
     if (!tasks.length) tasks.push(note("取得範囲に作業中の項目・着手候補はありません。"));
     rows("tasks", tasks);
     const versions = byId("versions");
@@ -222,6 +209,12 @@
         note((open.failed ? "件数未確認" : "未完了 " + count + (limited(open) ? "件以上" : "件")) +
           (product.failed ? " · 版の取得に失敗" : ""), product.failed));
       versions.append(row);
+      const prefix = "release-" + name + "-";
+      const targets = new Set(issues.flatMap(i => i.labels.map(l => l.name)).filter(l => l.startsWith(prefix)));
+      for (const target of [...targets].sort()) {
+        versions.append(link("/issues?q=is%3Aissue+label%3A" + encodeURIComponent(target),
+          name + " " + target.slice(prefix.length) + " の受入状況 ↗"));
+      }
     }
   }
 
@@ -322,8 +315,8 @@
       replacement?.focus({preventScroll: true});
     }
     const errors = [];
-    const {open, active, reviewing, todo, history} = sources;
-    if ([open, active, reviewing, todo].some(s => s.failed || limited(s))) {
+    const {open, history} = sources;
+    if (open.failed || limited(open)) {
       errors.push("作業一覧は一部または未確認です。＋は取得分の下限です。");
     }
     if (history.failed || history.value?.incomplete_results) errors.push("最新の履歴は未確認です。");
