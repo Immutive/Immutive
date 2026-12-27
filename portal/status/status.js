@@ -169,18 +169,40 @@
     if (summary?.[0] !== "概要" || current?.[0] !== "現状" || next?.[0] !== "次の作業" ||
         (end === 4 && !["判断事項", "再開条件"].includes(extra?.[0]))) return [];
     const result = [current, extra && extra[0] === preferred ? extra : next];
-    // Only explicit top-level criteria. Do not count history, examples or other phases.
-    const content = body.replace(/\r\n/g, "\n");
-    const sections = content.split(/^## 受入条件[ \t]*$/m);
-    if (sections.length === 2 && !/(?:^[ \t]*(?:`{3}|~{3})|<details\b|<!--)/im.test(sections[0])) {
-      const criteria = sections[1].split(/^[ \t]*(?:#{1,6}[ \t]|`{3}|~{3})|<details\b|<!--/im, 1)[0];
-      const boxes = [...criteria.matchAll(/^- \[([ xX])\][ \t]+\S/gm)];
-      if (boxes.length) {
-        const done = boxes.filter(box => box[1] !== " ").length;
-        result.push(["受入チェック", done + " / " + boxes.length + " 件を確認済み"]);
+    const counts = acceptance(body);
+    if (counts) result.push(["受入チェック", counts]);
+    return result;
+  }
+  // Read only top-level checkboxes in a single explicit section. A reproduction
+  // before that section can contain both example headings and checkboxes.
+  function acceptance(body) {
+    let fence = "", section = false, found = false, done = 0, total = 0;
+    for (const line of body.split(/\r?\n/)) {
+      if (fence) {
+        const closer = /^[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(line);
+        if (closer?.[1].startsWith(fence)) fence = "";
+        continue;
+      }
+      const opening = /^[ \t]*(`{3,}|~{3,})/.exec(line);
+      if (opening) {
+        fence = opening[1];
+        continue;
+      }
+      if (/<details\b|<!--/i.test(line)) break;
+      if (/^## 受入条件[ \t]*$/.test(line)) {
+        if (found) return;
+        found = section = true;
+      } else if (/^[ \t]*#{1,6}[ \t]/.test(line)) {
+        section = false;
+      } else if (section) {
+        const check = /^- \[([ xX])\][ \t]+\S/.exec(line);
+        if (check) {
+          total++;
+          if (check[1] !== " ") done++;
+        }
       }
     }
-    return result;
+    if (total) return done + " / " + total + " 件を確認済み";
   }
   function itemLink(item, badge, tone = "", preferred) {
     const pr = item.pull_request;
