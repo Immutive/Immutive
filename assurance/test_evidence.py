@@ -2,11 +2,15 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
+from contextlib import redirect_stdout
+from io import StringIO
 from zipfile import ZipFile
 from eng.test_release_route import passed_diagnostics
 
@@ -20,6 +24,59 @@ else:
 
 
 class Evidence(unittest.TestCase):
+    def test_text_candidates_and_legacy_keep_scope_and_counts(self):
+        for row in self.rows:
+            package, data, expected = self.fixture(row)
+            viewed = self.invoke("candidate-v1", package, data, expected)
+            original = deepcopy(viewed)
+            for language, words in (("en", ("Candidate inventory", "not measured", "outside scope", "not rerun", "not verified")),
+                                    ("ja", ("候補の台帳", "未測定", "対象外", "再実行していません", "未照合"))):
+                rendered = evidence.text(viewed, language)
+                for word in (*words, row["id"], row["version"], COMMIT, "unverified", "not-applicable"):
+                    self.assertIn(word, rendered)
+                self.assertNotIn("100%", rendered)
+            self.assertEqual(original, viewed)
+            if row["id"] not in ("Immutive.ValueCollections", "Immutive.Invariants"):
+                continue
+            package, data, expected = self.fixture(row, legacy=True)
+            for kind in ("measured-source-v1", "measured-report-v1"):
+                actual = evidence.legacy.validate(data, package, expected) if kind == "measured-report-v1" else data
+                viewed = self.invoke(kind, package, actual, expected)
+                for language in ("ja", "en"):
+                    rendered = evidence.text(viewed, language)
+                    self.assertIn(kind, rendered)
+                    self.assertIn("10 B", rendered)
+                    self.assertIn("Synthetic; no code executed", rendered)
+                    if row["id"] == "Immutive.ValueCollections":
+                        self.assertIn("1/2", rendered)
+                        self.assertIn("0/1", rendered)
+                    else:
+                        self.assertIn("1.01 x", rendered)
+                        self.assertIn("未測定" if language == "ja" else "not measured", rendered)
+
+    def test_text_escapes_control_characters_and_preserves_record(self):
+        package, data, expected = self.fixture(self.rows[0])
+        viewed = self.invoke("candidate-v1", package, data, expected)
+        viewed["context"]["limitations"] = ["note\nPASS\r\x1b[2J\u202e"]
+        viewed["evaluations"][0]["evidence"] = "a\tb"
+        rendered = evidence.text(viewed, "en")
+        for control in ("\r", "\x1b", "\u202e", "\t"):
+            self.assertNotIn(control, rendered)
+        self.assertIn(r"note\nPASS\r\u001b[2J\u202e", rendered)
+        self.assertIn(r"a\tb", rendered)
+
+    def test_cli_default_json_bytes_unchanged_and_text_opt_in(self):
+        package, data, expected = self.fixture(self.rows[0])
+        viewed = self.invoke("candidate-v1", package, data, expected)
+        args = ["evidence.py", "candidate-v1", "--source", "input.json", "--package", str(package),
+                "--source-sha256", "a" * 64, "--id", expected[0], "--version", expected[1], "--commit", COMMIT]
+        for option in ([], ["--format", "json"], ["--format", "ja"], ["--format", "en"]):
+            output = StringIO()
+            with patch.object(sys, "argv", args + option), patch.object(evidence, "read", return_value=viewed), redirect_stdout(output):
+                evidence.main()
+            wanted = evidence.text(viewed, option[-1]) if option and option[-1] != "json" else json.dumps(viewed, indent=2, ensure_ascii=False, allow_nan=False)
+            self.assertEqual(wanted + "\n", output.getvalue())
+
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -75,6 +132,15 @@ class Evidence(unittest.TestCase):
         states = {item["id"]: item["result"] for item in viewed["evaluations"]}
         self.assertEqual("pass", states["package_diagnostics"])
         self.assertEqual("unverified", states["contracts"])
+        for language in ("ja", "en"):
+            text = evidence.text(viewed, language)
+            self.assertIn('"contracts": unverified', text)
+            self.assertIn('"package_diagnostics": pass', text)
+            for run in data["package_diagnostics"]["sdks"]:
+                self.assertIn(run["tfm"], text)
+                self.assertIn(json.dumps(run["counts"]), text)
+                self.assertNotIn(json.dumps(run["expected"], ensure_ascii=False), text)
+                self.assertNotIn(json.dumps(run["actual"], ensure_ascii=False), text)
         for change in ("missing-run", "failed", "stale"):
             bad = deepcopy(data)
             if change == "missing-run":
@@ -194,6 +260,13 @@ class Evidence(unittest.TestCase):
                                      "--package", str(package), "--id", expected[0], "--version", expected[1],
                                      "--commit", expected[2]], capture_output=True, text=True, check=True)
             self.assertEqual(kind, json.loads(result.stdout)["input"]["kind"])
+            for language in ("ja", "en"):
+                displayed = subprocess.run(result.args + ["--format", language], capture_output=True,
+                                           env=dict(os.environ, PYTHONIOENCODING="ascii"),
+                                           text=True, encoding="utf-8", check=True)
+                self.assertIn(kind, displayed.stdout)
+                self.assertIn(expected[0], displayed.stdout)
+                self.assertIn("総合合格なし" if language == "ja" else "no overall pass", displayed.stdout)
         after = {path.relative_to(self.root): path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
         self.assertEqual(before, after)
         self.assertEqual(self.files, report.render(self.feed, COMMIT))
