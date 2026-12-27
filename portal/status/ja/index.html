@@ -44,6 +44,17 @@
   <p id="inventory-note" class="note" role="status">未取得です。表示の「—」は0件を意味しません。</p>
   <section id="availability" class="panel" aria-label="着手候補と再開条件">
     <p id="work-status">作業一覧を確認中です。</p>
+    <details id="priority-guide">
+      <summary>着手の優先度と PoC の目的</summary>
+      <p class="note">着手できる改善を選ぶ基準です。保留中のラベルだけでは効果や実現性を判断できません。</p>
+      <p><strong>S</strong>　効果と実現性がともに高いものを最優先で実行します。</p>
+      <p><strong>A</strong>　片方が高く、もう片方が不明な場合は、小さな試作（PoC）で不明な点を確かめます。</p>
+      <ul>
+        <li>実現性が不明なら、必要な条件を満たせるか試します。</li>
+        <li>効果が不明なら、現状と比べてどれだけ改善するか測ります。</li>
+      </ul>
+      <p class="note">2種類の PoC は同順位です。目的は「次の作業」に記し、結果を基に優先度を見直します。<a href="https://github.com/Immutive/Immutive/blob/main/docs/development.md#作業を選ぶ">着手条件と再評価の手順 ↗</a></p>
+    </details>
     <details id="relations" hidden>
       <summary id="relations-summary">Issue の関係</summary>
       <p class="note">未完了 Issue から、未完了の子を持つ親を一度ずつ除いて集計します。単独の Issue も含みます。関係のある項目を下に示します。終了した Issue は直近の履歴に含まれる分だけ表示します。</p>

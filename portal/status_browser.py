@@ -72,6 +72,16 @@ def check_status(page, base, screens, products):
                        labels=[{"name": "ready"}, {"name": "priority-S"}]),
                    dict(task(62, "priority-S", "priority-A"), title="同時編集の受入条件確認")]
 
+    def candidate(number, priority, current, action):
+        body = f"**概要** 保存の改善  \n**現状** {current}  \n**次の作業** {action}\n\n## 受入条件"
+        return dict(task(number, "priority-" + priority), body=body)
+
+    candidates = [
+        candidate(63, "A", "更新件数で割当が変わる", "効果を測る PoC で実際の履歴と比較する"),
+        candidate(64, "A", "取消時の復元方法が未確認", "実現性を確かめる PoC で失敗時の復元を試す"),
+        candidate(65, "S", "応答を失うと注文が重複する", "二重登録を防ぎ、再試行で確認する"),
+    ]
+
     def linked(number, relations):
         return dict(task(number, "priority-A"), body=header + "\n\n## 関係\n\n" + relations)
 
@@ -103,6 +113,8 @@ def check_status(page, base, screens, products):
                     rows = needs_check
                 if mode == "ready-one":
                     rows = [tasks[1]]
+                if mode == "priorities":
+                    rows = candidates
                 if mode == "relations":
                     rows = links
                 if mode == "invalid-relations":
@@ -358,6 +370,27 @@ def check_status(page, base, screens, products):
     expect(other_pr.locator(".work-info strong")).to_have_text(labels)
     if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
         raise AssertionError(f"Dashboard state overflow at {width}px")
+    # Both kinds of PoC share priority A. The implementation comes first even with a later issue number.
+    mode = "priorities"
+    page.locator("#refresh").click()
+    expect(page.locator("#ready")).to_have_text("3")
+    cards = page.locator("#tasks .entry")
+    expect(cards.locator(".tag")).to_have_text(["候補 S", "候補 A", "候補 A"])
+    expected = [(65, "二重登録を防ぎ"), (63, "効果を測る PoC"), (64, "実現性を確かめる PoC")]
+    for index, (number, action) in enumerate(expected):
+        expect(cards.nth(index)).to_have_attribute("href", f"https://github.com/{repo}/issues/{number}")
+        expect(cards.nth(index)).to_contain_text(action)
+    guide = page.locator("#priority-guide")
+    guide.locator("summary").press("Enter")
+    expect(guide).to_have_js_property("open", True)
+    expect(guide).to_contain_text("効果と実現性がともに高い")
+    expect(guide).to_contain_text("実現性が不明")
+    expect(guide).to_contain_text("効果が不明")
+    if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
+        raise AssertionError(f"Task priorities overflow at {width}px")
+    if screens:
+        page.screenshot(path=screens / f"status-priorities-ja-{width}.png", full_page=True, animations="disabled")
+    guide.locator("summary").press("Enter")
     # Reverse links come from one declaration. Only an explicitly completed prerequisite clears a wait.
     mode = "relations"
     page.locator("#refresh").click()
