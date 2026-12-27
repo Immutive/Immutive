@@ -47,3 +47,5 @@ dotnet run --project Checks/FactorySimulator.Checks.csproj -c Release
 手計算の生産例、検証境界、不変モデル変換、JSON拒否、部分適用、競合、履歴を検査します。サイト生成と390、768、1280、1920 pxの日英Chromium検査は [ポータルの検証手順](../../portal/README.ja.md) を参照してください。検査範囲、根拠、残件は [#164](https://github.com/Immutive/Immutive/issues/164) で追跡します。
 
 [Model.cs](Model.cs) はImmutabilityで不変レコードを検査し、ValueCollectionsで順序付き階層と製品辞書を保持し、Invariantsの生成Factoryで親の稼働時間制約を確認します。StructuralViewが平坦な行の編集型を生成し、スナップショットを比較します。[Editor.cs](Editor.cs) は各タブで1つの編集セッションを共有し、適用や履歴移動でも入力途中の値を保持します。[Calculation.cs](Calculation.cs) は有効な設定全体を毎回再計算します。[Documents.cs](Documents.cs) は厳格なJSON読込・出力を担当します。依存の自動推定や部分再計算の保証は含みません。
+
+[辞書を固定ID付き行で編集する例](Checks/README.ja.md)では、工場と拠点ごとにキーの比較規則が異なる料金表を、同じコマンドで検査できます。
