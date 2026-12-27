@@ -31,7 +31,9 @@ def check_status(page, base, screens, products):
     tasks[4]["body"] = header + "\n**判断事項** 並び順を維持するか\n\n"
     tasks[5]["body"] = header + "\n**次の作業** 重複\n\n"
     tasks[6]["body"] = (header + "\n**再開条件** 実例の提供\n\n## 受入条件\n\n"
-                        "- [x] 確認済み\n- [ ] 残件\n\n  ```md\n- [x] 例\n  ```\n\n## 履歴\n- [x] 過去の項目")
+                        "- [x] 確認済み\n- [ ] 残件\n\n  ```md\n## 受入条件\n- [x] 例\n  ```\n\n## 履歴\n- [x] 過去の項目")
+    tasks[2]["body"] += ("## 再現例\n\n```csharp\nvar reply = \"OK\";\n```\n\n"
+                         "## 受入条件\n\n- [ ] 表示\n- [ ] 保存\n- [ ] 復元")
     tasks[1]["body"] += "\n## 受入条件\n\n<!-- 旧例\n- [x] 過去のチェック\n-->"
     merged = dict(number=42, title="在庫の診断を統合", state="closed", body="", labels=[],
                   html_url=f"https://github.com/{repo}/pull/42", created_at=when, updated_at=when,
@@ -83,6 +85,7 @@ def check_status(page, base, screens, products):
         expect(page.locator("#tasks .entry").nth(index)).to_contain_text(f"Task {number}")
     active, ready, legacy = page.locator("#tasks .entry").all()
     expect(active).to_contain_text("<i>編集中</i>")
+    expect(active).to_contain_text("0 / 3 件")
     expect(active.locator("i")).to_have_count(0)
     expect(ready).to_contain_text("変更行を識別")
     expect(ready).to_contain_text("保存順を比較")
