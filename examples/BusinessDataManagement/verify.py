@@ -64,6 +64,11 @@ def check(browser, url, *, storage_check=None):
         target.fill(str(value))
         target.press("Tab")
 
+    def check_field_error(field, message):
+        expect(field).to_have_attribute("aria-invalid", "true")
+        description = field.get_attribute("aria-describedby")
+        expect(find(f"[id='{description}']")).to_contain_text(message)
+
     def check_empty_review(message):
         review = find(".sv-review")
         review.press("Enter")
@@ -201,16 +206,111 @@ def check(browser, url, *, storage_check=None):
     expect(find(".jump")).to_be_visible()
     find(".jump").press("Enter")
     expect(find("h2").last).to_be_focused()
-    change(quantities.first, "oops")
-    expect(save).to_be_disabled()
     change(quantities.first, 13)
-    change(quantities.last, 28)
-    expect(find(".sv-error").first).to_contain_text("Requested 41")
+    localized_paths = {}
+    for language, invalid, stock in [("en", "Invalid input", "Requested 41"), ("ja", "入力エラー", "合計 41 個")]:
+        expect(find("html")).to_have_attribute("lang", language)
+        paths = {}
+        for previous in (28, 27):
+            change(quantities.nth(1), previous)
+            if previous == 28:
+                expect(find(".sv-error")).to_contain_text(stock)
+                expect(save).to_be_disabled()
+            else:
+                expect(find(".sv-error")).to_have_count(0)
+                expect(save).to_be_enabled()
+                expect(find("#total")).to_have_text("$158.00")
+            change(quantities.nth(1), "oops")
+            expect(quantities.nth(1)).to_have_attribute("aria-invalid", "true")
+            paths[previous] = (
+                [quantities.nth(i).get_attribute("aria-invalid") for i in (0, 1)],
+                find(".sv-error").all_text_contents(), save.is_disabled(), find("#total").inner_text())
+        localized_paths[language] = paths
+        check_field_error(quantities.nth(1), invalid)
+        find("#language").click()
+    for paths in localized_paths.values():
+        assert paths[28] == paths[27], localized_paths
+        flags, messages, disabled, total = paths[27]
+        assert (flags, len(messages), disabled, total) == (["false", "true"], 1, True, "—"), paths
+    expect(find("html")).to_have_attribute("lang", "en")
+
+    find("#draftUndo").click()
+    expect(quantities.nth(1)).to_have_value("27")
+    expect(save).to_be_enabled()
+    find("#draftUndo").click()
+    check_field_error(quantities.nth(1), "Invalid input")
+    expect(find(".sv-error")).to_have_count(1)
+    find("#draftUndo").click()
+    expect(quantities.nth(1)).to_have_value("28")
+    check_field_error(quantities.first, "Requested 41")
+    expect(save).to_be_disabled()
+    find("#draftRedo").click()
+    check_field_error(quantities.nth(1), "Invalid input")
+    expect(find(".sv-error")).to_have_count(1)
+    expect(save).to_be_disabled()
+    expect(find("#total")).to_have_text("—")
+    find('[aria-label="Line to remove"]').select_option(index=1)
+    find("#remove").click()
+    expect(quantities).to_have_count(1)
+    expect(find(".sv-error")).to_have_count(0)
+    expect(save).to_be_enabled()
+    expect(find("#total")).to_have_text("$51.35")
+    find("#draftUndo").click()
+    check_field_error(quantities.nth(1), "Invalid input")
+    expect(find(".sv-error")).to_have_count(1)
+
+    find("[aria-label='Add product 2']").click()
+    expect(quantities).to_have_count(3)
+    change(quantities.nth(2), 72)
+    change(customer, " North ")
+    check_field_error(quantities.nth(2), "Requested 72")
+    check_field_error(customer, "Use 1–60 characters")
+    check_field_error(quantities.nth(1), "Invalid input")
+    expect(quantities.first).to_have_attribute("aria-invalid", "false")
+    expect(find(".sv-error")).to_have_count(3)
+
+    change(quantities.nth(1), 28)
+    check_field_error(quantities.first, "Requested 41")
+    sku = find(".sv-table .product input").nth(1)
+    for value in ("oops", 100001, "oops"):
+        en, ja = ("Invalid input", "入力エラー") if value == "oops" else ("Unknown SKU.", "該当する SKU がありません。")
+        change(sku, value)
+        check_field_error(sku, re.compile(rf" · {re.escape(en)}$"))
+        expect(quantities.first).to_have_attribute("aria-invalid", "false")
+        check_field_error(quantities.nth(2), "Requested 72")
+        check_field_error(customer, "Use 1–60 characters")
+        expect(find(".sv-error")).to_have_count(3)
+        expect(save).to_be_disabled()
+        expect(find("#total")).to_have_text("—")
+        find("#language").click()
+        expect(find("html")).to_have_attribute("lang", "ja")
+        check_field_error(sku, re.compile(rf" · {re.escape(ja)}$"))
+        check_field_error(quantities.nth(2), "合計 72 個")
+        check_field_error(customer, "1～60 文字")
+        expect(find(".sv-error")).to_have_count(3)
+        find("#language").click()
+        expect(find("html")).to_have_attribute("lang", "en")
+    change(quantities.nth(1), 101)
+    check_field_error(quantities.nth(1), "Use 1–100 units.")
+    change(quantities.nth(1), 28)
+    expect(quantities.nth(1)).to_have_attribute("aria-invalid", "false")
+    change(sku, 1)
+    expect(sku).to_have_attribute("aria-invalid", "false")
+    check_field_error(quantities.first, "Requested 41")
     expect(save).to_be_disabled()
     expect(free).to_have_text("40")
+    expect(find("#version")).to_have_text("Revision 0")
+    expect(find("#orders option")).to_have_count(1)
+    find('[aria-label="Line to remove"]').select_option(index=2)
+    find("#remove").click()
+    expect(quantities).to_have_count(2)
+    change(customer, "North")
     change(quantities.last, 27)
+    expect(find(".sv-error")).to_have_count(0)
     expect(save).to_be_enabled()
     expect(find("#total")).to_have_text("$158.00")
+    find('[aria-label="Line to remove"]').select_option(index=1)
+    print("PASS draft stock uses current quantities and SKUs, independent errors, undo/redo, deletion, English and Japanese")
     for width in (390, 768, 1280, 1920, 1440):
         page.set_viewport_size({"width": width, "height": 950})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
