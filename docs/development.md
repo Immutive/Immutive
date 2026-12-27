@@ -32,7 +32,26 @@
 
 AI は[起票・更新のパターン](issue-patterns.md)に沿って重複を確認し、本文に受入条件、次の作業、必要な[関係](issue-patterns.md#issue-間の関係を一度だけ書く)を記す。対象は `area-製品名` 等、優先度は1つ。対象版が決まったら `release-製品名-版` を付ける。例は [StructuralView 1.1.0](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20label%3Arelease-StructuralView-1.1.0)。未定なら付けない。移管時は元の版と理由、検証記録を本文に残す。
 
-1. 指名された作業を優先する。自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ain-progress%20-label%3Aincident%20label%3Apriority-S%2Cpriority-A%2Cpriority-B%2Cpriority-C%20-label%3Ablocked%20-label%3Adecision) で `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に、該当する `area-製品名` を絞る。未分類・保留を自動選定しない。 必須条件が揃った Issue にだけ `ready` を付ける。重大障害は別途優先する。
+### 効果と実現性を分けて判断する
+
+本人の指定、重大障害、必須の受入条件を先に確認する。自律選定では、対象の改善について次の2点を調べる。試作を簡単に作れることと、製品で必要な条件を満たせることを区別する。
+
+- **効果**　誰のどの失敗・待ち時間・手間を、現状に比べてどれだけ減らせるか。実例、影響の大きさ、発生頻度や測定値を根拠にする。
+- **実現性**　対象の入力や環境で、互換性や正しさを守って実装・検証できるか。既存の実装、再現手順、制約や反例を確かめる。
+
+| 効果 | 実現性 | 優先度と次の作業 | 判断に必要な結果 |
+|---|---|---|---|
+| 高い | 高い | `priority-S` 最優先で実行 | 改善を実装し、利用例と回帰検査で受入条件を確かめる |
+| 高い | 不明 | `priority-A` 実現性を確かめる PoC | 最も厳しい制約を小さな例で試し、成功例と反例から成立する範囲を示す |
+| 不明 | 高い | `priority-A` 効果を測る PoC | 同じ代表入力で現状と試作の結果をそろえ、改善幅と追加の負担を比較する |
+
+2種類の PoC は同順位。依存解消、判断への影響、検証負担で同順位の作業を選ぶ。両方が高い作業には試作を必須にしない。旧ラベルや過去の点数から両軸を推測しない。調べてなお判定できないことと、効果が小さい、または実現が難しいと分かったことは区別する。表にない組合せは既存の保守・再評価条件を維持し、自動で優先度を上げない。
+
+**PoC の前後**　未知の点、比較対象、判定・打ち切り条件を [Issue](issue-patterns.md) に記す。製品への採用が未定でも、その問いを検証する入力・手段と着手条件がそろえば、PoC の範囲で着手できる。終了時に両軸を再評価する。ともに高ければ実装を S にし、片方がなお不明なら次の検証で何が新たに分かるかを示す。基準未達や材料不足なら結果と再開条件を残し、同じ試行を繰り返さない。
+
+### 着手と引継ぎ
+
+1. 自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ain-progress%20-label%3Aincident%20label%3Apriority-S%2Cpriority-A%2Cpriority-B%2Cpriority-C%20-label%3Ablocked%20-label%3Adecision) で対象分野の候補全体を確認する。上の判断とラベルにずれがあれば根拠を記して更新し、再検索する。着手条件を満たすものを `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に選ぶ。未分類・保留のものを自動選定しない。
 2. 受入条件・依存先・承認範囲・担当・進行中の PR と最新 main を照合する。着手が競合しないことを確認し、`in-progress` を追加し、`ready` を外して再取得する。状態の変更は排他制御にならない。競合や取得失敗を「空き」とみなさない。
 3. 待機時は `ready` と `in-progress` を外し、実機・依存待ちは [blocked](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Ablocked)、本人の判断が必要なら [decision](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Adecision)。理由と解除条件を Issue に記す。条件が整ったら再評価して該当ラベルを外す。保留・親の一覧は状態ラベルなし（Backlog）とする。独立して完了できる部分だけ子に分ける。
 4. レビュー中も `in-progress` を維持し、レビューの詳細は関連 PR で確認する。[PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で対象と結ぶ。`Closes` はすべての条件を満たす作業だけに使う。統合後に main の結果と残件を対象 Issue に一度記録し、作業中ラベルを外し、完了なら版ラベルを残して閉じる。継続なら次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
