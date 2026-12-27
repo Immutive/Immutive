@@ -68,6 +68,7 @@ class TagRelease(unittest.TestCase):
                    bytes=path.stat().st_size, license="MIT", dependencies=[],
                    assets=[f"analyzers/dotnet/cs/{name}.Analyzers.dll"],
                    commit=SHA, publication=False, stage="candidate", schema=1, checks=rr.report.candidate_checks(),
+                   **rr.report.candidate_locations(name, version, SHA),
                    **vars(rr.profiles.load(route.manifest(), SHA)[name]))
         with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)):
             digest = rr.prepare(feed, self.folder, [row], route.IMM, version, "github-release", SHA, [])
@@ -126,6 +127,7 @@ class TagRelease(unittest.TestCase):
                              sha256=sha256((feed / f"{name}.{version}.nupkg").read_bytes()).hexdigest(),
                              commit=SHA, publication=False, stage="candidate", schema=1,
                              checks=rr.report.candidate_checks(), **vars(catalog[name]),
+                             **rr.report.candidate_locations(name, version, SHA),
                              **inventory.contents(name, feed / f"{name}.{version}.nupkg"))
                         for name in spec["packages"]]
                 runner = self.root / (key + "-" + stage)

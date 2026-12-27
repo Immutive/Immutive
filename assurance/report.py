@@ -86,6 +86,12 @@ def candidate_checks():
             "published_signature": "not-applicable"}
 
 
+def candidate_locations(package, version, commit):
+    path = f"{package}/{version}/candidate/{commit}/"
+    return dict(report=path + "index.html", json=path + "report.json",
+                reproduction=f"{route.REPOSITORY}/blob/{commit}/assurance/README.md")
+
+
 def render(feed, commit):
     products = route.manifest()
     catalog = profiles.load(products, commit)
@@ -112,16 +118,16 @@ def render(feed, commit):
     for row in inventory.packed(products, feed, commit):
         package, version = row["id"], row["version"]
         profile = catalog[package]
-        path = f"{package}/{version}/candidate/{commit}/"
+        locations = candidate_locations(package, version, commit)
         evidence = [ref for ref in history if ref["id"] == package]
-        summary = dict(row, report=path + "index.html", json=path + "report.json")
+        summary = dict(row, report=locations["report"], json=locations["json"])
         index["packages"].append(summary)
-        method = f"{route.REPOSITORY}/blob/{commit}/assurance/README.md"
+        method = locations["reproduction"]
         report = dict(summary, schema=1, publication=False, reference_source=profile.reference_source, history=evidence,
                       reproduction=method,
                       checks=candidate_checks(),
                       scope=profile.scope, pending=profile.pending)
-        files[path + "report.json"] = encode(report)
+        files[summary["json"]] = encode(report)
         data = (f'<p><a href="../../../../index.html">一覧 / Index</a> · <a href="report.json">JSON</a>'
                 f' · <a href="{method.removesuffix(".md")}.ja.md">再現手順</a> · <a href="{method}">Reproduce</a></p>'
                 '<h2>パッケージの照合 / Package checks</h2>'
@@ -138,7 +144,7 @@ def render(feed, commit):
                            for n, v in row["dependencies"]) or "なし / None")
                 + '<h2>過去の別ビルド / Other builds</h2>'
                 + ("".join(reference(item) for item in evidence) or "記録なし / No linked record"))
-        files[path + "index.html"] = html(package + " " + version, data, styles)
+        files[summary["report"]] = html(package + " " + version, data, styles)
         nav.append(f'<tr><th scope="row"><a href="{summary["report"]}">{package}</a></th>'
                    f'<td>{version}</td><td>{escape(profile.scope)}</td><td>{row["bytes"]:,}</td></tr>')
     nav.append("</tbody></table></div><h2>過去の別ビルド / Other builds</h2>")

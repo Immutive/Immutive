@@ -80,6 +80,9 @@ def check_candidate(row, *, diagnostics=False):
     require(type(row.get("schema")) is int and row["schema"] == 1
             and row.get("checks") == expected
             and ("package_diagnostics" in row) == diagnostics, "Invalid candidate checks")
+    locations = report.candidate_locations(row["id"], row["version"], row["commit"])
+    for field, expected_location in locations.items():
+        require(row.get(field) == expected_location, f"Invalid candidate location for {row['id']}: {field}")
     if diagnostics:
         check_diagnostics(row)
 
@@ -145,6 +148,7 @@ def verify(folder, expected, key, version, destination, commit, tags):
 def prepare(feed, out, entries, key, version, destination, commit, tags):
     require(entries and all(row["version"] == version and row["product"] == key for row in entries),
             "Unexpected project version or product")
+    require(all(row.get("commit") == commit for row in entries), "Stale candidate commit")
     require(not out.exists() and not out.is_symlink() and not out.resolve().is_relative_to(feed.resolve()),
             "Use a fresh output directory outside the feed")
     spec = route.manifest()
