@@ -42,12 +42,14 @@
     }
     <StructureEditor Session="@session" Language="@CultureInfo.GetCultureInfo(Japanese ? "ja-JP" : "en-US")"
                      Layout="@Layout()" OnCommit="@Save" />
+    <label><input type="checkbox" id="nested-check-totals" @bind="totals" /> @L("Check fees by depot", "倉庫ごとの手数料を検査")</label>
+    @if (totals) { <NestedTotals /> }
 </details>
 
 @code {
     [Parameter] public bool Japanese { get; set; }
     private string L(string en, string ja) => Japanese ? ja : en;
-    private bool hidden, readOnly, noCopy, lockFee, paged, headers;
+    private bool hidden, readOnly, noCopy, lockFee, paged, headers, totals;
     private readonly DispatchEditSession session = Dispatch.StructureSchema.BeginEdit(new Dispatch([
         new(1, [new(7, "Pen", 5m, 1), new(8, "Paper", 4m, 2)]),
         new(2, [new(7, "Bag", 3m, 1)])]));

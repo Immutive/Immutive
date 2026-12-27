@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)'=='A' or '$(MSBuildProjectName)'=='B'">
+    <PublishAot>$(EnableNative)</PublishAot>
+    <PublishTrimmed>true</PublishTrimmed>
+    <CppCompilerAndLinker>gcc</CppCompilerAndLinker>
+    <ILLinkTreatWarningsAsErrors>true</ILLinkTreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

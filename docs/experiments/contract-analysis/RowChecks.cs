@@ -54,11 +54,47 @@ internal static class RowChecks
         }
         """);
 
+    // Both failures have the same code. Each correction must clear only
+    // the affected member, regardless of the position of the corrected row.
+    private static void CheckBudgetTargets(RowSearch budget)
+    {
+        var replay = budget.Parent.CompileCheck();
+        foreach (bool reverse in new[] { false, true })
+        {
+            (string Code, string[] Members, int[] Keys)[] Run(int capacity, int second)
+            {
+                QueueRule[] rows = [new(41, "A", 63), new(7, "B", second)];
+                if (reverse) Array.Reverse(rows);
+                int total = rows.Sum(row => row.Slots);
+                bool valid = replay(2, capacity, total, out var errors);
+                var draft = new Draft(new(2, capacity), [.. rows]);
+                if (Budget.TryCreate(2, capacity, total, out var pool, out var actual) != valid ||
+                    (pool != null) != valid || (Settings.Accept(draft) != null) != valid ||
+                    actual.Count != errors.Count || actual.Zip(errors).Any(pair =>
+                        pair.First.Code != pair.Second.Code || !pair.First.Members.SequenceEqual(pair.Second.Members)))
+                    throw new Exception("Parent diagnostics disagree with the complete draft.");
+                // The application knows which rows supply the aggregate argument.
+                return actual.Select(rule => (rule.Code, rule.Members.ToArray(),
+                    rule.Members.Contains(nameof(Budget.Allocated)) ? rows.Select(row => row.Id).ToArray() : Array.Empty<int>())).ToArray();
+            }
+
+            int[] keys = reverse ? [7, 41] : [41, 7];
+            if (Run(65, 2) is not [("RangeAttribute", ["Capacity"], []), ("RangeAttribute", ["Allocated"], var both)] ||
+                !both.SequenceEqual(keys) ||
+                Run(65, 1) is not [("RangeAttribute", ["Capacity"], [])] ||
+                Run(64, 2) is not [("RangeAttribute", ["Allocated"], var range), ("Total", ["Allocated", "Capacity"], var sum)] ||
+                !range.SequenceEqual(keys) || !sum.SequenceEqual(keys) || Run(64, 1).Length != 0)
+                throw new Exception("Capacity and allocation diagnostics must clear independently.");
+        }
+        Console.WriteLine("Checked four corrections of capacity and total in both row orders.");
+    }
+
     internal static void Run()
     {
         string ledger = Impact.Resource("Ledger.cs"), settings = Impact.Resource("Model.cs");
         var budget = RowSearch.Read(false, settings);
         var stock = RowSearch.Read(true, ledger);
+        CheckBudgetTargets(budget);
         var prepare = Orders(ledger);
         // In-memory mutation only: validate the first line for each SKU but
         // keep reserving the whole sum. It is deliberately outside the model.
