@@ -13,6 +13,7 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
+from assurance import profiles
 from design import brand
 from eng import route
 
@@ -128,9 +129,7 @@ def candidate_checks():
 
 def render(feed, commit):
     products = route.manifest()
-    profiles = read("profiles.json")
-    ids = {p for spec in products.values() for p in spec["packages"]}
-    require(set(profiles) == ids, "Quality profile coverage mismatch")
+    catalog = profiles.load(products, commit)
     history = read("history.json")
     require(len({(row["id"], row["stage"], row["commit"]) for row in history}) == len(history),
             "Duplicate comparison record")
@@ -139,7 +138,7 @@ def render(feed, commit):
              ("Immutive.Immutability", "candidate-record")} <= {(r["id"], r["stage"]) for r in history},
             "Missing previously captured evidence")
     for old in history:
-        require(old["id"] in ids and old["stage"] in ("published-record", "candidate-record")
+        require(old["id"] in catalog and old["stage"] in ("published-record", "candidate-record")
                 and re.fullmatch(route.SHA, old["commit"]) and re.fullmatch("[a-f0-9]{64}", old["sha256"])
                 and old["source"].startswith("https://github.com/Immutive/"), "Invalid comparison record")
     index = dict(schema=1, commit=commit, packages=[], history=history, publication=False)
@@ -153,26 +152,23 @@ def render(feed, commit):
            '<th scope="col">容量 / Bytes</th></tr></thead><tbody>']
     for row in packed(products, feed, commit):
         package, version = row["id"], row["version"]
-        tests, scope, limits = profiles[package]
-        require(all(v.strip() for v in (tests, scope, limits)), f"Incomplete profile {package}")
-        require((ROOT / "products" / tests).is_dir(), f"Missing reference {tests}")
+        profile = catalog[package]
         path = f"{package}/{version}/candidate/{commit}/"
         evidence = [ref for ref in history if ref["id"] == package]
         summary = dict(row, report=path + "index.html", json=path + "report.json")
         index["packages"].append(summary)
-        source = f"{route.REPOSITORY}/tree/{commit}/products/{tests}"
         method = f"{route.REPOSITORY}/blob/{commit}/assurance/README.md"
-        report = dict(summary, schema=1, publication=False, reference_source=source, history=evidence,
+        report = dict(summary, schema=1, publication=False, reference_source=profile.reference_source, history=evidence,
                       reproduction=method,
                       checks=candidate_checks(),
-                      scope=scope, pending=limits)
+                      scope=profile.scope, pending=profile.pending)
         files[path + "report.json"] = encode(report)
         data = (f'<p><a href="../../../../index.html">一覧 / Index</a> · <a href="report.json">JSON</a>'
                 f' · <a href="{method.removesuffix(".md")}.ja.md">再現手順</a> · <a href="{method}">Reproduce</a></p>'
                 '<h2>パッケージの照合 / Package checks</h2>'
                 + results(report["checks"])
                 + '<div class="notice warning" role="note"><strong>未確認 / Unverified</strong> · '
-                f'<a href="{escape(source)}">{escape(scope)}</a> · {escape(limits)}</div>'
+                f'<a href="{escape(profile.reference_source)}">{escape(profile.scope)}</a> · {escape(profile.pending)}</div>'
                 + '<h2>対象 / Identity</h2>'
                 f'<p>Commit <code>{commit}</code><br>SHA-256 <code>{row["sha256"]}</code><br>'
                 f'{row["bytes"]:,} B · {escape(row["license"])}</p>'
@@ -185,7 +181,7 @@ def render(feed, commit):
                 + ("".join(reference(item) for item in evidence) or "記録なし / No linked record"))
         files[path + "index.html"] = html(package + " " + version, data, styles)
         nav.append(f'<tr><th scope="row"><a href="{summary["report"]}">{package}</a></th>'
-                   f'<td>{version}</td><td>{escape(scope)}</td><td>{row["bytes"]:,}</td></tr>')
+                   f'<td>{version}</td><td>{escape(profile.scope)}</td><td>{row["bytes"]:,}</td></tr>')
     nav.append("</tbody></table></div><h2>過去の別ビルド / Other builds</h2>")
     nav.extend(reference(ref) for ref in history)
     files["index.html"] = html("品質評価報告書 / Quality reports", "".join(nav), styles)

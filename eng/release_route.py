@@ -10,7 +10,7 @@ import sys
 from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from assurance import report
+from assurance import profiles, report
 from eng import route
 
 require = route.require
@@ -111,6 +111,7 @@ def describe(folder, key, version, destination, commit, tags):
     names = {name + ".json" for name in spec[key]["packages"]}
     require(quality.is_dir() and not quality.is_symlink()
             and {f.name for f in quality.iterdir()} == names, "Unexpected quality evidence")
+    catalog = profiles.load(spec, commit)
     hashes = {}
     for name in spec[key]["packages"]:
         path = quality / (name + ".json")
@@ -122,6 +123,7 @@ def describe(folder, key, version, destination, commit, tags):
                 and row["commit"] == commit and row["stage"] == "candidate"
                 and row["publication"] is False and row["sha256"] == digest, "Stale package evidence")
         check_candidate(row, diagnostics=key == route.IMM)
+        profiles.check(row, catalog)
         hashes[path.name] = sha256(data).hexdigest()
     return report.encode(dict(metadata, schema=1, destination=destination, quality=hashes,
                               repository=route.REPOSITORY, status="tested"))
@@ -143,6 +145,8 @@ def prepare(feed, out, entries, key, version, destination, commit, tags):
             "Unexpected project version or product")
     require(not out.exists() and not out.is_symlink() and not out.resolve().is_relative_to(feed.resolve()),
             "Use a fresh output directory outside the feed")
+    spec = route.manifest()
+    catalog = profiles.load(spec, commit)
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent) as work:
         folder = Path(work) / "candidate"
@@ -151,7 +155,8 @@ def prepare(feed, out, entries, key, version, destination, commit, tags):
         for row in entries:
             check_candidate(row)
             name = row["id"]
-            require(name in route.manifest()[key]["packages"], "Unexpected package")
+            require(name in spec[key]["packages"], "Unexpected package")
+            profiles.check(row, catalog)
             path = feed / f"{name}.{version}.nupkg"
             require(path.is_file() and not path.is_symlink(), "Missing package")
             data = path.read_bytes()

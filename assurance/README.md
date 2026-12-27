@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md)
 
-This trial covers E0, E4 and E6 of the [organization’s quality plan](https://github.com/Immutive/Immutive/issues/39). It checks the eight existing packages and the Immutability candidate. Product checks, published reports and release approvals remain in effect.
+This trial covers E0, E1, E4 and E6 of the [organization’s quality plan](https://github.com/Immutive/Immutive/issues/39). It checks the eight existing packages and the Immutability candidate. Product checks, published reports and release approvals remain in effect.
 
 ## Reproduce the reports
 
@@ -25,9 +25,17 @@ Open `quality/index.html` or `quality/index.json`. Each package has `<ID>/<versi
 - [Historical evidence](history.json) describes different builds. The ValueCollections 1.0.2 digest identifies the GitHub Release attachment. The signed NuGet archive has its own digest. The Invariants and Immutability records describe candidates. Reusing a version number never transfers results to another build.
 - `verify` regenerates every file from the feed and the same revision’s reviewed definitions. It detects missing, extra or changed bytes. It does not fetch historical links. Check the distribution endpoint, signatures and links from the package after approval.
 
+## Check references for a new candidate
+
+The [profile reader](profiles.py) requires one profile per package ID, a directory within its product, and nonempty scope and limitations. Preparation and handoff compare each candidate’s `reference_source`, `scope` and `pending` with the definitions at the same commit. Substituting another package’s values fails even with a rebuilt manifest and matching digests.
+
+When changing a reference, review the [package-to-example mapping](../eng/test_release_route.py) against actual usage and run `python3 -B -m unittest eng.test_release_route`. This test catches a reference to another directory within the same product. WinForms and WPF share DesktopPlayground. Editing uses EditingDomain indirectly. These references cannot establish whether the tests ran or passed.
+
 ## Read one pinned input
 
 The E1 trial reader keeps a package inventory separate from recorded measurements, even though both existing formats say `schema: 1`. Choose the input kind explicitly; the package’s `stage: candidate` also cannot distinguish them.
+
+For an earlier candidate, the reader checks the reference format and pinned commit and displays the original scope and limitations. The directory and profile may have changed in the current checkout.
 
 | Kind | Input | Evaluation scope |
 |---|---|---|
@@ -61,4 +69,4 @@ Add `--format en` or `--format ja` to the same command for a UTF-8 plain-text vi
 
 The returned view separates `input` kind and schema, `package` identity, `evaluations` (`id`, `result`, `evidence`), and `measurements` (original coverage counts, metrics with units, and optional package diagnostics). `context` retains the environment and limitations. Missing candidate measurements stay empty; they never become passes. Legacy measured values do not imply a new coverage or performance judgment. `execution_replayed` and `publication_verified` are always false, and there is no overall pass. The reader compares bytes and recorded results; it does not rerun recorded tests, follow evidence links, verify signatures or validate a complete release unit. Package validation uses a temporary copy that is removed automatically.
 
-This view is an in-memory/standard-output inspection aid, not a new stored report format. Old v1 code, distributed artifacts, generators and release gates are unchanged. E1 follow-up work still includes the engine/profile boundary, new failure/remeasurement/approved-exception formats, collectors, richer rendering, post-publication verification and historical URL expansion. A rejected claim is not stored as a new failed measurement. None of those capabilities is implied by successfully reading an existing input.
+This view is an in-memory/standard-output inspection aid, not a new stored report format. Legacy v1 code, distributed artifacts and release approval requirements are unchanged. E1 follow-up work still includes separating product-specific evaluation rules, new failure/remeasurement/approved-exception formats, collectors, richer rendering, post-publication verification and historical URL expansion. A rejected claim is not stored as a new failed measurement. None of those capabilities is implied by successfully reading an existing input.

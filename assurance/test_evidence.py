@@ -121,6 +121,23 @@ class Evidence(unittest.TestCase):
                 self.assertFalse(viewed["execution_replayed"])
                 self.assertFalse(viewed["publication_verified"])
 
+    def test_pinned_candidate_keeps_the_original_profile_and_commit(self):
+        row = next(row for row in self.rows if row["id"] == "Immutive.StructuralView.Blazor")
+        package, _, expected = self.fixture(row)
+        # The candidate before #195 pointed to RenderContracts. Its recorded scope
+        # must not depend on the examples available in today's checkout.
+        original = dict(row, scope="レンダリング / Rendering",
+                        reference_source=row["reference_source"].replace("eng/BlazorModes", "tests/RenderContracts"))
+        with patch.object(evidence.profiles, "SOURCE", self.root / "absent.json"):
+            for example in ("RenderContracts", "RetiredExample"):
+                url = original["reference_source"].replace("RenderContracts", example)
+                viewed = self.invoke("candidate-v1", package, dict(original, reference_source=url), expected)
+                self.assertEqual([original["scope"], original["pending"]], viewed["context"]["limitations"])
+        for invalid in (None, "", original["reference_source"].replace(COMMIT, "b" * 64),
+                        original["reference_source"] + "/../EditingContracts"):
+            with self.subTest(reference=invalid), self.assertRaisesRegex(ValueError, "reference"):
+                self.invoke("candidate-v1", package, dict(original, reference_source=invalid), expected)
+
     def test_optional_package_diagnostics_keep_their_own_scope(self):
         row = next(row for row in self.rows if row["id"] == "Immutive.Immutability")
         package, data, expected = self.fixture(row)

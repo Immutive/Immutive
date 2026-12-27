@@ -10,6 +10,7 @@ from tempfile import TemporaryDirectory
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from eng import release_route, route
+from assurance import profiles
 from assurance.v1 import report as legacy
 
 KINDS = ("candidate-v1", "measured-source-v1", "measured-report-v1")
@@ -36,8 +37,7 @@ def candidate(data, package, expected):
             and data["product"] == owner and data["stage"] == "candidate"
             and data["publication"] is False, "Candidate identity or stage")
     require(not diagnostics or owner == route.IMM, "Unexpected package diagnostics")
-    require(all(type(data[key]) is str and data[key].strip() for key in ("scope", "pending")),
-            "Expected candidate scope and limitations")
+    profile = profiles.recorded(data, commit)
     release_route.check_candidate(data, diagnostics=diagnostics)
     # A one-package read checks that package, not completeness of a release unit.
     # Isolate a copy so the existing directory validator can keep its exact-set rule.
@@ -56,7 +56,7 @@ def candidate(data, package, expected):
                 package_sha256=data["sha256"], package_bytes=data["bytes"],
                 checks=[dict(id=key, status=value, evidence=None) for key, value in data["checks"].items()],
                 coverage=[], metrics=[], package_diagnostics=data.get("package_diagnostics"),
-                environment=None, limitations=[data["scope"], data["pending"]])
+                environment=None, limitations=[profile.scope, profile.pending])
 
 
 def measured(data, package, expected, *, generated):

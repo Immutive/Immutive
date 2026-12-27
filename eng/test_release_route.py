@@ -124,6 +124,27 @@ class Transfer(unittest.TestCase):
     def check(self, digest, key=route.VC, version=None, destination="rehearsal", commit=COMMIT):
         rr.verify(self.out, digest, key, version or self.version, destination, commit, [])
 
+    def test_inventory_points_to_the_reviewed_examples(self):
+        # Independent of profiles.json. Editing uses EditingDomain indirectly,
+        # and the two desktop controls share one example with different scopes.
+        examples = {
+            route.CORE: ("StructuralView/tests/StructuralView.Acceptance", "Schema"),
+            route.CORE + ".Validation": ("StructuralView/tests/ValidationContracts", "Rules"),
+            route.CORE + ".Editing": ("StructuralView/tests/EditingContracts", "Editing"),
+            route.CORE + ".Blazor": ("StructuralView/eng/BlazorModes", "Blazor"),
+            route.CORE + ".WinForms": ("StructuralView/examples/DesktopPlayground", "WinForms"),
+            route.CORE + ".Wpf": ("StructuralView/examples/DesktopPlayground", "WPF"),
+            route.INV_ID: ("StructuralView/tests/InvariantsContracts", "Contracts"),
+            route.COLL: ("ValueCollections/tests/Immutive.ValueCollections.Tests", "Equality"),
+            route.IMM_ID: ("Immutability/tests/Contracts", "Analyzer"),
+        }
+        rows = {row["id"]: row for group in self.entries.values() for row in group}
+        self.assertEqual(examples.keys(), rows.keys())
+        for name, (path, subject) in examples.items():
+            with self.subTest(package=name):
+                self.assertEqual(f"{route.REPOSITORY}/tree/{COMMIT}/products/{path}", rows[name]["reference_source"])
+                self.assertIn(subject, rows[name]["scope"])
+
     def run_verifier(self, command, *, cwd, check, env):
         self.assertTrue(check)
         self.assertEqual(cwd, route.ROOT / route.ROOTS[route.IMM])
@@ -176,6 +197,41 @@ class Transfer(unittest.TestCase):
                         self.prepare(route.IMM, row["version"])
                     self.assertFalse(self.out.exists())
             run.assert_not_called()
+
+    def test_missing_profile_fields_stop_before_diagnostics(self):
+        row, = self.entries[route.IMM]
+        with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)) as run:
+            for field in ("reference_source", "scope", "pending"):
+                with self.subTest(field=field), patch.dict(row):
+                    self.out = self.root / field
+                    del row[field]
+                    with self.assertRaisesRegex(ValueError, "candidate profile"):
+                        self.prepare(route.IMM, row["version"])
+                    self.assertFalse(self.out.exists())
+            run.assert_not_called()
+
+    def test_substituted_profile_even_with_matching_manifest(self):
+        entries = {entry["id"]: entry for entry in self.entries[route.SV]}
+        version = entries[route.CORE]["version"]
+        digest = self.prepare(route.SV, version)
+        manifest = self.out / "release.json"
+        original = manifest.read_bytes()
+        for field, target, other in (("reference_source", ".Blazor", ".Editing"),
+                                     ("scope", ".WinForms", ".Wpf"),
+                                     ("pending", ".Editing", ".Validation")):
+            path = self.out / "quality" / f"{route.CORE}{target}.json"
+            saved = path.read_bytes()
+            row = json.loads(saved)
+            row[field] = entries[route.CORE + other][field]
+            path.write_bytes(rr.report.encode(row))
+            data = json.loads(original)
+            data["quality"][path.name] = sha256(path.read_bytes()).hexdigest()
+            manifest.write_bytes(rr.report.encode(data))
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, "candidate profile"):
+                self.check(sha256(manifest.read_bytes()).hexdigest(), route.SV, version)
+            path.write_bytes(saved)
+            manifest.write_bytes(original)
+        self.check(digest, route.SV, version)
 
     @patch.object(rr.subprocess, "run")
     def test_candidate_checks_even_with_matching_manifest(self, run):
