@@ -17,6 +17,7 @@
     <EmbeddedResource Include="$(Business)/Ledger.cs" LogicalName="Ledger.cs" />
     <EmbeddedResource Include="$(Business)/Catalog.cs" LogicalName="Catalog.cs" />
     <Compile Include="$(Editor)/Documents.cs" Link="Configuration/Documents.cs" />
+    <Compile Include="$(Business)/OrderText.cs" Link="Business/OrderText.cs" />
     <ProjectReference Include="../../../products/StructuralView/src/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj" />
     <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
     <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
