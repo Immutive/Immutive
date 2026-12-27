@@ -87,7 +87,58 @@ def check_storage(page):
     expect(find(".sv-save")).to_be_enabled()
 
 
+def check_lost_reply(chromium, url):
+    # A separate ephemeral profile keeps this real committed order out of the other checks.
+    with chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE_PATH") or shutil.which("chromium")) as browser:
+        page = browser.new_page()
+        find = page.locator
+        # Lose the acknowledgement after the real worker confirms the SQLite commit.
+        def lose_first_reply(route):
+            response = route.fetch()
+            source = response.text()
+            assert source.count("return true;") == 1
+            body = "let loseReply = true;\n" + source.replace(
+                "return true;", "if (loseReply) { loseReply = false; throw new Error('lost reply'); } return true;")
+            route.fulfill(response=response, body=body)
+
+        page.route("**/storage/client.mjs*", lose_first_reply)
+        page.goto(url)
+        stock = find(".catalog tbody tr:first-child td:nth-child(3)")
+        expect(stock).to_have_text("40", timeout=45000)
+        find('[aria-label="Add product 1"]').click()
+        save = find(".sv-save")
+        save.click()
+        expect(find("#notice")).to_contain_text("Storage unavailable")
+        expect(find("#draftUndo")).to_be_enabled()
+        save.click()
+        expect(find("#notice")).to_contain_text("Check saved orders")
+        expect(find("#refresh-stock")).to_have_count(0)
+        expect(find("#version")).to_have_text("Revision 0")
+        expect(find("#orders option")).to_have_count(1)
+        expect(find("#undo")).to_be_disabled()
+        expect(find("#draftUndo")).to_be_enabled()
+        expect(stock).to_have_text("40")
+        find("#language").click()
+        expect(find("#notice")).to_contain_text("保存済みの注文を確認")
+        find(".sv-fields input").first.fill("Updated")
+        find(".sv-fields input").first.press("Tab")
+        save.click()
+        expect(find("#notice")).to_contain_text("保存済みの注文を確認")
+        expect(find("#version")).to_have_text("更新番号 0")
+        expect(find("#refresh-stock")).to_have_count(0)
+        page.reload()
+        expect(find("#version")).to_have_text("更新番号 1", timeout=45000)
+        expect(find("#orders option")).to_have_count(2)
+        expect(stock).to_have_text("39")
+        find("#orders").select_option("1")
+        expect(find(".sv-fields input").first).to_have_value("Walk-in")
+        expect(find("#total")).to_have_text("$3.95")
+        print("PASS lost acknowledgement, no duplicate order after retry and reload")
+
+
 def verify(chromium, profile, url):
+    check_lost_reply(chromium, url)
+
     def launch():
         return chromium.launch_persistent_context(profile, executable_path=os.environ.get(
             "CHROMIUM_EXECUTABLE_PATH") or shutil.which("chromium"), headless=True)
