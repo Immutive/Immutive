@@ -167,13 +167,18 @@ public sealed partial record Factory
         var machines = draft.Machines.ToDictionary(row => row.Id);
         var shifts = draft.Shifts.ToDictionary(row => row.Id);
         var products = new HashSet<string>(StringComparer.Ordinal);
+        Dictionary<string, IGrouping<string, ProductRow>>? duplicateProducts = null;
         foreach (var row in draft.Products)
         {
             Text(row.Code, nameof(Draft.Products), row.Id, nameof(ProductRow.Code), 24);
             Text(row.Name, nameof(Draft.Products), row.Id, nameof(ProductRow.Name), 80);
             if (row.Code is not null && !products.Add(row.Code))
-                foreach (var duplicate in draft.Products.Where(other => other.Code == row.Code))
-                    Add(nameof(Draft.Products), duplicate.Id, nameof(ProductRow.Code), "製品コードが重複しています。", "Product codes must be unique (case-sensitive).");
+            {
+                duplicateProducts ??= DuplicateGroups(draft.Products, item => item.Code);
+                if (duplicateProducts.Remove(row.Code, out var group))
+                    foreach (var duplicate in group)
+                        Add(nameof(Draft.Products), duplicate.Id, nameof(ProductRow.Code), "製品コードが重複しています。", "Product codes must be unique (case-sensitive).");
+            }
         }
         foreach (var row in draft.Lines)
         {
@@ -205,6 +210,7 @@ public sealed partial record Factory
             }
         }
         var combinations = new HashSet<(int, string)>();
+        Dictionary<(int, string), IGrouping<(int, string), RateRow>>? duplicateRates = null;
         foreach (var row in draft.Rates)
         {
             Number(row.Speed, 1_000_000m, true, nameof(Draft.Rates), row.Id, nameof(RateRow.Speed));
@@ -213,8 +219,12 @@ public sealed partial record Factory
             if (row.Product is null || !products.Contains(row.Product))
                 Add(nameof(Draft.Rates), row.Id, nameof(RateRow.Product), "登録済みの製品コードを選んでください。", "Select a registered product code.");
             else if (!combinations.Add((row.MachineId, row.Product)))
-                foreach (var duplicate in draft.Rates.Where(other => other.MachineId == row.MachineId && other.Product == row.Product))
-                    Add(nameof(Draft.Rates), duplicate.Id, nameof(RateRow.Product), "同じ設備・製品の速度が重複しています。", "Each machine/product pair must have exactly one rate.");
+            {
+                duplicateRates ??= DuplicateGroups(draft.Rates, item => (item.MachineId, item.Product));
+                if (duplicateRates.Remove((row.MachineId, row.Product), out var group))
+                    foreach (var duplicate in group)
+                        Add(nameof(Draft.Rates), duplicate.Id, nameof(RateRow.Product), "同じ設備・製品の速度が重複しています。", "Each machine/product pair must have exactly one rate.");
+            }
         }
         foreach (var row in draft.Shifts)
         {
@@ -256,6 +266,13 @@ public sealed partial record Factory
         }
         return problems.Distinct().ToArray();
     }
+
+    // Build only on the first repeat. Consume each group at its second row so diagnostic
+    // order still follows the original validation loop, even with interleaved errors.
+    private static Dictionary<TKey, IGrouping<TKey, TRow>> DuplicateGroups<TRow, TKey>(
+        ImmutableArray<TRow> rows, Func<TRow, TKey> key) where TKey : notnull =>
+        rows.GroupBy(key).Where(group => group.Key is not null && group.Count() > 1)
+            .ToDictionary(group => group.Key);
 
     private static bool ValidText(string? text, int maximum)
     {
