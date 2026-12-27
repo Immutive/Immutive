@@ -93,9 +93,9 @@ public sealed class EditTargets : IReadOnlyList<StructurePath>
         {
             if (selected != null || id != (step < path.Count ? path[step].MemberId : column?.Member)) return null;
             cursor.Find(); // Check the lifetime even when schema metadata is unnecessary.
-            // The generator already matched the member on its exact schema. For
-            // derived schemas recheck the placement, including removals via Without.
-            return selected = cursor.Draft.GeneratedLayout ? Target : cursor.Describe(slot, id);
+            // Look up the current declaration, even for a hand-written adapter.
+            // Other placements (e.g. reflection) require the full catalog lookup.
+            return selected = cursor.Declares(id) ? Target : cursor.Describe(slot, id);
         }
 
         internal void Bind(IEditFields root, StructurePath location, Column? rows)

@@ -42,7 +42,7 @@ public partial class EditSession<T, TFields> where T : class
         this.fields = fields;
         this.build = build;
         Original = original;
-        draft = new(context, Edited, ReferenceEquals(schema, definition));
+        draft = new(context, Edited);
     }
 
     /// <summary>Identify a repeat outside other collections, with the same schema checks as field binding.</summary>

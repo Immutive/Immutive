@@ -300,7 +300,12 @@ var fields = Shipment.StructureFields;
 var feeTargets = EditTargets.At(StructurePath.Root.AppendMember("Fee"));
 Check(feeTargets.Problems(edit.Fields, "Fee", "check").Single().Target == edit.Fields.Fee.Problem("").Target,
     "Resolve against the new baseline after a commit");
-var reduced = schema.Without(fields.Fee).BeginEdit(original);
+var noFee = schema.Without(fields.Fee);
+var manualSubset = new EditSession<Shipment, ManualSubset>(noFee, noFee, original,
+    scope => new(scope), scope => scope.Original);
+Check(feeTargets.Problems(manualSubset.Fields, "Fee", "secret") is [{ Target: "?", Message: "" }],
+    "A hand-written binding may pass the reduced schema as both arguments");
+var reduced = noFee.BeginEdit(original);
 Check(feeTargets.Problems(reduced.Fields, "Fee", "secret")
     is [{ Message: "", Target: "?" }], "A removed placement cannot receive a diagnostic");
 try
@@ -882,5 +887,15 @@ internal static class ValidationBaseline
         if (notifications != before + 1 || await edit.CommitAsync(Save) || saves != 0 ||
             !await edit.CommitConfirmedAsync(Save) || saves != 1 || edit.Original.Window.End != 40)
             throw new Exception("Warning or notification contract changed");
+    }
+}
+
+
+internal sealed class ManualSubset(EditScope<Shipment> scope) : IEditFields
+{
+    public void Visit(IEditVisitor visitor)
+    {
+        if (scope.Describe(visitor, 2, "Fee") is { } member)
+            visitor.Field(member, scope.Field(2, "Fee", scope.Original.Fee), false);
     }
 }

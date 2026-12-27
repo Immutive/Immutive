@@ -586,6 +586,23 @@ internal sealed partial class DefinitionContext
             return new(current!, declarations);
         });
 
+    // A generated edit binding only needs to know whether the member is still
+    // present. Follow the current declarations, including transformed children.
+    // A false result requires a catalog lookup for non-declared placements.
+    internal bool Declares(DefinitionPath parent, string id)
+    {
+        var current = this;
+        var steps = parent.Steps;
+        for (int i = 0; i < steps.Length; i++)
+        {
+            if (steps[i] is not string name || !current.members.TryGetValue(name, out var member) ||
+                member.Context is not { } child) return false;
+            if (member.Repeated && (++i == steps.Length || steps[i] is not null)) return false;
+            current = child;
+        }
+        return current.members.ContainsKey(id);
+    }
+
     internal E.FieldDefinition Find(DefinitionPath path)
         => Resolve(path).Field;
 

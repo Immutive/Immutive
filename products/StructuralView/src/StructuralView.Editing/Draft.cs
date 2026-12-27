@@ -28,11 +28,10 @@ internal sealed class Node
     };
 }
 
-internal sealed class Draft(DefinitionContext context, Action notify, bool generatedLayout)
+internal sealed class Draft(DefinitionContext context, Action notify)
 {
     internal DefinitionContext Context => context;
     internal Node? Root;
-    internal bool GeneratedLayout => generatedLayout;
     internal bool Expired;
     internal bool Saving;
     internal bool Batching;
@@ -74,6 +73,8 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
         var column = parent != null && ReferenceEquals(parent.Path, path) ? parent.Column(id) : Resolve(id);
         return column is { } c ? new(c.Id, Address(slot), c.Label) : null;
     }
+
+    internal bool Declares(string id) => draft.Context.Declares(path, id);
 
     private DefinitionPath Path => path;
 

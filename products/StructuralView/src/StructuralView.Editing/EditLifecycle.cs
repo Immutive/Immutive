@@ -115,7 +115,7 @@ public partial class EditSession<T, TFields> where T : class
         previewRules?.Clear();
         draft.Expired = true;
         Original = value;
-        draft = new(context, Edited, draft.GeneratedLayout);
+        draft = new(context, Edited);
         ExternalUpdate = null;
         ResetHistory();
         InvalidateCheck();
