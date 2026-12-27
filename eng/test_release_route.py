@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from assurance import evidence
 from assurance.test_report import COMMIT, sample
 from eng import release_route as rr, route
 from eng.file_fixtures import temporary_symlink
@@ -198,6 +199,22 @@ class Transfer(unittest.TestCase):
                     self.assertFalse(self.out.exists())
             run.assert_not_called()
 
+    def test_candidate_locations_stop_before_diagnostics(self):
+        row, = self.entries[route.IMM]
+        with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)) as run:
+            for field in ("report", "json", "reproduction"):
+                with self.subTest(field=field), patch.dict(row):
+                    self.out = self.root / field
+                    del row[field]
+                    with self.assertRaisesRegex(ValueError, "candidate location"):
+                        self.prepare(route.IMM, row["version"])
+                    self.assertFalse(self.out.exists())
+            self.out = self.root / "commit"
+            with patch.dict(row, commit="b" * 64), self.assertRaisesRegex(ValueError, "candidate commit"):
+                self.prepare(route.IMM, row["version"])
+            self.assertFalse(self.out.exists())
+            run.assert_not_called()
+
     def test_missing_profile_fields_stop_before_diagnostics(self):
         row, = self.entries[route.IMM]
         with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)) as run:
@@ -226,6 +243,42 @@ class Transfer(unittest.TestCase):
                         self.prepare(route.IMM, row["version"])
                     self.assertFalse(self.out.exists())
             run.assert_not_called()
+
+    def test_candidate_locations_even_with_matching_digests(self):
+        entries = {entry["id"]: entry for entry in self.entries[route.SV]}
+        name = route.CORE + ".Blazor"
+        version = entries[name]["version"]
+        digest = self.prepare(route.SV, version)
+        manifest = self.out / "release.json"
+        original = manifest.read_bytes()
+        path = self.out / "quality" / f"{name}.json"
+        saved = path.read_bytes()
+        row = json.loads(saved)
+        package = self.out / "packages" / f"{name}.{version}.nupkg"
+        expected = (name, version, COMMIT)
+        prefix = f"{name}/{version}/candidate/{COMMIT}/"
+        self.assertEqual(prefix + "index.html", row["report"])
+        self.assertEqual(prefix + "report.json", row["json"])
+        self.assertEqual(f"{route.REPOSITORY}/blob/{COMMIT}/assurance/README.md", row["reproduction"])
+
+        for field, wrong in (("report", entries[route.CORE + ".Editing"]["report"]),
+                             ("json", row["json"].replace(version, "99.0.0")),
+                             ("json", row["json"].replace(COMMIT, "b" * 64)),
+                             ("reproduction", row["reproduction"].replace(COMMIT, "main"))):
+            path.write_bytes(rr.report.encode(row | {field: wrong}))
+            pinned = sha256(path.read_bytes()).hexdigest()
+            data = json.loads(original)
+            data["quality"][path.name] = pinned
+            manifest.write_bytes(rr.report.encode(data))
+            with self.subTest(handoff=wrong), self.assertRaisesRegex(ValueError, "candidate location"):
+                self.check(sha256(manifest.read_bytes()).hexdigest(), route.SV, version)
+            with self.subTest(single=wrong), self.assertRaisesRegex(ValueError, "candidate location"):
+                evidence.read("candidate-v1", path, package, expected, pinned)
+
+        path.write_bytes(saved)
+        manifest.write_bytes(original)
+        self.check(digest, route.SV, version)
+        evidence.read("candidate-v1", path, package, expected, sha256(saved).hexdigest())
 
     def test_substituted_profile_even_with_matching_manifest(self):
         entries = {entry["id"]: entry for entry in self.entries[route.SV]}
