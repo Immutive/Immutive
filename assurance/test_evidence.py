@@ -2,6 +2,7 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -261,9 +262,11 @@ class Evidence(unittest.TestCase):
             self.assertEqual(kind, json.loads(result.stdout)["input"]["kind"])
             for language in ("ja", "en"):
                 displayed = subprocess.run(result.args + ["--format", language], capture_output=True,
+                                           env=dict(os.environ, PYTHONIOENCODING="ascii"),
                                            text=True, encoding="utf-8", check=True)
                 self.assertIn(kind, displayed.stdout)
                 self.assertIn(expected[0], displayed.stdout)
+                self.assertIn("総合合格なし" if language == "ja" else "no overall pass", displayed.stdout)
         after = {path.relative_to(self.root): path.read_bytes() for path in self.root.rglob("*") if path.is_file()}
         self.assertEqual(before, after)
         self.assertEqual(self.files, report.render(self.feed, COMMIT))

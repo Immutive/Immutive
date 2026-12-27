@@ -172,7 +172,13 @@ def main():
     parser.add_argument("--format", choices=("json", "ja", "en"), default="json")
     args = parser.parse_args()
     value = read(args.kind, args.source, args.package, (args.id, args.version, args.commit), args.source_sha256)
-    print(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) if args.format == "json" else text(value, args.format))
+    if args.format == "json":
+        print(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False))
+    else:
+        # Redirected output on Windows can otherwise use a legacy code page.
+        if sys.stdout is sys.__stdout__:
+            sys.stdout.reconfigure(encoding="utf-8")
+        print(text(value, args.format))
 
 
 if __name__ == "__main__":
