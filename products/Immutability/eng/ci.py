@@ -67,33 +67,13 @@ def check(release_packages=None):
         import os, shutil
         host = Path(directory) / "vscode"
         shutil.copytree(ROOT / "experiments/hosts/vscode", host)
-        (host / "build.py").write_text('''import json,sys,subprocess
-from pathlib import Path
-p=Path(sys.argv[2])
-p.mkdir()
-(p/"global.json").write_text('{"sdk":{"version":"10.0.405","rollForward":"disable"}}')
-(p/"Sample.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><EnableNETAnalyzers>false</EnableNETAnalyzers><LangVersion>13.0</LangVersion></PropertyGroup></Project>')
-(p/"Related.cs").write_text("".join(f"sealed record Reading{i}(int Id, double Value);\\n" for i in range(998)))
-for t,file,output in [("Sample","Models.cs","expected.json"),("Owner","Owner.cs","parents.json")]:
-    first="public static string Values => default;" if t=="Sample" else ""
-    line="public static string Check => Sample.Values;"
-    (p/file).write_text(f"sealed class {t} {{\\n{first}\\n{line}\\n}}\\n")
-    start=line.index("Sample.Values")+1
-    exp={"string":[]}
-    for name in ["int","bool"]:
-        exp[name]=[dict(id="CS0029",message=f"Cannot implicitly convert type '{name}' to 'string'",span=[3,start,3,start+len("Sample.Values")])]
-    (p/output).write_text(json.dumps(exp))
-subprocess.run(["dotnet","build","-c","Release"],cwd=p,check=True)
-print("Compiler only, no package reference",flush=True)''')
-        js=host/"test.js"
-        js.write_text(js.read_text().replace("ImmutableArray<int>","string").replace("int[]","int").replace("IReadOnlyList<int>","bool").replace("=== vscode.DiagnosticSeverity.Warning","=== vscode.DiagnosticSeverity.Error"))
         script = host / "run.sh"
         s = script.read_text().replace("for n in 1 1000; do", """original=$package
-for index in 0 1; do
+for index in 0 1 2 3; do
   n=1000
   results="$tmp/result-$index"
   mkdir -p "$results"
-  if [[ $index == 0 || $index == 3 ]]; then package=$original; else package=$2; fi
+  if [[ $index == 0 || $index == 3 ]]; then export IMM_EDITOR_SAME_FILE=1; else export IMM_EDITOR_SAME_FILE=0; fi
   echo "ARM $index"
 """).replace('cache-$n','cache-$index').replace('project-$n','project-$index').replace('profile-$n','profile-$index')
         s = s.replace('print("Verified",', 'print("TIMES", [(x["type"], x["ms"], x.get("parentMs"), x.get("notifiedMs"), x.get("parentNotifiedMs")) for x in result["rows"]])\nprint("Verified",')
@@ -103,7 +83,7 @@ for index in 0 1; do
   python3 - "$IMM_EDITOR_RESULT" """.rstrip())
         script.write_text(s)
         env = dict(os.environ, IMM_EDITOR_CODE_VERSION="1.151.1", IMM_EDITOR_CSHARP_VERSION="11.10.7", IMM_EDITOR_DEPENDENTS="1")
-        subprocess.run(["bash",str(script),str(next(feed.glob("*.nupkg"))), str(next(feed.glob("*.nupkg")))],cwd=ROOT,env=env,check=True)
+        subprocess.run(["bash",str(script),str(next(feed.glob("*.nupkg")))],cwd=ROOT,env=env,check=True)
 
 
 if __name__ == "__main__":

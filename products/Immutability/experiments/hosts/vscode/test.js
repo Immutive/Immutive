@@ -17,7 +17,7 @@ function diagnostics(uri) {
       span: [d.range.start.line + 1, d.range.start.character + 1,
              d.range.end.line + 1, d.range.end.character + 1],
       severity: d.severity, source: d.source
-    }));
+    })).sort((a,b) => a.span[0] - b.span[0] || a.span[1] - b.span[1]);
 }
 
 exports.run = async function () {
@@ -49,11 +49,9 @@ exports.run = async function () {
     return actual.every(d => d.severity === vscode.DiagnosticSeverity.Warning)
       && JSON.stringify(actual.map(({id, message, span}) => ({id, message, span}))) === JSON.stringify(expected);
   }
-  let observe;
   const observer = vscode.languages.onDidChangeDiagnostics(event => {
-    const at = performance.now();
-    if (event.uris.some(u => u.toString() === doc.uri.toString())) { changes++; observe?.(doc.uri, at); }
-    if (ownerUri && event.uris.some(u => u.toString() === ownerUri.toString())) { parentChanges++; observe?.(ownerUri, at); }
+    if (event.uris.some(u => u.toString() === doc.uri.toString())) changes++;
+    if (ownerUri && event.uris.some(u => u.toString() === ownerUri.toString())) parentChanges++;
   });
 
   let ownerOpened = false;
@@ -67,15 +65,6 @@ exports.run = async function () {
     const parentBefore = parentChanges;
     const range = new vscode.Range(doc.positionAt(offset), doc.positionAt(offset + previous.length));
     assert.equal(doc.getText(range), previous);
-    let notified, parentNotified;
-    observe = (uri, at) => {
-      if (doc.version <= version) return;
-      if (uri.toString() === doc.uri.toString()) {
-        if (matches(diagnostics(uri), expected[type])) notified ??= at;
-        else notified = undefined;
-      } else if (matches(diagnostics(uri), parents[type])) parentNotified ??= at;
-      else parentNotified = undefined;
-    };
     const start = performance.now();
     assert.ok(await editor.edit(e => e.replace(range, type)));
     assert.ok(doc.version > version);
@@ -107,10 +96,7 @@ exports.run = async function () {
         assert.equal(doc.getText(), saved.replace(clean, type));
         if (owner) assert.equal(owner.isDirty, false);
         if (observeClosed && parent.length) assert.ok(matches(parent, parents[type]), 'Stale closed parent');
-        observe = undefined;
-        return {type, notifiedMs: notified === undefined ? undefined : +(notified - start).toFixed(2),
-          parentNotifiedMs: parentNotified === undefined ? undefined : +(parentNotified - start).toFixed(2),
-          ms: +first.toFixed(2), version: doc.version, events: changes - before, current,
+        return {type, ms: +first.toFixed(2), version: doc.version, events: changes - before, current,
           parentMs: parentFirst === undefined ? undefined : +parentFirst.toFixed(2),
           parentEvents: ownerUri ? parentChanges - parentBefore : undefined, parent};
       }
