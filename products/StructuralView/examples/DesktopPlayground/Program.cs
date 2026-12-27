@@ -21,6 +21,8 @@ internal static partial class Program
         if (args is ["--measure-grid"])
         {
             MeasureGridChange(10000);
+            MeasureGridTimings(50);
+            MeasureGridTimings(10000);
             return;
         }
         var shipment = new Shipment(new(10, 20), [new(7, 5m, 2), new(8, 6m, 1)], 1m, "Box");
@@ -95,6 +97,7 @@ internal static partial class Program
             Exercise(() => CheckOrderTransfer(args.Contains("--clipboard")));
             Exercise(CheckHeaders);
             Exercise(CheckGridWrites);
+            Exercise(CheckGridSequence);
             Exercise(() => MeasureGridChange(50));
             Exercise(() => MeasureDesktop(50));
             Exercise(() => MeasureDesktop(10000));
