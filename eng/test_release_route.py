@@ -11,6 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from assurance.test_report import COMMIT, sample
 from eng import release_route as rr, route
+from eng.file_fixtures import temporary_symlink
 from products.Immutability.eng import verify_package as analyzer
 
 
@@ -229,11 +230,11 @@ class Transfer(unittest.TestCase):
             path.rename(backup)
             with self.assertRaises(ValueError):
                 self.check(digest)
-            path.symlink_to(backup)
-            with self.assertRaises(ValueError):
-                self.check(digest)
-            path.unlink()
+            with self.subTest(symlink=folder), temporary_symlink(path, backup):
+                with self.assertRaises(ValueError):
+                    self.check(digest)
             backup.rename(path)
+        self.check(digest)
 
     def test_feed_change_after_inspection(self):
         file = next(self.feed.glob("Immutive.ValueCollections.*.nupkg"))
