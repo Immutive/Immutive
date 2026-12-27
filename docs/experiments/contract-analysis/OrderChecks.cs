@@ -11,34 +11,37 @@ internal static class OrderChecks
     private const string Count = "Use 1 to 100 lines.";
     private const int MaxRows = 100;
     private enum Result { Accepted, IdOrCustomerError, CountError, NullReference }
+    private readonly record struct Reply(string? Message, bool Threw = false);
 
     // ValidName describes the fixture independently of the parsed helper.
     private sealed record Sample(long Id, bool Occupied, bool Missing, string? Name, bool ValidName, int Rows)
     {
+        internal bool ValidCustomer(int limit) => ValidName && Name!.Length <= limit;
+
         internal Result Expected(int customerLimit)
         {
             if (Id <= 0 || Occupied) return Result.IdOrCustomerError;
             if (Missing) return Result.NullReference;
-            if (!ValidName || Name!.Length > customerLimit) return Result.IdOrCustomerError;
+            if (!ValidCustomer(customerLimit)) return Result.IdOrCustomerError;
             // All lines have distinct SKUs, sufficient stock and one unit each.
             return Rows is >= 1 and <= MaxRows ? Result.Accepted : Result.CountError;
         }
 
-        internal Result Observe(Presence.Add add)
+        internal Reply Replay(Presence.Add add)
         {
             int?[]? units = Rows < 0 ? null : [.. Enumerable.Repeat<int?>(1, Rows)];
-            try
-            {
-                return add(Id, Missing, Name, units, occupied: Occupied) switch
-                {
-                    null => Result.Accepted,
-                    Identity => Result.IdOrCustomerError,
-                    Count => Result.CountError,
-                    var message => throw new Exception($"Unexpected first error: {message}")
-                };
-            }
-            catch (NullReferenceException) { return Result.NullReference; }
+            try { return new(add(Id, Missing, Name, units, occupied: Occupied)); }
+            catch (NullReferenceException) { return new(null, Threw: true); }
         }
+
+        internal Result Observe(Presence.Add add) => Replay(add) switch
+        {
+            { Threw: true } => Result.NullReference,
+            { Message: null } => Result.Accepted,
+            { Message: Identity } => Result.IdOrCustomerError,
+            { Message: Count } => Result.CountError,
+            var reply => throw new Exception($"Unexpected first error: {reply.Message}")
+        };
     }
 
     private static IEnumerable<Sample> Inputs()
@@ -155,6 +158,75 @@ internal static class OrderChecks
         catch (NotSupportedException) when (unsupported.Limit == null) { }
     }
 
+    private static void FirstRejection(string ledger, Presence.Add original)
+    {
+        const string id = "id <= 0 || Orders.ContainsKey(id)";
+        const string customer = "!ValidCustomer(draft.Customer)";
+        const string first = id + " || " + customer;
+        const string reversed = customer + " || " + id;
+        var translation = BusinessDataManagement.OrderText.Error(Identity, ja: true);
+        var translated = Presence.Order(Impact.ReplaceOnce(ledger, Identity, translation));
+        var reordered = Impact.ReplaceOnce(ledger, first, reversed);
+        var changed = Presence.Order(reordered);
+        // Test-only labels from a second compilation. Neither the shared message nor
+        // the source position is a diagnostic key supplied by the application.
+        Presence.Add Trace(string source, string guard)
+        {
+            var annotated = guard.Replace(id, $"Mark({id}, \"Id\")", StringComparison.Ordinal)
+                .Replace(customer, $"Mark({customer}, \"Customer\")", StringComparison.Ordinal);
+            var probe = Impact.ReplaceOnce(source, $"if ({guard})", $$"""
+                string? firstFailure = null;
+                bool Mark(bool failed, string field)
+                {
+                    if (failed) firstFailure = field;
+                    return failed;
+                }
+                if ({{annotated}})
+                """);
+            return Presence.Order(Impact.ReplaceOnce(probe, $"return \"{Identity}\";", "return firstFailure;"));
+        }
+        var left = Trace(ledger, first);
+        var right = Trace(reordered, reversed);
+        int wording = 0, ambiguous = 0, moved = 0, exceptions = 0;
+        foreach (var sample in Inputs())
+        {
+            var prior = sample.Replay(original);
+            var next = sample.Replay(changed);
+            var localized = sample.Replay(translated);
+            if (localized != (prior.Message == Identity ? new Reply(translation) : prior))
+                throw new Exception("Changing the literal changed the outcome.");
+            if (localized != prior) wording++;
+
+            bool invalidId = sample.Id <= 0 || sample.Occupied;
+            if (sample.Missing && invalidId)
+            {
+                if (prior.Message != Identity || !next.Threw) throw new Exception("Lost short circuit.");
+                exceptions++;
+            }
+            else if (next != prior) throw new Exception("Unexpected change in the order result.");
+            else if (prior.Message == Identity) ambiguous++;
+
+            var a = sample.Replay(left);
+            var b = sample.Replay(right);
+            // The fixture states which names are valid independently of Book.ValidCustomer.
+            // Missing drafts never yield a customer error. Evaluating them throws.
+            var idError = new Reply("Id");
+            var nameError = new Reply("Customer");
+            var expected = invalidId ? idError : sample.Missing ? new Reply(null, Threw: true)
+                : !sample.ValidCustomer(60) ? nameError : prior;
+            var expectedNext = sample.Missing ? new Reply(null, Threw: true)
+                : !sample.ValidCustomer(60) ? nameError : expected;
+            if (a != expected || b != expectedNext)
+                throw new Exception($"Trace disagrees for ID {sample.Id}, occupied {sample.Occupied}, " +
+                    $"draft missing {sample.Missing}, name length {sample.Name?.Length}, rows {sample.Rows}.");
+            if (!a.Threw && !b.Threw && a != b) moved++;
+        }
+        if ((wording, ambiguous, moved, exceptions) != (137, 135, 70, 2))
+            throw new Exception($"Order observations: {wording} wording, {ambiguous} ambiguous, {moved} moved, {exceptions} exceptions.");
+        Console.WriteLine($"First rejection: {wording} wording changes; {ambiguous} identical ambiguous replies, " +
+            $"{moved} location changes in test traces only, {exceptions} new exceptions.");
+    }
+
     internal static void Run()
     {
         var ledger = Impact.Resource("Ledger.cs");
@@ -179,6 +251,7 @@ internal static class OrderChecks
         }
         if ((total, lost, reasons) != (153, 2, 3)) throw new Exception("Order coverage changed.");
         Console.WriteLine($"{total} paired inputs: {lost} newly rejected, {reasons} first errors changed.");
+        FirstRejection(ledger, before);
 
         if (before(1L << 32, false, "A", [1]) != null ||
             before(long.MaxValue, true, null, null, occupied: true) != Identity ||
