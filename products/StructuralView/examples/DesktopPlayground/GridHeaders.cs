@@ -14,8 +14,33 @@ using W = System.Windows.Controls;
 
 internal static partial class Program
 {
+    private static void CheckLocalizedTransfer()
+    {
+        var culture = CultureInfo.GetCultureInfo("de-DE");
+        var session = Shipment.StructureSchema.BeginEdit(new Shipment(new(10, 20),
+            [new(7, -80.5m, 1), new(8, 5m, 1)], 1m, "Box"));
+        var parcels = Shipment.StructureFields.Parcels.Source;
+        using var left = FormsGrid.Create(session, parcels, culture: culture);
+        using var right = WpfGrid.Create(session, parcels, culture: culture);
+        right.Measure(new X.Size(700, 220));
+        right.Arrange(new X.Rect(0, 0, 700, 220));
+        right.UpdateLayout();
+        left.ClearSelection();
+        left.Rows[0].Cells[1].Selected = true;
+        right.SelectedCells.Clear();
+        right.SelectedCells.Add(new W.DataGridCellInfo(right.Items[1], right.Columns[1]));
+        var copy = left.CopySelection();
+        Assert(copy == "'-80,5" && right.PasteSelection(copy) == PasteResult.Applied &&
+            session.Fields.Parcels.ByKey(8).Price.Value == -80.5m, "WinForms to WPF localized numeric clipboard");
+        session.Fields.Parcels.ByKey(7).Price.Set(10m);
+        copy = right.CopySelection();
+        Assert(copy == "'-80,5" && left.PasteSelection(copy) == PasteResult.Applied &&
+            session.Fields.Parcels.ByKey(7).Price.Value == -80.5m, "WPF to WinForms localized numeric clipboard");
+    }
+
     private static void CheckHeaders()
     {
+        CheckLocalizedTransfer();
         var session = Shipment.StructureSchema.BeginEdit(new Shipment(new(10, 20),
             [new(7, 5m, 2), new(8, 6m, 1), new(9, 6m, 1)], 1m, "Box"));
         session.EnableHistory(10);

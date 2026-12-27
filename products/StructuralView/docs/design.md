@@ -349,6 +349,8 @@ Compose parent and cell policies with Restrict. Refresh the session after extern
 
 The clipboard uses tab-separated text with doubled quotes and quoted multiline cells. Text resembling a formula is prefixed with an apostrophe. The importer recognizes this escape. Numeric formatting and parsing come from each binding. A selection must match the rectangle exactly. Paste checks all destinations before writing and again after staging the entire candidate. Rejection restores the previous draft without a change event. Keep policy, conversion and validation callbacks pure. Recreate ranges after saving.
 
+A signed number can also need protection. For example, copying a decimal shown as `-80,5` in German produces `'-80,5`. When the destination uses the same format, paste removes the one protective apostrophe before parsing the number. A custom positive sign works the same way. Paste uses the destination parser and culture. It does not infer the source culture or recover digits rounded off for display.
+
 In the Playground, express shipping requires an available carrier and reduces the maximum fee from 100 to 10. Selecting a problem reveals its field even on another page. Duplicating a product takes the current values with a fresh key. Paste rejects duplicate destinations and builds one complete candidate for domain validation. Supply an exception predicate to Paste to map expected constructor failures to Invalid. Unexpected exceptions roll back the batch and propagate.
 
 ## Generate a Blazor editor

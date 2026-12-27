@@ -16,8 +16,53 @@ static class ReversibleContracts
 
     private static EditAccess Allow() => new(EditMode.Editable);
 
+    private static void CheckSignedClipboard()
+    {
+        var draft = Shipment.StructureSchema.BeginEdit(
+            new Shipment(new(10, 20), [new(7, -80.5m, 1), new(8, 5m, 2)], 5m, "box"));
+        var source = draft.Fields.Parcels.ByKey(7).Price;
+        var target = draft.Fields.Parcels.ByKey(8).Price;
+        var de = CultureInfo.GetCultureInfo("de-DE");
+        var formats = new EditConversions();
+        var invariant = CultureInfo.InvariantCulture;
+        EditCell Signed(EditField<decimal> f) => f.Bind(Allow, v => v.ToString("+0.00;-0.00;0.00", invariant),
+            text => (decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, invariant, out var d), d));
+        var from = new EditRange([[formats.Bind(source, Allow, de), Signed(target)]]);
+        var to = new EditRange([[formats.Bind(target, Allow, de), Signed(source)]]);
+        var tsv = from.Copy();
+        Check(tsv == "'-80,5\t'+5.00", "Keep formula protection on exported signed values: " + tsv);
+        draft.EnableHistory(4);
+        int events = 0;
+        draft.Changed += (_, _) => events++;
+        Check(draft.Paste(to, tsv!) == PasteResult.Applied && target.Value == -80.5m &&
+            source.Value == 5m && events == 1, "Restore a localized decimal and a custom sign before conversion");
+        Check(draft.Undo() && source.Value == -80.5m && target.Value == 5m && events == 2, "One undo for signed values");
+        foreach (string text in new[] { "'5", "'-80.5", "''+5.00", "'=5", "'@5", "'+1+1" })
+            Check(draft.Paste(to, "'-80,5\t" + text) == PasteResult.Invalid && events == 2 && !draft.HasChanges,
+                "Reject a malformed, doubled or unnecessary numeric escape: " + text);
+        var denied = new EditRange([[formats.Bind(target, Allow, de), formats.Bind(source, () => new(EditMode.ReadOnly), de)]]);
+        Check(draft.Paste(denied, tsv!) == PasteResult.Denied && events == 2 && !draft.HasChanges,
+            "Protection never grants permission to write a cell");
+        Check(draft.Paste(to, "'-80,5\t'+1+1") == PasteResult.Invalid && events == 2 &&
+            !draft.HasInvalidInput && !draft.HasChanges && draft.Redo() && target.Value == -80.5m,
+            "Invalid protected input cannot partially update cells or break redo");
+
+        // A numeric view can be backed by text. The clipboard follows the view,
+        // and the exponent may be outside the range of the decimal export check.
+        var log = TimingLog.StructureSchema.BeginEdit(new TimingLog([], "-1E+100"));
+        var field = log.Fields.Note;
+        var scale = new EditConversions().Add(field, "s", s => double.Parse(s, invariant),
+            value => value.ToString("R", invariant));
+        var range = new EditRange([[scale.Bind(field, Allow, invariant)]]);
+        string copy = range.Copy()!;
+        field.Set("1");
+        Check(copy.StartsWith("'-", StringComparison.Ordinal) && log.Paste(range, copy) == PasteResult.Applied &&
+            double.Parse(field.Value, invariant) == -1E+100, "Large signed exponent uses the numeric binding");
+    }
+
     internal static async Task Run(bool measure)
     {
+        CheckSignedClipboard();
         CheckFloatingPoint<Half>();
         CheckFloatingPoint<float>();
         CheckFloatingPoint<double>();

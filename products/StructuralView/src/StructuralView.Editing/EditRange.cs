@@ -53,9 +53,8 @@ public sealed class EditRange
         for (int i = 0; i < rows.Length; i++)
             for (int j = 0; j < rows[i].Length; j++)
             {
-                var value = inputs[i][j];
                 var cell = rows[i][j];
-                if (cell.IsText && value.StartsWith('\'') && ClipboardText.Unsafe(value[1..])) value = value[1..];
+                var value = ClipboardText.Unescape(inputs[i][j], cell.IsText);
                 if (!cell.Stage(value)) throw new Rejected(PasteResult.Invalid);
             }
         Check(); // Evaluate against the complete candidate, independent of column order.

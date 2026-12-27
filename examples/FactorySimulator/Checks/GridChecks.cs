@@ -48,6 +48,7 @@ internal static class GridChecks
             signed.Read(new("Machines",1,"Uptime")) == "+80.00" && signed.Working.Machines[0].Power == 9,
             "Editing the second column does not lose the signed numeric spelling");
         Reject(signed,[1],true,"'+1+1\t8","Do not interpret expressions in protected numeric input");
+        Reject(signed,[1],true,"''+80\t8","Remove a single escape, never one per layer");
         foreach (string code in new[] { "A\tB", "A\nB", "A\rB" })
         {
             e.Set(new("Rates", 1, "Product"), code);
