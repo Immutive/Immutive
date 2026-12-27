@@ -105,7 +105,7 @@
                 <tbody>
                 @foreach (var item in pending)
                 {
-                    <tr><th scope="row"><button type="button" disabled="@(!CanReveal(item))"
+                    <tr @key="(mount, item.Member.Address, item.Member.Id)"><th scope="row"><button type="button" disabled="@(!CanReveal(item))"
                             @onclick="() => Reveal(item, view, stamp)">@item.Path</button></th>
                         <td>@item.Before</td><td>@(item.Invalid ? Describe(item) : item.After)</td></tr>
                 }
@@ -321,11 +321,13 @@
         </fieldset>
     }
     @* Changing a field on blur must not insert diagnostics above the next tap target. *@
+    @* Never rebind a focused button to a different row when the list changes. *@
     @foreach (var item in errors)
     {
         @if (CanReveal(item))
         {
-            <button type="button" class="sv-error" id="@ErrorId(item)" @onclick="() => Reveal(item, view, stamp)">@item.Path · @Describe(item)</button>
+            <button @key="(mount, item.Member.Address, item.Member.Id)" type="button" class="sv-error" id="@ErrorId(item)"
+                    @onclick="() => Reveal(item, view, stamp)">@item.Path · @Describe(item)</button>
         }
         else
         {

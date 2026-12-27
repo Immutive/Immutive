@@ -101,6 +101,14 @@ def check_diagnostics(app, build, env, *, standalone):
             "Primary": ("INV001", "[GenerateInvariantFactory] public sealed partial record Sample(int Value);"),
             "Field": ("INV001", model("public int State;")),
             "Array": ("INV001", model(prop="public int[] Value { get; }")),
+            # A read-only view can alias a list. Immutable storage alone cannot certify its elements.
+            "MutableList": ("INV001", model("public List<global::DeliveryWindow>? Windows { get; }")),
+            "ReadOnlyView": ("INV001", model("public IReadOnlyList<global::DeliveryWindow>? Windows { get; }")),
+            "MutableElement": ("INV001", model("public System.Collections.Immutable.ImmutableArray<Line> Lines { get; }") +
+                               " public sealed class Line { public int Quantity { get; set; } }"),
+            # Even a collection of validated children is outside the current factory contract.
+            "ValidatedElements": ("INV001", model(
+                "public System.Collections.Immutable.ImmutableArray<global::DeliveryWindow> Windows { get; }")),
             "UnvalidatedChild": ("INV001", model("public Child? Detail { get; }") +
                                  " public sealed class Child { public int Count { get; set; } }"),
             "SelfCopy": ("INV001", model("public Sample? Parent { get; }", kind="record")),

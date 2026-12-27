@@ -696,7 +696,8 @@ internal static partial class Program
 
         void Check()
         {
-            session.ValidateWith(_ => [target.Problem("Review depot 2", warning: true)]);
+            void ReviewDepot() => session.ValidateWith(_ => [target.Problem("Review depot 2", warning: true)]);
+            ReviewDepot();
             var warning = session.Problems.Single();
             Assert(left.TryReveal(warning) && right.TryReveal(warning), "Show the nested diagnostic");
             right.UpdateLayout();
@@ -743,6 +744,29 @@ internal static partial class Program
                 target.Value == 17m && next.Value == 9m && first.Value == 5m &&
                 native.CopySelection() == "17", "Only depot 2 changes, both views follow");
             Assert(session.Undo() && target.Value == 3m && session.Redo() && next.Value == 9m, "Nested history");
+            // Only depot 2 exceeds the limit. Depot 1 also has a product 7.
+            const string limit = "Depot total exceeds 25";
+            session.ValidateWith(_ => target.Value + next.Value > 25m
+                ? [target.Problem(limit), next.Problem(limit)] : []);
+            IReadOnlyList<EditProblem> RevealTotal()
+            {
+                var current = session.Problems;
+                Assert(current.SequenceEqual([target.Problem(limit), next.Problem(limit)]) &&
+                    !left.TryReveal(first.Problem(limit)) && !right.TryReveal(first.Problem(limit)),
+                    "The total must target only the two prices in depot 2");
+                for (int row = 0; row < current.Count; row++)
+                    Assert(left.TryReveal(current[row]) && native.CurrentCell == native[price, row] &&
+                        right.TryReveal(current[row]) && managed.CurrentItem == managed.Items[row] &&
+                        managed.CurrentColumn == managed.Columns[price], $"Reveal depot 2 price in row {row}");
+                return current;
+            }
+            var excess = RevealTotal();
+            next.Set(8m);
+            Assert(session.Problems.Count == 0 && !excess.Any(p => left.TryReveal(p) || right.TryReveal(p)),
+                "At the exact limit both price diagnostics must disappear");
+            Assert(session.Undo() && next.Value == 9m, "Undo the correction");
+            RevealTotal();
+            ReviewDepot();
             first.Set(12m);
             products.Revert(7);
             Assert(first.Value == 12m && target.Value == 3m && next.Value == 9m, "Revert one child only");

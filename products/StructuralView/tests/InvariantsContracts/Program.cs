@@ -230,12 +230,18 @@ CheckViolations(issues, ["OnTime:First,Second,Deadline"]);
 Check(Checks.Order == 0 && Checks.Sign == 0, "Do not rerun rules on unchanged child snapshots");
 
 var later = DeliveryWindow.Create(30, 40);
-Check(!Schedule.TryCreate(later, second, 30, out _, out _) &&
-    Schedule.TryCreate(later, null, 40, out var rescheduled, out _) &&
+Check(!Schedule.TryCreate(later, second, 30, out rejected, out issues) && rejected == null,
+    "Replacing the first window can break both the sequence and the deadline");
+CheckViolations(issues, ["InSequence:First,Second", "OnTime:First,Second,Deadline"]);
+Check(!Schedule.TryCreate(later, second, 40, out rejected, out issues) && rejected == null,
+    "Extending the deadline alone cannot repair the sequence");
+CheckViolations(issues, ["InSequence:First,Second"]);
+Check(Schedule.TryCreate(later, null, 40, out var rescheduled, out issues) && issues.Count == 0 &&
     Route.TryCreate(rescheduled, route.Departure, out var moved, out _) &&
     moved.Schedule.First == later && moved.Schedule.Second == null &&
     route.Schedule.First == first && route.Schedule.Second == second && route.Schedule.Deadline == 30,
     "Change a child and deadline atomically, clear an optional child and reuse an unchanged departure");
+Check(Checks.Order == 1 && Checks.Sign == 1, "Only creating the replacement should evaluate its own rules");
 ApplicationUpdates.Check();
 Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, localized violations, nullable inputs, pickups, dispatch options)");
 
