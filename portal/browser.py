@@ -26,6 +26,8 @@ class PreviewServer(ThreadingHTTPServer):
 
 class Handler(SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    # Windows can map .mjs to text/plain, which prevents the order-storage worker loading.
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".mjs": "text/javascript"}
 
     def translate_path(self, path):
         if not path.startswith(self.server.base_path):

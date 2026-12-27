@@ -202,6 +202,17 @@ internal sealed class Editor
         ImmutableArray<T> Merge<T>(string table, ImmutableArray<T> original, ImmutableArray<T> edited, Func<T,int> key)
         {
             bool Selected(Draft d, T r) => Includes(d, root, new(table, key(r), ""));
+            // A parent may reorder its own children while also removing or adding
+            // some. Preserve that interleaving only when the other keys still match.
+            if (table != root.Table)
+            {
+                var outside = original.Where(r => !Selected(before, r)).ToArray();
+                if (outside.Select(key).SequenceEqual(edited.Where(r => !Selected(after, r)).Select(key)))
+                {
+                    var saved = outside.ToDictionary(key);
+                    return [.. edited.Select(r => saved.GetValueOrDefault(key(r), r))];
+                }
+            }
             // A step's position belongs to its line. Fill only the selected slots in
             // committed order, then append additions. Never infer a position from a
             // neighbouring row that might itself be pending deletion or movement.
@@ -310,7 +321,11 @@ internal sealed class Editor
         int to = at + delta;
         while (to >= 0 && to < rows.Length && rows[to].LineId != rows[at].LineId) to += delta;
         if (to < 0 || to >= rows.Length) return;
-        session.Fields.Steps.Move(id, to);
+        session.Batch(_ =>
+        {
+            session.Fields.Steps.Move(id, to);
+            if (Math.Abs(to - at) > 1) session.Fields.Steps.Move(rows[to].Id, at);
+        });
         Update(state with { Working = Snapshot(session) }, false);
     }
 }

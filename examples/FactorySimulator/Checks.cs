@@ -321,6 +321,22 @@ internal static class Checks
         Require(reordered.Apply(new("Lines", 1, "")) && reordered.Committed.Steps.Select(s => s.Id).SequenceEqual([2, 1])
             && !reordered.Dirty, "Committing the parent includes its children's order and clears pending changes");
         var source = Factory.Sample();
+        var mixed = new Editor(source with
+        {
+            Lines = source.Lines.Add(new(2, "Parallel", "A")),
+            Steps = source.Steps.Insert(1, new(3, 2, "Other step")),
+            Machines = source.Machines.Add(new(3, 3, "Other filler", 100m, 2m)),
+            Rates = source.Rates.Add(new(3, 3, "A", 30m))
+        });
+        mixed.MoveStep(2, -1);
+        Require(mixed.Apply(new("Lines", 1, "")) && !mixed.Dirty &&
+            mixed.Committed.Steps.Select(s => s.Id).SequenceEqual([2, 3, 1]),
+            "Interleaved lines keep their own slots when a line's steps change order");
+        mixed.MoveStep(2, 1);
+        mixed.Remove("Steps", 2);
+        Require(mixed.Apply(new("Lines", 1, "")) && !mixed.Dirty &&
+            mixed.Committed.Steps.Select(s => s.Id).SequenceEqual([1, 3]),
+            "Committing a move with a deletion leaves no invisible order change");
         var upper = new Editor(source with { Products = [source.Products[0] with { Id = Factory.MaxId }] });
         Require(upper.Add("Products") <= Factory.MaxId && upper.Apply(), "A valid maximum key leaves room to add a product");
         var e = new Editor(Factory.Sample());
