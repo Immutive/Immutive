@@ -18,13 +18,26 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
     // Keep the first path at the highest severity. Prepend symbols on the way back
     // up, so a successful traversal allocates no path and we format only the winner.
     private readonly struct Finding(State state, string reason, ITypeSymbol? type = null,
-        ImmutableStack<ISymbol>? path = null)
+        ISymbol? head = null, ImmutableStack<ISymbol>? tail = null)
     {
         public State Severity { get; } = state;
         public Finding At(ISymbol step) =>
-            new(Severity, reason, type, (path ?? ImmutableStack<ISymbol>.Empty).Push(step));
+            new(Severity, reason, type, step, head is null ? null : (tail ?? ImmutableStack<ISymbol>.Empty).Push(head));
 
-        public string Reason
+        public string Describe(ref Description? first)
+        {
+            if (type is null) return reason;
+            var entry = Volatile.Read(ref first);
+            if (entry is not null && ReferenceEquals(type, entry.Type) &&
+                Severity == entry.Severity && reason == entry.Reason) return entry.Text;
+
+            var text = Reason;
+            if (entry is null)
+                Interlocked.CompareExchange(ref first, new Description(type, Severity, reason, text), null);
+            return text;
+        }
+
+        private string Reason
         {
             get
             {
@@ -61,16 +74,23 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
 
         public string Path(string root)
         {
-            if (path is null) return Identifier(root);
+            if (head is null) return Identifier(root);
+            // A direct field or property needs neither a stack node nor a builder.
+            if (tail is null && head is not ITypeParameterSymbol)
+                return Identifier(root) + "." + Identifier(head.Name);
             var result = new StringBuilder(Identifier(root));
-            foreach (var step in path)
+            Append(head);
+            if (tail is not null)
+                foreach (var step in tail) Append(step);
+            return result.ToString();
+
+            void Append(ISymbol step)
             {
                 if (step is ITypeParameterSymbol)
                     result.Append('<').Append(Identifier(step.Name)).Append('>');
                 else
                     result.Append('.').Append(Identifier(step.Name));
             }
-            return result.ToString();
         }
     }
 
@@ -97,7 +117,16 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
         });
     }
 
-    // Shared, read-only after construction. Traversal state belongs to one root symbol.
+    // Multiple parents can report the same leaf. Share only the first formatted reason
+    // per compilation, never a traversal, path or verdict. Symbol identity preserves display details.
+    private sealed class Description(ITypeSymbol type, State severity, string reason, string text)
+    {
+        public ITypeSymbol Type { get; } = type;
+        public State Severity { get; } = severity;
+        public string Reason { get; } = reason;
+        public string Text { get; } = text;
+    }
+
     private sealed class Rules
     {
         private static readonly ImmutableArray<byte> FrameworkToken =
@@ -110,6 +139,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             "System.Collections.Generic.HashSet`1", "System.Collections.Generic.Queue`1",
             "System.Collections.Generic.Stack`1"
         ];
+        private Description? firstDescription;
         private readonly INamedTypeSymbol marker;
         private readonly INamedTypeSymbol? assumption;
         private readonly HashSet<ITypeSymbol> assumed = new(SymbolEqualityComparer.Default);
@@ -232,7 +262,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 .FirstAncestorOrSelf<TypeDeclarationSyntax>();
             var location = declaration?.Identifier.GetLocation() ?? type.Locations.First(l => l.IsInSource);
             context.ReportDiagnostic(Diagnostic.Create(finding.Severity == State.Mutable ? Mutable : Unknown,
-                location, type.Name, finding.Path(type.Name), finding.Reason));
+                location, type.Name, finding.Path(type.Name), finding.Describe(ref firstDescription)));
         }
 
         // Most roots reach at most a wrapper and its element. Keep these visits
