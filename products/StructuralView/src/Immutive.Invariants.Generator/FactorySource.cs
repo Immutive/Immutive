@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -42,7 +43,9 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
     private static string CacheName(INamedTypeSymbol model)
     {
         string name = "__InvariantFailures";
-        while (model.Name == name || !model.GetMembers(name).IsEmpty) name += "_";
+        // A nested type can even hide a using alias inside the original declaration.
+        var declaration = model.DeclaringSyntaxReferences[0].GetSyntax();
+        while (declaration.DescendantTokens().Any(t => t.ValueText == name)) name += "_";
         return name;
     }
 

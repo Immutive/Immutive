@@ -1,3 +1,4 @@
+using __InvariantFailures = System.Int32;
 using System.Collections;
 using System.ComponentModel.DataAnnotations;
 using Immutive.Invariants;
@@ -44,14 +45,15 @@ internal static class DiagnosticChecks
         });
         var before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 1024; ++i) Reject(3, 2);
-        Console.WriteLine($"Single invariant failure: {GC.GetAllocatedBytesForCurrentThread() - before} B for 1024 checks");
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        Console.WriteLine($"Single invariant failure: {bytes} B for 1024 checks");
     }
 }
 
 [GenerateInvariantFactory]
 internal sealed partial record Limits
 {
-    [Range(1, 4)] public int Left { get; }
+    [Range(1, 4)] public __InvariantFailures Left { get; }
     [Range(1, 4)] public int Right { get; }
 
     [Invariant(nameof(Left), nameof(Right))]
