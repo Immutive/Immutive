@@ -9,6 +9,13 @@ namespace Basics;
 public sealed record Appointment(HourRange Hours);
 // </snippet>
 
+// <snippet targetModel>
+[GenerateStructureSchema("pool"), GenerateStructureEdits]
+public sealed record Pool(int Capacity, IReadOnlyList<QueueLimit> Queues);
+
+public sealed record QueueLimit([property: StructureSchemaKey] int Id, int Slots);
+// </snippet>
+
 // <snippet unitModel>
 [GenerateStructureSchema("timer"), GenerateStructureEdits]
 public sealed record TimerReading(int Milliseconds);
@@ -99,6 +106,7 @@ internal static class EditTour
 
         await CheckCommit(original);
         await CheckExternal(original);
+        CheckTargets();
         CheckViews(output);
         CheckUnits();
     }
@@ -124,7 +132,7 @@ internal static class EditTour
     {
         // <snippet editCheck>
         var session = Appointment.StructureSchema.BeginEdit(original);
-        session.ValidateWith(f => f.Hours.Start.Value < 8
+        session.ValidateWith(f => f.Hours.Start.TryGetInputValue(out var hour) && hour < 8
             ? [f.Hours.Start.Problem("Opens at 8.")] : []);
         session.ValidateWithAsync((value, token) =>
             Task.FromResult<IReadOnlyList<EditProblem>>(
@@ -154,6 +162,55 @@ internal static class EditTour
             throw new InvalidOperationException("A conflict must block the save.");
         if (!session.ReloadExternal() || session.HasChanges || session.Original != latest)
             throw new InvalidOperationException("Only an explicit reload should discard local edits.");
+    }
+
+    private static void CheckTargets()
+    {
+        // <snippet targetEdit>
+        var pool = new Pool(7, [new(41, 5), new(9, 3)]);
+        var edit = Pool.StructureSchema.BeginEdit(pool);
+        var table = StructurePath.Root.AppendMember(nameof(Pool.Queues));
+        var capacity = StructurePath.Root.AppendMember(nameof(Pool.Capacity));
+        edit.ValidateWith(fields =>
+        {
+            if (!fields.Capacity.TryGetInputValue(out var limit)) return [];
+            var rows = fields.Queues;
+            var keys = rows.Keys();
+            long total = 0;
+            foreach (var key in keys)
+            {
+                if (!rows.ByKey(key).Slots.TryGetInputValue(out var slots)) return [];
+                total += slots;
+            }
+            if (total <= limit) return [];
+            var targets = keys.Count == 0
+                ? EditTargets.At(capacity)
+                : EditTargets.Rows(table, keys, nameof(QueueLimit.Slots), related: capacity);
+            return targets.Problems(fields, "Total", $"The queues need {total} slots.");
+        });
+        var problems = edit.Problems;
+        // </snippet>
+        var rows = edit.Fields.Queues;
+        if (!problems.Select(p => p.Target).SequenceEqual([
+                edit.Fields.Capacity.Problem("").Target,
+                rows.ByKey(41).Slots.Problem("").Target,
+                rows.ByKey(9).Slots.Problem("").Target]) ||
+            problems.Any(p => p.Code != "Total" || p.Message != "The queues need 8 slots."))
+            throw new InvalidOperationException("One overrun should identify all three fields.");
+
+        var single = EditTargets.At(capacity);
+        if (single.Count != 1 || !single[0].Equals(capacity) ||
+            single.Problems(edit.Fields, "Limit", "Check capacity.").Single().Target != problems[0].Target)
+            throw new InvalidOperationException("The same capacity path should identify the same field.");
+
+        var first = rows.ByKey(41).Slots;
+        first.SetInput("-", text => (int.TryParse(text, out var n), n));
+        if (!edit.HasInvalidInput || edit.Problems.Count != 0)
+            throw new InvalidOperationException("Defer the sum until every input converts.");
+        first.Set(5);
+        edit.Fields.Capacity.Set(8);
+        if (edit.Problems.Count != 0)
+            throw new InvalidOperationException("Raising capacity should clear all three diagnostics.");
     }
 
     private static void CheckUnits()

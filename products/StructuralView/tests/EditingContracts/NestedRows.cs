@@ -10,6 +10,9 @@ internal sealed record Aisle([property: StructureSchemaKey] int Id, IReadOnlyLis
 internal sealed record Shelf([property: StructureSchemaKey] int Id, IReadOnlyList<Stock> Items);
 internal sealed record Stock([property: StructureSchemaKey] int Id, [property: Range(1, 99)] int Count);
 
+[GenerateStructureSchema("recursive-stock"), GenerateStructureEdits]
+internal sealed record StockTree([property: StructureSchemaKey] int Id, int Amount, IReadOnlyList<StockTree> Children);
+
 internal static class NestedRows
 {
     // Count source reads rather than timing a traversal on a shared CI runner.
@@ -28,6 +31,15 @@ internal static class NestedRows
 
     internal static async Task Check()
     {
+        var tree = new StockTree(1, 3, [new(2, 4, [])]);
+        var child = EditTargets.Rows(StructurePath.Root.AppendMember("Children"), [2], "Amount");
+        var complete = StockTree.StructureSchema.BeginEdit(tree);
+        Require(child.Problems(complete.Fields, "Sum", "check").Single().Target ==
+            complete.Fields.Children.ByKey(2).Amount.Problem("").Target, "Resolve a recursive child");
+        var reduced = StockTree.StructureSchema.Without(StockTree.StructureFields.Amount).BeginEdit(tree);
+        Require(child.Problems(reduced.Fields, "Sum", "secret") is [{ Target: "?", Message: "" }],
+            "An excluded scalar must stay excluded down a recursive edge");
+
         int reads = 0;
         Counted<T> Rows<T>(params T[] rows) => new(rows, () => reads++);
         var stock = Rows(new Stock(5, 10), new Stock(6, 12));
@@ -41,6 +53,40 @@ internal static class NestedRows
         var items = parents.ByKey(1).Branches.ByKey(2).Aisles.ByKey(3).Shelves.ByKey(4).Items;
         var sibling = parents.ByKey(7).Branches.ByKey(2).Aisles.ByKey(3).Shelves.ByKey(4).Items;
         var count = items.ByKey(5).Count;
+        var table = StructurePath.Root.AppendMember("Regions").AppendKey(1)
+            .AppendMember("Branches").AppendKey(2).AppendMember("Aisles").AppendKey(3)
+            .AppendMember("Shelves").AppendKey(4).AppendMember("Items");
+        var limit = StructurePath.Root.AppendMember("Capacity");
+        int[] keys = [6, 5];
+        var targets = EditTargets.Rows(table, keys, "Count", limit);
+        keys[0] = 5;
+        Require(targets.Count == 3 && targets.SequenceEqual([limit, table.AppendKey(6).AppendMember("Count"),
+            table.AppendKey(5).AppendMember("Count")]), "Snapshot keys and preserve the declared order");
+        var first = items.ByKey(6).Count.Problem("total").Target;
+        void VerifyTargets()
+        {
+            var errors = targets.Problems(edit.Fields, "Capacity", "total", warning: true);
+            Require(errors.Count == 3 && errors.All(e => e.Code == "Capacity" && e.Warning && e.Message == "total") &&
+                errors.Select(e => e.Target).SequenceEqual([edit.Fields.Capacity.Problem("").Target, first,
+                    count.Problem("").Target]) && errors.All(e => e.Target != sibling.ByKey(5).Count.Problem("").Target),
+                "Same child keys in a different parent cannot receive this aggregate");
+            Require(EditTargets.At(targets[2]).Problems(edit.Fields, "Single", "item").Single().Target == errors[2].Target,
+                "Same cell through its full path");
+        }
+        VerifyTargets();
+        void Restricted(EditTargets locations)
+        {
+            var result = locations.Problems(edit.Fields, "Private", "secret");
+            Require(result is [{ Target: "?", Code: "Private", Message: "" }],
+                "An unresolved diagnostic must not reveal text or guess another cell");
+        }
+        Restricted(EditTargets.Rows(StructurePath.Root, [42], "Capacity"));
+        Restricted(EditTargets.Rows(table, [6L], "Count"));
+        Restricted(EditTargets.Rows(table, [5, 404], "Count", limit));
+        Restricted(EditTargets.Rows(table, [6], "Id")); // The key is display-only.
+        Restricted(EditTargets.Rows(table, [6], "Capacity"));
+        Restricted(EditTargets.At(table.AppendIndex(0).AppendMember("Count")));
+        Restricted(EditTargets.At(table.AppendKey(5, EqualityComparer<int>.Default, "other").AppendMember("Count")));
         reads = 0;
         Require(count.Value == 10 && reads <= 5, $"Five row guards read {reads} source counts");
         Console.WriteLine($"Five nested rows: {reads} source counts for one attached scalar read");
@@ -57,6 +103,7 @@ internal static class NestedRows
         Invalid();
         edit.Batch(_ => { parents.Move(1, 1); items.Move(5, 1); });
         Invalid();
+        VerifyTargets();
         Require(!await edit.CommitAsync((_, _) => throw new Exception("Invalid candidate saved")),
             "Deep validation blocks commit");
 
@@ -64,11 +111,13 @@ internal static class NestedRows
         view.Sort(count.Id, false);
         Require(view.Project(items)!.Select(x => x.Key).SequenceEqual([5, 6]), "Sorted child table");
         parents.Remove(1);
+        Restricted(targets);
         Require(edit.Problems.Count == 0 && view.Project(sibling) == null && view.Project(parents) == null,
             "A removed parent does not break projection of other tables");
         try { count.Set(3); throw new Exception("Detached write succeeded"); }
         catch (InvalidOperationException) { }
         Require(edit.Undo(), "Restore parent");
+        VerifyTargets();
         Invalid();
         Require(view.Project(items)!.Select(x => x.Key).SequenceEqual([5, 6]), "Restored child table");
         Require(edit.Redo() && edit.Problems.Count == 0 && edit.Undo(), "History tracks the parent");
@@ -80,9 +129,20 @@ internal static class NestedRows
             result.Regions[1].Branches[0].Aisles[0].Shelves[0].Items[1].Count == 11 &&
             ReferenceEquals(result.Regions[0], original.Regions[1]) && stock[0].Count == 10,
             "Update the moved row and preserve its sibling");
+        items.Add(new Stock(9, 3));
+        string CurrentTarget() => EditTargets.Rows(table, [9], "Count")
+            .Problems(edit.Fields, "Total", "total").Single().Target;
+        var removed = CurrentTarget();
+        items.Remove(9);
+        items.Add(new Stock(9, 3));
+        Require(removed != CurrentTarget() && CurrentTarget() == items.ByKey(9).Count.Problem("").Target,
+            "Revalidation must use the new row identity for a reused key");
+        var expired = edit.Fields;
         edit.ObserveExternal(new CatalogTree([original.Regions[1]]));
         Require(edit.ReloadExternal() && view.Project(edit.Fields.Regions) == null,
             "A reloaded snapshot need not contain the parent key");
+        try { targets.Problems(expired, "Total", "total"); throw new Exception("Expired diagnostic succeeded"); }
+        catch (InvalidOperationException) { }
         try { _ = count.Value; throw new Exception("Expired read succeeded"); }
         catch (InvalidOperationException) { }
         var missingInHost = edit.RowView(f => f.Regions.ByKey(7).Branches.ByKey(2).Aisles.ByKey(3)

@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Immutive.StructuralView;
+using Immutive.StructuralView.Editing;
 
 namespace BusinessDataManagement;
 
@@ -63,6 +64,7 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
             internal int? Quantity = 0;
         }
 
+        private static readonly StructurePath Lines = StructurePath.Root.AppendMember(nameof(Draft.Lines));
         private readonly Dictionary<int, Group> totals = [];
 
         internal static bool OutsideRange(int? quantity)
@@ -83,7 +85,7 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
         }
 
         internal sealed record Issue(int Sku, Product? Product, int Available, int? Requested,
-            ImmutableArray<StructurePath> Paths, IReadOnlyList<Immutive.Invariants.Violation> Rules)
+            EditTargets Paths, IReadOnlyList<Immutive.Invariants.Violation> Rules)
         {
             internal string Code => Product is null ? "UnknownSku" : Rules[0].Code;
             internal string Message => Product is null ? $"Unknown product #{Sku}." :
@@ -108,10 +110,9 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
                     }
                 }
 
-                var lines = StructurePath.Root.AppendMember(nameof(Draft.Lines));
                 string member = p == null ? nameof(Line.Product) : nameof(Line.Quantity);
                 yield return new(sku, p, p == null ? 0 : p.OnHand - taken, group.Quantity,
-                    [.. group.Keys.Select(key => lines.AppendKey(key).AppendMember(member))], rules);
+                    EditTargets.Rows(Lines, group.Keys, member), rules);
             }
         }
     }

@@ -297,7 +297,17 @@ edit.Revert();
 Check(edit.Fields.Fee.Value == 12m, "New baseline");
 var exact = EqualityComparer<decimal>.Create((a,b) => decimal.GetBits(a).SequenceEqual(decimal.GetBits(b)), x => x.GetHashCode());
 var fields = Shipment.StructureFields;
-var reduced = schema.Without(fields.Fee).BeginEdit(original);
+var feeTargets = EditTargets.At(StructurePath.Root.AppendMember("Fee"));
+Check(feeTargets.Problems(edit.Fields, "Fee", "check").Single().Target == edit.Fields.Fee.Problem("").Target,
+    "Resolve against the new baseline after a commit");
+var noFee = schema.Without(fields.Fee);
+var manualSubset = new EditSession<Shipment, ManualSubset>(noFee, noFee, original,
+    scope => new(scope), scope => scope.Original);
+Check(feeTargets.Problems(manualSubset.Fields, "Fee", "secret") is [{ Target: "?", Message: "" }],
+    "A hand-written binding may pass the reduced schema as both arguments");
+var reduced = noFee.BeginEdit(original);
+Check(feeTargets.Problems(reduced.Fields, "Fee", "secret")
+    is [{ Message: "", Target: "?" }], "A removed placement cannot receive a diagnostic");
 try
 {
     reduced.Fields.Fee.Set(100m);
@@ -310,6 +320,12 @@ Check(reduced.TryBuild(out var subset, out _) && subset.Fee == 5m && subset.Note
 var strict = schema.WithComparer(fields.Fee, exact, "precision")
     .Transform(fields.Parcels, p => p.WithComparer(fields.Parcels.Price, exact, "precision"));
 var precise = strict.BeginEdit(original);
+var priceTargets = EditTargets.Rows(StructurePath.Root.AppendMember("Parcels"), [7], "Price");
+Check(priceTargets.Problems(precise.Fields, "Price", "check").Single().Target ==
+    precise.Fields.Parcels.ByKey(7).Price.Problem("").Target, "Transformed field keeps its address");
+var withoutPrice = schema.Transform(fields.Parcels, p => p.Without(fields.Parcels.Price)).BeginEdit(original);
+Check(priceTargets.Problems(withoutPrice.Fields, "Price", "secret") is [{ Target: "?", Message: "" }],
+    "A transformed row cannot receive a diagnostic on a removed column");
 precise.Fields.Fee.Set(5.00m);
 precise.Fields.Parcels.ByKey(7).Price.Set(5.00m);
 Check(precise.Fields.Fee.IsChanged && precise.Fields.Parcels.ByKey(7).Price.IsChanged &&
@@ -871,5 +887,14 @@ internal static class ValidationBaseline
         if (notifications != before + 1 || await edit.CommitAsync(Save) || saves != 0 ||
             !await edit.CommitConfirmedAsync(Save) || saves != 1 || edit.Original.Window.End != 40)
             throw new Exception("Warning or notification contract changed");
+    }
+}
+
+internal sealed class ManualSubset(EditScope<Shipment> scope) : IEditFields
+{
+    public void Visit(IEditVisitor visitor)
+    {
+        if (scope.Describe(visitor, 0, "Fee") is { } member)
+            visitor.Field(member, scope.Field(0, "Fee", scope.Original.Fee), false);
     }
 }

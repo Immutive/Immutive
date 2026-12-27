@@ -13,6 +13,9 @@ public sealed class EditScope<T>
     public T Original { get; }
     /// <summary>Return placement information for the specified member slot, if exposed.</summary>
     public EditMember? Describe(int index, string id) => cursor.Describe(index, id);
+    /// <summary>Describe a generated member for a visitor, skipping unrelated diagnostic targets.</summary>
+    public EditMember? Describe(IEditVisitor visitor, int index, string id) =>
+        visitor is EditTargets.Resolver resolver ? resolver.Match(cursor, index, id) : cursor.Describe(index, id);
     /// <summary>Whether this scope contains changes.</summary>
     public bool HasChanges => cursor.Find()?.Changed == true;
     /// <summary>Discard changes within this scope.</summary>

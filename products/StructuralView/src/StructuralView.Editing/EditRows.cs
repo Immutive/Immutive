@@ -262,6 +262,17 @@ namespace Immutive.StructuralView.Editing
             }
         }
 
+        internal bool TryTarget(K value, out TFields row)
+        {
+            if (Lookup(value) is int id && State?.Deleted.Contains(id) != true)
+            {
+                row = BindRow(id, Read(id));
+                return true;
+            }
+            row = default!;
+            return false;
+        }
+
         private int Require(K value)
         {
             int id = Lookup(value) ?? throw new MissingRowException();

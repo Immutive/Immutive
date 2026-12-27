@@ -77,6 +77,8 @@ internal static class Checks
         var queues = StructurePath.Root.AppendMember("Queues");
         var slotsA = queues.AppendKey(41).AppendMember("Slots");
         var slotsB = queues.AppendKey(7).AppendMember("Slots");
+        var empty = Draft.StructureSchema.BeginEdit(draft with { Queues = [] });
+        require(DraftRules.Validate(empty.Fields, false).Single().Code == "Shape", "Empty table has no slot target");
         var (rejected, issues) = Settings.Evaluate(draft);
         require(rejected is null && issues is [{ Code: "Total", Value: 8, Capacity: 7 } issue] &&
             issue.Rule?.Members is ["Allocated", "Capacity"] && issue.Paths.SequenceEqual([limit, slotsA, slotsB]),

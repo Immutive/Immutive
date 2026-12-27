@@ -64,7 +64,7 @@ internal sealed record RowSearch(IntegerSource Parent, int MaxRows, int MaxUnits
                         return issue.Message;
                     """) ||
                 check.Statements is not [ForEachVariableStatementSyntax { Statement: BlockSyntax group } groups] ||
-                groups.Expression.ToString() != "totals" || group.Statements.Count != 7 ||
+                groups.Expression.ToString() != "totals" || group.Statements.Count != 6 ||
                 !Matches(group.Statements[0], "var p = products.Get(sku);") ||
                 !Matches(group.Statements[1], "int taken = basis.Reserved.GetValueOrDefault(sku);") ||
                 !Matches(group.Statements[3], """
@@ -85,7 +85,7 @@ internal sealed record RowSearch(IntegerSource Parent, int MaxRows, int MaxUnits
             if (collect.Statements.Count != 5 || !Matches(collect.Statements[2], $$"""
                     if (slots is < 1 or > {{cap}})
                     {
-                        (issues ??= []).Add(new("Slots", [Slots(key)], slots));
+                        (issues ??= []).Add(new("Slots", Slots(key), slots));
                         sum = null;
                         return;
                     }

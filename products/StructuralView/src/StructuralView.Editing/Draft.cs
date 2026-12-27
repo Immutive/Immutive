@@ -74,6 +74,8 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
         return column is { } c ? new(c.Id, Address(slot), c.Label) : null;
     }
 
+    internal bool Declares(string id) => draft.Context.Declares(path, id);
+
     private DefinitionPath Path => path;
 
     private ColumnInfo? Column(string id)
