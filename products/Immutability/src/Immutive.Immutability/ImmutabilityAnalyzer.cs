@@ -18,11 +18,11 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
     // Keep the first path at the highest severity. Prepend symbols on the way back
     // up, so a successful traversal allocates no path and we format only the winner.
     private readonly struct Finding(State state, string reason, ITypeSymbol? type = null,
-        ImmutableStack<ISymbol>? path = null)
+        ISymbol? head = null, ImmutableStack<ISymbol>? tail = null)
     {
         public State Severity { get; } = state;
         public Finding At(ISymbol step) =>
-            new(Severity, reason, type, (path ?? ImmutableStack<ISymbol>.Empty).Push(step));
+            new(Severity, reason, type, step, head is null ? null : (tail ?? ImmutableStack<ISymbol>.Empty).Push(head));
 
         public string Reason
         {
@@ -61,16 +61,23 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
 
         public string Path(string root)
         {
-            if (path is null) return Identifier(root);
+            if (head is null) return Identifier(root);
+            // A direct field or property needs neither a stack node nor a builder.
+            if (tail is null && head is not ITypeParameterSymbol)
+                return Identifier(root) + "." + Identifier(head.Name);
             var result = new StringBuilder(Identifier(root));
-            foreach (var step in path)
+            Append(head);
+            if (tail is not null)
+                foreach (var step in tail) Append(step);
+            return result.ToString();
+
+            void Append(ISymbol step)
             {
                 if (step is ITypeParameterSymbol)
                     result.Append('<').Append(Identifier(step.Name)).Append('>');
                 else
                     result.Append('.').Append(Identifier(step.Name));
             }
-            return result.ToString();
         }
     }
 
@@ -332,6 +339,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             foreach (var member in type.GetMembers())
             {
                 token.ThrowIfCancellationRequested();
+                if (member.Kind is not (SymbolKind.Field or SymbolKind.Event)) continue;
                 // Roslyn omits the backing field of a field-like event from GetMembers().
                 if (member is IEventSymbol { IsStatic: false, IsAbstract: false, IsExtern: false,
                         IsPartialDefinition: false, AddMethod.IsImplicitlyDeclared: true })
