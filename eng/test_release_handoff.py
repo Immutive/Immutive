@@ -64,7 +64,8 @@ class TagRelease(unittest.TestCase):
                        <repository url="{route.REPOSITORY}" commit="{SHA}"/>
                        </metadata></package>""")
         row = dict(product=route.IMM, version=version, id=name, sha256=sha256(path.read_bytes()).hexdigest(),
-                   commit=SHA, publication=False, stage="candidate", schema=1, checks=rr.report.candidate_checks())
+                   commit=SHA, publication=False, stage="candidate", schema=1, checks=rr.report.candidate_checks(),
+                   **vars(rr.profiles.load(route.manifest(), SHA)[name]))
         with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)):
             digest = rr.prepare(feed, self.folder, [row], route.IMM, version, "github-release", SHA, [])
         self.env = dict(RUNNER_TEMP=str(self.root), GITHUB_REPOSITORY="Immutive/Immutive",
@@ -109,6 +110,7 @@ class TagRelease(unittest.TestCase):
     def test_every_canonical_stage_publishes_as_non_latest_after_readback(self):
         from eng.test_route import Boundaries
         self.rules = route.manifest()
+        catalog = rr.profiles.load(self.rules, SHA)
         for key, spec in self.rules.items():
             for stage in ("alpha", "beta", "rc"):
                 version = ("0.5.0-" if key in (route.SV, route.INV) else "2.0.0-") + stage + ".1"
@@ -119,7 +121,7 @@ class TagRelease(unittest.TestCase):
                 rows = [dict(product=key, version=version, id=name,
                              sha256=sha256((feed / f"{name}.{version}.nupkg").read_bytes()).hexdigest(),
                              commit=SHA, publication=False, stage="candidate", schema=1,
-                             checks=rr.report.candidate_checks())
+                             checks=rr.report.candidate_checks(), **vars(catalog[name]))
                         for name in spec["packages"]]
                 runner = self.root / (key + "-" + stage)
                 with patch.object(rr, "package_diagnostics", side_effect=lambda *_: passed_diagnostics(rows[0])):
