@@ -10,6 +10,7 @@ from unittest.mock import patch
 import assemble
 import store
 import test_production
+from eng.file_fixtures import temporary_symlink
 
 
 class Storage(unittest.TestCase):
@@ -75,11 +76,9 @@ class Storage(unittest.TestCase):
         with self.assertRaises(ValueError):
             store.save(self.site, self.sha, "")
         extra.unlink()
-        link = self.site / "link"
-        link.symlink_to("index.html")
-        with self.assertRaises(ValueError):
-            store.save(self.site, self.sha, "")
-        link.unlink()
+        with self.subTest(symlink="link"), temporary_symlink(self.site / "link", "index.html"):
+            with self.assertRaisesRegex(ValueError, "Non-regular"):
+                store.save(self.site, self.sha, "")
         self.git("commit", "-qm", "new main", "--allow-empty")
         self.git("push", "-q", "origin", "main")
         self.git("checkout", "-q", "--detach", self.sha)

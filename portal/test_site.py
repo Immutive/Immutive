@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import assemble
 import views
+from eng.file_fixtures import temporary_symlink
 
 
 def write(file, data):
@@ -161,9 +162,11 @@ class SiteTests(unittest.TestCase):
         write(source / "bad.js", "bad")
         with self.assertRaisesRegex(ValueError, "Unexpected"):
             assemble.build(self.initial, quality=source)
-        (source / "link").symlink_to(source / "index.html")
-        with self.assertRaisesRegex(ValueError, "Non-regular"):
-            assemble.build(self.initial, quality=source)
+        self.assertFalse(self.initial.exists())
+        (source / "bad.js").unlink()
+        with self.subTest(symlink="link"), temporary_symlink(source / "link", source / "index.html"):
+            with self.assertRaisesRegex(ValueError, "Non-regular"):
+                assemble.build(self.initial, quality=source)
         self.assertFalse(self.initial.exists())
 
     def test_version_links_and_candidate_segmentation(self):

@@ -6,7 +6,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
-from zipfile import ZipFile
+from zipfile import ZipFile, ZipInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from eng import release_handoff as h, release_route as rr, route
@@ -204,11 +204,22 @@ class TagRelease(unittest.TestCase):
 
     def test_reject_unsafe_package_entries(self):
         package, = (self.folder / "packages").glob("*")
-        for invalid in ("../escape", "%2e%2e/bad", "C:/member", "folder\\file"):
-            with ZipFile(package, "w") as archive:
-                archive.writestr(invalid, b"x")
-            with self.assertRaisesRegex(ValueError, "Unsafe ZIP"):
-                self.publish()
+        for name in ("folder/file", "../escape", "%2e%2e/bad", "C:/member", "folder\\file"):
+            with self.subTest(name=name):
+                # ZipInfo(name) would normalize backslashes before writing on Windows.
+                entry = ZipInfo()
+                entry.filename = name
+                with ZipFile(package, "w") as archive:
+                    archive.writestr(entry, b"x")
+                with ZipFile(package) as archive:
+                    stored, = archive.infolist()
+                    self.assertEqual(stored.orig_filename, name)
+                if name == "folder/file":
+                    h.safe_file(stored)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Unsafe ZIP"):
+                        self.publish()
+        self.assertEqual(self.api.writes, [])
 
     def test_changed_tag_or_readback_failure_cannot_publish(self):
         with patch.object(self.api, "download", return_value=b"wrong"), self.assertRaises(ValueError):
