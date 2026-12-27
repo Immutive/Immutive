@@ -25,17 +25,11 @@ internal sealed partial class Editor
                 if (input != null && Read(c) != text) input[c] = text;
                 return text;
             }
-            (bool, decimal) ParseNumber(string text)
-            {
-                // Copy protects a leading +. Numeric cells use our strict parser
-                // even after removing that one clipboard escape.
-                if (text.StartsWith("'+", StringComparison.Ordinal)) text = text[1..];
-                return (TryNumber(Remember(text), out decimal number), number);
-            }
             return Field(draft, c) switch
             {
                 EditField<string> code => code.Bind(Allow, _ => Read(c), text => (true, Remember(text))),
-                EditField<decimal> number => number.Bind(Allow, _ => Read(c), ParseNumber),
+                EditField<decimal> number => number.Bind(Allow, _ => Read(c), text =>
+                    (TryNumber(Remember(text), out var value), value)),
                 _ => throw new InvalidOperationException("Unknown grid column")
             };
         }

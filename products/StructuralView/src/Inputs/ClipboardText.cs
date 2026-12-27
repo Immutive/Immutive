@@ -4,19 +4,30 @@ namespace Immutive.StructuralView.Inputs;
 
 internal static class ClipboardText
 {
-    internal static bool Unsafe(string s)
+    private static bool Unsafe(string s)
     {
         var rest = s.AsSpan().TrimStart();
         return s.StartsWith('\'') || s.StartsWith('\t') || s.StartsWith('\r') || s.StartsWith('\n') ||
             (!rest.IsEmpty && rest[0] is '=' or '+' or '-' or '@' or '＝' or '＋' or '－' or '＠');
     }
 
+    // Signed values can require protection too, e.g. a comma decimal or a
+    // custom positive sign. Keep the export and import predicates identical.
+    private static bool NeedsEscape(string s, bool protect) =>
+        Unsafe(s) && (protect || !s.StartsWith('-') ||
+            !decimal.TryParse(s, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out _));
+
+    internal static string Unescape(string s, bool isText)
+    {
+        if (!s.StartsWith('\'')) return s;
+        string rest = s[1..];
+        return NeedsEscape(rest, isText) ? rest : s;
+    }
+
     internal static string Encode(string s, bool protect)
     {
-        // Only a valid numeric negative may start with a formula prefix without protection.
-        if (Unsafe(s) && (protect || !s.StartsWith('-') ||
-            !decimal.TryParse(s, System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out _))) s = "'" + s;
+        if (NeedsEscape(s, protect)) s = "'" + s;
         return s.Length == 0 || s.IndexOfAny(['\t', '\r', '\n', '"']) >= 0
             ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
     }

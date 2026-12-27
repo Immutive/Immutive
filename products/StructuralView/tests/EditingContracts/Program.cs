@@ -441,11 +441,12 @@ grid.Revert();
 app.SetAccess(new(EditMode.Editable), true);
 var name = p1.ByKey(7).Name.Bind(() => app.Access, v => v, s => (true, s));
 var single = new EditRange([[name]]);
-foreach (var text in new[] { "a\tb", "x\r\ny", "a\"b", "", "=1+1", " @x", "'=x", "-1", "+x" })
+foreach (var text in new[] { "a\tb", "x\r\ny", "a\"b", "", "=1+1", " @x", "'=x", "-1", "+x", "'plain", "'-1" })
 {
     name.Input(text);
     var tsv = single.Copy()!;
     if (text == "=1+1") Check(tsv == "'=1+1", "Formula escape");
+    if (text == "-1") Check(tsv == "'-1", "Protect a negative-looking text cell");
     name.Input("X");
     Check(grid.Paste(single, tsv) == PasteResult.Applied && name.Text == text, "TSV " + text);
 }
