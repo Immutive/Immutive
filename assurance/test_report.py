@@ -79,6 +79,27 @@ class Quality(unittest.TestCase):
                 if not link.startswith("https://"):
                     self.assertTrue((path.parent / link).is_file(), link)
 
+    def test_core_and_blazor_reports_identify_their_own_examples(self):
+        self.build()
+        index = json.loads((self.out / "index.json").read_bytes())
+        reports = {p["id"]: p for p in index["packages"]}
+        core = json.loads((self.out / reports[r.CORE]["json"]).read_bytes())
+        self.assertTrue(core["reference_source"].endswith("/tests/StructuralView.Acceptance"))
+        for term in ("生成器", "generator"):
+            self.assertNotIn(term, core["scope"].lower())
+            self.assertIn(term, core["pending"].lower())
+
+        row = reports[r.CORE + ".Blazor"]
+        detail = json.loads((self.out / row["json"]).read_bytes())
+        example = f"{r.SV_ROOT}/eng/BlazorModes"
+        url = f"{r.REPOSITORY}/tree/{COMMIT}/{example}"
+        self.assertEqual(url, detail["reference_source"])
+        self.assertIn(f'href="{url}"', (self.out / row["report"]).read_text(encoding="utf-8"))
+        client = r.ROOT / example / "Client/Client.csproj"
+        references = {(client.parent / ref.get("Include")).resolve()
+                      for ref in ET.parse(client).findall(".//ProjectReference")}
+        self.assertIn(r.ROOT / r.SV_ROOT / "src/StructuralView.Blazor/StructuralView.Blazor.csproj", references)
+
     def test_standalone_report_separates_check_results(self):
         self.build()
         detail = next(self.out.rglob("report.json"))
