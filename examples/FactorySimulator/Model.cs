@@ -222,19 +222,36 @@ public sealed partial record Factory
                 .Sum(item => item.End - item.Start);
             if (!OperatingWindow.TryCreate(row.Start, row.End, total, out _, out var violations))
                 foreach (var violation in violations)
+                {
+                    // The individual boundaries below give precise repair targets when a break
+                    // exceeds its shift. BreakTotal alone cannot tell which end is wrong.
+                    if (violation.Code == "BreakTotal" && draft.Breaks.Any(item =>
+                        item.ShiftId == row.Id && (item.Start < row.Start || item.End > row.End)))
+                        continue;
                     Add(nameof(Draft.Shifts), row.Id, violation.Members[0] == nameof(OperatingWindow.Start) ? nameof(ShiftRow.Start) : nameof(ShiftRow.End),
                         "0～1440分で開始＜終了とし、休憩合計をシフト内に収めてください。", "Use 0–1440 minutes, start before end, and breaks no longer than the shift.");
+                }
         }
         foreach (var row in draft.Breaks)
         {
             if (!shifts.TryGetValue(row.ShiftId, out var shift))
                 Add(nameof(Draft.Breaks), row.Id, nameof(BreakRow.ShiftId), "存在するシフトを指定してください。", "Select an existing shift.");
-            else if (row.Start < shift.Start || row.End > shift.End)
+            else
             {
-                Add(nameof(Draft.Breaks), row.Id, nameof(BreakRow.Start), "休憩を親シフトの時間内に収めてください。", "Keep the break inside its parent shift.");
-                Add(nameof(Draft.Shifts), shift.Id, nameof(ShiftRow.End), "このシフトの休憩が時間外です。", "A child break falls outside this shift.");
+                if (row.Start < shift.Start)
+                {
+                    Add(nameof(Draft.Breaks), row.Id, nameof(BreakRow.Start), "休憩の開始がシフト開始より前です。", "The break starts before the shift.");
+                    Add(nameof(Draft.Shifts), shift.Id, nameof(ShiftRow.Start), "休憩がこのシフトの開始より前に始まります。", "A break starts before this shift.");
+                }
+                if (row.End > shift.End)
+                {
+                    Add(nameof(Draft.Breaks), row.Id, nameof(BreakRow.End), "休憩の終了がシフト終了より後です。", "The break ends after the shift.");
+                    Add(nameof(Draft.Shifts), shift.Id, nameof(ShiftRow.End), "休憩がこのシフトの終了より後に終わります。", "A break ends after this shift.");
+                }
             }
-            if (row.Start < 0 || row.End > 1440 || row.Start >= row.End)
+            if (row.Start < 0)
+                Add(nameof(Draft.Breaks), row.Id, nameof(BreakRow.Start), "休憩の開始は0分以上にしてください。", "Start the break at or after minute 0.");
+            if (row.End > 1440 || row.Start >= row.End)
                 Add(nameof(Draft.Breaks), row.Id, nameof(BreakRow.End), "0～1440分で開始＜終了にしてください。", "Use 0–1440 minutes with start before end.");
         }
         var orderedShifts = draft.Shifts.OrderBy(row => row.Start).ToArray();

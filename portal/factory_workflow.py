@@ -224,7 +224,25 @@ def check_diagnostics(page, url, lang, screens):
     expect(page.locator(".problems")).to_have_count(0)
     expect(output).to_have_attribute("data-state", "committed")
     expect(output).to_have_attribute("data-daily", "48000")
-    print(f"Verified deleted, structural and translated fixed-ID diagnostics ({lang})")
+    press("#factory-schedule")
+    tables = (("Breaks", "休憩" if lang == "ja" else "Break"), ("Shifts", "シフト" if lang == "ja" else "Shift"))
+    for edge, invalid, original in (("Start", "479", "720"), ("End", "1021", "780")):
+        field = f"#edit-Breaks-1-{edge}"
+        enter(field, invalid)
+        expect(output).to_have_attribute("data-state", "held")
+        expect(page.locator(".problems button")).to_have_count(2)
+        for table, label in tables:
+            for name in ("Start", "End"):
+                expected = "true" if name == edge else "false"
+                expect(page.locator(f"#edit-{table}-1-{name}")).to_have_attribute("aria-invalid", expected)
+            press("#factory-tree")
+            problem(label, 1).press("Enter")
+            expect(page.locator(f"#edit-{table}-1-{edge}")).to_be_focused()
+        enter(field, original)
+        expect(page.locator(".problems")).to_have_count(0)
+        expect(output).to_have_attribute("data-state", "committed")
+        expect(output).to_have_attribute("data-daily", "48000")
+    print(f"Verified deleted, structural, break boundary and translated fixed-ID diagnostics ({lang})")
 
 
 def exercise(page, url, lang, screens):
