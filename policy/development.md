@@ -1,6 +1,6 @@
 # Immutive 共通開発方針
 
-第16版　製品間で共有する設計・検証・公開の原則　2026-12-27
+第17版　製品間で共有する設計・検証・公開の原則　2026-12-27
 
 StructuralView、Immutive.Invariants、Immutive.ValueCollections、Immutive.Immutability の開発者と AI が判断をそろえるための方針です。ルートと製品の `AGENTS.md` に製品契約、検証コマンド、リリース手順を残します。共通方針は同じチェックアウトの本書を参照し、改訂時は4製品の設計・実装・検証への影響と対応を同じPRで記録します。製品ごとの複製・外部同期は不要です。
 
