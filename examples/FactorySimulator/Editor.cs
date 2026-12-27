@@ -9,7 +9,7 @@ internal readonly record struct Cell(string Table, int Id, string Field);
 
 // The session owns typed edits. Keep input spelling and checkpoints across partial commits,
 // which replace the session baseline. A checkpoint covers all tabs, including a pending error.
-internal sealed class Editor
+internal sealed partial class Editor
 {
     private sealed record State(Draft Working, Draft Committed, Draft Baseline, Draft Valid,
         ImmutableDictionary<Cell, string> Text, ImmutableHashSet<Cell> Invalid);
@@ -24,8 +24,7 @@ internal sealed class Editor
     public Draft Valid => state.Valid;
     public Result Preview { get; private set; }
     public bool Held => Problems.Count != 0;
-    public bool Dirty => state.Text.Count != 0 || (!ReferenceEquals(Working, Committed) &&
-        Draft.StructureSchema.Compare(Committed, Working).Changes.Any());
+    public bool Dirty => Pending.Count != 0;
     public long Revision { get; private set; }
     public bool CanUndo => undo.Count != 0;
     public bool CanRedo => redo.Count != 0;
@@ -52,6 +51,7 @@ internal sealed class Editor
     private void Restore(State value, bool rebuild = true)
     {
         state = value;
+        pending = null;
         if (rebuild) session = Draft.StructureSchema.BeginEdit(Working);
         Problems = [.. state.Invalid.Select(c => new Problem(c.Table, c.Id, c.Field,
             "数値を入力してください。", "Enter a number.")), .. Factory.Validate(Working)];
@@ -137,13 +137,17 @@ internal sealed class Editor
         _ => false
     };
 
-    public string Read(Cell c) => state.Text.TryGetValue(c, out var raw) ? raw : Field(session, c) switch
+    public string Read(Cell c) => state.Text.TryGetValue(c, out var raw) ? raw : Format(Field(session, c));
+    private static string Format(object? field) => field switch
     {
         EditField<string> text => text.Value,
         EditField<decimal> number => number.Value.ToString("0.############################", CultureInfo.InvariantCulture),
         EditField<int> minute => minute.Value.ToString(CultureInfo.InvariantCulture),
         _ => ""
     };
+
+    private static bool TryNumber(string text, out decimal value) =>
+        decimal.TryParse(text, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out value);
 
     private static bool Write(DraftEditSession edit, Cell c, string text)
     {
@@ -153,8 +157,7 @@ internal sealed class Editor
             case EditField<string> value: value.Set(text); return true;
             case EditField<int> value when int.TryParse(text, signed, CultureInfo.InvariantCulture, out int i):
                 value.Set(i); return true;
-            case EditField<decimal> value when decimal.TryParse(text, signed | NumberStyles.AllowDecimalPoint,
-                CultureInfo.InvariantCulture, out decimal d):
+            case EditField<decimal> value when TryNumber(text, out decimal d):
                 value.Set(d); return true;
             default: return false;
         }
@@ -186,16 +189,16 @@ internal sealed class Editor
     {
         if (root.Field != "") return root == c;
         if (root.Table == c.Table) return root.Id == c.Id;
-        Cell? parent = c.Table switch
-        {
-            "Rates" when d.Rates.SingleOrDefault(r => r.Id == c.Id) is { } r => new("Machines", r.MachineId, ""),
-            "Machines" when d.Machines.SingleOrDefault(m => m.Id == c.Id) is { } m => new("Steps", m.StepId, ""),
-            "Steps" when d.Steps.SingleOrDefault(s => s.Id == c.Id) is { } s => new("Lines", s.LineId, ""),
-            "Breaks" when d.Breaks.SingleOrDefault(b => b.Id == c.Id) is { } b => new("Shifts", b.ShiftId, ""),
-            _ => null
-        };
-        return parent is { } p && Includes(d, root, p);
+        return Parent(d, c) is { } p && Includes(d, root, p);
     }
+    private static Cell? Parent(Draft d, Cell c) => c.Table switch
+    {
+        "Rates" when d.Rates.SingleOrDefault(r => r.Id == c.Id) is { } r => new("Machines", r.MachineId, ""),
+        "Machines" when d.Machines.SingleOrDefault(m => m.Id == c.Id) is { } m => new("Steps", m.StepId, ""),
+        "Steps" when d.Steps.SingleOrDefault(s => s.Id == c.Id) is { } s => new("Lines", s.LineId, ""),
+        "Breaks" when d.Breaks.SingleOrDefault(b => b.Id == c.Id) is { } b => new("Shifts", b.ShiftId, ""),
+        _ => null
+    };
 
     private static Draft Overlay(Draft before, Draft after, Cell root)
     {

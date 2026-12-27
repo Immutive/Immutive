@@ -9,7 +9,7 @@
     <SV>../../../products/StructuralView/src</SV>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Model.cs;../Calculation.cs;../Documents.cs;../Editor.cs;../Checks.cs" Link="%(Filename)%(Extension)" />
+    <Compile Include="../Model.cs;../Calculation.cs;../Documents.cs;../Editor.cs;../Pending.cs;../GridEdit.cs;../Checks.cs" Link="%(Filename)%(Extension)" />
     <ProjectReference Include="$(SV)/StructuralView.Editing/StructuralView.Editing.csproj;$(SV)/Immutive.Invariants/Immutive.Invariants.csproj" />
     <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj;../../../products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

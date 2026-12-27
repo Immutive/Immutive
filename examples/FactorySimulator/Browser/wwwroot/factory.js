@@ -3,6 +3,7 @@ window.factory = {
         const field = document.getElementById(id);
         if (field) {
             field.focus({preventScroll: true});
+            if (id === "factory-tsv") field.select();
             field.scrollIntoView({block: "center"});
         }
     },

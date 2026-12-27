@@ -34,6 +34,26 @@ button.primary:hover { background: var(--pressed) }
 .status { padding-block: var(--space-3); font-size: var(--small) }
 .status b, .tag { display: inline-block; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); font-size: var(--small); color: var(--success); background: var(--success-bg) }
 .status .preview { color: var(--pressed); background: var(--hover) }
+.mark, .original, #factory-pending { color: var(--pressed); background: var(--hover); border-radius: var(--radius-sm); font-size: var(--small) }
+.mark { display: inline-block; padding: var(--space-1) var(--space-2); vertical-align: middle }
+#factory-pending { margin-bottom: var(--space-3); border-inline-start: 3px solid var(--blue); overflow-wrap: anywhere }
+#factory-pending summary { padding: var(--space-3); cursor: pointer; font-weight: var(--semibold) }
+#factory-pending summary span { margin-inline-start: var(--space-3); font-weight: var(--medium) }
+#factory-pending ul { padding: 0 var(--space-3) var(--space-2); margin: 0; max-height: 40vh; overflow: auto }
+#factory-pending li, .original { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); padding-block: var(--space-1) }
+#factory-pending li { border-top: var(--border) }
+#factory-pending li span { font-weight: var(--semibold); font-variant-numeric: tabular-nums; white-space: pre-wrap }
+#factory-pending li button { margin-inline-start: auto }
+.original { margin-top: var(--space-1); padding-inline: var(--space-2); justify-content: space-between; overflow-wrap: anywhere }
+.original button, .switch-view { color: var(--blue); padding: var(--space-1) var(--space-2); font-size: var(--small) }
+.scroll .switch-view { white-space: nowrap }
+.field[data-edited=true] input { border-inline-start: 4px solid var(--blue) }
+.section-head button[aria-pressed=true] { color: var(--pressed); background: var(--hover); border-color: var(--blue) }
+.scroll input[type=checkbox] { width: 1.1rem; height: 1.1rem; cursor: pointer; vertical-align: middle; accent-color: var(--blue) }
+.transfer { font-size: var(--label); overflow-wrap: anywhere }
+.transfer textarea { width: 100%; display: block; margin-block: var(--space-2); padding: var(--space-2); resize: vertical;
+  border-radius: var(--radius); border: 1px solid var(--control-line); font-size: var(--text); color: var(--ink) }
+.transfer textarea:disabled { background: var(--soft) }
 .tag, .status .held { color: var(--warning); background: var(--warning-bg) }
 .problems { background: var(--danger-bg); color: var(--danger); padding: var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius) }
 .problems button { border: 0; text-align: left; color: inherit; background: transparent; display: block; text-decoration: underline }
@@ -99,7 +119,7 @@ footer { padding: var(--space-5) 0 var(--space-8); border-top: var(--border); ma
   .scroll tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-2); padding: var(--space-2) }
   .scroll tr + tr { border-top: var(--border) }
   .scroll :is(td,th) { display: block; min-width: 0; padding: 0; border: none }
-  .scroll td:has(.field) { grid-column: 1 / -1 }
+  .scroll td:has(.field), .scroll td:last-child { grid-column: 1 / -1 }
   .scroll td .field { min-width: 0; max-width: none }
   .scroll td label { position: static; clip-path: none; width: auto; height: auto }
 }
