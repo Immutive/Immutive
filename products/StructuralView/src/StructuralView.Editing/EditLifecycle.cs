@@ -164,7 +164,12 @@ public partial class EditSession<T, TFields> where T : class
             var problems = await check(candidate, cancellationToken);
             if (ticket != request) return;
             cancellationToken.ThrowIfCancellationRequested();
-            remoteProblems = problems.ToArray();
+            // Reading an application-provided list can invalidate this check or start a new one.
+            // アプリのリストを読み取る間にも、検査が無効化・更新される場合がある。
+            var snapshot = problems.ToArray();
+            if (ticket != request) return;
+            cancellationToken.ThrowIfCancellationRequested();
+            remoteProblems = snapshot;
             AsyncState = EditCheckState.Completed;
         }
         catch (Exception) when (ticket != request) { return; }

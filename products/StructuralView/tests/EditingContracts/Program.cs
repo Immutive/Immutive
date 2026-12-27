@@ -767,6 +767,8 @@ static async Task CheckValidationReply(Shipment original)
         Check(session.AsyncState == EditCheckState.Required && session.Problems.Count == 0 &&
             ReferenceEquals(session.Original, original) && session.Fields.Fee.Value == current &&
             session.CanUndo && !session.CanRedo && !session.IsSaving, "Keep the draft for a new check");
+        Check(session.Undo() && session.Fields.Fee.Value == (refresh ? original.Fee : 10m) &&
+            session.Redo() && session.Fields.Fee.Value == current, "Keep exactly the user's edits in history");
         session.ValidateWithAsync((value, _) => value.Fee == current
             ? Task.FromResult<IReadOnlyList<EditProblem>>([])
             : throw new Exception("Rechecked the wrong draft"));
