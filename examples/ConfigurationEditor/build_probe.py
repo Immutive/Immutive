@@ -21,7 +21,7 @@ compiler = ["dotnet", str(root / "sdk" / sdk / "Roslyn/bincore/csc.dll"),
             "-nologo", "-target:library", "-nullable:enable", "-langversion:14", "-optimize+", "-warnaserror",
             *[f"-r:{p}" for p in sorted(refs.glob("*.dll"))]]
 libs = here / "bin/Release/net10.0"
-extra = [f"-r:{libs}/Immutive.{name}.dll" for name in ("Invariants", "ValueCollections")]
+extra = [f"-r:{libs}/Immutive.{name}.dll" for name in ("Invariants", "ValueCollections", "StructuralView")]
 for path, analyzer in [
     ("StructuralView/src/Immutive.Invariants.Generator", "Immutive.Invariants.Generator"),
     ("Immutability/src/Immutive.Immutability", "Immutive.Immutability.Analyzers")
@@ -29,12 +29,14 @@ for path, analyzer in [
     extra.append(f"-analyzer:{products / path}/bin/Release/netstandard2.0/{analyzer}.dll")
 
 # Compile the same payload and publication logic as --compare, excluding UI attributes from both.
-model = (here / "Model.cs").read_text().replace("using Immutive.StructuralView;", "")
+# Keep StructurePath in the diagnostics. Only the plain model has no StructuralView dependency.
+model = (here / "Model.cs").read_text()
 model = model.replace(', GenerateStructureSchema("workers"), GenerateStructureEdits', '')
 model = model.replace("[property: StructureSchemaKey] ", "")
 dto, budget = model.split("[Immutable, GenerateInvariantFactory]", 1)
 baseline = (here / "Comparison.cs").read_text().split("// Run explicitly", 1)[0].split("namespace ConfigurationEditor;")[1]
 plain = dto.replace("[Immutable]", "").replace("using Immutive.Immutability;", "")
+plain = plain.replace("using Immutive.StructuralView;", "")
 plain = plain.replace("using Immutive.Invariants;", "").replace("using Immutive.ValueCollections;", "") + baseline
 im = dto + "[Immutable, GenerateInvariantFactory]" + budget
 using = "global using System; global using System.Linq; global using System.Collections.Generic;\n"
