@@ -117,6 +117,15 @@ def reference(r):
             f'Commit <code>{r["commit"]}</code><br>SHA-256 <code>{r["sha256"]}</code></article>')
 
 
+def candidate_checks():
+    """The inventory verifies package contents, not test execution or publication."""
+    return {"package_identity": "pass", "assemblies_present": "pass",
+            "dependency_scope": "pass", "contracts": "unverified",
+            "coverage": "unverified", "performance": "unverified",
+            "compatibility": "unverified", "adoption_cost": "unverified",
+            "published_signature": "not-applicable"}
+
+
 def render(feed, commit):
     products = route.manifest()
     profiles = read("profiles.json")
@@ -155,11 +164,7 @@ def render(feed, commit):
         method = f"{route.REPOSITORY}/blob/{commit}/assurance/README.md"
         report = dict(summary, schema=1, publication=False, reference_source=source, history=evidence,
                       reproduction=method,
-                      checks={"package_identity": "pass", "assemblies_present": "pass",
-                              "dependency_scope": "pass", "contracts": "unverified",
-                              "coverage": "unverified", "performance": "unverified",
-                              "compatibility": "unverified", "adoption_cost": "unverified",
-                              "published_signature": "not-applicable"},
+                      checks=candidate_checks(),
                       scope=scope, pending=limits)
         files[path + "report.json"] = encode(report)
         data = (f'<p><a href="../../../../index.html">一覧 / Index</a> · <a href="report.json">JSON</a>'

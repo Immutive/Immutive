@@ -64,7 +64,7 @@ class TagRelease(unittest.TestCase):
                        <repository url="{route.REPOSITORY}" commit="{SHA}"/>
                        </metadata></package>""")
         row = dict(product=route.IMM, version=version, id=name, sha256=sha256(path.read_bytes()).hexdigest(),
-                   commit=SHA, publication=False, stage="candidate", checks={})
+                   commit=SHA, publication=False, stage="candidate", schema=1, checks=rr.report.candidate_checks())
         with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)):
             digest = rr.prepare(feed, self.folder, [row], route.IMM, version, "github-release", SHA, [])
         self.env = dict(RUNNER_TEMP=str(self.root), GITHUB_REPOSITORY="Immutive/Immutive",
@@ -118,7 +118,8 @@ class TagRelease(unittest.TestCase):
                 feed = Boundaries.create_feed(self, key, version, SHA)
                 rows = [dict(product=key, version=version, id=name,
                              sha256=sha256((feed / f"{name}.{version}.nupkg").read_bytes()).hexdigest(),
-                             commit=SHA, publication=False, stage="candidate", checks={})
+                             commit=SHA, publication=False, stage="candidate", schema=1,
+                             checks=rr.report.candidate_checks())
                         for name in spec["packages"]]
                 runner = self.root / (key + "-" + stage)
                 with patch.object(rr, "package_diagnostics", side_effect=lambda *_: passed_diagnostics(rows[0])):
