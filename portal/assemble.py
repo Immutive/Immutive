@@ -227,18 +227,25 @@ def redirect(name, route, target):
             f'<body><a href="{target}">{name}</a></body></html>')
 
 
-def stable_aliases(folder, name, versions):
+def stable_aliases(folder, name, versions, releases):
     """Resolve stable channels numerically via catalog order, without copying site assets."""
     targets = {}
     for version in versions["versions"]:
         if stage(version) == "stable":
             targets.setdefault("latest", version)
-            targets.setdefault("v" + version.rsplit(".", 1)[0], version)
+            targets["v" + version.split(".")[0]] = version
+    for version in releases:
+        target = "next"
+        if stage(version) == "stable":
+            target = targets["v" + version.split(".")[0]]
+            targets["v" + version.rsplit(".", 1)[0]] = target
+        if target != version:
+            targets["v/" + version] = target
     for channel, version in targets.items():
         routes = read(folder / prefix(version) / "route-map.json") if name == SV else entry_routes(name)
         for route in routes:
             require(re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*", route), "Invalid alias route")
-            target = "../" * (1 + route.count("/")) + prefix(version) + route
+            target = "../" * (1 + channel.count("/") + route.count("/")) + prefix(version) + route
             yield channel + "/" + route + "index.html", redirect(name, route, target)
 
 
@@ -348,6 +355,8 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                     sources = dict.fromkeys(PRODUCTS, commit)
                 sources[SV] = commit
             assemble_sv(site, sv_archive)
+            from api_since import annotate
+            annotate(site / SV, catalog(index[SV]), index[SV] if public else None)
         if public or examples:
             example_apps.publish(site)
         if quality:
@@ -368,10 +377,13 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                 (site / name / "next/site.json").write_text(json.dumps(dict(version="next", sha=sources[name])))
             entries(site, name, versions[name])
         for name in PRODUCTS:
-            for path, body in stable_aliases(site / name, name, versions[name]):
+            for path, body in stable_aliases(site / name, name, versions[name], index[name]):
                 dest = site / name / path
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(body, encoding="utf-8")
+        from quality_archive import write_archive
+        if not previous:
+            write_archive(site, index if public else {})
         metadata = dict(schema=2, mode="pages" if public else "preview", commit=commit,
                         nextCommits=sources, releases=index, files=inventory(site))
         (site / "portal.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

@@ -6,11 +6,13 @@
 
 | Path | Contents |
 |---|---|
-| `/Immutive/{Product}/`, `/Immutive/{Product}/ja/` | Redirect to the latest stable release, then the latest public preview if needed, then `next`. |
+| `/Immutive/{Product}/`, `/Immutive/{Product}/ja/` | Latest stable release or next if none exists. |
 | `/Immutive/{Product}/next/`, `/Immutive/{Product}/v/{version}/` | Development build from main and fixed version from the release tag, respectively. Append `ja/` for Japanese. |
-| `/Immutive/{Product}/latest/`, `/Immutive/{Product}/v1.2/` | Redirect to the latest stable version overall or in the 1.2 series. Each redirect exists only when a matching stable release is available. |
+| `/Immutive/{Product}/latest/`, `/Immutive/{Product}/v1/` | Latest stable overall or within 1.x, respectively. |
 | `/Immutive/examples/configuration-editor/`, `/Immutive/examples/business-data-management/` | Browser examples built from main for synthetic data only. These stay independent of archived product versions and per-product recovery. |
 | `/Immutive/ValueCollections/report/`, `/Immutive/ValueCollections/ja/report/` | Historical report for the deprecated 1.0.2 package. |
+
+Build only the newest stable release of each major (including 0.x) and next. Older stable and minor URLs go to the same major’s newest stable release. Prereleases go to next. Redirects preserve language, query and fragment on supported routes, excluding removed pages and downloads. [Package reports](https://immutive.github.io/Immutive/reports/) link to evidence retained on each GitHub Release. StructuralView shows verified signature availability and only claims a starting version for a confirmed initial major release.
 
 Use `StructuralView`, `Invariants`, `ValueCollections` or `Immutability` for `{Product}`. In each product’s `versions.json`, `versions[0]` selects the default. The `latest` field is reserved for a stable release and remains `null` until one exists. Candidate quality reports stay in the separate `artifacts/preview` build.
 

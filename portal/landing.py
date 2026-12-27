@@ -94,7 +94,8 @@ def start(lang, home, other, info, products, demo, choices, apps):
 </section>
 <section class="chooser" id="versions" aria-labelledby="libraries"><h2 id="libraries">{t("課題から製品を選ぶ","Which library do I need?")}</h2>
 {"".join(entries)}
-<p class="together">{combine}</p></section>"""
+<p class="together">{combine}</p>
+<p>{link("reports/", t("パッケージ別の品質評価報告書", "Package quality reports"))}</p></section>"""
 
 
 def examples(lang, apps, rel):

@@ -14,24 +14,25 @@ from catalog import PROJECT, PROJECT_SV, prefix
 from live import Direct, PROJECT_URL, get
 from releases_index import catalog
 
-COMMON = {"404.html", "portal.css", "index.html", "ja/index.html", "versions.js", "lookup.js",
+COMMON = {"reports/index.html", "ja/reports/index.html",
+          "404.html", "portal.css", "index.html", "ja/index.html", "versions.js", "lookup.js",
           "catalog.en.json", "catalog.ja.json", "ValueCollections/report/index.html",
           "ValueCollections/ja/report/index.html"}
 STATUS = {"status/ja/index.html", "status/status.js", "status/status.css"}
 
 
-def check_aliases(site, name, versions):
+def check_aliases(site, name, versions, releases):
     allowed = set()
-    for path, body in assemble.stable_aliases(site, name, versions):
+    for path, body in assemble.stable_aliases(site, name, versions, releases):
         require((site / path).read_text(encoding="utf-8") == body, f"Unexpected version alias {name}/{path}")
         allowed.add(path)
     return allowed
 
 
-def check_product(site, files, versions):
+def check_product(site, files, versions, releases):
     """Require all documented resources. Only SDK runtime and font filenames vary."""
     allowed = {"404.css", "404.html", "versions.json", "docs/index.html", "ja/docs/index.html"}
-    allowed.update(check_aliases(site, SV, versions))
+    allowed.update(check_aliases(site, SV, versions, releases))
     if versions["latest"]:
         allowed.add("sitemap.xml")
     for version in versions["versions"]:
@@ -81,10 +82,10 @@ def verify(root, commit=None, *, reuse=False):
         # assemble.verify has already validated the exact SDK assets and the synthetic database.
         allowed.update(name for name in files if name.startswith("examples/"))
     sv_files = {file.removeprefix(SV + "/") for file in files if file.startswith(SV + "/")}
-    check_product(root / SV, sv_files, catalog(metadata["releases"][SV]))
+    check_product(root / SV, sv_files, catalog(metadata["releases"][SV]), metadata["releases"][SV])
     for name in PRODUCTS[1:]:
         listing = catalog(metadata["releases"][name])
-        allowed.update(name + "/" + route for route in check_aliases(root / name, name, listing))
+        allowed.update(name + "/" + route for route in check_aliases(root / name, name, listing, metadata["releases"][name]))
         versions = listing["versions"]
         allowed.add(name + "/versions.json")
         for route in entry_routes(name):
@@ -116,9 +117,10 @@ def preflight(root, commit, fetch=get):
     # The last single-product deployment had no release versions.
     old = previous["releases"] if previous["mode"] == "pages" else {SV: {}}
     require(set(old) == (set(PRODUCTS) if previous["mode"] == "pages" else {SV}), "Incomplete previous index")
+    legacy = "reports/index.html" not in previous.get("files", {})
     for name, versions in old.items():
         status, body = fetch(PROJECT_URL + name + "/versions.json")
-        require(status == 200 and json.loads(body) == catalog(versions) and
+        require(status == 200 and json.loads(body) == catalog(versions, legacy=legacy) and
                 versions.items() <= current["releases"][name].items(), f"Preserve published versions of {name}")
 
 
@@ -138,7 +140,7 @@ def hosted(root, commit):
     for name in PRODUCTS:
         checks.add(name + "/versions.json")
         listing = catalog(metadata["releases"][name])
-        for path, _ in assemble.stable_aliases(root / name, name, listing):
+        for path, _ in assemble.stable_aliases(root / name, name, listing, metadata["releases"][name]):
             if path.split("/", 1)[1] in ("index.html", "ja/index.html"):
                 checks.add(name + "/" + path)
         for version in listing["versions"]:

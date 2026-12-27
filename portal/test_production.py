@@ -21,6 +21,7 @@ class Publication(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.enterContext(patch.object(example_apps, "publish", test_example_apps.fixture))
         self.enterContext(patch.object(example_apps, "check_catalogue"))
+        self.enterContext(patch("quality_archive.git", return_value=(assemble.ROOT / "eng/products.json").read_text()))
         self.root = Path(temp.name)
         self.target = self.root / "project"
         self.snapshot = self.root / "snapshot"
@@ -45,6 +46,7 @@ class Publication(unittest.TestCase):
                      "sample.zip", "source.zip", "initial.json", "initial.ja.json", "basic.json", "snippets.json",
                      runtime + "/run.js", runtime + "/_framework/app.wasm"):
             write(name)
+        write("api-coverage.json", '{"symbols":[]}')
         for lang in ("ja", "en"):
             write("search." + lang + ".json", "[]")
         subprocess.run([sys.executable, history.RELEASES, "put", "--site", source, "--archive", self.snapshot,
@@ -160,6 +162,21 @@ class Publication(unittest.TestCase):
                 production.verify(self.target)
             self.reindex(entry, content)
 
+    def test_migration_accepts_only_the_complete_old_catalog(self):
+        self.versions["Invariants"] = {"1.0.0": "a" * 40, "1.1.0": "b" * 40, "2.0.0-rc.1": "c" * 40}
+        with patch.object(history, "generate", side_effect=views.render_product):
+            self.build()
+        previous = assemble.read(self.target / "portal.json")
+        del previous["files"]["reports/index.html"]
+        def fetch(url):
+            if url.endswith("/portal.json"):
+                return 200, json.dumps(previous)
+            return 200, json.dumps(production.catalog(previous["releases"][url.split("/")[-2]], legacy=True))
+        production.preflight(self.target, self.commit, fetch)
+        previous["releases"]["Invariants"]["1.0.0"] = "d" * 40
+        with self.assertRaisesRegex(ValueError, "Preserve"):
+            production.preflight(self.target, self.commit, fetch)
+
     def test_preserve_previous_release_and_reject_move(self):
         self.build()
         previous = assemble.read(self.target / "portal.json")
@@ -216,11 +233,12 @@ class Publication(unittest.TestCase):
         self.versions["ValueCollections"] = {"2.0.0-preview.1": "d" * 40, "1.9.0": "e" * 40}
         with patch.object(history, "generate", side_effect=views.render_product) as generate:
             site = self.build()
-            self.assertEqual(generate.call_count, 3)
+            self.assertEqual(generate.call_count, 1)
             second = self.build("second")
-            self.assertEqual(generate.call_count, 3)
+            self.assertEqual(generate.call_count, 1)
         self.assertEqual(assemble.inventory(site), assemble.inventory(second))
-        for name, version in (("Immutability", "1.0.0-preview.2"), ("ValueCollections", "1.9.0")):
+        self.assertIn("../../next/", (site / "Immutability/v/1.0.0-preview.2/index.html").read_text())
+        for name, version in (("ValueCollections", "1.9.0"),):
             route = site / name / "ja/index.html"
             self.assertIn(f"../v/{version}/ja/", route.read_text())
             self.assertIn(self.versions[name][version], (site / name / "v" / version / "ja/index.html").read_text())
@@ -290,7 +308,7 @@ class Publication(unittest.TestCase):
         with patch.object(history, "generate", side_effect=views.render_product):
             first = self.build()
         vc = first / "ValueCollections"
-        for channel, version in [("latest", "1.2.10"), ("v1.2", "1.2.10"), ("v1.1", "1.1.0")]:
+        for channel, version in [("latest", "1.2.10"), ("v1.2", "1.2.10"), ("v1.1", "1.2.10"), ("v1", "1.2.10")]:
             page = (vc / channel / "ja/api/index.html").read_text()
             self.assertIn(f'location.replace("../../../v/{version}/ja/api/" + location.search + location.hash)', page)
         self.assertFalse((vc / "v1.3").exists())
@@ -304,8 +322,10 @@ class Publication(unittest.TestCase):
                            reuse_site=first, reuse_product=["StructuralView", "Invariants"])
             self.assertEqual(generate.call_count, 1)
         production.verify(second)
-        self.assertEqual(assemble.inventory(vc / "v/1.2.10"),
-                         assemble.inventory(second / "ValueCollections/v/1.2.10"))
+        old = second / "ValueCollections/v/1.2.10"
+        self.assertFalse((old / "site.json").exists())
+        self.assertIn("../../../../v/1.3.0/ja/api/", (old / "ja/api/index.html").read_text())
+        self.assertIn("1.2.10", (second / "ja/reports/index.html").read_text())
         self.assertIn("../v/1.3.0/", (second / "ValueCollections/latest/index.html").read_text())
         self.versions["ValueCollections"].pop("1.2.1")
         self.index.write_text(json.dumps(self.versions))
@@ -339,7 +359,7 @@ class Publication(unittest.TestCase):
                            reuse_site=first, reuse_product=["Invariants", "Immutability"])
         production.verify(second)
         sv = second / "StructuralView"
-        for channel in ("latest", "v0.9"):
+        for channel in ("latest", "v0", "v0.9"):
             for route in ("playground/", "ja/guide/"):
                 alias = sv / channel / route / "index.html"
                 target = "../" * (1 + route.count("/")) + f"v/{version}/{route}"

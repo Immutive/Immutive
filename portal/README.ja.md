@@ -6,7 +6,7 @@
 
 | 出力 | 用途 |
 |---|---|
-| `artifacts/project` | 本番構成。全製品の `next/` と移行後の公開版を含む。 |
+| `artifacts/project` | 各メジャーの最新安定版と開発版。 |
 | `artifacts/preview` | 統合プレビュー。上記に開発候補の品質報告と検索を追加。 |
 | `artifacts/released` | 版別キャッシュ。生成元のコミットごとに分離。 |
 | `artifacts/screens` | 日英の PNG。 |
@@ -72,7 +72,7 @@ python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-par
 
 前回の配信物全体を検査し、公開済みの版の欠落やタグの移動を検出したら停止します。共通のトップ、検索、転送先は新しい出力先で再生成します。StructuralView の変更や同製品の新版公開時は `--reuse-product StructuralView` を、全体ビルドの手順で用意した `--sv-archive artifacts/snapshot` に置き換えます。`--previous` はローカルのプレビューと復旧演習に限ります。
 
-各製品の `v/1.2.3/` は版を固定した URL です。`v1.2/` は 1.2 系の最新の安定パッチ版へ、`latest/` は最新安定版へ転送します。どちらも言語、ページのパス、クエリ、フラグメントを維持し、ダウンロード用のファイルや WebAssembly は複製しません。安定版がまだない製品では両方の転送先を作らず、製品トップからは従来通り最新の公開プレビューか `next/` を開きます。
+各メジャー（0.x を含む）の最新安定版だけをタグから生成します。旧安定版とマイナー別の URL は同じメジャーの最新版へ、プレリリースは開発版へ転送します。現行ルートの言語、クエリ、フラグメントを維持します。旧版のダウンロードや廃止ページは転送対象外です。品質報告書は各 GitHub Release に保持し、[パッケージ別の一覧](https://immutive.github.io/Immutive/ja/reports/)から参照できます。StructuralView の API には宣言を照合できた版を表示し、系列の初版を確認できる場合だけ導入版を示します。
 
 ## 候補を含む統合プレビュー
 

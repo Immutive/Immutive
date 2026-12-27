@@ -15,8 +15,7 @@ class VersionOrder(unittest.TestCase):
                     "2.10.0-preview.8", "3.0.0-preview.10"]
         self.assertEqual(index.catalog(dict.fromkeys(versions, "sha")), {
             "latest": "2.10.0",
-            "versions": ["2.10.0", "2.9.0", "0.1.0", "3.0.0-preview.10",
-                         "3.0.0-preview.2", "2.10.0-preview.8", "next"],
+            "versions": ["2.10.0", "0.1.0", "next"],
         })
 
     def test_canonical_channels_and_numeric_order_keep_latest_stable(self):
@@ -24,14 +23,15 @@ class VersionOrder(unittest.TestCase):
                     "2.0.0-rc.10", "1.0.0", "1.9.0"]
         self.assertEqual(index.catalog(dict.fromkeys(versions, "sha")), {
             "latest": "1.9.0",
-            "versions": ["1.9.0", "1.0.0", "2.0.0-rc.10", "2.0.0-rc.1", "2.0.0-beta.1",
-                         "2.0.0-alpha.10", "2.0.0-alpha.2", "next"]})
+            "versions": ["1.9.0", "next"]})
         self.assertIsNone(index.catalog({"0.5.0-alpha.1": "sha"})["latest"])
 
     def test_no_stable_release(self):
+        self.assertEqual(index.catalog({"1.0.0-rc.1": "sha"}, legacy=True),
+                         {"latest": None, "versions": ["1.0.0-rc.1", "next"]})
         self.assertEqual(index.catalog({}), {"latest": None, "versions": ["next"]})
         self.assertEqual(index.catalog({"0.1.0-preview.1": "sha"}),
-                         {"latest": None, "versions": ["0.1.0-preview.1", "next"]})
+                         {"latest": None, "versions": ["next"]})
         for version in ("next", "01.2.3", "1.0.0-preview.0", "1.0.0-preview.01", "1.0.0+local"):
             with self.subTest(version=version), self.assertRaises(ValueError):
                 index.catalog({version: "sha"})

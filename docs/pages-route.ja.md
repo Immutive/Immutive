@@ -6,11 +6,13 @@
 
 | パス | 内容 |
 |---|---|
-| `/Immutive/{Product}/`、`/Immutive/{Product}/ja/` | 最新の安定版、なければ最新の公開プレビュー、最後に開発版の順で案内。 |
+| `/Immutive/{Product}/`、`/Immutive/{Product}/ja/` | 最新安定版、なければ開発版へ転送。 |
 | `/Immutive/{Product}/next/`、`/Immutive/{Product}/v/{version}/` | 順に main から生成した開発版とリリースタグから生成した固定版。日本語は末尾に `ja/` を追加。 |
-| `/Immutive/{Product}/latest/`、`/Immutive/{Product}/v1.2/` | 順に製品全体の最新安定版と 1.2 系の最新安定版に転送。該当する安定版がある場合だけ作成。 |
+| `/Immutive/{Product}/latest/`, `/Immutive/{Product}/v1/` | 製品全体または 1.x の最新安定版へ転送。 |
 | `/Immutive/examples/configuration-editor/`、`/Immutive/examples/business-data-management/` | main の設定編集と受注管理をブラウザーで試す。合成データ専用。製品の固定版・復旧対象とは独立。 |
 | `/Immutive/ValueCollections/report/`、`/Immutive/ValueCollections/ja/report/` | 非推奨の 1.0.2 の過去の品質報告。 |
+
+各メジャー（0.x を含む）の最新安定版だけをタグから生成します。旧安定版とマイナー別の URL は同じメジャーの最新版へ、プレリリースは開発版へ転送します。現行ルートの言語、クエリ、フラグメントを維持します。旧版のダウンロードや廃止ページは転送対象外です。品質報告書は各 GitHub Release に保持し、[パッケージ別の一覧](https://immutive.github.io/Immutive/ja/reports/)から参照できます。StructuralView の API には宣言を照合できた版を表示し、系列の初版を確認できる場合だけ導入版を示します。
 
 製品名は `StructuralView`、`Invariants`、`ValueCollections`、`Immutability` です。各製品の `versions.json` で `versions[0]` が既定版、`latest` は最新安定版です。公開プレビューだけなら `latest` は `null` です。検証中のパッケージの品質候補を含む `artifacts/preview` は配信対象外です。
 
