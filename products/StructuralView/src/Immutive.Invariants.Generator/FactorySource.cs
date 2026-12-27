@@ -34,9 +34,13 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
         }
 
         // One descriptor per declaration, never per code (two ranges can have the same code).
+        // Keep each initializer on its own type so one rejection need not initialize every rule.
         string field = "Rule" + checkCount++;
-        descriptors.AppendLine($"        internal static readonly {Failures} {field} = [{value}];");
-        checks.AppendLine($"            {cache}.Add(ref {first}, ref {errors}, {cache}.{field});");
+        descriptors.AppendLine($"        internal static class {field}");
+        descriptors.AppendLine("        {");
+        descriptors.AppendLine($"            internal static readonly {Failures} Failure = [{value}];");
+        descriptors.AppendLine("        }");
+        checks.AppendLine($"            {cache}.Add(ref {first}, ref {errors}, {cache}.{field}.Failure);");
     }
 
     private static string CacheName(INamedTypeSymbol model)
