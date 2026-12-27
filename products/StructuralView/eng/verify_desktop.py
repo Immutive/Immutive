@@ -75,7 +75,7 @@ def verify(packages, version, *, clipboard=False, publish=None, invariants_versi
             if os.name == "nt":
                 subprocess.run([*command, "--check", *flags], cwd=root, env=env, check=True, timeout=90)
                 if measure_grid:
-                    subprocess.run([*command, "--measure-grid"], cwd=root, env=env, check=True, timeout=90)
+                    subprocess.run([*command, "--measure-grid"], cwd=root, env=env, check=True, timeout=300)
         if publish is not None:
             # Resolve the Windows runtime in the same project, isolated feed and package cache.
             app = root / "publish"

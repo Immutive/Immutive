@@ -89,6 +89,12 @@ Windows で [1 セル変更の影響](../examples/DesktopPlayground/MeasureGridC
 - 更新後に WinForms の `Refresh` とその間のデータセルの `CellPainting` 回数、WPF の `UpdateLayout`、その後ディスパッチャーが `ApplicationIdle` の処理に到達するまでの時間を順に記録します。合成や実画面への表示時間は測れません。
 - `Project` は順位変更後の同じ下書きで、条件なし、並べ替えのみ、絞り込みのみ、両方を表から独立して各 1 回予備実行し、次の 1 回を計測します。全件のキーと順序を照合します。各条件は処理全体の時間で、`Set` の内訳には使えません。
 
+`--check` の[下書きの共有検査](../examples/DesktopPlayground/CheckGridSequence.cs)では、同じ行を異なる順序で表示します。一括操作の失敗、外部条件による制限、抽出外の行を含む保存でも、操作ごとに両方の全件結果と照合します。数量を一つ変えると、別の行の表示対象、権限、診断が変わることがあります。各表でホストの条件を全行について再評価します。
+
+同じ `--measure-grid` で続けて 50 件と 1 万件の[反復計測](../examples/DesktopPlayground/GridTimings.cs)を行い、`GRID_TIMING` に続けて JSON を出力します。数量変更、順位移動、抽出外への移動、別の行の権限制限、数量 10 件の一括変更をそれぞれ同じ初期値から始めます。購読順と操作順は 1 周ごとに反転します。予備 2 周を除く 9 周の p95 は順位を切り上げると最大値になります。ランタイム・件数・操作ごとに中央値と範囲を併記します。
+
+ディスパッチャーがアイドルになるまでの時間は、各 `update` の `syncMs`、`refreshMs`、`layoutMs`、`idleMs` を足してから集計します。手動の検証コールバックは通知時間に含みます。`project` は独立した再実行です。割当量の対象は UI スレッドです。`init` の強制 GC 後のマネージドヒープ使用量の差にはフレームワークのキャッシュが入り得ます。ネイティブメモリは含みません。
+
 ブラウザーの応答は製品ルートで `python site/build.py --components` を実行し、[手動計測](../site/measure_grid.py)を `python site/measure_grid.py --rounds 9` で開始します。比較元には別途生成したディレクトリを `--pages artifacts/pages-before` で指定します。Chromium で荷物 1 万件を 50 件ずつ表示し、ページ移動、並べ替え、抽出、リセット後の表示中の 50 件の単価、方向、ページ数を照合します。予備 2 周を除き、クリックまたは変更イベントから DOM の更新と 2 回目の描画コールバックまでをミリ秒で記録します。実機の画面表示や読み上げの遅延は測れません。
 
 [表の操作の検証](https://github.com/Immutive/Immutive/issues/11)で、変更前 A（`76a8e8d`）と値選択対応後 B を A、B、B、A の順に計測しました。Linux x64、Xeon Platinum 8573C の仮想 CPU 2 個、SDK 11.0.101、.NET 10 Release WASM、ヘッドレス Chromium 156.0.8078.79、英語、1366 × 900。各回は新しいブラウザーで 9 周し、操作ごとに計 18 回の DOM 更新と描画コールバックまでの中央値を「DOM / 描画（描画の最小–最大）」で示します。
