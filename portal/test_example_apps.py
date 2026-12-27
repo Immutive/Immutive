@@ -4,9 +4,11 @@ from contextlib import closing
 from hashlib import sha256
 import json
 from pathlib import Path
+import shutil
 import sqlite3
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import example_apps as apps
 
@@ -65,3 +67,45 @@ class Database(unittest.TestCase):
                 db.commit()
                 with self.assertRaisesRegex(ValueError, "unexpected schema"):
                     apps.check_catalogue(path)
+
+
+class Assets(unittest.TestCase):
+    def test_factory_requires_exact_assets_and_matching_runtime(self):
+        with TemporaryDirectory() as folder, patch.object(apps, "check_catalogue"):
+            site = Path(folder)
+            fixture(site)
+            def files():
+                return {p.relative_to(site).as_posix() for p in site.rglob("*") if p.is_file()}
+            apps.verify(site, files(), current=True)
+            root = site / "examples" / apps.FACTORY
+            for name in ("factory.css", "factory.js", "app.css", "app.js", "_framework/System.wasm"):
+                path = root / name
+                original = path.read_bytes()
+                path.unlink()
+                with self.subTest(missing=name), self.assertRaises(ValueError):
+                    apps.verify(site, files(), current=True)
+                path.write_bytes(original)
+            for name in ("private.json", "probe.js", "storage/catalogue.db", "_framework/debug.wasm"):
+                path = root / name
+                path.parent.mkdir(exist_ok=True)
+                path.touch()
+                with self.subTest(extra=name), self.assertRaisesRegex(ValueError, "unexpected files"):
+                    apps.verify(site, files(), current=True)
+                path.unlink()
+            (root / "_framework/System.wasm").write_bytes(b"different")
+            with self.assertRaisesRegex(ValueError, "System.wasm"):
+                apps.verify(site, files(), current=True)
+
+    def test_legacy_two_apps_are_valid_only_as_an_existing_snapshot(self):
+        with TemporaryDirectory() as folder, patch.object(apps, "check_catalogue"):
+            site = Path(folder)
+            fixture(site)
+            root = site / "examples" / apps.FACTORY
+            shutil.rmtree(root)
+            files = {p.relative_to(site).as_posix() for p in site.rglob("*") if p.is_file()}
+            apps.verify(site, files)
+            with self.assertRaisesRegex(ValueError, "missing factory-simulator"):
+                apps.verify(site, files, current=True)
+            root.mkdir()
+            with self.assertRaisesRegex(ValueError, "missing factory-simulator"):
+                apps.verify(site, files)

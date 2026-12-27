@@ -1,0 +1,292 @@
+<div class="factory-editor" lang="@(ja ? "ja" : "en")">
+<header>
+    <div class="bar">
+        <a class="brand" href="@Home"><img width="30" height="30" src="immutive.png" alt=""/><strong>Immutive</strong></a>
+        <span>Factory Simulator</span>
+        <button id="factory-language" lang="@L("ja","en")" @onclick="Language">@L("日本語","English")</button>
+    </div>
+</header>
+<main>
+    <div class="bar heading">
+        <div>
+            <p class="eyebrow">@L("FACTORY SIMULATOR  /  LEARNING MODEL","工場シミュレーター  /  学習用の簡易モデル")</p>
+            <h1>@L("Bottling plant", "飲料工場の生産計画")</h1>
+        </div>
+        <div class="tools">
+            <button id="factory-undo" disabled="@(!edit.CanUndo)" @onclick="() => History(false)">↶ @L("Undo","元に戻す")</button>
+            <button id="factory-redo" disabled="@(!edit.CanRedo)" @onclick="() => History(true)">↷ @L("Redo","やり直す")</button>
+            <button id="factory-cancel" disabled="@(!edit.Dirty)" @onclick="Cancel">@L("Discard edits","取消")</button>
+            <button class="primary" id="factory-apply" @onclick="() => Apply()">@L("Apply all", "全体を適用")</button>
+        </div>
+    </div>
+    <div class="metrics" aria-live="polite">
+        <div>
+            <span>@L("Daily output", "日産量")</span>
+            <output id="factory-output" data-daily="@KPI.Output.ToString("0.################",CultureInfo.InvariantCulture)"
+                    data-state="@Status">@Number(KPI.Output)</output>
+            <small>@L("bottles / day", "本 / 日")</small>
+        </div>
+        <div>
+            <span>@L("Bottleneck", "律速工程")</span>
+            <strong id="factory-daily-bottleneck" data-steps="@string.Join(",",KPI.Steps.Where(s => s.Bottleneck).Select(s => s.StepId))">@Bottlenecks</strong>
+            <small>@KPI.Minutes @L("net min / day", "分稼働 / 日")</small>
+        </div>
+        <div><span>@L("Electricity","消費電力量")</span><strong>@Number(KPI.Energy)</strong><small>kWh / @L("day","日")</small></div>
+        <div><span>@L("Electricity per bottle","1本当たり電力費")</span>
+            <strong>@(KPI.UnitCost is { } unit ? Number(unit) : "—")</strong><small>@L("JPY / bottle", "円 / 本")</small>
+        </div>
+    </div>
+    <div class="bar status">
+        <b class="@Status">@(edit.Held ? L("On hold · last valid result", "更新保留 · 直近の正常な結果")
+            : edit.Dirty ? L("Preview · edits pending", "プレビュー · 未適用の変更あり") : L("Applied", "確定値"))</b>
+        @if (notice is { } message) { <span role="status">@L(message.En, message.Ja)</span> }
+    </div>
+    @if (edit.Problems.Count + edit.Conflicts.Count > 0)
+    {
+        <div class="problems" role="alert">
+            <b>@L("Review before applying", "適用前に確認してください")</b>
+            @foreach (var p in edit.Problems.Concat(edit.Conflicts).Distinct())
+            {
+                <button @onclick="() => Show(p)">@Label(p.Table) @(p.Id == 0 ? "" : $"#{p.Id}") @Label(p.Field) · @L(p.En,p.Ja) →</button>
+            }
+        </div>
+    }
+    <nav aria-label="@L("Views","表示")">
+        @foreach (var section in tabs)
+        {
+            <button id="factory-@section" aria-pressed="@(section == tab ? "true" : "false")"
+                    @onclick="() => tab = section">@Label(section)</button>
+        }
+    </nav>
+    @if (tab == "overview")
+    {
+        <div class="guide">
+            <b>@L("What limits output?", "生産量を決めるのはどの工程？")</b>
+            @L("Change the fill rate from 100 to 120 bottles/min. Watch packaging become the bottleneck.",
+               "充填速度を毎分100本から120本に変えて、律速工程が包装へ移る様子を確認しましょう。")
+        </div>
+        @foreach (var line in D.Lines)
+        {
+            <div class="section-head"><h2>@DisplayName(line.Name)</h2><span>@L("Product","製品") @line.Product</span></div>
+            <div class="flow">
+                @foreach (var step in D.Steps.Where(s => s.LineId == line.Id))
+                {
+                    var metric = KPI.Steps.FirstOrDefault(s => s.StepId == step.Id);
+                    <section @key="step.Id" class="stage @(metric?.Bottleneck == true ? "limit" : "")">
+                        <div class="bar"><h3>@DisplayName(step.Name)</h3>
+                            @if (metric?.Bottleneck == true) { <b class="tag">@L("Bottleneck","律速")</b> }
+                        </div>
+                        @if (metric != null)
+                        {
+                            <p class="speed">@Number(metric.Capacity) <small>@L("bottles/min","本/分")</small></p>
+                            <meter min="0" max="@Math.Max(1,KPI.Steps.Max(s => s.Capacity))" value="@metric.Capacity"
+                                   aria-label="@L("Step capacity", "工程能力")"></meter>
+                        }
+                        @foreach (var machine in D.Machines.Where(m => m.StepId == step.Id))
+                        {
+                            <button class="machine" aria-pressed="@(selected == machine.Id ? "true" : "false")"
+                                    @onclick="() => selected = machine.Id">
+                                <svg width="36" height="32" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+                                    <path d="M2 26h32v4H2zM4 23V3h28v20M4 10h28M10 10v4m8-4v4m8-4v4"/>
+                                    <path d="M8 23v-5l2-2 2 2v5zm8 0v-5l2-2 2 2v5zm8 0v-5l2-2 2 2v5z"/>
+                                </svg>
+                                <span>@DisplayName(machine.Name) · #@machine.Id</span><span>@Number(machine.Uptime)%</span>
+                            </button>
+                        }
+                    </section>
+                }
+            </div>
+        }
+        @if (D.Machines.FirstOrDefault(m => m.Id == selected) is { } chosen)
+        {
+            <section class="panel">
+                <div class="bar"><h2>@DisplayName(chosen.Name) · #@chosen.Id</h2>
+                    @ApplyButton(new("Machines", chosen.Id, ""))</div>
+                @MachineFields(chosen)
+            </section>
+        }
+        <details class="guide">
+            <summary>@L("Calculation and assumptions","計算式と前提")</summary>
+            <p>@L("Active capacity is speed × uptime. Parallel machines add together. Each line runs at its slowest step, including ties. Multiply by net shift minutes and sum across lines.",
+                "有効能力は製品別速度×稼働率。並列設備は合算し、ラインごとに最小の工程能力に正味稼働分を掛けて合計します。同率の律速はすべて表示します。")</p>
+            <p>@L("Each machine uses kW × uptime × net hours, including spare capacity. At zero output unit cost is undefined. Results use unrounded values, displayed to four decimals. Use zero uptime to stop a machine.",
+                "電力量は各設備の kW×稼働率×正味時間の合計です。余力も含め、日産ゼロなら単位費用は未定義です。計算途中で丸めず表示は小数4桁まで。停止時は稼働率を0にします。")</p>
+        </details>
+    }
+    else if (tab == "tree")
+    {
+        <div class="section-head"><h2>@L("Plant settings", "工場設定")</h2>@NewRow("Lines")</div>
+        @Input(new("", 0, "Price"))
+        @foreach (var line in D.Lines)
+        {
+            <section class="panel" @key="line.Id">
+                @RowTitle("Lines", line.Id, line.Name)
+                <div class="inputs">@Input(new("Lines",line.Id,"Name")) @Input(new("Lines",line.Id,"Product"))</div>
+                @foreach (var step in D.Steps.Where(s => s.LineId == line.Id))
+                {
+                    <div class="branch" @key="step.Id">
+                        @RowTitle("Steps", step.Id, step.Name)
+                        <div class="inputs">@Input(new("Steps",step.Id,"Name"))
+                            <button @onclick="() => edit.MoveStep(step.Id,-1)">↑ @L("Earlier", "前へ")</button>
+                            <button @onclick="() => edit.MoveStep(step.Id,1)">↓ @L("Later", "後へ")</button>
+                        </div>
+                        @foreach (var machine in D.Machines.Where(m => m.StepId == step.Id))
+                        {
+                            <div class="branch" @key="machine.Id">
+                                @RowTitle("Machines", machine.Id, machine.Name)
+                                @MachineFields(machine)
+                                @NewRow("Rates", machine.Id)
+                            </div>
+                        }
+                        @NewRow("Machines", step.Id)
+                    </div>
+                }
+                @NewRow("Steps", line.Id)
+            </section>
+        }
+    }
+    else if (tab == "table")
+    {
+        <div class="section-head"><h2>@L("Rates by product", "設備ごとの製品別速度")</h2>
+            <div class="tools"><input type="search" aria-label="@L("Filter machines", "設備を絞り込む")"
+                placeholder="@L("Machine or product", "設備名・製品コード")" @bind="search" @bind:event="oninput" />
+                <button id="factory-sort" @onclick="() => reverse = !reverse">@L("Rate ID","速度行 ID") @(reverse ? "↓" : "↑")</button>
+            </div>
+        </div>
+        <div class="scroll">
+            <table><thead><tr><th>@L("Line / Step","ライン / 工程")</th><th>@Label("Machines")</th>
+                    <th>@Label("Product")</th><th>@Label("Speed")</th></tr></thead>
+                <tbody>
+                @foreach (var r in Filtered())
+                {
+                    var m = D.Machines.Single(m => m.Id == r.MachineId);
+                    var step = D.Steps.Single(s => s.Id == m.StepId);
+                    <tr @key="r.Id">
+                        <td>@DisplayName(D.Lines.Single(l => l.Id == step.LineId).Name) / @DisplayName(step.Name)</td>
+                        <th scope="row"><button @onclick="() => SelectMachine(m.Id)">@DisplayName(m.Name) · #@m.Id</button></th>
+                        <td>@Input(new("Rates",r.Id,"Product"))</td>
+                        <td>@Input(new("Rates",r.Id,"Speed"))</td>
+                    </tr>
+                }
+                </tbody></table>
+        </div>
+        @if (!Filtered().Any()) { <p>@L("No matching rates.", "該当する速度設定はありません。")</p> }
+    }
+    else if (tab == "products")
+    {
+        <div class="section-head"><h2>@L("Product catalogue", "製品マスター")</h2>@NewRow("Products")</div>
+        @if (D.Products.Length > 0)
+        {
+            <section class="panel">
+                <h3>@L("Rename a code and all references", "製品コードと参照先を一括変更")</h3>
+                <div class="inputs">
+                    <select id="factory-product" aria-label="@Label("Products")" @bind="product">
+                    @if (!HasProduct) { <option value="@product" disabled>@L("Select a product", "製品を選択")</option> }
+                    @foreach (var p in D.Products) { <option @key="p.Id" value="@p.Id">@p.Code · #@p.Id</option> }
+                    </select>
+                    <input id="factory-rename-code" aria-label="@L("New code", "新しいコード")" placeholder="@L("New code", "新しいコード")"
+                        @bind="rename" @bind:event="oninput" />
+                    <button id="factory-rename" disabled="@(!HasProduct || string.IsNullOrWhiteSpace(rename))" @onclick="Rename">@L("Rename together", "一括変更")</button>
+                </div>
+            </section>
+        }
+        @foreach (var p in D.Products)
+        {
+            <section class="panel" @key="p.Id">
+                @RowTitle("Products", p.Id, p.Name)
+                <div class="inputs">@Input(new("Products", p.Id, "Code")) @Input(new("Products", p.Id, "Name"))</div>
+            </section>
+        }
+    }
+    else if (tab == "schedule")
+    {
+        <div class="section-head"><h2>@L("Operating hours", "稼働カレンダー")</h2>@NewRow("Shifts")</div>
+        <p>@L("Enter minutes after midnight, 0 to 1440. Breaks must be inside their shift. Adjacent intervals are allowed.",
+            "午前0時からの分数（0〜1440）で指定します。休憩はシフト内に収めてください。終了と次の開始が同じ時刻でも設定できます。")</p>
+        @foreach (var shift in D.Shifts)
+        {
+            <section class="panel" @key="shift.Id">
+                @RowTitle("Shifts", shift.Id, Clock(shift.Start, shift.End))
+                @TimeFields("Shifts", shift.Id)
+                @foreach (var pause in D.Breaks.Where(b => b.ShiftId == shift.Id))
+                {
+                    <div class="branch" @key="pause.Id">
+                        @RowTitle("Breaks", pause.Id, Clock(pause.Start, pause.End))
+                        @TimeFields("Breaks", pause.Id)
+                    </div>
+                }
+                @NewRow("Breaks", shift.Id)
+            </section>
+        }
+    }
+    else
+    {
+        <div id="factory-report-panel">
+            <div class="section-head">
+                <h2>@L("Compare settings", "設定と生産量の比較")</h2>
+                <button id="factory-baseline" disabled="@edit.Held" @onclick="edit.UseBaseline">@L("Set current preview as baseline","現在の結果を比較基準にする")</button>
+            </div>
+            <Comparison Model="edit" Ja="ja" />
+        </div>
+    }
+    <footer>
+        <div class="tools">
+            <button id="factory-download" @onclick="Download">@L("Export applied JSON","確定値のJSONを書き出す")</button>
+            <label class="upload">@L("Import JSON","JSONを読み込む")
+                <InputFile id="factory-upload" accept=".json,application/json" OnChange="Import" disabled="@(busy || edit.Dirty)" />
+            </label>
+            <button disabled="@(busy || edit.Dirty)" @onclick="Reset">@L("Reset sample","初期設定に戻す")</button>
+        </div>
+        <p>@L("All data stays in this browser. Apply or discard edits before import or reset. Export to keep changes after reload.",
+            "データはブラウザー内だけで処理します。読込・初期化の前に変更を適用または取り消してください。再読込前にJSONを書き出すと変更を保存できます。")</p>
+    </footer>
+</main>
+</div>
+
+@code {
+    private void Cancel() { edit.Cancel(); notice = null; }
+    private void SelectMachine(int id) { selected = id; tab = "overview"; }
+    private void Rename()
+    {
+        if (!HasProduct) return;
+        edit.Rename(product, rename);
+        rename = "";
+    }
+    private static string Clock(int a, int b) => $"{a/60:00}:{a%60:00} – {b/60:00}:{b%60:00}";
+
+    private RenderFragment ApplyButton(Cell c) => @<button class="apply" id="@($"apply-{c.Table}-{c.Id}-{c.Field}")"
+        @onclick="() => Apply(c)">@(c.Field == "" ? L("Apply branch", "配下を適用") : L("Apply","適用"))</button>;
+    private RenderFragment RowTitle(string table, int id, string name) => @<div class="bar">
+        <h3>@Label(table) #@id · @DisplayName(name)</h3>
+        <div class="tools">
+            @ApplyButton(new(table, id, ""))
+            <button class="remove" @onclick="() => Remove(table, id)">@L("Remove", "削除")</button>
+        </div>
+    </div>;
+    private RenderFragment NewRow(string table, int parent = 0) => @<button class="new" @onclick="() => Add(table,parent)">＋ @Label(table) @L("","を追加")</button>;
+    private RenderFragment Input(Cell c) => @<div class="field">
+        <label for="@Id(c)">@Label(c.Field)</label>
+        <div class="pair">
+            <input id="@Id(c)" type="text" inputmode="@(c.Field is "Product" or "Name" or "Code" ? "text" : "decimal")"
+                value="@edit.Read(c)" @oninput="e => Change(c,e)"
+                aria-invalid="@(edit.Problems.Any(p => p.Id == c.Id && p.Table == c.Table && p.Field == c.Field) ? "true" : "false")" />
+            @ApplyButton(c)
+        </div>
+    </div>;
+    private RenderFragment TimeFields(string table, int id) => @<div class="inputs">
+        @Input(new(table,id,"Start")) @Input(new(table,id,"End"))
+    </div>;
+    private RenderFragment MachineFields(MachineRow m) => @<div class="machine-fields">
+        <div class="inputs">
+            @Input(new("Machines",m.Id,"Name")) @Input(new("Machines",m.Id,"Uptime")) @Input(new("Machines",m.Id,"Power"))
+        </div>
+        @foreach (var r in D.Rates.Where(r => r.MachineId == m.Id))
+        {
+            <div class="inputs rate-row" @key="r.Id">
+                @Input(new("Rates",r.Id,"Product"))
+                @Input(new("Rates",r.Id,"Speed"))
+                @if (tab == "tree") { <button class="remove" @onclick='() => Remove("Rates",r.Id)'>@L("Remove rate","速度を削除")</button> }
+            </div>
+        }
+    </div>;
+}

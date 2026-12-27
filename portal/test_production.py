@@ -139,6 +139,46 @@ class Publication(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "System.wasm"):
             production.verify(self.target)
 
+    def test_two_app_snapshot_can_be_reused_and_restored_but_new_build_has_three(self):
+        import rollback
+        legacy = {slug: name for slug, name in example_apps.PROJECTS.items() if slug != example_apps.FACTORY}
+        with patch.dict(example_apps.PROJECTS, legacy, clear=True):
+            first = self.build("two-apps")
+        self.assertIn("設定と注文の例", (first / "ja/index.html").read_text(encoding="utf-8"))
+        before = assemble.inventory(first)
+        production.verify(first, reuse=True)
+        preview = self.root / "legacy-preview"
+        assemble.build(preview, previous=first, product="ValueCollections")
+        rollback.rehearse(preview)
+        self.assertEqual(assemble.inventory(first), before)
+        self.assertNotIn("FactorySimulator", (first / "catalog.en.json").read_text(encoding="utf-8"))
+        fresh = self.root / "three-apps"
+        assemble.build(fresh, releases=self.index, cache=self.cache, reuse_site=first,
+                       reuse_product=assemble.PRODUCTS)
+        current = production.verify(fresh)
+        self.assertIn("サンプルアプリ", (fresh / "ja/index.html").read_text(encoding="utf-8"))
+        self.assertTrue((fresh / "examples/factory-simulator/factory.js").is_file())
+        self.assertIn("FactorySimulator", (fresh / "catalog.en.json").read_text(encoding="utf-8"))
+        for slug in legacy:
+            self.assertEqual(assemble.inventory(first / "examples" / slug),
+                             assemble.inventory(fresh / "examples" / slug))
+        # The third runtime is included in the existing site-wide limit, not a separate allowance.
+        size = sum(row[0] for row in assemble.inventory(fresh).values())
+        with self.assertRaisesRegex(ValueError, "exceeds budget"):
+            assemble.verify(fresh, limit=size - 1)
+        self.assertTrue(any(path.startswith("examples/factory-simulator/_framework/")
+                            for path in current["files"]))
+
+    def test_fresh_build_cannot_silently_omit_the_third_app(self):
+        def old_publish(site):
+            legacy = {slug: name for slug, name in example_apps.PROJECTS.items() if slug != example_apps.FACTORY}
+            with patch.dict(example_apps.PROJECTS, legacy, clear=True):
+                test_example_apps.fixture(site)
+        with patch.object(example_apps, "publish", old_publish), \
+                self.assertRaisesRegex(ValueError, "missing factory-simulator"):
+            self.build()
+        self.assertFalse(self.target.exists())
+
     def test_reject_wrong_sha_and_unverified_changes(self):
         self.build()
         with self.assertRaises(ValueError):

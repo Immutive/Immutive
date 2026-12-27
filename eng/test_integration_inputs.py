@@ -21,6 +21,7 @@ class Integration(unittest.TestCase):
         for path in ("docs/experiments/new/Program.cs", "docs/experiments/ownership-copy/x.md",
                      "docs/experiments/ownership/../x", "docs/experiments/ownership/a\\b",
                      "examples/ConfigurationEditor/App.razor", "examples/BusinessDataManagement/Store.cs",
+                     "examples/FactorySimulator/Browser/FactorySimulator.Browser.csproj",
                      "portal/site.py", "design/tokens.css"):
             self.assertEqual(affected(["M", "docs/experiments/ownership/a.cs", "A", path]), ALL, path)
         self.assertEqual(affected(["T", "docs/experiments/ownership/a.cs"]), ALL)

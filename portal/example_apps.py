@@ -1,4 +1,4 @@
-"""Build the two live examples from this checkout, independently of product archives."""
+"""Build the live examples from this checkout, independently of product archives."""
 from base64 import b64encode
 from contextlib import closing
 from hashlib import sha256
@@ -16,14 +16,16 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = "configuration-editor"
 ORDERS = "business-data-management"
-PROJECTS = {CONFIG: "ConfigurationEditor", ORDERS: "BusinessDataManagement"}
+FACTORY = "factory-simulator"
+PROJECTS = {CONFIG: "ConfigurationEditor", ORDERS: "BusinessDataManagement", FACTORY: "FactorySimulator"}
 COMMON = {"index.html", "immutive.png", "tokens.css"} | {
     "_content/Immutive.StructuralView.Blazor/" + name for name in ("editor.css", "grid.js", "report.js")}
 STORAGE = {"storage/" + name for name in (
     "schema.sql", "catalogue.db", "client.mjs", "worker.mjs", "channel.mjs", "database.mjs",
     "sqlite/index.mjs", "sqlite/LICENSE.md", "sqlite/sqlite3.wasm", "sqlite/sqlite3-opfs-async-proxy.js",
     "sqlite/sqlite3-worker1-promiser.mjs", "sqlite/sqlite3-bundler-friendly-CKJF5XEn.mjs")}
-ENTRY = {CONFIG: {"editor.css", "upload.js"}, ORDERS: {"business.css"} | STORAGE}
+ENTRY = {CONFIG: {"editor.css", "upload.js"}, ORDERS: {"business.css"} | STORAGE,
+         FACTORY: {"factory.css", "factory.js"}}
 APP_UI = {"app.css", "app.js"}
 
 
@@ -88,15 +90,19 @@ def check_catalogue(path):
                 "expected the empty synthetic catalogue")
 
 
-def verify(site, files):
+def verify(site, files, *, current=False):
     expected = set()
     for slug, project in PROJECTS.items():
         folder = "examples/" + slug + "/"
         root = site / folder
+        # Product reuse and rollback must still accept complete two-app snapshots.
+        # Fresh builds require every current app; a partial third app is never accepted.
+        if slug == FACTORY and not current and not root.exists():
+            continue
         require((root / "index.html").is_file(), f"missing {slug}")
         assets = COMMON | ENTRY[slug] | runtime(root, project)
         # Snapshots predating bilingual examples have neither shared asset.
-        if 'src="app.js"' in (root / "index.html").read_text(encoding="utf-8"):
+        if current or slug == FACTORY or 'src="app.js"' in (root / "index.html").read_text(encoding="utf-8"):
             assets.update(APP_UI)
         expected.update(folder + key for key in assets)
     actual = {name for name in files if name.startswith("examples/")}
@@ -112,6 +118,8 @@ def publish(site):
         for slug, project in PROJECTS.items():
             app = ROOT / "examples" / project
             output = temp / slug
+            if slug == FACTORY:
+                subprocess.run(["dotnet", "run", "--project", "Checks", "-c", "Release"], cwd=app, check=True)
             subprocess.run(["dotnet", "publish", "Browser", "-c", "Release", "-p:CompressionEnabled=false",
                             "-o", output], cwd=app, check=True)
             root = output / "wwwroot"

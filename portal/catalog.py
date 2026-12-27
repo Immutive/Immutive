@@ -11,7 +11,8 @@ QUALITY_POLICY = REPO + "/blob/main/docs/quality.md"
 SOURCES = REPO + "/blob/main/products/"
 VC = SOURCES + "ValueCollections/"
 REPORT = VC + "docs/quality/1.0.2.md"
-APP_NAMES = {"ConfigurationEditor": "Configuration Editor", "BusinessDataManagement": "Business Data Management"}
+APP_NAMES = {"ConfigurationEditor": "Configuration Editor", "BusinessDataManagement": "Business Data Management",
+             "FactorySimulator": "Immutive Factory Simulator"}
 NAMES = {
     "StructuralView": "StructureSchema 表示 差分 構造 変更点 編集 comparison tree diff edit",
     "Invariants": "TryCreate GenerateInvariantFactory 不変条件 生成 不正な値 検証 construction validation",
@@ -96,6 +97,9 @@ def write_catalog(site, lang, info, versions, apps):
         if name == "ConfigurationEditor":
             task = "設定の差分表示" if ja else "Compare settings"
             terms = "設定エディター 設定編集 設定変更 バックグラウンド処理 JSON キュー capacity queues"
+        elif name == "FactorySimulator":
+            task = "生産設定と日産量の変化を比較" if ja else "Compare production settings and daily output"
+            terms = "工場 生産 工程 設備 速度 律速 電力 シミュレーター factory simulator bottleneck throughput energy"
         else:
             task = "注文を編集・在庫を確認" if ja else "Edit orders and check inventory"
             terms = "ビジネスデータ管理 業務データ管理 注文と在庫 受注 商品 在庫 SQLite Orders inventory"

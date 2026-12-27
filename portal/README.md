@@ -11,11 +11,11 @@ Build the bilingual index and four product sites under `/Immutive/`. Keep deploy
 | `artifacts/released` | Reusable per-commit cache, kept outside both sites. |
 | `artifacts/screens` | Screenshots for visual review. |
 
-## Try the two browser examples
+## Try the browser examples
 
 Each product name opens the default version. The adjacent version label expands that product’s version list. Both `#versions` and `#libraries` lead to this list. App links and search results carry the selected language in `?lang=ja` or `?lang=en`. The examples share [language switching](../examples/app.js) and [styles for guides and comparisons](../examples/app.css).
 
-The Pages build publishes both apps from its own checkout. Switching or restoring a product version leaves these apps alone. To preview them without the product archives, install the SDKs and Playwright described below and run these commands from the repository root.
+The Pages build publishes Configuration Editor, Business Data Management and Factory Simulator from its own checkout. Switching or restoring a product version leaves these apps alone. Saved sites containing the original two examples remain valid for reuse and recovery; every fresh build requires all three. To preview them without the product archives, install the SDKs and Playwright described below and run these commands from the repository root.
 
 ```sh
 python3 -B portal/site.py build --examples --output artifacts/apps
@@ -23,6 +23,8 @@ python3 -B portal/browser.py artifacts/apps --screens artifacts/app-screens
 ```
 
 The pinned [SQLite archive](../examples/BusinessDataManagement/storage.ja.md) is downloaded from npm and checked against its SHA-512 before extraction. Set `SQLITE_WASM_TGZ` to use the same local archive. Only a freshly generated synthetic catalogue, runtime assets and notices are staged. Database export and failure injection stay in the local probe. Browser checks use a disposable profile to change the editor language and save and reload a synthetic order.
+
+[Factory Simulator](../examples/FactorySimulator/README.md) runs entirely in WebAssembly without a database. Its educational sample starts at 48,000 bottles/day. The browser check raises filling speed from 100 to 120 through the tree, checks 52,800 in the table, then enters 0 after sorting and checks that the last valid result is held. It checks correction, language switching with invalid input, direct subpath loading and reloads in both languages at all four widths. Screenshots distinguish initial, preview and held states. The printed input-to-frame time includes automation and is not a hardware-input latency measurement. All three apps' exact assets and SDK payload hashes count toward the existing 850 MiB site limit.
 
 ## Reproduce the Pages build
 

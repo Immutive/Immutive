@@ -1,0 +1,122 @@
+* { box-sizing: border-box }
+body { margin: 0; background: var(--soft); color: var(--body); font: var(--text)/var(--leading) var(--sans) }
+header { background: var(--paper); border-bottom: var(--border) }
+header .bar, main { width: min(var(--page), 94%); margin-inline: auto }
+header .bar { padding-block: var(--space-3); color: var(--muted); font-size: var(--label) }
+header .brand { color: var(--ink); font-size: 19px }
+header .bar > span { padding-left: var(--space-4); border-left: var(--border) }
+#factory-language { margin-left: auto }
+.bar, .section-head, .inputs, .tools, nav, .pair, .machine { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap }
+.bar, .section-head { gap: var(--space-3) }
+main .bar, .section-head { justify-content: space-between }
+.heading { padding-block: var(--space-6) }
+h1, h2, h3, .eyebrow { margin: 0; color: var(--ink); line-height: var(--heading); overflow-wrap: anywhere }
+h1 { font-size: var(--title); letter-spacing: -.035em }
+h2 { font-size: 21px }
+h3 { font-size: 18px }
+.eyebrow { color: var(--blue); letter-spacing: .08em; font-weight: var(--bold); margin-bottom: var(--space-1); font-size: var(--caption) }
+button, select, input, .upload {
+  color: var(--ink); background: var(--paper); border: var(--border); border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3); font: var(--medium) var(--label)/1.45 var(--sans);
+  cursor: pointer; min-width: 0; max-width: 100%; overflow-wrap: anywhere;
+}
+button:hover:enabled, .upload:hover, select:hover, .machine[aria-pressed=true] { background: var(--hover); border-color: var(--blue); color: var(--pressed) }
+button:disabled, .upload:has(:disabled) { background: var(--soft); color: var(--muted); cursor: default; opacity: .7 }
+button.primary, button.primary:hover { background: var(--blue); border-color: var(--blue); color: var(--paper) }
+button.primary:hover { background: var(--pressed) }
+:focus-visible, .upload:focus-within { outline: 3px solid var(--focus); outline-offset: 2px }
+.metrics { display: grid; grid-template-columns: 1.1fr 1.35fr 1fr 1fr; background: var(--dark); border-radius: var(--radius-lg); padding: var(--space-5) 0 }
+.metrics div { padding-inline: var(--space-6); min-width: 0; overflow-wrap: anywhere; display: grid; align-content: start; gap: var(--space-1) }
+.metrics div + div { border-inline-start: 1px solid var(--body) }
+.metrics span, .metrics small { font-size: var(--small); color: var(--code-label) }
+.metrics output, .metrics strong { color: var(--paper); font: var(--semibold) 26px/1.25 var(--sans); font-variant-numeric: tabular-nums }
+.metrics output { color: var(--syntax-string) }
+.status { padding-block: var(--space-3); font-size: var(--small) }
+.status b, .tag { display: inline-block; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); font-size: var(--small); color: var(--success); background: var(--success-bg) }
+.status .preview { color: var(--pressed); background: var(--hover) }
+.tag, .status .held { color: var(--warning); background: var(--warning-bg) }
+.problems { background: var(--danger-bg); color: var(--danger); padding: var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius) }
+.problems button { border: 0; text-align: left; color: inherit; background: transparent; display: block; text-decoration: underline }
+nav { border-bottom: var(--border); gap: var(--space-1); margin-bottom: var(--space-4) }
+nav button { background: transparent; padding: var(--space-3) var(--space-4); border: 0; border-bottom: 3px solid transparent; color: var(--muted); border-radius: 0 }
+nav button[aria-pressed=true] { border-color: var(--blue); color: var(--blue); font-weight: var(--bold) }
+.guide { font-size: var(--label); margin-top: var(--space-4) }
+.guide b { margin-right: var(--space-2) }
+.section-head { margin: var(--space-5) 0 var(--space-3) }
+.section-head > span { color: var(--muted); font-size: var(--label) }
+.flow { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(320px,100%),1fr)); gap: var(--space-4) }
+.stage, .panel, .report, .scroll { padding: var(--space-5); border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); background: var(--paper); min-width: 0 }
+.stage { border-top: 3px solid var(--blue) }
+.stage.limit { border-top-color: var(--warning) }
+.stage .bar { min-height: 29px }
+.speed { font-size: var(--section); color: var(--ink); font-weight: var(--bold); margin: var(--space-2) 0 0 }
+.speed small { color: var(--muted); font-size: var(--label); font-weight: var(--medium) }
+meter { width: 100%; display: block; height: 14px; margin-bottom: var(--space-2) }
+meter::-webkit-meter-bar { background: var(--soft); border: 0 }
+meter::-webkit-meter-optimum-value { background: var(--blue) }
+.limit meter::-webkit-meter-optimum-value { background: var(--warning) }
+.machine { width: 100%; margin-top: var(--space-2); text-align: left }
+.machine svg { flex: none }
+.machine span:last-child { margin-left: auto; font-variant-numeric: tabular-nums }
+.panel, .branch, .new, .report h3 { margin-top: var(--space-4) }
+.branch { border-left: 2px solid var(--line); padding-left: var(--space-5) }
+.inputs { align-items: end; gap: var(--space-4); margin-top: var(--space-3) }
+.field { min-width: 0; flex: 1 1 200px; max-width: 320px }
+.field label { display: block; font: var(--medium) var(--small)/var(--leading) var(--sans); color: var(--muted); margin-bottom: var(--space-1) }
+.pair { flex-wrap: nowrap; gap: var(--space-1) }
+input, select { border-color: var(--control-line); cursor: text; font-size: var(--text) }
+select { cursor: pointer }
+.pair input { flex: 1 1 auto; width: 100%; font-variant-numeric: tabular-nums }
+input[aria-invalid=true] { border-color: var(--danger); background: var(--danger-bg) }
+.apply, .new { color: var(--blue) }
+.apply { flex: none }
+.remove { color: var(--danger) }
+.scroll, .table-scroll { overflow: auto; padding: var(--space-2) }
+table { border-spacing: 0; width: 100%; font-size: var(--label); font-variant-numeric: tabular-nums }
+th, td { padding: var(--space-3); border-bottom: var(--border); text-align: left; overflow-wrap: anywhere; min-width: 8rem }
+thead th { background: var(--soft); color: var(--muted) }
+td .field { position: relative; min-width: 12rem }
+td .field label { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+footer { padding: var(--space-5) 0 var(--space-8); border-top: var(--border); margin-top: var(--space-6); color: var(--muted); font-size: var(--small) }
+.upload { position: relative; overflow: hidden }
+.upload input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer }
+#loading { display: block; margin: var(--space-8) }
+@media (max-width: 820px) {
+  .metrics { grid-template-columns: 1fr 1fr; row-gap: var(--space-4) }
+  .metrics div { padding-inline: var(--space-4) }
+  .metrics div:nth-child(odd) { border: none }
+  .metrics strong, .metrics output { font-size: 21px }
+  .panel, .stage, .report { padding: var(--space-3) }
+  .branch { padding-left: var(--space-2) }
+  nav button, button { padding-inline: var(--space-2) }
+  nav { justify-content: space-between }
+  .tools { gap: var(--space-1) }
+}
+@media (max-width: 710px) {
+  /* Keep identity and units visible alongside a focused rate on small screens. */
+  .scroll table, .scroll tbody { display: block }
+  .scroll thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+  .scroll tr { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-2); padding: var(--space-2) }
+  .scroll tr + tr { border-top: var(--border) }
+  .scroll :is(td,th) { display: block; min-width: 0; padding: 0; border: none }
+  .scroll td:has(.field) { grid-column: 1 / -1 }
+  .scroll td .field { min-width: 0; max-width: none }
+  .scroll td label { position: static; clip-path: none; width: auto; height: auto }
+}
+@media (max-width: 520px) {
+  header .bar > span { display: none }
+  .heading { padding-block: var(--space-4) }
+  nav { display: grid; grid-template-columns: repeat(3,1fr) }
+  nav button { padding: var(--space-2) var(--space-1) }
+  button { font-size: var(--small) }
+  .heading .tools { width: 100%; justify-content: space-between }
+  .inputs { gap: var(--space-2) }
+}
+@media print {
+  body { background: var(--paper) }
+  header, main > :not(#factory-report-panel), #factory-report-panel .section-head, button { display: none }
+  main, .report, .table-scroll { width: 100%; padding: 0; overflow: visible; border: 0; box-shadow: none }
+  table { table-layout: fixed; font-size: 9pt }
+  td, th { min-width: 0; padding: var(--space-1) }
+  tr { break-inside: avoid }
+}

@@ -67,7 +67,8 @@ def start(lang, home, other, info, products, demo, choices, apps):
                 "Immutable models <span>for .NET</span>")
     intro = t("元の値を残したままデータを編集し、どこが変わったかを確認できます。",
               "Edit data without losing the original, then see exactly what changed.")
-    jump = link("#examples", t("設定と注文の例", "Sample apps")) if apps else ""
+    label = "サンプルアプリ" if "FactorySimulator" in apps else "設定と注文の例"
+    jump = link("#examples", t(label, "Sample apps")) if apps else ""
     entries = []
     for name, href in products.items():
         purpose, summary = info[name]
@@ -120,12 +121,20 @@ def examples(lang, apps, rel):
               "Add a product and enter more units than are available. Correct the highlighted quantity and save. Available stock drops by the quantity ordered."),
             t("注文はこのブラウザーに保存されます。1 つのタブで開いてください。",
               "Orders stay in this browser. Open one tab at a time.")),
+        "FactorySimulator": (
+            t("設定を変えて生産量の変化を確かめる", "See how settings change production"),
+            t("工場を開く", "Open factory"),
+            t("充填速度を 100 から 120 本/分にすると、日産量は 48,000 から 52,800 本に増え、包装が律速になります。ツリーと表で同じ設定を編集し、変更の理由を比べられます。",
+              "Raise filling speed from 100 to 120 bottles/minute. Daily output rises from 48,000 to 52,800 bottles and packaging becomes the bottleneck. Edit the same settings in a tree and table and compare what changed."),
+            t("教育用の簡易モデルです。計算はブラウザー内で行います。再読み込み前に設定を JSON で書き出してください。",
+              "An educational model calculated in your browser. Export settings as JSON before reloading.")),
     }
     rows = []
     for name, url in apps.items():
         title, action, summary, storage = descriptions[name]
         readme = f"{catalog.REPO}/blob/main/examples/{name}/" + t("README.ja.md", "README.md")
-        server = link(readme, t("Blazor Server 版の手順", "Blazor Server setup"), True)
+        server = link(readme, t("使い方と計算の前提", "Guide and calculation assumptions") if name == "FactorySimulator"
+                      else t("Blazor Server 版の手順", "Blazor Server setup"), True)
         rows.append(f'''<article><div><span class="app-name">{catalog.APP_NAMES[name]}</span>
 <h3>{title}</h3><p>{summary}</p><p class="storage">{storage}</p></div>
 <div class="start-links"><a class="button" href="{escape(rel+url)}">{brand.icon("play",16)}{action}</a>{server}</div></article>''')
