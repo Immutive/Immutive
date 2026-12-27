@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from xml.etree import ElementTree as ET
 
 if __package__:
     from . import release_route
@@ -34,13 +35,16 @@ def run(*args):
 
 
 def verify(baseline, release=None):
+    # Evidence is collected even on failure. A retry must not retain an earlier pass.
+    result = OUT / "parity.json"
+    result.unlink(missing_ok=True)
     if baseline.name != "Immutive.ValueCollections.1.0.0.nupkg" or sha256(baseline.read_bytes()).hexdigest() != BASELINE:
         raise ValueError("Invalid 1.0.0 baseline")
     commit = git("rev-parse", "HEAD").decode().strip()
+    route = release_route.route
     args = []
     if release is not None:
         folder, expected = release
-        route = release_route.route
         manifest = json.loads((folder / "release.json").read_bytes(), object_pairs_hook=route.unique)
         release_route.verify(folder, expected, route.VC, manifest["version"], "github-release", commit, [])
         filename, = manifest["sha256"]
@@ -50,19 +54,24 @@ def verify(baseline, release=None):
     run("eng/check_aot.py", "artifacts", "--candidate-report", "artifacts/verification.json")
     run("eng/quality/probe.py")
     run("-m", "unittest", "discover", "-s", "eng/quality")
-    evidence, probe, coverage = (json.loads((OUT / name).read_bytes()) for name in
+    evidence, probe, coverage = (json.loads((OUT / name).read_bytes(), object_pairs_hook=route.unique) for name in
                                  ("verification.json", "quality-probe.json", "coverage-summary.json"))
-    package = OUT / f"{evidence['package']}.{evidence['version']}.nupkg"
+    version = (manifest["version"] if release is not None else
+               ET.parse(VC / "Directory.Build.props").findtext("PropertyGroup/Version"))
+    identity = dict(package=route.COLL, version=version, commit=commit)
+    if not (version and evidence.get("mode") == "full" and evidence.get("status") == "passed" and
+            all(row.get(k) == v for row in (evidence, probe) for k, v in identity.items())):
+        raise ValueError("Unexpected candidate/measurement identity or verification mode")
+    package = OUT / f"{route.COLL}.{version}.nupkg"
     digest = sha256(package.read_bytes()).hexdigest()
-    if not (evidence["status"] == "passed" and coverage["status"] == "measured" and
-            all(result["commit"] == commit for result in (evidence, probe, coverage)) and
-            probe["package_sha256"] == evidence["package_sha256"] == digest and
+    if not (coverage["status"] == "measured" and coverage["commit"] == commit and
+            probe.get("package_sha256") == evidence.get("package_sha256") == digest and
             (release is None or manifest["sha256"] == {package.name: digest}) and
             evidence["api_baseline"] == str(baseline)):
         raise ValueError("Unexpected candidate/measurement identity")
     record = dict(commit=commit, sha256=digest, baseline=BASELINE, publication=False,
-                  candidate=evidence["version"], reference=reference, linux_x64_trim_aot="passed")
-    (OUT / "parity.json").write_text(json.dumps(record, indent=2) + "\n")
+                  candidate=version, reference=reference, linux_x64_trim_aot="passed")
+    result.write_text(json.dumps(record, indent=2) + "\n")
     print("PASS ValueCollections Linux", record)
 
 

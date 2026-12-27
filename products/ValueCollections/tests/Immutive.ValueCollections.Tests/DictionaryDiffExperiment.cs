@@ -58,7 +58,7 @@ public class DictionaryDiffExperiment(Xunit.Abstractions.ITestOutputHelper outpu
         int Signed(int value) => random.Next(2) == 0 ? value : -value;
         KeyValuePair<int, int>[] Snapshot() => Enumerable.Range(0, 257)
             .Where(_ => random.Next(4) != 0)
-            .Select(k => KeyValuePair.Create(Signed(k), Signed(random.Next(3)))).ToArray();
+            .Select(k => new KeyValuePair<int, int>(Signed(k), Signed(random.Next(3)))).ToArray();
 
         for (int iteration = 0; iteration < 8; iteration++)
         {
@@ -147,7 +147,7 @@ public class DictionaryDiffExperiment(Xunit.Abstractions.ITestOutputHelper outpu
     public void SameEditCountDifferentLocality(int partitions, int touched, int visits)
     {
         const int size = 4096;
-        var input = Enumerable.Range(0, size).Select(k => KeyValuePair.Create(k, k)).ToArray();
+        var input = Enumerable.Range(0, size).Select(k => new KeyValuePair<int, int>(k, k)).ToArray();
         var keys = Enumerable.Range(0, 64).Select(i => i % touched + partitions * (i / touched)).ToArray();
         var edits = keys.Select(k => new Edit(k, ~k)).ToArray();
         var expected = keys.OrderBy(k => k).Select(k => new Change(k, k, ~k)).ToArray();
