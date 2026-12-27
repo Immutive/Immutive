@@ -23,12 +23,44 @@ internal static class Checks
         SharedEdits();
         PendingEdits();
         PartialApplication();
+        DiagnosticTargets();
         ProductRename();
         IdentityAndHistory();
         ImportConflict();
         Sequences();
         Console.WriteLine($"PASS {count} factory calculation, validation, JSON, identity, partial application and history checks");
         return Task.CompletedTask;
+    }
+
+    private static void DiagnosticTargets()
+    {
+        var e = new Editor(Factory.Sample());
+        e.Remove("Machines", 1);
+        Require(e.Problems.Any(p => p is { Table: "Steps", Id: 1, Field: "" }) &&
+            !e.Problems.Any(p => p is { Table: "Steps", Id: 1, Field: "Name" }),
+            "The missing machine belongs to its parent step, not its name");
+        var product = new Cell("Lines", 1, "Product");
+        e.Set(product, "B");
+        Require(!e.Apply(product) && e.Conflicts.Any(p => p is { Table: "Machines", Id: 1, Field: "" }) &&
+            !e.Problems.Any(p => p is { Table: "Machines", Id: 1 }),
+            "Only the partial candidate contains the removed machine");
+        e.Set(product, "A");
+        Require(e.Conflicts.Count == 0 && e.Problems.Count != 0, "Keep the independent structural error");
+        e.Add("Machines", 1);
+        Require(!e.Held, "Adding a machine resolves the step problem");
+        e.Cancel();
+        e.Remove("Rates", 1);
+        Require(e.Problems.Any(p => p is { Table: "Machines", Id: 1, Field: "" }) &&
+            e.Problems.Any(p => p is { Table: "Lines", Id: 1, Field: "Product" }),
+            "Offer both possible repairs for a missing rate");
+        e.Add("Rates", 1);
+        Require(!e.Held, "Adding a rate resolves both problems");
+        int line = e.Add("Lines");
+        Require(e.Problems.Any(p => p.Table == "Lines" && p.Id == line && p.Field == ""),
+            "A missing step belongs to the new line");
+        e.Set(new("Lines", line, "Name"), "");
+        Require(e.Problems.Any(p => p.Table == "Lines" && p.Id == line && p.Field == "Name"),
+            "Independent name validation still targets the field");
     }
 
     private static void Calculation()

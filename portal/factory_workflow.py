@@ -125,7 +125,110 @@ def check_edits(page, url, lang, screens):
     print(f"Verified shared draft, field restore and atomic TSV ({lang})")
 
 
+def check_diagnostics(page, url, lang, screens):
+    """Keep deleted targets inert and return to fixed IDs after view changes."""
+    def press(selector):
+        page.locator(selector).press("Enter")
+
+    def enter(selector, value):
+        field = page.locator(selector)
+        field.fill(value)
+        field.press("Tab")
+
+    def problem(label, key):
+        return page.locator(".problems button").filter(
+            has_text=re.compile(r"^" + re.escape(label) + rf"\s+#{key}(?:\s|$)"))
+
+    page.goto(localized(url, lang))
+    output = page.locator("#factory-output")
+    expect(output).to_have_attribute("data-state", "committed", timeout=30_000)
+    press("#factory-tree")
+    # Partial application still reports a removed machine from the accepted
+    # model. Its explanation must not pretend that an input still exists.
+    press("#apply-Machines-1- + .remove")
+    expect(page.locator("#edit-Machines-1-Name")).to_have_count(0)
+    enter("#edit-Lines-1-Product", "B")
+    press("#apply-Lines-1-Product")
+    machine = "設備" if lang == "ja" else "Machine"
+    step = "工程" if lang == "ja" else "Step"
+    expect(page.locator(".problems")).to_contain_text(re.compile(re.escape(machine) + r"\s+#1(?:\s|$)"))
+    expect(problem(machine, 1)).to_have_count(0)
+    step_problem = problem(step, 1)
+    expect(step_problem).to_have_count(1)
+    expect(page.locator("#edit-Steps-1-Name")).to_have_attribute("aria-invalid", "false")
+    step_problem.press("Enter")
+    expect(page.locator("#add-Machines-1")).to_be_focused()
+    expect(page.locator("#edit-Steps-1-Name")).to_have_attribute("aria-invalid", "false")
+    if screens:
+        page.screenshot(path=screens / f"factory-deleted-diagnostic-{lang}.png", full_page=True, animations="disabled")
+
+    press("#factory-cancel")
+    page.locator(".rate-row").filter(has=page.locator("#factory-tree-rate")).locator(".remove").press("Enter")
+    problem(machine, 1).press("Enter")
+    expect(page.locator("#add-Rates-1")).to_be_focused()
+    press("#add-Rates-1")
+    expect(page.locator(".problems")).to_have_count(0)
+    press("#add-Lines-0")
+    # Identify the new line independently of its allocator or display order.
+    add_step = page.locator('[id^="add-Steps-"]:not(#add-Steps-1)')
+    line_id = int(add_step.get_attribute("id").split("-")[-1])
+    problem("ライン" if lang == "ja" else "Line", line_id).press("Enter")
+    expect(add_step).to_be_focused()
+
+    page.goto(localized(url, lang))
+    expect(output).to_have_attribute("data-state", "committed", timeout=30_000)
+    press("#factory-table")
+    first = page.locator("#factory-table-rate")
+    second = page.locator("#edit-Rates-2-Speed")
+    enter("#factory-table-rate", "0")
+    enter("#edit-Rates-2-Speed", "-")
+    expect(first).to_have_attribute("aria-invalid", "true")
+    expect(second).to_have_attribute("aria-invalid", "true")
+    expect(output).to_have_attribute("data-state", "held")
+    press("#factory-sort")
+    expect(page.locator("tbody tr").first).to_have_attribute("data-row", "2")
+    search = page.locator("#factory-filter")
+    search.fill("Filler")
+    expect(first).to_have_value("0")
+    expect(second).to_have_count(0)
+    press("#factory-language")
+    other = "en" if lang == "ja" else "ja"
+    expect(page.locator("html")).to_have_attribute("lang", other)
+    expect(second).to_have_count(0)
+    translated_rate = "製品別速度" if other == "ja" else "Rate"
+    expect(problem(translated_rate, 1)).to_have_count(1)
+    problem(translated_rate, 2).press("Enter")
+    expect(search).to_have_value("")
+    expect(second).to_be_focused()
+    expect(second).to_have_value("-")
+    expect(first).to_have_value("0")
+    enter("#edit-Rates-2-Speed", "110")
+    expect(problem(translated_rate, 2)).to_have_count(0)
+    expect(problem(translated_rate, 1)).to_have_count(1)
+    expect(second).to_have_attribute("aria-invalid", "false")
+    expect(output).to_have_attribute("data-state", "held")
+
+    search.fill("Packer")
+    expect(first).to_have_count(0)
+    expect(second).to_have_value("110")
+    press("#factory-language")
+    expect(page.locator("html")).to_have_attribute("lang", lang)
+    expect(first).to_have_count(0)
+    problem("製品別速度" if lang == "ja" else "Rate", 1).press("Enter")
+    expect(search).to_have_value("")
+    expect(first).to_be_focused()
+    expect(first).to_have_value("0")
+    expect(second).to_have_value("110")
+    enter("#factory-table-rate", "100")
+    expect(first).to_have_attribute("aria-invalid", "false")
+    expect(page.locator(".problems")).to_have_count(0)
+    expect(output).to_have_attribute("data-state", "committed")
+    expect(output).to_have_attribute("data-daily", "48000")
+    print(f"Verified deleted, structural and translated fixed-ID diagnostics ({lang})")
+
+
 def exercise(page, url, lang, screens):
+    check_diagnostics(page, url, lang, screens)
     check_edits(page, url, lang, screens)
     page.goto(localized(url, lang))
     output = page.locator("#factory-output")

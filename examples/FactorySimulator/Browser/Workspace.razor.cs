@@ -106,15 +106,25 @@ public partial class Workspace
     private void Jump(Cell c) => Navigate(c, c.Table switch {
         "Products" => "products", "Shifts" or "Breaks" => "schedule",
         "Rates" or "Machines" when tab == "table" => "table", _ => "tree" });
+    private string Description(Problem p) =>
+        $"{Label(p.Table)} {(p.Id == 0 ? "" : $"#{p.Id}")} {Label(p.Field)} · {L(p.En, p.Ja)}";
     private void Show(Problem error)
     {
+        if (!edit.Problems.Contains(error)) return;
         Cell c = new(error.Table, error.Id, error.Field);
         if (error.Field != "") Navigate(c, error.Table == "Rates" ? "table" :
             error.Table switch { "Products" => "products", "Shifts" or "Breaks" => "schedule", _ => "tree" });
         else
         {
             tab = error.Table switch { "Products" => "products", "Shifts" or "Breaks" => "schedule", _ => "tree" };
-            focus = "factory-" + tab;
+            // A missing child belongs to the parent row. Only table-wide problems have no row ID.
+            focus = (error.Table, error.Id) switch
+            {
+                ("Lines", > 0) => $"add-Steps-{error.Id}",
+                ("Steps", > 0) => $"add-Machines-{error.Id}",
+                ("Machines", > 0) => $"add-Rates-{error.Id}",
+                _ => "factory-" + tab
+            };
         }
     }
     private void Apply(Cell? scope = null)

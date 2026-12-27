@@ -13,6 +13,8 @@ Open [Factory Simulator](https://immutive.github.io/Immutive/examples/factory-si
 3. Apply a valid field or subtree while another field has an invalid input. Only the selected changes enter the committed settings. Other pending inputs remain. Use **Apply branch** on the parent line to commit step order. **Apply all** writes nothing while errors remain.
 4. In **Products**, rename a product code together with its line and rate references. Undo and Redo restore the complete operation. **Schedule** edits shifts and breaks. Switching Japanese/English preserves values, input text and history.
 
+In Tree, remove the filler and select the warning for the step with no machine. Focus moves to the control for adding a machine to that step. Use **Undo** to restore the filler. A conflict labelled **Only when applying separately** arises from applying just part of the draft. Review the related changes and apply them together.
+
 ## Review pending changes
 
 Changed fields and their parent rows are marked in the editor. The pending-change list shows the committed value and current input, including text that cannot yet be converted to a number. Use a list entry to return to its field. Restore an existing field to its committed value one item at a time; other pending edits remain. This restoration is itself undoable and may still require related reference changes. Added or removed rows and reordered steps use Undo/Redo or **Discard edits** instead of field restoration.

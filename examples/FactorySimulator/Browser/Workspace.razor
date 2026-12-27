@@ -45,9 +45,13 @@
     {
         <div class="problems" role="alert">
             <b>@L("Review before applying", "適用前に確認してください")</b>
-            @foreach (var p in edit.Problems.Concat(edit.Conflicts).Distinct())
+            @foreach (var p in edit.Problems.Distinct())
             {
-                <button @onclick="() => Show(p)">@Label(p.Table) @(p.Id == 0 ? "" : $"#{p.Id}") @Label(p.Field) · @L(p.En,p.Ja) →</button>
+                <button @onclick="() => Show(p)">@Description(p) →</button>
+            }
+            @foreach (var p in edit.Conflicts.Except(edit.Problems))
+            {
+                <div>@L("Only when applying separately", "部分適用時のみ") · @Description(p)</div>
             }
         </div>
     }
@@ -309,7 +313,7 @@
             <button class="remove" @onclick="() => Remove(table, id)">@L("Remove", "削除")</button>
         </div>
     </div>;
-    private RenderFragment NewRow(string table, int parent = 0) => @<button class="new" @onclick="() => Add(table,parent)">＋ @Label(table) @L("","を追加")</button>;
+    private RenderFragment NewRow(string table, int parent = 0) => @<button class="new" id="@($"add-{table}-{parent}")" @onclick="() => Add(table,parent)">＋ @Label(table) @L("","を追加")</button>;
     private RenderFragment Mark(string table, int id) => @<text>
         @if (edit.Touched(table, id))
         {
