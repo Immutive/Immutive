@@ -21,6 +21,7 @@ internal static class Checks
         SafetyBounds();
         Json();
         SharedEdits();
+        PendingEdits();
         PartialApplication();
         ProductRename();
         IdentityAndHistory();
@@ -256,6 +257,45 @@ internal static class Checks
             "Undo and redo preserve invalid input text and resume from the current draft");
         e.Cancel();
         Require(!e.Held && e.Preview.Output == 48000m && Same(e.Working, e.Committed), "Cancellation restores the accepted configuration");
+    }
+
+    private static void PendingEdits()
+    {
+        var e = new Editor(Factory.Sample());
+        var speed = new Cell("Rates", 1, "Speed");
+        var power = new Cell("Machines", 2, "Power");
+        e.Set(speed, "120");
+        e.Set(speed, "100");
+        Require(!e.Dirty, "Returning to the applied spelling clears the last mark without applying");
+        e.Set(speed, "-");
+        e.Set(power, "9");
+        Require(e.Held && e.Pending.Count == 2 && e.Pending[speed].Before == "100" &&
+            e.Pending[speed].After == "-" && e.Pending[power].After == "9" &&
+            e.Touched("Lines",1) && e.Touched("Machines",1), "Pending input is independent of the last valid preview");
+        e.RestoreField(speed);
+        Require(!e.Held && !e.Touched("Machines",1) && e.Pending.Count == 1 &&
+            e.Apply(power) && !e.Dirty && e.Comparison.Changes.Count() == 1, "Field reset and apply keep report baseline");
+        Require(e.Undo() && e.Undo() && e.Read(speed) == "-" && e.Pending.Count == 2, "Undo restores pending text");
+        e.Cancel();
+        e.MoveStep(1,1);
+        Require(e.Touched("Steps",1) && e.Touched("Steps",2) && e.Touched("Lines",1), "Mark both surviving steps");
+        e.Undo();
+        int third = e.Add("Steps",1);
+        e.Add("Machines",third);
+        Require(e.Apply(), "Prepare a third step");
+        e.Remove("Steps",2);
+        e.MoveStep(third,-1);
+        Require(e.Pending[new("Steps",third,"")] == new PendingChange("Reordered","#2","#1") &&
+            e.Pending[new("Steps",2,"")].Kind == "Removed", "Order positions count retained rows separately from removals");
+        e.Reset();
+        e.Remove("Rates",1);
+        int id = e.Add("Rates",1);
+        Require(e.Touched("Machines",1) && e.Pending[new("Rates",1,"")].Kind == "Removed" &&
+            e.Pending[new("Rates",id,"")].Kind == "Added", "Re-added rate does not acquire removed row identity");
+        e.Cancel();
+        e.Rename(1,"B");
+        Require(e.Pending.Count == 4 && e.Pending[new("Products",1,"Code")].Before == "A" &&
+            e.Touched("Machines",2), "Track all references including programmatic edits");
     }
 
     private static void PartialApplication()

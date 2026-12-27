@@ -23,7 +23,10 @@ public partial class Workspace
     private string L(string en, string jp) => ja ? jp : en;
     private string Label(string key) => key switch
     {
-        "overview" => L("Overview", "概要"), "tree" => L("Tree", "ツリー"), "table" => L("Rates", "速度表"),
+        "overview" => L("Overview", "概要"), "tree" => L("Tree", "ツリー"), "table" => L("Grid", "グリッド"),
+        "Added" => L("Added","追加"), "Removed" => L("Removed","削除"),
+        "Reordered" => L("Position among retained rows","残存行の相対順位"),
+        "Modified" => L("Changed","変更"), "Input" => L("Unconverted input","未変換の入力"),
         "products" => L("Products", "製品"), "schedule" => L("Schedule", "稼働予定"), "report" => L("Report", "比較"),
         "Lines" => L("Line", "ライン"), "Steps" => L("Step", "工程"), "Machines" => L("Machine", "設備"),
         "Rates" => L("Rate", "製品別速度"), "Products" => L("Product", "製品"),
@@ -67,14 +70,52 @@ public partial class Workspace
     private void Change(Cell c, ChangeEventArgs e)
     {
         notice = null;
+        Track(c);
         edit.Set(c, e.Value?.ToString() ?? "");
     }
+    private Cell? current;
+    private void Track(Cell c)
+    {
+        current = c;
+        if (c.Table == "Machines") selected = c.Id;
+        if (c.Table == "Rates" && D.Rates.FirstOrDefault(r => r.Id == c.Id) is { } rate)
+            selected = rate.MachineId;
+    }
+    private void Open(string section)
+    {
+        tab = section;
+        if (tab is not ("tree" or "table") || current is not { } c) return;
+        if (c.Table == "Rates" && D.Rates.Any(r => r.Id == c.Id) ||
+            c.Table == "Machines" && D.Machines.Any(m => m.Id == c.Id))
+            Navigate(c, section);
+    }
+    private void Navigate(Cell c, string section)
+    {
+        if (c.Field == "")
+            c = c with { Field = c.Table switch {
+                "Rates" => "Speed", "Products" => "Code", "Shifts" or "Breaks" => "Start", _ => "Name" } };
+        tab = section;
+        if (tab == "table")
+        {
+            GridMode(c.Table == "Machines");
+            if (!Visible().Any(row => row.Id == c.Id)) { search = ""; ClearSelection(); }
+        }
+        Track(c);
+        focus = Id(c);
+    }
+    private void Jump(Cell c) => Navigate(c, c.Table switch {
+        "Products" => "products", "Shifts" or "Breaks" => "schedule",
+        "Rates" or "Machines" when tab == "table" => "table", _ => "tree" });
     private void Show(Problem error)
     {
-        search = "";
-        tab = error.Table switch { "Products" => "products", "Shifts" or "Breaks" => "schedule",
-            "Rates" when error.Field != "" => "table", _ => "tree" };
-        focus = error.Field == "" ? "factory-" + tab : Id(new(error.Table, error.Id, error.Field));
+        Cell c = new(error.Table, error.Id, error.Field);
+        if (error.Field != "") Navigate(c, error.Table == "Rates" ? "table" :
+            error.Table switch { "Products" => "products", "Shifts" or "Breaks" => "schedule", _ => "tree" });
+        else
+        {
+            tab = error.Table switch { "Products" => "products", "Shifts" or "Breaks" => "schedule", _ => "tree" };
+            focus = "factory-" + tab;
+        }
     }
     private void Apply(Cell? scope = null)
     {
@@ -101,12 +142,16 @@ public partial class Workspace
     private void History(bool forward)
     {
         if (forward) edit.Redo(); else edit.Undo();
+        ClearSelection();
+        current = null;
         notice = null;
     }
     private void Reset()
     {
         if (busy || edit.Dirty) return;
         edit.Reset();
+        ClearSelection();
+        current = null;
         selected = product = 1;
         search = rename = "";
         notice = null;
@@ -128,6 +173,8 @@ public partial class Workspace
         finally { busy = false; }
         if (loaded)
         {
+            ClearSelection();
+            current = null;
             selected = D.Machines[0].Id;
             product = D.Products[0].Id;
             search = rename = "";
@@ -135,10 +182,75 @@ public partial class Workspace
         notice = loaded ? ("Settings loaded.", "設定を読み込みました。")
             : ("Invalid file or newer edits. Kept current settings.", "ファイルが無効か編集中です。現在の設定を保持しました。");
     }
-    private IEnumerable<RateRow> Filtered()
+    private bool machines;
+    private string Table => machines ? "Machines" : "Rates";
+    private string FirstColumn => machines ? "Uptime" : "Product";
+    private string SecondColumn => machines ? "Power" : "Speed";
+    private readonly HashSet<int> selection = [];
+    private string buffer = "";
+    private int[] targets = [];
+    private long copiedAt;
+    private (string En, string Ja)? gridNotice;
+    private void GridMode(bool equipment)
     {
-        var matches = D.Rates.Where(r => (D.Machines.Single(m => m.Id == r.MachineId) is { } m) &&
-            $"{m.Id} {m.Name} {DisplayName(m.Name)} {r.Product}".Contains(search, StringComparison.OrdinalIgnoreCase));
-        return reverse ? matches.OrderByDescending(r => r.Id) : matches.OrderBy(r => r.Id);
+        if (equipment == machines) return;
+        machines = equipment;
+        search = "";
+        current = null;
+        ClearSelection();
+    }
+    private IEnumerable<(int Id, MachineRow Machine)> Visible()
+    {
+        var byId = D.Machines.ToDictionary(m => m.Id);
+        IEnumerable<(int Id, MachineRow Machine, string Code)> rows = machines ?
+            D.Machines.Select(m => (m.Id, m, "")) :
+            D.Rates.Select(r => (r.Id, byId[r.MachineId], r.Product));
+        var matches = rows.Where(r =>
+            $"{r.Machine.Id} {r.Machine.Name} {DisplayName(r.Machine.Name)} {r.Code}".Contains(search, StringComparison.OrdinalIgnoreCase));
+        return (reverse ? matches.OrderByDescending(r => r.Id) : matches.OrderBy(r => r.Id)).Select(r => (r.Id, r.Machine));
+    }
+    private int[] SelectedRows() => [.. Visible().Where(row => selection.Contains(row.Id)).Select(row => row.Id)];
+    private void ClearSelection()
+    {
+        selection.Clear();
+        ClearBuffer();
+    }
+    private void ClearBuffer()
+    {
+        targets = [];
+        buffer = "";
+        gridNotice = null;
+    }
+    private void ToggleRow(int id)
+    {
+        if (!selection.Add(id)) selection.Remove(id);
+        ClearBuffer();
+    }
+    private void CopyRows()
+    {
+        var ids = SelectedRows();
+        ClearBuffer();
+        if (selection.Count != ids.Length || (buffer = edit.Copy(ids, machines)) == "")
+        {
+            selection.IntersectWith(ids);
+            gridNotice = ("Select visible rows without tabs or line breaks.", "表示中の行を選び、値からタブや改行を除いてください。");
+            return;
+        }
+        targets = ids;
+        copiedAt = edit.Revision;
+        focus = "factory-tsv";
+    }
+    private void PasteRows()
+    {
+        if (targets.Length == 0 || !targets.SequenceEqual(SelectedRows()) || copiedAt != edit.Revision)
+            gridNotice = ("Selection or draft changed. Copy the rows again.", "対象または下書きが変わりました。選択行を再取得してください。");
+        else if (!edit.Paste(targets, machines, buffer, copiedAt))
+            gridNotice = ("Nothing changed. Check errors, row count and both columns.", "変更しませんでした。入力エラー、行数と各列の値を確認してください。");
+        else
+        {
+            ClearBuffer();
+            notice = null;
+            gridNotice = ("Rows updated in draft.", "選択行を下書きに反映しました。");
+        }
     }
 }

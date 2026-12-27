@@ -51,11 +51,32 @@
             }
         </div>
     }
+    @if (edit.Dirty)
+    {
+        <details id="factory-pending">
+            <summary>@L("Unapplied changes", "未適用の変更") · @edit.Pending.Count
+                <span>@L("Applied → draft", "確定値 → 下書き")</span></summary>
+            <ul>
+                @foreach (var (cell, change) in edit.Pending)
+                {
+                    <li @key="cell">
+                        <b class="mark">@Label(change.Kind)</b>
+                        @Label(cell.Table) @(cell.Id == 0 ? "" : $"#{cell.Id}") @Label(cell.Field)
+                        <span>@change.Before → @change.After</span>
+                        @if (change.Kind != "Removed")
+                        {
+                            <button @onclick="() => Jump(cell)">@L("Go to edit","編集箇所へ") →</button>
+                        }
+                    </li>
+                }
+            </ul>
+        </details>
+    }
     <nav aria-label="@L("Views","表示")">
         @foreach (var section in tabs)
         {
             <button id="factory-@section" aria-pressed="@(section == tab ? "true" : "false")"
-                    @onclick="() => tab = section">@Label(section)</button>
+                    @onclick="() => Open(section)">@Label(section)</button>
         }
     </nav>
     @if (tab == "overview")
@@ -67,13 +88,13 @@
         </div>
         @foreach (var line in D.Lines)
         {
-            <div class="section-head"><h2>@DisplayName(line.Name)</h2><span>@L("Product","製品") @line.Product</span></div>
+            <div class="section-head"><h2>@DisplayName(line.Name) @Mark("Lines",line.Id)</h2><span>@L("Product","製品") @line.Product</span></div>
             <div class="flow">
                 @foreach (var step in D.Steps.Where(s => s.LineId == line.Id))
                 {
                     var metric = KPI.Steps.FirstOrDefault(s => s.StepId == step.Id);
                     <section @key="step.Id" class="stage @(metric?.Bottleneck == true ? "limit" : "")">
-                        <div class="bar"><h3>@DisplayName(step.Name)</h3>
+                        <div class="bar"><h3>@DisplayName(step.Name) @Mark("Steps",step.Id)</h3>
                             @if (metric?.Bottleneck == true) { <b class="tag">@L("Bottleneck","律速")</b> }
                         </div>
                         @if (metric != null)
@@ -85,12 +106,12 @@
                         @foreach (var machine in D.Machines.Where(m => m.StepId == step.Id))
                         {
                             <button class="machine" aria-pressed="@(selected == machine.Id ? "true" : "false")"
-                                    @onclick="() => selected = machine.Id">
+                                    @onclick="() => SelectMachine(machine.Id)">
                                 <svg width="36" height="32" viewBox="0 0 36 32" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                                     <path d="M2 26h32v4H2zM4 23V3h28v20M4 10h28M10 10v4m8-4v4m8-4v4"/>
                                     <path d="M8 23v-5l2-2 2 2v5zm8 0v-5l2-2 2 2v5zm8 0v-5l2-2 2 2v5z"/>
                                 </svg>
-                                <span>@DisplayName(machine.Name) · #@machine.Id</span><span>@Number(machine.Uptime)%</span>
+                                <span>@DisplayName(machine.Name) · #@machine.Id</span>@Mark("Machines",machine.Id)<span>@Number(machine.Uptime)%</span>
                             </button>
                         }
                     </section>
@@ -147,30 +168,55 @@
     }
     else if (tab == "table")
     {
-        <div class="section-head"><h2>@L("Rates by product", "設備ごとの製品別速度")</h2>
-            <div class="tools"><input type="search" aria-label="@L("Filter machines", "設備を絞り込む")"
-                placeholder="@L("Machine or product", "設備名・製品コード")" @bind="search" @bind:event="oninput" />
-                <button id="factory-sort" @onclick="() => reverse = !reverse">@L("Rate ID","速度行 ID") @(reverse ? "↓" : "↑")</button>
+        var visible = Visible().ToArray();
+        <div class="section-head">
+            <div class="tools">
+                <button id="factory-rates" aria-pressed="@(machines ? "false" : "true")" @onclick="() => GridMode(false)">@L("Product rates","製品別速度")</button>
+                <button id="factory-machines" aria-pressed="@(machines ? "true" : "false")" @onclick="() => GridMode(true)">@L("Machines","設備")</button>
+            </div>
+            <div class="tools"><input type="search" id="factory-filter" aria-label="@L("Filter machines", "設備を絞り込む")"
+                placeholder="@(machines ? L("Machine", "設備名") : L("Machine or product", "設備名・製品コード"))"
+                @bind="search" @bind:event="oninput" @bind:after="ClearSelection" />
+                <button id="factory-sort" @onclick="() => { reverse = !reverse; ClearBuffer(); }">@Label(Table) ID @(reverse ? "↓" : "↑")</button>
             </div>
         </div>
         <div class="scroll">
-            <table><thead><tr><th>@L("Line / Step","ライン / 工程")</th><th>@Label("Machines")</th>
-                    <th>@Label("Product")</th><th>@Label("Speed")</th></tr></thead>
+            <table><thead><tr><th>@L("Select / ID","選択 / ID")</th><th>@L("Line / Step","ライン / 工程")</th><th>@Label("Machines")</th>
+                    <th>@Label(FirstColumn)</th><th>@Label(SecondColumn)</th><th>@L("View","表示")</th></tr></thead>
                 <tbody>
-                @foreach (var r in Filtered())
+                @foreach (var (id, m) in visible)
                 {
-                    var m = D.Machines.Single(m => m.Id == r.MachineId);
                     var step = D.Steps.Single(s => s.Id == m.StepId);
-                    <tr @key="r.Id">
+                    <tr @key="(Table,id)" data-row="@id">
+                        <th scope="row"><label><input type="checkbox" id="select-@Table-@id" checked="@selection.Contains(id)"
+                            @onchange="() => ToggleRow(id)" /> #@id</label> @Mark(Table,id)</th>
                         <td>@DisplayName(D.Lines.Single(l => l.Id == step.LineId).Name) / @DisplayName(step.Name)</td>
-                        <th scope="row"><button @onclick="() => SelectMachine(m.Id)">@DisplayName(m.Name) · #@m.Id</button></th>
-                        <td>@Input(new("Rates",r.Id,"Product"))</td>
-                        <td>@Input(new("Rates",r.Id,"Speed"))</td>
+                        <td>@if (machines) { @Input(new("Machines",id,"Name")) }
+                            else { <button @onclick="() => SelectMachine(m.Id)">@DisplayName(m.Name) · #@m.Id</button> }</td>
+                        <td>@Input(new(Table,id,FirstColumn))</td>
+                        <td>@Input(new(Table,id,SecondColumn))</td>
+                        <td>@SwitchView(Table,id,SecondColumn)</td>
                     </tr>
                 }
                 </tbody></table>
         </div>
-        @if (!Filtered().Any()) { <p>@L("No matching rates.", "該当する速度設定はありません。")</p> }
+        @if (visible.Length == 0) { <p>@L("No matching rows.", "該当する行はありません。")</p> }
+        <section class="panel transfer">
+            <div class="bar">
+                <h2>@L("Edit selected rows", "選択行を一括編集") · @selection.Count</h2>
+                <button id="factory-copy" disabled="@(selection.Count == 0)" @onclick="CopyRows">@L("Copy rows to TSV", "選択行をTSV欄へ")</button>
+            </div>
+            <p>@L("Select rows, then copy them here in display order. Edit the two tab-separated columns or paste from a spreadsheet.",
+                "行を選び、表示順にこの欄へ取り込みます。タブ区切りの2列を編集するか、表計算ソフトから貼り付けてください。")</p>
+            <label for="factory-tsv">@Label(FirstColumn) / @Label(SecondColumn)
+                @if (targets.Length != 0) { <span> · ID @string.Join(" → ", targets)</span> }
+            </label>
+            <textarea id="factory-tsv" rows="3" disabled="@(targets.Length == 0)" spellcheck="false" @bind="buffer" @bind:event="oninput"></textarea>
+            <div class="tools">
+                <button class="primary" id="factory-paste" disabled="@(targets.Length == 0)" @onclick="PasteRows">@L("Update draft", "まとめて編集")</button>
+                @if (gridNotice is { } hint) { <span id="factory-grid-notice" role="status">@L(hint.En, hint.Ja)</span> }
+            </div>
+        </section>
     }
     else if (tab == "products")
     {
@@ -244,8 +290,8 @@
 </div>
 
 @code {
-    private void Cancel() { edit.Cancel(); notice = null; }
-    private void SelectMachine(int id) { selected = id; tab = "overview"; }
+    private void Cancel() { edit.Cancel(); ClearSelection(); notice = null; }
+    private void SelectMachine(int id) { Track(new("Machines", id, "Name")); tab = "overview"; }
     private void Rename()
     {
         if (!HasProduct) return;
@@ -257,21 +303,46 @@
     private RenderFragment ApplyButton(Cell c) => @<button class="apply" id="@($"apply-{c.Table}-{c.Id}-{c.Field}")"
         @onclick="() => Apply(c)">@(c.Field == "" ? L("Apply branch", "配下を適用") : L("Apply","適用"))</button>;
     private RenderFragment RowTitle(string table, int id, string name) => @<div class="bar">
-        <h3>@Label(table) #@id · @DisplayName(name)</h3>
+        <h3>@Label(table) #@id · @DisplayName(name) @Mark(table,id)</h3>
         <div class="tools">
             @ApplyButton(new(table, id, ""))
             <button class="remove" @onclick="() => Remove(table, id)">@L("Remove", "削除")</button>
         </div>
     </div>;
     private RenderFragment NewRow(string table, int parent = 0) => @<button class="new" @onclick="() => Add(table,parent)">＋ @Label(table) @L("","を追加")</button>;
-    private RenderFragment Input(Cell c) => @<div class="field">
+    private RenderFragment Mark(string table, int id) => @<text>
+        @if (edit.Touched(table, id))
+        {
+            <b class="mark">@(edit.Pending.TryGetValue(new(table,id,""), out var row) ? Label(row.Kind) : L("Edited","変更あり"))</b>
+        }
+    </text>;
+    private RenderFragment SwitchView(string table, int id, string field) => @<button class="switch-view"
+        id="switch-@table-@id" @onclick='() => Navigate(current is { } c && c.Table == table && c.Id == id ? c : new(table,id,field), tab == "table" ? "tree" : "table")'>
+        @(tab == "table" ? L("Edit in tree","ツリーで編集") : L("Edit in grid","グリッドで編集")) →
+    </button>;
+    private RenderFragment Input(Cell c) => @<div class="field" data-edited="@edit.Pending.ContainsKey(c).ToString().ToLowerInvariant()">
         <label for="@Id(c)">@Label(c.Field)</label>
         <div class="pair">
             <input id="@Id(c)" type="text" inputmode="@(c.Field is "Product" or "Name" or "Code" ? "text" : "decimal")"
-                value="@edit.Read(c)" @oninput="e => Change(c,e)"
+                value="@edit.Read(c)" @onfocus="() => Track(c)" @oninput="e => Change(c,e)"
+                aria-describedby="@(edit.Pending.ContainsKey(c) ? $"before-{Id(c)}" : null)"
                 aria-invalid="@(edit.Problems.Any(p => p.Id == c.Id && p.Table == c.Table && p.Field == c.Field) ? "true" : "false")" />
             @ApplyButton(c)
         </div>
+        @if (edit.Pending.TryGetValue(c, out var change))
+        {
+            <div class="original" id="before-@Id(c)">
+                @if (edit.Pending.TryGetValue(c with { Field = "" }, out var row) && row.Kind == "Added")
+                {
+                    @Label(change.Kind)
+                }
+                else
+                {
+                    <span>@L("Applied","確定値") · @change.Before</span>
+                    <button @onclick="() => { edit.RestoreField(c); notice = null; focus = Id(c); }">@L("Restore","元に戻す")</button>
+                }
+            </div>
+        }
     </div>;
     private RenderFragment TimeFields(string table, int id) => @<div class="inputs">
         @Input(new(table,id,"Start")) @Input(new(table,id,"End"))
@@ -279,12 +350,15 @@
     private RenderFragment MachineFields(MachineRow m) => @<div class="machine-fields">
         <div class="inputs">
             @Input(new("Machines",m.Id,"Name")) @Input(new("Machines",m.Id,"Uptime")) @Input(new("Machines",m.Id,"Power"))
+            @SwitchView("Machines",m.Id,"Power")
         </div>
         @foreach (var r in D.Rates.Where(r => r.MachineId == m.Id))
         {
             <div class="inputs rate-row" @key="r.Id">
+                <span>@Label("Rates") #@r.Id @Mark("Rates",r.Id)</span>
                 @Input(new("Rates",r.Id,"Product"))
                 @Input(new("Rates",r.Id,"Speed"))
+                @SwitchView("Rates",r.Id,"Speed")
                 @if (tab == "tree") { <button class="remove" @onclick='() => Remove("Rates",r.Id)'>@L("Remove rate","速度を削除")</button> }
             </div>
         }

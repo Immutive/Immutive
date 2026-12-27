@@ -13,7 +13,7 @@
     <SV>../../../products/StructuralView/src</SV>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Model.cs;../Documents.cs;../Calculation.cs;../Editor.cs" />
+    <Compile Include="../Model.cs;../Documents.cs;../Calculation.cs;../Editor.cs;../Pending.cs;../GridEdit.cs" />
     <Content Include="../../app.css;../../app.js;../../../design/tokens.css;../../../design/immutive.png" Link="wwwroot/%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
     <ProjectReference Include="$(SV)/StructuralView.Blazor/StructuralView.Blazor.csproj;$(SV)/Immutive.Invariants/Immutive.Invariants.csproj" />
