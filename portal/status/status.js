@@ -531,11 +531,13 @@
     rows("attention", alerts);
     const tasks = [];
     const ready = issues.filter(i => label(i, "ready") && !concerns(i, graph).length);
-    metric("ready", open, ready.length);
+    // An unseen child can disqualify a parent. A partial candidate count is not a lower bound.
+    if (limited(open)) byId("ready").textContent = "—";
+    else metric("ready", open, ready.length);
     if (open.failed) tasks.push(note("作業一覧を取得できません。" + (open.at ? time(open.at) + " 時点" : ""), true));
     tasks.push(...prs.map(i => itemLink(i, i.draft ? "下書き" : "PR", "", null, links)),
       ...active.map(i => itemLink(i, "作業中", "", "次の作業", links)),
-      ...ready.map(i => itemLink(i, "候補 " + level(i), "dim", "次の作業", links)));
+      ...ready.map(i => itemLink(i, (limited(open) ? "候補未確認 " : "候補 ") + level(i), "dim", "次の作業", links)));
     if (!tasks.length) tasks.push(note(!open.value ? "作業一覧は未取得です。0件とは判定していません。" :
       complete(open) ? "作業中の項目・着手候補はありません。" : "取得した記録に作業中の項目・着手候補はありません。全体は未確認です。"));
     rows("tasks", tasks);

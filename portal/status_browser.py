@@ -114,7 +114,7 @@ def check_status(page, base, screens, products):
             if "is:open" in query and mode in ("partial", "partial-empty"):
                 data["incomplete_results"] = True
             if "is:open" in query and mode == "truncated" and "is:issue" in query:
-                data.update(total_count=101, items=held)
+                data.update(total_count=101, items=[*held[:2], links[0]])
             if "is:open" in query and mode == "malformed" and "is:issue" in query:
                 data.update(total_count=-1)
         elif url.path == prefix + "/git/ref/heads/main":
@@ -300,9 +300,12 @@ def check_status(page, base, screens, products):
     for value in ("partial", "truncated"):
         mode = value
         page.locator("#refresh").click()
+        expect(page.locator("#refresh")).to_be_enabled()
         expect(page.locator("#open-issues")).to_have_text("3+")
         expect(page.locator("#ready")).to_have_text("—")
         expect(page.locator("#work-status")).to_contain_text("全体では確認できません")
+    # The missing child of #71 can disqualify it. Even "1+" would overstate the minimum.
+    expect(page.locator('#tasks a.entry[href$="/issues/71"]')).to_contain_text("候補未確認")
     # A partially returned empty list and an unacquired list must never look like
     # all work has finished. Also reject malformed totals without replacing data.
     mode = "partial-empty"
