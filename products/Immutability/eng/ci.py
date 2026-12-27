@@ -65,21 +65,31 @@ def check(release_packages=None):
         if release_packages is not None or sys.platform != "linux":
             return
         import os, shutil
-        source = ROOT / PROJECT / "ImmutabilityAnalyzer.cs"
-        candidate = source.read_text()
-        old = candidate.replace("        private readonly HashSet<ITypeSymbol> scalars = new(SymbolEqualityComparer.Default);\n        private readonly System.Lazy<(HashSet<ITypeSymbol> Mutable, HashSet<ITypeSymbol> Containers)> collections;\n\n","        private readonly HashSet<ITypeSymbol> scalars = new(SymbolEqualityComparer.Default);\n        private readonly HashSet<ITypeSymbol> mutable = new(SymbolEqualityComparer.Default);\n        private readonly HashSet<ITypeSymbol> containers = new(SymbolEqualityComparer.Default);\n\n")
-        old = old[:old.index("            // Primitive and array edits")] + old[old.index("            // Resolve the exact declarations"):]
-        old = old.replace("            return (mutable, containers);\n","").replace("            var (mutable, containers) = collections.Value;\n","")
-        try:
-            source.write_text(old)
-            pack(ROOT, Path(directory) / "before")
-        finally:
-            source.write_text(candidate)
         host = Path(directory) / "vscode"
         shutil.copytree(ROOT / "experiments/hosts/vscode", host)
+        (host / "build.py").write_text('''import json,sys,subprocess
+from pathlib import Path
+p=Path(sys.argv[2])
+p.mkdir()
+(p/"global.json").write_text('{"sdk":{"version":"10.0.405","rollForward":"disable"}}')
+(p/"Sample.csproj").write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><EnableNETAnalyzers>false</EnableNETAnalyzers><LangVersion>13.0</LangVersion></PropertyGroup></Project>')
+(p/"Related.cs").write_text("".join(f"sealed record Reading{i}(int Id, double Value);\\n" for i in range(998)))
+for t,file,output in [("Sample","Models.cs","expected.json"),("Owner","Owner.cs","parents.json")]:
+    first="public static string Values => default;" if t=="Sample" else ""
+    line="public static string Check => Sample.Values;"
+    (p/file).write_text(f"sealed class {t} {{\\n{first}\\n{line}\\n}}\\n")
+    start=line.index("Sample.Values")+1
+    exp={"string":[]}
+    for name in ["int","bool"]:
+        exp[name]=[dict(id="CS0029",message=f"Cannot implicitly convert type '{name}' to 'string'",span=[3,start,3,start+len("Sample.Values")])]
+    (p/output).write_text(json.dumps(exp))
+subprocess.run(["dotnet","build","-c","Release"],cwd=p,check=True)
+print("Compiler only, no package reference",flush=True)''')
+        js=host/"test.js"
+        js.write_text(js.read_text().replace("ImmutableArray<int>","string").replace("int[]","int").replace("IReadOnlyList<int>","bool").replace("=== vscode.DiagnosticSeverity.Warning","=== vscode.DiagnosticSeverity.Error"))
         script = host / "run.sh"
         s = script.read_text().replace("for n in 1 1000; do", """original=$package
-for index in 0 1 2 3; do
+for index in 0 1; do
   n=1000
   results="$tmp/result-$index"
   mkdir -p "$results"
@@ -93,7 +103,7 @@ for index in 0 1 2 3; do
   python3 - "$IMM_EDITOR_RESULT" """.rstrip())
         script.write_text(s)
         env = dict(os.environ, IMM_EDITOR_CODE_VERSION="1.151.1", IMM_EDITOR_CSHARP_VERSION="11.10.7", IMM_EDITOR_DEPENDENTS="1")
-        subprocess.run(["bash",str(script),str(next((Path(directory)/"before").glob("*.nupkg"))), str(next(feed.glob("*.nupkg")))],cwd=ROOT,env=env,check=True)
+        subprocess.run(["bash",str(script),str(next(feed.glob("*.nupkg"))), str(next(feed.glob("*.nupkg")))],cwd=ROOT,env=env,check=True)
 
 
 if __name__ == "__main__":

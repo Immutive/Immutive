@@ -144,7 +144,8 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
         private readonly INamedTypeSymbol? assumption;
         private readonly HashSet<ITypeSymbol> assumed = new(SymbolEqualityComparer.Default);
         private readonly HashSet<ITypeSymbol> scalars = new(SymbolEqualityComparer.Default);
-        private readonly System.Lazy<(HashSet<ITypeSymbol> Mutable, HashSet<ITypeSymbol> Containers)> collections;
+        private readonly HashSet<ITypeSymbol> mutable = new(SymbolEqualityComparer.Default);
+        private readonly HashSet<ITypeSymbol> containers = new(SymbolEqualityComparer.Default);
 
         public Rules(Compilation compilation, INamedTypeSymbol marker)
         {
@@ -163,16 +164,6 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
                 if (core.GetTypeByMetadataName("System." + name) is { } scalar)
                     scalars.Add(scalar);
 
-            // Primitive and array edits need no collection metadata. Publish both sets together
-            // on the first named lookup in this compilation. No symbols survive the edit.
-            collections = new(() => ResolveCollections(compilation, core));
-        }
-
-        private static (HashSet<ITypeSymbol>, HashSet<ITypeSymbol>) ResolveCollections(
-            Compilation compilation, IAssemblySymbol core)
-        {
-            var mutable = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
-            var containers = new HashSet<ITypeSymbol>(SymbolEqualityComparer.Default);
             // Resolve the exact declarations once. Implementations, including classes that merely
             // implement a snapshot interface, do not acquire the interface's contract.
             foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
@@ -220,7 +211,6 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             foreach (var type in containers.OfType<INamedTypeSymbol>())
                 foreach (var builder in type.GetTypeMembers("Builder", 0))
                     mutable.Add(builder);
-            return (mutable, containers);
         }
 
         private static void Register(IAssemblySymbol assembly, HashSet<ITypeSymbol> target, string[] names)
@@ -336,7 +326,6 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             if (symbol is not INamedTypeSymbol type) return new(State.Unknown, "unverified type", symbol);
             if (walk.Seen(type, depth)) return default;
             var definition = type.OriginalDefinition;
-            var (mutable, containers) = collections.Value;
             if (mutable.Contains(definition)) return new(State.Mutable, "mutable collection", type);
             var contract = definition.SpecialType == SpecialType.System_Nullable_T || containers.Contains(definition);
             if (!contract && FindMarker(type) is null)
