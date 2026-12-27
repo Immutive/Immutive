@@ -56,7 +56,10 @@ internal static class Checks
         Require(stale.Save(0, For(1)) != null && !stale.CanUndo, "A stale writer cannot commit");
         Require(book.Save(id, For(1, 1)) == null && book.Current.Reserved[1] == 2, "Exclude previous order");
         Require(book.Save(0, For(stock - 2)) == null && book.Current.Reserved[1] == stock, "Two orders exactly at limit");
-        Require(book.Save(id, For(2, 1)) != null && book.Current.Reserved[1] == stock, "Failed replacement");
+        var beforeReplacement = book.Current;
+        long beforeReplacementVersion = book.Version;
+        Require(book.Save(id, For(2, 1)) != null && ReferenceEquals(book.Current, beforeReplacement) &&
+            book.Version == beforeReplacementVersion, "Failed replacement preserves all orders, stock and revision");
         Require(book.Delete(id) == null && book.Current.Reserved[1] == stock - 2, "Delete releases only its lines");
         Require(book.Move(-1) == null && book.Current.Reserved[1] == stock, "Undo delete");
         var before = book.Version;

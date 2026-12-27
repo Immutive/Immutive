@@ -347,27 +347,33 @@
             yield break;
         }
         var basis = ledger.Current.Without(order);
-        foreach (var lines in f.Lines.Keys().GroupBy(i => f.Lines.ByKey(i).Product.Value))
+        var groups = f.Lines.Keys().Select(f.Lines.ByKey).GroupBy(line => CurrentValue(line.Product));
+        foreach (var lines in groups)
         {
-            var row = f.Lines.ByKey(lines.First());
-            if (Data.Catalog.Get(lines.Key) is not { } p)
+            int? sum = 0;
+            foreach (var line in lines)
             {
-                yield return row.Product.Problem(L("Unknown SKU.", "該当する SKU がありません。"));
-                continue;
+                var quantity = line.Quantity;
+                int? units = CurrentValue(quantity);
+                if (units is < 1 or > 100)
+                {
+                    sum = null;
+                    yield return quantity.Problem(L("Use 1–100 units.", "数量は 1～100 個にしてください。"));
+                }
+                else sum += units;
             }
-            int sum = 0;
-            bool valid = true;
-            foreach (int key in lines)
-            {
-                var q = f.Lines.ByKey(key).Quantity;
-                if (q.Value is < 1 or > 100) { valid = false; yield return q.Problem(L("Use 1–100 units.", "数量は 1～100 個にしてください。")); }
-                else sum += q.Value;
-            }
-            if (valid && !Allocation.TryCreate(p.OnHand, basis.Reserved.GetValueOrDefault(p.Id), sum, out _, out _))
-                yield return row.Quantity.Problem(L($"SKU {p.Id} has {basis.Available(p)} available for this order. Requested {sum}.",
-                    $"SKU {p.Id} で使える在庫は {basis.Available(p)} 個です。注文は合計 {sum} 個です。"));
+            if (lines.Key is not int sku) continue;
+            var first = lines.First();
+            if (Data.Catalog.Get(sku) is not { } p)
+                yield return first.Product.Problem(L("Unknown SKU.", "該当する SKU がありません。"));
+            else if (sum is int requested && !Allocation.TryCreate(p.OnHand, basis.Reserved.GetValueOrDefault(sku), requested, out _, out _))
+                yield return first.Quantity.Problem(L($"SKU {sku} has {basis.Available(p)} available for this order. Requested {requested}.",
+                    $"SKU {sku} で使える在庫は {basis.Available(p)} 個です。注文は合計 {requested} 個です。"));
         }
     }
+
+    // A failed conversion keeps the previous typed value, which cannot be used in a stock check.
+    private static int? CurrentValue(EditField<int> field) => field.InputError is null ? field.Value : null;
 
     private string Total()
     {
