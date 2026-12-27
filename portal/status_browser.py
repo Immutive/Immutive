@@ -38,9 +38,28 @@ def check_status(page, base, screens, products):
     merged = dict(number=42, title="在庫の診断を統合", state="closed", body="", labels=[],
                   html_url=f"https://github.com/{repo}/pull/42", created_at=when, updated_at=when,
                   closed_at=when, pull_request={"merged_at": when})
+    merged["body"] = "Refs #53 · #52\n\n## 利用者にとっての変更\n\n旧形式の効果。\n\n## 検査と残件"
+    changes = ("**変更概要** 設定を編集  \r\n**利用者への効果** 同じ行に戻る  \r\n"
+               "**検証結果** 往復を確認  \r\n**残る課題** 大量データは未検証\r\n\r\n"
+               "## 利用者にとっての変更\n\nRefs #56")
+    pr = dict(merged, number=43, title="設定の往復編集", pull_request={}, state="open", closed_at=None,
+              body="Refs #53\r\nCloses #52\r\n\r\n" + changes)
+    draft = dict(pr, number=44, title="計画中", draft=True,
+                 body="Refs Other/Other#56\n\n" + changes)
+    sha = "c" * 40
     old = dict(id=12, name="Product checks", event="push", head_branch="main", head_sha="a" * 40,
                html_url=f"https://github.com/{repo}/actions/runs/12", status="completed",
                conclusion="success", created_at=when, updated_at=when)
+    run = dict(old, head_sha=sha, event="pull_request", run_number=8, run_attempt=1,
+               workflow_id=9, pull_requests=[{"number": 43, "head": {"sha": sha}}])
+    runs = [old, dict(run, id=13, head_sha="d" * 40, name="別のコミット"),
+            dict(run, id=14, pull_requests=[{"number": 45}], name="別のPR"),
+            dict(run, id=15, status="in_progress", conclusion=None, run_number=9),
+            dict(run, id=16, run_attempt=3, name="前の実行"),
+            dict(run, id=17, workflow_id=10, name="サイト", conclusion="failure"),
+            dict(run, id=18, workflow_id=11, name="共通検査"),
+            dict(run, id=19, workflow_id=12, name="古い成功"),
+            dict(run, id=20, workflow_id=12, run_number=9, pull_requests=[])]
     limited = False
 
     def github(route):
@@ -55,7 +74,7 @@ def check_status(page, base, screens, products):
             if "repo:" + repo not in query or ("is:issue" in query) == ("is:pr" in query):
                 raise AssertionError(f"Expected one repository and one type per query: {query}")
             if "is:pr" in query:
-                rows = [] if "is:open" in query else [merged]
+                rows = [pr, draft] if "is:open" in query else [merged]
             elif "is:open" in query:
                 assert "status:" not in query
                 rows = [decision, *tasks]
@@ -64,10 +83,13 @@ def check_status(page, base, screens, products):
             data = dict(total_count=151 if merged in rows else len(rows), incomplete_results=False, items=rows)
         elif url.path == prefix + "/git/ref/heads/main":
             data = {"object": {"sha": "b" * 40}}
+        elif url.path == prefix + "/pulls":
+            assert parse_qs(url.query)["state"] == ["open"]
+            data = [dict(number=n, state="open", head={"sha": sha}, updated_at=when) for n in (43, 44)]
         elif url.path == prefix + "/actions/runs":
             if limited:
                 return route.fulfill(status=429, headers={**headers, "Retry-After": "120"}, json={})
-            data = dict(total_count=1, workflow_runs=[old])
+            data = dict(total_count=len(runs), workflow_runs=runs)
         else:
             raise AssertionError(f"Unexpected dashboard endpoint {url.path}")
         route.fulfill(headers=headers, json=data)
@@ -80,10 +102,28 @@ def check_status(page, base, screens, products):
     expect(page.locator("#attention i")).to_have_count(0)
     expect(page.locator("#ready")).to_have_text("2")
     expect(page.locator("#started")).to_have_text("1")
-    expect(page.locator("#tasks .entry")).to_have_count(3)
-    for index, number in enumerate((53, 52, 51)):
+    expect(page.locator("#tasks .entry")).to_have_count(5)
+    card = page.locator("#tasks article").filter(has_text=pr["title"])
+    for text in ("設定を編集", "同じ行に戻る", "往復を確認", "大量データは未検証", "CI cccccccc"):
+        expect(card).to_contain_text(text)
+    expect(card.locator(".crosslinks a")).to_have_count(2)
+    expect(card.locator('a[href$="/issues/53"]')).to_have_count(1)
+    expect(card.locator('a[href$="/issues/52"]')).to_have_count(1)
+    expect(card.locator(".check")).to_have_count(3)
+    expect(card).not_to_contain_text("古い成功")
+    for n, result in ((15, "実行中"), (17, "失敗"), (18, "成功")):
+        expect(card.locator(f'a[href$="/actions/runs/{n}"]')).to_contain_text(result)
+    other_pr = page.locator("#tasks article").filter(has_text=draft["title"])
+    expect(other_pr).to_contain_text("下書き")
+    expect(other_pr).to_contain_text("CI 未確認")
+    expect(other_pr.locator(".crosslinks a")).to_have_count(0)
+    expect(page.locator('#tasks .crosslinks a[href$="/pull/43"]')).to_have_count(2)
+    expect(page.locator('#tasks .crosslinks a[href$="/pull/42"]')).to_have_count(2)
+    expect(page.locator("#events")).to_contain_text("旧形式の効果。")
+    expect(page.locator("a a")).to_have_count(0)
+    for index, number in enumerate((53, 52, 51), start=2):
         expect(page.locator("#tasks .entry").nth(index)).to_contain_text(f"Task {number}")
-    active, ready, legacy = page.locator("#tasks .entry").all()
+    active, ready, legacy = page.locator("#tasks .entry").all()[2:]
     expect(active).to_contain_text("<i>編集中</i>")
     expect(active).to_contain_text("0 / 3 件")
     expect(active.locator("i")).to_have_count(0)
@@ -97,7 +137,7 @@ def check_status(page, base, screens, products):
     expect(page.locator("#attention")).not_to_contain_text("保存順を比較")
     expect(page.locator('#attention a[href$="/56"]')).not_to_contain_text("変更行を識別")
     expect(page.locator('#versions a[href*="release-StructuralView-1.1.0"]')).to_have_count(1)
-    expect(page.locator("#pulls")).to_have_text("0")
+    expect(page.locator("#pulls")).to_have_text("2")
     backlog = page.locator("#backlog")
     page.locator("#backlog > summary").press("Enter")
     expect(backlog.locator(".entry")).to_have_count(1)
@@ -135,4 +175,6 @@ def check_status(page, base, screens, products):
         limited = True
         page.locator("#refresh").click()
         expect(page.locator("#ci")).to_contain_text("取得できません")
+        expect(card).to_contain_text("CI 未確認")
+        expect(card.locator(".check")).to_have_count(0)
         expect(changes).to_have_js_property("href", merged["html_url"])

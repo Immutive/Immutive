@@ -107,6 +107,14 @@
       Number.isFinite(Date.parse(run.updated_at)))) throw Error("runs");
     return data.workflow_runs;
   });
+  // Search results omit the head SHA. One shared, slower sample avoids polling each PR.
+  const heads = {bucket: "core", next: 0,
+    url: api + "/repos/" + repo + "/pulls?state=open&sort=updated&direction=desc&per_page=100",
+    parse: data => {
+      if (!Array.isArray(data)) throw Error("pulls");
+      return new Map(data.filter(p => p.state === "open" && Number.isSafeInteger(p.number) &&
+        /^[0-9a-f]{40,64}$/.test(p.head?.sha)).map(p => [p.number, {sha: p.head.sha, updated: p.updated_at}]));
+    }};
   for (const product of products) {
     source(product, "../../" + product + "/versions.json", 10, data => {
       if (data.latest === null) return "安定版なし";
@@ -204,13 +212,107 @@
     }
     if (total) return done + " / " + total + " 件を確認済み";
   }
-  function itemLink(item, badge, tone = "", preferred) {
+  function prInfo(body) {
+    const result = {issues: [], fields: []};
+    if (typeof body !== "string") return result;
+    const lines = body.split(/\r?\n/);
+    let i = lines.findIndex(line => line.trim());
+    if (i < 0) return result;
+
+    // Only complete local reference lines at the top can associate issues.
+    const refs = new Set();
+    while (/^(Refs|Closes)[ \t]+/i.test(lines[i])) {
+      const parts = lines[i++].trimEnd().split(/[,、·・/]/);
+      for (const [index, part] of parts.entries()) {
+        const match = /^(?:(Refs|Closes)[ \t]+)?#([1-9]\d*)$/i.exec(part.trim());
+        if (!match || (!index && !match[1]) || !Number.isSafeInteger(+match[2])) return result;
+        refs.add(+match[2]);
+        if (refs.size > 50) return result;
+      }
+    }
+    if (refs.size && lines[i]?.trim()) return result;
+    result.issues = [...refs];
+    while (i < lines.length && !lines[i].trim()) i++;
+
+    const plain = text => /^\S/.test(text) && !/[<>`\[\]\u200b-\u200f\ufeff]|\*\*|~~/.test(text) &&
+      !/^(?:#{1,6}\s|[>*+-]\s|AI-|Evidence\b|Remaining\b|Refs\s|Closes\s)/i.test(text);
+    if (lines[i]?.trimEnd() === "## 利用者にとっての変更") {
+      i++;
+      while (i < lines.length && !lines[i].trim()) i++;
+      const line = lines[i]?.trimEnd();
+      if (line && plain(line) && !lines[i + 1]?.trim()) result.fields = [["利用者への効果", line]];
+      return result;
+    }
+
+    const names = ["変更概要", "利用者への効果", "検証結果", "残る課題"];
+    const fields = names.map((name, j) => {
+      const match = /^\*\*([^*]+)\*\*[ \t　]+(\S.*)$/.exec(lines[i + j]?.trimEnd());
+      if (match?.[1] === name && plain(match[2])) return [name, match[2]];
+    });
+    if (fields.every(Boolean) && !lines[i + 4]?.trim() && i + 5 < lines.length) result.fields = fields;
+    return result;
+  }
+
+  const descriptions = {success:"成功", failure:"失敗", cancelled:"取消", skipped:"省略",
+    in_progress:"実行中", queued:"待機", pending:"保留", waiting:"待機", timed_out:"時間超過",
+    action_required:"要対応", startup_failure:"起動失敗", neutral:"中立", stale:"失効"};
+  function prChecks(item) {
+    const {open, actions} = sources;
+    const head = heads.value?.get(item.number);
+    const box = el("div", null, "pr-checks");
+    const checks = link("/pull/" + item.number + "/checks", "CI 未確認 ↗");
+    box.append(checks);
+    if (open.failed || heads.failed || actions.failed || !head || !actions.value ||
+        head.updated !== item.updated_at || Date.parse(item.updated_at) > actions.at) return box;
+    const latest = new Map();
+    for (const run of actions.value) {
+      if (run.event !== "pull_request" || run.head_sha !== head.sha ||
+          !Number.isSafeInteger(run.workflow_id) || !Number.isSafeInteger(run.run_number)) continue;
+      const pulls = run.pull_requests;
+      if (Array.isArray(pulls) && pulls.length && pulls.every(p => Number.isSafeInteger(p?.number) &&
+          p.number !== item.number)) continue;
+      // An unlinked newer run must not expose an older success on the same commit.
+      const old = latest.get(run.workflow_id);
+      if (!old || run.run_number > old.run_number ||
+          (run.id === old.id && run.run_attempt > old.run_attempt)) latest.set(run.workflow_id, run);
+    }
+    const confirmed = [...latest.values()].filter(run => Array.isArray(run.pull_requests) &&
+      run.pull_requests.some(p => p?.number === item.number && (!p.head?.sha || p.head.sha === head.sha)));
+    if (!confirmed.length) return box;
+    checks.textContent = "CI " + head.sha.slice(0, 8) + " ↗";
+    box.append(el("span", "先端 " + time(heads.at) + " · 実行 " + time(actions.at), "stamp"));
+    for (const run of confirmed) {
+      const state = run.status === "completed" ? run.conclusion : run.status;
+      const tone = state === "success" ? "good" :
+        ["failure", "timed_out", "startup_failure"].includes(state) ? "bad" : "wait";
+      const row = link("/actions/runs/" + run.id, null, "check");
+      row.append(el("span", descriptions[state] || "未確認", "tag " + tone), run.name);
+      box.append(row);
+    }
+    return box;
+  }
+
+  function itemLink(item, badge, tone = "", preferred, related) {
     const pr = item.pull_request;
     const kind = pr?.merged_at ? "統合" : item.state === "closed" ? "終了" : pr ? "PR" : "Issue";
     const path = (pr ? "/pull/" : "/issues/") + item.number;
-    return entry(path, item.title, badge || kind, badge ? tone : pr?.merged_at ? "good" : "dim",
+    const info = pr ? prInfo(item.body) : null;
+    const primary = entry(path, item.title, badge || kind, badge ? tone : pr?.merged_at ? "good" : "dim",
       "#" + item.number + "　" + time(item.updated_at) + " 更新",
-      preferred && !pr ? workFields(item.body, preferred) : []);
+      info ? info.fields : preferred ? workFields(item.body, preferred) : []);
+    const refs = info ? info.issues.map(n => link("/issues/" + n, "Issue #" + n)) :
+      (related?.get(item.number) || []).map(p => link("/pull/" + p.number, "PR #" + p.number));
+    const showChecks = pr && related;
+    if (!refs.length && !showChecks) return primary;
+    const group = el("article", null, "linked");
+    group.append(primary);
+    if (refs.length) {
+      const links = el("div", null, "crosslinks");
+      links.append("関連", ...refs);
+      group.append(links);
+    }
+    if (showChecks) group.append(prChecks(item));
+    return group;
   }
   function metric(id, data, value, urgent = false) {
     const field = byId(id);
@@ -223,6 +325,16 @@
     const all = items(open);
     const issues = all.filter(i => !i.pull_request);
     const prs = all.filter(i => i.pull_request);
+    // Prefer the open listing over an older copy in the timeline.
+    const related = new Map();
+    const byNumber = new Map([...items(sources.history), ...prs].filter(i => i.pull_request)
+      .map(i => [i.number, i]));
+    for (const pr of byNumber.values()) {
+      for (const number of prInfo(pr.body).issues) {
+        if (!related.has(number)) related.set(number, []);
+        related.get(number).push(pr);
+      }
+    }
     const decisions = issues.filter(i => label(i, "decision"));
     const external = issues.filter(i => label(i, "blocked"));
     metric("decide", open, decisions.length, true);
@@ -235,7 +347,7 @@
     for (const [name, text, tone, field] of [["incident","重大障害","bad","次の作業"],
                                             ["decision","判断待ち","wait","判断事項"],
                                             ["blocked","外部待ち","dim","再開条件"]]) {
-      for (const item of issues.filter(i => label(i, name))) alerts.push(itemLink(item, text, tone, field));
+      for (const item of issues.filter(i => label(i, name))) alerts.push(itemLink(item, text, tone, field, related));
     }
     if (open.failed) alerts.unshift(note("判断・待ち状況を取得できません。" +
       (open.at ? time(open.at) + " 時点の記録です。" : ""), true));
@@ -246,14 +358,14 @@
       .sort((a,b) => "SABC".indexOf(level(a)) - "SABC".indexOf(level(b)));
     metric("ready", open, ready.length);
     if (open.failed) tasks.push(note("作業一覧を取得できません。" + (open.at ? time(open.at) + " 時点" : ""), true));
-    tasks.push(...prs.map(i => itemLink(i, i.draft ? "下書き" : "PR")),
-      ...active.map(i => itemLink(i, "作業中", "", "次の作業")),
-      ...ready.map(i => itemLink(i, "候補 " + level(i), "dim", "次の作業")));
+    tasks.push(...prs.map(i => itemLink(i, i.draft ? "下書き" : "PR", "", null, related)),
+      ...active.map(i => itemLink(i, "作業中", "", "次の作業", related)),
+      ...ready.map(i => itemLink(i, "候補 " + level(i), "dim", "次の作業", related)));
     if (!tasks.length) tasks.push(note("取得範囲に作業中の項目・着手候補はありません。"));
     rows("tasks", tasks);
     const other = available.filter(i => !label(i, "incident") && !active.includes(i) && !ready.includes(i));
     byId("backlog").hidden = !other.length;
-    rows("other-issues", other.map(i => itemLink(i, level(i) || "Issue", "dim", "再開条件")));
+    rows("other-issues", other.map(i => itemLink(i, level(i) || "Issue", "dim", "再開条件", related)));
     const versions = byId("versions");
     versions.replaceChildren();
     for (const name of products) {
@@ -334,9 +446,6 @@
         if (!latest.has(run.name)) latest.set(run.name, run);
       }
     }
-    const descriptions = {success:"成功", failure:"失敗", cancelled:"取消", skipped:"省略",
-      in_progress:"実行中", queued:"待機", pending:"保留", waiting:"待機", timed_out:"時間超過",
-      action_required:"要対応", startup_failure:"起動失敗", neutral:"中立", stale:"失効"};
     function runRow(run) {
       const state = run.conclusion || run.status;
       const tone = state === "success" ? "good" : ["failure","timed_out","startup_failure"].includes(state) ?
@@ -400,6 +509,11 @@
         // The site files don't consume GitHub REST API quota.
         const versions = Promise.all(queue.filter(s => s.bucket === "site").map(load));
         for (const s of queue.filter(s => s.bucket !== "site")) await load(s);
+        if (!sources.open.failed && items(sources.open).some(i => i.pull_request) &&
+            (force || Date.now() >= heads.next)) {
+          await load(heads);
+          heads.next = Date.now() + 6 * minute;
+        }
         await versions;
         const finished = Date.now();
         for (const s of queue) s.next = finished + s.interval * minute;

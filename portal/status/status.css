@@ -32,8 +32,14 @@ h3{font-size:var(--label);font-weight:var(--semibold);margin:var(--space-4) 0 va
 .note{margin-block:6px;line-height:var(--reading)}
 .note.problem{color:var(--warning)}
 .entry{display:flex;align-items:baseline;gap:10px;padding:12px 0;color:var(--ink);font-size:var(--label);line-height:1.6;min-height:46px}
-.entry+.entry,.panel details{border-top:var(--border)}
+:is(.entry,.linked)+:is(.entry,.linked),.panel details{border-top:var(--border)}
 .entry:hover{color:var(--blue)}
+.linked{padding-bottom:6px}
+.linked .entry{padding-bottom:2px}
+.crosslinks,.pr-checks{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--space-3);font-size:var(--small);color:var(--muted)}
+.crosslinks a,.pr-checks a{display:inline-flex;align-items:center;min-height:44px;font-weight:var(--medium)}
+.pr-checks .check{width:100%;gap:var(--space-2);color:var(--body)}
+.pr-checks .stamp{margin:0}
 .entry .copy{flex:1;min-width:0}
 .work-info{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:var(--space-1);font-size:var(--small);font-weight:400;color:var(--body)}
 .work-info strong{color:var(--ink);font-weight:var(--semibold)}
