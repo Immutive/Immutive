@@ -181,7 +181,7 @@ public sealed partial record Factory
             if (row.Product is null || !products.Contains(row.Product))
                 Add(nameof(Draft.Lines), row.Id, nameof(LineRow.Product), "登録済みの製品コードを選んでください。", "Select a registered product code.");
             if (!draft.Steps.Any(step => step.LineId == row.Id))
-                Add(nameof(Draft.Lines), row.Id, nameof(LineRow.Name), "ラインには1工程以上が必要です。", "Each line needs at least one step.");
+                Add(nameof(Draft.Lines), row.Id, "", "ラインには1工程以上が必要です。", "Each line needs at least one step.");
         }
         foreach (var row in draft.Steps)
         {
@@ -189,7 +189,7 @@ public sealed partial record Factory
             if (!lines.ContainsKey(row.LineId))
                 Add(nameof(Draft.Steps), row.Id, nameof(StepRow.LineId), "存在するラインを指定してください。", "Select an existing line.");
             if (!draft.Machines.Any(machine => machine.StepId == row.Id))
-                Add(nameof(Draft.Steps), row.Id, nameof(StepRow.Name), "工程には1設備以上が必要です。", "Each step needs at least one machine.");
+                Add(nameof(Draft.Steps), row.Id, "", "工程には1設備以上が必要です。", "Each step needs at least one machine.");
         }
         foreach (var row in draft.Machines)
         {
@@ -200,7 +200,7 @@ public sealed partial record Factory
                 Add(nameof(Draft.Machines), row.Id, nameof(MachineRow.StepId), "存在する工程を指定してください。", "Select an existing step.");
             else if (lines.TryGetValue(step.LineId, out var line) && !draft.Rates.Any(rate => rate.MachineId == row.Id && rate.Product == line.Product))
             {
-                Add(nameof(Draft.Machines), row.Id, nameof(MachineRow.Name), "ラインの製品に対応する速度を登録してください。", "Supply a speed for this line's selected product.");
+                Add(nameof(Draft.Machines), row.Id, "", "ラインの製品に対応する速度を登録してください。", "Supply a speed for this line's selected product.");
                 Add(nameof(Draft.Lines), line.Id, nameof(LineRow.Product), "全設備に対応する速度がある製品を選んでください。", "Every machine on the line needs a rate for the selected product.");
             }
         }
