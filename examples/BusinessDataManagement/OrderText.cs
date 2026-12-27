@@ -22,6 +22,8 @@ internal static class OrderText
         "This order changed or was deleted. Copy your edits before refreshing the browser." =>
             "この注文が変更または削除されました。編集内容を控えてからブラウザーを再読み込みしてください。",
         "Storage unavailable. Check the database and retry." => "保存先に接続できません。状態を確認して再試行してください。",
+        Ledger.CreateUnavailable => "新規注文の保存結果を確認できません。もう一度「保存」を試してください。更新番号が変わっていれば保存を中止します。",
+        Ledger.VerifyCreation => "新規注文は保存済みの可能性があります。編集内容を控えてブラウザーを再読み込みし、再入力する前に保存済みの注文を確認してください。",
         "Revision limit reached. The database is read-only." => "更新番号が上限に達したため、読み取り専用です。",
         "Order not found." => "注文が見つかりません。",
         "No saved change." => "保存した変更がありません。",

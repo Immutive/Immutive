@@ -134,10 +134,14 @@ internal sealed partial class Ledger
     internal bool Conflict { get; private set; }
     private string Stale()
     {
-        Conflict = true;
+        Conflict = !unconfirmedCreate;
+        if (unconfirmedCreate) return VerifyCreation;
         return "Another session saved changes. Reload stock to keep your edits if this order is unchanged.";
     }
 
+    internal const string VerifyCreation = "The new order might already be saved. Copy your edits and refresh the browser. Check saved orders before entering it again.";
+    internal const string CreateUnavailable = "Storage unavailable. The new order is unconfirmed. Try Save again. If the revision changed, the app will stop the retry.";
+    private bool unconfirmedCreate;
     private const string Exhausted = "Revision limit reached. The database is read-only.";
     private const string Unavailable = "Storage unavailable. Check the database and retry.";
     private readonly Store store;
@@ -160,6 +164,13 @@ internal sealed partial class Ledger
         try
         {
             var (book, version) = await store.ReloadAsync();
+            // A new order has no original key for the comparison below. A lost reply may
+            // mean this very draft advanced the revision. Never rebase it on a new one.
+            if (unconfirmedCreate && version != Version)
+            {
+                Conflict = false;
+                return VerifyCreation;
+            }
             if (id != 0 && (!Current.Orders.TryGetValue(id, out var original) || original != book.Orders.GetValueOrDefault(id)))
                 return "This order changed or was deleted. Copy your edits before refreshing the browser.";
             (Current, Version, Selected) = (book, version, id);
@@ -196,7 +207,7 @@ internal sealed partial class Ledger
     private async ValueTask<string?> RecordAsync(long id, Book next)
     {
         var change = new Change(id, Current, next);
-        if (await PublishAsync(id, next) is { } error) return error;
+        if (await PublishAsync(id, next, creating: !Current.Orders.ContainsKey(id)) is { } error) return error;
         changes.RemoveRange(cursor, changes.Count - cursor);
         changes.Add(change);
         if (changes.Count > 20) changes.RemoveAt(0);
@@ -213,7 +224,7 @@ internal sealed partial class Ledger
         return null;
     }
 
-    private async ValueTask<string?> PublishAsync(long id, Book next)
+    private async ValueTask<string?> PublishAsync(long id, Book next, bool creating = false)
     {
         // Reject before SQLite promotes version + 1 to REAL and invalidates future reads.
         if (Version == long.MaxValue) return Exhausted;
@@ -222,7 +233,14 @@ internal sealed partial class Ledger
             if (!await store.WriteAsync(Version, id, next))
                 return Stale();
         }
-        catch (Exception failure) when (Store.Unavailable(failure)) { return Unavailable; }
+        catch (Exception failure) when (Store.Unavailable(failure))
+        {
+            if (!creating) return Unavailable;
+            unconfirmedCreate = true;
+            return CreateUnavailable;
+        }
+        // A successful compare-and-swap proves no earlier write consumed this revision.
+        unconfirmedCreate = false;
         Version++;
         Current = next;
         Selected = next.Orders.ContainsKey(id) ? id : 0;
