@@ -208,6 +208,48 @@ class Evidence(unittest.TestCase):
                 with self.subTest(package=row["id"], change=change), self.assertRaises(ValueError):
                     self.invoke("candidate-v1", package, bad, expected)
 
+    def test_candidate_inventory_must_describe_the_package_even_with_a_new_json_digest(self):
+        for row in self.rows:
+            package, data, expected = self.fixture(row)
+            changes = {"bytes": float(data["bytes"]), "license": "Apache-2.0", "assets": [],
+                       "dependencies": [] if data["dependencies"] else [["Sample", "1.0.0"]]}
+            for field, value in changes.items():
+                with self.subTest(package=row["id"], field=field), self.assertRaisesRegex(ValueError, "inventory"):
+                    self.invoke("candidate-v1", package, data | {field: value}, expected)
+
+    def test_external_dependencies_and_secondary_assemblies_come_from_the_exact_archive(self):
+        row = next(row for row in self.rows if row["id"] == "Immutive.ValueCollections")
+        package, _, expected = self.fixture(row)
+        name = row["id"]
+        extra = "analyzers/dotnet/cs/Sample.dll"
+        def archive(secondary=b"MZextra", license_type="expression"):
+            with ZipFile(package, "w") as z:
+                z.writestr(row["assets"][0], b"MZsample")
+                z.writestr(extra, secondary)
+                z.writestr(name + ".nuspec", f"""<package><metadata>
+                    <id>{name}</id><version>{row['version']}</version>
+                    <license type="{license_type}">Apache-2.0</license>
+                    <repository url="{report.route.REPOSITORY}" commit="{COMMIT}"/>
+                    <dependencies>
+                      <group targetFramework="net10.0"><dependency id="Other" version="[1.0,2.0)" /></group>
+                      <group targetFramework="net11.0"><dependency id="Other" version="[1.0,2.0)" /></group>
+                    </dependencies>
+                </metadata></package>""")
+            return dict(row, sha256=sha256(package.read_bytes()).hexdigest(), bytes=package.stat().st_size,
+                        license="Apache-2.0", assets=[extra, *row["assets"]], dependencies=[["Other", "[1.0,2.0)"]])
+
+        data = archive()
+        self.assertEqual(data, json.loads(report.render(self.feed, COMMIT)[row["json"]]))
+        self.invoke("candidate-v1", package, data, expected)
+        for edit in (dict(assets=row["assets"]), dict(dependencies=[["Other", "1.0"]]),
+                     dict(dependencies=data["dependencies"] * 2)):
+            with self.subTest(edit=edit), self.assertRaisesRegex(ValueError, "inventory"):
+                self.invoke("candidate-v1", package, data | edit, expected)
+        for invalid in (dict(secondary=b"broken"), dict(license_type="file")):
+            bad = archive(**invalid)
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, "inventory"):
+                self.invoke("candidate-v1", package, bad, expected)
+
     def test_legacy_rejects_missing_failed_and_false_output_fields(self):
         for row in self.rows:
             if row["id"] not in ("Immutive.ValueCollections", "Immutive.Invariants"):

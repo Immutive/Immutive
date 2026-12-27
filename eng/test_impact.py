@@ -16,7 +16,7 @@ class CheckImpact(unittest.TestCase):
         self.assertFalse(impact.validate(["products/ValueCollections/src/source.cs"], None))
         for path in ("policy/development.md", ".agents/skills/immutive-development/SKILL.md",
                      "assurance/v1/report.py", "assurance/report.py", "assurance/profiles.json",
-                     "assurance/profiles.py"):
+                     "assurance/profiles.py", "assurance/inventory.py"):
             self.assertTrue(impact.validate([path], self.body))
             with self.assertRaises(ValueError):
                 impact.validate([path], "<!--" + self.body + "-->")

@@ -210,6 +210,23 @@ class Transfer(unittest.TestCase):
                     self.assertFalse(self.out.exists())
             run.assert_not_called()
 
+    @staticmethod
+    def inventory_changes(row):
+        return {"bytes": row["bytes"] + 1, "license": "Apache-2.0",
+                "assets": ["lib/net10.0/Other.dll"],
+                "dependencies": [] if row["dependencies"] else [["Other", "1.0.0"]]}
+
+    def test_substituted_inventory_stops_before_diagnostics(self):
+        row, = self.entries[route.IMM]
+        with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)) as run:
+            for field, value in self.inventory_changes(row).items():
+                with self.subTest(field=field), patch.dict(row, {field: value}):
+                    self.out = self.root / field
+                    with self.assertRaisesRegex(ValueError, "inventory"):
+                        self.prepare(route.IMM, row["version"])
+                    self.assertFalse(self.out.exists())
+            run.assert_not_called()
+
     def test_substituted_profile_even_with_matching_manifest(self):
         entries = {entry["id"]: entry for entry in self.entries[route.SV]}
         version = entries[route.CORE]["version"]
@@ -246,6 +263,7 @@ class Transfer(unittest.TestCase):
                 path = self.out / "quality" / (entry["id"] + ".json")
                 saved = path.read_bytes()
                 checks = json.loads(saved)["checks"]
+                inventory = self.inventory_changes(entry)
                 for change, edit in (
                     ("missing", {"checks": {k: v for k, v in checks.items() if k != "coverage"}}),
                     ("failure", {"checks": dict(checks, dependency_scope="failed")}),
@@ -254,6 +272,7 @@ class Transfer(unittest.TestCase):
                     ("unknown", {"checks": dict(checks, other="pass")}),
                     ("schema", {"schema": True}),
                     ("missing table", {"checks": None}),
+                    *((field, {field: value}) for field, value in inventory.items()),
                 ):
                     row = json.loads(saved) | edit
                     path.write_bytes(rr.report.encode(row))
@@ -261,7 +280,7 @@ class Transfer(unittest.TestCase):
                     data["quality"][path.name] = sha256(path.read_bytes()).hexdigest()
                     manifest.write_bytes(rr.report.encode(data))
                     with self.subTest(package=entry["id"], change=change), self.assertRaisesRegex(
-                            ValueError, "candidate checks"):
+                            ValueError, "inventory" if change in inventory else "candidate checks"):
                         self.check(sha256(manifest.read_bytes()).hexdigest(), key, version)
                 path.write_bytes(saved)
                 manifest.write_bytes(original)

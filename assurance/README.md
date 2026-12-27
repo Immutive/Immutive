@@ -25,6 +25,8 @@ Open `quality/index.html` or `quality/index.json`. Each package has `<ID>/<versi
 - [Historical evidence](history.json) describes different builds. The ValueCollections 1.0.2 digest identifies the GitHub Release attachment. The signed NuGet archive has its own digest. The Invariants and Immutability records describe candidates. Reusing a version number never transfers results to another build.
 - `verify` regenerates every file from the feed and the same revision’s reviewed definitions. It detects missing, extra or changed bytes. It does not fetch historical links. Check the distribution endpoint, signatures and links from the package after approval.
 
+The [package reader](inventory.py) checks the same fields during generation, preparation, handoff and individual `candidate-v1` reads. It reads the nupkg size in bytes, the license expression in the nuspec, and the paths of bundled DLLs. Dependencies include external packages. Each distinct pair of ID and version requirement appears once across target frameworks. For example, if the nuspec specifies `[1.0,2.0)`, a report that says `1.0` fails verification. These checks do not establish the version actually restored or license compliance.
+
 ## Check references for a new candidate
 
 The [profile reader](profiles.py) requires one profile per package ID, a directory within its product, and nonempty scope and limitations. Preparation and handoff compare each candidate’s `reference_source`, `scope` and `pending` with the definitions at the same commit. Substituting another package’s values fails even with a rebuilt manifest and matching digests.
