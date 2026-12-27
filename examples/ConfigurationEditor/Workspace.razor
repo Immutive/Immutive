@@ -103,7 +103,7 @@
     private Settings current => history.Current;
     private DraftEditSession edit = null!;
     private EditRows<int, QueueRule, DraftStructureEditing.Fields2> rows => edit.Fields.Queues;
-    private bool Dirty => edit.HasChanges || edit.HasInvalidInput || edit.IsSaving;
+    private bool Dirty => edit.HasPendingChanges || edit.IsSaving;
     private int selected, nextId;
     private int position => Array.IndexOf(rows.Keys().ToArray(), selected);
     private string notice = "", download = "";
@@ -186,19 +186,17 @@
             "Pool" => "ワーカー", "Minimum" => "最小稼働数", "Capacity" => "上限",
             "Queues" => "キュー", "Slots" => "枠数", "Id" => "番号", "Name" => "名前", _ => name
         } : name
-    }.Field(Draft.StructureFields.Pool.Capacity, new(Template: Capacity));
-
-    private RenderFragment<EditorInput> Capacity => control => @<div class="capacity">
-        <input @ref="control.Element" id="@control.Id" aria-label="@control.Label" aria-invalid="@(control.Invalid ? "true" : "false")"
-               aria-describedby="@(control.Invalid ? control.Id + "-error" : null)" inputmode="numeric"
-               value="@control.Text" @onchange="e => control.Input(e.Value?.ToString() ?? string.Empty)" />
-        <span>/ 64</span>
-    </div>;
+    }.Field(Draft.StructureFields.Pool.Capacity, new(Hint: "/ 64") { InputMode = "numeric" });
 
     private Task<Draft?> Commit(Draft draft, CancellationToken token)
     {
-        if (Settings.Accept(draft) is not { } value || token.IsCancellationRequested)
+        if (token.IsCancellationRequested) return Task.FromResult<Draft?>(null);
+        var (value, issues) = Settings.Evaluate(draft);
+        if (value is null)
+        {
+            notice = DraftRules.Describe(issues[0], ja);
             return Task.FromResult<Draft?>(null);
+        }
         history.Apply(value);
         Export();
         return Task.FromResult<Draft?>(draft);
@@ -223,6 +221,7 @@
         importConflict = false;
         bool Cancelled() => request.IsCancellationRequested || importConflict || Dirty || before != history.Revision;
         bool imported = false;
+        IReadOnlyList<SettingsIssue> issues = [];
         try
         {
             if (args.FileCount != 1) return;
@@ -230,7 +229,7 @@
             await using (var file = args.File.OpenReadStream(Documents.Limit, request.Token))
                 await file.CopyToAsync(data, request.Token);
             if (Cancelled()) return;
-            if (Documents.Import(data.ToArray()) is not { } value) return;
+            if (Documents.Import(data.ToArray(), out issues) is not { } value) return;
             if (history.Apply(value)) Open();
             imported = true;
         }
@@ -242,6 +241,8 @@
             else if (Cancelled())
                 notice = L("Import cancelled. Your edits and saved settings are unchanged by the file.",
                     "読込を取り消しました。下書きと保存済みの設定はファイルで上書きされていません。");
+            else if (issues.Count > 0)
+                notice = L("Import failed. ", "読込失敗。") + DraftRules.Describe(issues[0], ja);
             else
                 notice = L("Import failed. Check file size, JSON, version and constraints.",
                     "読込失敗。ファイルの容量、JSON の形式・版・制約を確認してください。");

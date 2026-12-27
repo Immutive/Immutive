@@ -107,11 +107,13 @@ section[aria-label="Second view"] {
 
 [Playground のフォーム]({{github}}/site/Playground/GeneratedEditorDemo.razor)で送料を **0** にすると警告が出ます。変更確認を開く前に「外観」を「標準」「ダーク」「コンパクト」に切り替えてください。下書き、検証結果、保存権限は外観に左右されません。
 
-## 一つの入力欄だけを差し替える {#input}
+## 一つの入力欄を調整する {#input}
 
 真偽値はチェックボックス、通常の列挙型は選択リスト、対応するフラグは複数のチェックボックス、`DateOnly` は日付欄です。変換処理がない型は読み取り専用です。
 
 - **列全体の変換を変える**　[表示単位と逆変換](../editing/#units)を `EditorLayout.Conversions` に設定します。上記ホストの **Edit seconds** で 2.25 を入力すると、変更確認と保存値は 2250 ms です。
+- **標準の入力欄に説明を添える**　固定文言は `Hint`、保存単位での現在の型付き下書き値に応じた文言は [`Supplement`](../api/blazor-fieldstyle/#member-supplement) を使います。標準入力では支援技術が補足とエラーを読み取れます。`Supplement` が呼ばれるのは、入力が変換済みで、項目を編集・コピーできるときです。未知の値には `null` を返すと表示を省けます。
+- **テキスト入力のキーボードを指定する**　[`InputMode`](../api/blazor-fieldstyle/#member-inputmode) をブラウザーへの指定に使います。設定エディターでは `new FieldStyle(Hint: "/ 64") { InputMode = "numeric" }` と書きます。変換は引き続きエディターが担い、失敗した入力も訂正できるよう残ります。注文の例では同じキーボード指定に `Supplement = value => value is int id ? catalog.Get(id)?.Name : null` を組み合わせます。`catalog` はアプリの商品検索です。
 - **要素を変える**　`FieldStyle.Template` を使います。備考が編集可能ならテンプレートが [`EditorInput`](../api/blazor-editorinput/) を受け取ります。
 
 {{code:blazorNote}}

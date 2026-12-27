@@ -72,6 +72,10 @@
 
 **変換に失敗します。** [`SetInput`](../api/editing-editfield-1/#member-setinput) は false を返し、`InvalidText` に `"-"` が残り、`Value` は **11** のままです。この入力を使う規則は保留されます。`Problems` が空でも `HasInvalidInput` が true なら構築も保存もできません。
 
+手動検証の `ValidateWith` では、規則に必要な項目を `TryGetInputValue` で読みます。ここでは `available` が false なので出力値を使わず、この入力に依存する規則だけを保留します。例えば、数量を変換できない商品の合計は保留し、別の商品は判定できます。未編集なら元の値を返し、許可された null や 0 でも true です。変換できた値が業務規則に合うかは別に検証します。元の値から変わったかはスキーマの等価性に従う `IsChanged` で確認します。
+
+画面を切り替える前に `edit.HasPendingChanges` を確認します。型付きの変更と未変換の入力の両方を含みます。元の状態まで取り消すと、やり直しが可能でも未保存の変更はありません。`IsSaving`、`ExternalUpdate`、ファイル読込などアプリの処理中状態は別に確認します。保存を拒否されても下書きは残ります。
+
 {{code:editBuild}}
 
 **構築に成功します。** `Set(18)` で未変換の文字列が消え、(18, 17) の `TryBuild` は true を返します。順序の違反は `Validation.Issues` に **1 件**、`Problems` に **2 項目分**出ます。[どちらの確定方法](#commit)でも保存は止まります。

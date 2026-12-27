@@ -134,10 +134,10 @@
             @if (orders.Pages > 1)
             {
                 <nav class="line" aria-label="@L("Order pages", "注文のページ")">
-                    <button id="order-prev" disabled="@(Dirty || orders.Index == 0)" @onclick="() => Browse(orders.Index - 1)">@L("Newer", "新しい注文")</button>
+                    <button id="order-prev" disabled="@(Dirty || orders.Index == 0)" @onclick="() => ChangePage(orders.Index - 1)">@L("Newer", "新しい注文")</button>
                     <label>@L("Order page", "注文ページ") <input id="order-page" type="number" min="1" max="@orders.Pages" disabled="@Dirty"
-                        @bind:get="@(orders.Index + 1)" @bind:set="OrderJump" /> @L("of", "/") @orders.Pages</label>
-                    <button id="order-next" disabled="@(Dirty || orders.Index + 1 >= orders.Pages)" @onclick="() => Browse(orders.Index + 1)">@L("Older", "古い注文")</button>
+                        @bind:get="@(orders.Index + 1)" @bind:set="number => ChangePage(number - 1)" /> @L("of", "/") @orders.Pages</label>
+                    <button id="order-next" disabled="@(Dirty || orders.Index + 1 >= orders.Pages)" @onclick="() => ChangePage(orders.Index + 1)">@L("Older", "古い注文")</button>
                 </nav>
             }
             <p>@L("Add products from the list. Save reserves all lines together. Free stock reflects saved orders.", "商品一覧から追加します。保存すると全明細の在庫をまとめて確保し、一覧の在庫数が変わります。")</p>
@@ -217,7 +217,7 @@
     private bool inStock;
     private bool pending;
     private bool Busy => pending || edit.IsSaving;
-    private bool Dirty => Busy || edit.HasChanges || edit.HasInvalidInput;
+    private bool Dirty => Busy || edit.HasPendingChanges;
 
     protected override void OnInitialized()
     {
@@ -238,9 +238,9 @@
 
     private void Browse(int index) => orders = OrderPage.Get(ledger.Current, index);
 
-    private void OrderJump(int number)
+    private void ChangePage(int index)
     {
-        if (!Dirty && number > 0) Browse(number - 1);
+        if (!Dirty && index >= 0) Browse(index);
     }
 
     // EditSession owns the save lock. Guard the other database operations across awaits.
@@ -299,22 +299,19 @@
             } : name,
             // A queued change can arrive after the workspace becomes inert.
             Access = _ => new(pending ? EditMode.Disabled : EditMode.Editable)
-        }.Field(Draft.StructureFields.Lines.All().Product, new(Label: "SKU", Template: ProductCell));
+        }.Field(Draft.StructureFields.Lines.All().Product, new(Label: "SKU")
+        {
+            InputMode = "numeric",
+            Supplement = value => value is int id ? Data.Catalog.Get(id)?.Name : null
+        });
         notice = null;
     }
-
-    private RenderFragment<EditorInput> ProductCell => control => @<div class="product">
-        <input @ref="control.Element" id="@control.Id" aria-label="@control.Label" inputmode="numeric" value="@control.Text"
-            aria-invalid="@(control.Invalid ? "true" : "false")" aria-describedby="@(control.Invalid ? control.Id + "-error" : null)"
-            @onchange="e => control.Input(e.Value?.ToString() ?? string.Empty)" />
-        @if (int.TryParse(control.Text, out var id) && Data.Catalog.Get(id) is { } p) { <small>@p.Name</small> }
-    </div>;
 
     private string Saved() => L($"Order #{order} saved.", $"注文 #{order} を保存しました。");
 
     private void Refresh(object? sender, EventArgs args)
     {
-        if (edit.HasChanges && !edit.IsSaving && notice == Saved) notice = null;
+        if (edit.HasPendingChanges && !edit.IsSaving && notice == Saved) notice = null;
         if (!edit.Fields.Lines.Keys().Contains(selected)) selected = edit.Fields.Lines.Keys().FirstOrDefault();
         _ = InvokeAsync(StateHasChanged);
     }
@@ -346,44 +343,38 @@
                 yield return f.Customer.Problem(L("Add a product before saving.", "商品を追加してから保存してください。"));
             yield break;
         }
-        var basis = ledger.Current.Without(order);
-        var groups = f.Lines.Keys().Select(f.Lines.ByKey).GroupBy(line => CurrentValue(line.Product));
-        foreach (var lines in groups)
+        var totals = new Book.LineTotals();
+        var rows = f.Lines;
+        foreach (int key in rows.Keys())
         {
-            int? sum = 0;
-            foreach (var line in lines)
+            var row = rows.ByKey(key);
+            if (!totals.Include(key, row.Product.TryGetInputValue(out var sku) ? sku : null,
+                row.Quantity.TryGetInputValue(out var units) ? units : null))
+                yield return row.Quantity.Problem(L("Use 1–100 units.", "数量は 1～100 個にしてください。"));
+        }
+        foreach (var issue in totals.Check(Data.Catalog, ledger.Current.Without(order)))
+        {
+            var message = issue.Product == null ? L("Unknown SKU.", "該当する SKU がありません。") :
+                L($"SKU {issue.Sku} has {issue.Available} available for this order. Requested {issue.Requested}.",
+                    $"SKU {issue.Sku} で使える在庫は {issue.Available} 個です。注文は合計 {issue.Requested} 個です。");
+            foreach (var path in issue.Paths)
             {
-                var quantity = line.Quantity;
-                int? units = CurrentValue(quantity);
-                if (units is < 1 or > 100)
-                {
-                    sum = null;
-                    yield return quantity.Problem(L("Use 1–100 units.", "数量は 1～100 個にしてください。"));
-                }
-                else sum += units;
+                var row = rows.ByKey((int)path[1].Key!);
+                var target = issue.Product == null ? row.Product : row.Quantity;
+                yield return target.Problem(message) with { Code = issue.Code };
             }
-            if (lines.Key is not int sku) continue;
-            var first = lines.First();
-            if (Data.Catalog.Get(sku) is not { } p)
-                yield return first.Product.Problem(L("Unknown SKU.", "該当する SKU がありません。"));
-            else if (sum is int requested && !Allocation.TryCreate(p.OnHand, basis.Reserved.GetValueOrDefault(sku), requested, out _, out _))
-                yield return first.Quantity.Problem(L($"SKU {sku} has {basis.Available(p)} available for this order. Requested {requested}.",
-                    $"SKU {sku} で使える在庫は {basis.Available(p)} 個です。注文は合計 {requested} 個です。"));
         }
     }
 
-    // A failed conversion keeps the previous typed value, which cannot be used in a stock check.
-    private static int? CurrentValue(EditField<int> field) => field.InputError is null ? field.Value : null;
-
     private string Total()
     {
-        if (edit.HasInvalidInput) return "—";
         long cents = 0;
         foreach (int id in edit.Fields.Lines.Keys())
         {
             var line = edit.Fields.Lines.ByKey(id);
-            if (Data.Catalog.Get(line.Product.Value) is not { } p || line.Quantity.Value is < 1 or > 100) return "—";
-            cents += (long)p.Price * line.Quantity.Value;
+            if (!line.Product.TryGetInputValue(out var sku) || Data.Catalog.Get(sku) is not { } p ||
+                !line.Quantity.TryGetInputValue(out var quantity) || Book.LineTotals.OutsideRange(quantity)) return "—";
+            cents += (long)p.Price * quantity;
         }
         return Money(cents);
     }

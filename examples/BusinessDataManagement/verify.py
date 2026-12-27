@@ -58,6 +58,8 @@ def check(browser, url, *, storage_check=None):
     customer = find(".sv-fields input").first
     add = find("[aria-label='Add product 1']")
     quantities = find(".sv-table tbody tr td:last-child input")
+    sku = find('.sv-table tbody input[inputmode="numeric"]').first
+    supplement = find(".sv-table tbody .sv-supplement")
     free = find(".catalog tbody tr:first-child td:nth-child(3)")
 
     def change(target, value):
@@ -90,6 +92,33 @@ def check(browser, url, *, storage_check=None):
     page.set_viewport_size({"width": 390, "height": 844})
     check_empty_review("変更はありません")
     find('[aria-label="商品 1 を追加"]').click()
+    product_name = find(".catalog tbody tr:first-child td:first-child").inner_text().splitlines()[0]
+    expect(sku).to_have_attribute("type", "text")
+    expect(sku).to_have_accessible_description(product_name)
+    second_name = find(".catalog tbody tr:nth-child(2) td:first-child").inner_text().splitlines()[0]
+    change(sku, 2)
+    expect(sku).to_have_accessible_description(second_name)
+    find("#draftUndo").click()
+    expect(sku).to_have_accessible_description(product_name)
+    for value, error in (("100001", "該当する SKU がありません。"), ("bad", None)):
+        change(sku, value)
+        expect(sku).to_have_attribute("aria-invalid", "true")
+        expect(supplement).to_have_count(0)
+        problem = find(".sv-error").first
+        if error:
+            expect(problem).to_contain_text(error)
+        expect(sku).to_have_accessible_description(problem.inner_text())
+        problem.press("Enter")
+        expect(sku).to_be_focused()
+        expect(sku).to_have_value(value)
+        find("#draftUndo").click()
+        expect(sku).to_have_value("1")
+        expect(sku).to_have_accessible_description(product_name)
+        find("#draftRedo").click()
+        expect(sku).to_have_value(value)
+        expect(supplement).to_have_count(0)
+        find("#draftUndo").click()
+        expect(sku).to_have_accessible_description(product_name)
     expect(find(".jump")).to_contain_text("(1)")
     find(".jump").click()
     expect(find("h2").last).to_be_focused()
@@ -127,6 +156,7 @@ def check(browser, url, *, storage_check=None):
     expect(customer).to_have_value(long_name)
     expect(quantities.first).to_have_value("41")
     expect(find(".sv-error").first).to_contain_text("Requested 41")
+    expect(sku).to_have_accessible_description(product_name)
     find("#draftUndo").click()
     expect(quantities.first).to_have_value("1")
     find("#draftUndo").click()
@@ -214,19 +244,22 @@ def check(browser, url, *, storage_check=None):
         for previous in (28, 27):
             change(quantities.nth(1), previous)
             if previous == 28:
-                expect(find(".sv-error")).to_contain_text(stock)
+                expect(find(".sv-error")).to_have_count(2)
+                expect(find(".sv-summary")).to_contain_text(
+                    "2 invalid fields" if language == "en" else "エラーのある項目 2 件")
+                for i in (0, 1):
+                    check_field_error(quantities.nth(i), stock)
                 expect(save).to_be_disabled()
             else:
                 expect(find(".sv-error")).to_have_count(0)
                 expect(save).to_be_enabled()
                 expect(find("#total")).to_have_text("$158.00")
             change(quantities.nth(1), "oops")
-            expect(quantities.nth(1)).to_have_attribute("aria-invalid", "true")
+            check_field_error(quantities.nth(1), invalid)
             paths[previous] = (
                 [quantities.nth(i).get_attribute("aria-invalid") for i in (0, 1)],
                 find(".sv-error").all_text_contents(), save.is_disabled(), find("#total").inner_text())
         localized_paths[language] = paths
-        check_field_error(quantities.nth(1), invalid)
         find("#language").click()
     for paths in localized_paths.values():
         assert paths[28] == paths[27], localized_paths
@@ -261,6 +294,41 @@ def check(browser, url, *, storage_check=None):
 
     find("[aria-label='Add product 2']").click()
     expect(quantities).to_have_count(3)
+    # Put a different product between the two contributors. Focus must follow each key.
+    skus = find('.sv-table tbody input[inputmode="numeric"]')
+    change(skus.nth(1), 2)
+    change(skus.nth(2), 1)
+    change(quantities.nth(2), 28)
+    for lang, message in (("en", "Requested 41"), ("ja", "合計 41 個")):
+        expect(find("html")).to_have_attribute("lang", lang)
+        expect(find(".sv-error")).to_have_count(3)
+        for i in (0, 2):
+            cell = quantities.nth(i)
+            check_field_error(cell, message)
+            find("#" + cell.get_attribute("aria-describedby")).press("Enter")
+            expect(cell).to_be_focused()
+        find("#language").click()
+    expect(find("html")).to_have_attribute("lang", "en")
+    change(quantities.nth(1), 1)
+    expect(quantities.nth(1)).to_have_attribute("aria-invalid", "false")
+    change(quantities.nth(2), 27)
+    expect(save).to_be_enabled()
+    find("#draftUndo").click()
+    expect(find(".sv-error")).to_have_count(2)
+    find("#draftRedo").click()
+    expect(find(".sv-error")).to_have_count(0)
+    # A known third line with missing quantity defers the entire group.
+    change(quantities.nth(2), 28)
+    change(quantities.nth(1), "oops")
+    change(skus.nth(1), 1)
+    check_field_error(quantities.nth(1), "Invalid input")
+    expect(find(".sv-error")).to_have_count(1)
+    change(skus.nth(1), "oops")
+    check_field_error(skus.nth(1), "Invalid input")
+    for i in (0, 2):
+        check_field_error(quantities.nth(i), "Requested 41")
+    change(skus.nth(1), 1)
+    change(skus.nth(2), 2)
     change(quantities.nth(2), 72)
     change(customer, " North ")
     check_field_error(quantities.nth(2), "Requested 72")
@@ -271,7 +339,7 @@ def check(browser, url, *, storage_check=None):
 
     change(quantities.nth(1), 28)
     check_field_error(quantities.first, "Requested 41")
-    sku = find(".sv-table .product input").nth(1)
+    sku = find('.sv-table tbody input[inputmode="numeric"]').nth(1)
     for value in ("oops", 100001, "oops"):
         en, ja = ("Invalid input", "入力エラー") if value == "oops" else ("Unknown SKU.", "該当する SKU がありません。")
         change(sku, value)
@@ -339,7 +407,7 @@ def check(browser, url, *, storage_check=None):
         stale.locator(".sv-save").click()
         expect(stale.locator("#notice")).to_contain_text("Another session")
         expect(stale.locator(".sv-reset")).to_be_enabled()
-        stale.close()
+        expect(stale.locator("#version")).to_have_text("Revision 0")
     find("#remove").click()
     expect(quantities).to_have_count(1)
     find("#draftUndo").click()
@@ -370,15 +438,60 @@ def check(browser, url, *, storage_check=None):
     expect(find("#redo")).to_be_disabled()
     find("#orders").select_option("1")
     expect(customer).to_have_value("North")
+    expect(quantities.first).to_have_value("13")
+    expect(save).to_be_disabled()
+    change(quantities.first, "not a number")
+    expect(quantities.first).to_have_attribute("aria-invalid", "true")
+    expect(find("#orders")).to_be_disabled()
+    expect(find("#delete")).to_be_disabled()
+    # Deliver a change that was queued before the order picker became disabled.
+    find("#orders").evaluate("""picker => {
+        picker.value = '5';
+        picker.dispatchEvent(new Event('change', { bubbles: true }));
+    }""")
+    expect(customer).to_have_value("North")
+    expect(quantities.first).to_have_value("not a number")
+    expect(find("#version")).to_have_text("Revision 5")
+    find("#draftUndo").click()
+    expect(quantities.first).to_have_value("13")
+    expect(find("#draftRedo")).to_be_enabled()
+    expect(find("#orders")).to_be_enabled()
+    find("#orders").select_option("0")
+    expect(customer).to_have_value("Walk-in")
+    expect(find("#draftRedo")).to_be_disabled()
+    find("#orders").select_option("1")
+    expect(customer).to_have_value("North")
+    expect(quantities.first).to_have_value("13")
     find("#delete").click()
     expect(free).to_have_text("13")
     find("#undo").click()
     expect(free).to_have_text("0")
     expect(find("#version")).to_have_text("Revision 7")
+    if stale:
+        stale_find = stale.locator
+        stale_sku = stale_find('.sv-table tbody input[inputmode="numeric"]').first
+        expect(stale_sku).to_have_value("2")
+        stale_find("#refresh-stock").click()
+        expect(stale_find("#notice")).to_contain_text("Stock refreshed")
+        expect(stale_find("#version")).to_have_text("Revision 7")
+        expect(stale_find("#draftUndo")).to_be_enabled()
+        stale_find("#draftUndo").click()
+        expect(stale_sku).to_have_count(0)
+        expect(stale_find("#orders")).to_be_enabled()
+        expect(stale_find("#undo")).to_be_disabled()
+        expect(stale_find("#redo")).to_be_disabled()
+        stale_find("#draftRedo").click()
+        expect(stale_sku).to_have_value("2")
+        stale_find(".sv-save").click()
+        expect(stale_find("#version")).to_have_text("Revision 8")
+        expect(stale_find("#notice")).to_contain_text("Order #8 saved")
+        expect(stale_find("#orders")).to_have_value("8")
+        expect(stale_find("#undo")).to_be_enabled()
+        expect(stale_find("#draftUndo")).to_be_disabled()
+        stale.close()
+        print("PASS Server conflict, draft history through stock reload, successful retry")
     assert not errors, errors
     print("PASS catalogue, summary, editing, rejected save, undo, redo, reopen, delete, four widths")
-    if stale:
-        print("PASS Server conflict")
     return page
 
 

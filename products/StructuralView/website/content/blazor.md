@@ -107,11 +107,13 @@ Place these custom properties on a parent or on `.sv-editor`. The nearest value 
 
 In the [Playground form]({{github}}/site/Playground/GeneratedEditorDemo.razor), set the fee to **0** to see a warning. Switch **Theme** between **Default**, **Dark** and **Compact** before reviewing the change. The stylesheet leaves the draft, validation and save permissions intact.
 
-## Replace one input {#input}
+## Customize one input {#input}
 
 Booleans get checkboxes, regular enums a list, supported flags multiple checkboxes and `DateOnly` a date input. Fields without a parser are read-only.
 
 - **Change conversion for a column** — Set `EditorLayout.Conversions` to the [shared unit conversions](../editing/#units). In the host above, choose **Edit seconds** and enter 2.25. Review and storage show 2250 ms.
+- **Add text beside the standard control** — Use `Hint` for fixed text and [`Supplement`](../api/blazor-fieldstyle/#member-supplement) for text derived from the current typed draft value in storage units. With the standard control, assistive technology can read that text alongside any error. The editor calls `Supplement` only while the field allows editing and copying and the input has converted successfully. Return `null` for an unknown value to omit the text.
+- **Choose a keyboard for a text input** — Use [`InputMode`](../api/blazor-fieldstyle/#member-inputmode) for the browser’s keyboard hint. For example, the configuration editor uses `new FieldStyle(Hint: "/ 64") { InputMode = "numeric" }`. The text field still uses the editor’s conversion and can retain a failed entry for correction. The orders example uses the same keyboard hint with `Supplement = value => value is int id ? catalog.Get(id)?.Name : null`, where `catalog` is the app’s product lookup.
 - **Change the markup** — Use `FieldStyle.Template`. The note template receives [`EditorInput`](../api/blazor-editorinput/) when editable.
 
 {{code:blazorNote}}

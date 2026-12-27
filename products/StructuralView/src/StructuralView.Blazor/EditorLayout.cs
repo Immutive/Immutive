@@ -9,7 +9,14 @@ public delegate Task<T?> CommitEdit<T>(T value, CancellationToken token) where T
 /// <summary>Override grouping, order, text and input template for a field.</summary>
 public sealed record FieldStyle(string? Tab = null, string? Group = null, int Order = 0,
     string? Label = null, string? Hint = null, string? Placeholder = null,
-    RenderFragment<EditorInput>? Template = null);
+    RenderFragment<EditorInput>? Template = null)
+{
+    /// <summary>HTML inputmode for the standard text input, such as numeric or decimal.</summary>
+    public string? InputMode { get; init; }
+
+    /// <summary>Optional text derived from the current converted draft value. Evaluated only for standard controls that allow editing and copying and have no conversion failure.</summary>
+    public Func<object?, string?>? Supplement { get; init; }
+}
 
 /// <summary>Presentation is keyed by schema placement. Row identity is provided separately.</summary>
 public sealed class EditorLayout<T> where T : class

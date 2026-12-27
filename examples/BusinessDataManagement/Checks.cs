@@ -42,6 +42,26 @@ internal static class Checks
         Require(filter.Rows.SequenceEqual(expected.Take(Query.Size)) && filter.Count == expected.Length &&
             filter.Groups[0].Value == expected.Sum(p => (long)p.Price * p.OnHand), "Filter and subtotal before paging");
 
+        // Non-adjacent keys identify one violation, even after moving or replacing a row.
+        var totals = new Book.LineTotals();
+        Require(totals.Include(11, 1, 13) && totals.Include(22, 2, 1) && totals.Include(33, 1, 28), "Convertible lines");
+        var issue = totals.Check(products, Book.Empty).Single();
+        Require(issue is { Code: "Stock", Requested: 41, Available: 40 } &&
+            issue.Rules.Single().Members.SequenceEqual(["Reserved", "Quantity", "OnHand"]) &&
+            issue.Paths.Select(path => path[1].Key).SequenceEqual([11, 33]) &&
+            issue.Paths.All(path => path[0].MemberId == nameof(Draft.Lines) && path[2].MemberId == nameof(Line.Quantity)),
+            "One group, two quantity targets and independent message arguments");
+        foreach (int replacement in new[] { 10, 11 })
+        {
+            Require(Book.Empty.Add(products, 1, For(10), out var other) == null, "Independent reservation");
+            Require(other.Add(products, 2, For(5, 3), out var original) == null, "Old reservation");
+            var basis = original.Without(2);
+            var error = basis.Add(products, 2, For(20, replacement), out var updated);
+            Require((error == null) == (replacement == 10) && original.Reserved[1] == 18 && original.Orders.Count == 2 &&
+                (replacement == 10 ? updated.Reserved[1] == 40 : ReferenceEquals(updated, basis)),
+                "Exclude the old order, retain the original on rejection");
+        }
+
         var snapshot = book.Current;
         foreach (var bad in new Draft[] {
             For(), For(0), For(-1), For(101), For(stock, 1), For(int.MaxValue, 2), For(1) with { Customer = " " },

@@ -20,7 +20,7 @@ dotnet run -c Release --urls http://127.0.0.1:5129
 
 Open the [editor](http://127.0.0.1:5129/?lang=en). This time, change the limit and both queues together.
 
-1. **Change Capacity from 10 to 4** and press Tab. The first queue alone needs five slots, so its Slots cell and Capacity both show errors. Raise Capacity to 5. The cell error clears, but the total is eight, so Save stays disabled. The saved settings still show 8 / 10.
+1. **Change Capacity from 10 to 4** and press Tab. The eight-slot total exceeds the limit. Capacity and both Slots cells show the error. The first queue alone needs five slots. Raise Capacity to 5 to clear that individual error. The combined excess still blocks Save. The saved settings still show 8 / 10.
 2. Set Slots to 3 and 1. Review the changes, return to editing, then save. The saved settings now show **4 / 5**.
 3. Select Previous save, then Next save. These controls navigate saved configurations. Undo and Redo operate on the draft. Select a queue by ID and move it. Saving changes the dispatch cycle. Changing only the capacity or a name skips that calculation.
 4. Export JSON downloads the saved settings. Import JSON immediately applies a valid file. If you select a file while typing, the editor keeps your changes in the draft. Save or reset pending edits before importing. Choose Cancel import while the file is being read to keep the current settings. A pending edit or save also cancels the import, even if Undo restores the original value.
@@ -54,13 +54,13 @@ Import this version 1 file to set a minimum of one worker. Export writes version
 {"version":2,"pool":{"minimum":1,"capacity":5},"queues":[{"id":7,"name":"Jobs","slots":4}]}
 ```
 
-Import rejects files over 32 KiB, unknown versions, missing, duplicate or unknown fields and invalid configurations. Keys are case-sensitive. Failed imports and equal values leave history unchanged.
+Import rejects files over 32 KiB, unknown versions, missing, duplicate or unknown fields and invalid configurations. Keys are case-sensitive. When the total exceeds capacity, the import message shows how many slots the queues need. Failed imports and equal values leave history unchanged.
 
 ## Read the implementation
 
 - [Model.cs](Model.cs) separates incomplete edits in `Draft` from accepted `Settings`. Immutability warnings fail the build. Invariants generates `Budget.TryCreate` for the limits and total. ValueCollections supplies ordered equality through `ValueArray`.
 - [Workspace.razor](Workspace.razor) connects a StructuralView session generated from the C# types to a form and grid. The application maps violations to cells, translates labels, customizes the capacity input, manages IDs and calculates the total. It converts between `ImmutableArray` in the editor and `ValueArray` in the saved settings.
-- [DraftRules.cs](DraftRules.cs) highlights an individual queue only when it breaks its own limit. A combined excess appears on Capacity. If text cannot be parsed, the draft keeps it and skips diagnostics that require the missing number. Saving and importing still validate the complete candidate.
+- [DraftRules.cs](DraftRules.cs) maps one total violation to Capacity and every contributing Slots cell by queue ID. Select an error to return to its cell, even after moving the row. Unparseable slot counts defer the total check while the minimum and capacity check remains active. Save and import rerun the same rules on the whole draft. `Settings.Evaluate` returns either accepted settings or the reasons and affected paths in one pass.
 - [Documents.cs](Documents.cs) uses System.Text.Json for import, migration and export. Explicit dependencies on IDs, order and slots determine when to rebuild the dispatch cycle. The example does not infer dependencies or prove contracts.
 
 ## Verify

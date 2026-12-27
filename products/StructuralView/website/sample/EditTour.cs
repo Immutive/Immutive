@@ -27,8 +27,9 @@ internal static class EditTour
         var start = edit.Fields.Hours.Start;
         start.Set(11);
         bool parsed = start.SetInput("-", text => (int.TryParse(text, out var n), n));
+        bool available = start.TryGetInputValue(out var current);
         // </snippet>
-        if (parsed || !edit.HasInvalidInput || start.InvalidText != "-" || start.Value != 11 ||
+        if (parsed || available || current != default || !edit.HasPendingChanges || !edit.HasInvalidInput || start.InvalidText != "-" || start.Value != 11 ||
             edit.Problems.Count != 0 || edit.TryBuild(out _, out var error) || error is not FormatException ||
             await edit.CommitAsync(UnexpectedSave) || await edit.CommitConfirmedAsync(UnexpectedSave))
             throw new InvalidOperationException("Unconverted text alone must block construction and saving.");
@@ -41,6 +42,7 @@ internal static class EditTour
         var targets = edit.Problems;
         // </snippet>
         if (!built || failure != null || draft.Hours.Start != 18 || edit.HasInvalidInput ||
+            !start.TryGetInputValue(out current) || current != 18 ||
             violations is not [{ Code: "Order" }] || targets.Count != 2 ||
             await edit.CommitAsync(UnexpectedSave) || await edit.CommitConfirmedAsync(UnexpectedSave))
             throw new InvalidOperationException("A constructed value can still violate a rule.");
@@ -87,7 +89,7 @@ internal static class EditTour
             throw new InvalidOperationException("A warning should require confirmation.");
         // <snippet editConfirmed>
         bool accepted = await edit.CommitConfirmedAsync(Save);
-        bool pending = edit.HasChanges;
+        bool pending = edit.HasPendingChanges;
         bool retried = await edit.CommitConfirmedAsync(Save);
         // </snippet>
         if (accepted || !pending || !retried || calls != 2 || edit.HasChanges || edit.CanUndo ||

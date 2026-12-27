@@ -115,6 +115,8 @@ public partial class EditSession<T, TFields> where T : class
     public bool HasChanges => draft.Root?.Changed == true;
     /// <summary>Whether any input text still needs conversion.</summary>
     public bool HasInvalidInput => draft.Root?.HasErrors == true;
+    /// <summary>Whether a typed change or unconverted input would be lost by discarding this draft. Check saving and external updates separately.</summary>
+    public bool HasPendingChanges => HasChanges || HasInvalidInput;
     /// <summary>Whether a commit is in progress.</summary>
     public bool IsSaving => draft.Saving;
     /// <summary>Raised synchronously on the thread changing session state.</summary>

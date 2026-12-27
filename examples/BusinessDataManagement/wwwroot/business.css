@@ -57,6 +57,5 @@ table:not(.sv-table) { width: 100%; border-collapse: collapse }
   .catalog :is(th,td) { padding: var(--space-1); font-size: var(--small) }
   .catalog button { padding-inline: 6px }
 }
-.product { width: 100%; min-width: 0 }
-.product small { overflow-wrap: anywhere; line-height: var(--heading); font-size: var(--caption) }
-.sv-sheet .sv-table td .sv-control:has(.product) { min-height: 7.5rem }
+.sv-editor .sv-table .sv-supplement { overflow-wrap: anywhere; min-width: 0; line-height: var(--heading); font-size: var(--caption) }
+.sv-sheet .sv-table td .sv-control:has(> input[inputmode=numeric]) { min-height: 7.5rem }

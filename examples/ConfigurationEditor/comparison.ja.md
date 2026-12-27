@@ -65,6 +65,10 @@ taskset -c 4 dotnet bin/Release/net10.0/ConfigurationEditor.dll --compare
 
 ## 親の上限変更と読込の競合
 
+**[現在の診断](DraftRules.cs)**　[#15](https://github.com/Immutive/Immutive/issues/15) と [#11](https://github.com/Immutive/Immutive/issues/11) の例では、合計の超過 1 件を上限と合算した各行の枠数に対応付ける。次の表は変更前の記録。現在は上限 4・2・1 のいずれでも両行から合計の超過を確認でき、上限 2 なら ID 7、上限 1 なら両行に単独の超過もある。保存可否は変わらない。
+
+現在の `--compare` は親の検証結果だけを比較用に再利用し、各読出で現在の行キーに対応付け直す。下記の診断の測定値は、親のエラーを上限だけに出していた時点のもの。
+
 [#81](https://github.com/Immutive/Immutive/issues/81) では、**一つのキューだけで枠を使い過ぎる場合と、合計だけが上限を超える場合**を分けた。保存の条件は従来どおり。親だけを直しても、関係する子のエラーを付け直す。以前は上限 4、各 5・3 枠で、5 枠のセルも `aria-invalid="false"` だった。
 
 [受入検査](Checks.cs)では最小稼働数 5、ID 41 に 2 枠、ID 7 に 3 枠を固定し、初期上限 6 から上限だけを変えた。独立に定めた次の期待値を使い、画面に渡すエラー対象、保存コールバックの実行、確定値、手書き実装と `Settings.Accept` の判定を照合した。

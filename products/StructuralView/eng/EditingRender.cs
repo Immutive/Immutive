@@ -15,6 +15,7 @@ using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntim
 await CheckDiagnostics();
 await CheckValueList();
 await CheckGrid();
+await CheckSupplement();
 await CheckBindingParity();
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
 {
@@ -79,10 +80,10 @@ async Task<List<string>> Render(Shipment original, bool full, int size = 0)
     {
         price.SetInput("1e-", _ => (false, 0m));
         Capture();
-        if (!output[^1].Contains("1 error")) throw new Exception("Missing off-screen input error.");
+        if (!output[^1].Contains("1 invalid field")) throw new Exception("Missing off-screen input error.");
         session.Revert();
         Capture();
-        if (output[^1].Contains("1 error")) throw new Exception("Stale error.");
+        if (output[^1].Contains("1 invalid field")) throw new Exception("Stale error.");
     });
     return output;
 }
@@ -318,6 +319,92 @@ async Task CheckBindingParity()
         });
         return captures;
     }
+}
+
+async Task CheckSupplement()
+{
+    var edit = Shipment.StructureSchema.BeginEdit(new Shipment(new(10, 20), [], 1.5m, "Box"));
+    edit.EnableHistory(8);
+    var fee = edit.Fields.Fee;
+    var access = new EditAccess(EditMode.Editable);
+    int calls = 0;
+    var style = new FieldStyle(null, null, 0, "Fee", "Tax extra", "0", null)
+    {
+        InputMode = "numeric",
+        Supplement = value => value is decimal amount
+            ? $"<fee>{++calls}:{amount.ToString(System.Globalization.CultureInfo.InvariantCulture)}</fee>" : null
+    };
+    var (tab, group, order, label, hint, placeholder, template) = style;
+    if ((tab, group, order, label, hint, placeholder, template) != (null, null, 0, "Fee", "Tax extra", "0", null) ||
+        (style with { Label = "Other" }) is not { InputMode: "numeric", Supplement: not null })
+        throw new Exception("FieldStyle constructor, deconstruction or copying changed.");
+
+    var layout = new EditorLayout<Shipment>
+    {
+        Access = m => m.Id == fee.Id ? access : new(EditMode.Editable),
+        Conversions = new EditConversions().Add(fee, "¢", value => value * 100m, cents => cents / 100m)
+    }.Field(Shipment.StructureFields.Fee, style)
+     .Field(Shipment.StructureFields.Note, new(Template: _ => builder => builder.AddMarkupContent(0, "<textarea></textarea>"))
+     {
+         InputMode = "decimal", Supplement = _ => throw new Exception("Evaluated supplement for a custom input.")
+     });
+
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = edit, ["WarnOnLeave"] = false, ["Layout"] = layout,
+        ["Culture"] = System.Globalization.CultureInfo.InvariantCulture
+    });
+    await using var renderer = new HtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
+    await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var root = await renderer.RenderComponentAsync<Editor>(parameters);
+        string Html() => root.ToHtmlString();
+        string Input() => Regex.Match(Html(), "<input [^>]*placeholder=\"0\"[^>]*>").Value;
+        void CheckSupplementText(string amount)
+        {
+            if (!Regex.IsMatch(Html(), $"&lt;fee&gt;[0-9]+:{Regex.Escape(amount)}&lt;/fee&gt;"))
+                throw new Exception("Expected an encoded supplement for the converted storage value.");
+        }
+
+        CheckSupplementText("1.5");
+        if (!Input().Contains("inputmode=\"numeric\"") || !Input().Contains("value=\"150.0\"") ||
+            !Regex.IsMatch(Input(), "aria-describedby=\"[^ ]+-hint [^ ]+-supplement\"") ||
+            !Html().Contains("<textarea></textarea>") || Html().Contains("inputmode=\"decimal\""))
+            throw new Exception("Expected standard input, its descriptions and the independent template. Input: " + Input());
+
+        edit.ValidateWith(f => [f.Fee.Problem("Fee policy error")]);
+        CheckSupplementText("1.5");
+        if (!Regex.IsMatch(Input(), "aria-describedby=\"[^ ]+-error [^ ]+-hint [^ ]+-supplement\""))
+            throw new Exception("Expected error, static hint and dynamic supplement descriptions together.");
+        int checkedCalls = calls;
+        fee.SetInput("bad", _ => (false, 0m));
+        if (Html().Contains("sv-supplement") || calls != checkedCalls ||
+            !Regex.IsMatch(Input(), "aria-describedby=\"[^ ]+-error [^ ]+-hint\""))
+            throw new Exception("Failed conversion must retain the error and static hint without running the supplement.");
+        edit.Undo();
+        CheckSupplementText("1.5");
+        edit.Redo();
+        if (Html().Contains("sv-supplement")) throw new Exception("Redo displayed stale supplement text.");
+        fee.Set(2m);
+        CheckSupplementText("2");
+
+        checkedCalls = calls;
+        EditAccess[] restricted = [new(EditMode.Editable, false), new(EditMode.ReadOnly), new(EditMode.Disabled), default];
+        foreach (var mode in restricted)
+        {
+            access = mode;
+            edit.Refresh();
+            var html = Html();
+            if (calls != checkedCalls || html.Contains("sv-supplement") || html.Contains("Tax extra") != mode.Visible ||
+                html.Contains("readonly") != (mode.Mode is EditMode.ReadOnly or EditMode.Disabled) ||
+                (mode.Mode == EditMode.Disabled && !Regex.IsMatch(html, "<input [^>]*readonly[^>]*disabled")))
+                throw new Exception($"Supplement leaked or the standard control changed with access {mode}.");
+        }
+        access = new(EditMode.Editable);
+        edit.Refresh();
+        CheckSupplementText("2");
+    });
+    Console.WriteLine("Blazor standard input descriptions, converted values, permissions and FieldStyle shape passed.");
 }
 
 async Task CheckDiagnostics()

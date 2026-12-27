@@ -1,4 +1,5 @@
 using System.Text;
+using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 
 namespace ConfigurationEditor;
@@ -63,9 +64,86 @@ internal static class Checks
         }
         Require(!book.CanUndo && book.PlanRuns == 3, "History capacity");
 
+        QueueReasons(Require);
         await Reallocate(Require);
         await ParentChanges(Require);
         Console.WriteLine($"Passed {passed} document, history, diagnostic and commit checks.");
+    }
+
+    private static void QueueReasons(Action<bool, string> require)
+    {
+        var draft = new Draft(new(2, 7), [new(41, "A", 5), new(7, "B", 3)]);
+        var limit = StructurePath.Root.AppendMember("Pool").AppendMember("Capacity");
+        var queues = StructurePath.Root.AppendMember("Queues");
+        var slotsA = queues.AppendKey(41).AppendMember("Slots");
+        var slotsB = queues.AppendKey(7).AppendMember("Slots");
+        var (rejected, issues) = Settings.Evaluate(draft);
+        require(rejected is null && issues is [{ Code: "Total", Value: 8, Capacity: 7 } issue] &&
+            issue.Rule?.Members is ["Allocated", "Capacity"] && issue.Paths.SequenceEqual([limit, slotsA, slotsB]),
+            "One rejection relates the capacity to both queue keys");
+        require(Documents.Import(Documents.Serialize(draft.Pool, draft.Queues), out var imported) is null &&
+            imported is [{ Code: "Total", Value: 8, Capacity: 7 }] && imported[0].Paths.SequenceEqual(issues[0].Paths),
+            "Import reports the same cause without publishing settings");
+
+        var edit = Draft.StructureSchema.BeginEdit(draft);
+        edit.EnableHistory(10);
+        edit.ValidateWith(f => DraftRules.Validate(f, false));
+        var pool = edit.Fields.Pool;
+        var a = edit.Fields.Queues.ByKey(41).Slots;
+        var b = edit.Fields.Queues.ByKey(7).Slots;
+        string[] targets = [pool.Capacity.Problem("").Target, a.Problem("").Target, b.Problem("").Target];
+        bool Total() => edit.Problems.Count == 3 && edit.Problems.All(p => p.Code == "Total") &&
+            edit.Problems.Select(p => p.Target).Order().SequenceEqual(targets.Order());
+        require(Total(), "A single total issue has three editable targets");
+        var rows = edit.Fields.Queues;
+        rows.Move(7, 0);
+        var view = edit.RowView(f => f.Queues);
+        var slots = edit.FieldId(Draft.StructureFields.Queues.All().Slots);
+        view.Sort(slots, true);
+        require(view.Rows().Select(r => r.Key).SequenceEqual([41, 7]) && Total() &&
+            view.Filter(slots, "<5") && view.Rows() is [{ Key: 7 }] && Total(),
+            "Moving, sorting and filtering keep both contributors");
+        require(view.Project(rows, m => new(m.Address == targets[2] ? EditMode.Hidden : EditMode.Editable),
+            key => key != 41) is [{ Key: 7 }] && !view.CanQuery(slots) && Total(),
+            "Changing access clears the query without retargeting the problem");
+        view.Clear();
+        require(edit.Undo() && Total() && edit.Redo() && Total(), "Move and replay keep diagnostic identity");
+        pool.Capacity.Set(8);
+        require(edit.Problems.Count == 0 && edit.Undo() && Total() && edit.Redo() && edit.Problems.Count == 0,
+            "Only the capacity changes during repair, undo and redo");
+        pool.Capacity.Set(7);
+        pool.Minimum.Set(9);
+        b.SetInput("oops", _ => (false, 0));
+        require(edit.HasInvalidInput && edit.Problems is [{ Code: "Order" } order] &&
+            order.Target == pool.Minimum.Problem("").Target, "Unknown total leaves the minimum violation");
+        b.Set(3);
+        pool.Minimum.Set(2);
+        require(Total(), "Repair to the same typed value restores the total");
+        edit.Fields.Queues.Remove(7);
+        require(edit.Problems.Count == 0, "Removing a contributor clears the total");
+        edit.Fields.Queues.Add(new(32, "B", 4));
+        require(edit.Problems.Count == 3 && edit.Problems.All(p => p.Target != targets[2]) &&
+            edit.Problems.Any(p => p.Target == edit.Fields.Queues.ByKey(32).Slots.Problem("").Target),
+            "A new contributor has a fresh diagnostic address");
+
+        var oldAddress = rows.ByKey(32).Slots.Problem("").Target;
+        rows.Remove(32);
+        rows.Add(new(32, "Replacement", 1));
+        require(edit.Problems.Count == 0, "Reusing the key cannot inherit a removed row's issue");
+        rows.ByKey(32).Slots.Set(4);
+        var replacement = rows.ByKey(32).Slots.Problem("").Target;
+        require(replacement != oldAddress && edit.Problems.Any(p => p.Target == replacement) &&
+            edit.Problems.All(p => p.Target != oldAddress), "Bind only to the replacement row");
+
+        var both = draft with { Pool = new(1, 65), Queues = [new(41, "A", 62), new(7, "B", 3)] };
+        var (invalid, ranges) = Settings.Evaluate(both);
+        require(invalid is null && ranges is [{ Code: "RangeAttribute", Value: 65 } capacity,
+            { Code: "RangeAttribute", Value: 65 } allocated] && capacity.Rule?.Members is ["Capacity"] &&
+            capacity.Paths.SequenceEqual([limit]) && allocated.Rule?.Members is ["Allocated"] &&
+            allocated.Paths.SequenceEqual([slotsA, slotsB]), "Distinct paths for two range errors at 65");
+        var single = Settings.Evaluate(draft with { Queues = [new(41, "A", 65), new(7, "B", 3)] });
+        require(single.Value is null && single.Issues is [{ Code: "Slots", Value: 65 } bad] &&
+            bad.Paths.SequenceEqual([slotsA]), "Single invalid row has no total");
     }
 
     private static async Task Reallocate(Action<bool, string> require)
@@ -97,7 +175,8 @@ internal static class Checks
         foreach (var text in new[] { "4\t3\t?", "4\t3\t2" })
             require(edit.Paste(range, text) == PasteResult.Invalid && !edit.HasInvalidInput &&
                 (limit.Value, first.Value, second.Value) == (5, 5, 3) &&
-                edit.Problems.Single().Target == limit.Problem("").Target, "Keep the previous draft and diagnostics");
+                edit.Problems.Select(p => p.Target).SequenceEqual(
+                    [limit.Problem("").Target, first.Problem("").Target, second.Problem("").Target]), "Keep the previous draft and diagnostics");
 
         // After the first two cells, 3 + 3 still exceeds 4. The last cell restores validity.
         require(edit.Paste(range, "4\t3\t1") == PasteResult.Applied && edit.Problems.Count == 0 &&
@@ -134,7 +213,7 @@ internal static class Checks
         Cells("");
         foreach (var (limit, errors) in new[]
         {
-            (5, ""), (4, "MC"), (5, ""), (2, "MCB"), (1, "MCAB"), (0, "C"), (64, ""), (65, "C"), (5, "")
+            (5, ""), (4, "MCAB"), (5, ""), (2, "MCABB"), (1, "MCABAB"), (0, "C"), (64, ""), (65, "C"), (5, "")
         })
         {
             edit.Fields.Pool.Capacity.Set(limit);
@@ -159,21 +238,21 @@ internal static class Checks
         }
 
         edit.Fields.Pool.Capacity.Set(2);
-        Cells("MCB");
+        Cells("MCABB");
         ja = true;
         edit.Refresh();
         require(edit.Problems.Any(p => p.Message.Contains("5 枠")) &&
             edit.Problems.Any(p => p.Message.Contains("上限の 2 枠")), "Translate current diagnostics");
         edit.Fields.Queues.Move(7, 0);
-        Cells("MCB");
+        Cells("MCABB");
         edit.Batch(f =>
         {
             f.Queues.ByKey(7).Slots.Set(2);
             f.Queues.ByKey(41).Slots.Set(3);
         });
-        Cells("MCA");
+        Cells("MCAAB");
         require(edit.Undo(), "Undo swap");
-        Cells("MCB");
+        Cells("MCABB");
         edit.Fields.Pool.Capacity.SetInput("bad", _ => (false, 0));
         Cells("");
         require(edit.HasInvalidInput && !await edit.CommitAsync((_, _) => throw new InvalidOperationException()),
@@ -187,8 +266,11 @@ internal static class Checks
         edit.Fields.Pool.Capacity.Set(64);
         Cells("");
         edit.Fields.Queues.ByKey(7).Slots.Set(63);
-        Cells("C");
-        require(edit.Problems.Single().Message.Contains("65 枠"), "Absolute total above 64");
+        Cells("AB");
+        edit.Fields.Pool.Capacity.SetInput("bad", _ => (false, 0));
+        Cells("AB");
+        edit.Fields.Pool.Capacity.Set(64);
+        require(edit.Problems.All(p => p.Message.Contains("65 枠")), "Absolute total above 64");
         edit.Fields.Queues.ByKey(7).Slots.Set(62);
         Cells("");
         require(await edit.CommitAsync((d, _) => Task.FromResult(Settings.Accept(d) is null ? null : d)) &&

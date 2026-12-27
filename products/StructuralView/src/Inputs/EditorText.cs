@@ -32,8 +32,8 @@ internal readonly struct EditorText(CultureInfo language, StructureLabels? label
     internal string Copied => Get("Copied", "コピーしました");
     internal string Copy => Get("Copy", "コピー");
     internal string CopyRange => Get("Copy or paste a range", "範囲のコピーと貼り付け");
-    internal string CountMany => Get("{0} changed · {1} errors", "変更 {0} 件・エラー {1} 件");
-    internal string CountOne => Get("{0} changed · {1} error", "変更 {0} 件・エラー {1} 件");
+    internal string CountMany => Get("{0} changed · {1} invalid fields", "変更 {0} 件・エラーのある項目 {1} 件");
+    internal string CountOne => Get("{0} changed · {1} invalid field", "変更 {0} 件・エラーのある項目 {1} 件");
     internal string Discard => Get("Discard unsaved edits?", "未保存の変更を破棄しますか？");
     internal string Download => Get("Download draft report (HTML)", "変更レポートをダウンロード（確定前・HTML）");
     internal string DraftChanges => Get("Draft changes", "変更内容（確定前）");

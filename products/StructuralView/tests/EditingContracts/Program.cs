@@ -124,6 +124,44 @@ static void CheckRowRevert()
         "Restore a true move even at the original absolute index, with no history entry for the second reset");
 }
 
+static void CheckInput()
+{
+    var source = new Shipment(new(10, 20), [new(7, 5m, 1), new(8, 4m, 2)], 5m, "box");
+    var session = Shipment.StructureSchema.BeginEdit(source);
+    session.EnableHistory(12);
+    var table = session.Fields.Parcels;
+    var field = table.ByKey(7).Quantity;
+    Check(field.TryGetInputValue(out var value) && value == 1 && !field.IsChanged &&
+        !session.HasPendingChanges, "Original typed value");
+    field.SetInput("", _ => (false, 99));
+    Check(!field.TryGetInputValue(out value) && value == default && field.Value == 1 &&
+        field.InvalidText == "" && !session.HasChanges && session.HasPendingChanges, "Unconverted text alone");
+    Check(session.Undo() && !session.HasPendingChanges && session.CanRedo &&
+        session.Redo() && !field.TryGetInputValue(out _), "Undo and redo unconverted input");
+    field.Set(0);
+    Check(field.TryGetInputValue(out value) && value == 0 && session.Problems.Any() &&
+        session.HasPendingChanges, "A converted default can violate the range");
+    field.Set(11);
+    field.SetInput("-", _ => (false, 0));
+    table.Move(7, 1);
+    Check(!field.TryGetInputValue(out value) && value == 0 && field.Value == 11 &&
+        field.InputError == EditInputError.Format, "Moving a row preserves the failure");
+    field.Set(11);
+    Check(field.TryGetInputValue(out value) && value == 11 && !session.HasInvalidInput,
+        "Equivalent repair restores the current input");
+    var note = session.Fields.Note;
+    note.Set(null);
+    Check(note.TryGetInputValue(out var text) && text is null && note.IsChanged, "Explicit null");
+    table.Remove(7);
+    Reject(() => field.TryGetInputValue(out _));
+    session.Revert();
+    session.ObserveExternal(source with { Fee = 0m });
+    Check(!session.HasPendingChanges && session.ExternalUpdate != null && session.ReloadExternal(),
+        "External state is separate from unsaved input");
+    Reject(() => note.TryGetInputValue(out _));
+}
+
+CheckInput();
 CheckRowRevert();
 await CheckOrders(args.Contains("--measure-reflection"));
 await ValueListContracts.Run();
@@ -244,13 +282,13 @@ Check(notifications == started + 2 && !edit.IsSaving && edit.Fields.Fee.Value ==
 var accepted = original with { Fee = 12m };
 var gate = new TaskCompletionSource<Shipment?>(TaskCreationOptions.RunContinuationsAsynchronously);
 var saving = edit.CommitAsync((value, _) => value.Fee == 11m ? gate.Task : throw new Exception());
-Check(edit.IsSaving, "Pending save");
+Check(edit.IsSaving && edit.HasPendingChanges, "Pending save");
 Reject(() => price.Set(13m));
 Reject(() => rows.Move(7, 1));
 Reject(edit.Revert);
 Reject(() => edit.CommitAsync((_, _) => Task.FromResult<Shipment?>(null)).GetAwaiter().GetResult());
 gate.SetResult(accepted);
-Check(await saving && !edit.HasChanges && ReferenceEquals(edit.Original, accepted), "Server response");
+Check(await saving && !edit.HasPendingChanges && ReferenceEquals(edit.Original, accepted), "Server response");
 Reject(() => price.Set(55m));
 Reject(() => rows.Remove(7));
 Reject(() => window.Start.Set(2));
