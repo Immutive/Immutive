@@ -105,10 +105,13 @@ await EditingContracts.Check(compilation.RemoveAllSyntaxTrees(), analyzer);
 
 async Task Verify(CSharpCompilation c, Dictionary<string,int> expected)
 {
-    foreach (var error in c.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error))
-        throw new Exception(error.ToString());
+    // Ask Roslyn for compiler and analyzer diagnostics in a single pass.
     var start=Stopwatch.GetTimestamp();
-    var diagnostics=await c.WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(analyzer)).GetAnalyzerDiagnosticsAsync();
+    var all = await c.WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(analyzer)).GetAllDiagnosticsAsync();
+    foreach (var error in all.Where(d => d.Severity == DiagnosticSeverity.Error))
+        throw new Exception(error.ToString());
+    // Compiler warnings are permitted in these examples. Keep unexpected analyzer diagnostics.
+    var diagnostics = all.Where(d => !d.Id.StartsWith("CS", StringComparison.Ordinal)).ToImmutableArray();
     foreach(var d in diagnostics)
     {
         Console.WriteLine(d);

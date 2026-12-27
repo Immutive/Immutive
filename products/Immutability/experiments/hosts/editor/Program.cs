@@ -8,9 +8,9 @@ using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Text;
 
 if (args is not ([_] or [_, "--measure" or "--control" or "--dispatch" or "--scale" or "--cancel" or "--profile"
-                            or "--shared" or "--shared-profile" or "--callbacks" or "--documents" or "--latency"]))
+                            or "--shared" or "--shared-profile" or "--callbacks" or "--documents" or "--latency" or "--foreground"]))
     throw new ArgumentException("Pass a tested Immutive.Immutability nupkg and optionally --measure, --control, " +
-        "--dispatch, --scale, --cancel, --profile, --shared, --shared-profile, --callbacks, --latency or --documents.");
+        "--dispatch, --scale, --cancel, --profile, --shared, --shared-profile, --callbacks, --latency, --foreground or --documents.");
 var folder = Directory.CreateTempSubdirectory();
 try
 {
@@ -86,8 +86,8 @@ try
     if (args.Length == 2)
     {
         var template = workspace.CurrentSolution.GetProject(project.Id)!;
-        if (args[1] == "--latency")
-            await Reanalysis.Latency(template, analyzers);
+        if (args[1] is "--latency" or "--foreground")
+            await Reanalysis.Latency(template, analyzers, args[1] == "--foreground");
         else if (args[1] == "--cancel")
             await Cancellation.Check(template, analyzers.Single());
         else if (args[1] is "--shared" or "--shared-profile" or "--callbacks")

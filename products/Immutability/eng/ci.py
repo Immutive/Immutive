@@ -69,7 +69,7 @@ def check(release_packages=None):
             shutil.copytree(ROOT / "experiments/hosts/editor", host)
             env = dict(os.environ, DOTNET_PROCESSOR_COUNT="1", UseSharedCompilation="false", MSBUILDDISABLENODEREUSE="1")
             subprocess.run(["dotnet","new","globaljson","--sdk-version","11.0.101","--roll-forward","disable"],cwd=host,env=env,check=True)
-            subprocess.run(["dotnet","run","-c","Release","--",str(next(feed.glob("*.nupkg"))),"--latency"],cwd=host,env=env,check=True)
+            subprocess.run(["dotnet","run","-c","Release","--",str(next(feed.glob("*.nupkg"))),"--foreground"],cwd=host,env=env,check=True)
 
 
 if __name__ == "__main__":
