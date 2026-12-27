@@ -62,6 +62,15 @@ def check(release_packages=None):
         subprocess.run([sys.executable, "eng/verify_package.py", feed, git(ROOT, "rev-parse", "HEAD"),
                         Path(directory) / "quality.json"], cwd=ROOT, check=True)
 
+        if release_packages is None and sys.platform == "linux":
+            import os
+            import shutil
+            host = Path(directory) / "host"
+            shutil.copytree(ROOT / "experiments/hosts/editor", host)
+            env = dict(os.environ, DOTNET_PROCESSOR_COUNT="1", UseSharedCompilation="false", MSBUILDDISABLENODEREUSE="1")
+            subprocess.run(["dotnet","new","globaljson","--sdk-version","11.0.101","--roll-forward","disable"],cwd=host,env=env,check=True)
+            subprocess.run(["dotnet","run","-c","Release","--",str(next(feed.glob("*.nupkg"))),"--latency"],cwd=host,env=env,check=True)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
