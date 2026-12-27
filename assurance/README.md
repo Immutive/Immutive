@@ -27,6 +27,8 @@ Open `quality/index.html` or `quality/index.json`. Each package has `<ID>/<versi
 
 The [package reader](inventory.py) checks the same fields during generation, preparation, handoff and individual `candidate-v1` reads. It reads the nupkg size in bytes, the license expression in the nuspec, and the paths of bundled DLLs. Dependencies include external packages. Each distinct pair of ID and version requirement appears once across target frameworks. For example, if the nuspec specifies `[1.0,2.0)`, a report that says `1.0` fails verification. These checks do not establish the version actually restored or license compliance.
 
+The [candidate checks](../eng/release_route.py) verify three locations during preparation, handoff and individual `candidate-v1` reads. The `report` path must be `<ID>/<version>/candidate/<full commit>/index.html`. The `json` path must point to `report.json` in that directory. The `reproduction` URL must point to this repository’s `assurance/README.md` at that commit. A link to `main` fails even if the JSON digest matches. These checks compare the recorded locations offline. A release bundle’s `quality/<ID>.json` can be read without the HTML files. The checks do not establish that the reports are online or that the links work.
+
 ## Check references for a new candidate
 
 The [profile reader](profiles.py) requires one profile per package ID, a directory within its product, and nonempty scope and limitations. Preparation and handoff compare each candidate’s `reference_source`, `scope` and `pending` with the definitions at the same commit. Substituting another package’s values fails even with a rebuilt manifest and matching digests.

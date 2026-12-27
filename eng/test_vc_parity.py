@@ -80,6 +80,7 @@ class Migration(unittest.TestCase):
                        bytes=source.stat().st_size, license="MIT", assets=[f"lib/net10.0/{name}.dll"], dependencies=[],
                        publication=False, sha256=parity.sha256(source.read_bytes()).hexdigest(),
                        schema=1, checks=release.report.candidate_checks(),
+                       **release.report.candidate_locations(name, version, commit),
                        **vars(release.profiles.load(route.manifest(), commit)[name]))
             folder = root / "release"
             digest = release.prepare(feed, folder, [row], route.VC, version, "github-release", commit, [])
