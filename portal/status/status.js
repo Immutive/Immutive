@@ -87,10 +87,14 @@
     const bucket = url.startsWith(api + "/search") ? "search" : url.startsWith(api) ? "core" : "site";
     sources[name] = {url, interval, parse, bucket, next: 0};
   }
-  source("open", search("is:open"), 1, searchResult);
-  source("history", search("", 50), 1, searchResult);
+  // GitHub can require a type qualifier. Only publish a combined sample when both reads succeed.
+  source("open", search("is:issue is:open"), 1, searchResult);
+  sources.open.pulls = search("is:pr is:open");
+  source("history", search("is:issue", 50), 1, searchResult);
+  sources.history.pulls = search("is:pr", 50);
   for (const [id, status] of [["active", "In progress"], ["reviewing", "In review"], ["todo", "Todo"]]) {
     source(id, search('is:issue is:open status:"' + status + '"'), 1, searchResult);
+    sources[id].lane = status;
   }
   source("main", api + "/repos/" + repo + "/git/ref/heads/main", 3, data => {
     if (!/^[0-9a-f]{40,64}$/.test(data.object?.sha)) throw Error("ref");
@@ -110,12 +114,12 @@
     });
   }
 
-  async function load(s) {
+  async function request(s, url) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
     try {
       if (retry[s.bucket] > Date.now()) throw Error("paused");
-      const result = await fetch(s.url, {credentials: "omit", referrerPolicy: "no-referrer",
+      const result = await fetch(url, {credentials: "omit", referrerPolicy: "no-referrer",
         cache: "no-store", signal: controller.signal});
       if (result.status === 429 || result.status === 403 ||
           result.headers.get("x-ratelimit-remaining") === "0") {
@@ -124,13 +128,36 @@
         retry[s.bucket] = Math.max(Date.now() + Math.max(wait || 0, 60) * 1000, (reset || 0) * 1000);
       }
       if (!result.ok) throw Error("http");
-      s.value = s.parse(await result.json());
+      return s.parse(await result.json());
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  async function sample(s) {
+    const {open} = sources;
+    if (s.lane && open.value && !open.failed && !limited(open)) {
+      const issues = items(open).filter(i => !i.pull_request);
+      if (issues.every(i => typeof i.status?.name === "string")) {
+        const matches = issues.filter(i => i.status.name === s.lane);
+        return {total_count: matches.length, items: matches};
+      }
+    }
+    const first = await request(s, s.url);
+    if (!s.pulls) return first;
+    const second = await request(s, s.pulls);
+    const merged = first.items.concat(second.items).sort((a, b) =>
+      Date.parse(b.updated_at) - Date.parse(a.updated_at) || b.number - a.number);
+    return {total_count: first.total_count + second.total_count,
+      incomplete_results: first.incomplete_results || second.incomplete_results,
+      items: s === sources.history ? merged.slice(0, 50) : merged};
+  }
+  async function load(s) {
+    try {
+      s.value = await sample(s);
       s.at = Date.now();
       s.failed = false;
     } catch {
       s.failed = true;
-    } finally {
-      clearTimeout(timeout);
     }
   }
   const limited = s => s.value && (s.value.incomplete_results || s.value.total_count > s.value.items.length);

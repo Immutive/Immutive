@@ -8,11 +8,14 @@ from playwright.sync_api import expect
 def check_status(page, base, screens, products):
     repo = "Immutive/Immutive"
     prefix = "/repos/" + repo
+    width = page.viewport_size["width"]
     now = datetime.now(timezone.utc).replace(microsecond=0)
     when = (now - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
     title = "入力例 <i>未確定</i> " + "LongIdentifier" * 8
     decision = dict(number=41, title=title, state="open", body="", updated_at=when, created_at=when,
                     html_url=f"https://github.com/{repo}/issues/41", labels=[{"name": "decision"}])
+    if width in (390, 1280):
+        decision["status"] = {"name": "In review"}
     merged = dict(number=42, title="在庫の診断を統合", state="closed", body="", labels=[],
                   html_url=f"https://github.com/{repo}/pull/42", created_at=when, updated_at=when,
                   closed_at=when, pull_request={"merged_at": when})
@@ -30,9 +33,16 @@ def check_status(page, base, screens, products):
             raise AssertionError("Status must use anonymous reads")
         if url.path == "/search/issues":
             query = parse_qs(url.query)["q"][0]
-            if "repo:" + repo not in query:
-                raise AssertionError(f"Unscoped query {query}")
-            rows = [] if "status:" in query else [decision] if "is:open" in query else [merged, decision]
+            if "repo:" + repo not in query or ("is:issue" in query) == ("is:pr" in query):
+                raise AssertionError(f"Expected one repository and one type per query: {query}")
+            if "is:pr" in query:
+                rows = [] if "is:open" in query else [merged]
+            elif "status:" in query:
+                if "status" in decision:
+                    raise AssertionError("Reuse status from complete results")
+                rows = [decision] if 'status:"In review"' in query else []
+            else:
+                rows = [decision]
             data = dict(total_count=151 if merged in rows else len(rows), incomplete_results=False, items=rows)
         elif url.path == prefix + "/git/ref/heads/main":
             data = {"object": {"sha": "b" * 40}}
@@ -46,11 +56,13 @@ def check_status(page, base, screens, products):
 
     page.route("https://api.github.com/**", github)
     page.goto(base + "status/ja/")
-    width = page.viewport_size["width"]
     expect(page.locator("html")).to_have_attribute("lang", "ja")
     expect(page.locator("h1")).to_have_text("開発状況")
     expect(page.locator("#attention")).to_contain_text("<i>未確定</i>")
     expect(page.locator("#attention i")).to_have_count(0)
+    expect(page.locator("#review")).to_have_text("1")
+    expect(page.locator("#pulls")).to_have_text("0")
+    expect(page.locator("#events .entry")).to_have_count(2)
     expect(page.locator("#activity")).to_contain_text(merged["title"])
     expect(page.locator("#changes")).to_contain_text("初回")
     if not page.evaluate("Number(localStorage.getItem('immutive.status.last')) > 0"):
