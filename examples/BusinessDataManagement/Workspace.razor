@@ -340,7 +340,7 @@
         if (f.Lines.Count == 0)
         {
             if (order != 0 || f.Customer.Value != defaultCustomer)
-                yield return f.Customer.Problem(L("Add a product before saving.", "商品を追加してから保存してください。"));
+                yield return new EditProblem("", L("Add a product before saving.", "商品を追加してから保存してください。"));
             yield break;
         }
         var totals = new Book.LineTotals();
