@@ -14,6 +14,8 @@ internal sealed class FactoryResources(INamedTypeSymbol model, Compilation compi
     private static object? Named(AttributeData? attribute, string name) =>
         attribute?.NamedArguments.FirstOrDefault(p => p.Key == name).Value.Value;
 
+    internal bool HasResources => defaults != null;
+
     internal string Arguments()
     {
         var result = ", typeof(" + TypeName(model) + ")";

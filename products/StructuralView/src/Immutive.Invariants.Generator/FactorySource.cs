@@ -6,11 +6,17 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace Immutive.Invariants.Generator;
 
-internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] properties, string modelArguments)
+internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] properties, FactoryResources resources)
 {
     private const string Violation = "global::Immutive.Invariants.Violation";
     private const string Collections = "global::System.Collections.Generic";
+    private const string Failures = Collections + ".IReadOnlyList<" + Violation + ">";
+    private readonly string modelArguments = resources.Arguments();
     private readonly StringBuilder checks = new();
+    private readonly StringBuilder descriptors = new();
+    private readonly string cache = CacheName(type);
+    private readonly string first = UniqueName(properties, "firstFailure");
+    private int checkCount;
     private readonly string errors = UniqueName(properties, "errors");
     private readonly string result = UniqueName(properties, "result");
     private readonly string violations = UniqueName(properties, "violations");
@@ -19,8 +25,31 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
     {
         string targets = string.Join(", ", members.Select(n => SymbolDisplay.FormatLiteral(n, true)));
         checks.AppendLine($"        if ({condition})");
-        checks.AppendLine($"            ({errors} ??= new()).Add(new {Violation}({SymbolDisplay.FormatLiteral(code, true)},");
-        checks.AppendLine($"                [{targets}]{modelArguments}{constraint}));");
+        string value = $"new {Violation}({SymbolDisplay.FormatLiteral(code, true)}, [{targets}]{modelArguments}{constraint})";
+        if (resources.HasResources)
+        {
+            // Keep resource lookup and user-provided label access on the existing failure path.
+            checks.AppendLine($"            ({errors} ??= new()).Add({value});");
+            return;
+        }
+
+        // One descriptor per declaration, never per code (two ranges can have the same code).
+        // Keep each initializer on its own type so one rejection need not initialize every rule.
+        string field = "Rule" + checkCount++;
+        descriptors.AppendLine($"        internal static class {field}");
+        descriptors.AppendLine("        {");
+        descriptors.AppendLine($"            internal static readonly {Failures} Failure = [{value}];");
+        descriptors.AppendLine("        }");
+        checks.AppendLine($"            {cache}.Add(ref {first}, ref {errors}, {cache}.{field}.Failure);");
+    }
+
+    private static string CacheName(INamedTypeSymbol model)
+    {
+        string name = "__InvariantFailures";
+        // A nested type can even hide a using alias inside the original declaration.
+        var declaration = model.DeclaringSyntaxReferences[0].GetSyntax();
+        while (declaration.DescendantTokens().Any(t => t.ValueText == name)) name += "_";
+        return name;
     }
 
     internal string Build()
@@ -59,17 +88,35 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
         source.AppendLine($"        out {Collections}.IReadOnlyList<{Violation}> {violations})");
         source.AppendLine("    {");
         source.AppendLine($"        {Collections}.List<{Violation}>? {errors} = null;");
+        if (!resources.HasResources)
+            source.AppendLine($"        {Failures}? {first} = null;");
         source.Append(checks);
-        source.AppendLine($"        if ({errors} is not null)");
+        string failure = resources.HasResources ? errors : first;
+        source.AppendLine($"        if ({failure} is not null)");
         source.AppendLine("        {");
         source.AppendLine($"            {result} = null;");
-        source.AppendLine($"            {violations} = {errors}.AsReadOnly();");
+        source.AppendLine(resources.HasResources
+            ? $"            {violations} = {errors}.AsReadOnly();"
+            : $"            {violations} = {errors} is null ? {first} : {errors}.AsReadOnly();");
         source.AppendLine("            return false;");
         source.AppendLine("        }");
         source.AppendLine($"        {result} = new {fullName}({validated});");
         source.AppendLine($"        {violations} = global::System.Array.Empty<{Violation}>();");
         source.AppendLine("        return true;");
         source.AppendLine("    }");
+        if (!resources.HasResources)
+        {
+            source.AppendLine();
+            source.AppendLine($"    private static class {cache}");
+            source.AppendLine("    {");
+            source.Append(descriptors);
+            source.AppendLine($"        internal static void Add(ref {Failures}? first, ref {Collections}.List<{Violation}>? all, {Failures} next)");
+            source.AppendLine("        {");
+            source.AppendLine("            if (first is null) first = next;");
+            source.AppendLine("            else (all ??= new() { first[0] }).Add(next[0]);");
+            source.AppendLine("        }");
+            source.AppendLine("    }");
+        }
         source.AppendLine("}");
         return source.ToString();
     }

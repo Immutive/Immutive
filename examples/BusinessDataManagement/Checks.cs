@@ -51,6 +51,16 @@ internal static class Checks
             issue.Paths.Select(path => path[1].Key).SequenceEqual([11, 33]) &&
             issue.Paths.All(path => path[0].MemberId == nameof(Draft.Lines) && path[2].MemberId == nameof(Line.Quantity)),
             "One group, two quantity targets and independent message arguments");
+        var mixed = new Book.LineTotals();
+        mixed.Include(31, 1, 60);
+        mixed.Include(7, 2, null);
+        mixed.Include(8, 1, 41);
+        mixed.Include(9, 2, 100);
+        mixed.Include(10, null, 1);
+        var excess = mixed.Check(products, Book.Empty).Single();
+        Require(excess.Requested == 101 && excess.Rules is [{ Code: "RangeAttribute", Members: ["Quantity"] },
+            { Code: "Stock" }] && excess.Paths.Select(path => path[1].Key).SequenceEqual([31, 8]),
+            "An incomplete group stays unknown while the independent sum keeps both failures");
         foreach (int replacement in new[] { 10, 11 })
         {
             Require(Book.Empty.Add(products, 1, For(10), out var other) == null, "Independent reservation");

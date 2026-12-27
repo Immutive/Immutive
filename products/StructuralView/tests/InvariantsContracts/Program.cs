@@ -243,6 +243,7 @@ Check(Schedule.TryCreate(later, null, 40, out var rescheduled, out issues) && is
     "Change a child and deadline atomically, clear an optional child and reuse an unchanged departure");
 Check(Checks.Order == 1 && Checks.Sign == 1, "Only creating the replacement should evaluate its own rules");
 ApplicationUpdates.Check();
+DiagnosticChecks.Run();
 Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, localized violations, nullable inputs, pickups, dispatch options)");
 
 internal static class Checks

@@ -51,6 +51,7 @@ public sealed class EditField<T>
     internal Draft Owner => cursor.Draft;
 
     internal string Address => cursor.Address(index);
+    internal string DiagnosticAddress => cursor.DiagnosticAddress(index);
 
     /// <summary>Bind to a view. Omitting the parser limits the cell to reading.</summary>
     public EditCell Bind(Func<EditAccess> access, Func<T, string> format,

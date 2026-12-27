@@ -60,8 +60,15 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
     // This cursor's prefix uses its immutable slot or draft row ID. Never share
     // it with sibling rows, even when they have the same caption.
     private string? prefix;
-    internal string Address(int slot) => parent is null ? slot.ToString(System.Globalization.CultureInfo.InvariantCulture)
-        : (prefix ??= parent.Address(index)) + "/" + slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private string Prefix => parent is null ? "" : prefix ??= string.Concat(parent.Prefix, FormatSlot(index), "/");
+    private static string FormatSlot(int slot) => slot.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    internal string Address(int slot) => string.Concat(Prefix, FormatSlot(slot));
+
+    // A diagnostic typically needs one address from this row. Keep the shared
+    // table prefix without allocating a second string for the row prefix.
+    internal string DiagnosticAddress(int slot) => parent is null || prefix is not null ? Address(slot) :
+        string.Concat(parent.Prefix, FormatSlot(index), "/", FormatSlot(slot));
+
     // Row cursors share a definition path. Only column metadata belongs on the table.
     // 列定義は表内で共通。行のアドレスと表示言語は利用時に解決する。
     private sealed record ColumnInfo(string Id, Func<System.Globalization.CultureInfo, string> Label);
@@ -111,8 +118,8 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
 
     internal Cursor Member(int slot, string id, bool repeated = false)
     {
-        DefinitionPath child = new([.. path.Steps, id]);
-        return new(draft, repeated ? child.Element() : child, this, slot);
+        DefinitionPath child = repeated ? new([.. path.Steps, id, null]) : new([.. path.Steps, id]);
+        return new(draft, child, this, slot);
     }
     internal DefinitionPath CheckField(string id)
     {

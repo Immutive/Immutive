@@ -100,8 +100,9 @@ internal static class RowChecks
         // keep reserving the whole sum. It is deliberately outside the model.
         string firstOnly = Impact.ReplaceOnce(ledger, "p.OnHand, taken, quantity,",
             "p.OnHand, taken, group.First,");
-        firstOnly = Impact.ReplaceOnce(firstOnly, "internal int? Quantity = 0;", "internal int? Quantity = 0; internal int First;");
-        firstOnly = Impact.ReplaceOnce(firstOnly, "group.Keys.Add(key);", "if (group.Keys.Count == 0) group.First = quantity!.Value; group.Keys.Add(key);");
+        firstOnly = Impact.ReplaceOnce(firstOnly, "int? Quantity)> totals", "int? Quantity, int First)> totals");
+        firstOnly = Impact.ReplaceOnce(firstOnly, "group = ([], 0);", "group = ([], 0, quantity!.Value);");
+        firstOnly = Impact.ReplaceOnce(firstOnly, "outside ? null : quantity));", "outside ? null : quantity), group.First);");
         var mutant = Orders(firstOnly);
         int subsets = 0, controls = 0;
         foreach (var model in new[] { budget, stock })

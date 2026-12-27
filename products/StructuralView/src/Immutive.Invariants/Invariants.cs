@@ -24,6 +24,7 @@ public sealed class InvariantAttribute(params string[] members) : Attribute
 }
 
 /// <summary>One failed rule, with its stable error code and affected property names.</summary>
+/// <remarks>Different rules can share a code. A factory may reuse the same object across calls for one declaration. Count each entry in the current result and use Members to locate the affected properties.</remarks>
 public sealed class Violation
 {
     private readonly RuleMessage? message;
@@ -40,7 +41,9 @@ public sealed class Violation
         ArgumentNullException.ThrowIfNull(model);
         if (members.IsEmpty) throw new ArgumentException("Expected an affected property.", nameof(members));
         Code = code;
-        Members = Array.AsReadOnly(members.ToArray());
+        // A ReadOnlyCollection over an array exposes the array via ICollection.SyncRoot.
+        // Keep the copy private even when a generated factory reuses this descriptor.
+        Members = [.. members];
         message = attribute == null
             ? RuleMessage.Rule(model, resourceType, code, Members)
             : RuleMessage.For(model, resourceType, members[0], attribute);

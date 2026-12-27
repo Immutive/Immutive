@@ -85,6 +85,7 @@ internal sealed class QueueValidation(int? minimum, int? capacity, int count)
     internal static readonly StructurePath Queues = StructurePath.Root.AppendMember(nameof(Draft.Queues));
     private readonly HashSet<int> ids = new(count);
     private static readonly StructurePath Capacity = Pool.AppendMember(nameof(Limits.Capacity));
+    private bool ValidCapacity => capacity is >= 1 and <= 64;
     private List<SettingsIssue>? issues = count == 0 ? [new("Shape", EditTargets.At(Queues))] : null;
     private int? sum = count == 0 ? null : 0;
 
@@ -108,7 +109,7 @@ internal sealed class QueueValidation(int? minimum, int? capacity, int count)
             return;
         }
         sum += slots;
-        if (capacity is >= 1 and <= 64 && slots > capacity)
+        if (ValidCapacity && slots > capacity)
             (issues ??= []).Add(new("QueueCapacity", Slots(key), slots, capacity));
     }
 
@@ -130,22 +131,23 @@ internal sealed class QueueValidation(int? minimum, int? capacity, int count)
         var (pool, rules) = checkPool is null ? input.Check() : checkPool(input);
         foreach (var rule in rules)
         {
-            string member = rule.Members[0];
-            int? value = member switch
+            // The declaration identifies the dependencies. Only a relative limit can be fixed by raising capacity.
+            bool relative = rule.Members is [_, nameof(Budget.Capacity)];
+            if (relative && !ValidCapacity) continue;
+            int? value = rule.Members[0] switch
             {
-                nameof(Budget.Minimum) => minimum,
+                nameof(Budget.Minimum) when !relative || minimum is >= 1 and <= 64 => minimum,
                 nameof(Budget.Capacity) => capacity,
                 nameof(Budget.Allocated) => sum,
                 _ => null
             };
-            if (value is null || (rule.Code is "Order" or "Total" && capacity is not (>= 1 and <= 64)) ||
-                (rule.Code == "Order" && minimum is not (>= 1 and <= 64))) continue;
-            // Raising capacity cannot fix the absolute allocation limit.
-            var paths = member == nameof(Budget.Allocated)
-                ? EditTargets.Rows(Queues, ids, nameof(QueueRule.Slots),
-                    rule.Code == "Total" ? Capacity : null)
-                : EditTargets.At(Pool.AppendMember(member));
-            (issues ??= []).Add(new(rule.Code, paths, value, capacity, rule));
+            if (value is null) continue;
+            var paths = rule.Members[0] == nameof(Budget.Allocated)
+                ? EditTargets.Rows(Queues, ids, nameof(QueueRule.Slots), relative ? Capacity : null)
+                : EditTargets.At(Pool.AppendMember(rule.Members[0]));
+            var issue = new SettingsIssue(rule.Code, paths, value, capacity, rule);
+            if (issues is null && rules.Count == 1) return (null, [issue]);
+            (issues ??= []).Add(issue);
         }
         return issues is null ? (pool, []) : (null, issues.AsReadOnly());
     }

@@ -54,9 +54,9 @@ internal sealed record RowSearch(IntegerSource Parent, int MaxRows, int MaxUnits
                 !Matches(collect.Statements[1], """
                     if (product is int sku)
                     {
-                        if (!totals.TryGetValue(sku, out var group)) totals.Add(sku, group = new());
+                        if (!totals.TryGetValue(sku, out var group)) group = ([], 0);
                         group.Keys.Add(key);
-                        group.Quantity += outside ? null : quantity;
+                        totals[sku] = (group.Keys, group.Quantity + (outside ? null : quantity));
                     }
                     """) || !Matches(collect.Statements[2], "return !outside;") ||
                 !Matches(commit.Statements[7], """
