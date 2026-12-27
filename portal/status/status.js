@@ -66,6 +66,7 @@
     const first = items.slice(0, count);
     if (items.length > count) {
       const more = el("details");
+      more.id = target + "-more";
       more.open = !!expanded;
       more.append(el("summary", "残り " + (items.length - count) + " 件"), ...items.slice(count));
       first.push(more);
@@ -83,7 +84,9 @@
     });
   }
   function searchResult(data) {
-    if (!Number.isInteger(data.total_count) || !Array.isArray(data.items) ||
+    if (!Number.isSafeInteger(data.total_count) || data.total_count < 0 || !Array.isArray(data.items) ||
+        data.total_count < data.items.length || typeof data.incomplete_results !== "boolean" ||
+        new Set(data.items.map(i => i.number)).size !== data.items.length ||
         !data.items.every(i => Number.isSafeInteger(i.number) && typeof i.title === "string" &&
           Array.isArray(i.labels) && Number.isFinite(Date.parse(i.updated_at)))) throw Error("items");
     return data;
@@ -165,6 +168,23 @@
   const items = s => s.value?.items || [];
   const label = (item, name) => item.labels.some(l => l.name === name);
   const level = item => item.labels.find(l => /^priority-[SABC]$/.test(l.name))?.name.slice(-1);
+  const states = ["ready", "in-progress", "blocked", "decision", "incident"];
+  const statusLabels = item => states.filter(name => label(item, name));
+  const stale = source => source.value && (source.failed || Date.now() - source.at > 3 * source.interval * minute);
+  const complete = source => !!source.value && !limited(source) && !stale(source);
+  const priorityOrder = (a, b) => ("SABC".indexOf(level(a)) + 1 || 5) -
+    ("SABC".indexOf(level(b)) + 1 || 5) || a.number - b.number;
+  function concerns(item) {
+    const problems = [];
+    const statuses = statusLabels(item);
+    if (statuses.length > 1) problems.push("状態ラベルの競合: " + statuses.join(" / "));
+    if (label(item, "ready")) {
+      const priorities = item.labels.filter(l => /^priority-[SABC]$/.test(l.name));
+      if (priorities.length !== 1) problems.push(priorities.length ? "優先度が複数あります" : "優先度がありません");
+      if (!item.labels.some(l => /^area-.+/.test(l.name))) problems.push("担当分野がありません");
+    }
+    return problems;
+  }
   // Only the opening paragraph is current. Never infer state from the issue text.
   function workFields(body, preferred) {
     if (typeof body !== "string") return [];
@@ -316,14 +336,16 @@
   }
   function metric(id, data, value, urgent = false) {
     const field = byId(id);
-    field.textContent = !data.value || data.failed ? "—" : value + (limited(data) ? "+" : "");
+    field.textContent = !data.value || (limited(data) && value === 0) ? "—" :
+      value + (limited(data) ? "+" : "") + (stale(data) ? "※" : "");
     field.classList.toggle("urgent", urgent && value > 0);
   }
 
+  let zeroReady = false;
   function work() {
     const {open} = sources;
     const all = items(open);
-    const issues = all.filter(i => !i.pull_request);
+    const issues = all.filter(i => !i.pull_request).sort(priorityOrder);
     const prs = all.filter(i => i.pull_request);
     // Prefer the open listing over an older copy in the timeline.
     const related = new Map();
@@ -337,11 +359,13 @@
     }
     const decisions = issues.filter(i => label(i, "decision"));
     const external = issues.filter(i => label(i, "blocked"));
+    const other = issues.filter(i => !statusLabels(i).length);
+    metric("open-issues", open, issues.length);
+    metric("backlog-count", open, other.length);
     metric("decide", open, decisions.length, true);
     metric("blocked", open, external.length);
     metric("pulls", open, prs.length);
-    const available = issues.filter(i => !["blocked","decision"].some(l => label(i,l)));
-    const active = available.filter(i => label(i, "in-progress"));
+    const active = issues.filter(i => label(i, "in-progress"));
     metric("started", open, active.length);
     const alerts = [];
     for (const [name, text, tone, field] of [["incident","重大障害","bad","次の作業"],
@@ -353,19 +377,61 @@
       (open.at ? time(open.at) + " 時点の記録です。" : ""), true));
     rows("attention", alerts);
     const tasks = [];
-    const ready = available.filter(i => label(i, "ready") && !label(i, "in-progress") &&
-      !label(i, "incident") && level(i) && i.labels.some(l => /^area-.+/.test(l.name)))
-      .sort((a,b) => "SABC".indexOf(level(a)) - "SABC".indexOf(level(b)));
+    const ready = issues.filter(i => label(i, "ready") && !concerns(i).length);
     metric("ready", open, ready.length);
     if (open.failed) tasks.push(note("作業一覧を取得できません。" + (open.at ? time(open.at) + " 時点" : ""), true));
     tasks.push(...prs.map(i => itemLink(i, i.draft ? "下書き" : "PR", "", null, related)),
       ...active.map(i => itemLink(i, "作業中", "", "次の作業", related)),
       ...ready.map(i => itemLink(i, "候補 " + level(i), "dim", "次の作業", related)));
-    if (!tasks.length) tasks.push(note("取得範囲に作業中の項目・着手候補はありません。"));
+    if (!tasks.length) tasks.push(note(!open.value ? "作業一覧は未取得です。0件とは判定していません。" :
+      complete(open) ? "作業中の項目・着手候補はありません。" : "取得した記録に作業中の項目・着手候補はありません。全体は未確認です。"));
     rows("tasks", tasks);
-    const other = available.filter(i => !label(i, "incident") && !active.includes(i) && !ready.includes(i));
-    byId("backlog").hidden = !other.length;
-    rows("other-issues", other.map(i => itemLink(i, level(i) || "Issue", "dim", "再開条件", related)));
+    const flagged = issues.filter(i => concerns(i).length);
+    const warningRows = flagged.map(item => {
+      const group = el("article");
+      group.append(itemLink(item, "要確認" + (level(item) ? " " + level(item) : ""), "wait", "次の作業", related),
+        note(concerns(item).join("。"), true));
+      return group;
+    });
+    if (flagged.length) warningRows.unshift(el("h3", "着手条件・状態の確認が必要 · " + flagged.length + " 件"));
+    rows("work-warnings", warningRows, 1000);
+    byId("backlog-summary").textContent = "Backlog · " + byId("backlog-count").textContent + (open.value ? " 件" : " 未取得");
+    const backlogRows = other.map(i => itemLink(i, "Backlog" + (level(i) ? " " + level(i) : ""), "dim", "再開条件", related));
+    if (!other.length) backlogRows.push(note(complete(open) ? "状態ラベルのない未完了 Issue はありません。" : "Backlog の全体は未確認です。"));
+    rows("other-issues", backlogRows);
+    const inventory = byId("inventory-note");
+    inventory.textContent = !open.value ? (open.failed ? "一覧を取得できません。件数は未確認で、0件ではありません。" :
+      "一覧は未取得です。表示の「—」は0件を意味しません。") :
+      time(open.at) + " JST の取得結果。" + (stale(open) ? "※は前回の件数です。現在の状態は未確認です。" : "") +
+      (limited(open) ? "全件を取得できていません。＋は取得分の下限、「—」は該当件数が不明です。" : "未完了 Issue 合計に PR は含みません。") +
+      "各状態は重複する場合があるため足し合わせません。";
+    inventory.classList.toggle("problem", !complete(open));
+    const status = byId("work-status");
+    status.textContent = !open.value ? "着手候補の有無は、一覧の取得後に確認できます。" : !complete(open) ?
+      "着手候補の有無を全体では確認できません。取得済みの記録を表示しています。" :
+      !issues.length ? "未完了 Issue は0件です。" + (prs.length ? "未統合 PR は " + prs.length + " 件あります。" : "未統合 PR もありません。") :
+      !ready.length ? "着手候補は0件です。未完了 Issue は " + issues.length + " 件あります。待機理由・再開条件と Backlog を確認できます。" :
+      "着手候補は " + ready.length + " 件です。優先度 S → A → B → C の順で表示します。";
+    const waiting = byId("waiting");
+    const held = issues.filter(i => !active.includes(i) && !ready.includes(i));
+    waiting.hidden = !open.value || ready.length > 0 || !held.length;
+    byId("waiting-summary").textContent = "待機理由・再開条件と Backlog · " + held.length + " 件" + (complete(open) ? "" : "（取得済み記録）");
+    rows("waiting-items", held.map(item => {
+      const tag = label(item, "decision") ? "判断待ち" : label(item, "blocked") ? "外部待ち" :
+        concerns(item).length ? "要確認" : label(item, "incident") ? "重大障害" : "Backlog";
+      const group = el("article");
+      group.append(itemLink(item, tag + (level(item) ? " " + level(item) : ""), "dim",
+        label(item, "decision") ? "判断事項" : "再開条件", related));
+      if (!workFields(item.body, label(item, "decision") ? "判断事項" : "再開条件")
+          .some(([name]) => ["再開条件", "判断事項"].includes(name)))
+        group.append(note(label(item, "decision") ? "判断事項は Issue 本文で確認してください。" : "再開条件は定型欄に未記載です。Issue 本文で確認してください。"));
+      if (concerns(item).length) group.append(note(concerns(item).join("。"), true));
+      return group;
+    }), 1000);
+    if (complete(open)) {
+      if (!ready.length && !zeroReady) waiting.open = true;
+      zeroReady = !ready.length;
+    }
     const versions = byId("versions");
     versions.replaceChildren();
     for (const name of products) {
@@ -375,7 +441,7 @@
       const row = el("div", null, "line");
       row.append(link("/issues?q=is%3Aopen+is%3Aissue+label%3A" + area, name),
         el("span", product.value ?? "未確認"),
-        note((open.failed ? "件数未確認" : "未完了 " + count + (limited(open) ? "件以上" : "件")) +
+        note((!complete(open) ? "件数未確認" : "未完了 " + count + "件") +
           (product.failed ? " · 版の取得に失敗" : ""), product.failed));
       versions.append(row);
       const prefix = "release-" + name + "-";
@@ -401,7 +467,7 @@
     const truncated = previous > 0 && limited(history) && (!recent.length || changed.length === recent.length);
     const incomplete = history.failed || history.value?.incomplete_results;
     const delta = [];
-    if (!incomplete) remember();
+    if (history.value && !incomplete) remember();
     if (incomplete || truncated) {
       delta.push(note(incomplete ? "差分を確認できません。前回の基準を維持します。" :
         "変更が多いため直近50件を表示します。これより前の更新は GitHub で確認できます。", true),
@@ -465,6 +531,7 @@
       ["failure", "timed_out", "startup_failure"].includes(r.conclusion));
     if (!actions.failed && failures.length) {
       const detail = el("details");
+      detail.id = "ci-failures";
       detail.append(el("summary", "PR の失敗履歴（解消済みを含む）"), ...failures.slice(0, 5).map(runRow));
       result.push(detail);
     }
@@ -472,13 +539,25 @@
   }
   function draw() {
     const focus = document.activeElement;
-    const restore = focus?.matches("main a") && [focus.closest("section")?.id, focus.href];
+    const scope = focus?.closest("section")?.id;
+    const focusId = focus?.id || (focus?.matches("summary") && focus.parentElement.id);
+    const scroll = [window.scrollX, window.scrollY];
+    const details = [...document.querySelectorAll("main details[id]")].map(node => [node, node.open]);
     work();
     timeline();
     ci();
-    if (restore && !focus.isConnected && restore[0]) {
-      const replacement = Array.from(byId(restore[0]).querySelectorAll("a")).find(a => a.href === restore[1]);
-      replacement?.focus({preventScroll: true});
+    for (const [node, open] of details) {
+      if (!node.isConnected && byId(node.id)) byId(node.id).open = open;
+    }
+    if (focus && !focus.isConnected && scope) {
+      let replacement = focusId ? byId(focusId) : null;
+      if (replacement?.matches("details")) replacement = replacement.querySelector("summary");
+      if (!replacement && focus.matches("a"))
+        replacement = [...byId(scope).querySelectorAll("a")].find(a => a.href === focus.href);
+      if (replacement?.closest("[hidden]")) replacement = null;
+      if (!replacement) { replacement = byId(scope); replacement.tabIndex = -1; }
+      replacement.focus({preventScroll: true});
+      window.scrollTo(...scroll);
     }
     const errors = [];
     const {open, history} = sources;
@@ -489,10 +568,10 @@
     const until = Math.max(0, ...Object.values(retry));
     if (until > Date.now()) errors.push("API の利用制限のため " + time(until) + " 以降に再試行します。");
     byId("notice").textContent = errors.join(" ");
-    const failed = Object.values(sources).some(s => s.failed);
     const fresh = byId("fresh");
-    fresh.textContent = (failed || errors.length ? "一部未確認" : "最終確認") + "　" + time(Date.now()) + " JST";
-    fresh.style.color = failed || errors.length ? "var(--warning)" : "var(--success)";
+    fresh.textContent = !open.at ? "作業一覧は未取得" :
+      (!complete(open) ? "一部未確認 · 前回取得" : "作業一覧の取得") + "　" + time(open.at) + " JST";
+    fresh.style.color = !complete(open) ? "var(--warning)" : "var(--success)";
   }
   let busy = false;
   let timer;
@@ -538,5 +617,6 @@
     if (document.hidden) clearTimeout(timer);
     else update();
   });
+  draw();
   update();
 })();
