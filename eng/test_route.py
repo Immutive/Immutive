@@ -63,9 +63,11 @@ class Selection(unittest.TestCase):
 
     def test_site_and_docs_do_not_expand_product_checks(self):
         docs = ["portal/views.py", "design/brand.py", "docs/routing.md", "README.md",
+                "policy/development.md", ".agents/skills/immutive-development/SKILL.md",
                 ".github/workflows/pages-route.yml", ".github/workflows/integration.yml",
                 ".github/workflows/pages-release.yml", "eng/integration_inputs.py", "eng/website_ci.py"]
-        self.assertEqual(r.select([".github/workflows/products.yml"], self.rules)["direct"], list(r.PRODUCTS))
+        for path in (".github/workflows/products.yml", "policy/new.md", ".agents/skills/other/SKILL.md"):
+            self.assertEqual(r.select(docs + [path], self.rules)["direct"], list(r.PRODUCTS), path)
         self.assertEqual(r.select(docs, self.rules)["direct"], [])
         self.assertEqual(r.select(docs + ["products/ValueCollections/tests/X.cs"], self.rules)["direct"], [r.VC])
         self.assertEqual(r.select(docs, self.rules, "deleted")["direct"], list(r.PRODUCTS))

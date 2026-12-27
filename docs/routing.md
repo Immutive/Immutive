@@ -15,6 +15,7 @@ StructuralView.Validation が Invariants を参照する。開発時の ProjectR
 
 | 起点 | 何を実行するか |
 |---|---|
+| 共通の開発方針・手順 | `policy/development.md` と `.agents/skills/immutive-development/SKILL.md` は共通テスト、正本・参照、依存境界、PR の影響記録を検査する。この2ファイルは製品ビルドやサイト生成の対象を増やさない。他の変更と main の未配信分は通常どおり判定する |
 | 製品の PR | Linux と Windows で変更した製品の `python eng/ci.py`。同製品の NuGet を Linux で検査。Immutability は両 OS で自身のパッケージを利用して検査する |
 | サイトの変更 | [配信用サイト](pages-route.ja.md)の変更対象と共通の索引を検査。共通デザインの変更、初回、信頼できる前回の出力がない場合は全体を生成する |
 | main | 更新が必要なサイトを公開する。製品の全ビルドを繰り返さない |
