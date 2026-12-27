@@ -27,6 +27,8 @@ class VersionOrder(unittest.TestCase):
         self.assertIsNone(index.catalog({"0.5.0-alpha.1": "sha"})["latest"])
 
     def test_no_stable_release(self):
+        self.assertEqual(index.catalog({"1.0.0-rc.1": "sha"}, legacy=True),
+                         {"latest": None, "versions": ["1.0.0-rc.1", "next"]})
         self.assertEqual(index.catalog({}), {"latest": None, "versions": ["next"]})
         self.assertEqual(index.catalog({"0.1.0-preview.1": "sha"}),
                          {"latest": None, "versions": ["next"]})

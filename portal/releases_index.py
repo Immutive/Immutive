@@ -27,7 +27,7 @@ def catalog(versions: dict[str, str], *, legacy=False) -> dict:
             retained.setdefault(version.split(".")[0], version)
     if not legacy:
         ordered = list(retained.values())
-    latest = ordered[0] if ordered else None
+    latest = next(iter(retained.values()), None)
     return {"latest": latest, "versions": ordered + ["next"]}
 
 
