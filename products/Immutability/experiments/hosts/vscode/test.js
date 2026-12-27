@@ -17,7 +17,7 @@ function diagnostics(uri) {
       span: [d.range.start.line + 1, d.range.start.character + 1,
              d.range.end.line + 1, d.range.end.character + 1],
       severity: d.severity, source: d.source
-    }));
+    })).sort((a,b) => a.span[0] - b.span[0] || a.span[1] - b.span[1]);
 }
 
 exports.run = async function () {

@@ -24,8 +24,8 @@ with ZipFile(BytesIO(source_bytes)) as archive:
     identity, = metadata.findall("{*}id")
     release, = metadata.findall("{*}version")
     version = release.text or ""
-    if identity.text != package_id or not re.fullmatch(r"1\.0\.0(?:-(?:alpha|beta|rc)\.[1-9][0-9]{0,8})?", version):
-        raise ValueError("Expected an Immutive.Immutability 1.0.0 package (alpha, beta, RC or stable)")
+    if identity.text != package_id or not re.fullmatch(r"1\.0\.[01](?:-(?:alpha|beta|rc)\.[1-9][0-9]{0,8})?", version):
+        raise ValueError("Expected an Immutive.Immutability 1.0.0 or 1.0.1 package (alpha, beta, RC or stable)")
 print(package_id, version, "SHA-256", hashlib.sha256(source_bytes).hexdigest(), flush=True)
 cache = Path(os.environ["NUGET_PACKAGES"]).resolve()
 cache.mkdir(exist_ok=True)
@@ -46,8 +46,11 @@ filename = f"{package_id}.{version}.nupkg"
 <ItemGroup><PackageReference Include="{package_id}" Version="[{version}]" PrivateAssets="all" /></ItemGroup>
 </Project>""")
 closed = os.getenv("IMM_EDITOR_CLOSED") == "1"
-dependent = count > 1 and (closed or os.getenv("IMM_EDITOR_DEPENDENTS") == "1")
-if dependent:
+same = count > 1 and os.getenv("IMM_EDITOR_SAME_FILE") == "1"
+if same and closed:
+    raise ValueError("A parent in the same file cannot be closed independently")
+dependent = count > 1 and (same or closed or os.getenv("IMM_EDITOR_DEPENDENTS") == "1")
+if dependent and not same:
     (root / "Owner.cs").write_text("using Immutive.Immutability;\n[Immutable] sealed record Owner(Sample Child);\n")
 siblings = [f"[Immutable] sealed record Reading{i}(int Id, double Value);\n"
             for i in range(count - 1 - int(dependent))]
@@ -69,6 +72,8 @@ using System.Collections.Immutable;
 using Immutive.Immutability;
 [Immutable] sealed record Sample(ImmutableArray<int> Values);
 """ + "".join(siblings[:local])
+if same:
+    source += "[Immutable] sealed record Owner(Sample Child);\n"
 cases = {}
 parents = {}
 for index, (kind, expected) in enumerate([
@@ -87,12 +92,15 @@ for index, (kind, expected) in enumerate([
         parents[kind] = []
         continue
     if dependent:
-        child, parent = sorted(rows, key=lambda r: r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"])
+        child, parent = sorted(rows, key=lambda r: (r["locations"][0]["physicalLocation"]["artifactLocation"]["uri"],
+                                                      r["locations"][0]["physicalLocation"]["region"]["startLine"]))
         loc = parent["locations"][0]["physicalLocation"]
         span = [loc["region"][k] for k in ("startLine", "startColumn", "endLine", "endColumn")]
         message = parent["message"]["text"]
-        if (parent["ruleId"] != expected or parent["level"] != "warning" or span != [2, 27, 2, 32]
-                or not loc["artifactLocation"]["uri"].endswith("Owner.cs") or " at Owner.Child.Values (" not in message):
+        expected_span = [5, 27, 5, 32] if same else [2, 27, 2, 32]
+        parent_file = "Models.cs" if same else "Owner.cs"
+        if (parent["ruleId"] != expected or parent["level"] != "warning" or span != expected_span
+                or not loc["artifactLocation"]["uri"].endswith(parent_file) or " at Owner.Child.Values (" not in message):
             raise ValueError(parent)
         parents[kind] = [dict(id=expected, message=message, span=span)]
         rows = [child]
@@ -105,8 +113,10 @@ for index, (kind, expected) in enumerate([
             or not position["artifactLocation"]["uri"].endswith("Models.cs") or " at Sample.Values (" not in message):
         raise ValueError(row)
     cases[kind] = [dict(id=expected, message=message, span=span)]
+    if same:
+        cases[kind].extend(parents[kind])
 (root / "Models.cs").write_text(source)
 (root / "expected.json").write_text(json.dumps(cases))
 print("CLI", count, cases, flush=True)
-if dependent:
+if dependent and not same:
     (root / "parents.json").write_text(json.dumps(parents))

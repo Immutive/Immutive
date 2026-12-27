@@ -26,7 +26,7 @@ done
 release=${IMM_EDITOR_CODE_VERSION:-latest}
 csharp=ms-dotnettools.csharp${IMM_EDITOR_CSHARP_VERSION:+@$IMM_EDITOR_CSHARP_VERSION}
 trace=()
-if [[ ${IMM_EDITOR_CLOSED:-} == 1 ]]; then trace=(--log ms-dotnettools.csharp:trace); fi
+if [[ ${IMM_EDITOR_CLOSED:-} == 1 || ${IMM_EDITOR_TRACE:-} == 1 ]]; then trace=(--log ms-dotnettools.csharp:trace); fi
 curl -fsSL --retry 3 --max-time 150 "https://update.code.visualstudio.com/$release/linux-x64/stable" -o "$tmp/code.tgz"
 tar -xzf "$tmp/code.tgz" -C "$tmp"
 code="$tmp/VSCode-linux-x64/bin/code"
