@@ -918,3 +918,12 @@ Names of the affected properties in rule argument order.	違反した規則の�
 Read the message in the requested language without rerunning the rule. Missing or malformed templates fall back to the code.	再判定せずに指定した言語で違反の文言を取得します。翻訳が見つからない場合や書式に誤りがある場合はコードを返します。
 Read the current typed input, including the original or an accepted null. Returns false with default on conversion failure. Domain rules are separate.	未編集時の元の値や許可された null を含む、現在の型付き入力を読みます。変換失敗時は false を返し、出力は default です。業務規則は別に検証します。
 Whether a typed change or unconverted input would be lost by discarding this draft. Check saving and external updates separately.	下書きの破棄で失われる型付きの変更または未変換入力があるかどうか。保存中や外部更新の状態は別に確認します。
+The ordered locations of one diagnostic. Row paths are expanded only when read.	一つの診断に関係する位置を順に保持します。各行の経路は読み出すときだけ組み立てます。
+Keep one location, including a group or collection when no individual cell is known.	一つの位置を保持します。個別のセルを特定できない場合はグループやコレクションを指定できます。
+Snapshot the contributing keys in order for one column of a keyed table. An optional related field comes first.	キー付きの表で、一つの列に対する対象行のキーを順にコピーします。関連項目を指定すると先頭に置きます。
+Number of targets, including the optional related field.	指定した関連項目を含む対象の数です。
+Expand a target to its full schema path.	対象のスキーマ上の完全な経路を取得します。
+Enumerate full schema paths in target order.	スキーマ上の完全な経路を対象順に列挙します。
+Bind to current generated fields. An unresolved location produces a restricted problem without its message.	生成された現在の編集項目に対応付けます。特定できない位置があると、本文を伏せた診断を返します。
+Recompute the contributors inside ValidateWith. Keys identify current rows, not earlier incarnations of a deleted row.	対象の行は ValidateWith の中で毎回求めます。キーは現在の行を識別します。削除前に同じキーを持っていた行と区別できません。
+Describe a generated member for a visitor, skipping unrelated diagnostic targets.	生成された項目の情報を訪問者に渡します。診断の対象を探す際は関係のない項目を省きます。

@@ -10,6 +10,8 @@
 
 `ValidateWith` では `field.TryGetInputValue(out var value)` で読み、変換できなければその入力を使う規則だけを保留します。`Value` には直前の変換成功値が残ります。許可された null、0、範囲外の数値も変換は成功です。下書きを破棄する前に、型付き変更と未変換文字列の有無を `HasPendingChanges` で調べ、`IsSaving` と `ExternalUpdate` は別に確認します。
 
+上限超過を上限欄と複数の行に示すには `EditTargets.Rows(tablePath, keys, "Slots", related: limitPath)`、経路が一つなら `EditTargets.At(path)` を使います。`ValidateWith` で対象のキーを毎回求め、`targets.Problems(fields, code, message)` を返します。違反はセルに対応付ける前に 1 件と数えます。本文にはどの表示先でも開示できる情報だけを含めます。更新時は同じ版の生成器でモデルのプロジェクトを再ビルドします。項目を特定できない場合は本文を伏せた診断 1 件になります。
+
 キー付き行は `edit.Fields.Items.ByKey("A")`、スカラーの一覧は `edit.Fields.Values.ByIndex(1)` で選びます。位置は下書きの格納順で 0 から数えます。
 
 親と複数の行をまとめて変更するときは `Batch` を使います。例外が起きると直前の下書きに戻ります。外部条件が変わったら `Refresh()` を呼んでください。非同期検査を設定している場合は、変更を取り消した後も保存前に `ValidateAsync()` で再検査します。

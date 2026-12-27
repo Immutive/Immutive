@@ -80,6 +80,22 @@ Before switching records, check `edit.HasPendingChanges`. It includes both typed
 
 **Construction succeeds.** `Set(18)` clears the text. `TryBuild` returns true for (18, 17). The order rule produces **one** issue in `Validation.Issues` and **two** field diagnostics in `Problems`. [Both commit methods](#commit) block the save.
 
+## Mark several rows for one violation {#targets}
+
+Queues 41 and 9 need 5 and 3 slots in a pool of 7. Report **one overrun** and mark **three fields** where the user can fix it. Import `Immutive.StructuralView.Editing` and use the schema member IDs, which here match the property names.
+
+{{code:targetModel}}
+
+{{code:targetEdit}}
+
+`problems` contains the same `Total` message for the capacity, then the slots of queues 41 and 9. Raising capacity to 8 clears all three. An unfinished number postpones the sum. Run [EditTour.cs]({{github}}/website/sample/EditTour.cs) with `--editing` to check both cases.
+
+* Keep the rule, message arguments and contributing keys with the application. Count violations before calling [`Problems`](../api/editing-edittargets/#member-problems). Recheck the rule on save and import.
+* [`Rows`](../api/editing-edittargets/#member-rows) copies a nonempty sequence of keys. It puts the optional related field first and expands row paths only when you read them. Pass the full table path including any parent keys. For a single path use [`At`](../api/editing-edittargets/#member-at). Here an empty pool with a negative limit only implicates capacity.
+* Recompute the keys in `ValidateWith` after edits, including Undo and Redo. A deleted key can later identify another row. Check [permissions](#permissions) for all contributors. Only include a total in the message if every view may display it.
+
+When upgrading, rebuild the model project with the matching generator. Older generated fields cannot resolve these paths. If any path fails to resolve, the whole set produces one restricted diagnostic with no message. Skip navigation when you cannot identify an authorized cell.
+
 ## Enter seconds and store integer milliseconds {#units}
 
 **1,500 ms appears as 1.5 s. Enter 2.25 s and the draft holds 2,250 ms.** The original still holds 1,500 ms. Register the two typed functions in [EditConversions](../api/editing-editconversions/). Formatting only affects display.
