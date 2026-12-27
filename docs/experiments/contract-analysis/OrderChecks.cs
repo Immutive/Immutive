@@ -187,8 +187,8 @@ internal static class OrderChecks
 
         // Same condition text, different callee or implementation. Both compile
         // and execute; neither may be used to infer a supported customer bound.
-        var shadow = Impact.ReplaceOnce(ledger, "var keys = new HashSet<int>();",
-            "bool ValidCustomer(string? name) => name != \"X\" && Book.ValidCustomer(name); var keys = new HashSet<int>();");
+        var shadow = Impact.ReplaceOnce(ledger, "var keys = new HashSet<int>(draft.Lines.Length);",
+            "bool ValidCustomer(string? name) => name != \"X\" && Book.ValidCustomer(name); var keys = new HashSet<int>(draft.Lines.Length);");
         var extra = Impact.ReplaceOnce(ledger, "name is { Length:", "name != \"X\" && name is { Length:");
         foreach (string variant in new[] { shadow, extra })
         {

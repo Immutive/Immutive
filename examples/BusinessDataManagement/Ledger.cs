@@ -41,7 +41,7 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
         if (id <= 0 || Orders.ContainsKey(id) || !ValidCustomer(draft.Customer))
             return "Enter a customer name of up to 60 characters without outer spaces.";
         if (draft.Lines.IsDefaultOrEmpty || draft.Lines.Length > Limit) return "Use 1 to 100 lines.";
-        var keys = new HashSet<int>();
+        var keys = new HashSet<int>(draft.Lines.Length);
         var totals = new LineTotals();
         foreach (var line in draft.Lines)
         {
@@ -58,14 +58,8 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
     // One pass per draft or transaction. Missing quantities make only their SKU indeterminate.
     internal sealed class LineTotals
     {
-        private sealed class Group
-        {
-            internal readonly List<int> Keys = [];
-            internal int? Quantity = 0;
-        }
-
         private static readonly StructurePath Lines = StructurePath.Root.AppendMember(nameof(Draft.Lines));
-        private readonly Dictionary<int, Group> totals = [];
+        private readonly Dictionary<int, (List<int> Keys, int? Quantity)> totals = [];
 
         internal static bool OutsideRange(int? quantity)
         {
@@ -77,9 +71,9 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
             bool outside = OutsideRange(quantity);
             if (product is int sku)
             {
-                if (!totals.TryGetValue(sku, out var group)) totals.Add(sku, group = new());
+                if (!totals.TryGetValue(sku, out var group)) group = ([], 0);
                 group.Keys.Add(key);
-                group.Quantity += outside ? null : quantity;
+                totals[sku] = (group.Keys, group.Quantity + (outside ? null : quantity));
             }
             return !outside;
         }

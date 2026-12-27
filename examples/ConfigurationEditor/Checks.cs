@@ -121,6 +121,17 @@ internal static class Checks
         b.Set(3);
         pool.Minimum.Set(2);
         require(Total(), "Repair to the same typed value restores the total");
+        pool.Minimum.SetInput("oops", _ => (false, 0));
+        require(Total(), "A missing minimum leaves the independent total");
+        pool.Minimum.Set(65);
+        require(edit.Problems.Count(p => p.Code == "RangeAttribute") == 1 &&
+            edit.Problems.Count(p => p.Code == "Total") == 3 && edit.Problems.Count == 4,
+            "An invalid minimum suppresses only the order check");
+        pool.Capacity.SetInput("oops", _ => (false, 0));
+        require(edit.Problems is [{ Code: "RangeAttribute" } range] && range.Target == pool.Minimum.Problem("").Target,
+            "A missing capacity suppresses the related checks but not the minimum range");
+        pool.Minimum.Set(2);
+        pool.Capacity.Set(7);
         edit.Fields.Queues.Remove(7);
         require(edit.Problems.Count == 0, "Removing a contributor clears the total");
         edit.Fields.Queues.Add(new(32, "B", 4));
