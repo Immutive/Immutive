@@ -24,3 +24,38 @@ Open `quality/index.html` or `quality/index.json`. Each package has `<ID>/<versi
 - [Profiles](profiles.json) list each package’s test sources, contract and limitations. Contracts, coverage, performance, compatibility and adoption cost stay `unverified` until execution evidence is available. Generator and analyzer assessments, device tests and performance trends still require separate review. Post-publication signature checks are `not-applicable` before publication.
 - [Historical evidence](history.json) describes different builds. The ValueCollections 1.0.2 digest identifies the GitHub Release attachment. The signed NuGet archive has its own digest. The Invariants and Immutability records describe candidates. Reusing a version number never transfers results to another build.
 - `verify` regenerates every file from the feed and the same revision’s reviewed definitions. It detects missing, extra or changed bytes. It does not fetch historical links. Check the distribution endpoint, signatures and links from the package after approval.
+
+## Read one pinned input
+
+The E1 trial reader keeps a package inventory separate from recorded measurements, even though both existing formats say `schema: 1`. Choose the input kind explicitly; the package’s `stage: candidate` also cannot distinguish them.
+
+| Kind | Input | Evaluation scope |
+|---|---|---|
+| `candidate-v1` | One package’s current `report.json`, or its release bundle’s `quality/<ID>.json` | Nine IDs across four products; package identity, assemblies and dependencies. Contracts, coverage, performance, compatibility and adoption cost remain `unverified`. An included Immutability diagnostic record is checked separately against its SDK/case matrix. |
+| `measured-source-v1` | Original measurement JSON accepted by [the unchanged v1 implementation](v1/README.md) | ValueCollections or Invariants only; required checks and measurements follow that implementation’s product rules. |
+| `measured-report-v1` | The corresponding generated `quality.json` | The same legacy scope, including its generated stage and package size. |
+
+From the repository root, set `SOURCE` to the retained JSON and `PACKAGE` to its original nupkg. Set `PACKAGE_ID`, `PACKAGE_VERSION`, `COMMIT` (full hash) and `JSON_SHA256` from independently retained, reviewed records. A bundle’s previously verified `release.json` records each quality JSON digest in `quality`; the reader does not establish that manifest’s authenticity. Recomputing a pin from the file currently being checked does not detect prior tampering.
+
+```sh
+python3 -B assurance/evidence.py candidate-v1 \
+  --source "$SOURCE" --source-sha256 "$JSON_SHA256" --package "$PACKAGE" \
+  --id "$PACKAGE_ID" --version "$PACKAGE_VERSION" --commit "$COMMIT"
+python3 -B -m unittest discover -s assurance -v
+python3 -B -m unittest discover -s assurance/v1 -v
+python3 -B -m unittest discover -s eng
+```
+
+On Windows, the default sandbox temporary path can exceed the path limit when a test creates a report. Before running tests in PowerShell, select a short writable temporary directory, for example:
+
+```powershell
+New-Item -ItemType Directory -Force artifacts/tmp | Out-Null
+$env:TEMP = (Resolve-Path artifacts/tmp).Path
+$env:TMP = $env:TEMP
+```
+
+The command prints JSON to standard output. For a legacy input, replace only the kind with the matching name above and use that input’s pins and package. Python callers can use `assurance.evidence.read(kind, source_path, package_path, (id, version, commit), json_sha256)`; paths are `pathlib.Path` objects. Wrong kinds, identity mismatches, changed bytes, missing required measurements and unsupported result claims are rejected. Synthetic tests use the same package for all three kinds and check that existing inputs and generated output bytes stay unchanged.
+
+The returned view separates `input` kind and schema, `package` identity, `evaluations` (`id`, `result`, `evidence`), and `measurements` (original coverage counts, metrics with units, and optional package diagnostics). `context` retains the environment and limitations. Missing candidate measurements stay empty; they never become passes. Legacy measured values do not imply a new coverage or performance judgment. `execution_replayed` and `publication_verified` are always false, and there is no overall pass. The reader compares bytes and recorded results; it does not rerun recorded tests, follow evidence links, verify signatures or validate a complete release unit. Package validation uses a temporary copy that is removed automatically.
+
+This view is an in-memory/standard-output inspection aid, not a new stored report format. Old v1 code, distributed artifacts, generators and release gates are unchanged. E1 follow-up work still includes the engine/profile boundary, new failure/remeasurement/approved-exception formats, collectors, common rendering, post-publication verification and historical URL expansion. A rejected claim is not stored as a new failed measurement. None of those capabilities is implied by successfully reading an existing input.

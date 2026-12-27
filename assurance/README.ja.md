@@ -24,3 +24,38 @@ python3 -m unittest discover -s assurance -v
 - [評価範囲](profiles.json) はパッケージごとの参照先、契約、未確認事項の順。テストや実機向けのサンプルの所在を示す。実行証拠を取り込んでいない契約、カバレッジ、性能、互換性、導入負担は `unverified`。同梱生成器・Analyzer の個別評価、UI 操作・実機試験、性能推移の自動集約は残る。配布前のため公開後の署名検査は `not-applicable`。
 - [過去の記録](history.json) は別ビルドとして出所を固定。ValueCollections 1.0.2 の SHA-256 は GitHub Release 添付物を指す。NuGet.org の署名済みアーカイブには転用しない。Invariants と Immutability は候補の記録。同じ版番号でも新たなビルドの検査実績には加算しない。
 - `verify` は指定されたフィードと同一コミットの定義から全ファイルを再生成し、欠落、追加、バイト単位の差異を検出する。信頼の起点はレビュー済みの定義と元のフィード。履歴のリンク先は外部依存のため都度再取得しない。実際の配布先との照合、署名確認、配布物からの導線の最終確認は公開承認後に実施する。
+
+## 固定した入力を1件読む
+
+E1 の試行読取器は、既存の両形式が `schema: 1` でも、パッケージ一覧の照合と記録済みの実測を区別します。入力種別を明示してください。パッケージの `stage: candidate` でも両者を区別できません。
+
+| 種別 | 入力 | 評価範囲 |
+|---|---|---|
+| `candidate-v1` | 現行のパッケージ別 `report.json`、または配布単位の `quality/<ID>.json` | 4製品の9 ID。パッケージ同一性、DLL、依存を照合し、契約・カバレッジ・性能・互換性・導入負担は `unverified` を維持。Immutability の診断記録があれば、その SDK・ケース行列を別途照合。 |
+| `measured-source-v1` | [変更していない v1 実装](v1/README.md)が受け付ける元の実測 JSON | ValueCollections または Invariants のみ。必須検査・測定値は旧実装の製品別条件に従う。 |
+| `measured-report-v1` | それに対応する生成済み `quality.json` | 同じ旧評価範囲に加え、生成された段階とパッケージ容量を照合。 |
+
+リポジトリのルートで、`SOURCE` に保管済み JSON、`PACKAGE` に元の nupkg を指定します。`PACKAGE_ID`・`PACKAGE_VERSION`・`COMMIT`（完全ハッシュ）・`JSON_SHA256` は、独立して保管したレビュー済みの記録から設定します。照合済みの配布単位の `release.json` は `quality` に各 JSON のハッシュを保持しますが、この読取器はそのマニフェストの真正性を確認しません。今調べているファイルからハッシュを再計算して指定しても、過去の改変は検出できません。
+
+```sh
+python3 -B assurance/evidence.py candidate-v1 \
+  --source "$SOURCE" --source-sha256 "$JSON_SHA256" --package "$PACKAGE" \
+  --id "$PACKAGE_ID" --version "$PACKAGE_VERSION" --commit "$COMMIT"
+python3 -B -m unittest discover -s assurance -v
+python3 -B -m unittest discover -s assurance/v1 -v
+python3 -B -m unittest discover -s eng
+```
+
+Windows では、既定の sandbox 一時パスにレポートを生成するとパス長制限に達する場合があります。PowerShell でテストを実行する前に、例えば次のように短い書込可能な一時ディレクトリを指定します。
+
+```powershell
+New-Item -ItemType Directory -Force artifacts/tmp | Out-Null
+$env:TEMP = (Resolve-Path artifacts/tmp).Path
+$env:TMP = $env:TEMP
+```
+
+コマンドは標準出力に JSON を表示します。旧入力では、種別を表の対応する名前に替え、その入力の固定値とパッケージを指定します。Python からは `assurance.evidence.read(kind, source_path, package_path, (id, version, commit), json_sha256)` を呼べます。パスは `pathlib.Path` です。形式の取り違え、対象の不一致、バイト列の改変、必須実測の欠落、対応しない結果の主張を拒否します。合成テストでは同じパッケージを3種別で読み、既存の入力・生成物のバイト列が変わらないことも検査します。
+
+返される表示用データは、`input` の種別・スキーマ、`package` の同一性、`evaluations` の評価項目・結果・根拠（`id`・`result`・`evidence`）、`measurements` の元のカバレッジ件数・単位付き測定値・任意のパッケージ診断を分けます。`context` は環境と制約を保持します。候補の未測定値は空のままで合格に変換しません。旧実測値から新たなカバレッジ・性能判定を推測しません。`execution_replayed`・`publication_verified` は常に false で、総合合格はありません。バイト列と記録済み結果を照合し、検査の再実行、根拠リンクの取得、署名や配布単位全体の確認は行いません。パッケージの照合には、自動削除する一時コピーを使います。
+
+これはメモリ内・標準出力での確認用データであり、新たな保管形式ではありません。旧 v1、配布済み成果物、生成器、公開条件は変更しません。エンジンとプロファイルの境界、失敗・再測定・承認例外の新形式、結果収集、共通表示、公開後検証、履歴 URL の拡張は E1 の後続です。拒否した主張を新たな失敗実測として保管することもありません。既存入力の読取成功は、これらの機能の実現を意味しません。

@@ -1,0 +1,125 @@
+"""Read existing evidence without changing it or inferring execution from schema=1."""
+import argparse
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import shutil
+import sys
+from tempfile import TemporaryDirectory
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from eng import release_route, route
+from assurance.v1 import report as legacy
+
+KINDS = ("candidate-v1", "measured-source-v1", "measured-report-v1")
+require = route.require
+
+# These fields distinguish the current inventory from the two legacy measurements.
+# The existing check and package validators remain the authority for their results.
+CANDIDATE_FIELDS = frozenset((
+    "product", "id", "version", "stage", "commit", "sha256", "bytes", "license", "assets",
+    "dependencies", "report", "json", "schema", "publication", "reference_source", "history",
+    "reproduction", "checks", "scope", "pending"))
+
+
+def candidate(data, package, expected):
+    diagnostics = "package_diagnostics" in data
+    require(set(data) == CANDIDATE_FIELDS | ({"package_diagnostics"} if diagnostics else set()),
+            "Expected candidate-v1 fields")
+    name, version, commit = expected
+    products = route.manifest()
+    owners = [key for key, product in products.items() if name in product["packages"]]
+    require(len(owners) == 1, "Unknown candidate package")
+    owner, = owners
+    require((data["id"], data["version"], data["commit"]) == expected
+            and data["product"] == owner and data["stage"] == "candidate"
+            and data["publication"] is False, "Candidate identity or stage")
+    require(not diagnostics or owner == route.IMM, "Unexpected package diagnostics")
+    require(all(type(data[key]) is str and data[key].strip() for key in ("scope", "pending")),
+            "Expected candidate scope and limitations")
+    release_route.check_candidate(data, diagnostics=diagnostics)
+    # A one-package read checks that package, not completeness of a release unit.
+    # Isolate a copy so the existing directory validator can keep its exact-set rule.
+    with TemporaryDirectory() as directory:
+        feed = Path(directory)
+        filename = f"{name}.{version}.nupkg"
+        # Validate the version before using it in a temporary filename.
+        require(route.candidate_version(owner, version), "Invalid candidate version")
+        shutil.copyfile(package, feed / filename)
+        subset = {owner: dict(products[owner], packages=[name])}
+        checked = route.candidate(subset, owner, version, feed, commit)
+    require(data["sha256"] == checked["sha256"][filename]
+            and type(data["bytes"]) is int and data["bytes"] == package.stat().st_size,
+            "Candidate package digest or size")
+    return dict(package=name, version=version, commit=commit, stage="candidate",
+                package_sha256=data["sha256"], package_bytes=data["bytes"],
+                checks=[dict(id=key, status=value, evidence=None) for key, value in data["checks"].items()],
+                coverage=[], metrics=[], package_diagnostics=data.get("package_diagnostics"),
+                environment=None, limitations=[data["scope"], data["pending"]])
+
+
+def measured(data, package, expected, *, generated):
+    if generated:
+        # Validate before removing output-only fields: an invalid stage or size must not disappear.
+        legacy.shape(data)
+        source = {key: value for key, value in data.items() if key not in ("stage", "package_bytes")}
+    else:
+        source = data
+    checked = legacy.validate(source, package, expected)
+    require(not generated or checked == data, "Measured report differs from validated input")
+    return checked
+
+
+def read(kind, source, package, expected, source_sha256):
+    """Verify one pinned JSON and nupkg, then expose results without an overall pass.
+
+    expected is (package ID, version, full commit). source_sha256 must come from
+    the trusted original input, independently of the file being checked now.
+    No remote evidence or execution is retrieved. Inputs and existing outputs stay
+    unchanged; the package validator uses an automatically removed temporary copy.
+    """
+    require(kind in KINDS, "Choose an explicit evidence kind")
+    require(type(expected) is tuple and len(expected) == 3 and all(type(item) is str for item in expected)
+            and re.fullmatch(route.SHA, expected[2]) and expected[2].strip("0"), "Expected package, version and full commit")
+    require(type(source_sha256) is str and re.fullmatch(r"[0-9a-f]{64}", source_sha256), "Expected original JSON digest")
+    require(source.is_file() and not source.is_symlink() and package.is_file() and not package.is_symlink(),
+            "Expected regular JSON and package files")
+    raw = source.read_bytes()
+    require(sha256(raw).hexdigest() == source_sha256, "Evidence JSON digest")
+    data = json.loads(raw, object_pairs_hook=route.unique)
+    require(type(data) is dict, "Expected evidence object")
+    if kind == "candidate-v1":
+        checked = candidate(data, package, expected)
+    else:
+        checked = measured(data, package, expected, generated=kind == "measured-report-v1")
+    return {
+        "input": {"kind": kind, "schema": data["schema"], "sha256": source_sha256},
+        "package": {key: checked[key] for key in
+                    ("package", "version", "commit", "stage", "package_sha256", "package_bytes")},
+        "evaluations": [dict(id=row["id"], result=row["status"], evidence=row["evidence"])
+                        for row in checked["checks"]],
+        "measurements": {"coverage": checked["coverage"], "metrics": checked["metrics"],
+                         "package_diagnostics": checked.get("package_diagnostics")},
+        "context": {"environment": checked["environment"], "limitations": checked["limitations"]},
+        "execution_replayed": False,
+        "publication_verified": False,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("kind", choices=KINDS)
+    parser.add_argument("--source", type=Path, required=True)
+    parser.add_argument("--source-sha256", required=True)
+    parser.add_argument("--package", type=Path, required=True)
+    parser.add_argument("--id", required=True)
+    parser.add_argument("--version", required=True)
+    parser.add_argument("--commit", required=True)
+    args = parser.parse_args()
+    value = read(args.kind, args.source, args.package, (args.id, args.version, args.commit), args.source_sha256)
+    print(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False))
+
+
+if __name__ == "__main__":
+    main()
