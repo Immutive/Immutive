@@ -90,6 +90,8 @@ def check_status(page, base, screens, products):
                 rows = [decision, *tasks] if mode == "normal" else held if mode in ("held", "partial") else []
                 if mode == "needs-check":
                     rows = needs_check
+                if mode == "ready-one":
+                    rows = [tasks[1]]
             else:
                 rows = [decision]
             data = dict(total_count=151 if merged in rows else len(rows), incomplete_results=False, items=rows)
@@ -255,6 +257,22 @@ def check_status(page, base, screens, products):
     expect(page.locator("#refresh")).to_be_enabled()
     expect(issue_link).to_be_focused()
     expect(page.locator("#waiting")).to_have_js_property("open", True)
+    # A new candidate hides the waiting panel, including its still-connected
+    # summary. Both that control and a replaced child link need a visible exit.
+    for source in (page.locator("#waiting-summary"), issue_link):
+        source.focus()
+        mode = "ready-one"
+        page.locator("#refresh").evaluate("button => button.click()")
+        expect(page.locator("#ready")).to_have_text("1")
+        expect(page.locator("#waiting")).to_be_hidden()
+        expect(page.locator("#availability")).to_be_focused()
+        expect(page.locator("#availability")).to_be_visible()
+        expect(page.locator("#availability")).to_be_in_viewport()
+        mode = "held"
+        page.locator("#refresh").evaluate("button => button.click()")
+        expect(page.locator("#ready")).to_have_text("0")
+        expect(page.locator("#waiting")).to_have_js_property("open", True)
+    issue_link.focus()
     # Keep previous records after a failed refresh, including counts and links.
     mode = "stale"
     page.locator("#refresh").evaluate("button => button.click()")

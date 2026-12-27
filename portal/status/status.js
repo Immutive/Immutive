@@ -549,15 +549,22 @@
     for (const [node, open] of details) {
       if (!node.isConnected && byId(node.id)) byId(node.id).open = open;
     }
-    if (focus && !focus.isConnected && scope) {
+    if (focus && (!focus.isConnected || focus.closest("[hidden]")) && scope) {
       let replacement = focusId ? byId(focusId) : null;
       if (replacement?.matches("details")) replacement = replacement.querySelector("summary");
       if (!replacement && focus.matches("a"))
         replacement = [...byId(scope).querySelectorAll("a")].find(a => a.href === focus.href);
       if (replacement?.closest("[hidden]")) replacement = null;
-      if (!replacement) { replacement = byId(scope); replacement.tabIndex = -1; }
-      replacement.focus({preventScroll: true});
-      window.scrollTo(...scroll);
+      if (replacement) {
+        replacement.focus({preventScroll: true});
+        window.scrollTo(...scroll);
+      } else {
+        // The old control is gone or hidden. Show the containing section as a
+        // keyboard exit; retaining the old scroll position could hide it too.
+        replacement = byId(scope);
+        replacement.tabIndex = -1;
+        replacement.focus();
+      }
     }
     const errors = [];
     const {open, history} = sources;
