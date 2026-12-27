@@ -356,7 +356,7 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                 sources[SV] = commit
             assemble_sv(site, sv_archive)
             from api_since import annotate
-            annotate(site / SV, catalog(index[SV]))
+            annotate(site / SV, catalog(index[SV]), index[SV] if public else None)
         if public or examples:
             example_apps.publish(site)
         if quality:

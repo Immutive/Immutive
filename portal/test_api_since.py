@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from api_since import annotate
 
@@ -32,6 +33,14 @@ class ApiAvailability(unittest.TestCase):
             self.assertIn("同じ宣言なし", (root / "next/ja/api/item/index.html").read_text(encoding="utf-8"))
             annotate(root, listing)
             self.assertEqual(first, en.read_bytes())
+            surface = json.dumps({"Immutive.StructuralView": "a" * 64})
+            revisions = {"1.0.0": "b" * 40, "1.2.3": "c" * 40}
+            with patch("api_since.git", return_value=surface):
+                annotate(root, listing, revisions)
+                self.assertEqual(en.read_text().count("Since v1.0.0"), 1)
+            with patch("api_since.git", side_effect=[surface, "{}"]):
+                annotate(root, listing, revisions)
+                self.assertNotIn("Since", en.read_text())
             (root / "v/1.2.3").rename(root / "v/1.0.0")
             annotate(root, {"latest": "1.0.0", "versions": ["1.0.0", "next"]})
             self.assertIn("Since v1.0.0", en.read_text())
