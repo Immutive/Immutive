@@ -190,6 +190,13 @@ internal static class Checks
             codes.Select(p => p.Id).SequenceEqual([2, 3, 5, 1, 4]),
             "Report code groups at the first repeat, respecting case and row order");
 
+        var missingCodes = products with
+        {
+            Products = [.. products.Products, new(7, null!, "Seven"), new(8, null!, "Eight")]
+        };
+        Require(Factory.Validate(missingCodes).Select(p => p.Id).SequenceEqual([2, 3, 5, 1, 4, 7, 8]),
+            "Missing product codes remain separate input errors when other codes repeat");
+
         var rates = draft with
         {
             Rates = [.. draft.Rates, new(3, 2, "A", 0m), new(4, 1, "A", 10m),
@@ -281,6 +288,15 @@ internal static class Checks
         string firstKey = JsonNode.Parse(json)!.AsObject().First().Key;
         string duplicate = json.Insert(json.IndexOf('{') + 1, $"\"{firstKey}\":null,");
         Require(Documents.Import(duplicate) is null, "Reject duplicate JSON properties");
+        var repeated = JsonNode.Parse(json)!.AsObject();
+        var rates = repeated["settings"]!["rates"]!.AsArray();
+        for (int id = 3; id <= 5; id++)
+        {
+            var copy = rates[0]!.DeepClone();
+            copy["id"] = id;
+            rates.Add(copy);
+        }
+        Require(Documents.Import(repeated.ToJsonString()) is null, "Reject repeated rates even with unique row IDs");
         foreach (string field in new[] { "lines", "steps", "machines", "rates", "products", "shifts", "breaks" })
         {
             var missing = JsonNode.Parse(json)!.AsObject();
