@@ -38,12 +38,16 @@ stock.TryWith(default, out var retained, out _); // 全項目を省略。引当�
 
 リポジトリのルートから .NET 10 SDK で実行する。既存の配布版とソース参照版を順に確認できる。StructuralView はアプリが使う開発版を両方で参照する。
 
+GitHub Releases から [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0)、[Immutability 1.0.1](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.1)、[ValueCollections 1.1.0](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0) の各 nupkg を取得し、空のディレクトリにまとめる。以下の `feed` にはその絶対パスを指定する。Roslyn などの依存パッケージは通常の NuGet ソースから復元する。
+
 ```sh
 set -e
+feed="$PWD/local-feed"
 project=docs/experiments/validated-updates/Single
 for version in 1.0.0 ""; do
     dotnet build "$project/Single.csproj" -c Release -m:1 \
-        -p:EnableSourceControlManagerQueries=false -p:VerifiedInvariantsVersion="$version"
+        -p:RestoreAdditionalProjectSources="$feed" -p:EnableSourceControlManagerQueries=false \
+        -p:VerifiedInvariantsVersion="$version"
     dotnet "$project/bin/Release/net10.0/Single.dll"
 done
 ```
