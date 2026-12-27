@@ -18,9 +18,16 @@ def _order(version):
     return "-" not in version, route.version_order(version, legacy_preview=True)
 
 
-def catalog(versions: dict[str, str]) -> dict:
+def catalog(versions: dict[str, str], *, legacy=False) -> dict:
     ordered = sorted(versions, key=_order, reverse=True)
-    latest = ordered[0] if ordered and "-" not in ordered[0] else None
+    # Validate every release above, even those that only have redirects and evidence.
+    retained = {}
+    for version in ordered:
+        if "-" not in version:
+            retained.setdefault(version.split(".")[0], version)
+    if not legacy:
+        ordered = list(retained.values())
+    latest = ordered[0] if ordered else None
     return {"latest": latest, "versions": ordered + ["next"]}
 
 
@@ -81,4 +88,11 @@ def published(main: str) -> dict[str, dict[str, str]]:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--main", required=True)
-    print(json.dumps(published(parser.parse_args().main), sort_keys=True))
+    parser.add_argument("--cache-index", type=Path)
+    args = parser.parse_args()
+    rows = published(args.main)
+    if args.cache_index:
+        builds = {name: {v: items[v] for v in catalog(items)["versions"] if v != "next"}
+                  for name, items in rows.items()}
+        args.cache_index.write_text(json.dumps(builds, sort_keys=True), encoding="utf-8")
+    print(json.dumps(rows, sort_keys=True))

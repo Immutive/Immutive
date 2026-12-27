@@ -51,9 +51,11 @@ def stage(site, snapshot, cache, releases, published=None):
     cache.mkdir(parents=True, exist_ok=True)
     inventory(cache)
     for name, versions in releases.items():
-        catalog(versions)  # Validate before constructing paths.
+        retained = set(catalog(versions)["versions"])
         for version, commit in versions.items():
             require(re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", commit), "Invalid release commit")
+            if version not in retained:
+                continue
             if name == SV and snapshot is None:
                 continue  # assemble.reuse checked and copied this entire product.
             path = Path(name) / "v" / version

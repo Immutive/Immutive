@@ -6,7 +6,7 @@ Build the bilingual index and four product sites under `/Immutive/`. Keep deploy
 
 | Output | Purpose |
 |---|---|
-| `artifacts/project` | Development versions and releases published since the monorepo migration. |
+| `artifacts/project` | Latest stable release of each major and next. |
 | `artifacts/preview` | Local review of candidate reports and search. Never deploy this directory. |
 | `artifacts/released` | Reusable per-commit cache, kept outside both sites. |
 | `artifacts/screens` | Screenshots for visual review. |
@@ -72,7 +72,7 @@ python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-par
 
 The builder checks the complete input, rejects a missing or moved release, and rebuilds the shared index, search and redirects in a fresh directory. For a StructuralView change or a new StructuralView release, replace `--reuse-product StructuralView` with `--sv-archive artifacts/snapshot` from the full build. Use `--previous` only for local previews and recovery exercises.
 
-Each product keeps its fixed `v/1.2.3/` URLs. `v1.2/` redirects to the highest stable patch in that series and `latest/` to the highest stable release. Both keep the language, route, query string and fragment, without copying downloads or WebAssembly. Before a first stable release, the product root still opens the newest preview or `next/` and there are no stable redirects.
+Build only the newest stable release of each major (including 0.x) and next. Older stable and minor URLs go to the same major’s newest stable release. Prereleases go to next. Redirects preserve language, query and fragment on supported routes, excluding removed pages and downloads. [Package reports](https://immutive.github.io/Immutive/reports/) link to evidence retained on each GitHub Release. StructuralView shows verified signature availability and only claims a starting version for a confirmed initial major release.
 
 ## Candidate preview
 
