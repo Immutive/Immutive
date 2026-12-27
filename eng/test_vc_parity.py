@@ -52,11 +52,68 @@ class Migration(unittest.TestCase):
             ])
 
     def test_reject(self):
-        with TemporaryDirectory() as temp:
+        with TemporaryDirectory() as temp, patch.object(parity, "OUT", Path(temp)):
             path = Path(temp) / "Immutive.ValueCollections.1.0.0.nupkg"
             path.write_bytes(b"incorrect")
+            result = Path(temp) / "parity.json"
+            result.write_text('{"linux_x64_trim_aot": "passed"}')
             with self.assertRaisesRegex(ValueError, "baseline"):
                 parity.verify(path)
+            self.assertFalse(result.exists())
+
+    def test_only_full_verification_and_a_matching_probe_can_leave_a_pass(self):
+        with TemporaryDirectory() as temp, patch.object(parity, "run"), patch("builtins.print"), \
+                patch.object(parity, "freshness", return_value="fixture"):
+            root = Path(temp)
+            name, version, commit = parity.release_route.route.COLL, "1.2.0-rc.1", "a" * 64
+            (root / "Directory.Build.props").write_text(
+                f"<Project><PropertyGroup><Version>{version}</Version></PropertyGroup></Project>")
+            baseline = root / f"{name}.1.0.0.nupkg"
+            baseline.write_bytes(b"baseline")
+            (root / f"{name}.{version}.nupkg").write_bytes(b"candidate")
+            identity = dict(package=name, version=version, commit=commit,
+                            package_sha256=parity.sha256(b"candidate").hexdigest())
+            verification = root / "verification.json"
+            probe = root / "quality-probe.json"
+            result = root / "parity.json"
+            records = {verification: dict(identity, status="passed", mode="full", api_baseline=str(baseline)),
+                       probe: identity}
+            (root / "coverage-summary.json").write_text(json.dumps(dict(status="measured", commit=commit)))
+            with patch.object(parity, "VC", root), patch.object(parity, "OUT", root), \
+                    patch.object(parity, "git", return_value=commit.encode()), \
+                    patch.object(parity, "BASELINE", parity.sha256(baseline.read_bytes()).hexdigest()):
+                for path, field, wrong in (
+                    (probe, "package", "Immutive.Invariants"), (probe, "version", "1.0.0"),
+                    (probe, "version", None), (probe, "commit", "b" * 64),
+                    (probe, "package_sha256", "0" * 64), (verification, "mode", "package"),
+                    (verification, "package", "Immutive.Invariants"),
+                ):
+                    with self.subTest(record=path.name, field=field, wrong=wrong):
+                        for target, data in records.items():
+                            target.write_text(json.dumps(data))
+                        parity.verify(baseline)
+                        self.assertEqual(identity["package_sha256"], json.loads(result.read_bytes())["sha256"])
+                        changed = records[path].copy()
+                        if wrong is None:
+                            del changed[field]
+                        else:
+                            changed[field] = wrong
+                        path.write_text(json.dumps(changed))
+                        with self.assertRaisesRegex(ValueError, "identity"):
+                            parity.verify(baseline)
+                        self.assertFalse(result.exists())
+
+                # Two consistent records for a different version must not select that package.
+                (root / f"{name}.1.1.0.nupkg").write_bytes(b"candidate")
+                for target, data in records.items():
+                    target.write_text(json.dumps(dict(data, version="1.1.0")))
+                with self.assertRaisesRegex(ValueError, "identity"):
+                    parity.verify(baseline)
+
+                verification.write_text(json.dumps(records[verification]))
+                probe.write_text('{"version":"1.0.0",' + json.dumps(identity)[1:])
+                with self.assertRaisesRegex(ValueError, "Duplicate JSON key version"):
+                    parity.verify(baseline)
 
     def test_release_is_verified_and_cannot_be_replaced_by_another_validated_build(self):
         release = parity.release_route
@@ -93,7 +150,7 @@ class Migration(unittest.TestCase):
 
                 def verified_output(data):
                     (root / source.name).write_bytes(data)
-                    evidence = dict(package=name, version=version, commit=commit, status="passed",
+                    evidence = dict(package=name, version=version, commit=commit, status="passed", mode="full",
                                     api_baseline=str(baseline), package_sha256=parity.sha256(data).hexdigest())
                     (root / "verification.json").write_text(json.dumps(evidence))
                     (root / "quality-probe.json").write_text(json.dumps(evidence))
