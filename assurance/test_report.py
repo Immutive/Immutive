@@ -61,8 +61,12 @@ class Quality(unittest.TestCase):
         for row in index["packages"]:
             self.assertEqual("candidate", row["stage"])
             detail = json.loads((self.out / row["json"]).read_bytes())
-            self.assertEqual(detail["checks"]["coverage"], "unverified")
-            self.assertEqual(detail["checks"]["contracts"], "unverified")
+            self.assertEqual(detail["checks"], {
+                "package_identity": "pass", "assemblies_present": "pass", "dependency_scope": "pass",
+                "contracts": "unverified", "coverage": "unverified", "performance": "unverified",
+                "compatibility": "unverified", "adoption_cost": "unverified",
+                "published_signature": "not-applicable",
+            })
             data = self.feed / f"{row['id']}.{row['version']}.nupkg"
             self.assertEqual(sha256(data.read_bytes()).hexdigest(), detail["sha256"])
             self.assertTrue((self.out / row["report"]).is_file())

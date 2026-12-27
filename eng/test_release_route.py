@@ -164,6 +164,53 @@ class Transfer(unittest.TestCase):
         self.assertEqual(len(row["package_diagnostics"]["sdks"]), len(analyzer.SDKS))
         self.assertEqual(row["package_diagnostics"]["sdks"][0]["actual"]["View"], "IMM002")
 
+    def test_candidate_checks_before_diagnostics(self):
+        row, = self.entries[route.IMM]
+        with patch.object(rr, "package_diagnostics", return_value=passed_diagnostics(row)) as run:
+            for change, edit in (("empty", {"checks": {}}),
+                                 ("premature", {"checks": dict(row["checks"], package_diagnostics="pass")}),
+                                 ("extra", {"package_diagnostics": passed_diagnostics(row)})):
+                self.out = self.root / change
+                with self.subTest(change=change), patch.dict(row, edit):
+                    with self.assertRaisesRegex(ValueError, "candidate checks"):
+                        self.prepare(route.IMM, row["version"])
+                    self.assertFalse(self.out.exists())
+            run.assert_not_called()
+
+    @patch.object(rr.subprocess, "run")
+    def test_candidate_checks_even_with_matching_manifest(self, run):
+        run.side_effect = self.run_verifier
+        for key, entries in self.entries.items():
+            self.out = self.root / key
+            version = entries[0]["version"]
+            digest = self.prepare(key, version)
+            manifest = self.out / "release.json"
+            original = manifest.read_bytes()
+            for entry in entries:
+                path = self.out / "quality" / (entry["id"] + ".json")
+                saved = path.read_bytes()
+                checks = json.loads(saved)["checks"]
+                for change, edit in (
+                    ("missing", {"checks": {k: v for k, v in checks.items() if k != "coverage"}}),
+                    ("failure", {"checks": dict(checks, dependency_scope="failed")}),
+                    ("promotion", {"checks": dict(checks, contracts="pass")}),
+                    ("signature", {"checks": dict(checks, published_signature="pass")}),
+                    ("unknown", {"checks": dict(checks, other="pass")}),
+                    ("schema", {"schema": True}),
+                    ("missing table", {"checks": None}),
+                ):
+                    row = json.loads(saved) | edit
+                    path.write_bytes(rr.report.encode(row))
+                    data = json.loads(original)
+                    data["quality"][path.name] = sha256(path.read_bytes()).hexdigest()
+                    manifest.write_bytes(rr.report.encode(data))
+                    with self.subTest(package=entry["id"], change=change), self.assertRaisesRegex(
+                            ValueError, "candidate checks"):
+                        self.check(sha256(manifest.read_bytes()).hexdigest(), key, version)
+                path.write_bytes(saved)
+                manifest.write_bytes(original)
+            self.check(digest, key, version)
+
     def test_mismatched_or_failed_diagnostics_stop_rehearsal(self):
         version = self.entries[route.IMM][0]["version"]
         with patch.object(rr.subprocess, "run", side_effect=self.run_verifier):

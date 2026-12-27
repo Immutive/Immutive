@@ -71,6 +71,18 @@ def package_diagnostics(packages, commit, output):
     return json.loads(output.read_bytes(), object_pairs_hook=route.unique)
 
 
+def check_candidate(row, *, diagnostics=False):
+    """A matching manifest alone does not establish which checks actually ran."""
+    expected = report.candidate_checks()
+    if diagnostics:
+        expected["package_diagnostics"] = "pass"
+    require(type(row.get("schema")) is int and row["schema"] == 1
+            and row.get("checks") == expected
+            and ("package_diagnostics" in row) == diagnostics, "Invalid candidate checks")
+    if diagnostics:
+        check_diagnostics(row)
+
+
 def check_diagnostics(row):
     """Verify the recorded results without running code from a received bundle."""
     from products.Immutability.eng import verify_package as analyzer
@@ -109,8 +121,7 @@ def describe(folder, key, version, destination, commit, tags):
         require(row["product"] == key and row["id"] == name and row["version"] == version
                 and row["commit"] == commit and row["stage"] == "candidate"
                 and row["publication"] is False and row["sha256"] == digest, "Stale package evidence")
-        if key == route.IMM:
-            check_diagnostics(row)
+        check_candidate(row, diagnostics=key == route.IMM)
         hashes[path.name] = sha256(data).hexdigest()
     return report.encode(dict(metadata, schema=1, destination=destination, quality=hashes,
                               repository=route.REPOSITORY, status="tested"))
@@ -138,6 +149,7 @@ def prepare(feed, out, entries, key, version, destination, commit, tags):
         (folder / "packages").mkdir(parents=True)
         (folder / "quality").mkdir()
         for row in entries:
+            check_candidate(row)
             name = row["id"]
             require(name in route.manifest()[key]["packages"], "Unexpected package")
             path = feed / f"{name}.{version}.nupkg"

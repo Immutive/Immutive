@@ -76,7 +76,8 @@ class Migration(unittest.TestCase):
                     <id>{name}</id><version>{version}</version><projectUrl>{route.VC_PROJECT_URL}</projectUrl>
                     <repository url="{route.REPOSITORY}" commit="{commit}"/></metadata></package>""")
             row = dict(product=route.VC, id=name, version=version, commit=commit, stage="candidate",
-                       publication=False, sha256=parity.sha256(source.read_bytes()).hexdigest())
+                       publication=False, sha256=parity.sha256(source.read_bytes()).hexdigest(),
+                       schema=1, checks=release.report.candidate_checks())
             folder = root / "release"
             digest = release.prepare(feed, folder, [row], route.VC, version, "github-release", commit, [])
             candidate = folder / "packages" / source.name
