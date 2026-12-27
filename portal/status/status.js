@@ -48,9 +48,14 @@
     a.href = web + path;
     return a;
   }
-  function entry(path, title, badge, tone, detail) {
+  function entry(path, title, badge, tone, detail, fields = []) {
     const a = link(path, null, "entry");
     const copy = el("span", title, "copy");
+    for (const [name, value] of fields) {
+      const line = el("span", null, "work-info");
+      line.append(el("strong", name), "　", value);
+      copy.append(line);
+    }
     if (detail) copy.append(el("span", detail, "stamp"));
     a.append(el("span", badge, "tag " + tone), copy);
     return a;
@@ -152,12 +157,38 @@
   const items = s => s.value?.items || [];
   const label = (item, name) => item.labels.some(l => l.name === name);
   const level = item => item.labels.find(l => /^priority-[SABC]$/.test(l.name))?.name.slice(-1);
-  function itemLink(item, badge, tone = "") {
+  // Only the opening paragraph is current. Never infer state from the issue text.
+  function workFields(body, preferred) {
+    if (typeof body !== "string") return [];
+    const lines = body.trimStart().split(/\r?\n/, 6);
+    const end = lines.findIndex(line => !line.trim());
+    if ((end !== 3 && end !== 4) || end === lines.length - 1) return [];
+    const fields = lines.slice(0, end).map(line =>
+      /^\*\*([^*]+)\*\*[ \t　]+(\S.*)$/.exec(line.trimEnd())?.slice(1));
+    const [summary, current, next, extra] = fields;
+    if (summary?.[0] !== "概要" || current?.[0] !== "現状" || next?.[0] !== "次の作業" ||
+        (end === 4 && !["判断事項", "再開条件"].includes(extra?.[0]))) return [];
+    const result = [current, extra && extra[0] === preferred ? extra : next];
+    // Only explicit top-level criteria. Do not count history, examples or other phases.
+    const content = body.replace(/\r\n/g, "\n");
+    const sections = content.split(/^## 受入条件[ \t]*$/m);
+    if (sections.length === 2 && !/(?:^[ \t]*(?:`{3}|~{3})|<details\b|<!--)/im.test(sections[0])) {
+      const criteria = sections[1].split(/^[ \t]*(?:#{1,6}[ \t]|`{3}|~{3})|<details\b|<!--/im, 1)[0];
+      const boxes = [...criteria.matchAll(/^- \[([ xX])\][ \t]+\S/gm)];
+      if (boxes.length) {
+        const done = boxes.filter(box => box[1] !== " ").length;
+        result.push(["受入チェック", done + " / " + boxes.length + " 件を確認済み"]);
+      }
+    }
+    return result;
+  }
+  function itemLink(item, badge, tone = "", preferred) {
     const pr = item.pull_request;
     const kind = pr?.merged_at ? "統合" : item.state === "closed" ? "終了" : pr ? "PR" : "Issue";
     const path = (pr ? "/pull/" : "/issues/") + item.number;
     return entry(path, item.title, badge || kind, badge ? tone : pr?.merged_at ? "good" : "dim",
-      "#" + item.number + "　" + time(item.updated_at) + " 更新");
+      "#" + item.number + "　" + time(item.updated_at) + " 更新",
+      preferred && !pr ? workFields(item.body, preferred) : []);
   }
   function metric(id, data, value, urgent = false) {
     const field = byId(id);
@@ -179,9 +210,10 @@
     const active = available.filter(i => label(i, "in-progress"));
     metric("started", open, active.length);
     const alerts = [];
-    for (const [name, text, tone] of [["incident","重大障害","bad"], ["decision","判断待ち","wait"],
-                                     ["blocked","外部待ち","dim"]]) {
-      for (const item of issues.filter(i => label(i, name))) alerts.push(itemLink(item, text, tone));
+    for (const [name, text, tone, field] of [["incident","重大障害","bad","次の作業"],
+                                            ["decision","判断待ち","wait","判断事項"],
+                                            ["blocked","外部待ち","dim","再開条件"]]) {
+      for (const item of issues.filter(i => label(i, name))) alerts.push(itemLink(item, text, tone, field));
     }
     if (open.failed) alerts.unshift(note("判断・待ち状況を取得できません。" +
       (open.at ? time(open.at) + " 時点の記録です。" : ""), true));
@@ -193,10 +225,13 @@
     metric("ready", open, ready.length);
     if (open.failed) tasks.push(note("作業一覧を取得できません。" + (open.at ? time(open.at) + " 時点" : ""), true));
     tasks.push(...prs.map(i => itemLink(i, i.draft ? "下書き" : "PR")),
-      ...active.map(i => itemLink(i, "作業中")),
-      ...ready.map(i => itemLink(i, "候補 " + level(i), "dim")));
+      ...active.map(i => itemLink(i, "作業中", "", "次の作業")),
+      ...ready.map(i => itemLink(i, "候補 " + level(i), "dim", "次の作業")));
     if (!tasks.length) tasks.push(note("取得範囲に作業中の項目・着手候補はありません。"));
     rows("tasks", tasks);
+    const other = available.filter(i => !label(i, "incident") && !active.includes(i) && !ready.includes(i));
+    byId("backlog").hidden = !other.length;
+    rows("other-issues", other.map(i => itemLink(i, level(i) || "Issue", "dim", "再開条件")));
     const versions = byId("versions");
     versions.replaceChildren();
     for (const name of products) {

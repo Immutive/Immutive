@@ -54,6 +54,10 @@
       <section id="work" class="panel">
         <div class="line"><h2>進行中と着手候補</h2><a href="https://github.com/Immutive/Immutive/issues">Issue 一覧 ↗</a></div>
         <div id="tasks"></div>
+        <details id="backlog" hidden>
+          <summary>その他の未完了 Issue</summary>
+          <div id="other-issues"></div>
+        </details>
       </section>
       <section id="activity" class="panel">
         <div class="line"><h2>開発タイムライン</h2><a href="https://github.com/Immutive/Immutive/pulls?q=is%3Apr+sort%3Aupdated-desc">PR 一覧 ↗</a></div>
@@ -86,7 +90,7 @@
   </div>
   <details class="about">
     <summary>データの範囲と更新間隔</summary>
-    <p>作業状態と対象版は Issue のラベルから集計します。レビュー状況は各 PR で確認できます。公開リポジトリの記録を日本時間で表示します。画面の表示中は Issue と PR を1分、Actions と main を3分、サイトの安定版を10分ごとに確認します。検索の反映やキャッシュには遅れがあり、利用制限時は更新を休止します。GitHub に記録される前の作業は含みません。</p>
+    <p>作業状態と対象版は Issue のラベルから集計します。定型の Issue では冒頭の現状と次の作業、判断事項または再開条件を表示します。受入条件の件数は作業量の割合を示しません。レビュー状況は各 PR で確認できます。公開リポジトリの記録を日本時間で表示します。画面の表示中は Issue と PR を1分、Actions と main を3分、サイトの安定版を10分ごとに確認します。検索の反映やキャッシュには遅れがあり、利用制限時は更新を休止します。GitHub に記録される前の作業は含みません。</p>
     <p>前回の閲覧時刻だけをこのブラウザーに記録します。履歴は直近の Issue・PR の最終更新で、すべての操作の記録ではありません。各状態の件数には同じ作業が含まれる場合があります。</p>
   </details>
   <div class="line end"><a href="https://github.com/Immutive/Immutive/issues/6">全体のロードマップ ↗</a><a href="#main">先頭へ ↑</a></div>
