@@ -136,6 +136,7 @@ internal static class Checks
         }
 
         CheckOrderPages();
+        UnconfirmedCreate();
         Comparison.Verify();
         Console.WriteLine($"PASS {count} catalogue, ordering, isolation, history and comparison checks");
     }
@@ -194,6 +195,37 @@ internal static class Checks
             writer.Current.Orders[other].Lines.SequenceEqual(For(12, 1).Lines) &&
             original.Customer == "North" && original.Lines.SequenceEqual(For(10, 17).Lines),
             "Independent SQLite reader sees both complete orders and the old snapshot remains intact");
+    }
+
+    private static void UnconfirmedCreate()
+    {
+        using var file = new TestFile();
+        var store = new Store(file.Path);
+        var retry = new Ledger(store);
+        var uncertain = new Ledger(store);
+        var ordinary = new Ledger(store);
+        using var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file.Path, Pooling = false }.ToString());
+        db.Open();
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = "CREATE TRIGGER reject BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'test'); END";
+        cmd.ExecuteNonQuery();
+        Require(retry.Save(0, For(1)) == Ledger.CreateUnavailable &&
+            uncertain.Save(0, For(1)) == Ledger.CreateUnavailable, "Interrupted creates retain their original version");
+        cmd.CommandText = "DROP TRIGGER reject";
+        cmd.ExecuteNonQuery();
+        Require(retry.Reload(0) == null && retry.Version == 0 && retry.Save(0, For(1)) == null &&
+            retry.Version == 1 && retry.CanUndo, "Retry after rollback at the same revision");
+        var before = uncertain.Current;
+        Require(uncertain.Save(0, For(1)) == Ledger.VerifyCreation && !uncertain.Conflict &&
+            uncertain.Reload(0) == Ledger.VerifyCreation && uncertain.Reload(0) == Ledger.VerifyCreation &&
+            uncertain.Save(0, For(2)) == Ledger.VerifyCreation && uncertain.Version == 0 &&
+            ReferenceEquals(uncertain.Current, before) && !uncertain.CanUndo && uncertain.Selected == 0,
+            "An identical order in another session does not prove our own success");
+        Require(ordinary.Save(0, For(1)) != null && ordinary.Reload(0) == null &&
+            ordinary.Version == 1 && ordinary.Current.Orders.Count == 1 && ordinary.Current.Reserved[1] == 1,
+            "Known stale creates may refresh without an ambiguous acknowledgement");
+        Require(ordinary.Save(0, For(1)) == null && retry.Save(0, For(1)) != null &&
+            retry.Reload(0) == null && retry.Version == 2, "Successful retry clears uncertainty");
     }
 
     private static void CheckOrderPages()
