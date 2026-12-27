@@ -19,7 +19,7 @@ internal static class EditingContracts
             """, path: "Owner.cs");
         var leaf = CSharpSyntaxTree.ParseText("""
             using Immutive.Immutability;
-            [Immutable] sealed record Leaf(Leaf? Next, int Id, int Samples);
+            [Immutable] sealed record Leaf(Leaf? Next, int Id, int @event);
             """, path: "Leaf.cs");
         var compilation = empty.AddSyntaxTrees(owner, leaf);
         GeneratorDriver driver = CSharpGeneratorDriver.Create(new MarkerGenerator());
@@ -35,7 +35,7 @@ internal static class EditingContracts
         })
         {
             var text = leaf.GetText();
-            var start = text.ToString().IndexOf(previous + " Samples", StringComparison.Ordinal);
+            var start = text.ToString().IndexOf(previous + " @event", StringComparison.Ordinal);
             var edited = leaf.WithChangedText(text.WithChanges(new TextChange(new TextSpan(start, previous.Length), replacement)));
             compilation = compilation.ReplaceSyntaxTree(leaf, edited);
             leaf = edited;
@@ -76,8 +76,8 @@ internal static class EditingContracts
             if (id == "") return;
             foreach (var (tree, type, path) in new[]
             {
-                (owner, "Owner", "Owner.Items<T>.Samples"), (owner, "Short", "Short.Head.Samples"),
-                (owner, "Branch", "Branch.Rows<T>.Samples"), (edited, "Leaf", "Leaf.Samples"),
+                (owner, "Owner", "Owner.Items<T>.@event"), (owner, "Short", "Short.Head.@event"),
+                (owner, "Branch", "Branch.Rows<T>.@event"), (edited, "Leaf", "Leaf.@event"),
             })
             {
                 var start = tree.GetText().ToString().IndexOf(type + "(", StringComparison.Ordinal);
