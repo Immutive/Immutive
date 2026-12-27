@@ -21,7 +21,8 @@ class Integration(unittest.TestCase):
         self.assertEqual(affected(["T", "policy/development.md"]), ALL)
 
     def test_research_does_not_publish_or_disable_product_checks(self):
-        for name in ("contract-analysis", "interning", "ownership", "semantic-collections", "value-sequences"):
+        for name in ("contract-analysis", "interning", "ownership", "semantic-collections",
+                     "validated-updates", "value-sequences"):
             path = f"docs/experiments/{name}/Program.cs"
             self.assertEqual(affected(["M", path]), set())
             self.assertEqual(set(route.select([path], route.manifest())["direct"]), set(route.PRODUCTS))
