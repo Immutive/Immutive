@@ -21,8 +21,24 @@ public sealed class EditField<T>
     /// <summary>Typed value before draft edits.</summary>
     public T OriginalValue { get; }
     /// <summary>Latest successfully converted value, or the original value if unchanged.</summary>
-    public T Value => cursor.Find()?.Values is { } map && map.TryGetValue(index, out var value)
+    public T Value => Read(cursor.Find());
+
+    private T Read(Node? node) => node?.Values is { } map && map.TryGetValue(index, out var value)
         ? (T)value! : OriginalValue;
+
+    /// <summary>Read the current typed input, including the original or an accepted null. Returns false with default on conversion failure. Domain rules are separate.</summary>
+    public bool TryGetInputValue([System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out T value)
+    {
+        var node = cursor.Find();
+        if (node?.Invalid?.ContainsKey(index) == true)
+        {
+            value = default;
+            return false;
+        }
+        value = Read(node);
+        return true;
+    }
+
     /// <summary>Whether the draft holds a replacement value.</summary>
     public bool IsChanged => cursor.Find()?.Values?.ContainsKey(index) == true;
     /// <summary>Text that could not be converted, or null.</summary>

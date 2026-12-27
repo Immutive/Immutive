@@ -11,7 +11,7 @@ from playwright.sync_api import expect, sync_playwright
 
 def check_review(page):
     find = page.locator
-    capacity, review = find(".capacity input"), find(".sv-review")
+    capacity, review = find('.sv-control input[inputmode="numeric"]'), find(".sv-review")
     page.set_viewport_size({"width": 390, "height": 844})
     review.click()
     expect(find(".review-tip")).to_be_visible()
@@ -92,7 +92,7 @@ def check(page, url):
     expect(find(".brand")).to_have_js_property("hash", "#examples", timeout=30_000)
     expect(find("h1")).to_have_text("バックグラウンド処理")
     page.goto(urljoin(url, "?lang=en"))
-    expect(find("#language")).to_be_visible()
+    expect(find("#language")).to_be_visible(timeout=30_000)
     page.wait_for_function("document.images[0].naturalWidth > 0 && !!getComputedStyle(document.body).getPropertyValue('--ink')")
     # A static host only supplies the initial files. Edits and imports must
     # keep working even when the host is unavailable after startup.
@@ -117,7 +117,9 @@ def check(page, url):
         target.press("Tab")
 
     save = find(".sv-save")
-    capacity = find(".capacity input")
+    capacity = find('.sv-control input[inputmode="numeric"]')
+    expect(capacity).to_have_attribute("type", "text")
+    expect(capacity).to_have_accessible_description("/ 64")
     find("#remove").evaluate("button => {button.click();button.click()}")
     slots = find(".sv-table tr td:last-child input")
     expect(slots).to_have_count(1)
@@ -138,14 +140,49 @@ def check(page, url):
     # cannot tell us whether Blazor has applied the new render.
     expect(find('div[lang="en-US"]')).to_be_visible()
     expect(capacity).to_have_value("invalid")
-    # 5 + 3 is fixed. A queue is only responsible for its own excess.
+    expect(capacity).to_have_attribute("aria-invalid", "true")
+    expect(capacity).to_have_accessible_description(find(".sv-error").first.inner_text() + " / 64")
+    # One total violation targets Capacity and every contributing queue.
+    change(capacity, 7)
+    expect(find(".sv-summary")).to_contain_text("3 invalid fields")
+    for cell in (capacity, slots.first, slots.nth(1)):
+        expect(cell).to_have_attribute("aria-invalid", "true")
+        error = find("#" + cell.get_attribute("aria-describedby").split()[0])
+        expect(error).to_contain_text("8 slots")
+        error.click()
+        expect(cell).to_be_focused()
+    find("#row").select_option("1")
+    find("#down").click()
+    expect(slots.first).to_have_value("3")
+    for cell in (slots.first, slots.nth(1)):
+        find("#" + cell.get_attribute("aria-describedby").split()[0]).click()
+        expect(cell).to_be_focused()
+    find("#undo").click()
+    expect(slots.first).to_have_value("5")
+    change(capacity, 8)
+    expect(save).to_be_enabled()
+    find("#undo").click()
+    expect(save).to_be_disabled()
+    change(slots.nth(1), "oops")
+    expect(slots.nth(1)).to_have_attribute("aria-invalid", "true")
+    for cell in (capacity, slots.first):
+        expect(cell).to_have_attribute("aria-invalid", "false")
+    expect(save).to_be_disabled()
+    change(slots.nth(1), 3)
+    expect(capacity).to_have_attribute("aria-invalid", "true")
+
+    # The additional single-queue diagnostic clears independently.
     for limit, first, second in ((4, True, False), (5, False, False), (2, True, True), (8, False, False)):
         change(capacity, limit)
         expect(capacity).to_have_attribute("aria-invalid", str(limit < 8).lower())
         for cell, invalid in ((slots.first, first), (slots.nth(1), second)):
-            expect(cell).to_have_attribute("aria-invalid", str(invalid).lower())
-            if invalid:
-                expect(find("#" + cell.get_attribute("aria-describedby"))).to_contain_text(f"capacity of {limit}")
+            expect(cell).to_have_attribute("aria-invalid", str(limit < 8).lower())
+            if limit < 8:
+                error = find("#" + cell.get_attribute("aria-describedby").split()[0])
+                if invalid:
+                    expect(error).to_contain_text(f"capacity of {limit}")
+                else:
+                    expect(error).to_contain_text("8 slots")
         expect(find("#allocation")).to_contain_text("8 / 10")
     expect(save).to_be_enabled()
     change(capacity, 4)
@@ -158,7 +195,9 @@ def check(page, url):
     expect(save).to_be_disabled()
     expect(find("#allocation")).to_contain_text("8 / 10")
     change(slots.first, 64)
-    expect(find(".sv-error").first).to_contain_text("Reduce the total")
+    expect(capacity).to_have_attribute("aria-invalid", "false")
+    for cell in (slots.first, slots.nth(1)):
+        expect(find("#" + cell.get_attribute("aria-describedby"))).to_contain_text("Reduce the total")
     change(slots.first, 3)
     expect(find(".sv-error").first).to_contain_text("6 slots")
     change(slots.nth(1), 1)
@@ -210,6 +249,26 @@ def check(page, url):
         original_export = find("#export").get_attribute("href")
         legacy = {"name": "old.json", "mimeType": "application/json",
                   "buffer": b'{"version":1,"capacity":4,"queues":[{"id":5,"name":"Jobs","slots":2}]}'}
+
+        previous = find("#previous")
+        expect(previous).to_be_enabled()
+        change(capacity, "not a number")
+        expect(capacity).to_have_attribute("aria-invalid", "true")
+        expect(previous).to_be_disabled()
+        expect(upload).to_be_disabled()
+        expect(save).to_be_disabled()
+        expect(find("#allocation")).to_contain_text("5 / 8")
+        expect(find("#export")).to_have_attribute("href", original_export)
+        find("#undo").click()
+        expect(capacity).to_have_value("8")
+        expect(find("#redo")).to_be_enabled()
+        expect(upload).to_be_enabled()
+        previous.click()
+        expect(find("#allocation")).to_contain_text("4 / 8")
+        expect(find("#redo")).to_be_disabled()
+        find("#next").click()
+        expect(find("#allocation")).to_contain_text("5 / 8")
+        expect(find("#export")).to_have_attribute("href", original_export)
 
         # Gate the browser's actual Blob read. Deliver a queued event even though
         # inert now blocks new pointer input. No sleeps or server test endpoints.
@@ -320,6 +379,16 @@ def check(page, url):
         duplicate = legacy["buffer"].replace(b'"capacity":4', b'"capacity":3,"capacity":4')
         upload.set_input_files({**legacy, "buffer": duplicate})
         expect(find("#result")).to_contain_text("failed")
+        expect(find("#allocation")).to_contain_text("5 / 8")
+        expect(find("#export")).to_have_attribute("href", original_export)
+        invalid = {**legacy, "buffer": legacy["buffer"].replace(b'"capacity":4', b'"capacity":1')}
+        upload.set_input_files(invalid)
+        expect(find("#result")).to_contain_text("exceeding the capacity of 1")
+        expect(find("#export")).to_have_attribute("href", original_export)
+        too_many = {**legacy, "buffer": b'{"version":1,"capacity":7,"queues":['
+                    b'{"id":41,"name":"A","slots":5},{"id":7,"name":"B","slots":3}]}'}
+        upload.set_input_files(too_many)
+        expect(find("#result")).to_contain_text("8 slots")
         expect(find("#allocation")).to_contain_text("5 / 8")
         expect(find("#export")).to_have_attribute("href", original_export)
         upload.set_input_files(legacy)

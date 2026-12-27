@@ -21,7 +21,11 @@ internal sealed record ArrayGuard(int Limit, bool LengthFirst)
         var root = tree.GetRoot();
         var draft = draftTree.GetRoot().DescendantNodes().OfType<RecordDeclarationSyntax>()
             .Where(t => t.Identifier.ValueText == "Draft").ToArray();
-        string owner = order ? "Book" : "Settings", method = order ? "Add" : "Accept";
+        // The application returns a rejection and its reasons together. The standalone
+        // pool binding fixtures below still have a direct Accept method.
+        bool detailed = !order && root.DescendantNodes().OfType<MethodDeclarationSyntax>()
+            .Any(m => m.Identifier.ValueText == "Evaluate" && m.Parent is RecordDeclarationSyntax { Identifier.ValueText: "Settings" });
+        string owner = order ? "Book" : "Settings", method = order ? "Add" : detailed ? "Evaluate" : "Accept";
         var methods = root.DescendantNodes().OfType<MethodDeclarationSyntax>()
             .Where(m => m.Identifier.ValueText == method && m.Parent is RecordDeclarationSyntax r &&
                 r.Identifier.ValueText == owner).ToArray();
@@ -31,14 +35,25 @@ internal sealed record ArrayGuard(int Limit, bool LengthFirst)
             !definition.Modifiers.Any(SyntaxKind.SealedKeyword) || definition.Modifiers.Any(SyntaxKind.PartialKeyword) ||
             methods is not [{ Body: { } body } declaration] || model.GetDeclaredSymbol(declaration) is not { } symbol)
             throw unsupported;
+        if (detailed)
+        {
+            var entry = declaration.Parent!.ChildNodes().OfType<MethodDeclarationSyntax>()
+                .Where(m => m.Identifier.ValueText == "Accept").ToArray();
+            if (entry is not [var accept] || !SyntaxFactory.AreEquivalent(accept,
+                SyntaxFactory.ParseMemberDeclaration("public static Settings? Accept(Draft? draft) => Evaluate(draft).Value;")))
+                throw unsupported;
+        }
         var draftType = compilation.GetSemanticModel(draftTree).GetDeclaredSymbol(definition);
         if (draftType?.TypeKind != TypeKind.Class || draftType.DeclaringSyntaxReferences.Length != 1)
             throw unsupported;
         int index = order ? 2 : 0;
         if (body.Statements.Count <= index || body.Statements[index] is not IfStatementSyntax {
-                Else: null, Statement: ReturnStatementSyntax { Expression: LiteralExpressionSyntax result } } check ||
-            !(order ? result.Token.Value is string { Length: > 0 } : result.IsKind(SyntaxKind.NullLiteralExpression)) ||
-            model.GetDiagnostics(check.Span).Any(d => d.Severity == DiagnosticSeverity.Error))
+                Else: null, Statement: ReturnStatementSyntax { Expression: { } result } } check ||
+            !(order ? result is LiteralExpressionSyntax { Token.Value: string { Length: > 0 } } :
+                detailed ? result is TupleExpressionSyntax { Arguments: [var first, _] } &&
+                    first.Expression.IsKind(SyntaxKind.NullLiteralExpression) :
+                    result.IsKind(SyntaxKind.NullLiteralExpression)) ||
+            model.GetDiagnostics(check.Condition.Span).Any(d => d.Severity == DiagnosticSeverity.Error))
             throw unsupported;
 
         if (order && (!SyntaxFactory.AreEquivalent(body.Statements[0], SyntaxFactory.ParseStatement("result = this;")) ||

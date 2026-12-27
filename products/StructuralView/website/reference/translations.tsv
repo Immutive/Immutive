@@ -746,6 +746,8 @@ Override the resolved label for a member.	メンバーのラベルを決定し�
 Supply a view-specific diagnostic for a member.	このビュー固有の診断をメンバーに対して指定します。
 Decide whether a row appears in this view.	このビューに行を表示するかを決定します。
 Templates receive guarded input operations, without exposing the draft or a raw setter.	テンプレートには制限を適用した入力操作を渡します。下書きや直接値を書き込むセッターは公開しません。
+HTML inputmode for the standard text input, such as numeric or decimal.	標準テキスト入力に numeric や decimal などの HTML inputmode を指定します。
+Optional text derived from the current converted draft value. Evaluated only for standard controls that allow editing and copying and have no conversion failure.	現在の変換済み下書き値に応じた補足文言です。標準入力で、変換に失敗しておらず、編集とコピーを許可された項目で評価します。
 Submit text to the guarded cell and return conversion success.	制限を適用したセルに文字列を渡し、変換の成否を返します。
 Bind the input element so the editor can focus it.	エディターがフォーカスを移せるように入力要素を結び付けます。
 Element identifier for the template input.	テンプレートの入力要素の ID です。
@@ -914,3 +916,5 @@ The generator supplies the rule code, affected members and model type. For a tra
 Stable rule code, independent of the display language.	表示言語にかかわらず規則を識別する固定のコードです。
 Names of the affected properties in rule argument order.	違反した規則の引数順に並べた対象のプロパティ名です。
 Read the message in the requested language without rerunning the rule. Missing or malformed templates fall back to the code.	再判定せずに指定した言語で違反の文言を取得します。翻訳が見つからない場合や書式に誤りがある場合はコードを返します。
+Read the current typed input, including the original or an accepted null. Returns false with default on conversion failure. Domain rules are separate.	未編集時の元の値や許可された null を含む、現在の型付き入力を読みます。変換失敗時は false を返し、出力は default です。業務規則は別に検証します。
+Whether a typed change or unconverted input would be lost by discarding this draft. Check saving and external updates separately.	下書きの破棄で失われる型付きの変更または未変換入力があるかどうか。保存中や外部更新の状態は別に確認します。

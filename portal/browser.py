@@ -243,7 +243,7 @@ def check_examples(page, base, home, lang, screens):
         if width == 390:
             check_touch_edit(page, slug)
         if slug == editor and width == 390:
-            capacity = page.locator(".capacity input")
+            capacity = page.locator('.sv-control input[inputmode="numeric"]')
             capacity.fill("7")
             capacity.press("Tab")
             expect(page.locator(".sv-save")).to_be_disabled()

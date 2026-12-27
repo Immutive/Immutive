@@ -13,53 +13,93 @@ internal sealed record RowSearch(IntegerSource Parent, int MaxRows, int MaxUnits
         var business = Impact.Resource("Business.cs");
         var guard = ArrayGuard.Read(stock, source, stock ? business : null, out _);
         var parent = IntegerSource.Read(stock ? business : source, stock);
-        var body = CSharpSyntaxTree.ParseText(source).GetRoot().DescendantNodes()
-            .OfType<MethodDeclarationSyntax>().Where(m => m.Identifier.ValueText == (stock ? "Add" : "Accept")
-                && m.Parent is RecordDeclarationSyntax owner &&
-                owner.Identifier.ValueText == (stock ? "Book" : "Settings")).Single().Body!;
+        var root = CSharpSyntaxTree.ParseText(source).GetRoot();
         var unsupported = new NotSupportedException("Recheck the row bounds, accumulation and parent call.");
-        int index = stock ? 5 : 3; // reviewed position after the array, ID and accumulator checks
-        if (guard.LengthFirst || body.Statements.Count != (stock ? 10 : 5) ||
-            body.Statements[index] is not ForEachStatementSyntax { Statement: BlockSyntax loop } rows ||
+        BlockSyntax Method(string owner, string method)
+        {
+            var matches = root.DescendantNodes().OfType<MethodDeclarationSyntax>().Where(m =>
+                m.Identifier.ValueText == method && m.Parent is TypeDeclarationSyntax type &&
+                type.Identifier.ValueText == owner).ToArray();
+            return matches is [{ Body: { } block }] ? block : throw unsupported;
+        }
+
+        // Drift checks for the reviewed adapters, not a proof of arbitrary loops.
+        var commit = stock ? Method("Book", "Add") : Method("Settings", "Evaluate");
+        int index = stock ? 5 : 2;
+        if (guard.LengthFirst || commit.Statements.Count != (stock ? 10 : 5) ||
+            commit.Statements[index] is not ForEachStatementSyntax { Statement: BlockSyntax loop } rows ||
             rows.Identifier.ValueText != (stock ? "line" : "row") ||
             rows.Expression.ToString() != (stock ? "draft.Lines" : "draft.Queues") ||
-            loop.Statements.Count != (stock ? 3 : 2) ||
-            loop.Statements[^2] is not IfStatementSyntax { Else: null, Statement: ReturnStatementSyntax } check)
-            throw unsupported;
+            loop.Statements.Count != 2 || !SyntaxFactory.AreEquivalent(loop.Statements[1],
+                SyntaxFactory.ParseStatement(stock ?
+                    "if (!totals.Include(line.Id, line.Product, line.Quantity)) return \"Use 1 to 100 units per line.\";" :
+                    "check.Add(row.Id, row.Name, row.Slots);"))) throw unsupported;
 
-        var quantity = stock ? "line.Quantity" : "row.Slots";
-        var patterns = check.Condition.DescendantNodesAndSelf().OfType<IsPatternExpressionSyntax>()
-            .Where(p => p.Expression.ToString() == quantity).ToArray();
+        var collect = stock ? Method("LineTotals", "Include") : Method("QueueValidation", "Add");
+        var check = stock ? Method("LineTotals", "Check") : Method("Inputs", "Check");
+        var bounds = stock ? Method("LineTotals", "OutsideRange") : collect;
+        var patterns = bounds.DescendantNodes().OfType<IsPatternExpressionSyntax>()
+            .Where(p => p.Expression.ToString() == (stock ? "quantity" : "slots")).ToArray();
         if (patterns is not [{ Pattern: BinaryPatternSyntax {
                 Right: RelationalPatternSyntax { Expression: LiteralExpressionSyntax { Token.Value: int cap } } } }] ||
-            cap < 1 || (long)cap * guard.Limit > int.MaxValue)
-            throw unsupported;
-        string condition = (stock ? "" : "row is null || row.Id < 1 || !ids.Add(row.Id) || !ValidName(row.Name) || ")
-            + $"{quantity} is < 1 or > {cap}";
-        var sum = stock ? "totals[line.Product] = totals.GetValueOrDefault(line.Product) + line.Quantity;"
-                        : "sum += row.Slots;";
-        var call = stock ? "Allocation.TryCreate(p.OnHand, taken, quantity, out _, out _)"
-                         : "Budget.TryCreate(p.Minimum, p.Capacity, sum, out var pool, out _)";
-        if (!SyntaxFactory.AreEquivalent(check.Condition, SyntaxFactory.ParseExpression(condition)) ||
-            !SyntaxFactory.AreEquivalent(loop.Statements[^1], SyntaxFactory.ParseStatement(sum)))
-            throw unsupported;
+            cap < 1 || (long)cap * guard.Limit > int.MaxValue) throw unsupported;
+        static bool Matches(StatementSyntax actual, string expected) =>
+            SyntaxFactory.AreEquivalent(actual, SyntaxFactory.ParseStatement(expected));
 
-        // These shapes are drift checks for the two adapters, not a proof of the loops.
-        ExpressionSyntax applied;
         if (stock)
         {
-            if (body.Statements[index + 2] is not ForEachVariableStatementSyntax { Statement: BlockSyntax
-                    { Statements: [_, _, IfStatementSyntax { Condition: PrefixUnaryExpressionSyntax negation,
-                        Statement: ReturnStatementSyntax }, _] } } ||
-                !negation.IsKind(SyntaxKind.LogicalNotExpression))
-                throw unsupported;
-            applied = negation.Operand;
+            if (bounds.Statements is not [var range] || !Matches(range, $"return quantity is < 1 or > {cap};") ||
+                collect.Statements.Count != 3 ||
+                !Matches(collect.Statements[0], "bool outside = OutsideRange(quantity);") ||
+                !Matches(collect.Statements[1], """
+                    if (product is int sku)
+                    {
+                        if (!totals.TryGetValue(sku, out var group)) totals.Add(sku, group = new());
+                        group.Keys.Add(key);
+                        group.Quantity += outside ? null : quantity;
+                    }
+                    """) || !Matches(collect.Statements[2], "return !outside;") ||
+                !Matches(commit.Statements[7], """
+                    foreach (var issue in totals.Check(products, this, (sku, units) => counts = counts.SetItem(sku, units)))
+                        return issue.Message;
+                    """) ||
+                check.Statements is not [ForEachVariableStatementSyntax { Statement: BlockSyntax group } groups] ||
+                groups.Expression.ToString() != "totals" || group.Statements.Count != 7 ||
+                !Matches(group.Statements[0], "var p = products.Get(sku);") ||
+                !Matches(group.Statements[1], "int taken = basis.Reserved.GetValueOrDefault(sku);") ||
+                !Matches(group.Statements[3], """
+                    if (p != null)
+                    {
+                        if (group.Quantity is not int quantity) continue;
+                        if (Allocation.TryCreate(p.OnHand, taken, quantity, out _, out rules))
+                        {
+                            reserve?.Invoke(sku, taken + quantity);
+                            continue;
+                        }
+                    }
+                    """)) throw unsupported;
         }
-        else if (body.Statements[index + 1] is ReturnStatementSyntax { Expression: ConditionalExpressionSyntax choice })
-            applied = choice.Condition;
-        else throw unsupported;
-        if (!SyntaxFactory.AreEquivalent(applied, SyntaxFactory.ParseExpression(call)))
-            throw unsupported;
+        else
+        {
+            var finish = Method("QueueValidation", "Finish");
+            if (collect.Statements.Count != 5 || !Matches(collect.Statements[2], $$"""
+                    if (slots is < 1 or > {{cap}})
+                    {
+                        (issues ??= []).Add(new("Slots", [Slots(key)], slots));
+                        sum = null;
+                        return;
+                    }
+                    """) || !Matches(collect.Statements[3], "sum += slots;") ||
+                !Matches(commit.Statements[1], "var check = new QueueValidation(p.Minimum, p.Capacity, draft.Queues.Length);") ||
+                !Matches(commit.Statements[3], "var (pool, issues) = check.Finish();") ||
+                !Matches(commit.Statements[4], "return pool is null ? (null, issues) : (new Settings(pool, new(draft.Queues)), issues);") ||
+                finish.Statements is not [var input, var apply, ForEachStatementSyntax, ReturnStatementSyntax] ||
+                !Matches(input, "var input = new Inputs(minimum, capacity, sum);") ||
+                !Matches(apply, "var (pool, rules) = checkPool is null ? input.Check() : checkPool(input);") ||
+                check.Statements is not [var create, var result] ||
+                !Matches(create, "Budget.TryCreate(Minimum ?? -1, Capacity ?? -1, Total ?? -1, out var pool, out var rules);") ||
+                !Matches(result, "return (pool, rules);")) throw unsupported;
+        }
         return new(parent, guard.Limit, cap, stock);
     }
 

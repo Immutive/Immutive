@@ -100,7 +100,7 @@ def exercise_scores(page):
     # One field edit and two reordered survivors. Keyless lists use zero-based indices.
     review = scores.locator(".sv-review")
     expect(review).to_contain_text("(3)")
-    expect(scores.locator(".sv-summary")).to_have_text("3 changed · 0 errors")
+    expect(scores.locator(".sv-summary")).to_have_text("3 changed · 0 invalid fields")
     review.press("Enter")
     expect(scores.locator(".sv-diff tbody td")).to_have_text([
         "5", "6", "Index 1", "Index 0", "Index 0", "Index 1"

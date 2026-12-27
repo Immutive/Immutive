@@ -34,8 +34,11 @@ internal static partial class Documents
     internal static byte[] Serialize(Limits pool, ImmutableArray<QueueRule> queues) =>
         JsonSerializer.SerializeToUtf8Bytes(new FileData<ImmutableArray<QueueRule>>(2, pool, queues), Wire.Default.DraftFile);
 
-    public static Settings? Import(ReadOnlyMemory<byte> bytes)
+    public static Settings? Import(ReadOnlyMemory<byte> bytes) => Import(bytes, out _);
+
+    public static Settings? Import(ReadOnlyMemory<byte> bytes, out IReadOnlyList<SettingsIssue> issues)
     {
+        issues = [];
         if (bytes.Length > Limit) return null;
         try
         {
@@ -49,7 +52,10 @@ internal static partial class Documents
                 2 when root.Deserialize(Wire.Default.DraftFile) is { } file => new Draft(file.Pool, file.Queues),
                 _ => null
             };
-            return Settings.Accept(candidate);
+            if (candidate is null) return null;
+            var result = Settings.Evaluate(candidate);
+            issues = result.Issues;
+            return result.Value;
         }
         catch (JsonException) { return null; }
     }

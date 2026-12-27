@@ -122,8 +122,7 @@ internal sealed class EditValidation<T>(StructureSchema<T> schema, Dictionary<st
         public void Field<V>(EditMember member, EditField<V> field, bool nullable)
         {
             var (info, target) = Resolve(member);
-            if (field.InvalidText is not null) return;
-            var value = field.Value;
+            if (!field.TryGetInputValue(out var value)) return;
             values.Add(info.Name, (typeof(V), value, target));
             owner.checkedValues?.Add(target, value);
             if (capturing) return;

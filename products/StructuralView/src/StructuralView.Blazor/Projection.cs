@@ -16,6 +16,7 @@ internal sealed record Item(EditMember Member, string Label, string Tab, string 
     internal Item[]? Children { get; init; }
     internal bool IsTable { get; init; }
     internal string? StorageLabel { get; init; }
+    internal Func<string?>? Supplement { get; init; }
     internal bool Converted => StorageLabel != null;
     internal string? OriginalText => Converted ? $"{StorageLabel} {Before}" : Before;
     internal EditAccess Access { get; init; }
@@ -132,12 +133,15 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         void Undo() { if (cell.Access.CanEdit) field.Revert(); }
         string Exact(V value) => value is null ? "null" :
             value is string { Length: 0 } ? "\"\"" : Scalar<V>.Format(value, culture);
+        string? Supplement() => cell.Access is { CanEdit: true, CanCopy: true } && field.TryGetInputValue(out var value)
+            ? style.Supplement!(value) : null;
         Register(Tab(style));
         // Review and exports contain storage values, even when an editor has a custom unit label.
         Items.Add(new(m, label, Tab(style), Panel(style), table, row, Join(trail, storage ?? label), style, input, null,
             Exact(field.OriginalValue), Exact(field.Value), field.IsChanged, nullable,
             nullable && field.Value is null && field.InvalidText == null, Clear, Undo, converted ? typeof(object) : Scalar<V>.Type, error) { StorageLabel = storage, DetailState = detail == null ? null : (field.Value, field.InvalidText),
-                TableAddress = tableAddress, RowKey = rowKey, ParentAddress = detail?.Address, Bands = Bands(style) });
+                TableAddress = tableAddress, RowKey = rowKey, ParentAddress = detail?.Address, Bands = Bands(style),
+                Supplement = style.Supplement == null || style.Template != null ? null : Supplement });
     }
 
     public void Display<V>(EditMember m, Func<V> read)
@@ -257,7 +261,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
                 view.TryStorageOrder(rows)) continue;
             // Pending review, reveal, policies and grouping need the full projection.
             if (paged && !sparse && !changesOnly && !allRows && pages.Reveal == null && request == null &&
-                !session.HasChanges && !session.HasInvalidInput && view.CanPageSort)
+                !session.HasPendingChanges && view.CanPageSort)
             {
                 pageSort = view;
                 continue;

@@ -12,16 +12,14 @@ internal static class Aggregate
         var watch = Stopwatch.StartNew();
         long allocated = GC.GetAllocatedBytesForCurrentThread();
         string ledger = Impact.Resource("Ledger.cs"), settings = Impact.Resource("Model.cs");
-        if (!ledger.Contains("internal const int Limit = 100;") ||
-            !ledger.Contains("draft.Lines.Length > Limit") || !ledger.Contains("line.Quantity is < 1 or > 100") ||
-            !ledger.Contains("totals[line.Product] = totals.GetValueOrDefault(line.Product) + line.Quantity;") ||
-            Settings.MaxRows != 32 || !settings.Contains("draft.Queues.Length > MaxRows") ||
-            !settings.Contains("row.Slots is < 1 or > 64") || !settings.Contains("sum += row.Slots;"))
+        var orders = RowSearch.Read(true, ledger);
+        var queues = RowSearch.Read(false, settings);
+        if (orders is not { MaxRows: 100, MaxUnits: 100 } || queues is not { MaxRows: 32, MaxUnits: 64 })
             throw new NotSupportedException("Review the row guards and sum operations before replaying.");
 
-        var stock = IntegerSource.Read(Impact.Resource("Business.cs"), true);
+        var stock = orders.Parent;
         var accept = stock.Compile();
-        var budget = IntegerSource.Read(settings, false);
+        var budget = queues.Parent;
         using var solver = new Solver();
         solver.Run($"""
             (set-option :timeout 2000)

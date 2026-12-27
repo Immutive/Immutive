@@ -31,7 +31,7 @@
     if (!review && view.ListIssues != null) CheckVisibleLists(view, visible, current);
     bool restricted = view.Issues.Restricted ||
         (edit.HasInvalidInput && !leaves.Any(i => i.Input?.Binding.Cell.IsInvalid == true));
-    bool dirty = edit.HasChanges || edit.HasInvalidInput;
+    bool dirty = edit.HasPendingChanges;
     bool warnings = problems.Any(p => p.Warning);
 }
 @if (dirty && WarnOnLeave)
@@ -628,7 +628,7 @@
             if (Schema == null || Value == null) throw new InvalidOperationException("Supply Session or Schema and Value.");
             if (owned == null || !ReferenceEquals(Schema.Schema, definition) || !ReferenceEquals(Value, source))
             {
-                if (owned != null && (owned.HasChanges || owned.HasInvalidInput || owned.IsSaving))
+                if (owned != null && (owned.HasPendingChanges || owned.IsSaving))
                 {
                     notice = Text.ExternalUpdate;
                 }
@@ -792,6 +792,12 @@
         title="@(item.Changed && item.Input?.Access.CanCopy == true ? Text.BeforePrefix + item.OriginalText : null)">
         @if (item.Input is { } input)
         {
+            var supplement = item.Supplement?.Invoke();
+            var hintId = item.Style.Hint == null ? null : input.Id + "-hint";
+            var supplementId = string.IsNullOrEmpty(supplement) ? null : input.Id + "-supplement";
+            var description = ErrorId(item);
+            if (hintId != null) description = description == null ? hintId : $"{description} {hintId}";
+            if (supplementId != null) description = description == null ? supplementId : $"{description} {supplementId}";
             <label for="@input.Id">
                 @item.Label @if (item.Changed) { <strong>@Options.ChangedMark @Text.Changed</strong> }
             </label>
@@ -802,12 +808,12 @@
             else if (!input.Access.CanEdit)
             {
                 <input @ref="input.Element" id="@input.Id"
-                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" readonly disabled="@(!input.Access.Focusable)" value="@input.Text" />
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@description" readonly disabled="@(!input.Access.Focusable)" value="@input.Text" />
             }
             else if (item.Kind == typeof(bool) && !item.Unset)
             {
                 <input @ref="input.Element" id="@input.Id"
-                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" type="checkbox" checked="@(input.Text == bool.TrueString)"
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@description" type="checkbox" checked="@(input.Text == bool.TrueString)"
                     @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
             }
             else if (item.Kind!.IsEnum && item.Kind.IsDefined(typeof(FlagsAttribute), false) &&
@@ -815,7 +821,7 @@
             {
                 var options = Flags.Options(item.Kind).ToArray();
                 var bits = Flags.Read(item.Kind, input);
-                <div role="group" aria-label="@item.Label">
+                <div role="group" aria-label="@item.Label" aria-describedby="@description">
                     @foreach (var option in options)
                     {
                         <label>
@@ -834,7 +840,7 @@
             else if (item.Kind.IsEnum && !item.Kind.IsDefined(typeof(FlagsAttribute), false))
             {
                 <select @ref="input.Element" id="@input.Id"
-                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" value="@input.Text" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)">
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@description" value="@input.Text" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)">
                     @if (!Enum.GetNames(item.Kind).Contains(input.Text))
                     {
                         <option disabled value="@input.Text">@input.Text</option>
@@ -849,9 +855,11 @@
             {
                 <input @ref="input.Element" id="@input.Id" type="@(item.Kind == typeof(DateOnly) ? "date" : "text")"
                     value="@input.Text" placeholder="@item.Style.Placeholder"
-                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@ErrorId(item)" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
+                    inputmode="@(item.Kind == typeof(DateOnly) ? null : item.Style.InputMode)"
+                    aria-invalid="@Pressed(input.Invalid)" aria-describedby="@description" @onchange="e => input.Input(e.Value?.ToString() ?? string.Empty)" />
             }
-            @if (item.Style.Hint != null) { <small>@item.Style.Hint</small> }
+            @if (hintId != null) { <small id="@hintId">@item.Style.Hint</small> }
+            @if (supplementId != null) { <small class="sv-supplement" id="@supplementId">@supplement</small> }
             @if (item.Nullable && input.Access.CanEdit)
             {
                 @if (item.Unset && item.Kind == typeof(string))

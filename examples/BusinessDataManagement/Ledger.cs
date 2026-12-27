@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Immutive.StructuralView;
 
 namespace BusinessDataManagement;
 
@@ -31,24 +32,79 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
             return "Enter a customer name of up to 60 characters without outer spaces.";
         if (draft.Lines.IsDefaultOrEmpty || draft.Lines.Length > Limit) return "Use 1 to 100 lines.";
         var keys = new HashSet<int>();
-        var totals = new Dictionary<int, int>();
+        var totals = new LineTotals();
         foreach (var line in draft.Lines)
         {
             if (line == null || line.Id <= 0 || !keys.Add(line.Id)) return "Each line needs a unique number.";
-            if (line.Quantity is < 1 or > 100) return "Use 1 to 100 units per line.";
-            totals[line.Product] = totals.GetValueOrDefault(line.Product) + line.Quantity;
+            if (!totals.Include(line.Id, line.Product, line.Quantity)) return "Use 1 to 100 units per line.";
         }
         var counts = Reserved;
-        foreach (var (sku, quantity) in totals)
-        {
-            if (products.Get(sku) is not { } p) return $"Unknown product #{sku}.";
-            int taken = Reserved.GetValueOrDefault(sku);
-            if (!Allocation.TryCreate(p.OnHand, taken, quantity, out _, out _))
-                return $"#{sku} · {p.Name} has {p.OnHand - taken} available. The order requests {quantity}.";
-            counts = counts.SetItem(sku, taken + quantity);
-        }
+        foreach (var issue in totals.Check(products, this, (sku, units) => counts = counts.SetItem(sku, units)))
+            return issue.Message;
         result = new(Orders.Add(id, new(id, draft.Customer, new(draft.Lines))), counts);
         return null;
+    }
+
+    // One pass per draft or transaction. Missing quantities make only their SKU indeterminate.
+    internal sealed class LineTotals
+    {
+        private sealed class Group
+        {
+            internal readonly List<int> Keys = [];
+            internal int? Quantity = 0;
+        }
+
+        private readonly Dictionary<int, Group> totals = [];
+
+        internal static bool OutsideRange(int? quantity)
+        {
+            return quantity is < 1 or > 100;
+        }
+
+        internal bool Include(int key, int? product, int? quantity)
+        {
+            bool outside = OutsideRange(quantity);
+            if (product is int sku)
+            {
+                if (!totals.TryGetValue(sku, out var group)) totals.Add(sku, group = new());
+                group.Keys.Add(key);
+                group.Quantity += outside ? null : quantity;
+            }
+            return !outside;
+        }
+
+        internal sealed record Issue(int Sku, Product? Product, int Available, int? Requested,
+            ImmutableArray<StructurePath> Paths, IReadOnlyList<Immutive.Invariants.Violation> Rules)
+        {
+            internal string Code => Product is null ? "UnknownSku" : Rules[0].Code;
+            internal string Message => Product is null ? $"Unknown product #{Sku}." :
+                $"#{Sku} · {Product.Name} has {Available} available. The order requests {Requested}.";
+        }
+
+        // The commit path can apply each accepted total to a private snapshot. Preview never writes.
+        internal IEnumerable<Issue> Check(Catalog products, Book basis, Action<int, int>? reserve = null)
+        {
+            foreach (var (sku, group) in totals)
+            {
+                var p = products.Get(sku);
+                int taken = basis.Reserved.GetValueOrDefault(sku);
+                IReadOnlyList<Immutive.Invariants.Violation> rules = [];
+                if (p != null)
+                {
+                    if (group.Quantity is not int quantity) continue;
+                    if (Allocation.TryCreate(p.OnHand, taken, quantity, out _, out rules))
+                    {
+                        reserve?.Invoke(sku, taken + quantity);
+                        continue;
+                    }
+                }
+
+                var lines = StructurePath.Root.AppendMember(nameof(Draft.Lines));
+                string member = p == null ? nameof(Line.Product) : nameof(Line.Quantity);
+                yield return new(sku, p, p == null ? 0 : p.OnHand - taken, group.Quantity,
+                    [.. group.Keys.Select(key => lines.AppendKey(key).AppendMember(member))], rules);
+            }
+        }
     }
 }
 

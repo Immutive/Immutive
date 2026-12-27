@@ -72,6 +72,10 @@ An [appointment](../validation/#rules) must start before it ends. An end after 2
 
 **Conversion failed.** [`SetInput`](../api/editing-editfield-1/#member-setinput) returns false. `InvalidText` holds `"-"` and `Value` stays **11**. Dependent rules wait. Even with empty `Problems`, `HasInvalidInput` blocks building and saving.
 
+For manual validation in `ValidateWith`, use `TryGetInputValue` for each dependency. Here `available` is false. Ignore the out value and defer just that rule. A quantity that fails conversion holds up its product’s sum. Other products can still be checked. A field you have not edited returns its original value. An accepted null or zero also returns true. Conversion does not check domain rules. Use `IsChanged` to detect a replacement under the schema’s equality rule.
+
+Before switching records, check `edit.HasPendingChanges`. It includes both typed changes and unconverted text. Undoing back to the original can leave Redo available without a pending change. Check `IsSaving`, `ExternalUpdate` and application work such as importing a file separately. A rejected save keeps the draft.
+
 {{code:editBuild}}
 
 **Construction succeeds.** `Set(18)` clears the text. `TryBuild` returns true for (18, 17). The order rule produces **one** issue in `Validation.Issues` and **two** field diagnostics in `Problems`. [Both commit methods](#commit) block the save.

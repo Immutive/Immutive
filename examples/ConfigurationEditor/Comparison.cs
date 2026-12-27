@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using Immutive.StructuralView.Editing;
+using Immutive.Invariants;
 
 namespace ConfigurationEditor;
 
@@ -240,16 +241,15 @@ internal static class Comparison
 
             var edit = Draft.StructureSchema.BeginEdit(input);
             bool reusePool = false;
-            (DraftRules.Inputs Key, EditProblem[] Diagnostics)? last = null;
-            IEnumerable<EditProblem> CheckPool(DraftStructureEditing.Fields1 pool, DraftRules.Inputs input)
+            (QueueValidation.Inputs Key, (Budget? Pool, IReadOnlyList<Violation> Rules) Result)? last = null;
+            (Budget? Pool, IReadOnlyList<Violation> Rules) CheckPool(QueueValidation.Inputs input)
             {
-                if (reusePool && last is { } hit && hit.Key == input) return hit.Diagnostics;
-                // Every operation checks below that each fresh pass produced exactly one error.
+                if (reusePool && last is { } hit && hit.Key == input) return hit.Result;
                 errors++;
-                var diagnostics = DraftRules.PoolProblems(pool, input);
-                if (!reusePool) return diagnostics;
-                last = (input, diagnostics.ToArray());
-                return last.Value.Diagnostics;
+                var result = input.Check();
+                if (result.Rules.Count != 1) throw new InvalidOperationException("Expected one total violation");
+                if (reusePool) last = (input, result);
+                return result;
             }
             edit.ValidateWith(f => DraftRules.Validate(f, false, CheckPool));
             int limit = 2 * rows - 1;
@@ -259,10 +259,10 @@ internal static class Comparison
                 reusePool = reuse;
                 edit.Fields.Pool.Capacity.Set(limit);
                 limit = limit == 2 * rows - 1 ? 2 * rows - 2 : 2 * rows - 1;
-                var first = edit.Problems.Single();
-                var second = edit.Problems.Single();
-                if (first != second) throw new InvalidOperationException("Repeated diagnostic");
-                return second;
+                var first = edit.Problems;
+                var second = edit.Problems;
+                if (first.Count != rows + 1 || !first.SequenceEqual(second)) throw new InvalidOperationException("Repeated diagnostic");
+                return second[0];
             }
             var expected = Preview(false);
             limit = 2 * rows - 1;

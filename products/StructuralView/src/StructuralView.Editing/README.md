@@ -8,6 +8,8 @@ Reference `Immutive.StructuralView.Editing` in the model project. It includes Co
 
 Generated editors apply declared validation rules by default. You can add `ValidateWith` callbacks or disable draft validation with `BeginEdit(original, validation: false)`. Check `HasInvalidInput` and `Problems` before committing. Custom attributes run on the built candidate.
 
+In `ValidateWith`, read `field.TryGetInputValue(out var value)`. If conversion failed, defer only rules that need that input. `Value` still holds the last successful value. An accepted null, zero or a number outside the domain range is a successful conversion. Before discarding a draft, check `HasPendingChanges` for typed changes or unconverted text, and check `IsSaving` and `ExternalUpdate` separately.
+
 Select a keyed row with `edit.Fields.Items.ByKey("A")` or a scalar in a list with `edit.Fields.Values.ByIndex(1)`. Indices start at zero and follow the current storage order of the draft.
 
 Use `Batch` to change a parent and several rows together. An exception restores the previous draft. If external conditions change, call `Refresh()`. Even if the batch rolls back, run any configured async check again with `ValidateAsync()` before saving.

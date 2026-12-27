@@ -1,4 +1,5 @@
 using ConfigurationEditor;
+using Immutive.StructuralView;
 using Line = (int Id, int Sku, int Units);
 
 // Observe the application after solving. No application result or hand-written
@@ -22,16 +23,28 @@ internal static class RowChecks
                 return rows =>
                 {
                     var input = new Draft("Next", [.. rows.Select(r => new Line(r.Id, r.Sku, r.Units))]);
+                    var preview = new Book.LineTotals();
+                    foreach (var row in rows)
+                        if (!preview.Include(row.Id, row.Sku, row.Units)) throw new Exception("Invalid input row.");
+                    var issues = preview.Check(catalog, before).ToArray();
                     var error = before.Add(catalog, 2, input, out var after);
                     if (error != null)
                     {
-                        int total = rows.Where(r => r.Sku == 1).Sum(r => r.Units);
+                        var contributing = rows.Where(r => r.Sku == 1);
+                        int total = contributing.Sum(r => r.Units);
+                        var paths = contributing.Select(r => StructurePath.Root.AppendMember("Lines")
+                            .AppendKey(r.Id).AppendMember("Quantity"));
+                        if (issues is not [{ Sku: 1, Code: "Stock", Rules: [var rule] } issue] ||
+                            rule.Members is not ["Reserved", "Quantity", "OnHand"] ||
+                            issue.Available != onHand - reserved || issue.Requested != total ||
+                            !issue.Paths.SequenceEqual(paths))
+                            throw new Exception("Incorrect stock diagnostic or contributing keys.");
                         if (!ReferenceEquals(before, after) ||
                             error != $"#1 · File has {onHand - reserved} available. The order requests {total}.")
                             throw new Exception($"Unexpected rejection or partial publication: {error}");
                         return false;
                     }
-                    if (after.Orders.Count != 2 || !after.Orders[2].Lines.SequenceEqual(input.Lines) ||
+                    if (issues.Length != 0 || after.Orders.Count != 2 || !after.Orders[2].Lines.SequenceEqual(input.Lines) ||
                         ids.Any(i => before.Reserved[i] != reserved ||
                             after.Reserved[i] != reserved + rows.Where(r => r.Sku == i).Sum(r => r.Units)))
                         throw new Exception("Wrong order, retained state or reservation.");
@@ -50,7 +63,9 @@ internal static class RowChecks
         // In-memory mutation only: validate the first line for each SKU but
         // keep reserving the whole sum. It is deliberately outside the model.
         string firstOnly = Impact.ReplaceOnce(ledger, "p.OnHand, taken, quantity,",
-            "p.OnHand, taken, draft.Lines.First(line => line.Product == sku).Quantity,");
+            "p.OnHand, taken, group.First,");
+        firstOnly = Impact.ReplaceOnce(firstOnly, "internal int? Quantity = 0;", "internal int? Quantity = 0; internal int First;");
+        firstOnly = Impact.ReplaceOnce(firstOnly, "group.Keys.Add(key);", "if (group.Keys.Count == 0) group.First = quantity!.Value; group.Keys.Add(key);");
         var mutant = Orders(firstOnly);
         int subsets = 0, controls = 0;
         foreach (var model in new[] { budget, stock })
@@ -70,10 +85,11 @@ internal static class RowChecks
                     throw new Exception("Not an isolated violation of the parent constraint.");
 
                 int all = (1 << count) - 1;
-                for (int mask = 1; mask <= all; mask++)
+                // Start with rejection. Keep sparse, descending keys when removing contributors.
+                for (int mask = all; mask > 0; mask--)
                 {
-                    var rows = units.Select((q, i) => (Id: i + 1, Sku: 1, Units: q))
-                        .Where(r => (mask & (1 << (r.Id - 1))) != 0).ToArray();
+                    var rows = units.Select((q, i) => (Id: 7 * (count - i), Sku: 1, Units: q))
+                        .Where((_, i) => (mask & (1 << i)) != 0).ToArray();
                     int total = rows.Sum(r => r.Units);
                     bool expected = mask != all;
                     if ((total <= available) != expected || replay(x, y, total, out var errors) != expected)
@@ -91,8 +107,15 @@ internal static class RowChecks
                     else
                     {
                         var draft = new Draft(new(x, y), [.. rows.Select(r => new QueueRule(r.Id, "Job", r.Units))]);
-                        var result = Settings.Accept(draft);
-                        if ((result != null) != expected ||
+                        var (result, issues) = Settings.Evaluate(draft);
+                        if (expected ? issues.Count != 0 :
+                            issues is not [{ Code: "Total", Rule: { Code: "Total", Members: ["Allocated", "Capacity"] } } issue] ||
+                            issue.Value != total || issue.Capacity != y || !issue.Paths.SequenceEqual(
+                                [StructurePath.Root.AppendMember("Pool").AppendMember("Capacity"),
+                                 .. rows.Select(r => StructurePath.Root.AppendMember("Queues")
+                                     .AppendKey(r.Id).AppendMember("Slots"))]))
+                            throw new Exception("Incorrect capacity diagnostic or contributing keys.");
+                        if (Settings.Accept(draft) != result || (result != null) != expected ||
                             (result != null && (result.Pool.Allocated != total || !result.Queues.SequenceEqual(draft.Queues))))
                             throw new Exception("Settings.Accept mismatch.");
                     }
@@ -118,21 +141,28 @@ internal static class RowChecks
             }
         }
         if ((subsets, controls) != (50, 6)) throw new Exception("Coverage changed.");
-        Console.WriteLine($"Checked {subsets} nonempty subsets and {controls} grouping controls.");
+        Console.WriteLine($"Checked outcomes, diagnostics and keys for {subsets} nonempty subsets and {controls} grouping controls.");
         Console.WriteLine("First-line-only validation wrongly accepted all three interleaved orders.");
 
-        foreach (var (order, changed) in new[]
+        var changes = new[]
         {
-            (false, Impact.ReplaceOnce(settings, "sum += row.Slots;", "sum = row.Slots;")),
-            (true, Impact.ReplaceOnce(ledger, "totals[line.Product] =", "totals[line.Id] =")),
-            (true, Impact.ReplaceOnce(ledger, "line.Quantity is < 1", "line.Quantity is < 0")),
-            (true, Impact.ReplaceOnce(ledger, "if (line.Quantity is", "if (line.Product == 9 && line.Quantity is")),
-            (true, firstOnly)
-        })
+            (false, Impact.ReplaceOnce(settings, "sum += slots;", "sum = slots;")),
+            (true, Impact.ReplaceOnce(ledger, "totals.TryGetValue(sku,", "totals.TryGetValue(key,")),
+            (true, Impact.ReplaceOnce(ledger, "quantity is < 1", "quantity is < 0")),
+            (true, Impact.ReplaceOnce(ledger, "bool outside = OutsideRange", "bool outside = product == 9 && OutsideRange")),
+            (true, firstOnly),
+            (true, Impact.ReplaceOnce(ledger, "totals.Check(products, this,", "totals.Check(products, Empty,")),
+            (false, Impact.ReplaceOnce(settings, "var (pool, issues) = check.Finish();",
+                "var (pool, issues) = new QueueValidation(1, 1, 1).Finish();")),
+            (true, Impact.ReplaceOnce(ledger, "if (Allocation.TryCreate(", "if (!Allocation.TryCreate(")),
+            (false, Impact.ReplaceOnce(settings, "new Inputs(minimum, capacity, sum)", "new Inputs(minimum, capacity, sum - 1)")),
+            (false, Impact.ReplaceOnce(settings, "=> Evaluate(draft).Value;", "=> Evaluate(null).Value;"))
+        };
+        foreach (var (order, changed) in changes)
         {
             try { RowSearch.Read(order, changed); throw new Exception("Unexpected aggregation accepted."); }
             catch (NotSupportedException) { }
         }
-        Console.WriteLine("Five unsupported guard, accumulation and parent-call changes excluded.");
+        Console.WriteLine($"{changes.Length} unsupported guard, accumulation and parent-call changes excluded.");
     }
 }
