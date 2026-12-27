@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <StartupObject>P4a.Program</StartupObject>
+    <TargetFramework />
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Orders>$(Root)examples/BusinessDataManagement</Orders>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="obj/Levels.cs" />
+    <Compile Include="$(Orders)/Model.cs;$(Orders)/Ledger.cs" Condition="'$(CountCalls)' != 'true'" Link="Business/%(Filename).cs" />
+    <Compile Include="obj/Orders.cs;obj/Ledger.cs;obj/Shipping.cs" Condition="'$(CountCalls)' == 'true'" />
+    <Compile Include="$(Orders)/Catalog.cs;$(Orders)/Store.cs;$(Orders)/Wire.cs;$(Orders)/Checks.cs;$(Orders)/Comparison.cs;$(Root)examples/ConfigurationEditor/SnapshotComparison.cs" Link="Business/%(Filename).cs" />
+    <Compile Include="$(Shipping)/Program.cs" Condition="'$(CountCalls)' != 'true'" Link="Shipping/Program.cs" />
+    <ProjectReference Include="$(SV)/StructuralView.Editing/StructuralView.Editing.csproj" />
+    <ProjectReference Include="$(Root)products/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <ProjectReference Include="$(Root)products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj;$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;../AGenerator/AGenerator.csproj;../BGenerator/BGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <ProjectReference Include="../Config/Config.csproj" />
+    <Compile Include="../A/Adapter.cs" Link="OptionA.cs" />
+    <Compile Include="../B/Adapter.cs" Link="OptionB.cs" />
+  </ItemGroup>
+</Project>

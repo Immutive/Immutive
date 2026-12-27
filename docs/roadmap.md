@@ -165,6 +165,13 @@ PoCコストは S=1–2人日、M=3–5人日、L=6–10人日、XL=10人日超�
 
 競合の根拠は上記Issueおよび旧 .github#7 の一次資料を継承。今回再確認した代表資料：Z3 “a theorem prover” https://github.com/Z3Prover/z3 、Fusion “caching, dependency tracking, invalidation” https://github.com/ActualLab/Fusion 、System.Text.Json “use a parameterized constructor” https://learn.microsoft.com/en-us/dotnet/standard/serialization/system-text-json/immutability 。全競合の固定版再実行・性能・ライセンス調査および実装テストは今後の各評価で行う。点数と順序を競合に対する実測優位性と解釈しない。
 
+### 不変モデルの階層更新をどこまで共通化するか
+
+[#6 の階層更新計画](https://github.com/Immutive/Immutive/issues/6)では、P4 を **P4a（Schema 非依存の一括更新）** と **P4b（Draft 全体の独立化）** に分ける。上の全体計画とは別の工程番号。P0 の編集契約を守り、[P4a の実験](experiments/validated-updates/report.ja.md)では、UI 外は変更をまとめて既存ファクトリで確定、対話編集は既存 Editing を利用する。生成器を追加しても設定の集合判定や注文の引当・保存は残る。
+
+- P1 は [#15](https://github.com/Immutive/Immutive/issues/15) で検証済みの子・集合の成立条件と違反経路を先に評価する。P2 は [#11](https://github.com/Immutive/Immutive/issues/11) で、親と複数明細の修正後に正しい行へ戻れるかを全件判定と照合する。並行可能。P3 は行の共有と連続領域のコピーを分けて扱う。
+- P4b は UI 外でも履歴・未変換入力を共通に必要とする複数の実例が出たときに再評価する。P5 は通常の record と外部型で、インスタンスをまたぐ取得・更新経路の合成がどこまで重複を減らすかを扱う。P6 の採否は個別に判断する。いずれも既存製品の配布条件には含めない。
+
 ## 既存製品・既存候補の詳細な受入・再開条件
 
 以下は従来の個別採否条件を継承し、Optics→Changes→Incremental の再開条件を保持する。番号は従来の記録順であり、新規研究の優先順位と混同しない。後続の製品に先行製品の導入を強制しない。

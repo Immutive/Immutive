@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <StartupObject Condition="'$(NoUpdates)' != 'true'">P4a.Smoke</StartupObject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <RootNamespace>Factories</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(SV)/Immutive.Invariants/Immutive.Invariants.csproj" />
+    <ProjectReference Include="../AGenerator/AGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="$(Shipping)/Program.cs" Link="Delivery.cs" />
+    <EmbeddedResource Include="$(Shipping)/Text*.resx" Link="%(Filename)%(Extension)" Condition="'$(NoUpdates)' == 'true'" />
+    <Compile Include="Adapter.cs;Smoke.cs" Condition="'$(NoUpdates)' != 'true'" />
+  </ItemGroup>
+</Project>

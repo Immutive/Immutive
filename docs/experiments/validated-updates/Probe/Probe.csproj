@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../AGenerator/AGenerator.csproj;../BGenerator/BGenerator.csproj;$(SV)/Immutive.Invariants/Immutive.Invariants.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <EmbeddedResource Include="$(Shipping)/Program.cs" LogicalName="Delivery" />
+    <EmbeddedResource Include="../A/Adapter.cs" LogicalName="A" />
+    <EmbeddedResource Include="../B/Adapter.cs" LogicalName="B" />
+  </ItemGroup>
+</Project>

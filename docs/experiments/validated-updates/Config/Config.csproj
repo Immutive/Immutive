@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework />
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Config>$(Root)examples/ConfigurationEditor</Config>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(Config)/Model.cs" Condition="'$(CountCalls)' != 'true'" Link="Settings/Model.cs" />
+    <Compile Include="obj/Settings.cs" Condition="'$(CountCalls)' == 'true'" />
+    <Compile Include="$(Config)/Documents.cs;$(Config)/DraftRules.cs;$(Config)/Checks.cs;$(Config)/Comparison.cs;$(Config)/SnapshotComparison.cs" Link="Settings/%(Filename).cs" />
+    <ProjectReference Include="$(SV)/StructuralView.Editing/StructuralView.Editing.csproj" />
+    <ProjectReference Include="$(Root)products/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <ProjectReference Include="$(Root)products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj;$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;../AGenerator/AGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
