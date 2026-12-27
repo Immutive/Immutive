@@ -16,6 +16,13 @@ def check_status(page, base, screens, products):
                     html_url=f"https://github.com/{repo}/issues/41", labels=[{"name": "decision"}])
     if width in (390, 1280):
         decision["status"] = {"name": "In review"}
+    def task(number, *labels):
+        return dict(decision, number=number, title=f"Task {number}",
+                    labels=[{"name": label} for label in ("area-StructuralView", "ready", *labels)])
+
+    tasks = [task(51, "priority-A", "release-StructuralView-1.1.0"), task(52, "priority-S"),
+             task(53, "priority-S", "in-progress"), task(54, "priority-S", "blocked"),
+             task(55, "priority-S", "decision"), task(56, "priority-S", "incident"), task(57)]
     merged = dict(number=42, title="在庫の診断を統合", state="closed", body="", labels=[],
                   html_url=f"https://github.com/{repo}/pull/42", created_at=when, updated_at=when,
                   closed_at=when, pull_request={"merged_at": when})
@@ -37,10 +44,9 @@ def check_status(page, base, screens, products):
                 raise AssertionError(f"Expected one repository and one type per query: {query}")
             if "is:pr" in query:
                 rows = [] if "is:open" in query else [merged]
-            elif "status:" in query:
-                if "status" in decision:
-                    raise AssertionError("Reuse status from complete results")
-                rows = [decision] if 'status:"In review"' in query else []
+            elif "is:open" in query:
+                assert "status:" not in query
+                rows = [decision, *tasks]
             else:
                 rows = [decision]
             data = dict(total_count=151 if merged in rows else len(rows), incomplete_results=False, items=rows)
@@ -60,7 +66,12 @@ def check_status(page, base, screens, products):
     expect(page.locator("h1")).to_have_text("開発状況")
     expect(page.locator("#attention")).to_contain_text("<i>未確定</i>")
     expect(page.locator("#attention i")).to_have_count(0)
-    expect(page.locator("#review")).to_have_text("1")
+    expect(page.locator("#ready")).to_have_text("2")
+    expect(page.locator("#started")).to_have_text("1")
+    expect(page.locator("#tasks .entry")).to_have_count(3)
+    for index, number in enumerate((53, 52, 51)):
+        expect(page.locator("#tasks .entry").nth(index)).to_contain_text(f"Task {number}")
+    expect(page.locator('#versions a[href*="release-StructuralView-1.1.0"]')).to_have_count(1)
     expect(page.locator("#pulls")).to_have_text("0")
     expect(page.locator("#events .entry")).to_have_count(2)
     expect(page.locator("#activity")).to_contain_text(merged["title"])

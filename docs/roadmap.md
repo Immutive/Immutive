@@ -1,8 +1,8 @@
 # Immutive の製品計画
 
-**[4製品の機能ロードマップと優先順位を開く（Issue #6）](https://github.com/Immutive/Immutive/issues/6)** ・ [対象版ごとの受入状況](https://github.com/Immutive/Immutive/milestones)
+**[4製品の機能ロードマップと優先順位を開く（Issue #6）](https://github.com/Immutive/Immutive/issues/6)** ・ [対象版の検索方法](development.md#作業を選ぶ)
 
-対象版と順序は #6、作業状態・受入結果は担当 Issue、版別の集計はマイルストーンで管理する。日常の進捗更新は GitHub Issues で完結する。この文書には設計思想、評価方法、採否と再開の条件、判断時点の記録を残す。
+対象版と順序は #6、作業状態・受入結果は担当 Issue、版別の集計は `release-製品名-版` ラベルで管理する。日常の進捗更新は GitHub Issues で完結する。この文書には設計思想、評価方法、採否と再開の条件、判断時点の記録を残す。
 
 [旧製品構想 .github#7](https://github.com/Immutive/.github/issues/7) の比較調査・API 案・評価 ID は判断の根拠として保存する。MONO-01〜03 の[構成比較](measurements.md)を経て、[モノレポへの移行](transition.md)を決定した。旧番号は[移管表](backlog.md)で照合する。
 
