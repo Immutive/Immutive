@@ -172,12 +172,12 @@
     // Only explicit top-level criteria. Do not count history, examples or other phases.
     const content = body.replace(/\r\n/g, "\n");
     const sections = content.split(/^## 受入条件[ \t]*$/m);
-    if (sections.length === 2 && !/^`{3}|^~{3}|<details/im.test(sections[0])) {
-      const criteria = sections[1].split(/^#{1,6} |^<details|^`{3}|^~{3}/m, 1)[0];
-      const boxes = [...criteria.matchAll(/^- \[([ xX])\] \S/gm)];
+    if (sections.length === 2 && !/(?:^[ \t]*(?:`{3}|~{3})|<details\b|<!--)/im.test(sections[0])) {
+      const criteria = sections[1].split(/^[ \t]*(?:#{1,6}[ \t]|`{3}|~{3})|<details\b|<!--/im, 1)[0];
+      const boxes = [...criteria.matchAll(/^- \[([ xX])\][ \t]+\S/gm)];
       if (boxes.length) {
         const done = boxes.filter(box => box[1] !== " ").length;
-        result.push(["受入条件", done + " / " + boxes.length + " 件を確認済み"]);
+        result.push(["受入チェック", done + " / " + boxes.length + " 件を確認済み"]);
       }
     }
     return result;

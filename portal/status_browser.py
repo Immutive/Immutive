@@ -31,7 +31,8 @@ def check_status(page, base, screens, products):
     tasks[4]["body"] = header + "\n**判断事項** 並び順を維持するか\n\n"
     tasks[5]["body"] = header + "\n**次の作業** 重複\n\n"
     tasks[6]["body"] = (header + "\n**再開条件** 実例の提供\n\n## 受入条件\n\n"
-                        "- [x] 確認済み\n- [ ] 残件\n\n## 履歴\n- [x] 過去の項目")
+                        "- [x] 確認済み\n- [ ] 残件\n\n  ```md\n- [x] 例\n  ```\n\n## 履歴\n- [x] 過去の項目")
+    tasks[1]["body"] += "\n## 受入条件\n\n<!-- 旧例\n- [x] 過去のチェック\n-->"
     merged = dict(number=42, title="在庫の診断を統合", state="closed", body="", labels=[],
                   html_url=f"https://github.com/{repo}/pull/42", created_at=when, updated_at=when,
                   closed_at=when, pull_request={"merged_at": when})
@@ -86,6 +87,7 @@ def check_status(page, base, screens, products):
     expect(ready).to_contain_text("変更行を識別")
     expect(ready).to_contain_text("保存順を比較")
     expect(ready).not_to_contain_text("過去の状態")
+    expect(ready).not_to_contain_text("受入チェック")
     expect(legacy).not_to_contain_text("変更行を識別")
     expect(page.locator('#attention a[href$="/54"]')).to_contain_text("依存先を更新")
     expect(page.locator('#attention a[href$="/55"]')).to_contain_text("並び順を維持するか")
@@ -94,11 +96,11 @@ def check_status(page, base, screens, products):
     expect(page.locator('#versions a[href*="release-StructuralView-1.1.0"]')).to_have_count(1)
     expect(page.locator("#pulls")).to_have_text("0")
     backlog = page.locator("#backlog")
-    backlog.locator("summary").press("Enter")
+    page.locator("#backlog > summary").press("Enter")
     expect(backlog.locator(".entry")).to_have_count(1)
     expect(backlog).to_contain_text("実例の提供")
     expect(backlog).to_contain_text("1 / 2 件")
-    backlog.locator("summary").press("Enter")
+    page.locator("#backlog > summary").press("Enter")
     expect(page.locator("#events .entry")).to_have_count(2)
     expect(page.locator("#activity")).to_contain_text(merged["title"])
     expect(page.locator("#changes")).to_contain_text("初回")
