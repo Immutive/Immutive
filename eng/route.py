@@ -107,7 +107,9 @@ def scope(path):
 
 
 def documentation(path):
-    return path in {"README.md", "README.ja.md", "AGENTS.md", ".github/pull_request_template.md"} or bool(
+    # Governance checks the shared policy and skill. Neither is a product or site input.
+    return path in {"README.md", "README.ja.md", "AGENTS.md", ".github/pull_request_template.md",
+                    "policy/development.md", ".agents/skills/immutive-development/SKILL.md"} or bool(
         re.fullmatch(r"docs/[a-zA-Z0-9_-]+(?:\.ja)?\.md", path))
 
 

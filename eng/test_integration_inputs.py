@@ -11,6 +11,15 @@ else:
 
 
 class Integration(unittest.TestCase):
+    def test_development_docs_do_not_hide_other_site_inputs(self):
+        docs = ["M", "policy/development.md", "M", ".agents/skills/immutive-development/SKILL.md",
+                "M", "docs/cycle.md"]
+        self.assertEqual(affected(docs), set())
+        self.assertEqual(affected(docs + ["D", "products/ValueCollections/docs/intro.md"]), {VC})
+        for path in ("policy/new.md", ".agents/skills/other/SKILL.md", "portal/site.py"):
+            self.assertEqual(affected(docs + ["A", path]), ALL, path)
+        self.assertEqual(affected(["T", "policy/development.md"]), ALL)
+
     def test_research_does_not_publish_or_disable_product_checks(self):
         for name in ("contract-analysis", "interning", "ownership", "semantic-collections", "value-sequences"):
             path = f"docs/experiments/{name}/Program.cs"
