@@ -41,8 +41,8 @@ h3{font-size:var(--label);font-weight:var(--semibold);margin:var(--space-4) 0 va
 .entry:hover{color:var(--blue)}
 .linked{padding-bottom:6px}
 .linked .entry{padding-bottom:2px}
-.crosslinks,.pr-checks{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--space-3);font-size:var(--small);color:var(--muted)}
-.crosslinks a,.pr-checks a{display:inline-flex;align-items:center;min-height:44px;font-weight:var(--medium)}
+.crosslinks,.pr-checks,.issue-relations>div{display:flex;align-items:center;flex-wrap:wrap;gap:0 var(--space-3);font-size:var(--small);color:var(--muted)}
+.crosslinks a,.pr-checks a,.issue-relations a{display:inline-flex;align-items:center;min-height:44px;font-weight:var(--medium)}
 .pr-checks .check{width:100%;gap:var(--space-2);color:var(--body)}
 .pr-checks .stamp{margin:0}
 .entry .copy{flex:1;min-width:0}

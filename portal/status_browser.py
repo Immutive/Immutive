@@ -70,6 +70,15 @@ def check_status(page, base, screens, products):
                        labels=[{"name": "ready"}, {"name": "priority-S"}]),
                    dict(task(62, "priority-S", "priority-A"), title="同時編集の受入条件確認")]
 
+    def linked(number, relations):
+        return dict(task(number, "priority-A"), body=header + "\n\n## 関係\n\n" + relations)
+
+    links = [linked(71, "- 関連 #76"), linked(72, "- 親 #71"), linked(73, "- 親 #71\r\n- 先行 #72"),
+             linked(74, "- 先行 #999"), linked(75, "- 先行 #81"), linked(76, "- 先行 #80"),
+             dict(task(77, "priority-A"), body="本文 #72\n```md\n## 関係\n- 先行 #72\n```\n<!--\n## 関係\n- 親 #71\n-->")]
+    invalid = [linked(91, "- 親 #92"), linked(92, "- 親 #91"), linked(93, "- 親 #92 #91"),
+               linked(94, "- 先行 #95"), linked(95, "- 先行 #94"), linked(96, "- 関連 #96")]
+
     def github(route):
         url = urlsplit(route.request.url)
         headers = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*"}
@@ -92,6 +101,13 @@ def check_status(page, base, screens, products):
                     rows = needs_check
                 if mode == "ready-one":
                     rows = [tasks[1]]
+                if mode == "relations":
+                    rows = links
+                if mode == "invalid-relations":
+                    rows = invalid
+            elif mode == "relations":
+                rows = [dict(task(n), state="closed", state_reason=reason, closed_at=when)
+                        for n, reason in ((80, "completed"), (81, "not_planned"))]
             else:
                 rows = [decision]
             data = dict(total_count=151 if merged in rows else len(rows), incomplete_results=False, items=rows)
@@ -316,3 +332,45 @@ def check_status(page, base, screens, products):
     expect(page.locator("#work-status")).to_contain_text("未統合 PR は 2 件あります")
     if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
         raise AssertionError(f"Dashboard state overflow at {width}px")
+    # Reverse links come from one declaration. Only an explicitly completed prerequisite clears a wait.
+    mode = "relations"
+    page.locator("#refresh").click()
+    expect(page.locator("#open-issues")).to_have_text("7")
+    expect(page.locator("#ready")).to_have_text("3")
+    expect(page.locator("#relations-summary")).to_contain_text("6 件")
+    page.locator("#relations-summary").press("Enter")
+
+    def references(number, kind):
+        return page.locator(f'#relation-items [data-issue="{number}"] [data-kind-ref="{kind}"] a')
+
+    expect(references(71, "子")).to_have_count(2)
+    expect(references(72, "親")).to_have_attribute("href", f"https://github.com/{repo}/issues/71")
+    expect(references(72, "後続")).to_have_text("#73 未完了")
+    expect(references(73, "先行")).to_have_text("#72 未完了")
+    expect(references(74, "先行")).to_have_text("#999 未確認")
+    expect(references(75, "先行")).to_contain_text("完了未確認")
+    expect(references(76, "先行")).to_have_text("#80 完了")
+    expect(references(76, "関連")).to_have_text("#71 未完了")
+    expect(page.locator('#relation-items [data-issue="77"]')).to_have_count(0)
+    for n in (72, 76, 77):
+        expect(page.locator(f'#tasks a.entry[href$="/issues/{n}"]')).to_have_count(1)
+    expect(page.locator("a a")).to_have_count(0)
+    if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
+        raise AssertionError(f"Issue relations overflow at {width}px")
+    if screens:
+        page.screenshot(path=screens / f"status-relations-ja-{width}.png", full_page=True, animations="disabled")
+    reference = references(73, "先行")
+    reference.focus()
+    page.locator("#refresh").evaluate("button => button.click()")
+    expect(page.locator("#refresh")).to_be_enabled()
+    expect(reference).to_be_focused()
+    mode = "invalid-relations"
+    page.locator("#refresh").click()
+    expect(page.locator("#ready")).to_have_text("0")
+    expect(page.locator("#relations-summary")).to_contain_text("集計保留")
+    expect(page.locator("#work-warnings")).to_contain_text("循環")
+    expect(page.locator("#work-warnings")).to_contain_text("書式")
+    mode = "empty"
+    page.locator("#refresh").click()
+    expect(page.locator("#relations")).to_be_hidden()
+    expect(page.locator("#relation-items")).to_be_empty()
