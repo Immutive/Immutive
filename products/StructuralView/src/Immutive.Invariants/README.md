@@ -55,7 +55,11 @@ Order
 
 The second start time exceeds the end, so the factory reports `Order`.
 
+Count each entry in the current result. For `Order`, `errors[0].Members` lists `Start` and `End` for one violation. `Window.TryCreate(-1, 61, out _, out var ranges)` reports two `RangeAttribute` violations, one for each property. Neither the code alone nor object identity identifies an occurrence.
+
 Arguments follow property declaration order. Use named arguments when a mix-up would be costly. A failed `TryCreate` returns false, a null model and all applicable violations. Each violation has a code and property names. `Create` throws `InvariantException` with the same violations. To change one value, pass all values through the factory again. Rules must be pure, deterministic and safe for all inputs, including values outside individual ranges.
+
+In the **development build**, a factory without language resources can reuse an immutable `Violation` and a single-item list for each declaration. It checks the applicable rules on every call and caches no inputs or decisions. First use and multiple failures can still allocate. Models with language resources still create diagnostics on failure.
 
 ## Translate a violation
 

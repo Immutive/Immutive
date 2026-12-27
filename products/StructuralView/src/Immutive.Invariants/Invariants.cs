@@ -24,6 +24,7 @@ public sealed class InvariantAttribute(params string[] members) : Attribute
 }
 
 /// <summary>One failed rule, with its stable error code and affected property names.</summary>
+/// <remarks>Different rules can share a code. A factory may reuse the same object across calls for one declaration. Count each entry in the current result and use Members to locate the affected properties.</remarks>
 public sealed class Violation
 {
     private readonly RuleMessage? message;

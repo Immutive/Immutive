@@ -877,6 +877,7 @@ Identifies a pure static Boolean rule. Its parameters receive the named properti
 Property names used as rule arguments and as targets of a failure.	規則の引数と違反の報告先に使うプロパティ名です。
 Stable error code. The default is the method name.	エラーを識別する固定のコードです。既定ではメソッド名を使います。
 One failed rule, with its stable error code and affected property names.	不変条件の違反 1 件を、固定のエラーコードと対象のプロパティ名で表します。
+Different rules can share a code. A factory may reuse the same object across calls for one declaration. Count each entry in the current result and use Members to locate the affected properties.	異なる規則が同じコードを使うことがあります。ファクトリは同じ宣言に対して複数の呼び出しで同じオブジェクトを返すことがあります。今回の結果の各要素を 1 件と数え、対象のプロパティは Members で確認します。
 Thrown by Create if one or more invariants fail before construction.	生成前に不変条件の違反が 1 件以上あると Create が送出します。
 Initializes the exception with all failures for this construction attempt.	今回の生成で検出したすべての違反を指定して例外を初期化します。
 All applicable rule failures, in evaluation order.	評価できた規則の違反を評価順に格納した一覧です。
