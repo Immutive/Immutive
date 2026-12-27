@@ -62,6 +62,35 @@ def check(release_packages=None):
         subprocess.run([sys.executable, "eng/verify_package.py", feed, git(ROOT, "rev-parse", "HEAD"),
                         Path(directory) / "quality.json"], cwd=ROOT, check=True)
 
+        if release_packages is not None or sys.platform != "linux":
+            return
+        import os, shutil
+        source = ROOT / PROJECT / "ImmutabilityAnalyzer.cs"
+        candidate = source.read_text()
+        old = candidate.replace("        private readonly HashSet<ITypeSymbol> scalars = new(SymbolEqualityComparer.Default);\n        private readonly System.Lazy<(HashSet<ITypeSymbol> Mutable, HashSet<ITypeSymbol> Containers)> collections;\n\n","        private readonly HashSet<ITypeSymbol> scalars = new(SymbolEqualityComparer.Default);\n        private readonly HashSet<ITypeSymbol> mutable = new(SymbolEqualityComparer.Default);\n        private readonly HashSet<ITypeSymbol> containers = new(SymbolEqualityComparer.Default);\n\n")
+        old = old[:old.index("            // Primitive and array edits")] + old[old.index("            // Resolve the exact declarations"):]
+        old = old.replace("            return (mutable, containers);\n","").replace("            var (mutable, containers) = collections.Value;\n","")
+        try:
+            source.write_text(old)
+            pack(ROOT, Path(directory) / "before")
+        finally:
+            source.write_text(candidate)
+        host = Path(directory) / "vscode"
+        shutil.copytree(ROOT / "experiments/hosts/vscode", host)
+        script = host / "run.sh"
+        s = script.read_text().replace("for n in 1 1000; do", """original=$package
+for index in 0 1 2 3; do
+  n=1000
+  results="$tmp/result-$index"
+  mkdir -p "$results"
+  if [[ $index == 0 || $index == 3 ]]; then package=$original; else package=$2; fi
+  echo "ARM $index"
+""").replace('cache-$n','cache-$index').replace('project-$n','project-$index').replace('profile-$n','profile-$index')
+        s = s.replace('print("Verified",', 'print("TIMES", [(x["type"], x["ms"], x.get("parentMs")) for x in result["rows"]])\\nprint("Verified",')
+        script.write_text(s)
+        env = dict(os.environ, IMM_EDITOR_CODE_VERSION="1.151.1", IMM_EDITOR_CSHARP_VERSION="11.10.7", IMM_EDITOR_DEPENDENTS="1")
+        subprocess.run(["bash",str(script),str(next((Path(directory)/"before").glob("*.nupkg"))), str(next(feed.glob("*.nupkg")))],cwd=ROOT,env=env,check=True)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
