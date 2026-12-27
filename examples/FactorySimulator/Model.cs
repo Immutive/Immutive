@@ -224,9 +224,10 @@ public sealed partial record Factory
                 foreach (var violation in violations)
                 {
                     // The individual boundaries below give precise repair targets when a break
-                    // exceeds its shift. BreakTotal alone cannot tell which end is wrong.
-                    if (violation.Code == "BreakTotal" && draft.Breaks.Any(item =>
-                        item.ShiftId == row.Id && (item.Start < row.Start || item.End > row.End)))
+                    // exceeds its shift. The total alone cannot tell which end is wrong.
+                    if (violation.Members.Contains(nameof(OperatingWindow.BreakMinutes)) &&
+                        draft.Breaks.Any(item => item.ShiftId == row.Id &&
+                            (item.Start < row.Start || item.End > row.End)))
                         continue;
                     Add(nameof(Draft.Shifts), row.Id, violation.Members[0] == nameof(OperatingWindow.Start) ? nameof(ShiftRow.Start) : nameof(ShiftRow.End),
                         "0～1440分で開始＜終了とし、休憩合計をシフト内に収めてください。", "Use 0–1440 minutes, start before end, and breaks no longer than the shift.");

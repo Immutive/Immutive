@@ -87,6 +87,16 @@ internal static class Checks
         Expect(1000, 1441, late, close);
         Expect(480, 1020);
         Expect(720, 720, late);
+
+        // 1,441 minutes in total violates the range as well as containment and overlap.
+        var overlap = Factory.Validate(initial with
+        {
+            Shifts = [new(7, 1, 1440)],
+            Breaks = [new(9, 7, 0, 720), new(10, 7, 719, 1440)]
+        });
+        Require(overlap.Select(p => (p.Table, p.Id, p.Field)).ToHashSet().SetEquals(
+            [early, open, ("Breaks", 9, "End"), ("Breaks", 10, "Start")]),
+            "Overlapping breaks must not point to the unrelated shift end");
     }
 
     private static void Calculation()
