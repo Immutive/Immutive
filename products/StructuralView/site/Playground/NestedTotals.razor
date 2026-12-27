@@ -1,0 +1,108 @@
+@using EditingDomain
+@using System.Globalization
+@using Immutive.StructuralView.Blazor
+@using Immutive.StructuralView.Editing
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Web
+@implements IDisposable
+
+<section id="nested-totals">
+    <label><input id="total-ja" type="checkbox" @bind="ja" /> 日本語</label>
+    <label><input id="total-filter" type="checkbox" @bind="filter" /> @L("Fees up to 20", "手数料20以下")</label>
+    <label>@L("Access", "権限")
+        <select id="total-mode" @bind="mode">
+            @foreach (var access in Enum.GetValues<EditMode>()) { <option value="@access">@access</option> }
+        </select>
+    </label>
+    @if (mode != EditMode.Hidden)
+    {
+        <p>@L("Fee totals above 40 by depot and product name", "倉庫と商品名ごとの手数料合計が40を超える件数")
+            <output id="total-count">@Violations().Count()</output></p>
+        <button id="total-move" disabled="@(!CanMove)" @onclick="Move">@L("Move depot 2 and row 7", "倉庫2と行7を移動")</button>
+        <button id="total-replace" disabled="@(!CanReplace)" @onclick="Replace">
+            @L("Remove and re-add depot 2", "倉庫2を削除して再追加")</button>
+        <button id="total-undo" disabled="@(!CanUndo)" @onclick="Undo">@L("Undo", "元に戻す")</button>
+        <button id="total-redo" disabled="@(!CanRedo)" @onclick="Redo">@L("Redo", "やり直す")</button>
+        <p>@L("Saved order", "保存順") <output id="total-saved">@Saved</output></p>
+    }
+    <StructureEditor Session="@session" Layout="@Layout()" OnCommit="@Save"
+                     Language="@CultureInfo.GetCultureInfo(ja ? "ja-JP" : "en-US")" />
+</section>
+
+@code {
+    private static Depot Sample(int id) => new(id, [new(7, "Pen", 1, 13), new(8, "Bag", 1, 20), new(9, "Pen", 1, 27)]);
+    private readonly DispatchEditSession session = Dispatch.StructureSchema.BeginEdit(new Dispatch([Sample(1)]));
+    private EditRowView[] views = [];
+    private bool filter, ja;
+    private EditMode mode = EditMode.Editable;
+    private string L(string en, string jp) => ja ? jp : en;
+    private bool CanEdit => mode == EditMode.Editable && !session.IsSaving;
+    private bool CanUndo => CanEdit && session.CanUndo;
+    private bool CanRedo => CanEdit && session.CanRedo;
+    private bool HasSecond => CanEdit && session.Fields.Depots.Keys().Contains(2);
+    private bool CanMove => HasSecond && session.Fields.Depots.ByKey(2).Products.Keys().Contains(7);
+    private bool CanReplace => HasSecond && !session.Original.Depots.Any(d => d.Id == 2);
+    private string Saved => string.Join(" ", session.Original.Depots.Select(d =>
+        $"{d.Id} [{string.Join(",", d.Products.Select(p => p.Id))}]"));
+
+    private EditorLayout<Dispatch> Layout() => new()
+    {
+        Tabs = false, RowViews = views, Access = _ => new(mode),
+        Translate = (_, name) => ja ? name switch
+        {
+            "Depots" => "倉庫", "Products" => "商品", "Fee" => "手数料", _ => name
+        } : name
+    };
+
+    // One parent rule failure, with an address for each participating cell.
+    private IEnumerable<EditProblem[]> Violations()
+    {
+        var depots = session.Fields.Depots;
+        foreach (int id in depots.Keys())
+        {
+            var rows = depots.ByKey(id).Products;
+            foreach (var group in rows.Keys().Select(rows.ByKey).GroupBy(row => row.Name.Value, row => row.Fee))
+            {
+                if (group.Any(f => f.InvalidText != null) || group.Sum(f => (long)f.Value) <= 40) continue;
+                yield return [.. group.Select(f => f.Problem(L("Fee total exceeds 40", "手数料合計が40を超えています")))];
+            }
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        // An added row can be removed and its key reused in this same draft.
+        session.Fields.Depots.Add(Sample(2));
+        session.EnableHistory(16);
+        session.ValidateWith(_ => Violations().SelectMany(group => group));
+        views = [.. session.Fields.Depots.Keys().Select(id =>
+            session.RowView(f => f.Depots.ByKey(id).Products, filter: row => !filter || row.Fee.Value <= 20))];
+        session.Changed += Refresh;
+    }
+    // Recheck the current draft and permissions when queued events arrive.
+    private void Undo() { if (CanUndo) session.Undo(); }
+    private void Redo() { if (CanRedo) session.Redo(); }
+    private void Move()
+    {
+        if (!CanMove) return;
+        session.Batch(f =>
+        {
+            f.Depots.Move(2, 0);
+            var rows = f.Depots.ByKey(2).Products;
+            rows.Move(7, rows.Count - 1);
+        });
+    }
+    private void Replace()
+    {
+        if (!CanReplace) return;
+        session.Batch(f =>
+        {
+            f.Depots.Remove(2);
+            f.Depots.Add(Sample(2));
+            f.Depots.ByKey(2).Products.ByKey(9).Fee.Set(28);
+        });
+    }
+    private static Task<Dispatch?> Save(Dispatch value, CancellationToken token) => Task.FromResult<Dispatch?>(value);
+    private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
+    public void Dispose() => session.Changed -= Refresh;
+}

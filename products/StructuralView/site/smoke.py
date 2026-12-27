@@ -990,6 +990,7 @@ def check_nested_tables(page):
     expect(section.locator("#nested-sum")).to_have_text("12")
     section.evaluate("host => host.style.setProperty('--sv-header-background', '#d5f4ec')")
     buttons.first.press("Enter")
+    expect(buttons.first).to_have_attribute("aria-expanded", "true")
     buttons.first.press("Tab")
     expect(tables.first.locator(".sv-range summary")).to_be_focused()
     buttons.last.click()
@@ -1146,7 +1147,160 @@ def check_nested_tables(page):
     buttons.first.click()
     expect(left).to_have_value("3")
     expect(tables.first.locator("thead th").first).to_have_css("background-color", "rgb(213, 244, 236)")
+    check_parent_totals(section)
     section.locator(":scope > summary").click()
+
+
+def check_parent_totals(section):
+    toggle = section.locator("#nested-check-totals")
+    toggle.check()
+    root = section.locator("#nested-totals")
+    parents = root.locator(".sv-table-cell")
+    table = root.locator(".sv-subtable table")
+    keys = table.locator("th[scope=row]")
+    errors = root.locator(".sv-error")
+    count = root.locator("#total-count")
+    save = root.locator(".sv-save")
+
+    def fee(key):
+        row = table.get_by_role("rowheader", name=re.compile(rf"^{key}\b")).locator("..")
+        return row.locator('[data-field$=":Fee"] input')
+
+    def reveal(key, ja=False):
+        path = "倉庫 [2] / 商品" if ja else "Depots [2] / Products"
+        label = "手数料" if ja else "Fee"
+        errors.filter(has_text=f"{path} [{key}] / {label}").click()
+        expect(table).to_have_accessible_name(path)
+        expect(fee(key)).to_be_focused()
+
+    # Both depots have rows 7, 8 and 9. Only 7 + 9 in depot 2 exceed the limit.
+    parents.last.click()
+    expect(count).to_have_text("0")
+    expect(save).to_be_enabled()
+    fee(9).fill("28")
+    fee(9).press("Tab")
+    expect(count).to_have_text("1")
+    expect(errors).to_have_count(2)
+    expect(save).to_be_disabled()
+    expect(fee(8)).to_have_attribute("aria-invalid", "false")
+    undo = root.locator("#total-undo")
+    # A pending move is no longer valid after Reset removes the added parent.
+    root.evaluate("""demo => {
+        const move = demo.querySelector('#total-move');
+        demo.querySelector('.sv-reset').click();
+        move.click();
+    }""")
+    expect(parents).to_have_count(1)
+    expect(parents).to_contain_text("Depots [1]")
+    expect(table).to_have_count(0)
+    expect(count).to_have_text("0")
+    expect(errors).to_have_count(0)
+    expect(save).to_be_disabled()
+    undo.click()
+    expect(errors).to_have_count(2)
+    reveal(9)
+    expect(fee(9)).to_have_value("28")
+    sort = table.locator('th[data-sv-column$=":Fee"] .sv-sort')
+    sort.click()
+    sort.click()
+    expect(keys).to_have_text([re.compile(rf"^{k}\b") for k in (9, 8, 7)])
+    parents.last.click()
+    root.locator("#total-move").click()
+    expect(parents.first).to_contain_text("Depots [2]")
+    reveal(7)
+    expect(keys).to_have_text([re.compile(rf"^{k}\b") for k in (9, 8, 7)])
+    root.locator("#total-ja").check()
+    reveal(9, ja=True)
+    root.locator("#total-ja").uncheck()
+    fee(9).fill("27")
+    fee(9).press("Tab")
+    expect(count).to_have_text("0")
+    expect(errors).to_have_count(0)
+    expect(save).to_be_enabled()
+    undo.click()
+    expect(errors).to_have_count(2)
+    # Redo corrects row 9. A queued error click must not jump to row 7.
+    errors.filter(has_text="Products [7]").evaluate("""old => {
+        old.closest('#nested-totals').querySelector('#total-redo').click();
+        old.click();
+    }""")
+    expect(errors).to_have_count(0)
+    expect(fee(7)).not_to_be_focused()
+    undo.click()
+    reveal(9)
+    fee(9).fill("-")
+    fee(9).press("Tab")
+    expect(count).to_have_text("0")
+    expect(errors).to_have_count(1)
+    expect(errors).to_contain_text("Products [9] / Fee")
+    expect(errors).not_to_contain_text("Fee total exceeds 40")
+    expect(save).to_be_disabled()
+    expect(fee(7)).to_have_attribute("aria-invalid", "false")
+    fee(9).fill("28")
+    fee(9).press("Tab")
+    expect(count).to_have_text("1")
+    root.locator("#total-filter").check()
+    expect(keys).to_have_count(2)
+    expect(fee(9)).to_have_count(0)
+    reveal(9)
+    expect(root.locator(".sv-all-rows")).to_be_checked()
+    mode = root.locator("#total-mode")
+    mode.select_option("Disabled")
+    expect(errors).to_have_count(0)
+    expect(table).to_have_count(0)
+    mode.select_option("Hidden")
+    expect(parents).to_have_count(0)
+    expect(root).not_to_contain_text("Products")
+    mode.select_option("ReadOnly")
+    reveal(7)
+    expect(fee(7)).not_to_be_editable()
+    mode.select_option("Editable")
+    expect(fee(7)).to_be_editable()
+
+    # Keep Space held across replacement. Wait for the new address before
+    # releasing it, including on Server where the response arrives later.
+    path = "Depots [2] / Products [9] / Fee"
+    target = errors.filter(has_text=path)
+
+    def replace_while_pressed(button):
+        old_id = target.get_attribute("id")
+        old = button.element_handle()
+        button.focus()
+        section.page.keyboard.down("Space")
+        try:
+            root.locator("#total-replace").evaluate("b => b.click()")
+            expect(target).not_to_have_attribute("id", old_id)
+            expect(target).to_be_visible()
+            assert not old.evaluate("el => el.isConnected"), "The replacement reused the pressed button"
+        finally:
+            section.page.keyboard.up("Space")
+            old.dispose()
+        expect(button).not_to_be_focused()
+        expect(count).to_have_text("1")
+        expect(errors).to_have_count(2)
+        expect(table).to_have_count(0)
+
+    replace_while_pressed(target)
+    expect(parents.first).to_contain_text("Depots [1]")
+    reveal(9)
+    expect(fee(9)).to_have_value("28")
+    undo.click()
+    expect(parents.first).to_contain_text("Depots [2]")
+    root.locator(".sv-review").click()
+    entry = root.locator(".sv-diff button").filter(has_text=path)
+    replace_while_pressed(entry)
+    entry.click()
+    expect(table).to_have_accessible_name("Depots [2] / Products")
+    expect(fee(9)).to_be_focused()
+    expect(fee(9)).to_have_value("28")
+    undo.click()
+    expect(parents.first).to_contain_text("Depots [2]")
+    reveal(9)
+    fee(9).fill("27")
+    fee(9).press("Tab")
+    save.click()
+    expect(root.locator("#total-saved")).to_have_text("2 [8,9,7] 1 [7,8,9]")
+    toggle.uncheck()
 
 
 def check_nested_order(page, section, root):
