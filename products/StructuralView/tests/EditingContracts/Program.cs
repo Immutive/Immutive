@@ -297,8 +297,11 @@ edit.Revert();
 Check(edit.Fields.Fee.Value == 12m, "New baseline");
 var exact = EqualityComparer<decimal>.Create((a,b) => decimal.GetBits(a).SequenceEqual(decimal.GetBits(b)), x => x.GetHashCode());
 var fields = Shipment.StructureFields;
+var feeTargets = EditTargets.At(StructurePath.Root.AppendMember("Fee"));
+Check(feeTargets.Problems(edit.Fields, "Fee", "check").Single().Target == edit.Fields.Fee.Problem("").Target,
+    "Resolve against the new baseline after a commit");
 var reduced = schema.Without(fields.Fee).BeginEdit(original);
-Check(EditTargets.At(StructurePath.Root.AppendMember("Fee")).Problems(reduced.Fields, "Fee", "secret")
+Check(feeTargets.Problems(reduced.Fields, "Fee", "secret")
     is [{ Message: "", Target: "?" }], "A removed placement cannot receive a diagnostic");
 try
 {
@@ -312,6 +315,12 @@ Check(reduced.TryBuild(out var subset, out _) && subset.Fee == 5m && subset.Note
 var strict = schema.WithComparer(fields.Fee, exact, "precision")
     .Transform(fields.Parcels, p => p.WithComparer(fields.Parcels.Price, exact, "precision"));
 var precise = strict.BeginEdit(original);
+var priceTargets = EditTargets.Rows(StructurePath.Root.AppendMember("Parcels"), [7], "Price");
+Check(priceTargets.Problems(precise.Fields, "Price", "check").Single().Target ==
+    precise.Fields.Parcels.ByKey(7).Price.Problem("").Target, "Transformed field keeps its address");
+var withoutPrice = schema.Transform(fields.Parcels, p => p.Without(fields.Parcels.Price)).BeginEdit(original);
+Check(priceTargets.Problems(withoutPrice.Fields, "Price", "secret") is [{ Target: "?", Message: "" }],
+    "A transformed row cannot receive a diagnostic on a removed column");
 precise.Fields.Fee.Set(5.00m);
 precise.Fields.Parcels.ByKey(7).Price.Set(5.00m);
 Check(precise.Fields.Fee.IsChanged && precise.Fields.Parcels.ByKey(7).Price.IsChanged &&

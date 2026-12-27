@@ -84,13 +84,18 @@ public sealed class EditTargets : IReadOnlyList<StructurePath>
     {
         private StructurePath path = null!;
         private Column? column;
+        // Only this visitor sees the token. The address comes from the bound field.
+        private static readonly EditMember Target = new("", "", static _ => "");
         private EditMember? selected;
         private int step, count;
 
         internal EditMember? Match(Cursor cursor, int slot, string id)
         {
             if (selected != null || id != (step < path.Count ? path[step].MemberId : column?.Member)) return null;
-            return selected = cursor.DescribeTarget(slot, id);
+            cursor.Find(); // Check the lifetime even when schema metadata is unnecessary.
+            // The generator already matched the member on its exact schema. For
+            // derived schemas recheck the placement, including removals via Without.
+            return selected = cursor.Draft.GeneratedLayout ? Target : cursor.Describe(slot, id);
         }
 
         internal void Bind(IEditFields root, StructurePath location, Column? rows)
@@ -114,7 +119,7 @@ public sealed class EditTargets : IReadOnlyList<StructurePath>
         public void Field<V>(EditMember member, EditField<V> field, bool nullable)
         {
             if (!ReferenceEquals(member, selected) || step != (column == null ? path.Count - 1 : path.Count)) return;
-            problems[count++] = new(member.Address, message, warning) { Code = code };
+            problems[count++] = new(field.Address, message, warning) { Code = code };
         }
 
         public void Group(EditMember member, IEditFields fields)

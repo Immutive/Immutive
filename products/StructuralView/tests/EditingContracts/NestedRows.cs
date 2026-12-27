@@ -117,9 +117,20 @@ internal static class NestedRows
             result.Regions[1].Branches[0].Aisles[0].Shelves[0].Items[1].Count == 11 &&
             ReferenceEquals(result.Regions[0], original.Regions[1]) && stock[0].Count == 10,
             "Update the moved row and preserve its sibling");
+        items.Add(new Stock(9, 3));
+        string CurrentTarget() => EditTargets.Rows(table, [9], "Count")
+            .Problems(edit.Fields, "Total", "total").Single().Target;
+        var removed = CurrentTarget();
+        items.Remove(9);
+        items.Add(new Stock(9, 3));
+        Require(removed != CurrentTarget() && CurrentTarget() == items.ByKey(9).Count.Problem("").Target,
+            "Revalidation must use the new row identity for a reused key");
+        var expired = edit.Fields;
         edit.ObserveExternal(new CatalogTree([original.Regions[1]]));
         Require(edit.ReloadExternal() && view.Project(edit.Fields.Regions) == null,
             "A reloaded snapshot need not contain the parent key");
+        try { targets.Problems(expired, "Total", "total"); throw new Exception("Expired diagnostic succeeded"); }
+        catch (InvalidOperationException) { }
         try { _ = count.Value; throw new Exception("Expired read succeeded"); }
         catch (InvalidOperationException) { }
         var missingInHost = edit.RowView(f => f.Regions.ByKey(7).Branches.ByKey(2).Aisles.ByKey(3)
