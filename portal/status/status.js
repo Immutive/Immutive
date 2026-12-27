@@ -48,11 +48,13 @@
     a.href = web + path;
     return a;
   }
+  const prContext = ["変更の背景", "妥当性の根拠"];
   function entry(path, title, badge, tone, detail, fields = []) {
     const a = link(path, null, "entry");
     const copy = el("span", title, "copy");
     for (const [name, value] of fields) {
       const line = el("span", null, "work-info");
+      if (prContext.includes(name)) line.classList.add("pr-context");
       line.append(el("strong", name), "　", value);
       copy.append(line);
     }
@@ -360,12 +362,21 @@
       return result;
     }
 
-    const names = ["変更概要", "利用者への効果", "検証結果", "残る課題"];
-    const fields = names.map((name, j) => {
-      const match = /^\*\*([^*]+)\*\*[ \t　]+(\S.*)$/.exec(lines[i + j]?.trimEnd());
-      if (match?.[1] === name && plain(match[2])) return [name, match[2]];
-    });
-    if (fields.every(Boolean) && !lines[i + 4]?.trim() && i + 5 < lines.length) result.fields = fields;
+    function block(start, names) {
+      const end = start + names.length;
+      if (end + 1 >= lines.length || lines[end].trim()) return [];
+      const fields = names.map((name, j) => {
+        const match = /^\*\*([^*]+)\*\*[ \t　]+(\S.*)$/.exec(lines[start + j].trimEnd());
+        if (match?.[1] === name && plain(match[2])) return [name, match[2]];
+      });
+      return fields.every(Boolean) ? fields : [];
+    }
+    // Keep the original paragraph readable even if the new one is incomplete.
+    result.fields = block(i, ["変更概要", "利用者への効果", "検証結果", "残る課題"]);
+    if (result.fields.length) {
+      const context = block(i + result.fields.length + 1, prContext);
+      result.fields.splice(1, 0, ...context);
+    }
     return result;
   }
 
