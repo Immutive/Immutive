@@ -4,4 +4,5 @@
   <Project Path="tests/Immutive.ValueCollections.Tests/Immutive.ValueCollections.Tests.csproj" />
   <Project Path="examples/QuickStart/QuickStart.csproj" />
   <Project Path="benchmarks/Immutive.ValueCollections.Benchmarks/Immutive.ValueCollections.Benchmarks.csproj" />
+  <Project Path="experiments/DictionaryDiff/DictionaryDiff.csproj" />
 </Solution>

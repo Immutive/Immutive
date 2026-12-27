@@ -17,8 +17,8 @@ internal static class DictionaryDiffModel
         if (width == 1) return [new Bucket(items, keys, values)];
         var builders = Enumerable.Range(0, width)
             .Select(_ => new ValueDictionaryBuilder<int, int>(keyComparer: keys, valueComparer: values)).ToArray();
-        foreach (var (key, value) in items)
-            builders[Slot(keys, key, width)].Add(key, value);
+        foreach (var pair in items)
+            builders[Slot(keys, pair.Key, width)].Add(pair.Key, pair.Value);
         return builders.Select(b => (Bucket)b.Build()).ToArray();
     }
 
