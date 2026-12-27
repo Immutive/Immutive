@@ -24,6 +24,23 @@ internal static class NestedRows
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
+    private sealed class VariableRow(EditScope<StockTree> scope) : IEditFields
+    {
+        private int AmountSlot => scope.Original.Id + 10;
+        internal EditField<int> Amount => scope.Field(AmountSlot, "Amount", scope.Original.Amount);
+        internal EditRows<int, StockTree, VariableRow> Children => scope.Rows(2, "Children", scope.Original.Children,
+            static row => row.Id, static child => new VariableRow(child), static child => child.Original);
+
+        public void Visit(IEditVisitor visitor)
+        {
+            if (scope.Describe(visitor, 2, "Children") is { } table)
+                visitor.Table(table, Children, false);
+            if (scope.Describe(visitor, AmountSlot, "Amount") is not { } amount) return;
+            if (scope.Original.Id == 4) visitor.Display(amount, () => scope.Original.Amount);
+            else visitor.Field(amount, Amount, false);
+        }
+    }
+
     private static void Require(bool ok, string message)
     {
         if (!ok) throw new Exception(message);
@@ -39,6 +56,18 @@ internal static class NestedRows
         var reduced = StockTree.StructureSchema.Without(StockTree.StructureFields.Amount).BeginEdit(tree);
         Require(child.Problems(reduced.Fields, "Sum", "secret") is [{ Target: "?", Message: "" }],
             "An excluded scalar must stay excluded down a recursive edge");
+
+        var schema = StockTree.StructureSchema;
+        var mixed = new EditSession<StockTree, VariableRow>(schema, schema,
+            new StockTree(1, 3, [new(2, 4, []), new(3, 5, []), new(4, 6, [])]),
+            static scope => new VariableRow(scope), static scope => scope.Original);
+        var children = StructurePath.Root.AppendMember("Children");
+        var editable = EditTargets.Rows(children, [2, 3], "Amount").Problems(mixed.Fields, "Sum", "check");
+        Require(editable.Select(problem => problem.Target).SequenceEqual(
+            [mixed.Fields.Children.ByKey(2).Amount.Problem("").Target, mixed.Fields.Children.ByKey(3).Amount.Problem("").Target]),
+            "Each hand-written row can bind the same member to a different slot");
+        Require(EditTargets.Rows(children, [2, 4], "Amount").Problems(mixed.Fields, "Sum", "secret")
+            is [{ Target: "?", Message: "" }], "A later hand-written row can expose the member as display-only");
 
         int reads = 0;
         Counted<T> Rows<T>(params T[] rows) => new(rows, () => reads++);

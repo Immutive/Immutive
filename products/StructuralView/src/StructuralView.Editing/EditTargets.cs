@@ -119,7 +119,7 @@ public sealed class EditTargets : IReadOnlyList<StructurePath>
         public void Field<V>(EditMember member, EditField<V> field, bool nullable)
         {
             if (!ReferenceEquals(member, selected) || step != (column == null ? path.Count - 1 : path.Count)) return;
-            problems[count++] = new(field.Address, message, warning) { Code = code };
+            problems[count++] = new(field.DiagnosticAddress, message, warning) { Code = code };
         }
 
         public void Group(EditMember member, IEditFields fields)

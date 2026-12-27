@@ -264,10 +264,14 @@ namespace Immutive.StructuralView.Editing
 
         internal bool TryTarget(K value, out TFields row)
         {
-            if (Lookup(value) is int id && State?.Deleted.Contains(id) != true)
+            if (Lookup(value) is int id)
             {
-                row = BindRow(id, Read(id));
-                return true;
+                var state = State;
+                if (state?.Deleted.Contains(id) != true)
+                {
+                    row = BindRow(id, id >= 0 ? original[id] : state!.Added[id]);
+                    return true;
+                }
             }
             row = default!;
             return false;
