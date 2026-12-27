@@ -11,11 +11,11 @@
 | `artifacts/released` | 版別キャッシュ。生成元のコミットごとに分離。 |
 | `artifacts/screens` | 日英の PNG。 |
 
-## 設定編集と受注管理を試す
+## ブラウザーの実行例を試す
 
 トップの製品名は既定の版に、隣の版表示はその製品の版一覧に通じます。旧ページの復帰先 `#versions` と `#libraries` は同じ一覧を指します。アプリへのリンクと検索結果は日英の選択を `?lang=ja` または `?lang=en` で引き継ぎます。アプリの言語切替、操作案内、差分表には [共通スクリプト](../examples/app.js) と [共通スタイル](../examples/app.css) を使用します。
 
-本番構成では両アプリを同じコミットから生成します。製品タグや個別製品の復旧ではアプリの版を切り替えません。製品アーカイブの生成を省いてアプリをローカルで確認する場合は、下記の SDK と Playwright を用意し、リポジトリ直下で実行します。
+本番構成では Configuration Editor、Business Data Management、Factory Simulator を同じコミットから生成します。製品タグや個別製品の復旧ではアプリの版を切り替えません。旧2例だけの保存サイトも再利用・復旧できますが、新規生成では3例すべてを必須にします。製品アーカイブの生成を省いてアプリをローカルで確認する場合は、下記の SDK と Playwright を用意し、リポジトリ直下で実行します。
 
 ```sh
 python3 -B portal/site.py build --examples --output artifacts/apps
@@ -23,6 +23,8 @@ python3 -B portal/browser.py artifacts/apps --screens artifacts/app-screens
 ```
 
 [SQLite の指定版](../examples/BusinessDataManagement/storage.ja.md)は npm から取得し、展開前に SHA-512 を検査します。手元の同一アーカイブは `SQLITE_WASM_TGZ` で指定できます。新規生成した合成 DB、実行時に必要なファイル、ライセンスだけを配置します。検査用の DB 取出し・失敗注入は公開しません。ブラウザー検査では使い捨てのプロファイルで設定の言語切替と、合成注文の保存・再読込を実行します。
+
+[Factory Simulator](../examples/FactorySimulator/README.ja.md) は DB を使わず WebAssembly 内で動きます。教育用の初期例は日産48,000本です。ブラウザー検査ではツリーから充填速度を100から120にして表でも52,800本を確認し、並べ替え後の表で0を入力して直近の正常結果が保留されることを確認します。訂正、無効入力を残した言語切替、サブパス直アクセスと再読込を日英4幅で検査します。画像は初期・プレビュー・保留を分けて保存します。出力する入力からフレームまでの時間は自動操作を含み、実機入力の遅延測定ではありません。3例の許可資産と SDK ペイロードのハッシュを照合し、既存のサイト全体850 MiB上限に含めます。
 
 ## 本番構成を再現する
 

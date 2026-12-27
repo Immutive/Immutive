@@ -15,9 +15,18 @@ from assemble import Links, PRODUCTS, entry_routes, read, verify
 from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, has_sv, prefix, stage as channel
 from live import PROJECT_URL
 from status_browser import check_status
+from factory_browser import check_factory
+
+
+class PreviewServer(ThreadingHTTPServer):
+    # An uncached WASM reload can queue dozens of assets at once. The default
+    # five pending connections caused intermittent connection refusal on Windows.
+    request_queue_size = 128
 
 
 class Handler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def translate_path(self, path):
         if not path.startswith(self.server.base_path):
             return str(Path(self.directory) / ".outside-site")
@@ -43,7 +52,7 @@ def serve(site, published=False):
     if published:
         yield PROJECT_URL
         return
-    with ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=site)) as server:
+    with PreviewServer(("127.0.0.1", 0), partial(Handler, directory=site)) as server:
         server.base_path = PROJECT
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
@@ -162,6 +171,8 @@ def check_portal(page, base, root, lang, screens):
     check_navigation(page)
     if (root / "examples/configuration-editor/index.html").is_file():
         check_examples(page, base, home, lang, screens)
+    if (root / "examples/factory-simulator/index.html").is_file():
+        check_factory(page, base, home, lang, screens)
     expect(page.locator('#quality, a[href$="#quality"], a[href$="report/"]')).to_have_count(0)
     destinations = page.locator(".destination > a")
     expect(destinations).to_have_count(len(PRODUCTS))
@@ -417,7 +428,10 @@ def check_search(page, base, root, lang, screens):
     expect(hits.first).to_have_attribute("href", QUALITY_POLICY)
     if (root / "examples").is_dir():
         for name, slug in (("ConfigurationEditor" if locale else "Configuration Editor", "configuration-editor"),
-                           ("注文と在庫" if locale else "Business Data Management", "business-data-management")):
+                           ("注文と在庫" if locale else "Business Data Management", "business-data-management"),
+                           ("工場" if locale else "Factory Simulator", "factory-simulator")):
+            if not (root / "examples" / slug / "index.html").is_file():
+                continue
             query.fill(name)
             expect(hits.first).to_have_attribute("href", base + f"examples/{slug}/?lang={lang}")
     if has_sv(root):

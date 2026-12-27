@@ -132,9 +132,13 @@ def hosted(root, commit):
     files["portal.json"] = [len(data), sha256(data).hexdigest()]
     checks = COMMON | STATUS | {"portal.json", "StructuralView/next/source.zip", "StructuralView/next/sample.zip"}
     for slug in example_apps.PROJECTS:
+        if f"examples/{slug}/index.html" not in files:
+            continue  # A verified saved site can predate this example.
         checks.add(f"examples/{slug}/index.html")
         checks.update(f"examples/{slug}/{asset}" for asset in example_apps.APP_UI
                       if f"examples/{slug}/{asset}" in files)
+        if slug == example_apps.FACTORY:
+            checks.update(name for name in files if name.startswith(f"examples/{slug}/"))
     checks.update(f"examples/{example_apps.ORDERS}/storage/{name}"
                   for name in ("client.mjs", "worker.mjs", "database.mjs", "catalogue.db", "sqlite/sqlite3.wasm"))
     for name in PRODUCTS:

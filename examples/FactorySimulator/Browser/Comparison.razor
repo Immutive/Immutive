@@ -1,0 +1,158 @@
+@inject IJSRuntime JS
+
+<section class="report" aria-labelledby="factory-report-heading">
+    <h2 id="factory-report-heading">@T("設定と結果の比較", "Settings and results comparison")</h2>
+    <p>@T("比較基準と有効なプレビューを、同じ計算条件で比較しています。確定JSONの出力対象とは別です。",
+        "The comparison baseline and valid preview use the same calculation rules. This comparison is separate from committed JSON export.")</p>
+    @if (Edit.Held)
+    {
+        <p role="status">@T("入力に問題があるため更新保留中です。比較対象は直近の正常なプレビューで、不正な入力は含みません。",
+            "Updates are held because some inputs are invalid. The report uses the last valid preview and excludes invalid input.")</p>
+    }
+    <button id="factory-print" type="button" @onclick="Print">@T("レポートを印刷 / PDFに保存", "Print report / save as PDF")</button>
+    <h3>@T("生産結果", "Production results")</h3>
+    <div class="table-scroll">
+        <table class="report-kpis">
+            <thead><tr><th scope="col">@T("指標", "Measure")</th><th scope="col">@T("単位", "Unit")</th><th scope="col">@T("基準", "Baseline")</th><th scope="col">@T("有効なプレビュー", "Valid preview")</th><th scope="col">@T("差", "Difference")</th><th scope="col">@T("変化率", "Change")</th></tr></thead>
+            <tbody>
+                @foreach (var row in kpis)
+                {
+                    <tr><th scope="row">@row.Name</th><td>@row.Unit</td><td>@Number(row.Before)</td><td>@Number(row.After)</td><td>@Difference(row.Before, row.After)</td><td>@Percentage(row.Before, row.After)</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <p>@T("差はプレビュー−基準、変化率は差÷基準です。基準が0、または単位費用が計算できない場合、率は未定義です。数値表示は小数6桁までで丸め、計算自体は表示に丸めません。",
+        "Difference is preview minus baseline; percentage is difference divided by baseline. A zero baseline or unavailable unit cost gives an undefined percentage. Numbers display up to six decimal places; calculations do not use display rounding.")</p>
+    <h3>@T("工程の能力と律速", "Step capacity and bottlenecks")</h3>
+    <div class="table-scroll">
+        <table class="report-steps">
+            <thead><tr><th scope="col">@T("工程（固定ID）", "Step (stable ID)")</th><th scope="col">@T("基準 本/分", "Baseline units/min")</th><th scope="col">@T("比較 本/分", "Preview units/min")</th><th scope="col">@T("基準の律速", "Baseline bottleneck")</th><th scope="col">@T("比較の律速", "Preview bottleneck")</th></tr></thead>
+            <tbody>
+                @foreach (int id in stepIds)
+                {
+                    var before = baselineResult.Steps.SingleOrDefault(step => step.StepId == id);
+                    var after = previewResult.Steps.SingleOrDefault(step => step.StepId == id);
+                    <tr><th scope="row">@StepName(id)</th><td>@Number(before?.Capacity)</td><td>@Number(after?.Capacity)</td><td>@Bottleneck(before)</td><td>@Bottleneck(after)</td></tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <h3>@T("設定の変更", "Setting changes")</h3>
+    <p data-report-changes="@changeCount">@changeCount @T("件の変更箇所。表示の言語・書式・表の並べ替えは設定変更に含みません。", "changed locations. Language, formatting and display sorting do not change settings.")</p>
+    @if (settings.Count == 0)
+    {
+        <p>@T("設定の差分はありません。", "There are no setting differences.")</p>
+    }
+    else
+    {
+        <div class="table-scroll">
+            <table class="report-settings">
+                <thead><tr><th scope="col">@T("設定パス（固定ID）", "Setting path (stable ID)")</th><th scope="col">@T("種類", "Kind")</th><th scope="col">@T("基準", "Baseline")</th><th scope="col">@T("比較", "Preview")</th><th scope="col">@T("単位", "Unit")</th></tr></thead>
+                <tbody>
+                    @foreach (var row in settings)
+                    {
+                        <tr data-setting-path="@row.RawPath"><th scope="row">@row.Path</th><td>@row.Kind</td><td>@row.Before</td><td>@row.After</td><td>@row.Unit</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    <p>@T("工程の移動は残存する固定IDの順序で表示します。複数ラインの日産量は各ラインの合計です。全設備の運転電力を含み、稼働率0の設備は消費しません。教育用の定常モデルで、材料不足・切替・滞留・故障確率は計算しません。",
+        "Moves show the order of surviving stable IDs. Daily output sums all lines. Energy includes every operating machine; a machine with zero uptime consumes none. This educational steady-state model excludes material shortages, changeovers, queues and failure probabilities.")</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public object Model { get; set; } = default!;
+    [Parameter] public bool Ja { get; set; }
+    private Editor Edit => (Editor)Model;
+    private Result baselineResult = default!, previewResult = default!;
+    private readonly List<Kpi> kpis = [];
+    private readonly List<Setting> settings = [];
+    private int[] stepIds = [];
+    private int changeCount;
+    private sealed record Kpi(string Name, string Unit, decimal? Before, decimal? After);
+    private sealed record Setting(string RawPath, string Path, string Kind, string Before, string After, string Unit);
+    private string T(string ja, string en) => Ja ? ja : en;
+    private CultureInfo Culture => CultureInfo.GetCultureInfo(Ja ? "ja-JP" : "en-US");
+    private Task Print() => JS.InvokeVoidAsync("print").AsTask();
+    private string Number(decimal? value) => value?.ToString("#,0.######", Culture) ?? T("未定義", "Undefined");
+    private string Difference(decimal? before, decimal? after) => before.HasValue && after.HasValue ? Number(after.Value - before.Value) : T("未定義", "Undefined");
+    private string Percentage(decimal? before, decimal? after)
+    {
+        if (!before.HasValue || !after.HasValue || before.Value == 0) return T("未定義", "Undefined");
+        // Extremely small positive inputs can make a percentage exceed decimal even though both KPIs are valid.
+        // The ratio is a display-only quantity; finite double covers the accepted decimal input bounds.
+        double value = ((double)after.Value - (double)before.Value) / (double)before.Value * 100d;
+        return value.ToString("0.######", Culture) + "%";
+    }
+    private string Bottleneck(StepResult? step) => step is null ? "—" : step.Bottleneck ? T("律速", "Bottleneck") : "—";
+    private string StepName(int id)
+    {
+        var before = Edit.Baseline.Steps.SingleOrDefault(step => step.Id == id);
+        var after = Edit.Valid.Steps.SingleOrDefault(step => step.Id == id);
+        string name = before is not null && after is not null && before.Name != after.Name ? before.Name + " → " + after.Name : (after ?? before)!.Name;
+        return name + " [" + id.ToString(CultureInfo.InvariantCulture) + "]";
+    }
+    protected override void OnParametersSet()
+    {
+        baselineResult = Factory.Calculate(Edit.Baseline);
+        previewResult = Factory.Calculate(Edit.Valid);
+        kpis.Clear();
+        kpis.Add(new(T("正味稼働時間", "Net operating time"), T("分/日", "min/day"), baselineResult.Minutes, previewResult.Minutes));
+        kpis.Add(new(T("日産量", "Daily output"), T("本/日", "units/day"), baselineResult.Output, previewResult.Output));
+        kpis.Add(new(T("消費電力量", "Energy"), "kWh", baselineResult.Energy, previewResult.Energy));
+        kpis.Add(new(T("単位当たり電力費", "Electricity cost per unit"), T("円/本", "JPY/unit"), baselineResult.UnitCost, previewResult.UnitCost));
+        stepIds = [.. Edit.Baseline.Steps.Select(step => step.Id).Concat(Edit.Valid.Steps.Select(step => step.Id)).Distinct()];
+        settings.Clear();
+        var display = Edit.Comparison.ForDisplay(new StructureStyle
+        {
+            Culture = Culture, UICulture = Culture,
+            Labels = new StructureLabels { Reordered = T("移動", "Moved") }
+        });
+        changeCount = display.Changes.Count;
+        foreach (var item in display.Changes)
+        {
+            var change = item.Change;
+            // Preserve typed values and stable paths even when two formatted values look alike.
+            string kind = (item.After ?? item.Before)?.Status ?? change.Kind.ToString();
+            if (change.Kind == StructureChangeKind.Reordered)
+            {
+                Add(change.Path, kind, string.Join(" → ", change.BeforeOrder), string.Join(" → ", change.AfterOrder), T("固定ID順", "stable ID order"));
+                continue;
+            }
+            var before = change.Before?.EnumerateScalars().ToDictionary(node => node.Path) ?? [];
+            var after = change.After?.EnumerateScalars().ToDictionary(node => node.Path) ?? [];
+            foreach (var path in before.Keys.Concat(after.Keys).Distinct())
+            {
+                before.TryGetValue(path, out var oldNode);
+                after.TryGetValue(path, out var newNode);
+                Add(path, kind, Scalar(oldNode), Scalar(newNode), Unit(path.LastSegment?.MemberId));
+            }
+        }
+    }
+    private void Add(StructurePath path, string kind, string before, string after, string unit) =>
+        settings.Add(new(path.ToString(), string.Join(" / ", path.Select(segment => segment.Kind == StructurePathSegmentKind.Member
+            ? Label(segment.MemberId ?? "") : "[" + Convert.ToString(segment.Key ?? segment.Index, CultureInfo.InvariantCulture) + "]")), kind, before, after, unit));
+    private string Scalar(StructureNode? node) => node is null ? "—" : node.Value switch
+    {
+        null => "null",
+        decimal value => value.ToString("0.############################", Culture),
+        _ => Convert.ToString(node.Value, Culture) ?? ""
+    };
+    private string Unit(string? field) => field switch
+    {
+        "Price" => T("円/kWh", "JPY/kWh"), "Speed" => T("本/分", "units/min"), "Power" => "kW", "Uptime" => "%",
+        "Start" or "End" => T("午前0時からの分", "minutes since midnight"), _ => "—"
+    };
+    private string Label(string name) => name switch
+    {
+        "Price" => T("電力単価", "Electricity price"), "Lines" => T("ライン", "Lines"), "Steps" => T("工程", "Steps"),
+        "Machines" => T("設備", "Machines"), "Rates" => T("製品別速度", "Product rates"), "Products" => T("製品", "Products"),
+        "Shifts" => T("シフト", "Shifts"), "Breaks" => T("休憩", "Breaks"), "Name" => T("名前", "Name"),
+        "Product" or "Code" => T("製品コード", "Product code"), "Speed" => T("速度", "Speed"), "Power" => T("電力", "Power"),
+        "Uptime" => T("稼働率", "Uptime"), "Start" => T("開始", "Start"), "End" => T("終了", "End"),
+        "LineId" => T("ラインID", "Line ID"), "StepId" => T("工程ID", "Step ID"), "MachineId" => T("設備ID", "Machine ID"),
+        "ShiftId" => T("シフトID", "Shift ID"), _ => name
+    };
+}

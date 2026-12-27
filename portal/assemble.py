@@ -359,6 +359,7 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
             annotate(site / SV, catalog(index[SV]), index[SV] if public else None)
         if public or examples:
             example_apps.publish(site)
+            example_apps.verify(site, inventory(site), current=True)
         if quality:
             add_quality(site, quality)
         versions = {name: catalog(rows) for name, rows in index.items()}
@@ -398,7 +399,7 @@ def main():
     generate.set_defaults(action=build)
     generate.add_argument("--output", type=Path, required=True)
     generate.add_argument("--product", choices=PRODUCTS)
-    generate.add_argument("--examples", action="store_true", help="Also publish both examples for a local preview")
+    generate.add_argument("--examples", action="store_true", help="Also publish the examples for a local preview")
     generate.add_argument("--reuse-site", type=Path)
     generate.add_argument("--reuse-product", choices=PRODUCTS, action="append", default=[])
     for flag in ("previous", "restore", "sv-archive", "quality", "releases", "cache"):

@@ -56,8 +56,10 @@ class DesignTests(unittest.TestCase):
                         self.assertIn('id="version"', html)
 
     def test_portal_links_only_to_staged_apps(self):
-        paths = {"configuration-editor": "ConfigurationEditor", "business-data-management": "BusinessDataManagement"}
-        for staged in ((), ("configuration-editor",), ("business-data-management",), tuple(paths)):
+        paths = {"configuration-editor": "ConfigurationEditor", "business-data-management": "BusinessDataManagement",
+                 "factory-simulator": "FactorySimulator"}
+        for staged in ((), ("configuration-editor",), ("business-data-management",), ("factory-simulator",),
+                       ("configuration-editor", "business-data-management"), tuple(paths)):
             with self.subTest(staged=staged), tempfile.TemporaryDirectory() as name:
                 site = Path(name)
                 for slug in staged:
