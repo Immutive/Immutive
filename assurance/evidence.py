@@ -107,6 +107,59 @@ def read(kind, source, package, expected, source_sha256):
     }
 
 
+def text(value, language):
+    """Display a read() result; never infer an evaluation from measurements."""
+    require(language in ("ja", "en"), "Expected ja or en")
+    def label(en, ja):
+        return ja if language == "ja" else en
+
+    def safe(item):
+        # Keep source text on its own line, without terminal or bidi controls.
+        encoded = json.dumps(item, ensure_ascii=False, allow_nan=False)
+        return "".join(c if c.isprintable() else f"\\u{ord(c):04x}" for c in encoded)
+
+    kind = value["input"]["kind"]
+    package = value["package"]
+    heading = label("Candidate inventory", "候補の台帳") if kind == "candidate-v1" else label("Legacy recorded measurements", "旧形式の記録済み実測")
+    lines = [f"{heading}: {kind}"]
+    for key in ("package", "version", "commit", "stage", "package_sha256"):
+        lines.append(f"{key}: {safe(package[key])}")
+    lines.extend((f"package_bytes: {package['package_bytes']} B", f"input_sha256: {safe(value['input']['sha256'])}",
+                  label("Evaluations (recorded results, no overall pass)", "評価（記録済みの結果。総合合格なし）")))
+    states = {"pass": label("recorded pass", "記録上の合格"), "unverified": label("unverified", "未確認"),
+              "not-applicable": label("explicitly outside scope", "明示的な対象外")}
+    for row in value["evaluations"]:
+        lines.append(f"  {safe(row['id'])}: {row['result']} ({states[row['result']]})")
+        lines.append("    " + label("Evidence: ", "根拠: ") + (safe(row["evidence"]) if row["evidence"] is not None else label("not recorded", "記録なし")))
+    measurements = value["measurements"]
+    lines.append(label("Coverage (covered/total, not a new evaluation)", "カバレッジ（実行された件数/総件数。新たな評価ではない）"))
+    if not measurements["coverage"]:
+        lines.append("  " + label("not measured (no recorded counts)", "未測定（記録された件数なし）"))
+    for row in measurements["coverage"]:
+        lines.append("  " + safe(row["component"]))
+        for key, name in (("lines", label("lines", "行")), ("branches", label("branches", "分岐"))):
+            numerator, denominator = row[key]
+            lines.append(f"    {name}: {numerator}/{denominator}")
+    lines.append(label("Measurements (recorded values and units)", "測定値（記録された値と単位）"))
+    if not measurements["metrics"]:
+        lines.append("  " + label("not measured", "未測定"))
+    for row in measurements["metrics"]:
+        lines.append(f"  {safe(row['name'])}: {row['value']} {safe(row['unit'])[1:-1]}")
+    lines.append(label("Package diagnostics (separate scope)", "パッケージ診断（独立した評価範囲）"))
+    diagnostics = measurements["package_diagnostics"]
+    if diagnostics is None:
+        lines.append("  " + label("not recorded", "記録なし"))
+    else:
+        for run in diagnostics["sdks"]:
+            lines.append(f"  SDK {safe(run['sdk'])} / {safe(run['tfm'])}  {safe(run['counts'])}")
+        lines.append("  " + label("See JSON for individual cases.", "各ケースの詳細は JSON で確認できます。"))
+    lines.append(label("Environment: ", "環境: ") + (safe(value["context"]["environment"]) if value["context"]["environment"] is not None else label("not recorded", "記録なし")))
+    lines.append(label("Limitations", "制約"))
+    lines.extend("  " + safe(item) for item in value["context"]["limitations"])
+    lines.append(label("Tests were not rerun. Publication was not verified.", "試験は再実行していません。公開状況は未照合です。"))
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("kind", choices=KINDS)
@@ -116,9 +169,10 @@ def main():
     parser.add_argument("--id", required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument("--commit", required=True)
+    parser.add_argument("--format", choices=("json", "ja", "en"), default="json")
     args = parser.parse_args()
     value = read(args.kind, args.source, args.package, (args.id, args.version, args.commit), args.source_sha256)
-    print(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False))
+    print(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) if args.format == "json" else text(value, args.format))
 
 
 if __name__ == "__main__":
