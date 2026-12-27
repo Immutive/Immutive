@@ -242,6 +242,30 @@ def check_diagnostics(page, url, lang, screens):
         expect(page.locator(".problems")).to_have_count(0)
         expect(output).to_have_attribute("data-state", "committed")
         expect(output).to_have_attribute("data-daily", "48000")
+
+    # The same four fields stay invalid if the two explanations are swapped.
+    # Follow each reason separately, including after repairing just one end.
+    def check_boundaries(*edges):
+        expect(output).to_have_attribute("data-state", "held")
+        expect(page.locator(".problems button")).to_have_count(2 * len(edges))
+        for edge, reasons in edges:
+            for (table, label), reason in zip(tables, reasons, strict=True):
+                press("#factory-tree")
+                problem(label, 1).filter(has_text=reason).press("Enter")
+                expect(page.locator(f"#edit-{table}-1-{edge}")).to_be_focused()
+
+    early = ("Start", ("休憩の開始がシフト開始より前です。", "休憩がこのシフトの開始より前に始まります。")
+             if lang == "ja" else ("The break starts before the shift.", "A break starts before this shift."))
+    late = ("End", ("休憩の終了がシフト終了より後です。", "休憩がこのシフトの終了より後に終わります。")
+            if lang == "ja" else ("The break ends after the shift.", "A break ends after this shift."))
+    enter("#edit-Breaks-1-Start", "479")
+    enter("#edit-Breaks-1-End", "1021")
+    check_boundaries(early, late)
+    enter("#edit-Breaks-1-Start", "720")
+    check_boundaries(late)
+    enter("#edit-Breaks-1-End", "780")
+    expect(page.locator(".problems")).to_have_count(0)
+    expect(output).to_have_attribute("data-state", "committed")
     print(f"Verified deleted, structural, break boundary and translated fixed-ID diagnostics ({lang})")
 
 
