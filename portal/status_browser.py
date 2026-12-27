@@ -22,7 +22,8 @@ def check_status(page, base, screens, products):
 
     tasks = [task(51, "priority-A", "release-StructuralView-1.1.0"), task(52, "priority-S"),
              task(53, "priority-S", "in-progress"), task(54, "priority-S", "blocked"),
-             task(55, "priority-S", "decision"), task(56, "priority-S", "incident"), task(57)]
+             task(55, "priority-S", "decision"), task(56, "priority-S", "incident"), task(57), task(58, "priority-B")]
+    tasks[-1]["labels"] = [{"name": "area-StructuralView"}, {"name": "priority-B"}]
     header = "**概要** 行の更新\n**現状** 変更行を識別  \n**次の作業** 保存順を比較"
     tasks[0]["body"] = "## 過去の計画\n\n" + header + "\n\n"
     tasks[1]["body"] = header + "\n\n**現状** 過去の状態"
@@ -32,6 +33,7 @@ def check_status(page, base, screens, products):
     tasks[5]["body"] = header + "\n**次の作業** 重複\n\n"
     tasks[6]["body"] = (header + "\n**再開条件** 実例の提供\n\n## 受入条件\n\n"
                         "- [x] 確認済み\n- [ ] 残件\n\n  ```md\n## 受入条件\n- [x] 例\n  ```\n\n## 履歴\n- [x] 過去の項目")
+    tasks[7]["body"] = tasks[6]["body"]
     tasks[2]["body"] += ("## 再現例\n\n```csharp\nvar reply = \"OK\";\n```\n\n"
                          "## 受入条件\n\n- [ ] 表示\n- [ ] 保存\n- [ ] 復元")
     tasks[1]["body"] += "\n## 受入条件\n\n<!-- 旧例\n- [x] 過去のチェック\n-->"
@@ -61,6 +63,12 @@ def check_status(page, base, screens, products):
             dict(run, id=19, workflow_id=12, name="古い成功"),
             dict(run, id=20, workflow_id=12, run_number=9, pull_requests=[])]
     limited = False
+    mode = "normal"
+    held = [dict(tasks[3], labels=[{"name": "area-StructuralView"}, {"name": "priority-S"}, {"name": "blocked"}]),
+            dict(tasks[4], labels=[{"name": "priority-A"}, {"name": "decision"}]), tasks[7]]
+    needs_check = [dict(task(61, "priority-S"), title="版別品質報告の対象確認",
+                       labels=[{"name": "ready"}, {"name": "priority-S"}]),
+                   dict(task(62, "priority-S", "priority-A"), title="同時編集の受入条件確認")]
 
     def github(route):
         url = urlsplit(route.request.url)
@@ -73,14 +81,26 @@ def check_status(page, base, screens, products):
             query = parse_qs(url.query)["q"][0]
             if "repo:" + repo not in query or ("is:issue" in query) == ("is:pr" in query):
                 raise AssertionError(f"Expected one repository and one type per query: {query}")
+            if mode in ("unavailable", "stale") and "is:open" in query:
+                return route.fulfill(status=503, headers=headers, json={})
             if "is:pr" in query:
-                rows = [pr, draft] if "is:open" in query else [merged]
+                rows = ([pr, draft] if mode in ("normal", "pr-only") else []) if "is:open" in query else [merged]
             elif "is:open" in query:
                 assert "status:" not in query
-                rows = [decision, *tasks]
+                rows = [decision, *tasks] if mode == "normal" else held if mode in ("held", "partial") else []
+                if mode == "needs-check":
+                    rows = needs_check
+                if mode == "ready-one":
+                    rows = [tasks[1]]
             else:
                 rows = [decision]
             data = dict(total_count=151 if merged in rows else len(rows), incomplete_results=False, items=rows)
+            if "is:open" in query and mode in ("partial", "partial-empty"):
+                data["incomplete_results"] = True
+            if "is:open" in query and mode == "truncated" and "is:issue" in query:
+                data.update(total_count=101, items=held)
+            if "is:open" in query and mode == "malformed" and "is:issue" in query:
+                data.update(total_count=-1)
         elif url.path == prefix + "/git/ref/heads/main":
             data = {"object": {"sha": "b" * 40}}
         elif url.path == prefix + "/pulls":
@@ -101,6 +121,11 @@ def check_status(page, base, screens, products):
     expect(page.locator("#attention")).to_contain_text("<i>未確定</i>")
     expect(page.locator("#attention i")).to_have_count(0)
     expect(page.locator("#ready")).to_have_text("2")
+    expect(page.locator("#open-issues")).to_have_text("9")
+    expect(page.locator("#backlog-count")).to_have_text("1")
+    expect(page.locator("#work-warnings")).to_contain_text("優先度がありません")
+    expect(page.locator("#work-warnings")).to_contain_text("状態ラベルの競合")
+    expect(page.locator('#work-warnings a[href$="/57"]')).to_have_count(1)
     expect(page.locator("#started")).to_have_text("1")
     expect(page.locator("#tasks .entry")).to_have_count(5)
     card = page.locator("#tasks article").filter(has_text=pr["title"])
@@ -161,6 +186,16 @@ def check_status(page, base, screens, products):
     item = page.locator("#decisions details").first
     item.locator("summary").first.press("Enter")
     expect(item).to_have_js_property("open", True)
+    # This disclosure is reconstructed on refresh, unlike the static Backlog.
+    failure_summary = page.locator("#ci-failures > summary")
+    failure_summary.press("Enter")
+    scroll = page.evaluate("scrollY")
+    page.locator("#refresh").evaluate("button => button.click()")
+    expect(page.locator("#refresh")).to_be_enabled()
+    expect(page.locator("#ci-failures")).to_have_js_property("open", True)
+    expect(failure_summary).to_be_focused()
+    assert abs(page.evaluate("scrollY") - scroll) <= 1
+    expect(item).to_have_js_property("open", True)
 
     if width in (390, 1280):
         page.get_by_role("button", name="統合済み", exact=True).click()
@@ -178,3 +213,106 @@ def check_status(page, base, screens, products):
         expect(card).to_contain_text("CI 未確認")
         expect(card.locator(".check")).to_have_count(0)
         expect(changes).to_have_js_property("href", merged["html_url"])
+
+    mode = "needs-check"
+    page.locator("#refresh").click()
+    expect(page.locator("#ready")).to_have_text("0")
+    expect(page.locator("#backlog-count")).to_have_text("0")
+    expect(page.locator("#open-issues")).to_have_text("2")
+    expect(page.locator("#work-warnings")).to_contain_text("担当分野がありません")
+    expect(page.locator("#work-warnings")).to_contain_text("優先度が複数あります")
+    expect(page.locator("#waiting")).to_have_js_property("open", True)
+    expect(page.locator("#waiting")).to_contain_text("定型欄に未記載")
+
+    # State labels, not missing metadata, define Backlog. A successful empty
+    # candidate set must expose why other open issues are waiting.
+    limited = False
+    mode = "held"
+    page.locator("#refresh").click()
+    expect(page.locator("#ready")).to_have_text("0")
+    expect(page.locator("#open-issues")).to_have_text("3")
+    expect(page.locator("#backlog-count")).to_have_text("1")
+    expect(page.locator("#work-status")).to_contain_text("未完了 Issue は 3 件")
+    expect(page.locator("#waiting")).to_have_js_property("open", True)
+    expect(page.locator("#waiting-items .entry")).to_have_count(3)
+    for number, text in ((54, "依存先を更新"), (55, "並び順を維持するか"), (58, "実例の提供")):
+        expect(page.locator(f'#waiting-items a[href$="/{number}"]')).to_contain_text(text)
+    expect(page.locator("#waiting-items .entry").first).to_contain_text("外部待ち S")
+    expect(page.locator("#waiting")).not_to_contain_text("定型欄に未記載")
+    expect(page.locator("#work-warnings")).to_be_empty()
+    if screens:
+        page.screenshot(path=screens / f"status-held-ja-{width}.png", full_page=True, animations="disabled")
+    # Manual disclosure and focused controls survive redraws. Dispatch refresh
+    # without moving focus to its button, just like the periodic refresh.
+    page.locator("#waiting-summary").press("Enter")
+    expect(page.locator("#waiting")).to_have_js_property("open", False)
+    page.locator("#refresh").evaluate("button => button.click()")
+    expect(page.locator("#refresh")).to_be_enabled()
+    expect(page.locator("#waiting")).to_have_js_property("open", False)
+    expect(page.locator("#waiting-summary")).to_be_focused()
+    page.locator("#waiting-summary").press("Enter")
+    issue_link = page.locator('#waiting-items a[href$="/58"]')
+    issue_link.focus()
+    page.locator("#refresh").evaluate("button => button.click()")
+    expect(page.locator("#refresh")).to_be_enabled()
+    expect(issue_link).to_be_focused()
+    expect(page.locator("#waiting")).to_have_js_property("open", True)
+    # A new candidate hides the waiting panel, including its still-connected
+    # summary. Both that control and a replaced child link need a visible exit.
+    for source in (page.locator("#waiting-summary"), issue_link):
+        source.focus()
+        mode = "ready-one"
+        page.locator("#refresh").evaluate("button => button.click()")
+        expect(page.locator("#ready")).to_have_text("1")
+        expect(page.locator("#waiting")).to_be_hidden()
+        expect(page.locator("#availability")).to_be_focused()
+        expect(page.locator("#availability")).to_be_visible()
+        expect(page.locator("#availability")).to_be_in_viewport()
+        mode = "held"
+        page.locator("#refresh").evaluate("button => button.click()")
+        expect(page.locator("#ready")).to_have_text("0")
+        expect(page.locator("#waiting")).to_have_js_property("open", True)
+    issue_link.focus()
+    # Keep previous records after a failed refresh, including counts and links.
+    mode = "stale"
+    page.locator("#refresh").evaluate("button => button.click()")
+    expect(page.locator("#open-issues")).to_have_text("3※")
+    expect(page.locator("#inventory-note")).to_contain_text("前回の件数")
+    expect(page.locator("#work-status")).to_contain_text("全体では確認できません")
+    expect(issue_link).to_be_focused()
+    expect(page.locator("#fresh")).to_contain_text("前回取得")
+    for value in ("partial", "truncated"):
+        mode = value
+        page.locator("#refresh").click()
+        expect(page.locator("#open-issues")).to_have_text("3+")
+        expect(page.locator("#ready")).to_have_text("—")
+        expect(page.locator("#work-status")).to_contain_text("全体では確認できません")
+    # A partially returned empty list and an unacquired list must never look like
+    # all work has finished. Also reject malformed totals without replacing data.
+    mode = "partial-empty"
+    page.locator("#refresh").click()
+    expect(page.locator("#open-issues")).to_have_text("—")
+    expect(page.locator("#backlog-count")).to_have_text("—")
+    expect(page.locator("#inventory-note")).to_contain_text("全件を取得できていません")
+    mode = "malformed"
+    page.locator("#refresh").click()
+    expect(page.locator("#fresh")).to_contain_text("前回取得")
+    expect(page.locator("#work-status")).not_to_contain_text("未完了 Issue は0件")
+    mode = "unavailable"
+    page.reload()
+    expect(page.locator("#inventory-note")).to_contain_text("0件ではありません")
+    expect(page.locator("#open-issues")).to_have_text("—")
+    expect(page.locator("#versions")).to_contain_text("件数未確認")
+    mode = "empty"
+    page.locator("#refresh").click()
+    expect(page.locator("#open-issues")).to_have_text("0")
+    expect(page.locator("#backlog-count")).to_have_text("0")
+    expect(page.locator("#work-status")).to_contain_text("未完了 Issue は0件")
+    expect(page.locator("#waiting")).to_be_hidden()
+    mode = "pr-only"
+    page.locator("#refresh").click()
+    expect(page.locator("#open-issues")).to_have_text("0")
+    expect(page.locator("#pulls")).to_have_text("2")
+    expect(page.locator("#work-status")).to_contain_text("未統合 PR は 2 件あります")
+    if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
+        raise AssertionError(f"Dashboard state overflow at {width}px")
