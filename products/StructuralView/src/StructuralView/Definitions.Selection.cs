@@ -595,7 +595,9 @@ internal sealed partial class DefinitionContext
         var steps = parent.Steps;
         for (int i = 0; i < steps.Length; i++)
         {
-            if (steps[i] is not string name || !current.members.TryGetValue(name, out var member) ||
+            // Recursion can be rebound to a different declaration by a transform.
+            if (current.removedFieldIds is not null || steps[i] is not string name ||
+                !current.members.TryGetValue(name, out var member) || member.Self ||
                 member.Context is not { } child) return false;
             if (member.Repeated && (++i == steps.Length || steps[i] is not null)) return false;
             current = child;

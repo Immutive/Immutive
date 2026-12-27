@@ -10,6 +10,9 @@ internal sealed record Aisle([property: StructureSchemaKey] int Id, IReadOnlyLis
 internal sealed record Shelf([property: StructureSchemaKey] int Id, IReadOnlyList<Stock> Items);
 internal sealed record Stock([property: StructureSchemaKey] int Id, [property: Range(1, 99)] int Count);
 
+[GenerateStructureSchema("recursive-stock"), GenerateStructureEdits]
+internal sealed record StockTree([property: StructureSchemaKey] int Id, int Amount, IReadOnlyList<StockTree> Children);
+
 internal static class NestedRows
 {
     // Count source reads rather than timing a traversal on a shared CI runner.
@@ -28,6 +31,15 @@ internal static class NestedRows
 
     internal static async Task Check()
     {
+        var tree = new StockTree(1, 3, [new(2, 4, [])]);
+        var child = EditTargets.Rows(StructurePath.Root.AppendMember("Children"), [2], "Amount");
+        var complete = StockTree.StructureSchema.BeginEdit(tree);
+        Require(child.Problems(complete.Fields, "Sum", "check").Single().Target ==
+            complete.Fields.Children.ByKey(2).Amount.Problem("").Target, "Resolve a recursive child");
+        var reduced = StockTree.StructureSchema.Without(StockTree.StructureFields.Amount).BeginEdit(tree);
+        Require(child.Problems(reduced.Fields, "Sum", "secret") is [{ Target: "?", Message: "" }],
+            "An excluded scalar must stay excluded down a recursive edge");
+
         int reads = 0;
         Counted<T> Rows<T>(params T[] rows) => new(rows, () => reads++);
         var stock = Rows(new Stock(5, 10), new Stock(6, 12));

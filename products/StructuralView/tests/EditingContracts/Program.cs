@@ -890,12 +890,11 @@ internal static class ValidationBaseline
     }
 }
 
-
 internal sealed class ManualSubset(EditScope<Shipment> scope) : IEditFields
 {
     public void Visit(IEditVisitor visitor)
     {
-        if (scope.Describe(visitor, 2, "Fee") is { } member)
-            visitor.Field(member, scope.Field(2, "Fee", scope.Original.Fee), false);
+        if (scope.Describe(visitor, 0, "Fee") is { } member)
+            visitor.Field(member, scope.Field(0, "Fee", scope.Original.Fee), false);
     }
 }
