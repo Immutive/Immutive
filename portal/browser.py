@@ -289,6 +289,9 @@ def check_examples(page, base, home, lang, screens):
             page.screenshot(path=screens / f"{slug}-{width}.png", full_page=True, animations="disabled")
     page.locator("header a.brand").click()
     expect(page).to_have_url(home + "#examples")
+    # Fragment navigation can move focus after the URL changes. Let the returning
+    # document finish loading before check_factory sends Enter to the next link.
+    page.wait_for_load_state("load")
     print(f"Verified {slug} from {lang} at 390px and 1280px")
 
 
