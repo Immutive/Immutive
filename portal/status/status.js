@@ -183,6 +183,7 @@
     if (statuses.length > 1) problems.push("状態ラベルの競合: " + statuses.join(" / "));
     if (relation.invalid) problems.push("関係欄の書式を確認してください");
     if (relation.cycle) problems.push("親子または先行の関係が循環しています");
+    if (relation.hold && (label(item, "ready") || label(item, "in-progress"))) problems.push(relation.hold);
     if (label(item, "ready")) {
       if (hasOpenChild(relation, graph)) problems.push("未完了の子があるため親を着手候補から除外しました");
       for (const n of relation.blockedBy) {
@@ -236,6 +237,33 @@
     return refs;
   }
 
+  // Read one explicit outcome immediately after the current summary, never a
+  // quotation or an old plan further down. Standalone legacy issues still work.
+  function issuePurpose(body) {
+    if (typeof body !== "string") return "";
+    const paragraphs = body.trimStart().split(/\r?\n[ \t]*\r?\n/, 3);
+    if (!openingFields(body) || !paragraphs[1] || paragraphs[1].includes("<!--")) return "";
+    return /^\*\*目的\*\*[ \t　]+(\S.*)$/.exec(paragraphs[1].trimEnd())?.[1] || "";
+  }
+
+  function purposeHold(id, graph) {
+    const start = graph.get(id);
+    if (!start.parent && !hasOpenChild(start, graph)) return "";
+    // Only "親" conveys purpose. Prerequisites and references have separate rules.
+    while (id) {
+      const node = graph.get(id);
+      const which = "目的 #" + id;
+      if (node.state !== "open") return which + " は" + relationState(node) + "です";
+      if (node.invalid) return which + " の関係欄に不備があります";
+      if (node.cycle) return which + " の関係が循環しています";
+      if (!node.purpose) return which + " が未記載です";
+      if (label(node.item, "decision")) return which + " は判断待ちです";
+      if (label(node.item, "blocked")) return which + " は外部待ちです";
+      id = node.parent;
+    }
+    return "";
+  }
+
   function issueGraph(openItems, historyItems) {
     const graph = new Map();
     function node(number) {
@@ -252,6 +280,7 @@
     }
     for (const [id, source] of graph) {
       if (!source.item) continue;
+      source.purpose = issuePurpose(source.item.body);
       const refs = issueRelations(source.item.body, id);
       if (!refs) {
         source.invalid = true;
@@ -280,20 +309,29 @@
       }
       if (source.item) source.cycle = reachesStart(start);
     }
+    for (const [id, node] of graph) {
+      if (node.state === "open") node.hold = purposeHold(id, graph);
+    }
     return graph;
   }
 
   // Only the opening paragraph is current. Never infer state from the issue text.
-  function workFields(body, preferred) {
-    if (typeof body !== "string") return [];
+  function openingFields(body) {
+    if (typeof body !== "string") return;
     const lines = body.trimStart().split(/\r?\n/, 6);
     const end = lines.findIndex(line => !line.trim());
-    if ((end !== 3 && end !== 4) || end === lines.length - 1) return [];
+    if ((end !== 3 && end !== 4) || end === lines.length - 1) return;
     const fields = lines.slice(0, end).map(line =>
       /^\*\*([^*]+)\*\*[ \t　]+(\S.*)$/.exec(line.trimEnd())?.slice(1));
     const [summary, current, next, extra] = fields;
     if (summary?.[0] !== "概要" || current?.[0] !== "現状" || next?.[0] !== "次の作業" ||
-        (end === 4 && !["判断事項", "再開条件"].includes(extra?.[0]))) return [];
+        (end === 4 && !["判断事項", "再開条件"].includes(extra?.[0]))) return;
+    return fields;
+  }
+  function workFields(body, preferred) {
+    const fields = openingFields(body);
+    if (!fields) return [];
+    const [, current, next, extra] = fields;
     const result = [current, extra && extra[0] === preferred ? extra : next];
     const counts = acceptance(body);
     if (counts) result.push(["受入チェック", counts]);
@@ -426,6 +464,107 @@
   }
   const hasOpenChild = (node, graph) => node.children.some(n => graph.get(n).state === "open");
 
+  for (const action of ["expand", "collapse"]) {
+    byId(action + "-goals").addEventListener("click", () => {
+      for (const group of byId("purpose-tree").querySelectorAll("details")) group.open = action === "expand";
+    });
+  }
+
+  // A task link can be shared. Resolve the path again after every refresh so
+  // reparenting a task cannot leave the previous chain on screen.
+  let traced = "";
+  function tracePurpose() {
+    const tree = byId("purpose-tree");
+    const number = /^#purpose-([1-9]\d{0,14})$/.exec(location.hash)?.[1];
+    const target = number ? byId("purpose-" + number) : null;
+    const warning = byId("missing-purpose");
+    warning.hidden = !number || !!target;
+    if (!warning.hidden) {
+      warning.replaceChildren(link("/issues/" + number, "#" + number), " の経路は取得した未完了 Issue から確認できません。");
+    }
+    byId("purposes").hidden = byId("purpose-jump").hidden = !tree.childElementCount && !number;
+    for (const row of tree.querySelectorAll("li")) {
+      row.hidden = !!target && !row.contains(target);
+    }
+    tree.classList.toggle("tracing", !!target);
+    byId("tree-actions").hidden = !!target || !tree.querySelector("details");
+    byId("all-goals").hidden = !number;
+    if (target) {
+      for (const group of tree.querySelectorAll("details")) {
+        if (group.contains(target)) group.open = true;
+      }
+      if (target.id !== traced) {
+        target.focus({preventScroll: true});
+        byId("purposes").scrollIntoView();
+      }
+    }
+    traced = target?.id || "";
+  }
+  window.addEventListener("hashchange", tracePurpose);
+
+  function showPurposes(issues, graph) {
+    const tree = byId("purpose-tree");
+    const seen = new Set();
+    const live = item => label(item, "ready") || label(item, "in-progress");
+    function branch(item) {
+      const id = item.number;
+      const node = graph.get(id);
+      seen.add(id);
+      const row = el("li");
+      row.dataset.purposeIssue = id;
+      const header = el("div", null, "goal");
+      const text = el("div");
+      const outcome = el("p", node.purpose || "目的を確認してください");
+      const title = link("/issues/" + id, "#" + id + " " + item.title);
+      title.id = "purpose-" + id;
+      text.append(outcome, title);
+      header.append(text);
+      if (node.hold || node.invalid || node.cycle) {
+        text.append(note(node.hold || "目的の関係を確認してください", true));
+      } else if (live(item)) {
+        const active = label(item, "in-progress");
+        const flagged = concerns(item, graph).length;
+        const badge = flagged ? "要確認" : active ? "作業中" : complete(sources.open) ? "候補 " + level(item) : "候補未確認";
+        header.append(el("span", badge, "tag " + (flagged ? "wait" : "good")));
+      }
+      row.append(header);
+      let expanded = live(item);
+      const children = el("ul");
+      const branches = [];
+      for (const n of node.children) {
+        if (seen.has(n) || graph.get(n).state !== "open") continue;
+        const child = branch(graph.get(n).item);
+        branches.push(child);
+        expanded ||= child.expanded;
+      }
+      for (const child of branches.sort((a, b) => Number(b.expanded) - Number(a.expanded))) children.append(child.row);
+      if (children.childElementCount) {
+        const group = el("details");
+        group.id = "means-" + id;
+        group.open = expanded || !node.parent;
+        const summary = el("summary", "手段 " + children.childElementCount + " 件");
+        summary.setAttribute("aria-label", "#" + id + " の" + summary.textContent);
+        group.append(summary, children);
+        row.append(group);
+      }
+      return {row, expanded};
+    }
+    const roots = [];
+    for (const item of issues) {
+      const node = graph.get(item.number);
+      if (node.parent && graph.get(node.parent).state === "open") continue;
+      if (node.purpose || node.parent || hasOpenChild(node, graph)) roots.push(branch(item).row);
+    }
+    // A parent cycle has no root. Keep its warning visible, rendering each issue once.
+    for (const item of issues) {
+      if (!seen.has(item.number) && graph.get(item.number).cycle) roots.push(branch(item).row);
+    }
+    tree.replaceChildren(...roots);
+    byId("purpose-scope").textContent = complete(sources.open) ?
+      "未完了の Issue を表示しています。目的の下に、それを実現する手段が並びます。" :
+      "取得できた範囲の記録です。最新の目的と手段は未確認です。";
+  }
+
   function relationLinks(node, graph) {
     if (!node) return;
     const box = el("div", null, "issue-relations");
@@ -483,9 +622,18 @@
       (related?.get(item.number) || []).map(p => link("/pull/" + p.number, "PR #" + p.number));
     const showChecks = pr && related;
     const relations = !pr && relationLinks(graph?.get(item.number), graph);
-    if (!refs.length && !showChecks && !relations) return primary;
+    const purpose = !pr && graph?.get(item.number)?.purpose;
+    if (!refs.length && !showChecks && !relations && !purpose) return primary;
     const group = el("article", null, "linked");
     group.append(primary);
+    if (purpose) {
+      const trace = el("a", "目的をたどる", "trace");
+      trace.href = "#purpose-" + item.number;
+      trace.setAttribute("aria-label", "#" + item.number + " の目的をたどる");
+      const why = el("div", purpose + " ", "why");
+      why.append(trace);
+      group.append(why);
+    }
     if (refs.length) {
       const links = el("div", null, "crosslinks");
       links.append("関連", ...refs);
@@ -520,6 +668,7 @@
     }
     const graph = issueGraph(all, stale(sources.history) ? [] : items(sources.history));
     const links = {related, graph};
+    showPurposes(issues, graph);
     showRelations(issues, graph);
     const decisions = issues.filter(i => label(i, "decision"));
     const external = issues.filter(i => label(i, "blocked"));
@@ -717,6 +866,7 @@
     for (const [node, open] of details) {
       if (!node.isConnected && byId(node.id)) byId(node.id).open = open;
     }
+    tracePurpose();
     if (focus && (!focus.isConnected || focus.closest("[hidden]")) && scope) {
       let replacement = focusId ? byId(focusId) : null;
       if (replacement?.matches("details")) replacement = replacement.querySelector("summary");
