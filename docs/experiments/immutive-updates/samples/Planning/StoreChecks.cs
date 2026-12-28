@@ -8,7 +8,9 @@ internal sealed class StoreChecks(Plan initial)
     [
         ("index", new PlanStore(useIndex: true, initial: initial)),
         ("delta", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Delta)),
-        ("hand", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Hand))
+        ("hand", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Hand)),
+        ("parent", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Parent)),
+        ("parent-hand", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.ParentHand))
     ];
     private int requests;
 
@@ -75,27 +77,29 @@ internal sealed class StoreChecks(Plan initial)
         var final = scan.Read();
         Require(final.Version == 3 && final.Rows.Single(r => r.Team == 2 && r.Job == 3) is
             { Start: 42, End: 45 }, "changed and preserved values");
-        Console.WriteLine($"4 方式の受否、違反順、応答と確定状態が {requests} 回の要求で一致。");
+        Console.WriteLine($"{alternatives.Length + 1} 方式の受否、違反順、応答と確定状態が {requests} 回の要求で一致。");
         new StoreChecks(Plan.ForComparison(96)).CheckMixedDrafts();
+        new StoreChecks(Plan.ForParentComparison()).CheckClosingDrafts();
+    }
+
+    // Each successful draft below changes at least one value. Failed attempts must preserve the version.
+    private Response Draft(bool valid, Change[] changes)
+    {
+        long version = scan.Read().Version;
+        var forward = Submit(new(version, changes), false);
+        // Input errors can depend on arrival order. Compare each order against the scan.
+        var reversed = new Request(version, changes.Reverse().ToArray());
+        var preview = Submit(reversed, false);
+        var result = Submit(reversed, true);
+        Require(forward.Ok == valid && preview.Ok == valid && result.Ok == valid &&
+            !forward.Conflict && !preview.Conflict && !result.Conflict, "mixed draft acceptance");
+        Require(preview.Errors.SequenceEqual(result.Errors), "preview and commit diagnostic order");
+        Require(scan.Read().Version == version + (valid ? 1 : 0), "only successful corrections advance the version");
+        return result;
     }
 
     private void CheckMixedDrafts()
     {
-        long version = 1;
-        void Draft(bool valid, Change[] changes)
-        {
-            var forward = Submit(new(version, changes), false);
-            // Input errors can depend on arrival order. Compare each order against the scan.
-            var reversed = new Request(version, changes.Reverse().ToArray());
-            var preview = Submit(reversed, false);
-            var result = Submit(reversed, true);
-            Require(forward.Ok == valid && preview.Ok == valid && result.Ok == valid &&
-                !forward.Conflict && !preview.Conflict && !result.Conflict, "mixed draft acceptance");
-            Require(preview.Errors.SequenceEqual(result.Errors), "preview and commit diagnostic order");
-            if (valid) ++version;
-            Require(scan.Read().Version == version, "only successful corrections advance the version");
-        }
-
         for (int i = 1; i <= 8; ++i)
         {
             int team = 1 + i % 2, other = 3 - team, job = i * 12;
@@ -113,6 +117,47 @@ internal sealed class StoreChecks(Plan initial)
                 new(team, job, "end", "11"), new(other, job, "end", "-")]);
             Draft(true, [..staff, ..window]);
         }
-        Console.WriteLine($"192 行の混合入力で 4 方式が {requests} 回の要求で一致。確定版 {version}。");
+        Console.WriteLine($"192 行の混合入力で {alternatives.Length + 1} 方式が {requests} 回の要求で一致。確定版 {scan.Read().Version}。");
+    }
+
+    private void CheckClosingDrafts()
+    {
+        static Change Close(string text) => new(0, 0, "close", text);
+        static Change End(int team, int job, string text) => new(team, job, "end", text);
+        static (int, int)[] Late(Response result) => result.Errors
+            .Where(e => e.Field == "end").Select(e => (e.Team, e.Job)).ToArray();
+
+        Draft(true, [Close("50")]); // Exactly the three co-latest jobs in team 1.
+        int[] ties = [3, 65, 96];
+        for (int mask = 0; mask < 7; mask++)
+        {
+            var moved = ties.Where((_, i) => (mask & (1 << i)) != 0).ToArray();
+            var result = Draft(false, [Close("30"), ..moved.Select(id => End(1, id, "28"))]);
+            Require(Late(result).SequenceEqual(ties.Except(moved).Select(id => (1, id))), "remaining ties");
+        }
+
+        Change[] earlier = [End(1, 96, "28"), End(1, 3, "27"), End(1, 65, "26")];
+        var otherTeams = Enumerable.Range(2, 7).SelectMany(team => ties.Select(id => (team, id)));
+        Require(Late(Draft(false, [..earlier, Close("29")])).SequenceEqual(otherTeams), "other teams' maxima");
+        Draft(false, [End(1, 3, "-"), Close("30"), End(1, 65, "31"), new(1, 65, "start", "-"), End(1, 96, "28")]);
+        Draft(false, [..earlier, Close("-"), new(8, 3, "workers", "-")]);
+        Draft(false, [..earlier, Close("30"), End(1, 97, "31")]);
+        var over = Draft(false, [End(8, 65, "31"), new(1, 0, "limit", "95"), ..earlier,
+            Close("30"), End(2, 65, "32"), new(2, 3, "workers", "5")]);
+        Require(Late(over).SequenceEqual([(2, 65), (8, 65)]) &&
+            over.Errors.Count(e => e.Field == "limit") == 2, "time and capacity diagnostics");
+
+        // Lower every tied maximum, then move the latest job between teams across versions.
+        Draft(true, [..earlier, Close("30")]);
+        Require(Late(Draft(false, [Close("29")])).SequenceEqual(otherTeams), "old maxima removed");
+        Change[] extension = [End(8, 96, "48"), Close("48"), End(1, 65, "47")];
+        var stale = new Request(scan.Read().Version, extension);
+        Draft(true, extension);
+        Require(Submit(stale, false).Conflict && Submit(stale, true).Conflict, "stale extension");
+        Require(Late(Draft(false, [Close("47")])) is [(8, 96)], "new maximum");
+        Draft(true, [Close("47"), End(8, 96, "30")]);
+        Require(Late(Draft(false, [Close("46")])) is [(1, 65)], "next maximum");
+        Draft(true, [End(1, 65, "26"), Close("30")]);
+        Console.WriteLine($"768 行の終業変更で {alternatives.Length + 1} 方式が {requests} 回の要求で一致。確定版 {scan.Read().Version}。");
     }
 }

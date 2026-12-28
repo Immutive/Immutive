@@ -106,8 +106,41 @@ internal static class Tests
         Assert(reentrant.Count == 0);
         CheckSharedIndex(rows);
         CheckFolds(rows);
+        CheckUpperBounds(rows);
         Console.WriteLine($"Batch checks passed: {count}");
         BatchComparison.Run();
+    }
+
+    private static void CheckUpperBounds(ImmutableArray<Reading> rows)
+    {
+        Throws<ArgumentException>(() => new UpperBoundIndex<Reading, int>(default, r => r.Value));
+        Throws<ArgumentException>(() => new UpperBoundIndex<Reading, string>(rows, _ => null!));
+        var empty = ImmutableArray<Reading>.Empty;
+        Assert(new UpperBoundIndex<Reading, int>(empty, _ => throw new Exception()).Above(empty, 0).IsEmpty);
+
+        // Repeated values on both sides of zero. Compare positions, independent of index order.
+        var source = Enumerable.Range(0, 257).Select(i => Reading.Create($"S{i}", i * 11 % 17)).ToImmutableArray();
+        var reads = new Dictionary<Reading, int>();
+        var index = new UpperBoundIndex<Reading, int>(source, row =>
+        {
+            reads[row] = reads.GetValueOrDefault(row) + 1;
+            return row.Value - 8;
+        });
+        Assert(source.All(row => reads.GetValueOrDefault(row) == 1));
+        foreach (var bound in new[] { int.MinValue, -8, -1, 0, 7, 8, int.MaxValue, 0 })
+        {
+            var expected = Enumerable.Range(0, source.Length).Where(i => source[i].Value - 8 > bound);
+            Assert(index.Above(source, bound).ToArray().Order().SequenceEqual(expected));
+        }
+        var copy = source.ToArray().ToImmutableArray();
+        Throws<ArgumentException>(() => index.Above(copy, 0));
+        Throws<ArgumentException>(() => index.Above(source.Reverse().ToImmutableArray(), 0));
+        Throws<ArgumentException>(() => index.Above(default, 0));
+        Assert(source.All(row => reads[row] == 1));
+
+        var start = new DateOnly(2028, 2, 25);
+        var dates = new UpperBoundIndex<Reading, DateOnly>(rows, r => start.AddDays(r.Value));
+        Assert(dates.Above(rows, new DateOnly(2028, 2, 29)).SequenceEqual([2]));
     }
 
     private struct ReadingTotal : IChangeFold<Reading, Changes>

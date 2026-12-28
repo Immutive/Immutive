@@ -9,9 +9,9 @@ from playwright.sync_api import expect, sync_playwright
 from grid_server import server
 
 
-def measure(page, value):
+def measure(page, value, selector):
     page.bring_to_front()
-    cell = page.locator('input[data-cell="1/1/workers"]')
+    cell = page.locator(selector)
     # Capture before the input handler. Observe a fresh mutation, never the previous success.
     cell.evaluate("""input => {
         const status = document.getElementById('message');
@@ -37,13 +37,17 @@ def measure(page, value):
     cell.fill(value)
     status, elapsed = page.evaluate("window.measurement")
     if status != "確定できます。" or cell.input_value() != value:
-        raise RuntimeError(f"Validation failed for {value} workers: {status}")
+        raise RuntimeError(f"Validation failed for {selector}={value}: {status}")
     return elapsed
 
 
 def main():
     modes = ([(True, "Scan"), (True, "Delta"), (True, "Hand")] if "--delta" in sys.argv
              else [(False, "Scan"), (True, "Scan")])
+    selector, values = 'input[data-cell="1/1/workers"]', ("2", "3")
+    if "--parent" in sys.argv:
+        modes = [(True, "Delta"), (True, "Parent"), (True, "ParentHand")]
+        selector, values = "#close", ("15", "10")  # all jobs finish at 10
     with ExitStack() as servers, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"), headless=True)
         try:
@@ -61,7 +65,7 @@ def main():
                 order = list(pages)
                 start = i % len(order)
                 for mode in order[start:] + order[:start]:
-                    elapsed = measure(pages[mode], "2" if i % 2 == 0 else "3")
+                    elapsed = measure(pages[mode], values[i % 2], selector)
                     if i >= 2:
                         samples[mode].append(elapsed)
             print("Chromium input event to validated DOM status, including 150 ms debounce")

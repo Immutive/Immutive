@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(dir=base / "artifacts") as tmp:
     if not args.no_pack:
         run("dotnet", "pack", "src/Immutive.Updates", "-c", "Release", "-warnaserror",
             "--disable-build-servers")
-    with zipfile.ZipFile(base / "packages/Immutive.Updates.0.1.0-alpha.3.nupkg") as package:
+    with zipfile.ZipFile(base / "packages/Immutive.Updates.0.1.0-alpha.4.nupkg") as package:
         for member in ("analyzers/dotnet/cs/Immutive.Updates.Generator.dll",
                        "lib/net10.0/Immutive.Updates.dll", "lib/net10.0/Immutive.Updates.xml"):
             package.getinfo(member)
@@ -68,5 +68,6 @@ with tempfile.TemporaryDirectory(dir=base / "artifacts") as tmp:
             run("dotnet", assembly, *extra, measure=True)
     run("dotnet", "samples/Planning/bin/Release/net10.0/Planning.dll", "--compare-grid", measure=True)
     run("dotnet", "samples/Planning/bin/Release/net10.0/Planning.dll", "--compare-delta", measure=True)
+    run("dotnet", "samples/Planning/bin/Release/net10.0/Planning.dll", "--compare-parent", measure=True)
     run(sys.executable, "tests/GeneratorTests/check_diagnostics.py")
     print("All consumer and diagnostic checks passed.")

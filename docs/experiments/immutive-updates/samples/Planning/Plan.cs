@@ -36,6 +36,15 @@ internal sealed class Plan
         return Validated(new Plan(40, [MakeTeam(1), MakeTeam(2)]));
     }
 
+    // Ties on both sides of position 64, with repeated job IDs in other teams.
+    public static Plan ForParentComparison()
+    {
+        Team MakeTeam(int id) => new(id, $"班 {id}", 99,
+            Enumerable.Range(1, 96).Select(j => Job.Create(j, $"作業 {j}",
+                WorkWindow.Create(0, j is 3 or 65 or 96 ? (id == 1 ? 50 : 30) : 10), 1)).ToImmutableArray());
+        return Validated(new Plan(60, Enumerable.Range(1, 8).Select(MakeTeam).ToImmutableArray()));
+    }
+
     private static Plan Validated(Plan plan)
     {
         var errors = new List<Problem>();
@@ -160,10 +169,7 @@ internal static class PlanRules
                 var key = RowKey.Of(team, job);
                 int? end = draft.End(key, job);
                 if (end > close && close is >= 1 and <= 60 && end <= 60)
-                {
-                    errors.Add(Cell.On(key, Column.End).Report($"終業の {close} 分を超えています。"));
-                    errors.Add(Cell.Close.Report($"{team.Name}の「{job.Name}」は {end} 分に終了します。"));
-                }
+                    ReportEnd(team, job, end.Value, close.Value, errors);
                 if (!local) continue;
                 int? count = draft.Workers(key, job);
                 total += count is >= 1 and <= 99 ? count : null;
@@ -171,6 +177,12 @@ internal static class PlanRules
             if (total > limit && limit is >= 1 and <= 99)
                 ReportLimit(team, total.Value, limit.Value, errors);
         }
+    }
+
+    internal static void ReportEnd(Team team, Job job, int end, int close, List<Problem> errors)
+    {
+        errors.Add(Cell.On(RowKey.Of(team, job), Column.End).Report($"終業の {close} 分を超えています。"));
+        errors.Add(Cell.Close.Report($"{team.Name}の「{job.Name}」は {end} 分に終了します。"));
     }
 
     internal static void ReportLimit(Team team, long total, int limit, List<Problem> errors)

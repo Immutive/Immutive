@@ -1,6 +1,6 @@
 # Immutive.Updates
 
-[日本語](README.ja.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [Results in Japanese](DELTA.ja.md)
+[日本語](README.ja.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [Results in Japanese](PARENT.ja.md)
 
 Edit any subset of declared properties, validate affected ancestors once and apply a batch of changes by row key. Experimental local alpha for .NET 10 and Immutive.Invariants 1.0.0. The generator runs in the .NET 10 SDK compiler.
 
@@ -125,12 +125,28 @@ if (pending.TryFold(lines, total, out var nextTotal)
 
 For direct iteration use `foreach (var (original, edit) in pending.ReadChanges(lines))`. An unresolved or ambiguous key gives a null original. Modifying or evaluating the same batch invalidates an active reader.
 
+## Find children above a new parent limit
+
+In the first team of the [planning sample](samples/Planning/Plan.cs), jobs end at minutes 10, 25 and 35. Find jobs affected by moving closing time to minute 32. This example runs inside the sample's `Demo` namespace.
+
+```csharp
+var jobs = Plan.Sample().Teams[0].Jobs;
+var ends = new UpperBoundIndex<Job, int>(jobs, job => job.Window.End);
+int closing = 32;
+foreach (int position in ends.Above(jobs, closing))
+    Console.WriteLine(jobs[position].Name);
+```
+
+This prints 仕上げ, the finishing job. An exact tie with the limit is allowed. The index sorts projected values alongside original positions once and retains the source. Use immutable values with stable ordering and build a separate index for a different backing array.
+
+`Above` returns a `ReadOnlySpan<int>` of original positions in unspecified order. When a draft also changes end times, add or remove each edited position based on its new end time. After advancing the `ReadChanges` reader with `MoveNext()`, access its `SourceIndex`. Missing and ambiguous keys yield null. The [parent and child editing sample](samples/Planning/ParentRules.cs) emits violations in source order.
+
 ## Use the package
 
 After verification, both packages are available in `packages/`. With this experiment at `../immutive-updates`, run the following from a separate .NET 10 model project. For later restores, retain this feed in that project's NuGet sources.
 
 ```sh
-dotnet package add Immutive.Updates --version 0.1.0-alpha.3 --source ../immutive-updates/packages
+dotnet package add Immutive.Updates --version 0.1.0-alpha.4 --source ../immutive-updates/packages
 ```
 
 From this directory, `dotnet run --project samples/Planning -c Release -- --urls http://localhost:5104` starts the grid. Open http://localhost:5104. Move one worker between the first two rows. Edit a team limit from any of its rows. Change a finish time beyond closing, then correct closing too. Invalid text remains editable. The server keeps only an in-memory snapshot. A version mismatch rejects stale submissions.
@@ -149,3 +165,5 @@ Run `python3 verify.py` with Python 3.10+ and .NET 10 SDK to pack and run isolat
 Append `--RowIndex=true` to the [planning sample](samples/Planning/Program.cs) command to enable one index per team. The default rescans. After verification, run `python3 tests/grid_latency.py` with the same browser dependencies to compare input event to validated DOM status for two teams of 96 jobs each.
 
 Start Planning with `--Validation=Delta` to use both row positions and team totals. `--Validation=Hand` runs a handwritten delta loop on the same inputs and index. Run `python3 tests/grid_latency.py --delta` to compare all three indexed paths. See [measurements and fallback conditions](DELTA.ja.md).
+
+Append `--Validation=Parent` to enable indexed closing changes. `--Validation=ParentHand` uses a handwritten index specialized for job end times. Set closing to 32 and both teams’ final job end times to 32 to commit all three edits together. See [selection and measurements](PARENT.ja.md) for scope and reproduction steps.

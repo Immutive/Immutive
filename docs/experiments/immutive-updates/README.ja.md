@@ -1,6 +1,6 @@
 # Immutive.Updates
 
-[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](DELTA.ja.md)
+[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](PARENT.ja.md)
 
 宣言した項目から実行時に変更箇所を選べます。変更した子から親まで一度ずつ検証し、複数行をキーでまとめて更新できます。.NET 10 と Immutive.Invariants 1.0.0 向けのローカルな実験版です。生成器は .NET 10 SDK のコンパイラで動作します。
 
@@ -125,12 +125,28 @@ if (pending.TryFold(lines, total, out var nextTotal)
 
 個別に処理する場合は `foreach (var (original, edit) in pending.ReadChanges(lines))` を使えます。キーを一意に解決できない場合は `original` が null になります。読み終える前に同じバッチを変更・再評価すると列挙は無効になります。
 
+## 親の上限を超える子を探す
+
+[作業計画](samples/Planning/Plan.cs) の組立班では作業が 10、25、35 分に終わります。終業を 32 分に変更したとき、終業を超える作業だけを取得します。サンプルの `Demo` 名前空間内での例です。
+
+```csharp
+var jobs = Plan.Sample().Teams[0].Jobs;
+var ends = new UpperBoundIndex<Job, int>(jobs, job => job.Window.End);
+int closing = 32;
+foreach (int position in ends.Above(jobs, closing))
+    Console.WriteLine(jobs[position].Name);
+```
+
+「仕上げ」が出力されます。上限と同じ値は含みません。初回に子の値と元の配列の位置を一緒に並べておくと、以後は上限を変えても全作業の値を取り直さずに済みます。索引は原本を保持します。比較順が変わらない不変な値を使い、異なる配列には別の索引を作成してください。
+
+`Above` が返す `ReadOnlySpan<int>` は原本の位置の集合です。順序は未指定です。子の終了も同時に変更する場合は下書きの新しい終了で該当する位置を追加・除外します。`ReadChanges` の列挙子を `MoveNext()` で進めると、`SourceIndex` からその位置を取得できます。対象が欠落・重複した場合は null です。[親子の同時編集の実装](samples/Planning/ParentRules.cs) では最後に原本順で違反を返します。
+
 ## 導入方法
 
 検査後、`packages/` の 2 個のパッケージをローカルで使用できます。この実験の場所が `../immutive-updates` の場合、別の .NET 10 モデルプロジェクトから次を実行します。再度復元する際にも、このフォルダーを NuGet のパッケージソースに含めてください。
 
 ```sh
-dotnet package add Immutive.Updates --version 0.1.0-alpha.3 --source ../immutive-updates/packages
+dotnet package add Immutive.Updates --version 0.1.0-alpha.4 --source ../immutive-updates/packages
 ```
 
 この実験のディレクトリで `dotnet run --project samples/Planning -c Release -- --urls http://localhost:5104` を実行し、http://localhost:5104 を開きます。先頭 2 行で人数を 1 人移す、班の上限をどちらかの行から変更する、終業を超える終了時刻を入力して終業も変更する、といった操作を試せます。変換に失敗した文字列も保持します。保存先はメモリだけで、版が違う場合は確定を拒否します。
@@ -149,3 +165,5 @@ Python 3.10 以上と .NET 10 SDK で `python3 verify.py` を実行すると、�
 [作業計画のサンプル](samples/Planning/Program.cs) では、起動引数の末尾に `--RowIndex=true` を追加すると班ごとの索引を使います。既定では再走査します。検査後に `python3 tests/grid_latency.py` を実行すると、各班 96 行で入力イベントから検証メッセージが表示用の DOM に反映されるまでを比べます。画面の検査と同じ依存が必要です。
 
 作業計画の起動時に `--Validation=Delta` を追加すると、行の索引と班別の合計を使います。`--Validation=Hand` は同じ入力と索引を使う手書きの差分計算です。`python3 tests/grid_latency.py --delta` で索引のみ・差分・手書きを比較できます。[差分検証の結果と全件検査が必要な条件](DELTA.ja.md) を参照してください。
+
+終業の変更を試すときは起動引数に `--Validation=Parent` を追加します。`--Validation=ParentHand` は終了時刻に特化した手書き版です。終業を 32 分にして 2 班の最後の作業の終了を両方とも 32 分に訂正すると、一度に確定できます。[対象の絞り込みと計測](PARENT.ja.md) に適用条件と検査手順を示します。

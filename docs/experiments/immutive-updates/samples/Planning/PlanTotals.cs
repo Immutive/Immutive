@@ -4,7 +4,7 @@ using Batch = Immutive.Updates.UpdateBatch<Demo.JobId, Demo.Job, Demo.JobChanges
 
 namespace Demo;
 
-internal enum ValidationMode { Scan, Delta, Hand }
+internal enum ValidationMode { Scan, Delta, Hand, Parent, ParentHand }
 
 // The source plan has already passed all rules. Only count changes affect
 // capacity. Unless closing moved earlier, only edited end times can exceed it.
@@ -26,14 +26,17 @@ internal struct TeamDelta(long workers) : IChangeFold<Job, JobChanges>
 }
 
 // One immutable version only. Cache original totals, never the result of a preview.
-internal sealed class PlanTotals(Plan source, ValidationMode mode)
+internal sealed partial class PlanTotals(Plan source, ValidationMode mode)
 {
     private readonly long?[] counts = new long?[source.Teams.Length];
 
     public bool TryValidate(Plan plan, GridDraft draft, List<Problem> errors)
     {
         if (!ReferenceEquals(source, plan) || errors.Count != 0) return false;
-        if (draft.Close(plan) is not int close || close < plan.Close || close > 60) return false;
+        if (draft.Close(plan) is not int close || close is < 1 or > 60) return false;
+        if (draft.ChangesClose && mode is ValidationMode.Parent or ValidationMode.ParentHand)
+            return TryClosingChange(draft, close, errors);
+        if (close < plan.Close) return false;
         for (int i = 0; i < plan.Teams.Length; ++i)
         {
             var team = plan.Teams[i];

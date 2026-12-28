@@ -6,7 +6,7 @@ assembly = Path(__file__).resolve().parent / "bin/Release/net10.0/Planning.dll"
 with tempfile.TemporaryDirectory() as tmp:
     log = Path(tmp) / "jit.txt"
     env = dict(os.environ, DOTNET_TieredCompilation="0",
-               DOTNET_JitDisasm="*Changes:TryApply Demo.PlanTotals:Fold Demo.PlanTotals:Hand",
+               DOTNET_JitDisasm="*Changes:TryApply Demo.PlanTotals:Fold Demo.PlanTotals:Hand *:Above",
                DOTNET_JitStdOutFile=str(log))
     subprocess.run(["dotnet", str(assembly), "--test"], check=True, env=env)
     methods = {s.split("(")[0]: s.splitlines()[1:]
@@ -30,3 +30,6 @@ with tempfile.TemporaryDirectory() as tmp:
             if line.strip().startswith("call"):
                 print(line.strip())
     print("Fold listing matches excluding method signature:", fold == hand)
+    for prefix in ("Immutive.Updates.UpperBoundIndex", "Demo.HandEndIndex"):
+        listing = next(lines for name, lines in methods.items() if name.startswith(prefix) and name.endswith(":Above"))
+        print(prefix, next(line for line in listing if "Total bytes of code" in line))

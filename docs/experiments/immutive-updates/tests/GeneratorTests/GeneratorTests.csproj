@@ -8,6 +8,6 @@
     <DefineConstants Condition="'$(CheckDiagnostics)'=='true'">$(DefineConstants);CHECK_DIAGNOSTICS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Updates" Version="0.1.0-alpha.3" />
+    <PackageReference Include="Immutive.Updates" Version="0.1.0-alpha.4" />
   </ItemGroup>
 </Project>

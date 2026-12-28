@@ -33,6 +33,23 @@ internal static class Checks
         Assert(!totals.TryValidate(plan, lateAndOver, diagnostics) && diagnostics.Count == 0);
         Assert(plan.Check(lateAndOver, totals).SequenceEqual(plan.Check(lateAndOver)));
         Assert(!totals.TryValidate(Plan.Sample(), tooMany, diagnostics));
+        // A time-only edit must not rebuild any indexes when published. A
+        // simultaneous job correction invalidates just that team's array.
+        var many = Plan.ForParentComparison();
+        var deadlines = new PlanTotals(many, ValidationMode.Parent);
+        var shorten = Read(new Change(0,0,"close","40"));
+        Assert(deadlines.TryValidate(many, shorten, diagnostics) && diagnostics.Count == 6);
+        Assert(deadlines.PreparedTeams == 8 && diagnostics.SequenceEqual(many.Check(shorten)));
+        var earlier = many.TryCommit(Read(new Change(0,0,"close","55")), out _, deadlines)!;
+        var reused = deadlines.ForNextVersion(earlier)!;
+        Assert(reused.PreparedTeams == 8);
+        var adjusted = earlier.TryCommit(Read(new(0,0,"close","40"), new(1,3,"end","40"),
+            new(1,65,"end","40"), new(1,96,"end","40")), out _, reused)!;
+        var updated = reused.ForNextVersion(adjusted)!;
+        Assert(updated.PreparedTeams == 7);
+        diagnostics.Clear();
+        Assert(updated.TryValidate(adjusted, Read(new Change(0,0,"close","39")), diagnostics) &&
+            updated.PreparedTeams == 8 && diagnostics.Count == 6);
 
         var batch = new GridDraft();
         JobChanges first = default, second = default;

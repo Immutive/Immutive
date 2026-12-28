@@ -1,5 +1,10 @@
 using Demo;
 
+if (args.Contains("--compare-parent"))
+{
+    ParentComparison.Run();
+    return;
+}
 if (args.Contains("--compare-delta"))
 {
     DeltaComparison.Run();
@@ -83,7 +88,7 @@ namespace Demo
                     current = next;
                     version++;
                     indexes = null;
-                    totals = null;
+                    totals = totals?.ForNextVersion(next);
                 }
                 return new(true, false, [], Project());
             }

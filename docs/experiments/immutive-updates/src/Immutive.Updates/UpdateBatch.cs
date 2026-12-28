@@ -147,6 +147,9 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
         /// <summary>The current source row, if uniquely identified, and a copy of its pending edit.</summary>
         public (T? Original, TUpdate Edit) Current { get; private set; }
 
+        /// <summary>Original array position after a successful MoveNext, or null for an unresolved target.</summary>
+        public readonly int? SourceIndex => enumerator.Current.Value?.Index is int i && i >= 0 ? i : null;
+
         /// <summary>Advance to the next edit. Rebinding or mutating the batch invalidates this reader.</summary>
         public bool MoveNext()
         {

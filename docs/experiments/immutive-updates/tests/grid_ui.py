@@ -5,7 +5,8 @@ from playwright.sync_api import sync_playwright, expect
 from grid_server import server
 
 
-for indexed, mode in [(False, "Scan"), (True, "Scan"), (True, "Delta"), (True, "Hand")]:
+for indexed, mode in [(False, "Scan"), (True, "Scan"), (True, "Delta"), (True, "Hand"),
+                      (True, "Parent"), (True, "ParentHand")]:
     print(f"RowIndex={indexed} Validation={mode}")
     with server(indexed, validation=mode) as url, sync_playwright() as p:
         browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True)
@@ -54,6 +55,24 @@ for indexed, mode in [(False, "Scan"), (True, "Scan"), (True, "Delta"), (True, "
         page.locator('#cancel').click()
         expect(cell('2/3/end')).to_have_value('40')
         expect(page.locator('#close')).to_have_value('40')
+        # Shorten closing across both teams, then repair the late ends in reverse order.
+        close = page.locator('#close')
+        close.fill('32')
+        expect(invalid()).to_have_count(3)
+        expect(cell('1/3/end')).to_have_attribute('aria-invalid', 'true')
+        expect(cell('2/3/end')).to_have_attribute('aria-invalid', 'true')
+        cell('2/3/end').fill('32')
+        expect(invalid()).to_have_count(2)
+        expect(cell('1/3/end')).to_have_attribute('aria-invalid', 'true')
+        cell('1/3/end').fill('32')
+        expect(msg).to_contain_text('確定できます')
+        page.locator('#commit').click()
+        expect(page.locator('#version')).to_have_text('確定版 3')
+        close.fill('31')
+        expect(invalid()).to_have_count(3)
+        close.fill('33')
+        expect(msg).to_contain_text('確定できます')
+        expect(invalid()).to_have_count(0)
         assert not problems,problems
-        print('PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel.')
+        print('PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel, shorter close, tied ends after commit.')
         browser.close()
