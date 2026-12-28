@@ -1,6 +1,6 @@
 # Immutive.Updates
 
-[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](INDEX.ja.md)
+[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](DELTA.ja.md)
 
 宣言した項目から実行時に変更箇所を選べます。変更した子から親まで一度ずつ検証し、複数行をキーでまとめて更新できます。.NET 10 と Immutive.Invariants 1.0.0 向けのローカルな実験版です。生成器は .NET 10 SDK のコンパイラで動作します。
 
@@ -86,6 +86,45 @@ index.Clear();
 
 同じ親・版ごとに索引を分け、単一スレッドで使います。バッチの `Clear()` は自分の下書きだけを消します。共有索引が保持する配列を解放するには `index.Clear()` を呼ぶか索引ごと破棄します。キーの重複は変更対象だけがエラーになります。初回構築と保持メモリが必要です。版の一致と親の制約は引き続きアプリが検証します。
 
+## 行の差分で親の合計を検査する
+
+[注文](samples/Orders/Program.cs) の数量を 10 個までとする例です。変更可能な項目の組み合わせにかかわらず、数量を指定した行の差を計算する規則をひとつ定義します。
+
+```csharp
+internal struct UnitsTotal(long value) : IChangeFold<Line, LineChanges>
+{
+    public long Value = value;
+
+    public void Add(Line original, LineChanges edit)
+    {
+        if (edit.HasUnits)
+            Value += (long)edit.GetUnits(original) - original.Quantity.Units;
+    }
+}
+```
+
+検証済みの原本から同じ版の合計を一度求めます。上の `index` で新しい下書きを作り、行と親の条件が両方成立した場合だけ原本と合計を一緒に更新します。
+
+```csharp
+var total = new UnitsTotal(lines.Sum(line => (long)line.Quantity.Units));
+var pending = index.CreateBatch<LineChanges>();
+pending.SetUnits(10, 5);
+pending.SetUnits(20, 3);
+
+if (pending.TryFold(lines, total, out var nextTotal)
+    && nextTotal.Value <= 10
+    && pending.TryApply(lines, out var nextLines, out var violations))
+{
+    lines = nextLines;
+    total = nextTotal;
+    pending.Clear();
+}
+```
+
+`TryFold` は同じキーへの上書きをまとめ、最終的な変更を各行 1 回だけ集計します。キーの欠落・重複で `false` を返すときの出力は初期値です。**集計に成功しても、変更値の検証は必要です。** 集計用の構造体は自分の値だけを変更し、外部状態やバッチを書き換えないでください。訂正先が必要な画面では親が違反していても `Check` で行の診断を集めます。
+
+個別に処理する場合は `foreach (var (original, edit) in pending.ReadChanges(lines))` を使えます。キーを一意に解決できない場合は `original` が null になります。読み終える前に同じバッチを変更・再評価すると列挙は無効になります。
+
 ## 導入方法
 
 検査後、`packages/` の 2 個のパッケージをローカルで使用できます。この実験の場所が `../immutive-updates` の場合、別の .NET 10 モデルプロジェクトから次を実行します。再度復元する際にも、このフォルダーを NuGet のパッケージソースに含めてください。
@@ -108,3 +147,5 @@ dotnet package add Immutive.Updates --version 0.1.0-alpha.3 --source ../immutive
 Python 3.10 以上と .NET 10 SDK で `python3 verify.py` を実行すると、パッケージを作り直し、独立したキャッシュで正常例とコンパイル拒否例を検査します。`--no-pack` は前回作成したパッケージの検査、`--jit` は逆アセンブルの比較を追加します。任意の画面検査 `python3 tests/grid_ui.py` には Python 版 Playwright と Chromium が必要です。[前回の測定](RESULTS.ja.md) と [位置の再利用の検証](INDEX.ja.md) に比較範囲を示します。
 
 [作業計画のサンプル](samples/Planning/Program.cs) では、起動引数の末尾に `--RowIndex=true` を追加すると班ごとの索引を使います。既定では再走査します。検査後に `python3 tests/grid_latency.py` を実行すると、各班 96 行で入力イベントから検証メッセージが表示用の DOM に反映されるまでを比べます。画面の検査と同じ依存が必要です。
+
+作業計画の起動時に `--Validation=Delta` を追加すると、行の索引と班別の合計を使います。`--Validation=Hand` は同じ入力と索引を使う手書きの差分計算です。`python3 tests/grid_latency.py --delta` で索引のみ・差分・手書きを比較できます。[差分検証の結果と全件検査が必要な条件](DELTA.ja.md) を参照してください。

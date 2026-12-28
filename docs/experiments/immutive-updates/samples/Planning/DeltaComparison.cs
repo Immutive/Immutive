@@ -7,7 +7,11 @@ namespace Demo;
 // fresh draft. HTTP, JSON, request construction and initial plan validation are excluded.
 internal static class DeltaComparison
 {
-    private const int Rounds = 7;
+    // Six orders, each repeated twice. Rotations alone favor a fixed successor
+    // to the slower scan within each round.
+    private const int Rounds = 12;
+    private static readonly int[][] Orders =
+        [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]];
     private static readonly ValidationMode[] Modes = [ValidationMode.Scan, ValidationMode.Delta, ValidationMode.Hand];
 
     public static void Run()
@@ -107,7 +111,11 @@ internal static class DeltaComparison
         return response;
     }
 
-    private static double Median(double[] values) => values.Order().ElementAt(Rounds / 2);
+    private static double Median(double[] values)
+    {
+        Array.Sort(values);
+        return (values[(values.Length - 1) / 2] + values[values.Length / 2]) / 2;
+    }
 
     private static void Compare(int count, string name, int n, Action<int, int> run)
     {
@@ -116,7 +124,7 @@ internal static class DeltaComparison
         for (int round = -1; round < Rounds; ++round)
         for (int j = 0; j < Modes.Length; ++j)
         {
-            int m = (round + 1 + j) % Modes.Length;
+            int m = Orders[(round + 1) % Orders.Length][j];
             long before = GC.GetAllocatedBytesForCurrentThread();
             long start = Stopwatch.GetTimestamp();
             for (int i = 0; i < n; ++i) run(m, i);
@@ -137,7 +145,7 @@ internal static class DeltaComparison
         for (int round = 0; round < Rounds; ++round)
         for (int j = 0; j < Modes.Length; ++j)
         {
-            int m = (round + j) % Modes.Length;
+            int m = Orders[round % Orders.Length][j];
             bytes[m][round] = Retained(plan, first, Modes[m]);
         }
         double scan = Median(bytes[0]);

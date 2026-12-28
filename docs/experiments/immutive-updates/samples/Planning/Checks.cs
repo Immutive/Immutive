@@ -19,6 +19,21 @@ internal static class Checks
             errors.Count(e => e.Field == "workers") == 3 && errors.Any(e => e.Field == "limit" && e.Job == 0));
         Assert(plan.TryCommit(tooMany, out var commitIssues) == null && errors.SequenceEqual(commitIssues));
 
+        // Prove the delta path actually ran. Equivalence alone would also
+        // pass if every request silently fell back to the full scan.
+        var totals = new PlanTotals(plan, ValidationMode.Delta);
+        var diagnostics = new List<Problem>();
+        Assert(totals.TryValidate(plan, tooMany, diagnostics) && diagnostics.SequenceEqual(errors));
+        diagnostics.Clear();
+        var correctedLimit = Read(new(1,1,"workers","3"), new(1,0,"limit","7"));
+        Assert(totals.TryValidate(plan, correctedLimit, diagnostics) && diagnostics.Count == 0);
+        Assert(totals.TryValidate(plan, Read(new(2,3,"end","45"), new(0,0,"close","45")), diagnostics));
+        Assert(!totals.TryValidate(plan, Read(new Change(0,0,"close","39")), diagnostics));
+        var lateAndOver = Read(new(1,1,"workers","3"), new(2,3,"end","45"));
+        Assert(!totals.TryValidate(plan, lateAndOver, diagnostics) && diagnostics.Count == 0);
+        Assert(plan.Check(lateAndOver, totals).SequenceEqual(plan.Check(lateAndOver)));
+        Assert(!totals.TryValidate(Plan.Sample(), tooMany, diagnostics));
+
         var batch = new GridDraft();
         JobChanges first = default, second = default;
         first.SetWorkers(3);

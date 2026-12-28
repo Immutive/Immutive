@@ -1,6 +1,6 @@
 # Immutive.Updates
 
-[日本語](README.ja.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [Results in Japanese](INDEX.ja.md)
+[日本語](README.ja.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [Results in Japanese](DELTA.ja.md)
 
 Edit any subset of declared properties, validate affected ancestors once and apply a batch of changes by row key. Experimental local alpha for .NET 10 and Immutive.Invariants 1.0.0. The generator runs in the .NET 10 SDK compiler.
 
@@ -86,6 +86,45 @@ The first check records keys and positions for all lines. The second checks only
 
 Keep a separate index per parent and version, with single-threaded access. A batch's `Clear()` discards only its own draft. Use `index.Clear()` or drop the index to release the source array. Only duplicate keys targeted by a draft cause errors. Budget for initial construction and retained memory. The application still checks the version and parent rules.
 
+## Check parent totals from changed rows
+
+The [order sample](samples/Orders/Program.cs) allows at most 10 units. Define one rule to adjust the quantity total for edits that set units, regardless of the other fields in the draft.
+
+```csharp
+internal struct UnitsTotal(long value) : IChangeFold<Line, LineChanges>
+{
+    public long Value = value;
+
+    public void Add(Line original, LineChanges edit)
+    {
+        if (edit.HasUnits)
+            Value += (long)edit.GetUnits(original) - original.Quantity.Units;
+    }
+}
+```
+
+Compute the total once from the same validated version as the rows. Reuse the index above and publish the rows and total together only after both checks succeed.
+
+```csharp
+var total = new UnitsTotal(lines.Sum(line => (long)line.Quantity.Units));
+var pending = index.CreateBatch<LineChanges>();
+pending.SetUnits(10, 5);
+pending.SetUnits(20, 3);
+
+if (pending.TryFold(lines, total, out var nextTotal)
+    && nextTotal.Value <= 10
+    && pending.TryApply(lines, out var nextLines, out var violations))
+{
+    lines = nextLines;
+    total = nextTotal;
+    pending.Clear();
+}
+```
+
+`TryFold` visits the final edit once per key. Missing or ambiguous targets return false and the initial state. **A successful fold still requires validation of row values.** The accumulator struct should change only its own values. Avoid mutating external objects or the batch. To show all correction targets, collect row diagnostics with `Check` even if a parent rule rejects the edit.
+
+For direct iteration use `foreach (var (original, edit) in pending.ReadChanges(lines))`. An unresolved or ambiguous key gives a null original. Modifying or evaluating the same batch invalidates an active reader.
+
 ## Use the package
 
 After verification, both packages are available in `packages/`. With this experiment at `../immutive-updates`, run the following from a separate .NET 10 model project. For later restores, retain this feed in that project's NuGet sources.
@@ -108,3 +147,5 @@ From this directory, `dotnet run --project samples/Planning -c Release -- --urls
 Run `python3 verify.py` with Python 3.10+ and .NET 10 SDK to pack and run isolated consumers, including positive and negative builds. `--no-pack` tests previously built packages. `--jit` adds the disassembly comparison. Optional `python3 tests/grid_ui.py` needs Playwright for Python and Chromium. See the [initial measurements](RESULTS.ja.md) and [index comparison](INDEX.ja.md) for the tested scope.
 
 Append `--RowIndex=true` to the [planning sample](samples/Planning/Program.cs) command to enable one index per team. The default rescans. After verification, run `python3 tests/grid_latency.py` with the same browser dependencies to compare input event to validated DOM status for two teams of 96 jobs each.
+
+Start Planning with `--Validation=Delta` to use both row positions and team totals. `--Validation=Hand` runs a handwritten delta loop on the same inputs and index. Run `python3 tests/grid_latency.py --delta` to compare all three indexed paths. See [measurements and fallback conditions](DELTA.ja.md).
