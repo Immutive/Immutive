@@ -1,5 +1,10 @@
 using Demo;
 
+if (args.Contains("--compare-delta"))
+{
+    DeltaComparison.Run();
+    return;
+}
 if (args.Contains("--compare-grid"))
 {
     GridComparison.Run();
@@ -14,7 +19,8 @@ if (args.Contains("--test"))
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 var store = new PlanStore(builder.Configuration.GetValue<bool>("RowIndex"),
-    builder.Configuration.GetValue<int?>("JobsPerTeam") is int count ? Plan.ForComparison(count) : null);
+    builder.Configuration.GetValue<int?>("JobsPerTeam") is int count ? Plan.ForComparison(count) : null,
+    builder.Configuration.GetValue<ValidationMode>("Validation"));
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/api/plan", () => store.Read());
@@ -29,11 +35,13 @@ namespace Demo
     internal sealed record GridView(long Version, int Close, ViewRow[] Rows);
     internal sealed record Response(bool Ok, bool Conflict, List<Problem> Errors, GridView? Plan);
 
-    internal sealed class PlanStore(bool useIndex = false, Plan? initial = null)
+    internal sealed class PlanStore(bool useIndex = false, Plan? initial = null,
+        ValidationMode validation = ValidationMode.Scan)
     {
         private readonly object gate = new();
         private Plan current = initial ?? Plan.Sample();
         private Dictionary<TeamId, RowIndex<JobId, Job>>? indexes;
+        private PlanTotals? totals;
         private long version = 1;
         private GridView Project() => new(version, current.Close,
             (from team in current.Teams from job in team.Jobs
@@ -54,25 +62,28 @@ namespace Demo
                     if (request.Changes is null) throw new ArgumentException("変更内容がありません。");
                     // Only real teams can own an index. Never retain edits, input text or
                     // an index for a user-supplied unknown team. Access is serialized by gate.
-                    if (useIndex)
+                    if (useIndex || validation != ValidationMode.Scan)
                         indexes ??= current.Teams.ToDictionary(t => new TeamId(t.Id),
                             _ => new RowIndex<JobId, Job>(GridDraft.Identify));
+                    if (validation != ValidationMode.Scan)
+                        totals ??= new PlanTotals(current, validation);
                     draft = GridDraft.Read(request.Changes, indexes);
                 }
                 catch (ArgumentException ex) { return new(false, false, [new(0,0,"plan",ex.Message)], null); }
 
                 if (!commit)
                 {
-                    var problems = current.Check(draft);
+                    var problems = current.Check(draft, totals);
                     return new(problems.Count == 0, false, problems, null);
                 }
-                var next = current.TryCommit(draft, out var errors);
+                var next = current.TryCommit(draft, out var errors, totals);
                 if (next is null) return new(false, false, errors, null);
                 if (!ReferenceEquals(current, next))
                 {
                     current = next;
                     version++;
                     indexes = null;
+                    totals = null;
                 }
                 return new(true, false, [], Project());
             }

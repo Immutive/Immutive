@@ -1,6 +1,8 @@
 """Optional loopback benchmark. Build samples/Planning in Release first."""
 from math import ceil
 import shutil
+import sys
+from contextlib import ExitStack
 from statistics import median
 
 from playwright.sync_api import expect, sync_playwright
@@ -40,19 +42,25 @@ def measure(page, value):
 
 
 def main():
-    with server(False, 96) as scan, server(True, 96) as indexed, sync_playwright() as pw:
+    modes = ([(True, "Scan"), (True, "Delta"), (True, "Hand")] if "--delta" in sys.argv
+             else [(False, "Scan"), (True, "Scan")])
+    with ExitStack() as servers, sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"), headless=True)
         try:
             pages = {}
-            for mode, url in [("scan", scan), ("index", indexed)]:
-                page = pages[mode] = browser.new_page()
+            for indexed, mode in modes:
+                url = servers.enter_context(server(indexed, 96, mode))
+                name = "index" if indexed and mode == "Scan" else mode.lower()
+                page = pages[name] = browser.new_page()
                 page.set_default_timeout(5000)
                 page.goto(url)
                 expect(page.locator("#rows tr")).to_have_count(192)
                 expect(page.locator('input[data-cell="1/1/workers"]')).to_have_value("1")
             samples = {mode: [] for mode in pages}
             for i in range(2 + 24):
-                for mode in (list(pages) if i % 2 == 0 else reversed(pages)):
+                order = list(pages)
+                start = i % len(order)
+                for mode in order[start:] + order[:start]:
                     elapsed = measure(pages[mode], "2" if i % 2 == 0 else "3")
                     if i >= 2:
                         samples[mode].append(elapsed)

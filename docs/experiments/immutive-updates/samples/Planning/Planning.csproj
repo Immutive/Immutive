@@ -8,6 +8,6 @@
     <CompilerGeneratedFilesOutputPath>obj/generated</CompilerGeneratedFilesOutputPath>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Updates" Version="0.1.0-alpha.2" />
+    <PackageReference Include="Immutive.Updates" Version="0.1.0-alpha.3" />
   </ItemGroup>
 </Project>

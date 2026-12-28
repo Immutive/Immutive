@@ -91,7 +91,7 @@ Keep a separate index per parent and version, with single-threaded access. A bat
 After verification, both packages are available in `packages/`. With this experiment at `../immutive-updates`, run the following from a separate .NET 10 model project. For later restores, retain this feed in that project's NuGet sources.
 
 ```sh
-dotnet package add Immutive.Updates --version 0.1.0-alpha.2 --source ../immutive-updates/packages
+dotnet package add Immutive.Updates --version 0.1.0-alpha.3 --source ../immutive-updates/packages
 ```
 
 From this directory, `dotnet run --project samples/Planning -c Release -- --urls http://localhost:5104` starts the grid. Open http://localhost:5104. Move one worker between the first two rows. Edit a team limit from any of its rows. Change a finish time beyond closing, then correct closing too. Invalid text remains editable. The server keeps only an in-memory snapshot. A version mismatch rejects stale submissions.

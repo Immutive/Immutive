@@ -30,6 +30,17 @@ public partial struct LineChanges
         => (row.Quantity.Units, row.Note);
 }
 
+internal struct UnitsTotal(long value) : IChangeFold<Line, LineChanges>
+{
+    public long Value = value;
+
+    public void Add(Line original, LineChanges edit)
+    {
+        if (edit.HasUnits)
+            Value += (long)edit.GetUnits(original) - original.Quantity.Units;
+    }
+}
+
 internal static class Program
 {
     public static void Main()
@@ -39,6 +50,7 @@ internal static class Program
             Line.Create(20, Quantity.Create(4, 9), null),
             Line.Create(30, Quantity.Create(1, 5), null)
         ];
+        var total = new UnitsTotal(lines.Sum(line => (long)line.Quantity.Units));
         var edits = new UpdateBatch<int, Line, LineChanges>(line => line.Id);
         edits.SetUnits(10, 9);
         edits.SetNote(10, null);
@@ -52,18 +64,20 @@ internal static class Program
                     Console.WriteLine($"{issue.Key} {error.Path} {v.Code}");
 
         edits.SetUnits(10, 5);
-        if (!edits.TryApply(lines, out var candidate, out _))
+        if (!edits.TryFold(lines, total, out var nextTotal) ||
+            !edits.TryApply(lines, out var candidate, out _))
             throw new InvalidOperationException("The corrected rows should be valid.");
 
         // Aggregate checks use the complete candidate. Publish only on success.
-        if (candidate.Sum(x => x.Quantity.Units) > 10)
+        if (nextTotal.Value > 10)
             throw new InvalidOperationException("Order limit exceeded.");
         if (candidate[0].Note != null || candidate[0].Quantity.Units != 5 ||
             candidate[1].Quantity.Units != 3 || !ReferenceEquals(lines[2], candidate[2]) ||
-            lines[0].Quantity.Units != 2)
+            lines[0].Quantity.Units != 2 || nextTotal.Value != candidate.Sum(x => x.Quantity.Units))
             throw new InvalidOperationException("Unexpected change or loss of sharing.");
         lines = candidate;
+        total = nextTotal;
         edits.Clear();
-        Console.WriteLine($"Committed {lines.Sum(x => x.Quantity.Units)} units");
+        Console.WriteLine($"Committed {total.Value} units");
     }
 }

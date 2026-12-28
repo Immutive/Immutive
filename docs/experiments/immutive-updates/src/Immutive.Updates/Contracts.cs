@@ -25,6 +25,14 @@ public interface IUpdate<T> where T : class
     bool TryApply(T source, [NotNullWhen(true)] out T? result, out UpdateFailure? error);
 }
 
+/// <summary>Accumulate a candidate aggregate from the original row and its final unvalidated edit.</summary>
+/// <remarks>Use a value-type accumulator without side effects. Do not modify the batch during a fold.</remarks>
+public interface IChangeFold<T, TUpdate> where T : class where TUpdate : struct, IUpdate<T>
+{
+    /// <summary>Called once for each targeted row. The original is always from the supplied snapshot.</summary>
+    void Add(T original, TUpdate edit);
+}
+
 /// <summary>Reasons a keyed row could not be updated.</summary>
 public enum UpdateProblemKind
 {

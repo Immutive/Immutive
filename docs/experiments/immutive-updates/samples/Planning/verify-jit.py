@@ -5,7 +5,8 @@ from pathlib import Path
 assembly = Path(__file__).resolve().parent / "bin/Release/net10.0/Planning.dll"
 with tempfile.TemporaryDirectory() as tmp:
     log = Path(tmp) / "jit.txt"
-    env = dict(os.environ, DOTNET_TieredCompilation="0", DOTNET_JitDisasm="*Changes:TryApply",
+    env = dict(os.environ, DOTNET_TieredCompilation="0",
+               DOTNET_JitDisasm="*Changes:TryApply Demo.PlanTotals:Fold Demo.PlanTotals:Hand",
                DOTNET_JitStdOutFile=str(log))
     subprocess.run(["dotnet", str(assembly), "--test"], check=True, env=env)
     methods = {s.split("(")[0]: s.splitlines()[1:]
@@ -20,3 +21,12 @@ with tempfile.TemporaryDirectory() as tmp:
         print(name, next(s for s in listing if "Total bytes of code" in s))
     if manual != generated:
         print("\n".join(difflib.unified_diff(manual, generated, "Hand", "Generated", lineterm="")))
+    fold = methods["Demo.PlanTotals:Fold"]
+    hand = methods["Demo.PlanTotals:Hand"]
+    for name, listing in (("TryFold", fold), ("Handwritten fold", hand)):
+        print(name, next(s for s in listing if "Total bytes of code" in s))
+        print("Calls in the sparse loop and setup:")
+        for line in listing:
+            if line.strip().startswith("call"):
+                print(line.strip())
+    print("Fold listing matches excluding method signature:", fold == hand)

@@ -91,7 +91,7 @@ index.Clear();
 検査後、`packages/` の 2 個のパッケージをローカルで使用できます。この実験の場所が `../immutive-updates` の場合、別の .NET 10 モデルプロジェクトから次を実行します。再度復元する際にも、このフォルダーを NuGet のパッケージソースに含めてください。
 
 ```sh
-dotnet package add Immutive.Updates --version 0.1.0-alpha.2 --source ../immutive-updates/packages
+dotnet package add Immutive.Updates --version 0.1.0-alpha.3 --source ../immutive-updates/packages
 ```
 
 この実験のディレクトリで `dotnet run --project samples/Planning -c Release -- --urls http://localhost:5104` を実行し、http://localhost:5104 を開きます。先頭 2 行で人数を 1 人移す、班の上限をどちらかの行から変更する、終業を超える終了時刻を入力して終業も変更する、といった操作を試せます。変換に失敗した文字列も保持します。保存先はメモリだけで、版が違う場合は確定を拒否します。

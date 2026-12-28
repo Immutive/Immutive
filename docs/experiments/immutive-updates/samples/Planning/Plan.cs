@@ -44,19 +44,20 @@ internal sealed class Plan
         return plan;
     }
 
-    public List<Problem> Check(GridDraft draft)
+    public List<Problem> Check(GridDraft draft, PlanTotals? totals = null)
     {
-        Evaluate(draft, false, out var problems);
+        Evaluate(draft, false, out var problems, totals);
         return problems;
     }
 
-    public Plan? TryCommit(GridDraft draft, out List<Problem> problems) =>
-        Evaluate(draft, true, out problems);
+    public Plan? TryCommit(GridDraft draft, out List<Problem> problems, PlanTotals? totals = null) =>
+        Evaluate(draft, true, out problems, totals);
 
-    private Plan? Evaluate(GridDraft draft, bool commit, out List<Problem> errors)
+    private Plan? Evaluate(GridDraft draft, bool commit, out List<Problem> errors, PlanTotals? totals)
     {
         errors = draft.Errors();
-        PlanRules.Validate(this, draft, errors, full: commit);
+        if (totals is null || !totals.TryValidate(this, draft, errors))
+            PlanRules.Validate(this, draft, errors, full: commit);
         var close = draft.Close(this);
         int matchedTeams = 0;
         ImmutableArray<Team>.Builder? teams = null;
@@ -168,12 +169,15 @@ internal static class PlanRules
                 total += count is >= 1 and <= 99 ? count : null;
             }
             if (total > limit && limit is >= 1 and <= 99)
-            {
-                string message = $"{team.Name}は合計 {total} 人で、上限 {limit} 人を超えています。";
-                errors.Add(Cell.Limit(team.Id).Report(message));
-                foreach (var job in team.Jobs)
-                    errors.Add(Cell.On(RowKey.Of(team, job), Column.Workers).Report(message));
-            }
+                ReportLimit(team, total.Value, limit.Value, errors);
         }
+    }
+
+    internal static void ReportLimit(Team team, long total, int limit, List<Problem> errors)
+    {
+        string message = $"{team.Name}は合計 {total} 人で、上限 {limit} 人を超えています。";
+        errors.Add(Cell.Limit(team.Id).Report(message));
+        foreach (var job in team.Jobs)
+            errors.Add(Cell.On(RowKey.Of(team, job), Column.Workers).Report(message));
     }
 }

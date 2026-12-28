@@ -5,9 +5,9 @@ from playwright.sync_api import sync_playwright, expect
 from grid_server import server
 
 
-for indexed in (False, True):
-    print(f"RowIndex={indexed}")
-    with server(indexed) as url, sync_playwright() as p:
+for indexed, mode in [(False, "Scan"), (True, "Scan"), (True, "Delta"), (True, "Hand")]:
+    print(f"RowIndex={indexed} Validation={mode}")
+    with server(indexed, validation=mode) as url, sync_playwright() as p:
         browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True)
         page=browser.new_page(viewport={'width':1180,'height':810})
         page.set_default_timeout(4300)

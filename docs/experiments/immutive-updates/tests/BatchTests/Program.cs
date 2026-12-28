@@ -105,8 +105,67 @@ internal static class Tests
         reentrant.Clear();
         Assert(reentrant.Count == 0);
         CheckSharedIndex(rows);
+        CheckFolds(rows);
         Console.WriteLine($"Batch checks passed: {count}");
         BatchComparison.Run();
+    }
+
+    private struct ReadingTotal : IChangeFold<Reading, Changes>
+    {
+        public int Sum, Count;
+        public bool Interrupt;
+
+        public void Add(Reading original, Changes edit)
+        {
+            if (Interrupt && original.Sensor == "B") throw new ApplicationException();
+            Sum += edit.GetAmount(original) - original.Value;
+            Count++;
+        }
+    }
+
+    private static void CheckFolds(ImmutableArray<Reading> rows)
+    {
+        var seed = new ReadingTotal { Sum = rows.Sum(r => r.Value) };
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        var scan = new UpdateBatch<string, Reading, Changes>(r => r.Sensor, comparer);
+        var index = new RowIndex<string, Reading>(r => r.Sensor, comparer);
+        foreach (var batch in new[] { scan, index.CreateBatch<Changes>() })
+        {
+            Throws<ArgumentException>(() => batch.TryFold(default, seed, out _));
+            Assert(batch.TryFold(rows, seed, out var total) && total is { Count: 0, Sum: 14 });
+            batch.SetAmount("a", 50);
+            batch.SetAmount("A", 7);
+            batch.SetAmount("B", 51);
+            batch.SetAmount("C", 10);
+            batch.ClearAmount("c");
+            // A fold sees the final edits even though B fails its factory.
+            Assert(batch.TryFold(rows, seed, out total) && total is { Count: 2, Sum: 66 });
+            Assert(batch.Check(rows) is [{ Key: "B", Kind: UpdateProblemKind.Invalid }]);
+            batch.SetAmount("B", 6);
+
+            // Never leak the partial total for A when B is missing or ambiguous.
+            Assert(!batch.TryFold([rows[0], rows[2]], seed, out total) && total is { Count: 0, Sum: 14 });
+            Assert(!batch.TryFold([..rows, Reading.Create("b", 3)], seed, out total) && total is { Count: 0, Sum: 14 });
+            Throws<ApplicationException>(() => batch.TryFold(rows, new ReadingTotal { Interrupt = true }, out _));
+            Assert(batch.TryFold(rows, seed, out total) && total is { Count: 2, Sum: 21 });
+            Assert(seed is { Count: 0, Sum: 14 } && rows[0].Value == 2 && rows[1].Value == 4);
+
+            Throws<InvalidOperationException>(() =>
+            {
+                var reader = batch.ReadChanges(rows);
+                batch.SetAmount("a", 8); // Overwrite an existing entry without changing dictionary size.
+                reader.MoveNext();
+            });
+            ImmutableArray<Reading> moved = [Reading.Create("B", 1), rows[2], Reading.Create("A", 4)];
+            Throws<InvalidOperationException>(() =>
+            {
+                var reader = batch.ReadChanges(rows);
+                batch.Check(moved);
+                reader.MoveNext();
+            });
+            var changedSeed = new ReadingTotal { Sum = moved.Sum(r => r.Value) };
+            Assert(batch.TryFold(moved, changedSeed, out total) && total is { Count: 2, Sum: 22 });
+        }
     }
 
     private static void CheckSharedIndex(ImmutableArray<Reading> rows)

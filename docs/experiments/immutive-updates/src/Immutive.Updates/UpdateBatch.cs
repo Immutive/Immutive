@@ -27,6 +27,7 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
     private readonly RowIndex<TKey, T>? shared;
     private ImmutableArray<T> indexed;
     private bool evaluating;
+    private int revision;
 
     /// <summary>Identify rows using a stable key and optional equality comparer.</summary>
     public UpdateBatch(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer = null)
@@ -63,6 +64,7 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
             Remove(key);
             return;
         }
+        revision++;
         if (entries.TryGetValue(key, out var existing)) existing.Update = update;
         else
         {
@@ -76,6 +78,7 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
     {
         EnsureIdle();
         var removed = entries.Remove(key);
+        if (removed) revision++;
         if (entries.Count == 0) indexed = default;
         return removed;
     }
@@ -85,7 +88,74 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
     {
         EnsureIdle();
         entries.Clear();
+        revision++;
         indexed = default;
+    }
+
+    /// <summary>Fold each distinct pending edit into a copy of the initial state, without creating rows.</summary>
+    /// <remarks>
+    /// False means a missing or ambiguous target. The result then equals the seed.
+    /// A successful fold does not imply valid edits. Still call Check or TryApply.
+    /// </remarks>
+    public bool TryFold<TState>(ImmutableArray<T> source, TState seed, out TState result)
+        where TState : struct, IChangeFold<T, TUpdate>
+    {
+        var state = seed;
+        foreach (var (original, edit) in ReadChanges(source))
+        {
+            if (original is null) { result = seed; return false; }
+            state.Add(original, edit);
+        }
+        result = state;
+        return true;
+    }
+
+    /// <summary>Read the original and final patch for each target. A missing or duplicate key has no original.</summary>
+    /// <remarks>Unvalidated. Finish reading before modifying or evaluating the batch again.</remarks>
+    public ChangeReader ReadChanges(ImmutableArray<T> source)
+    {
+        EnsureIdle();
+        if (source.IsDefault) throw new ArgumentException("Use an initialized immutable array.", nameof(source));
+        if (entries.Count != 0)
+        {
+            evaluating = true;
+            try { Index(source); }
+            finally { evaluating = false; }
+        }
+        return new ChangeReader(this, source);
+    }
+
+    /// <summary>An allocation-free view over a batch bound to one snapshot.</summary>
+    public ref struct ChangeReader
+    {
+        private readonly UpdateBatch<TKey, T, TUpdate> owner;
+        private readonly ImmutableArray<T> source;
+        private readonly int revision;
+        private Dictionary<TKey, Entry>.Enumerator enumerator;
+
+        internal ChangeReader(UpdateBatch<TKey, T, TUpdate> batch, ImmutableArray<T> source)
+        {
+            owner = batch;
+            this.source = source;
+            revision = batch.revision;
+            enumerator = batch.entries.GetEnumerator();
+        }
+
+        /// <summary>Iterate the bound changes without allocating.</summary>
+        public readonly ChangeReader GetEnumerator() => this;
+
+        /// <summary>The current source row, if uniquely identified, and a copy of its pending edit.</summary>
+        public (T? Original, TUpdate Edit) Current { get; private set; }
+
+        /// <summary>Advance to the next edit. Rebinding or mutating the batch invalidates this reader.</summary>
+        public bool MoveNext()
+        {
+            if (owner.revision != revision) throw new InvalidOperationException("Batch changed while reading edits.");
+            if (!enumerator.MoveNext()) return false;
+            var entry = enumerator.Current.Value;
+            Current = (entry.Index < 0 ? null : source[entry.Index], entry.Update);
+            return true;
+        }
     }
 
     /// <summary>Check all requested rows and identities without copying the collection.</summary>
@@ -152,6 +222,7 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
 
     private void Index(ImmutableArray<T> source)
     {
+        revision++;
         if (shared is not null)
         {
             var positions = shared.Positions(source);
