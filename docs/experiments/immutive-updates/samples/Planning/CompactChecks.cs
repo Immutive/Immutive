@@ -62,6 +62,13 @@ internal static class CompactChecks
             .Select(e => (e.Team, e.Job)).ToArray();
 
         Draft(true, [], commit: true);
+        // Before shortening, only the edited team's total is cached. The next
+        // preview must ignore a cancelled value; a commit must invalidate it.
+        Draft(true, [new(63, 32, "workers", "4")]);
+        Draft(true, [new(63, 0, "limit", "96")]);
+        Draft(true, [new(63, 32, "workers", "4")], commit: true);
+        Draft(false, [new(63, 0, "limit", "98")]);
+        Draft(true, [new(63, 32, "workers", "3"), new(63, 0, "limit", "98"), Close("50")]);
         Draft(true, [Close("50")]);
         Draft(false, [new(64, 0, "limit", "95")]);
         Draft(true, [new(64, 0, "limit", "96"), new(65, 0, "limit", "96")]);

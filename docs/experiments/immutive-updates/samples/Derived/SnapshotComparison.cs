@@ -8,6 +8,14 @@ internal static class SnapshotComparison
 {
     private static readonly string[] Modes = ["Full", "Compact", "Hand"];
 
+    private struct FindLate : ISink
+    {
+        public int Found;
+        public void Late(int team, int job, int end, int close) =>
+            Found += (team, job, end, close) == (0, 64, 50, 40) ? 1 : 2;
+        public void Over(int team, long sum, int limit) => Found += 2;
+    }
+
     public static void Run()
     {
         Console.WriteLine("teams,scenario,mode,ns,allocated_B,retained_B");
@@ -52,6 +60,12 @@ internal static class SnapshotComparison
         for (int m = 0; m < Modes.Length; ++m)
             Console.WriteLine(FormattableString.Invariant($"{teams},retention,{Modes[m]},,,{retained[m].Value:F1}"));
         GC.KeepAlive(plan.Teams);
+
+        var earlier = plan with { Close = 40 };
+        Measure("report", 10_000, true,
+            () => { FindLate sink = default; full.Update(earlier).Report(ref sink); return sink.Found == 1; },
+            () => { FindLate sink = default; compact.Update(earlier).Report(ref sink); return sink.Found == 1; },
+            () => { FindLate sink = default; hand.Update(earlier).Report(ref sink); return sink.Found == 1; });
 
         void Step(string name, Plan next, int n, bool valid = true)
         {

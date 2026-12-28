@@ -23,6 +23,7 @@ compact = {
              "commit_next retention retention_worker"),
 }
 metrics = ["ns", "allocated_B", "retained_B"]
+extra = {"snapshot": ["report"], "grid": ["worker_local", "spread25"]}
 
 
 def measure(workloads, fields):
@@ -35,10 +36,13 @@ def measure(workloads, fields):
                 yield {"run": str(run), "workload": name, **{k: row.get(k, "") for k in fields[2:]}}
 
 
-def summarize(rows, workloads):
+def summarize(rows, workloads, first_run=False):
     sizes = [("8",), ("128",)] if workloads is compact else [()]
     expected = {(w, *size, s, m) for w, (_, _, modes, scenarios) in workloads.items()
                 for size in sizes for s in scenarios.split() for m in modes}
+    if workloads is compact and not first_run:
+        expected.update((w, *size, s, m) for w, (_, _, modes, _) in workloads.items()
+                        for size in sizes for s in extra[w] for m in modes)
     samples = {}
     for row in rows:
         size = (row["teams"],) if workloads is compact else ()
@@ -74,7 +78,9 @@ if __name__ == "__main__":
     fields = ["run", "workload"] + (["teams"] if args.compact else []) + ["scenario", "mode", *metrics]
     if not args.csv:
         rows = list(measure(workloads, fields))
-    summary = list(summarize(rows, workloads))
+    # Only the first archived compact run predates the three extra probes.
+    first_run = args.csv and not any(r["scenario"] in extra.get(r["workload"], []) for r in rows)
+    summary = list(summarize(rows, workloads, first_run))
     if args.raw:
         writer = csv.DictWriter(sys.stdout, fields, lineterminator="\n")
         writer.writeheader()

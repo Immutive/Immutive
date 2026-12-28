@@ -64,6 +64,15 @@ internal static class CompactComparison
         Retention("retention_worker", worker);
         GC.KeepAlive(warm);
 
+        // Keep the earlier scenarios independent of this local-only cache.
+        warm = Modes.Select(Open).ToArray();
+        Preview("worker_local", large ? 700 : 1800, 0, worker);
+        // Same number of late jobs as warm25, but different end times within
+        // one page force a read of source values below the second maximum.
+        plan = Plan.ForParentComparison(teams, spread: true);
+        warm = Modes.Select(Open).ToArray();
+        Preview("spread25", large ? 16 : 256, teams * 3, Close("25"));
+
         // Include the row lookup table if the first input uses a job key.
         void Retention(string name, Request request)
         {

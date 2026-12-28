@@ -37,11 +37,13 @@ internal sealed class Plan
     }
 
     // Ties on both sides of position 64, with repeated job IDs in other teams.
-    public static Plan ForParentComparison(int teamCount = 8)
+    public static Plan ForParentComparison(int teamCount = 8, bool spread = false)
     {
+        int End(int id, int j) => spread ? (j <= 3 ? 31 - j : 10)
+            : j is 3 or 65 or 96 ? (id == 1 ? 50 : 30) : 10;
         Team MakeTeam(int id) => new(id, $"班 {id}", 99,
             Enumerable.Range(1, 96).Select(j => Job.Create(j, $"作業 {j}",
-                WorkWindow.Create(0, j is 3 or 65 or 96 ? (id == 1 ? 50 : 30) : 10), 1)).ToImmutableArray());
+                WorkWindow.Create(0, End(id, j)), 1)).ToImmutableArray());
         return Validated(new Plan(60, Enumerable.Range(1, teamCount).Select(MakeTeam).ToImmutableArray()));
     }
 
