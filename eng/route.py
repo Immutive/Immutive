@@ -117,9 +117,11 @@ def documentation(path):
 SITE_TOOLS = {"eng/website_ci.py", "eng/integration_inputs.py", ".github/workflows/integration.yml",
               ".github/workflows/pages-route.yml", ".github/workflows/pages-release.yml"}
 
-# Only governance runs these readers and tests. vc_hashes.py also runs during distribution.
+# Only governance runs these readers and tests in CI. Keep real release inputs
+# (including vc_hashes.py) on the full path, even when an offline reader imports them.
 OFFLINE_CHECKS = frozenset({"eng/vc_evidence.py", "eng/vc_coverage.py",
-                            "eng/test_vc_evidence.py", "eng/test_vc_hashes.py"})
+                            "eng/test_vc_evidence.py", "eng/test_vc_hashes.py",
+                            "eng/report_links.py", "eng/test_report_links.py"})
 
 
 def select(paths, products, fallback=None):
