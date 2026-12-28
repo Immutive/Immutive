@@ -61,6 +61,14 @@ internal static class Checks
                 Require(max.Value == exact && max.Bytes <= cap && sum.Value == Sales.Total(source));
                 Require(review.Value == Sales.Review(source, k) && review.Min <= k && k <= review.Max);
                 Require(Sales.Review(source, review.Min) == review.Value && Sales.Review(source, review.Max) == review.Value);
+                int hits = 0;
+                foreach (var line in source)
+                {
+                    int value = line.Cancelled ? 0 : line.Amount;
+                    Require(value <= review.Min || value > review.Max);
+                    if (value > k) hits++;
+                }
+                Require(hits == review.Hits);
                 Require(first.Update(source).Value == exact && prev.Update(old).Value == Sales.Largest(old));
                 checks++;
             }
@@ -83,6 +91,25 @@ internal static class Checks
         var narrowed = r.Update(z, 23, out var change);
         var again = narrowed.Update(z, 19, out var full);
         Require(change.Evaluations == 2 && narrowed.Min == 20 && full.Rebuilt && again.Min == 13 && again.Value);
+        // A second branch must not see bits written by the first. Cross
+        // directory, 1 KiB page and partial-leaf boundaries over many edits.
+        foreach (int cap in new[] { 4096, 23496, 24576 })
+        {
+            var start = Shared<Line>.Create(60_001, i => new(i));
+            var a = Sales.CaptureLargest(start, cap);
+            var b = a;
+            var current = start;
+            for (int i = 0; i < 64; i++)
+            {
+                var other = start.SetItem(60_000, new(-1)).SetItem(i * 911, new(65_000 + i));
+                current = current.SetItem(60_000 - i, new(-100)).SetItem(i * 811, new(Pick()));
+                b = b.Update(current);
+                Require(b.Value == Sales.Largest(current) && b.Bytes <= cap);
+                Require(a.Update(other).Value == 65_000 + i && a.Update(current).Value == b.Value);
+                Require(b.Update(start).Value == 60_000);
+                checks++;
+            }
+        }
         Console.WriteLine($"{checks} transitions + empty, ties, limits, stale-bound fallback and budget checks passed.");
     }
 }

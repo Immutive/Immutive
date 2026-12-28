@@ -51,8 +51,32 @@ foreach (int cap in new[] {32, 128, 512, 4096, 24576})
     a.Update(minor, out var wm);
     var x = Measure(() => a.Update(cancel).Value, 9000, Reps(ww.Evaluations));
     var y = Measure(() => a.Update(minor).Value, 12000, Reps(wm.Evaluations));
-    Require(a.Bytes == build.bytes + 32 && x.bytes == build.bytes);
+    Require(a.Bytes == build.bytes + 32 && x.bytes <= build.bytes && y.bytes <= build.bytes);
     Console.WriteLine($"{cap,6} {a.Bytes,5} {build.ns/1e6,10:F3} {build.bytes,8} {ww.Evaluations,13} {ww.Nodes,7} {x.ns,9} {x.bytes,7} {wm.Evaluations,12} {y.ns,10}");
+}
+// The flat control and shared index use identical tournament decisions.
+foreach (int cap in new[] {4096, 24576})
+{
+    var flat = Snapshot<Line,int,Sales.LargestPlan>.Flat(rows, cap);
+    var shared = Sales.CaptureLargest(rows, cap);
+    var copied = Measure(() => flat.CloneAndUpdate(cancel).Value, 9000, 2048);
+    var paged = Measure(() => shared.Update(cancel).Value, 9000, 2048);
+    var refund = Measure(() => shared.Update(minor).Value, 12000, 2048);
+    Console.WriteLine($"Index {cap}: flat {flat.Bytes} B, cancel {copied.ns} ns/{copied.bytes} B; " +
+        $"shared {shared.Bytes} B, cancel {paged.ns} ns/{paged.bytes} B, refund {refund.ns} ns/{refund.bytes} B");
+}
+// Move the runner-up to the other half. The maximum now switches
+// subtrees on cancellation. Verify the old snapshot after several branches.
+var far = rows.SetItem(count - 2, new(100)).SetItem(0, new(9000));
+var farCancel = far.SetItem(count - 1, new(12000, true));
+Require(Sales.Largest(farCancel) == 9000);
+foreach (int cap in new[] {4096, 24576})
+{
+    var a = Sales.CaptureLargest(far, cap);
+    var cost = Measure(() => a.Update(farCancel).Value, 9000, 2048);
+    var b = a.Update(farCancel, out var changed);
+    Require(b.Update(far).Value == 12000 && a.Update(minor).Value == 12000);
+    Console.WriteLine($"Far runner-up {cap}: {changed.Evaluations} projections, {cost.ns} ns, {cost.bytes} B");
 }
 var full = Measure(() => Sales.Largest(cancel), 9000, 1);
 Console.WriteLine($"Direct LINQ Max: {full.ns} ns / {full.bytes} B");

@@ -9,6 +9,7 @@ internal readonly struct Window<T, Q> where T : struct where Q : struct, IRule<T
     private readonly Shared<T> rows;
     private readonly int limit;
     private readonly Counts totals;
+    internal int Hits => totals.Hits;
     public int Min => totals.Low;
     public int Max => totals.High;
     public bool Value => rows == null ? throw new InvalidOperationException("Capture first.") : Q.Read(totals.Hits);

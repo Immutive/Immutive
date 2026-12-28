@@ -16,26 +16,41 @@ internal struct Work
     public bool Rebuilt;
 }
 
-// A value plus at most one private byte array. No parent snapshot or event log.
+// A value plus an optional immutable bit index. No parent snapshot or event log.
 // The input is an existing Shared<T> from #292, with up to 32 elements per leaf.
 internal readonly struct Snapshot<T, R, Q> where T : struct where Q : struct, IRule<T, R>
 {
     private readonly Shared<T> rows;
-    private readonly byte[]? choices;
+    private readonly Array? choices;
     private readonly long state;
     private readonly int budget;
     public R Value => rows == null ? throw new InvalidOperationException("Capture first.") : Q.Read(state);
     public static int BaseBytes => Unsafe.SizeOf<Snapshot<T, R, Q>>();
-    public int Bytes => BaseBytes + ArrayBytes(choices?.Length ?? 0);
+    public int Bytes => BaseBytes + (choices is byte[][] ? SplitBytes(Layout.For(rows.Count, budget).Length)
+        : ArrayBytes(choices?.Length ?? 0));
     public string Plan => Q.Mode != Strategy.Maximum ? Q.Mode.ToString() :
         choices == null ? "maximum only" : Layout.For(rows.Count, budget).Local ? "bits + offsets" : "bits";
 
-    private Snapshot(Shared<T> data, int bytes, long value, byte[]? bits)
+    private Snapshot(Shared<T> data, int bytes, long value, Array? bits)
         => (rows, budget, state, choices) = (data, bytes, value, bits);
 
     // .NET 10 x64, measured array allocation. Treat the budget as a cap on live
     // state for one snapshot, not on input rows, stack or temporary allocations.
     private static int ArrayBytes(int length) => length == 0 ? 0 : 24 + ((length + 7) & ~7);
+    private const int Chunk = 1024;
+    private static int SplitBytes(int length)
+    {
+        int blocks = (length + Chunk - 1) / Chunk;
+        return ArrayBytes(blocks * 8) + (blocks - 1) * ArrayBytes(Chunk) + ArrayBytes(length - (blocks - 1) * Chunk);
+    }
+    private static Array? Allocate(int bytes, int cap, bool flat)
+    {
+        if (bytes == 0) return null;
+        if (flat || bytes <= Chunk || BaseBytes + SplitBytes(bytes) > cap) return new byte[bytes];
+        var parts = new byte[(bytes + Chunk - 1) / Chunk][];
+        for (int i = 0; i < parts.Length; i++) parts[i] = new byte[Math.Min(bytes - i * Chunk, Chunk)];
+        return parts;
+    }
     private static int Pages(int n) => (n - 1) / 32 + 1;
     private readonly record struct Layout(int Depth, int Length, int Leaves, bool Local)
     {
@@ -60,14 +75,18 @@ internal readonly struct Snapshot<T, R, Q> where T : struct where Q : struct, IR
     public static Snapshot<T, R, Q> Start(Shared<T> input, int bytes)
         => Build(input, bytes, out _);
 
-    private static Snapshot<T, R, Q> Build(Shared<T> input, int bytes, out Work work)
+    // Experimental control: store a contiguous array and clone it on every edit.
+    internal static Snapshot<T, R, Q> Flat(Shared<T> input, int bytes) => Build(input, bytes, out _, true);
+    internal Snapshot<T, R, Q> CloneAndUpdate(Shared<T> next) => UpdateCore(next, out _, true);
+
+    private static Snapshot<T, R, Q> Build(Shared<T> input, int bytes, out Work work, bool flat = false)
     {
         ArgumentNullException.ThrowIfNull(input, "source");
         ArgumentOutOfRangeException.ThrowIfLessThan(bytes, BaseBytes);
         if (!Environment.Is64BitProcess) throw new PlatformNotSupportedException("x64 experiment");
         if (input.Count == 0 && Q.Mode != Strategy.Sum) throw new InvalidOperationException("Sequence contains no elements");
         Layout plan = Q.Mode == Strategy.Maximum ? Layout.For(input.Count, bytes) : default;
-        var bits = plan.Length == 0 ? null : new byte[plan.Length];
+        var bits = Allocate(plan.Length, bytes, flat);
         var pass = new Pass(plan, bits);
         long result = Q.Mode == Strategy.Maximum ? pass.Play(input.Root, null, plan.Depth, 0, 0) :
             pass.Reduce(input.Root);
@@ -78,22 +97,23 @@ internal readonly struct Snapshot<T, R, Q> where T : struct where Q : struct, IR
 
     public Snapshot<T, R, Q> Update(Shared<T> next, out Work work) => UpdateCore(next, out work);
     public Snapshot<T, R, Q> Update(Shared<T> next) => Update(next, out _);
-    private Snapshot<T, R, Q> UpdateCore(Shared<T> next, out Work work)
+    private Snapshot<T, R, Q> UpdateCore(Shared<T> next, out Work work, bool clone = false)
     {
         ArgumentNullException.ThrowIfNull(next, "source");
         if (rows == null) throw new InvalidOperationException("Capture first.");
         if (rows.Count != next.Count)
-            return Build(next, budget, out work);
+            return Build(next, budget, out work, clone);
         work = default;
         if (ReferenceEquals(rows.Root, next.Root)) return this;
         if (choices != null)
         {
             var layout = Layout.For(next.Count, budget);
-            var index = (byte[])choices.Clone();
-            var tournament = new Pass(layout, index);
+            var tournament = choices is byte[] && clone
+                ? new Pass(layout, (byte[])choices.Clone())
+                : new Pass(layout, choices, choices);
             int max = tournament.Play(next.Root, rows.Root, layout.Depth, 0, 0);
             work = tournament.Work;
-            return new(next, budget, max, index);
+            return new(next, budget, max, tournament.Bits);
         }
 
         var pass = new Pass(default, null) { State = state, Best = int.MinValue };
@@ -113,8 +133,9 @@ internal readonly struct Snapshot<T, R, Q> where T : struct where Q : struct, IR
         return new(next, budget, result, null);
     }
 
-    private struct Pass(Layout layout, byte[]? bits)
+    private struct Pass(Layout layout, Array? initial, Array? previous = null)
     {
+        public Array? Bits = initial;
         public Work Work;
         public long State;
         public int Best;
@@ -158,12 +179,29 @@ internal readonly struct Snapshot<T, R, Q> where T : struct where Q : struct, IR
             }
         }
 
-        private bool Right(int k) => (bits![k >> 3] & (1 << (k & 7))) != 0;
+        private byte Read(int offset) => Bits is byte[] flat ? flat[offset] :
+            ((byte[][])Bits!)[offset / Chunk][offset % Chunk];
+        private bool Right(int k) => (Read(k >> 3) & (1 << (k & 7))) != 0;
+
+        // Publishing a snapshot never modifies any earlier version. Copy the
+        // directory and individual pages only on their first changed bit.
         private void Set(int k, bool right)
         {
-            ref var b = ref bits![k >> 3];
+            int offset = k >> 3;
             int mask = 1 << (k & 7);
-            b = (byte)(right ? b | mask : b & ~mask);
+            int b = Read(offset);
+            if (((b & mask) != 0) == right) return;
+            byte updated = (byte)(right ? b | mask : b & ~mask);
+            if (ReferenceEquals(previous, Bits)) Bits = (Array)Bits!.Clone();
+            if (Bits is byte[] flat) flat[offset] = updated;
+            else
+            {
+                var pages = (byte[][])Bits!;
+                int page = offset / Chunk;
+                if (previous is byte[][] old && ReferenceEquals(pages[page], old[page]))
+                    pages[page] = (byte[])pages[page].Clone();
+                pages[page][offset % Chunk] = updated;
+            }
         }
 
         // Preorder slots, left subtree with L leaves occupies L-1 bits.

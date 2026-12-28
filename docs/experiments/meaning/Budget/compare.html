@@ -1,0 +1,118 @@
+<div id="imm-observe">
+  <style>
+    #imm-observe {display:grid;gap:14px;color:var(--foreground);min-width:0}
+    #imm-observe .obs-top {padding-right:82px;display:grid;gap:6px}
+    #imm-observe .obs-grid {display:flex;gap:16px;flex-wrap:wrap}
+    #imm-observe .obs-col {display:grid;flex:1 1 232px;align-content:start;gap:9px;min-width:0}
+    #imm-observe .obs-choose {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
+    #imm-observe .obs-line {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}
+    #imm-observe .obs-big {font-size:1.35em;font-weight:500}
+    #imm-observe .obs-a {color:var(--viz-series-1)}
+    #imm-observe .obs-b {color:var(--viz-series-2)}
+    #imm-observe .obs-points {display:grid;grid-template-columns:repeat(6,1fr);gap:2px}
+    #imm-observe .obs-point {display:grid;gap:4px;text-align:center}
+    #imm-observe .obs-band {background:var(--muted);height:16px;display:grid;align-items:center}
+    #imm-observe .obs-in {background:color-mix(in srgb,var(--viz-series-2) 23%,var(--background))}
+    #imm-observe .obs-mark {height:10px;width:10px;margin:auto;border-radius:50%;background:var(--foreground)}
+  </style>
+  <div class="obs-top">
+    <h3>100万件の明細から何を知りたい？</h3>
+    <span class="text-small">変更前　最高額 12,000円 ・ 2位 9,000円 ・ 審査上限 10,000円</span>
+  </div>
+  <label class="form-label obs-choose">変更内容
+    <select class="form-select" id="obs-edit">
+      <option value="cancel">最高額の明細を取り消す</option>
+      <option value="unchanged">明細はそのまま</option>
+      <option value="refund">200円を −500円に変更</option>
+      <option value="tie">2位を同額の1位に変更</option>
+      <option value="both">1位取消＋別の明細を11,000円に</option>
+    </select>
+  </label>
+  <hr>
+  <div class="obs-grid tabular-nums">
+    <div class="obs-col">
+      <h3 class="obs-a">最高額はいくら？</h3>
+      <label class="form-label obs-choose">保持メモリの予算
+        <select class="form-select" id="obs-cap">
+          <option value="32">32 B</option>
+          <option value="128">128 B</option>
+          <option value="512">512 B</option>
+          <option value="4096" selected>4 KiB</option>
+          <option value="24576">24 KiB</option>
+        </select>
+      </label>
+      <div aria-live="polite">
+        <div class="obs-line">更新後の最高額<span id="obs-yen" class="obs-big"></span></div>
+        <div class="obs-line">明細の金額計算<span class="obs-big obs-a" id="obs-x"></span></div>
+        <div class="obs-line">保持量<span id="obs-bytes"></span></div>
+      </div>
+      <div class="text-small" id="obs-strategy"></div>
+    </div>
+    <div class="obs-col">
+      <h3 class="obs-b">上限を超える明細がある？</h3>
+      <label class="form-label obs-choose">審査の上限
+        <select class="form-select" id="obs-limit">
+          <option value="8999">8,999円</option>
+          <option value="9000">9,000円</option>
+          <option value="10000" selected>10,000円</option>
+          <option value="11000">11,000円</option>
+          <option value="11999">11,999円</option>
+          <option value="12000">12,000円</option>
+        </select>
+      </label>
+      <div aria-live="polite">
+        <div class="obs-line">更新後の審査<span id="obs-review" class="obs-big"></span></div>
+        <div class="obs-line">明細の金額計算<span class="obs-big obs-b" id="obs-y"></span></div>
+        <div class="obs-line">保持量<span>24 B</span></div>
+      </div>
+      <div class="text-small" id="obs-method"></div>
+    </div>
+  </div>
+  <hr>
+  <div class="obs-line text-small"><span class="obs-b">前回の判定を使える上限　9,000〜11,999円</span><span>● 選択中</span></div>
+  <div class="obs-points text-small tabular-nums" id="obs-points" aria-hidden="true"></div>
+</div>
+<script>
+(()=>{
+ const root=document.getElementById('imm-observe');
+ const data=/*DATA*/null;
+ const el=k=>root.querySelector('#obs-'+k);
+ const fmt=n=>n.toLocaleString('ja-JP');
+ const keys=['edit','cap','limit'];
+ function draw(){
+   const item=data.find(d=>d.edit===el('edit').value);
+   const a=item.outcomes.find(v=>v.cap===Number(el('cap').value));
+   const b=item.seen.find(v=>v.limit===Number(el('limit').value));
+   el('yen').textContent=fmt(a.Value)+'円';
+   el('x').textContent=fmt(a.Evaluations)+'回';
+   el('bytes').textContent=fmt(a.Bytes)+' B';
+   el('strategy').textContent=({'maximum only':'最高額だけを記憶','bits':'木の分岐ごとに1ビットを記憶','bits + offsets':'分岐に加え、ページ内の首位の位置も記憶'})[a.Plan];
+   el('review').textContent=b.Value?'必要':'不要';
+   el('y').textContent=fmt(b.Evaluations)+'回';
+   el('method').textContent=b.Rebuilt?'範囲外のため100万件を再検査':b.Evaluations?'変わった明細だけで超過件数を更新':'超過件数をそのまま再利用';
+   el('points').replaceChildren(...item.seen.map(v=>{
+     const pt=document.createElement('div'), bar=document.createElement('div');
+     pt.className='obs-point';bar.className='obs-band'+(v.Rebuilt?'':' obs-in');
+     if(v===b){const dot=document.createElement('span');dot.className='obs-mark';bar.append(dot)}
+     pt.append(bar,fmt(v.limit));return pt;
+   }));
+ }
+ function restore(s){
+   for(const key of keys){
+     const options=Array.from(el(key).options);
+     el(key).value=(options.find(o=>o.value===s?.modelContent?.[key])||options.find(o=>o.defaultSelected)||options[0]).value;
+   }
+   draw();
+ }
+ for(const key of keys)el(key).addEventListener('change',()=>{
+   draw();
+   const modelContent=Object.fromEntries(keys.map(k=>[k,el(k).value]));
+   window.openai?.setWidgetState?.({modelContent,privateContent:null}).catch(()=>{});
+ });
+ window.addEventListener('openai:set_globals',e=>{
+   const g=e.detail?.globals;
+   if(g&&'widgetState' in g)restore(g.widgetState);
+ });
+ restore(window.openai?.widgetState);
+})();
+</script>
