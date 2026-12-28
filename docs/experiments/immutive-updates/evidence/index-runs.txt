@@ -1,0 +1,165 @@
+Run 1
+Batch checks passed: 52
+Replace 1 of 1024 rows, same row objects, 7 rounds, median per update
+Hand, full scan              6652.8 ns    8248.0 B
+Batch, new + Set + scan     24980.5 ns    8568.0 B
+Batch, reused + rescan      24992.5 ns    8248.0 B
+Hand, known position         2364.7 ns    8248.0 B
+Batch, cached TryApply       2405.7 ns    8248.0 B
+Index, cold + new batch     39042.2 ns   39640.0 B
+Index, warm + new batch      3865.5 ns    8568.0 B
+Estimated retained B/index (128 indexes sharing one source): warm 31136.2, after Clear 120.2
+PlanStore.Submit, two teams, 7 rotating rounds, median ns and allocated B per scenario
+Jobs per team: 3
+first              scan     1654.0 ns    1464 B   index     2345.0 ns    1984 B
+same cell          scan     1157.2 ns    1384 B   index     1530.9 ns    1384 B
+switch rows        scan     1661.9 ns    1384 B   index     1669.8 ns    1384 B
+16 previews        scan    28563.3 ns   22224 B   index    31110.6 ns   22744 B
+check+commit+next  scan    15950.2 ns    5768 B   index    17168.8 ns    6808 B
+Estimated retained B/store after indexing one team: 519.8
+Jobs per team: 32
+first              scan     4362.5 ns    1464 B   index     4856.8 ns    2664 B
+same cell          scan     4781.6 ns    1384 B   index     4317.3 ns    1384 B
+switch rows        scan     4424.0 ns    1384 B   index     4268.9 ns    1384 B
+16 previews        scan    67435.0 ns   22224 B   index    60593.9 ns   23424 B
+check+commit+next  scan    27457.2 ns   13888 B   index    33147.5 ns   16288 B
+Estimated retained B/store after indexing one team: 1215.9
+Jobs per team: 96
+first              scan    10846.8 ns    1464 B   index    12736.4 ns    4064 B
+same cell          scan     9842.9 ns    1384 B   index     9692.5 ns    1384 B
+switch rows        scan    12536.0 ns    1384 B   index    11778.9 ns    1384 B
+16 previews        scan   171731.7 ns   22224 B   index   151606.1 ns   24824 B
+check+commit+next  scan    86216.8 ns   31808 B   index    86486.0 ns   37008 B
+Estimated retained B/store after indexing one team: 2599.8
+Run 2
+Batch checks passed: 52
+Replace 1 of 1024 rows, same row objects, 7 rounds, median per update
+Hand, full scan              3560.7 ns    8248.0 B
+Batch, new + Set + scan     17982.2 ns    8568.0 B
+Batch, reused + rescan      17882.7 ns    8248.0 B
+Hand, known position         1882.1 ns    8248.0 B
+Batch, cached TryApply       1895.0 ns    8248.0 B
+Index, cold + new batch     32416.5 ns   39640.0 B
+Index, warm + new batch      2290.1 ns    8568.0 B
+Estimated retained B/index (128 indexes sharing one source): warm 31072.0, after Clear 56.0
+PlanStore.Submit, two teams, 7 rotating rounds, median ns and allocated B per scenario
+Jobs per team: 3
+first              scan     1674.3 ns    1464 B   index     1765.9 ns    1984 B
+same cell          scan     1040.9 ns    1384 B   index     1418.2 ns    1384 B
+switch rows        scan     1497.6 ns    1384 B   index     1344.0 ns    1384 B
+16 previews        scan    22410.0 ns   22224 B   index    18053.9 ns   22744 B
+check+commit+next  scan     5485.0 ns    5768 B   index     6264.8 ns    6808 B
+Estimated retained B/store after indexing one team: 519.8
+Jobs per team: 32
+first              scan     4314.8 ns    1464 B   index     4411.5 ns    2664 B
+same cell          scan     3804.0 ns    1384 B   index     3805.0 ns    1384 B
+switch rows        scan     3869.3 ns    1384 B   index     3635.7 ns    1384 B
+16 previews        scan    58483.9 ns   22224 B   index    57295.6 ns   23424 B
+check+commit+next  scan    27698.0 ns   13888 B   index    25294.0 ns   16288 B
+Estimated retained B/store after indexing one team: 1199.8
+Jobs per team: 96
+first              scan     8872.0 ns    1464 B   index    10995.0 ns    4064 B
+same cell          scan    12809.5 ns    1384 B   index     7834.0 ns    1384 B
+switch rows        scan     8517.5 ns    1384 B   index     7474.2 ns    1384 B
+16 previews        scan   135717.8 ns   22224 B   index   128375.6 ns   24824 B
+check+commit+next  scan    59651.2 ns   31808 B   index    64411.0 ns   37008 B
+Estimated retained B/store after indexing one team: 2599.8
+Run 3
+Batch checks passed: 52
+Replace 1 of 1024 rows, same row objects, 7 rounds, median per update
+Hand, full scan              6368.5 ns    8248.0 B
+Batch, new + Set + scan     22573.6 ns    8568.0 B
+Batch, reused + rescan      20776.3 ns    8248.0 B
+Hand, known position         2286.3 ns    8248.0 B
+Batch, cached TryApply       2661.2 ns    8248.0 B
+Index, cold + new batch     42174.5 ns   39640.0 B
+Index, warm + new batch      3938.9 ns    8568.0 B
+Estimated retained B/index (128 indexes sharing one source): warm 31072.0, after Clear 56.0
+PlanStore.Submit, two teams, 7 rotating rounds, median ns and allocated B per scenario
+Jobs per team: 3
+first              scan     1034.3 ns    1464 B   index     2122.1 ns    1984 B
+same cell          scan     1010.4 ns    1384 B   index     1247.2 ns    1384 B
+switch rows        scan     1192.3 ns    1384 B   index     1032.6 ns    1384 B
+16 previews        scan    19117.2 ns   22224 B   index    20411.1 ns   22744 B
+check+commit+next  scan     8057.5 ns    5768 B   index     8210.8 ns    6808 B
+Estimated retained B/store after indexing one team: 519.8
+Jobs per team: 32
+first              scan     4209.6 ns    1464 B   index     4806.0 ns    2664 B
+same cell          scan     4710.2 ns    1384 B   index     3692.2 ns    1384 B
+switch rows        scan     4565.0 ns    1384 B   index     4879.9 ns    1384 B
+16 previews        scan    80746.7 ns   22224 B   index    63593.9 ns   23424 B
+check+commit+next  scan    26020.8 ns   13888 B   index    33860.8 ns   16288 B
+Estimated retained B/store after indexing one team: 1199.8
+Jobs per team: 96
+first              scan    10088.8 ns    1464 B   index    12888.7 ns    4064 B
+same cell          scan    10643.5 ns    1384 B   index    10101.4 ns    1384 B
+switch rows        scan    10754.9 ns    1384 B   index    10409.1 ns    1384 B
+16 previews        scan   184462.8 ns   22224 B   index   128900.0 ns   24824 B
+check+commit+next  scan    73325.0 ns   31808 B   index    82105.0 ns   37008 B
+Estimated retained B/store after indexing one team: 2599.8
+Run 4
+Batch checks passed: 52
+Replace 1 of 1024 rows, same row objects, 7 rounds, median per update
+Hand, full scan              3261.4 ns    8248.0 B
+Batch, new + Set + scan     14622.8 ns    8568.0 B
+Batch, reused + rescan      15372.4 ns    8248.0 B
+Hand, known position         1776.5 ns    8248.0 B
+Batch, cached TryApply       1906.8 ns    8248.0 B
+Index, cold + new batch     29224.3 ns   39640.0 B
+Index, warm + new batch      3022.2 ns    8568.0 B
+Estimated retained B/index (128 indexes sharing one source): warm 31072.0, after Clear 56.0
+PlanStore.Submit, two teams, 7 rotating rounds, median ns and allocated B per scenario
+Jobs per team: 3
+first              scan     1537.2 ns    1464 B   index     1743.8 ns    1984 B
+same cell          scan     1563.4 ns    1384 B   index     1478.2 ns    1384 B
+switch rows        scan     1601.6 ns    1384 B   index     1609.5 ns    1384 B
+16 previews        scan    25915.6 ns   22224 B   index    23572.8 ns   22744 B
+check+commit+next  scan     5048.0 ns    5768 B   index     9351.8 ns    6808 B
+Estimated retained B/store after indexing one team: 519.8
+Jobs per team: 32
+first              scan     4432.6 ns    1464 B   index     5410.8 ns    2664 B
+same cell          scan     5361.4 ns    1384 B   index     3644.9 ns    1384 B
+switch rows        scan     3995.3 ns    1384 B   index     4517.8 ns    1384 B
+16 previews        scan    83312.8 ns   22224 B   index    78615.6 ns   23424 B
+check+commit+next  scan    28992.2 ns   13888 B   index    29529.8 ns   16288 B
+Estimated retained B/store after indexing one team: 1199.8
+Jobs per team: 96
+first              scan     9003.0 ns    1464 B   index    10428.2 ns    4064 B
+same cell          scan     8487.0 ns    1384 B   index     7800.5 ns    1384 B
+switch rows        scan     8523.5 ns    1384 B   index     7462.8 ns    1384 B
+16 previews        scan   148058.9 ns   22224 B   index   133677.8 ns   24824 B
+check+commit+next  scan    58534.0 ns   31808 B   index    61937.0 ns   37008 B
+Estimated retained B/store after indexing one team: 2599.8
+Run 5
+Batch checks passed: 52
+Replace 1 of 1024 rows, same row objects, 7 rounds, median per update
+Hand, full scan              3584.5 ns    8248.0 B
+Batch, new + Set + scan     17726.5 ns    8568.0 B
+Batch, reused + rescan      20013.0 ns    8248.0 B
+Hand, known position         1486.9 ns    8248.0 B
+Batch, cached TryApply       2947.3 ns    8248.0 B
+Index, cold + new batch     30938.3 ns   39640.0 B
+Index, warm + new batch      2631.7 ns    8568.0 B
+Estimated retained B/index (128 indexes sharing one source): warm 31072.0, after Clear 56.0
+PlanStore.Submit, two teams, 7 rotating rounds, median ns and allocated B per scenario
+Jobs per team: 3
+first              scan     3708.0 ns    1464 B   index     3091.3 ns    1984 B
+same cell          scan     1456.0 ns    1384 B   index     1249.1 ns    1384 B
+switch rows        scan     1527.3 ns    1384 B   index     1276.6 ns    1384 B
+16 previews        scan    25325.0 ns   22224 B   index    26694.4 ns   22744 B
+check+commit+next  scan    10258.5 ns    5768 B   index     7274.0 ns    6808 B
+Estimated retained B/store after indexing one team: 519.8
+Jobs per team: 32
+first              scan     4158.7 ns    1464 B   index     4895.6 ns    2664 B
+same cell          scan     3539.6 ns    1384 B   index     3586.5 ns    1384 B
+switch rows        scan     3794.8 ns    1384 B   index     3234.2 ns    1384 B
+16 previews        scan    52731.1 ns   22224 B   index    60372.2 ns   23424 B
+check+commit+next  scan    26198.2 ns   13888 B   index    25291.8 ns   16288 B
+Estimated retained B/store after indexing one team: 1199.8
+Jobs per team: 96
+first              scan     8794.2 ns    1464 B   index    12060.0 ns    4064 B
+same cell          scan    11053.5 ns    1384 B   index     7181.7 ns    1384 B
+switch rows        scan     8628.8 ns    1384 B   index     8153.2 ns    1384 B
+16 previews        scan   130682.2 ns   22224 B   index   124155.6 ns   24824 B
+check+commit+next  scan    53051.2 ns   31808 B   index    64429.0 ns   37008 B
+Estimated retained B/store after indexing one team: 2599.8
