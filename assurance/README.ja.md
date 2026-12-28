@@ -73,4 +73,48 @@ $env:PYTHONUTF8 = '1'
 
 返される表示用データは、`input` の種別・スキーマ、`package` の同一性、`evaluations` の評価項目・結果・根拠（`id`・`result`・`evidence`）、`measurements` の元のカバレッジ件数・単位付き測定値・任意のパッケージ診断を分けます。`context` は環境と制約を保持します。候補の未測定値は空のままで合格に変換しません。旧実測値から新たなカバレッジ・性能判定を推測しません。`execution_replayed`・`publication_verified` は常に false で、総合合格はありません。バイト列と記録済み結果を照合し、検査の再実行、根拠リンクの取得、署名や配布単位全体の確認は行いません。パッケージの照合には、自動削除する一時コピーを使います。
 
-これはメモリ内・標準出力での確認用データであり、新たな保管形式ではありません。旧 v1、配布済み成果物、公開承認の条件は変更しません。製品別の判定規則の分離、失敗・再測定・承認例外の新形式、結果収集、表示の拡張、公開後検証、履歴 URL の拡張は E1 の後続です。拒否した主張を新たな失敗実測として保管することもありません。既存入力の読取成功は、これらの機能の実現を意味しません。
+## レビュー済みの規則で1件を評価する
+
+[assess.py](assess.py) で、対象のパッケージ・版・段階に当時適用した要件を照合します。レビュー済みの規則とその SHA-256（小文字）は、検査する証拠とは独立に保管します。上記3種の入力はいずれも `candidate` 段階です。Release に添付しても段階は変わりません。異なる段階を指定すると拒否します。
+
+例として [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) の元の添付 `Immutive.Invariants.json` と `Immutive.Invariants.1.0.0.nupkg` をそれぞれ `SOURCE` と `PACKAGE` に指定します。次の例を `rules.json` に保存します。下のハッシュは BOM なし UTF-8、改行 LF、末尾に改行1つの内容に対応します。
+
+```json
+{
+  "schema": 1,
+  "kind": "candidate-v1",
+  "package": "Immutive.Invariants",
+  "version": "1.0.0",
+  "commit": "bac3e691cc9423b15b4e4f2b981867ef9391237081d8fb17e917e9a6c19990b0",
+  "stage": "candidate",
+  "package_sha256": "af53fd73c530ba2e5295454cf2cfee72e8179c63c3399ccd9127f3edb7703a0b",
+  "source_sha256": "9352f618c7291ac54e875b09c1d8c90fbb7a0adc2390baa90baa78fc87f1f8a5",
+  "profile": "inventory-v1",
+  "revision": "r1",
+  "required_checks": ["package_identity", "assemblies_present", "dependency_scope"],
+  "metrics": {},
+  "history_sha256": null,
+  "reproduce": "Read the pinned JSON and original nupkg from invariants/v1.0.0."
+}
+```
+
+```sh
+python3 -B assurance/assess.py --rules rules.json \
+  --rules-sha256 b2d1bcbf8390fe76b9e81568dfc4ed1d6bbbd1e91ddbd575bea1219493b1ecf3 \
+  --source "$SOURCE" --package "$PACKAGE"
+```
+
+基本のキーは例と同じです。`schema` は規則の形式を表します。`profile` と `revision` は入力とは独立に選びます。`required_checks` には1件以上を指定し、各項目に合格の記録が必要です。現行の Immutability の受け渡しでは `package_diagnostics` も含めます。
+
+旧候補の読み取りに限り、当時の定義が現在と異なるときは規則に `archive` を追加できます。固定したコミットの製品定義を別途確認して使います。検査対象の JSON や nupkg から期待値を作らないでください。
+
+- `archive.dependencies` は、その ID の Immutive 内部依存すべてを ID から版へ対応付けます。たとえば StructuralView.Validation 1.0.0-alpha.1 では `{"Immutive.StructuralView":"1.0.0-alpha.1","Immutive.Invariants":"1.0.0-alpha.1"}` です。同時配布する ID は同じ版に限ります。
+- `archive.diagnostics` は当時の検査定義の `sdks`（SDK と対象フレームワークの文字列ペアの配列）と `cases`（全検査名から診断コードまたは診断なしを表す `null` への対応）です。Immutability 1.0.0 と 1.0.0-alpha.1 は、各タグにある `products/Immutability/eng/verify_package.py` の SDKS と EXPECTED を使います。全実測、期待値と件数を照合します。
+
+いずれも判定時点の定義が確定できなければ評価を保留します。通常の受け渡しには現在の定義を使います。
+
+旧実測の2種では、当時の v1 規則（[ValueCollections の例](../products/ValueCollections/eng/quality/policy.json)）から1件以上の `metrics` を指定します。評価対象のパッケージを除いた過去の v1 履歴のハッシュを `history_sha256` に設定し、履歴が空でも `--history "$HISTORY"` を渡します。今回の必須測定値がなければ入力エラーです。比較できる過去の値がなければ、今回の値が上限を超えた場合を除き `no-baseline` になります。
+
+出力 JSON では、元の証拠、v1 の比較結果（指標ごとに `ok`、`review`、`fail`、`no-baseline`。候補台帳では比較結果は `null`）、例外の注記を分けます。入力エラーは非ゼロで終了します。上限超過では評価結果を出力して非ゼロで終了します。終了コード 0 には再測定が必要な `review`、比較元がない `no-baseline`、比較のない `null` も含むため、結果を確認してください。
+
+別途レビューした注記は `--exceptions "$FILE" --exceptions-sha256 "$DIGEST"` で指定します。JSON のキーは `schema`（1）、`rules_sha256`（適用した規則のハッシュ）、`exceptions`（1件以上の配列）です。各要素の `metric`、`reason`、`impact`、`tracking`、`recheck`、`reference` は空でない文字列です。`review` の指標に限り各1件まで指定できます。注記で判定は変わりません。承認の真正性の確認や公開の許可は行いません。

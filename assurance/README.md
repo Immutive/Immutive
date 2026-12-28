@@ -73,4 +73,48 @@ Add `--format en` or `--format ja` to the same command for a UTF-8 plain-text vi
 
 The returned view separates `input` kind and schema, `package` identity, `evaluations` (`id`, `result`, `evidence`), and `measurements` (original coverage counts, metrics with units, and optional package diagnostics). `context` retains the environment and limitations. Missing candidate measurements stay empty; they never become passes. Legacy measured values do not imply a new coverage or performance judgment. `execution_replayed` and `publication_verified` are always false, and there is no overall pass. The reader compares bytes and recorded results; it does not rerun recorded tests, follow evidence links, verify signatures or validate a complete release unit. Package validation uses a temporary copy that is removed automatically.
 
-This view is an in-memory/standard-output inspection aid, not a new stored report format. Legacy v1 code, distributed artifacts and release approval requirements are unchanged. E1 follow-up work still includes separating product-specific evaluation rules, new failure/remeasurement/approved-exception formats, collectors, richer rendering, post-publication verification and historical URL expansion. A rejected claim is not stored as a new failed measurement. None of those capabilities is implied by successfully reading an existing input.
+## Assess one record against reviewed rules
+
+Use [assess.py](assess.py) to check the requirements in effect for a specific package, version and stage. Keep the reviewed rules and their lowercase SHA-256 separate from the evidence under test. All three input kinds above record the `candidate` stage. Attaching a file to a release leaves that stage unchanged. A different requested stage is rejected.
+
+For example, set `SOURCE` and `PACKAGE` to the original `Immutive.Invariants.json` and `Immutive.Invariants.1.0.0.nupkg` from [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0). Save this example as `rules.json` in UTF-8 without a BOM, using LF and one final newline. The digest below covers those exact bytes.
+
+```json
+{
+  "schema": 1,
+  "kind": "candidate-v1",
+  "package": "Immutive.Invariants",
+  "version": "1.0.0",
+  "commit": "bac3e691cc9423b15b4e4f2b981867ef9391237081d8fb17e917e9a6c19990b0",
+  "stage": "candidate",
+  "package_sha256": "af53fd73c530ba2e5295454cf2cfee72e8179c63c3399ccd9127f3edb7703a0b",
+  "source_sha256": "9352f618c7291ac54e875b09c1d8c90fbb7a0adc2390baa90baa78fc87f1f8a5",
+  "profile": "inventory-v1",
+  "revision": "r1",
+  "required_checks": ["package_identity", "assemblies_present", "dependency_scope"],
+  "metrics": {},
+  "history_sha256": null,
+  "reproduce": "Read the pinned JSON and original nupkg from invariants/v1.0.0."
+}
+```
+
+```sh
+python3 -B assurance/assess.py --rules rules.json \
+  --rules-sha256 b2d1bcbf8390fe76b9e81568dfc4ed1d6bbbd1e91ddbd575bea1219493b1ecf3 \
+  --source "$SOURCE" --package "$PACKAGE"
+```
+
+Use the keys shown above for the basic rules. `schema` identifies the rules format. Choose `profile` and `revision` independently of the input. Each entry in the nonempty `required_checks` must have a recorded pass. Include `package_diagnostics` for the current Immutability handoff.
+
+Only for older candidate inventories, add an optional `archive` to the rules if definitions have changed. Review the product definitions at the pinned commit independently. Never copy expectations from the JSON or package being assessed.
+
+- `archive.dependencies` maps every internal Immutive dependency of this ID to its version. For StructuralView.Validation 1.0.0-alpha.1 use `{"Immutive.StructuralView":"1.0.0-alpha.1","Immutive.Invariants":"1.0.0-alpha.1"}`. Packages released together must share the same version.
+- `archive.diagnostics` contains the original `sdks` (an array of SDK and target framework string pairs) and `cases` (every case name mapped to a diagnostic code or `null` for no diagnostic). For Immutability 1.0.0 and 1.0.0-alpha.1 use SDKS and EXPECTED in `products/Immutability/eng/verify_package.py` at the respective tags. All observations, expectations and counts must match.
+
+Defer assessment if the applicable definitions cannot be established. The normal handoff continues to use current definitions.
+
+For either legacy measurement kind, supply the nonempty `metrics` from the applicable v1 policy, e.g. [ValueCollections](../products/ValueCollections/eng/quality/policy.json). Set `history_sha256` to the digest of the prior v1 history and pass `--history "$HISTORY"` even for an empty history. Exclude the package being assessed. A missing required measurement in the current input is an error. A missing comparable earlier value gives `no-baseline` unless the current value already exceeds a limit.
+
+The JSON output keeps the evidence, the v1 comparison (`ok`, `review`, `fail`, `no-baseline` per metric) or `null` for inventory, and separate exception notes. Input errors exit nonzero. A limit failure prints the assessment and exits nonzero. Check the results even on exit code 0, which also covers `review` (remeasure), `no-baseline` (no comparable reference) and `null` (no comparison).
+
+To attach independently reviewed notes, supply `--exceptions "$FILE" --exceptions-sha256 "$DIGEST"`. The JSON has exactly `schema` (1), `rules_sha256` (the matching rules digest) and `exceptions` (a nonempty list). Each entry contains nonempty text for `metric`, `reason`, `impact`, `tracking`, `recheck` and `reference`. Only one entry per metric marked `review` is allowed. Notes leave the verdict unchanged. The tool does not authenticate approvals or authorize publication.

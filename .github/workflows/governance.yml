@@ -30,6 +30,9 @@ jobs:
           elif ! git diff --quiet "$BASE" "$GITHUB_SHA" -- 'README*.md' '*/README*.md' releases/; then
             python3 -B -m unittest eng.test_readmes -v
           fi
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && ! git diff --quiet "$BASE" "$GITHUB_SHA" -- assurance/ eng/route.py eng/release_route.py; then
+            python3 -B -m unittest discover -s assurance -v
+          fi
           python3 -B eng/provenance.py
           python3 -B eng/route.py --audit
       - name: Exercise the Release reader when the compatibility inputs change
