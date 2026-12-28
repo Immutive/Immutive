@@ -351,19 +351,26 @@ public abstract partial class EditRowView
         var column = values[choices.Id];
         var counts = new SortedDictionary<int, int>(
             Comparer<int>.Create((a, b) => Compare(column[a], column[b], culture)));
+        bool Eligible(int i)
+        {
+            foreach (var (id, filter) in others)
+                if (!filter.Matches(values[id][i])) return false;
+            return true;
+        }
+        bool searching = choices.Search.Length != 0;
         foreach (int i in rows)
         {
-            bool keep = true;
-            foreach (var (id, filter) in others)
-                if (!filter.Matches(values[id][i])) { keep = false; break; }
-            if (!keep) continue;
-            // Match the label before adding its count and before enforcing the list limit.
-            if (choices.Search.Length != 0 && culture.CompareInfo.IndexOf(
-                ChoiceLabel(column[i]), choices.Search, CompareOptions.IgnoreCase) < 0) continue;
-            counts[i] = counts.GetValueOrDefault(i) + 1;
-            if (counts.Count > 100) { choices.TooMany = true; break; }
+            if (!Eligible(i)) continue;
+            if (!searching) counts[i] = counts.GetValueOrDefault(i) + 1;
+            else if (culture.CompareInfo.IndexOf(ChoiceLabel(column[i]), choices.Search, CompareOptions.IgnoreCase) >= 0)
+                counts.TryAdd(i, 0);
+            if (counts.Count > 100) { choices.TooMany = true; return; }
         }
-        if (choices.TooMany) return;
+        // Different labels can select the same typed value (10 and 10.00).
+        // Count every eligible match of the chosen values, keeping only the bounded set of labels.
+        if (searching && counts.Count != 0)
+            foreach (int i in rows)
+                if (counts.TryGetValue(i, out int count) && Eligible(i)) counts[i] = count + 1;
         foreach (var (i, count) in counts)
         {
             var value = column[i];

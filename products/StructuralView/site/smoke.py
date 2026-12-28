@@ -1382,6 +1382,20 @@ def check_grid_headers(page, section, root):
     expect(total).to_have_text("50")
     section.locator("#group-no-copy").uncheck()
     expect(search).to_have_value("")
+    # Both prices match the typed equality filter even though only one label contains ".00".
+    prices.last.fill("10.00")
+    prices.last.press("Tab")
+    expect(total).to_have_text("30.00")
+    price.locator("summary").click()
+    price.locator(".sv-browse-values").click()
+    price.locator(".sv-value-search").fill(".00")
+    price.locator(".sv-values").select_option(label="10.00 (2)")
+    expect(price.locator(".sv-filter")).to_have_value("=10.00")
+    expect(prices).to_have_count(2)
+    price.locator(".sv-clear-filter").click()
+    price.locator("summary").click()
+    root.locator(".sv-reset").click()
+    expect(total).to_have_text("50")
     # Counts cover every permitted matching row, including other pages. Changing
     # one condition must leave alternative values in that same column available.
     section.locator("#group-pages").check()
