@@ -82,14 +82,26 @@ def check_status(page, base, screens, products):
         candidate(65, "S", "応答を失うと注文が重複する", "二重登録を防ぎ、再試行で確認する"),
     ]
 
-    def linked(number, relations):
-        return dict(task(number, "priority-A"), body=header + "\n\n## 関係\n\n" + relations)
+    def linked(number, relations="", purpose="編集担当者が変更した行を確認できる", status="ready"):
+        purpose_line = f"**目的** {purpose}\n\n" if purpose else ""
+        body = header + "\n\n" + purpose_line + ("## 関係\n\n" + relations if relations else "")
+        labels = [{"name": name} for name in ("area-StructuralView", "priority-A", status) if name]
+        return dict(task(number), body=body, labels=labels)
 
     links = [linked(71, "- 関連 #76"), linked(72, "- 親 #71"), linked(73, "- 親 #71\r\n- 先行 #72"),
              linked(74, "- 先行 #999"), linked(75, "- 先行 #81"), linked(76, "- 先行 #80"),
              dict(task(77, "priority-A"), body="本文 #72\n```md\n## 関係\n- 先行 #72\n```\n<!--\n## 関係\n- 親 #71\n-->")]
+    goal = linked(101, "- 先行 #106", "出荷担当者が誤配送を防げる", status=None)
+    goals = [goal, linked(102, "- 親 #101", "出荷担当者が宛先の変更を見つけられる", status=None),
+             linked(103, "- 親 #102", "照合担当者が変更前の住所を読める"),
+             linked(104, "- 親 #102", status="in-progress"), linked(105, "- 関連 #101"),
+             task(106, "priority-A"), dict(task(107, "priority-A"), body=header)]
     invalid = [linked(91, "- 親 #92"), linked(92, "- 親 #91"), linked(93, "- 親 #92 #91"),
-               linked(94, "- 先行 #95"), linked(95, "- 先行 #94"), linked(96, "- 関連 #96")]
+               linked(94, "- 先行 #95"), linked(95, "- 先行 #94"), linked(96, "- 関連 #96"),
+               linked(111, "- 親 #999"), linked(112, "- 親 #80"), linked(113, "- 親 #81"),
+               linked(114, "- 親 #120"), linked(120, status="blocked"),
+               linked(115, "- 親 #93"), linked(116, "- 親 #121"), linked(121, purpose=None, status=None),
+               linked(117, "- 親 #122", purpose=None), linked(122, status=None), linked(118, "- 親 #91")]
 
     def github(route):
         url = urlsplit(route.request.url)
@@ -117,10 +129,12 @@ def check_status(page, base, screens, products):
                     rows = candidates
                 if mode == "relations":
                     rows = links
+                if mode == "purpose":
+                    rows = goals
                 if mode == "invalid-relations":
                     rows = invalid
-            elif mode == "relations":
-                rows = [dict(task(n), state="closed", state_reason=reason, closed_at=when)
+            elif mode in ("relations", "invalid-relations"):
+                rows = [dict(linked(n, status=None), state="closed", state_reason=reason, closed_at=when)
                         for n, reason in ((80, "completed"), (81, "not_planned"))]
             else:
                 rows = [decision]
@@ -423,13 +437,88 @@ def check_status(page, base, screens, products):
     page.locator("#refresh").evaluate("button => button.click()")
     expect(page.locator("#refresh")).to_be_enabled()
     expect(reference).to_be_focused()
+
+    def purpose_warning(number):
+        # Read the reason itself, not an issue number supplied by the ordinary relation links.
+        return page.locator(f'#work-warnings > article:has(a.entry[href$="/issues/{number}"]) > .problem')
+
+    def check_warning(number, origin):
+        warning = purpose_warning(number)
+        expect(warning).to_contain_text("目的")
+        expect(warning).to_contain_text(f"#{origin}")
+
+    def task_card(number):
+        return page.locator(f'#tasks a.entry[href$="/issues/{number}"]')
+
+    mode = "purpose"
+    page.locator("#refresh").click()
+    expect(page.locator("#ready")).to_have_text("4")
+    tree = page.locator("#purpose-tree")
+    branch = tree
+    for number, purpose in ((101, "出荷担当者が誤配送を防げる"), (102, "出荷担当者が宛先の変更を見つけられる"),
+                            (103, "照合担当者が変更前の住所を読める")):
+        branch = branch.locator(f'[data-purpose-issue="{number}"]')
+        expect(branch).to_have_count(1)
+        expect(branch.locator(f'a[href="https://github.com/{repo}/issues/{number}"]')).to_contain_text(f"Task {number}")
+        expect(branch).to_contain_text(purpose)
+    expect(task_card(103)).to_have_count(1)
+    expect(page.locator("#work-warnings")).to_be_empty()
+    # Open a single path from the keyboard. Siblings and unrelated roots must
+    # disappear without losing the source links or the path on a refresh.
+    page.locator("#collapse-goals").press("Enter")
+    expect(tree.locator("#purpose-103")).to_be_hidden()
+    page.locator('#tasks .trace[href="#purpose-103"]').press("Enter")
+    expect(tree.locator("#purpose-103")).to_be_focused()
+    expect(tree.locator(".goal:visible")).to_have_count(3)
+    expect(tree.locator("#purpose-104")).to_be_hidden()
+    page.locator("#refresh").evaluate("button => button.click()")
+    expect(page.locator("#refresh")).to_be_enabled()
+    expect(tree.locator("#purpose-103")).to_be_focused()
+    expect(tree.locator(".goal:visible")).to_have_count(3)
+    if page.evaluate("document.documentElement.scrollWidth > innerWidth + 1"):
+        raise AssertionError(f"Purpose chain overflow at {width}px")
+    if screens:
+        page.locator("#purposes").screenshot(path=screens / f"status-purpose-ja-{width}.png", animations="disabled")
+    page.locator("#all-goals").press("Enter")
+    page.locator("#expand-goals").press("Enter")
+    expect(tree.locator("#purpose-104")).to_be_visible()
+    expect(tree.locator("#purpose-105")).to_be_visible()
+    # A decision two levels above affects both ready and active descendants.
+    # A related task, the prerequisite and an old standalone issue remain eligible.
+    goal["labels"].append({"name": "decision"})
+    page.locator("#refresh").click()
+    expect(page.locator("#ready")).to_have_text("3")
+    expect(task_card(103)).to_have_count(0)
+    expect(task_card(104)).to_contain_text("作業中")
+    for number in (103, 104):
+        check_warning(number, 101)
+    for number in (105, 106, 107):
+        expect(task_card(number)).to_have_count(1)
+        expect(purpose_warning(number)).to_have_count(0)
+    goal["labels"].pop()
+    page.locator("#refresh").click()
+    expect(page.locator("#ready")).to_have_text("4")
+    expect(task_card(103)).to_have_count(1)
+    expect(page.locator("#work-warnings")).to_be_empty()
+
     mode = "invalid-relations"
     page.locator("#refresh").click()
     expect(page.locator("#ready")).to_have_text("0")
     expect(page.locator("#relations-summary")).to_contain_text("集計保留")
     expect(page.locator("#work-warnings")).to_contain_text("循環")
     expect(page.locator("#work-warnings")).to_contain_text("書式")
+    # Unknown, completed, not planned, blocked, malformed, missing parent/own purpose and a cycle.
+    for number, origin in ((111, 999), (112, 80), (113, 81), (114, 120), (115, 93),
+                           (116, 121), (117, 117), (118, 91)):
+        check_warning(number, origin)
+        expect(task_card(number)).to_have_count(0)
     mode = "empty"
     page.locator("#refresh").click()
     expect(page.locator("#relations")).to_be_hidden()
     expect(page.locator("#relation-items")).to_be_empty()
+    expect(tree.locator("[data-purpose-issue]")).to_have_count(0)
+    page.goto(base + "status/ja/#purpose-103")
+    expect(page.locator("#missing-purpose")).to_contain_text("確認できません")
+    expect(page.locator("#missing-purpose a")).to_have_attribute("href", f"https://github.com/{repo}/issues/103")
+    page.locator("#all-goals").press("Enter")
+    expect(page.locator("#purposes")).to_be_hidden()

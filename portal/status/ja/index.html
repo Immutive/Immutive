@@ -68,9 +68,23 @@
   </section>
   <section id="attention" aria-label="重大障害と判断・外部条件待ち"></section>
   <nav class="jump" aria-label="このページの項目">
+    <a id="purpose-jump" href="#purposes" hidden>目的と手段</a>
     <a href="#changes">前回から</a><a href="#work">作業</a><a href="#ci">CI</a>
     <a href="#products">製品</a><a href="#activity">履歴</a><a href="#decisions">設計判断</a>
   </nav>
+  <section id="purposes" class="panel" aria-labelledby="purpose-title" hidden>
+    <div class="line">
+      <h2 id="purpose-title">目的と手段</h2>
+      <a id="all-goals" href="#purposes" hidden>全体に戻る</a>
+      <div class="tree-actions" id="tree-actions">
+        <button type="button" id="expand-goals" aria-controls="purpose-tree">すべて開く</button>
+        <button type="button" id="collapse-goals" aria-controls="purpose-tree">すべて閉じる</button>
+      </div>
+    </div>
+    <p class="note" id="purpose-scope"></p>
+    <p class="note problem" id="missing-purpose" role="status" hidden></p>
+    <ul id="purpose-tree"></ul>
+  </section>
   <div class="columns">
     <div class="column">
       <section id="changes" class="panel">
@@ -121,7 +135,8 @@
   <details class="about">
     <summary>データの範囲と更新間隔</summary>
     <p>作業状態と対象版は Issue のラベルから集計します。定型の Issue では冒頭の現状と次の作業、判断事項または再開条件を表示します。受入条件の件数は作業量の割合を示しません。PR との関連は未統合と直近の PR の冒頭に明記した Refs・Closes が対象です。未統合 PR の先端をまとめて6分ごとに確認し、直近40実行から PR 番号とコミットが一致した検査を表示します。取得できない場合は未確認です。公開リポジトリの記録を日本時間で表示します。画面の表示中は Issue と PR を1分、Actions と main を3分、サイトの安定版を10分ごとに確認します。検索の反映やキャッシュには遅れがあり、利用制限時は更新を休止します。GitHub に記録される前の作業は含みません。</p>
-    <p>Issue 本文の「関係」欄から親・先行・関連を読み、子・後続・関連先からの参照を表示します。未完了の子がある親、先行 Issue の完了を確認できない作業、関係の書式に不備や循環がある作業は着手候補から除きます。取得範囲外の参照先は未確認です。</p>
+    <p>Issue 冒頭の「目的」と「関係」欄の親を結びます。親子のある作業は、自身から最上位までに目的の未記載、判断待ち、外部待ち、終了、未取得、関係の不備や循環があれば要確認です。目的を記載していない旧形式の単独 Issue は一覧で確認できます。目的に合う手段かどうかは選定時に確認します。</p>
+    <p>先行・関連は目的の階層に含めません。未完了の子がある親、先行 Issue の完了を確認できない作業、関係の不備や目的の確認が必要な作業は着手候補から除きます。取得範囲外の参照先は未確認です。</p>
     <p>前回の閲覧時刻だけをこのブラウザーに記録します。履歴は直近の Issue・PR の最終更新で、すべての操作の記録ではありません。未完了 Issue 合計に PR は含みません。Backlog は ready・in-progress・blocked・decision・incident のいずれもない Issue です。着手候補は ready、担当分野、優先度がそろい、状態の競合がないものを数えます。各状態の件数には同じ Issue が含まれる場合があり、合計には使えません。</p>
   </details>
   <div class="line end"><a href="https://github.com/Immutive/Immutive/issues/6">全体のロードマップ ↗</a><a href="#main">先頭へ ↑</a></div>
