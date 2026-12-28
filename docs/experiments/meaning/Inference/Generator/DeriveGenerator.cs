@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 [Generator]
-public sealed class DeriveGenerator : IIncrementalGenerator
+public sealed partial class DeriveGenerator : IIncrementalGenerator
 {
     private static readonly DiagnosticDescriptor Unsupported = new("DEP001", "Cannot derive dependencies",
         "{0}", "Derive", DiagnosticSeverity.Error, true);
@@ -29,6 +29,10 @@ public sealed class DeriveGenerator : IIncrementalGenerator
         });
     }
 
+    // An isolated experiment can link this generator and supply an aggregate lowering.
+    // The call is erased when compiling the scalar experiment on its own.
+    static partial void TryAggregate(SourceProductionContext context, GeneratorAttributeSyntaxContext target, ref bool handled);
+
     private static void Generate(SourceProductionContext context, GeneratorAttributeSyntaxContext target)
     {
         if (target.TargetNode is not ClassDeclarationSyntax type ||
@@ -38,6 +42,9 @@ public sealed class DeriveGenerator : IIncrementalGenerator
             type.Members.Any(m => m is not MethodDeclarationSyntax))
             throw new Rejected(target.TargetNode, "Use one non-file-local static partial class of methods.");
 
+        bool handled = false;
+        TryAggregate(context, target, ref handled);
+        if (handled) return;
         var model = target.SemanticModel;
         var nodes = type.Members.Cast<MethodDeclarationSyntax>().Select((m, i) =>
         {

@@ -1,0 +1,169 @@
+<div id="imm-demand" class="tabular-nums">
+  <style>
+    #imm-demand {display:grid;gap:14px;color:var(--foreground)}
+    #imm-demand .dm-title {display:grid;gap:4px;padding-right:78px}
+    #imm-demand .dm-choices {display:flex;flex-wrap:wrap;gap:10px}
+    #imm-demand .dm-field {flex:1 1 210px;min-width:0;display:grid;gap:5px}
+    #imm-demand .dm-content {display:grid;gap:14px}
+    #imm-demand .dm-head {display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap}
+    #imm-demand .dm-num {font-weight:500;font-size:1.15em}
+    #imm-demand .dm-table {width:100%;border-collapse:collapse}
+    #imm-demand .dm-table tr {border-bottom:1px solid var(--border,var(--line))}
+    #imm-demand .dm-table td,#imm-demand .dm-table th {font-weight:400;text-align:right;padding:9px 4px}
+    #imm-demand .dm-table :is(td,th):first-child {text-align:left;padding-left:0}
+    #imm-demand .dm-table td:last-child {font-weight:500}
+    #imm-demand .dm-end {background:color-mix(in srgb,var(--viz-series-2) 13%,transparent)}
+    #imm-demand .dm-detail {display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 16px;margin:0}
+    #imm-demand dd {text-align:right;margin:0;overflow-wrap:anywhere}
+    #imm-demand .dm-field-wrap {display:grid;gap:8px}
+    #imm-demand .dm-ticks {display:grid;grid-template-columns:repeat(100,minmax(0,1fr));gap:1px}
+    #imm-demand .dm-ticks span {background:color-mix(in srgb,var(--foreground) 14%,transparent);height:10px;align-self:end}
+    #imm-demand .dm-ticks .dm-seen {height:22px;background:var(--viz-series-1)}
+    #imm-demand .dm-note {color:var(--foreground);opacity:.82}
+    @media(max-width:475px) {
+      #imm-demand .dm-table {font-size:12px}
+      #imm-demand .dm-table td,#imm-demand .dm-table th {padding:10px 2px}
+      #imm-demand .dm-detail {column-gap:8px;font-size:13px}
+    }
+  </style>
+  <div class="dm-title">
+    <h3>100万件の明細</h3>
+    <div class="text-small">初回集計済み　2億円（単価100円・各2個）</div>
+  </div>
+  <div class="viz-row">
+    <button type="button" class="btn" id="dm-lazy" aria-pressed="true">遅延と差分</button>
+    <button type="button" class="btn" id="dm-react" aria-pressed="false">変更と通知</button>
+  </div>
+  <section id="dm-compare">
+    <div class="dm-content">
+      <div class="viz-controls dm-choices">
+        <label class="form-label dm-field">数量を100回編集
+          <select class="form-select" id="dm-edits">
+            <option value="same">同じ行で1個ずつ追加</option>
+            <option value="distinct">別々の100行で1個ずつ追加</option>
+            <option value="undo">同じ行で追加と取消を交互に</option>
+          </select>
+        </label>
+        <label class="form-label dm-field">合計を見るタイミング
+          <select class="form-select" id="dm-every">
+            <option value="100">最後に1回</option>
+            <option value="10">10回編集するたび</option>
+            <option value="1">毎回</option>
+            <option value="0">一度も見ない</option>
+          </select>
+        </label>
+      </div>
+      <div class="dm-field-wrap">
+        <div class="dm-head text-small"><span>編集 1 回目</span><span id="dm-views"></span><span>100 回目</span></div>
+        <div id="dm-ticks" class="dm-ticks" aria-hidden="true"></div>
+      </div>
+      <div aria-live="polite">
+        <table class="dm-table">
+          <thead><tr class="text-small"><th scope="col">計算のしかた</th><th scope="col">集計回数</th><th scope="col">掛け算の回数</th></tr></thead>
+          <tbody id="dm-results"></tbody>
+        </table>
+      </div>
+      <div class="dm-head"><span>最後に見た合計</span><span class="dm-num" id="dm-total"></span></div>
+      <div id="dm-work" class="dm-note text-small"></div>
+    </div>
+  </section>
+  <section id="dm-events" hidden>
+    <div class="dm-content">
+      <div class="viz-controls dm-choices">
+        <label class="form-label dm-field">編集内容
+          <select class="form-select" id="dm-case">
+            <option value="one">1行で1個追加</option>
+            <option value="memo">メモだけ書き換え</option>
+            <option value="cancel">2行で1個増減・一括反映</option>
+            <option value="separate">2行で1個増減・順に反映</option>
+            <option value="hundred">100行で1個ずつ追加</option>
+            <option value="copy">全行を作り直して1個追加</option>
+            <option value="negative">1行を返品に変更・数量 −1</option>
+            <option value="same">変更なし</option>
+          </select>
+        </label>
+      </div>
+      <div class="dm-head"><span>最終合計</span><span class="dm-num" id="dm-final"></span></div>
+      <hr>
+      <dl class="dm-detail" aria-live="polite">
+        <dt>新旧の明細を比較</dt><dd id="dm-cmp"></dd>
+        <dt>差分の掛け算</dt><dd id="dm-terms"></dd>
+        <dt>小計の結合</dt><dd id="dm-combine"></dd>
+        <dt>追加の全件計算</dt><dd id="dm-extra"></dd>
+        <dt>合計の通知</dt><dd id="dm-out"></dd>
+        <dt>最終時点の再確認</dt><dd id="dm-approve"></dd>
+      </dl>
+      <div class="text-small dm-note">再確認の対象　2億50円を超えるかどうか</div>
+    </div>
+  </section>
+</div>
+<script>
+(() => {
+  const root = document.getElementById("imm-demand");
+  const {trials,traces} = /*DATA*/null;
+  const el = id => root.querySelector("#dm-" + id);
+  const put = (id,str) => { el(id).textContent = str; };
+  const fmt = n => n.toLocaleString("ja-JP");
+  const yen = n => fmt(n) + " 円";
+  const names = ["版ごとの Lazy", "即時に差分計算", "前の版に連鎖する Lazy", "最後に見た版との差分"];
+  let mode = "lazy";
+  function paint() {
+    const lazy = mode === "lazy";
+    el("lazy").setAttribute("aria-pressed",String(lazy));
+    el("react").setAttribute("aria-pressed",String(!lazy));
+    el("compare").hidden = !lazy;
+    el("events").hidden = lazy;
+    const trial = trials.find(t => t.Edits === el("edits").value && t.Every === Number(el("every").value));
+    put("views", "合計の確認 " + trial.Reads + " 回");
+    el("ticks").replaceChildren(...Array.from({length:100},(_,i) => {
+      const mark = document.createElement("span");
+      if (trial.Every && (i+1) % trial.Every === 0) mark.className = "dm-seen";
+      return mark;
+    }));
+    el("results").replaceChildren(...trial.Methods.map((m,i) => {
+      const tr = document.createElement("tr");
+      if (i===3) tr.className="dm-end";
+      for (const value of [names[i],fmt(m.Calls),fmt(m.Terms)]) {
+        const td=document.createElement("td");
+        td.textContent=value;
+        tr.append(td);
+      }
+      return tr;
+    }));
+    put("total",trial.Last===null ? "未確認" : yen(trial.Last));
+    const w=trial.Methods[3];
+    put("work","最後に見た版との差分　明細比較 "+fmt(w.Compared)+" 件 ・ 小計の結合 "+fmt(w.Combined)+" 回");
+    const t=traces.find(t=>t.Name===el("case").value);
+    put("final",yen(t.Total));
+    put("cmp",fmt(t.Compared)+" 件");
+    put("terms",fmt(t.Projected)+" 回");
+    put("combine",fmt(t.Combined)+" 回");
+    put("extra",t.Replayed?fmt(t.Replayed)+" 件":"なし");
+    put("out",t.Notifications.map(yen).join(" → ") || "なし");
+    put("approve",t.Pending?"必要":"不要");
+  }
+  const keys=["edits","every","case"];
+  function save() {
+    paint();
+    const state={mode};
+    for (const k of keys) state[k]=el(k).value;
+    window.openai?.setWidgetState?.({modelContent:state,privateContent:null}).catch(()=>{});
+  }
+  function restore(s) {
+    const data=s?.modelContent;
+    mode=data?.mode==="react" ? "react" : "lazy";
+    for (const k of keys) {
+      const options=[...el(k).options];
+      el(k).value=options.find(o=>o.value===data?.[k])?.value ?? options[0].value;
+    }
+    paint();
+  }
+  for (const k of keys) el(k).addEventListener("change",save);
+  for (const k of ["lazy","react"]) el(k).addEventListener("click",()=>{ mode=k;save(); });
+  window.addEventListener("openai:set_globals",e=>{
+    const g=e.detail?.globals;
+    if (g && "widgetState" in g) restore(g.widgetState);
+  });
+  restore(window.openai?.widgetState);
+})();
+</script>

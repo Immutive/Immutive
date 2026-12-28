@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" Private="false" />
+    <Reference Include="$(MSBuildToolsPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />
+    <Compile Include="../../Inference/Generator/DeriveGenerator.cs;../../Inference/Generator/Emitter.cs;../../Inference/Generator/Lowering.cs" />
+    <EmbeddedResource Include="../../Inference/Generator/Batches.cs" LogicalName="Batches.cs" />
+  </ItemGroup>
+</Project>
