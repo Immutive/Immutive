@@ -94,8 +94,8 @@ public sealed partial class DeriveGenerator
             {
                 public const string Reads = "{{readNames}}";
                 public const bool SelectorMayThrow = {{(proof.MayThrow ? "true" : "false")}};
-                private static {{result}} Project({{Name(row)}} item) => {{result}}.Of({{selector}});
-                private static bool Equivalent({{Name(row)}} a, {{Name(row)}} b) => {{equivalent}};
+                internal static {{result}} Project({{Name(row)}} item) => {{result}}.Of({{selector}});
+                internal static bool Equivalent({{Name(row)}} a, {{Name(row)}} b) => {{equivalent}};
                 public static Snapshot Capture({{Name(order)}} value) => new(value, null);
                 public sealed class Snapshot
                 {

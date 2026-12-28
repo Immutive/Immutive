@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvoiceDiagram Condition="'$(InvoiceDiagram)' == ''">Invoice.mmd</InvoiceDiagram>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../Purity/Shared.cs;../Purity/MoneySum.cs;../Purity/Pricing.cs" />
+    <ProjectReference Include="../Purity/Generator/Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="Flow/Flow.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <AdditionalFiles Include="$(InvoiceDiagram)" />
+  </ItemGroup>
+</Project>

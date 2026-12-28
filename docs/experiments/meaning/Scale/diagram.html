@@ -1,0 +1,142 @@
+<div id="imm-bill">
+  <style>
+    #imm-bill {color:var(--foreground);display:grid;gap:12px;min-width:0}
+    #imm-bill .bf-title {padding-right:80px;display:grid;gap:4px}
+    #imm-bill .bf-options {display:flex;flex-wrap:wrap;gap:12px}
+    #imm-bill .bf-field {flex:1 1 208px;display:grid;gap:5px;min-width:0}
+    #imm-bill .bf-total {display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:baseline}
+    #imm-bill #bf-bill {font-weight:500;font-size:1.18em}
+    #imm-bill svg {display:block;width:100%;font-family:inherit;font-variant-numeric:tabular-nums}
+    #imm-bill svg text {fill:var(--foreground)}
+    #imm-bill .bf-wrap {width:100%;min-width:0}
+  </style>
+  <div class="bf-title">
+    <h3>請求額と審査のデータフロー</h3>
+    <span class="text-small">変更前　明細計 10,000 円 ・ 値引き 1,000 円 ・ 税率 10%</span>
+  </div>
+  <div class="viz-controls bf-options">
+    <label class="form-label bf-field">税額の計算に渡す値
+      <select class="form-select" id="bf-base">
+        <option value="net">値引き後の金額</option>
+        <option value="gross">値引き前の小計</option>
+      </select>
+    </label>
+    <label class="form-label bf-field">変更内容
+      <select class="form-select" id="bf-edit">
+        <option value="cancel">明細と値引きに各1,000円追加</option>
+        <option value="discount">値引きを2,000円に変更</option>
+        <option value="rate">税率を8%に変更</option>
+        <option value="limit">審査の上限を9,500円に変更</option>
+        <option value="line">明細に1,000円追加</option>
+        <option value="memo">明細のメモだけ変更</option>
+        <option value="same">変更なし</option>
+      </select>
+    </label>
+  </div>
+  <div class="bf-wrap">
+    <svg id="bf-graph" role="img" aria-label="請求額と審査の再計算範囲"></svg>
+  </div>
+  <div aria-live="polite" class="bf-total tabular-nums">
+    <span id="bf-bill"></span><span id="bf-count" class="text-small"></span>
+  </div>
+</div>
+<script>
+(() => {
+  const root=document.getElementById("imm-bill");
+  const get=id=>root.querySelector("#bf-"+id);
+  const data=/*DATA*/null;
+  const graph=get("graph");
+  const yen=n=>n.toLocaleString("ja-JP")+"円";
+  function draw() {
+    const gross=get("base").value==="gross";
+    const rows=data[get("base").value];
+    const row=rows.find(r=>r.Edit===get("edit").value);
+    const origin=rows.find(r=>r.Edit==="same");
+    const w=Math.floor(root.querySelector(".bf-wrap").getBoundingClientRect().width);
+    if(!w) return;
+    graph.replaceChildren();
+    const narrow=w<460;
+    const font=narrow?12:14, tiny=narrow?11:12;
+    const entry=Math.min(145,Math.floor(w*.28)), start=entry+Math.max(19,Math.floor(w*.08));
+    const span=Math.min(270,w-start-(narrow?38:Math.floor(w*.18)));
+    const mid=start+span*.5, end=start+span;
+    const bend1=end+(w-end)*.32,bend2=end+(w-end)*.79;
+    const y=i=>32+84*i;
+    graph.setAttribute("height","402");
+    function add(tag,attrs,content) {
+      const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+      for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+      if(content!==undefined) el.textContent=content;
+      graph.append(el);
+      return el;
+    }
+    function label(x,y,str,size=font,weight=400) {
+      add("text",{x,y,"text-anchor":"middle","font-size":size,"font-weight":weight},str);
+    }
+    const blue="var(--viz-series-1)",green="var(--viz-series-2)";
+    const grey="color-mix(in srgb,var(--foreground) 49%,transparent)";
+    function path(d,x,y,dir,col=grey) {
+      add("path",{d,fill:"none",stroke:col,"stroke-width":col===grey?1.4:2.2,"stroke-linejoin":"round"});
+      const head=dir==="d"?"l-4 -7 h8z":dir==="r"?"l-7 -4 v8z":"l7 -4 v8z";
+      add("path",{d:"M"+x+" "+y+head,fill:col});
+    }
+    function arrow(a,b) {
+      path("M"+mid+" "+(y(a)+28)+"V"+(y(b)-29),mid,y(b)-29,"d");
+    }
+    arrow(0,1);
+    arrow(2,3);
+    arrow(3,4);
+    // Net also feeds the invoice total directly, bypassing tax.
+    path("M"+end+" "+y(1)+"H"+bend2+"V"+y(3)+"H"+(end+1),end+1,y(3),"l");
+    if(gross){
+      path("M"+end+" "+y(0)+"H"+bend2+"V"+(y(1)-43)+"H"+bend1+"V"+y(2)+"H"+(end+1),end+1,y(2),"l",blue);
+    }else{
+      path("M"+mid+" "+(y(1)+28)+"V"+(y(2)-29),mid,y(2)-29,"d",blue);
+    }
+    const inputs=[[0,"明細",row.Edit==="memo"?"メモ変更":(row.Subtotal===10000?"10個":"11個")],
+      [1,"値引き",yen(row.Discount)],[2,"税率",row.Rate+"%"],[4,"審査の上限",yen(row.Limit)]];
+    for(const [i,title,value] of inputs){
+      add("rect",{x:1,y:y(i)-23,width:entry-1,height:46,rx:5,fill:"var(--muted)"});
+      label(entry/2,y(i)-5,title,tiny);
+      label(entry/2,y(i)+13,value);
+      path("M"+entry+" "+y(i)+"H"+(start-1),start-1,y(i),"r");
+    }
+    const list=[
+      ["Subtotal","小計",yen(row.Subtotal)],["Net","値引き後",yen(row.Net)],["Tax","税額",yen(row.Tax)],
+      ["Total","請求額",yen(row.Screen)],["Check","審査",row.Desk?"必要":"不要"]
+    ];
+    const description=[];
+    list.forEach(([name,title,value],i)=>{
+      const step=row.Steps.find(s=>s.Node===name);
+      const col=step.Changed?blue:step.Ran?green:grey;
+      const status=step.Changed?"値が変化":step.Ran?"計算して同値":"再利用";
+      const fill=step.Ran?"color-mix(in srgb,"+col+" 12%,transparent)":"transparent";
+      add("rect",{x:start,y:y(i)-27,width:span,height:54,rx:10,fill,stroke:col,"stroke-width":1.25});
+      label(mid,y(i)-4,title+"　"+value,font,500);
+      label(mid,y(i)+15,status,tiny);
+      description.push(title+" "+value+" "+status);
+    });
+    graph.setAttribute("aria-label",description.join("。"));
+    get("bill").textContent="請求額　"+yen(origin.Screen)+" → "+yen(row.Screen);
+    get("count").textContent="再計算 "+row.Steps.filter(s=>s.Ran).length+" / 5　審査"+(row.Desk?"が必要":"は不要");
+  }
+  const keys=["base","edit"];
+  function restore(s) {
+    for(const key of keys) {
+      const list=[...get(key).options];
+      get(key).value=list.find(o=>o.value===s?.modelContent?.[key])?.value??list[0].value;
+    }
+    draw();
+  }
+  for(const key of keys)get(key).addEventListener("change",()=>{
+    draw();
+    window.openai?.setWidgetState?.({modelContent:{base:get("base").value,edit:get("edit").value},privateContent:null}).catch(()=>{});
+  });
+  window.addEventListener("openai:set_globals",event=>{
+    const g=event.detail?.globals;
+    if(g&&"widgetState" in g)restore(g.widgetState);
+  });
+  restore(window.openai?.widgetState);
+  new ResizeObserver(draw).observe(root.querySelector(".bf-wrap"));
+})();
+</script>

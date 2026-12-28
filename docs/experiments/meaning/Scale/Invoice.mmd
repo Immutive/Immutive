@@ -1,0 +1,12 @@
+flowchart LR
+    Lines[(Lines)] -->|order| Subtotal[Running]
+    Subtotal -->|gross| Net[Net]
+    Discount[/Discount/] -->|discount| Net
+    Net -->|net| Tax[Tax]
+    Rate[/Rate/] -->|percent| Tax
+    Net -->|net| Total[Total]
+    Tax -->|tax| Total
+    Total -->|amount| Check[Escalate]
+    Limit[/Limit/] -->|limit| Check
+    Total --> Screen([Screen])
+    Check --> Desk([Desk])
