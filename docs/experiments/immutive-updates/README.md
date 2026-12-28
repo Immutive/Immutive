@@ -1,6 +1,6 @@
 # Immutive.Updates
 
-[日本語](README.ja.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [Results in Japanese](PARENT.ja.md)
+[日本語](README.ja.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [Results in Japanese](DERIVE.ja.md)
 
 Edit any subset of declared properties, validate affected ancestors once and apply a batch of changes by row key. Experimental local alpha for .NET 10 and Immutive.Invariants 1.0.0. The generator runs in the .NET 10 SDK compiler.
 
@@ -140,6 +140,34 @@ foreach (int position in ends.Above(jobs, closing))
 This prints 仕上げ, the finishing job. An exact tie with the limit is allowed. The index sorts projected values alongside original positions once and retains the source. Use immutable values with stable ordering and build a separate index for a different backing array.
 
 `Above` returns a `ReadOnlySpan<int>` of original positions in unspecified order. When a draft also changes end times, add or remove each edited position based on its new end time. After advancing the `ReadChanges` reader with `MoveNext()`, access its `SourceIndex`. Missing and ambiguous keys yield null. The [parent and child editing sample](samples/Planning/ParentRules.cs) emits violations in source order.
+
+## Derive checks over shared snapshots
+
+The planning project references an experimental generator separately from the local Updates package. The [rules](samples/Derived/Rules.cs) use two nested `Shared<T>` collections and two supported predicate forms.
+
+```csharp
+[Derive]
+internal static partial class Rules
+{
+    public static bool Capacity(Plan p) =>
+        p.Teams.All(t => t.Jobs.Sum(j => (long)j.Workers) <= t.Limit);
+
+    public static bool Closing(Plan p) =>
+        p.Teams.All(t => t.Jobs.All(j => j.End <= p.Close));
+}
+```
+
+In `Demo.Structural`, capture a plan once and supply the next immutable version. The tree discovers which branches changed.
+
+```csharp
+var before = Rules.Capture(plan);
+var next = plan with { Close = 32 };
+var candidate = before.Update(next);
+if (!candidate.Valid)
+    candidate.Report(ref sink); // ISink receives late rows and totals over capacity
+```
+
+After running the checks, start `dotnet run --project samples/Planning -c Release -- --Validation=Derived --urls http://localhost:5104`. Set the closing time to 32. Change the two late end times to 32 in the same draft, then commit. `Derived` applies small sets of known edits to cached values during validation. `DerivedTree` builds a candidate tree for every preview. See [the supported expressions, limits and measurements](DERIVE.ja.md).
 
 ## Use the package
 

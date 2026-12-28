@@ -1,0 +1,216 @@
+# Source f936284c2b15d58801b1fc89cbb065adfa1d5500745a1ccfbb81fb8e3207b110 (fresh checkout)
+# Paths and JIT addresses normalized. Independent Derive measurements are in the CSV files.
+$ python3 -u verify.py --jit
+Verified Immutive.Invariants.1.0.0.nupkg SHA-256 af53fd73c530ba2e5295454cf2cfee72e8179c63c3399ccd9127f3edb7703a0b
+10.0.405
+  Determining projects to restore...
+  Restored ./src/Immutive.Updates.Generator/Immutive.Updates.Generator.csproj (in 472 ms).
+  Restored ./src/Immutive.Updates/Immutive.Updates.csproj (in 658 ms).
+  Immutive.Updates.Generator -> ./src/Immutive.Updates.Generator/bin/Release/net10.0/Immutive.Updates.Generator.dll
+  Immutive.Updates -> ./src/Immutive.Updates/bin/Release/net10.0/Immutive.Updates.dll
+  Successfully created package './src/Immutive.Updates/../../packages/Immutive.Updates.0.1.0-alpha.4.nupkg'.
+  Determining projects to restore...
+  Restored ./samples/Derived/Generator/ValidationGenerator.csproj (in 350 ms).
+  Restored ./tests/BatchTests/BatchTests.csproj (in 543 ms).
+  Restored ./samples/Planning/Planning.csproj (in 98 ms).
+  Restored ./samples/Orders/Orders.csproj (in 543 ms).
+  Restored ./tests/GeneratorTests/GeneratorTests.csproj (in 543 ms).
+  2 of 7 projects are up-to-date for restore.
+  ValidationGenerator -> ./samples/Derived/Generator/bin/Release/net10.0/ValidationGenerator.dll
+  Orders -> ./samples/Orders/bin/Release/net10.0/Orders.dll
+  Planning -> ./samples/Planning/bin/Release/net10.0/Planning.dll
+  Immutive.Updates.Generator -> ./src/Immutive.Updates.Generator/bin/Release/net10.0/Immutive.Updates.Generator.dll
+  Immutive.Updates -> ./src/Immutive.Updates/bin/Release/net10.0/Immutive.Updates.dll
+  BatchTests -> ./tests/BatchTests/bin/Release/net10.0/BatchTests.dll
+  GeneratorTests -> ./tests/GeneratorTests/bin/Release/net10.0/GeneratorTests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:28.98
+10 Quantity InStock
+Committed 9 units
+PASS  defaults, aliases, sibling updates, failures, clearing, 65 columns
+PASS  hand-written vs generated, 135 accepted and 1305 rejected
+Prepared TryApply only, 7 alternating rounds, median ns/op and B/op
+No changes       hand     6.3 ns     0.0 B    generated     5.0 ns     0.0 B
+Clear note       hand    58.5 ns    48.0 B    generated    58.1 ns    48.0 B
+Both branches    hand   175.2 ns   144.0 B    generated   166.6 ns   144.0 B
+Root rejected    hand   241.9 ns   328.0 B    generated   246.9 ns   328.0 B
+Batch checks passed: 93
+Replace 1 of 1024 rows, same row objects, 7 rounds, median per update
+Hand, full scan              2777.2 ns    8248.0 B
+Batch, new + Set + scan     12649.9 ns    8568.0 B
+Batch, reused + rescan      12369.7 ns    8248.0 B
+Hand, known position         1247.9 ns    8248.0 B
+Batch, cached TryApply       1712.5 ns    8248.0 B
+Index, cold + new batch     21618.0 ns   39640.0 B
+Index, warm + new batch      1945.3 ns    8568.0 B
+Estimated retained B/index (128 indexes sharing one source): warm 31072.0, after Clear 56.0
+構造差分と全件検査の受否・違反順・対象・値が 560 件で一致。
+128 x 96: parent update reads 0 jobs, one late job visits 32 team and 32 job summaries. Single edit reads 1 job; copied input reads 12288.
+128 multi-page overlays agreed with the corresponding new versions.
+Generated accessors with the same IL as handwritten: 6/6
+入力時と確定時の受否・診断が 2880 組で一致。
+8 方式の受否、違反順、応答と確定状態が 2894 回の要求で一致。
+192 行の混合入力で 8 方式が 96 回の要求で一致。確定版 9。
+768 行の終業変更で 8 方式が 74 回の要求で一致。確定版 7。
+階層・入力・共有・版の検査 48 件すべて成功。
+変更指定8通りの計 567 件で手書きと一致（成功 110 件、拒否 457 件）。
+成功時の TryApply の割当量（B/回、変更の準備は除外）
+Workers・End・Start の順で 1 が指定あり    手書き    生成
+  000                                          0.00    0.00
+  001                                         64.00   64.00
+  010                                         64.00   64.00
+  011                                         64.00   64.00
+  100                                         40.00   40.00
+  101                                         64.00   64.00
+  110                                         64.00   64.00
+  111                                         64.00   64.00
+TryApply の IL 長（バイト）  手書き 174、生成 174
+Exact match excluding method signature: True
+Hand ; Total bytes of code 343
+Generated ; Total bytes of code 343
+TryFold ; Total bytes of code 322
+Calls in the sparse loop and setup:
+call     [Immutive.Updates.UpdateBatch`3[Demo.JobId,System.__Canon,Demo.JobChanges]:ReadChanges(System.Collections.Immutable.ImmutableArray`1[System.__Canon]):Immutive.Updates.UpdateBatch`3+ChangeReader[Demo.JobId,System.__Canon,Demo.JobChanges]:this]
+call     [Immutive.Updates.UpdateBatch`3+ChangeReader[Demo.JobId,System.__Canon,Demo.JobChanges]:MoveNext():bool:this]
+Handwritten fold ; Total bytes of code 325
+Calls in the sparse loop and setup:
+call     [Immutive.Updates.UpdateBatch`3[Demo.JobId,System.__Canon,Demo.JobChanges]:ReadChanges(System.Collections.Immutable.ImmutableArray`1[System.__Canon]):Immutive.Updates.UpdateBatch`3+ChangeReader[Demo.JobId,System.__Canon,Demo.JobChanges]:this]
+call     [Immutive.Updates.UpdateBatch`3+ChangeReader[Demo.JobId,System.__Canon,Demo.JobChanges]:MoveNext():bool:this]
+Fold listing matches excluding method signature: False
+Immutive.Updates.UpperBoundIndex ; Total bytes of code 360
+Demo.HandEndIndex ; Total bytes of code 355
+PlanStore.Submit, two teams, 7 rotating rounds, median ns and allocated B per scenario
+Jobs per team: 3
+first              scan     1151.4 ns    1472 B   index     1593.2 ns    1992 B
+same cell          scan     1032.4 ns    1384 B   index     1028.8 ns    1384 B
+switch rows        scan     1412.0 ns    1384 B   index      978.0 ns    1384 B
+16 previews        scan    21011.1 ns   22232 B   index    20755.0 ns   22752 B
+check+commit+next  scan     4479.0 ns    5776 B   index     6786.8 ns    6816 B
+Estimated retained B/store after indexing one team: 519.8
+Jobs per team: 32
+first              scan     3362.4 ns    1472 B   index     3588.0 ns    2672 B
+same cell          scan     3120.4 ns    1384 B   index     2645.7 ns    1384 B
+switch rows        scan     3440.9 ns    1384 B   index     3099.4 ns    1384 B
+16 previews        scan    50738.3 ns   22232 B   index    50061.1 ns   23432 B
+check+commit+next  scan    22870.5 ns   13896 B   index    21758.5 ns   16296 B
+Estimated retained B/store after indexing one team: 1199.8
+Jobs per team: 96
+first              scan     7843.4 ns    1472 B   index     9735.2 ns    4072 B
+same cell          scan     7277.0 ns    1384 B   index     7272.6 ns    1384 B
+switch rows        scan     7746.6 ns    1384 B   index     6353.0 ns    1384 B
+16 previews        scan   138486.1 ns   22232 B   index   140344.4 ns   24832 B
+check+commit+next  scan   109436.8 ns   31816 B   index    54930.5 ns   37016 B
+Estimated retained B/store after indexing one team: 2599.8
+jobs	scenario	mode	ns	allocated_B	retained_B	vs_scan_B
+96	fold1	Delta	127.9	0
+96	fold1	Hand	121.7	0
+96	fold3	Delta	201.4	0
+96	fold3	Hand	183.0	0
+3	first	Scan	1413.9	1992.0
+3	first	Delta	1282.9	2112.0
+3	first	Hand	1628.5	2112.0
+3	same	Scan	795.6	1384.0
+3	same	Delta	1379.8	1384.0
+3	same	Hand	887.2	1384.0
+3	multi	Scan	1197.4	1832.0
+3	multi	Delta	1962.8	1832.0
+3	multi	Hand	2111.1	1832.0
+3	over	Scan	1395.9	1928.0
+3	over	Delta	1847.4	1928.6
+3	over	Hand	1503.4	1928.6
+3	close	Scan	421.6	784.0
+3	close	Delta	376.7	784.0
+3	close	Hand	365.1	784.0
+3	first16	Scan	16607.5	22752.0
+3	first16	Delta	16246.5	22872.0
+3	first16	Hand	14857.0	22872.0
+3	commit_next	Scan	4248.1	6816.0
+3	commit_next	Delta	5230.0	7056.0
+3	commit_next	Hand	6171.2	7056.0
+3	retention	Scan			608.0	0.0
+3	retention	Delta			728.0	120.0
+3	retention	Hand			728.0	120.0
+96	first	Scan	7649.5	4072.0
+96	first	Delta	2521.4	4192.0
+96	first	Hand	3447.0	4192.0
+96	same	Scan	5432.8	1384.0
+96	same	Delta	716.7	1384.0
+96	same	Hand	864.5	1384.0
+96	multi	Scan	10427.0	1832.0
+96	multi	Delta	1475.2	1832.0
+96	multi	Hand	1234.3	1832.0
+96	over	Scan	15493.9	13704.6
+96	over	Delta	11164.2	13704.6
+96	over	Hand	10538.6	13704.6
+96	close	Scan	3643.6	784.0
+96	close	Delta	3939.1	784.0
+96	close	Hand	3813.8	784.0
+96	first16	Scan	86837.5	24832.0
+96	first16	Delta	14588.5	24952.0
+96	first16	Hand	17691.0	24952.0
+96	commit_next	Scan	47149.4	37016.0
+96	commit_next	Delta	28605.3	37256.0
+96	commit_next	Hand	34698.4	37256.0
+96	retention	Scan			2688.0	0.0
+96	retention	Delta			2808.0	120.0
+96	retention	Hand			2808.0	120.0
+jobs	scenario	mode	ns	allocated_B	retained_B	vs_scan_B
+96	select55	Loop	105.0	0
+96	select55	Parent	4.5	0
+96	select55	ParentHand	6.6	0
+96	select40	Loop	108.9	0
+96	select40	Parent	22.5	0
+96	select40	ParentHand	24.4	0
+96	select9	Loop	175.4	0
+96	select9	Parent	7.9	0
+96	select9	ParentHand	7.8	0
+96	first55	Delta	18482.0	1976.0
+96	first55	Parent	16785.1	8912.0
+96	first55	ParentHand	9763.0	8912.0
+96	warm55	Delta	17746.0	784.0
+96	warm55	Parent	698.0	784.0
+96	warm55	ParentHand	794.6	784.0
+96	warm40	Delta	19521.9	1888.3
+96	warm40	Parent	2762.7	1888.3
+96	warm40	ParentHand	2761.3	1888.3
+96	warm25	Delta	28518.7	9577.6
+96	warm25	Parent	13803.8	9578.0
+96	warm25	ParentHand	13732.0	9577.6
+96	warm9	Delta	465378.1	279550.5
+96	warm9	Parent	371487.5	279550.5
+96	warm9	ParentHand	419029.7	279550.5
+96	repair40	Delta	25713.8	1912.0
+96	repair40	Parent	2337.2	1912.0
+96	repair40	ParentHand	2128.2	1912.0
+96	commit_next	Delta	159146.1	114718.9
+96	commit_next	Parent	115920.3	122598.9
+96	commit_next	ParentHand	129010.9	122598.9
+96	retention	Delta			1191.2	0.0
+96	retention	Parent			8127.2	6936.0
+96	retention	ParentHand			8127.2	6936.0
+PASS  all 16 invalid declarations and calls rejected at their annotated lines
+PASS  delivery rules with different type/field names and swapped declaration order
+PASS  10 unsupported rules rejected with DEP001 at their annotated lines
+All consumer and diagnostic checks passed.
+
+$ python3 -u tests/grid_ui.py
+RowIndex=False Validation=Scan
+PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel, shorter close, tied ends after commit.
+RowIndex=True Validation=Scan
+PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel, shorter close, tied ends after commit.
+RowIndex=True Validation=Delta
+PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel, shorter close, tied ends after commit.
+RowIndex=True Validation=Hand
+PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel, shorter close, tied ends after commit.
+RowIndex=True Validation=Parent
+PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel, shorter close, tied ends after commit.
+RowIndex=True Validation=ParentHand
+PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel, shorter close, tied ends after commit.
+RowIndex=True Validation=DerivedTree
+PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel, shorter close, tied ends after commit.
+RowIndex=True Validation=Derived
+PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel, shorter close, tied ends after commit.

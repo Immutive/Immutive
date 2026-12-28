@@ -1,6 +1,6 @@
 # Immutive.Updates
 
-[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](PARENT.ja.md)
+[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](DERIVE.ja.md)
 
 宣言した項目から実行時に変更箇所を選べます。変更した子から親まで一度ずつ検証し、複数行をキーでまとめて更新できます。.NET 10 と Immutive.Invariants 1.0.0 向けのローカルな実験版です。生成器は .NET 10 SDK のコンパイラで動作します。
 
@@ -140,6 +140,36 @@ foreach (int position in ends.Above(jobs, closing))
 「仕上げ」が出力されます。上限と同じ値は含みません。初回に子の値と元の配列の位置を一緒に並べておくと、以後は上限を変えても全作業の値を取り直さずに済みます。索引は原本を保持します。比較順が変わらない不変な値を使い、異なる配列には別の索引を作成してください。
 
 `Above` が返す `ReadOnlySpan<int>` は原本の位置の集合です。順序は未指定です。子の終了も同時に変更する場合は下書きの新しい終了で該当する位置を追加・除外します。`ReadChanges` の列挙子を `MoveNext()` で進めると、`SourceIndex` からその位置を取得できます。対象が欠落・重複した場合は null です。[親子の同時編集の実装](samples/Planning/ParentRules.cs) では最後に原本順で違反を返します。
+
+## C# の規則から構造差分の検証を生成する
+
+[作業計画の規則](samples/Derived/Rules.cs) を定義したクラスに `[Derive]` を付けます。対応する規則は、各班の合計の上限と、全作業に共通の上限です。
+
+```csharp
+[Derive]
+internal static partial class Rules
+{
+    public static bool Capacity(Plan p) =>
+        p.Teams.All(t => t.Jobs.Sum(j => (long)j.Workers) <= t.Limit);
+
+    public static bool Closing(Plan p) =>
+        p.Teams.All(t => t.Jobs.All(j => j.End <= p.Close));
+}
+```
+
+`Demo.Structural` の `Plan` は 2 階層の `Shared<T>` を持ちます。版を比較するときは変更位置の一覧を渡す必要がありません。
+
+```csharp
+var before = Rules.Capture(plan);
+var next = plan with { Close = 32 };
+var candidate = before.Update(next);
+if (!candidate.Valid)
+    candidate.Report(ref sink); // ISink で違反行と合計を受け取る
+```
+
+検査後に `dotnet run --project samples/Planning -c Release -- --Validation=Derived --urls http://localhost:5104` で起動します。終業を 32 分にすると 2 行に違反が出ます。両方の終了も 32 分に直すと確定できます。`Derived` は編集位置が分かる少数の下書きを直接照合し、`DerivedTree` は毎回候補の木を作ります。
+
+この生成器は作業計画のプロジェクトから参照する試作です。ローカルの Updates パッケージに同梱していません。[対応する式・安全に使える条件・手書きとの比較](DERIVE.ja.md) を確認してください。
 
 ## 導入方法
 
