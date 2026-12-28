@@ -104,8 +104,9 @@ internal readonly struct EditorText(CultureInfo language, StructureLabels? label
     internal string InvalidFilter => Get("Invalid condition. Previous filter retained.", "条件を確認してください。前の条件を維持しています。");
     internal string ChooseValue => Get("Choose a value", "値を選択");
     internal string HideValues => Get("Hide values", "候補を閉じる");
-    internal string ManyValues => Get("More than 100 values. Enter a filter above.", "100 種類を超えています。上の欄で絞り込んでください。");
-    internal string NoValues => Get("No choices available. Enter a filter above.", "選択できる値がありません。上の欄で絞り込んでください。");
+    internal string SearchValues => Get("Search choices", "候補を検索");
+    internal string ManyValues => Get("More than 100 values. Narrow the search.", "100 種類を超えています。候補を検索して絞り込んでください。");
+    internal string NoValues => Get("No choices available. Change the search or enter a filter.", "選択できる値がありません。検索語を変えるか、条件を入力してください。");
     internal string ClearFilter => Get("Clear filter", "絞り込みを解除");
     internal string GroupBy => Get("Group by this column", "この列でグループ化");
     internal string Ungroup => Get("Ungroup this column", "この列のグループ化を解除");

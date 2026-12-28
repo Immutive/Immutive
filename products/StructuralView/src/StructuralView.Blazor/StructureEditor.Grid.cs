@@ -8,7 +8,7 @@ public partial class StructureEditor<T, TFields>
     private readonly Dictionary<string, GridColumns> columnLayouts = new();
     private readonly Dictionary<(EditRowView View, string Id), string> rejectedFilters = new();
     private (GridColumns Layout, string Id)? drag;
-    private (EditRowView View, string Id)? requestedValues;
+    private ChoiceRequest? requestedValues;
     private readonly HashSet<EditRowView> listening = [];
 
     private void ObserveViews(IReadOnlyList<EditRowView> views)
@@ -71,9 +71,18 @@ public partial class StructureEditor<T, TFields>
 
     private void HideChoices() => requestedValues = null;
 
+    private bool Browsing(EditRowView view, string id) =>
+        requestedValues?.View == view && requestedValues.Id == id;
+
+    private void SearchChoices(EditRowView view, string id, string? text)
+    {
+        if (Browsing(view, id) && view.CanQuery(id))
+            requestedValues = new(view, id, text ?? "");
+    }
+
     private void Choose(EditRowView view, EditRowView.ValueChoices choices, ChangeEventArgs args, string browse)
     {
-        if (requestedValues != (view, choices.Id) || !view.CanQuery(choices.Id)) return;
+        if (!Browsing(view, choices.Id) || !view.CanQuery(choices.Id) || requestedValues!.Search != choices.Search) return;
         if (int.TryParse(args.Value?.ToString(), out int index) && (uint)index < (uint)choices.Options.Count)
         {
             target = browse;

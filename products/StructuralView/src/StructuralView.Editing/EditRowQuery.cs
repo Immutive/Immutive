@@ -166,9 +166,10 @@ public abstract partial class EditRowView
     }
 
     // One request per render. Never keep values from a previous permission scope.
-    internal sealed class ValueChoices(string id)
+    internal sealed class ValueChoices(string id, string search)
     {
         internal string Id => id;
+        internal string Search => search;
         internal List<(string Expression, string Label)> Options { get; } = [];
         internal bool TooMany { get; set; }
     }
@@ -350,29 +351,42 @@ public abstract partial class EditRowView
         var column = values[choices.Id];
         var counts = new SortedDictionary<int, int>(
             Comparer<int>.Create((a, b) => Compare(column[a], column[b], culture)));
+        bool Eligible(int i)
+        {
+            foreach (var (id, filter) in others)
+                if (!filter.Matches(values[id][i])) return false;
+            return true;
+        }
+        bool searching = choices.Search.Length != 0;
         foreach (int i in rows)
         {
-            bool keep = true;
-            foreach (var (id, filter) in others)
-                if (!filter.Matches(values[id][i])) { keep = false; break; }
-            if (!keep) continue;
-            counts[i] = counts.GetValueOrDefault(i) + 1;
-            if (counts.Count > 100) { choices.TooMany = true; break; }
+            if (!Eligible(i)) continue;
+            if (!searching) counts[i] = counts.GetValueOrDefault(i) + 1;
+            else if (culture.CompareInfo.IndexOf(ChoiceLabel(column[i]), choices.Search, CompareOptions.IgnoreCase) >= 0)
+                counts.TryAdd(i, 0);
+            if (counts.Count > 100) { choices.TooMany = true; return; }
         }
-        if (choices.TooMany) return;
+        // Different labels can select the same typed value (10 and 10.00).
+        // Count every eligible match of the chosen values, keeping only the bounded set of labels.
+        if (searching && counts.Count != 0)
+            foreach (int i in rows)
+                if (counts.TryGetValue(i, out int count) && Eligible(i)) counts[i] = count + 1;
         foreach (var (i, count) in counts)
         {
             var value = column[i];
-            var text = Scalar<object?>.Format(value, culture);
-            string expression = value == null ? "null" : "=" + text;
+            string label = ChoiceLabel(value);
+            string expression = value == null ? "null" : "=" + (value as string ?? label);
             // Only offer values the existing filter understands without losing precision.
             if (parse(expression, culture)?.Invoke(value) != true) { choices.Options.Clear(); break; }
-            string label = value switch
-            {
-                null => "null", string => "\"" + text.Replace("\"", "\"\"") + "\"", _ => text
-            };
             choices.Options.Add((expression, $"{label} ({count})"));
         }
+
+        string ChoiceLabel(object? value) => value switch
+        {
+            null => "null",
+            string text => "\"" + text.Replace("\"", "\"\"") + "\"",
+            _ => Scalar<object?>.Format(value, culture)
+        };
     }
 
     private static int Compare(object? a, object? b, CultureInfo culture) =>

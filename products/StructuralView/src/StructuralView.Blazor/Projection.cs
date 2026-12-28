@@ -27,6 +27,7 @@ internal sealed record Item(EditMember Member, string Label, string Tab, string 
 }
 
 internal sealed record RowReview(string Path, string Kind, string Label, string Before, string After);
+internal sealed record ChoiceRequest(EditRowView View, string Id, string Search = "");
 
 internal sealed class Projection<T, F> : IEditVisitor where T : class where F : IEditFields
 {
@@ -59,7 +60,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
     private readonly bool changesOnly, allRows;
     internal Dictionary<string, (TablePages.Page Page, HashSet<object> Keys)> Windows { get; } = new();
     internal Dictionary<string, Dictionary<object, (int Rank, string? Group)>> Orders { get; } = new();
-    private readonly (EditRowView View, string Id)? requested;
+    private readonly ChoiceRequest? requested;
     internal EditRowView.ValueChoices? Choices { get; private set; }
     internal Dictionary<string, EditRowView> Queries { get; } = new();
     internal Dictionary<string, Band[]> RowHeaders { get; } = new();
@@ -78,7 +79,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
     internal Projection(EditSession<T, F> session, EditorLayout<T> layout, string prefix,
         EditorText text, CultureInfo culture, Dictionary<string, ElementReference> elements,
         Func<EditProblem, string>? translate, string? selected, TablePages pages, bool changesOnly, bool allRows,
-        (EditRowView View, string Id)? requested)
+        ChoiceRequest? requested)
     {
         this.selected = selected;
         this.requested = requested;
@@ -256,7 +257,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
             if (ancestors.Length > 0 && !layout.Flatten) RowHeaders.Add(m.Address, ancestors);
             EditRowView.ValueChoices? request = null;
             if (requested is { } choice && choice.View == view)
-                Choices = request = new(choice.Id);
+                Choices = request = new(choice.Id, choice.Search);
             if (request == null && simple && layout.PageSize > 0 && rows.Count > layout.PageSize &&
                 view.TryStorageOrder(rows)) continue;
             // Pending review, reveal, policies and grouping need the full projection.
