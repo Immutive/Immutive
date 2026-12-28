@@ -60,17 +60,6 @@ readonly record struct Room
         return new(Code.Accepted, show == Disclosure.Remaining ? Free.At(red, blue) : null);
     }
 
-    // Bounds on the shift of one margin over *all* subsets of accepted peers.
-    private struct Extrema
-    {
-        public long Low, High;
-        public void Add(long shift)
-        {
-            if (shift < 0) Low += shift;
-            else High += shift;
-        }
-    }
-
     public (Verdict Verdict, Room After) Merge(ReadOnlySpan<Attempt> edits, Proof proof = Proof.Exact)
     {
         long red = Red, blue = Blue;
@@ -120,7 +109,7 @@ readonly record struct Room
                     break; // Later failures were not observable.
                 }
                 else if (value + other.Low < 0 ||
-                    (e.Reply.Remaining.HasValue && m == Free && (other.Low != 0 || other.High != 0)))
+                    (e.Reply.Remaining.HasValue && m == Free && !other.Unchanged))
                     return (Verdict.Conflict, this);
             }
         }

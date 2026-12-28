@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="ProtocolGenerator/**/*.cs" />
+    <Compile Include="../Choices/Decision.cs;../History/History.cs;../Merge/Extrema.cs" />
+    <ProjectReference Include="../Choices/Generator/Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="ProtocolGenerator/ProtocolGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <None Update="console.html;offline.html" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

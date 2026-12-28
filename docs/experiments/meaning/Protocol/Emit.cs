@@ -8,7 +8,7 @@ enum Layout { Explicit, Factored, Chains }
 // completed operations. Two orders reaching the same set have the same future.
 static class Emit
 {
-    public static (string Source, int Methods) Api(Op[] ops, Layout layout)
+    public static (string Source, int Methods) Api(Op[] ops, Layout layout, string? payload = null)
     {
         if (ops.Length is < 1 or > 30) throw new ArgumentOutOfRangeException(nameof(ops));
         var ids = Enumerable.Range(0, ops.Length).ToArray();
@@ -38,8 +38,9 @@ static class Emit
             done |= Bit(i);
         }
 
-        // Clients compile against this assembly. Constructors stay internal.
-        var code = new StringBuilder("public static class Flow {\n");
+        if (payload != null && layout == Layout.Explicit)
+            throw new ArgumentException("Payloads require a generic plan", nameof(layout));
+        var code = new StringBuilder(payload == null ? "public" : "internal").Append(" static class Flow {\n");
         int methods = 0;
         void Open(string type, string constructor) => code.AppendLine(
             $"public sealed class {type} {{ internal readonly string Path; internal {constructor}(string path) => Path = path;");
@@ -72,10 +73,55 @@ static class Emit
             var slots = Enumerable.Range(0, lengths.Count).ToArray();
             string Slots(Func<int, string> type) => $"Plan<{string.Join(",", slots.Select(type))}>";
             for (int k = 0; k <= lengths.Max(); k++) code.AppendLine($"public sealed class P{k} {{}}");
-            Open(Slots(i => $"T{i}"), "Plan");
-            code.AppendLine("}");
-            code.AppendLine($"public static {Slots(_ => "P0")} Start() => new(\"\");");
-            code.AppendLine($"public static string Finish(this {Slots(j => $"P{lengths[j]}")} s) => s.Path;");
+            string type = Slots(i => $"T{i}");
+            string start = Slots(_ => "P0");
+            string end = Slots(j => $"P{lengths[j]}");
+            if (payload is null)
+            {
+                // Benchmark clients compile in a separate assembly.
+                Open(type, "Plan");
+                code.AppendLine("}");
+                code.AppendLine($"public static {start} Start() => new(\"\");");
+                code.AppendLine($"public static string Finish(this {end} s) => s.Path;");
+            }
+            else
+            {
+                // A source generator shares the client's assembly. An internal
+                // constructor would let the client manufacture any state.
+                code.AppendLine($$"""
+                    private interface IState<T>
+                    {
+                        static abstract T New({{payload}} value);
+                        {{payload}} Value { get; }
+                    }
+                    public sealed class {{type}} : IState<{{type}}>
+                    {
+                        private readonly {{payload}} value;
+                        private Plan({{payload}} value) => this.value = value;
+                        static {{type}} IState<{{type}}>.New({{payload}} value) => new(value);
+                        {{payload}} IState<{{type}}>.Value => value;
+                    }
+                    private static T Create<T>({{payload}} value) where T : IState<T> => T.New(value);
+                    private static {{payload}} Read<T>(T s) where T : IState<T> => s.Value;
+                    public static {{start}} Start({{payload}} t) =>
+                        Create<{{start}}>(t ?? throw new global::System.ArgumentNullException(nameof(t)));
+                    public static {{payload}} Finish(this {{end}} s) => Read(s);
+
+                    public static int Next(int done)
+                    {
+                        if ((done & ~{{all}}) != 0) throw new global::System.ArgumentOutOfRangeException(nameof(done));
+                        global::System.ReadOnlySpan<int> needs = [{{string.Join(",", needs)}}];
+                        int next = 0;
+                        for (int i = 0; i < needs.Length; i++)
+                        {
+                            int bit = 1 << i;
+                            if ((done & needs[i]) == needs[i]) next |= bit & ~done;
+                            else if ((done & bit) != 0) throw new global::System.ArgumentOutOfRangeException(nameof(done));
+                        }
+                        return next;
+                    }
+                    """);
+            }
             foreach (int i in ids)
             {
                 var before = slots.Select(j => $"T{j}").ToArray();
@@ -86,7 +132,8 @@ static class Emit
                 var free = before.Where(t => t[0] == 'T').ToArray();
                 string args = free.Length == 0 ? "" : $"<{string.Join(",", free)}>";
                 string op = ops[i].Name;
-                code.AppendLine($"public static {after} {op}{args}(this {Slots(j => before[j])} s) => new(s.Path + \"{op} \");");
+                string move = payload == null ? $"new(s.Path + \"{op} \")" : $"Create<{after}>(Read(s))";
+                code.AppendLine($"public static {after} {op}{args}(this {Slots(j => before[j])} s) => {move};");
                 methods++;
             }
         }

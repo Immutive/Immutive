@@ -1,0 +1,211 @@
+<section id="im-live-288" lang="ja" aria-label="生放送の進行シミュレーター">
+  <style>
+    #im-live-288 {display:grid;gap:14px;line-height:1.5}
+    #im-live-288 .run-top {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 12px}
+    #im-live-288 .run-track {position:relative;background:var(--muted);display:flex;border-radius:8px;margin:6px 1px 0}
+    #im-live-288 .run-segment {min-width:0;padding:9px 0;display:grid;text-align:center;align-content:center;line-height:1.45;background:color-mix(in srgb,var(--part) 19%,var(--background))}
+    #im-live-288 .run-segment:first-child {border-radius:8px 0 0 8px}
+    #im-live-288 .run-segment b {font-weight:500;font-size:1.12em}
+    #im-live-288 .run-axis {position:relative;height:24px;margin:4px 1px 0}
+    #im-live-288 .run-axis span {position:absolute;transform:translateX(-50%)}
+    #im-live-288 .run-axis span:first-child {transform:none}
+    #im-live-288 .run-axis span:last-child {transform:translateX(-100%)}
+    #im-live-288 .run-edge {position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--foreground);pointer-events:none}
+    #im-live-288 .run-config {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+    #im-live-288 .run-policy {display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+    #im-live-288 .run-controls {display:grid;gap:8px}
+    #im-live-288 .run-feedback {display:grid;gap:8px}
+    #im-live-288 .run-ok {color:color-mix(in srgb,var(--green) 65%, var(--foreground))}
+    #im-live-288 .run-fail {color:color-mix(in srgb,var(--red) 65%, var(--foreground))}
+    #im-live-288 .run-review {display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    #im-live-288 .run-review>div {display:grid;gap:4px;min-width:118px;flex:1;text-align:center}
+    #im-live-288 [hidden] {display:none}
+    #im-live-288 {container-type:inline-size}
+    @container (max-width:420px) {
+      #im-live-288 .run-config {grid-template-columns:1fr}
+      #im-live-288 .run-field {display:grid;grid-template-columns:6em 1fr;align-items:center}
+      #im-live-288 .run-review>div:last-child {flex-basis:100%}
+    }
+  </style>
+  <div>
+    <h3>生放送の進行表</h3>
+    <div class="text-small">元の進行　OP 2分 ・ トーク 3分 ・ 歌 3分</div>
+  </div>
+  <div>
+    <div class="run-top"><strong id="run-duration" class="tabular-nums"></strong><span id="run-end" class="text-small"></span></div>
+    <div class="run-track tabular-nums">
+      <div class="run-segment" style="--part:var(--viz-series-1)">OP<b></b></div>
+      <div class="run-segment" style="--part:var(--viz-series-2)">トーク<b></b></div>
+      <div class="run-segment" style="--part:var(--viz-series-3)">歌<b></b></div>
+      <div class="run-edge"></div>
+    </div>
+    <div class="run-axis tabular-nums text-small" aria-label="開始からの経過時間"><span>0:00</span><span></span><span></span><span></span></div>
+  </div>
+  <div class="run-controls">
+    <div class="run-config">
+      <div class="run-field"><label class="form-label" for="run-o">OP</label><select id="run-o" class="form-select"></select></div>
+      <div class="run-field"><label class="form-label" for="run-t">トーク</label><select id="run-t" class="form-select"></select></div>
+      <div class="run-field"><label class="form-label" for="run-s">歌</label><select id="run-s" class="form-select"></select></div>
+    </div>
+    <label class="form-check form-switch">
+      <input id="run-promise" class="form-check-input" type="checkbox">
+      <span class="form-check-label">歌を延ばすなら、開始は5分後と約束する</span>
+    </label>
+    <div class="run-policy">
+      <label class="form-label">放送枠<select class="form-select" id="run-limit"></select></label>
+      <label class="form-label">歌の開始期限<select class="form-select" id="run-cue"></select></label>
+    </div>
+  </div>
+  <div class="run-feedback" aria-live="polite">
+    <div id="run-result"></div>
+    <div class="viz-row" id="run-candidates"></div>
+  </div>
+  <hr>
+  <div class="run-review">
+    <div><button class="btn" id="run-sound" type="button">音声を確認</button><span class="text-small" id="run-audio-time"></span></div>
+    <div><button class="btn" id="run-picture" type="button">映像を確認</button><span class="text-small" id="run-cut-time"></span></div>
+    <div><button class="btn btn-primary" id="run-go" type="button">模擬本番へ</button><span class="text-small" id="run-status" aria-live="polite"></span></div>
+  </div>
+</section>
+<script>
+(() => {
+  const host = document.getElementById('im-live-288');
+  const data = /*DATA*/null;
+  if (!data) {
+    host.textContent = 'dotnet run --project Live -c Release -- --export live.html で操作用のファイルを生成できます。';
+    return;
+  }
+  const get = name => host.querySelector('#run-' + name);
+  const names = ['OP','トーク','歌'];
+  const parts = ['o','t','s'].map(get);
+  const limit = get('limit'), cue = get('cue'), promise = get('promise');
+  const go = get('go'), sound = get('sound'), picture = get('picture');
+  const defaults = {end:10,cue:7,promise:false,want:7,pin:0,audio:-1,video:-1,live:false};
+  let state = {...defaults};
+  const mask = x => Number.isInteger(x) && x >= 0 && x < 8;
+  const key = s => [s.end,s.cue,+s.promise].join('/');
+  const row = () => data.rows[key(state)][state.want];
+  function receipts(m) {
+    const match = (past,bit) => past < 0 ? 0 : data.retain[past][m] & bit;
+    return match(state.audio,1) | match(state.video,2);
+  }
+  function restore(snapshot) {
+    const s = snapshot?.modelContent;
+    if (s && mask(s.want) && mask(s.pin) && !(s.pin & ~s.want) &&
+        [s.audio,s.video].every(x => x === -1 || mask(x)) &&
+        [8,9,10,11].includes(s.end) && [5,6,7].includes(s.cue) && typeof s.promise === 'boolean') {
+      state = {...defaults,...s};
+      state.live = s.live === true && row().valid && data.next[receipts(s.want)] === 4;
+    }
+    draw();
+  }
+  function change(values) {
+    state = {...state,...values};
+    draw();
+    if (window.openai?.setWidgetState)
+      window.openai.setWidgetState({modelContent:{...state},privateContent:null}).catch(() => {});
+  }
+  function draw() {
+    const s = state, r = row(), seen = receipts(s.want);
+    const next = r.valid ? data.next[s.live ? 7 : seen] : 0;
+    const [a,b,c] = r.minutes, start = a+b, finish = start+c;
+    const extent = Math.max(finish,s.end);
+    const pct = n => (100*n/extent) + '%';
+    get('duration').textContent = '合計 ' + finish + '分　歌は' + start + '分後から';
+    get('end').textContent = '破線　放送枠 ' + s.end + '分';
+    host.querySelectorAll('.run-segment').forEach((segment,i) => {
+      segment.style.width = pct(r.minutes[i]);
+      segment.querySelector('b').textContent = r.minutes[i] + '分';
+    });
+    host.querySelector('.run-edge').style.left = pct(s.end);
+    host.querySelectorAll('.run-axis span').forEach((tick,i) => {
+      const time = [0,a,start,finish][i];
+      tick.style.left = pct(time);
+      tick.textContent = time + ':00';
+    });
+    parts.forEach((el,i) => {
+      el.value = s.pin & (1<<i) ? '2' : s.want & (1<<i) ? '1' : '0';
+    });
+    limit.value = String(s.end); cue.value = String(s.cue); promise.checked = s.promise;
+    [...parts,limit,cue,promise].forEach(e => { e.disabled = s.live; });
+    const messages = [];
+    if (r.over) messages.push('放送枠を' + (finish-s.end) + '分超過');
+    if (r.late) messages.push('歌の開始が期限より' + (start-s.cue) + '分遅い');
+    if (r.changed) messages.push('歌の開始が約束の5分後から' + start + '分後に変更');
+    const choices = get('candidates'), result = get('result');
+    choices.replaceChildren();
+    choices.hidden = r.valid;
+    result.className = r.valid ? 'run-ok' : 'run-fail';
+    if (r.valid) {
+      result.textContent = s.live ? '模擬本番中　' + finish + '分の進行表で確定' :
+        '希望どおりに進行可能　' + (s.end === finish ? '放送枠ぴったり' : '残り' + (s.end-finish) + '分');
+      if (seen === 1 && s.video >= 0) {
+        const oldCut = data.rows[key(s)][s.video].minutes[0];
+        result.textContent = '歌の時間は同じ　OP終了 ' + oldCut + ':00 → ' + a + ':00　映像のみ再確認';
+      }
+      if (seen === 2 && s.audio >= 0) {
+        result.textContent = 'OP終了は同じ　歌の時間が変更　音声のみ再確認';
+      }
+      if (!s.live && seen === 3 && r.swaps[s.pin].length) {
+        choices.hidden = false;
+        for (const x of r.swaps[s.pin]) {
+          const part = bits => names.find((_,i) => bits & (1<<i));
+          const btn = document.createElement('button');
+          btn.type = 'button'; btn.className = 'btn';
+          btn.textContent = part(s.want & ~x.To) + 'の1分を' + part(x.To & ~s.want) + 'へ' +
+            '（' + ['','音声','映像','両方'][x.Keep] + '確認を維持）';
+          btn.addEventListener('click',() => {
+            change({want:x.To});
+            (x.Keep === 1 ? picture : sound).focus();
+          });
+          choices.append(btn);
+        }
+      }
+    } else {
+      result.textContent = messages.join(' ／ ');
+      const options = r.options[s.pin];
+      if (!options.length) choices.textContent = '固定した延長をすべて残せる案はありません';
+      else for (const m of options) {
+        const btn = document.createElement('button');
+        btn.className = 'btn'; btn.type = 'button';
+        const removed = names.filter((_,i) => (s.want ^ m) & (1<<i));
+        const kept = ['','音声','映像','両方'][receipts(m)];
+        btn.textContent = removed.join('・') + 'の延長を外す' + (kept ? '（' + kept + '確認済）' : '');
+        btn.addEventListener('click',() => { change({want:m}); parts[0].focus(); });
+        choices.append(btn);
+      }
+    }
+    for (const [el,bit,old,name] of [[sound,1,s.audio,'音声'],[picture,2,s.video,'映像']]) {
+      el.disabled = !(next & bit);
+      el.textContent = !r.valid ? name + 'を確認' : seen & bit ? '✓ ' + name + '確認済' :
+        old < 0 ? name + 'を確認' : name + 'を再確認';
+    }
+    get('audio-time').textContent = '歌 ' + start + ':00〜' + finish + ':00';
+    get('cut-time').textContent = 'OP終了 ' + a + ':00';
+    go.disabled = !s.live && !(next & 4);
+    go.textContent = s.live ? '編集に戻る' : '模擬本番へ';
+    get('status').textContent = s.live ? '送信なし' : !r.valid ? '修正待ち' : next & 4 ? '準備完了' :
+      next === 3 ? '音声・映像待ち' : next & 1 ? '音声待ち' : '映像待ち';
+  }
+  parts.forEach(el => {
+    ['延長なし','＋1分','＋1分を固定'].forEach((text,i) => el.add(new Option(text,String(i))));
+    el.onchange = () => {
+      let want=0,pin=0;
+      parts.forEach((p,i) => { if (+p.value) want |= 1<<i; if (+p.value===2) pin |= 1<<i; });
+      change({want,pin});
+    };
+  });
+  for (let i=8;i<=11;i++) limit.add(new Option(i+'分',String(i)));
+  for (let i=5;i<=7;i++) cue.add(new Option(i+'分後まで',String(i)));
+  limit.onchange = () => change({end:+limit.value});
+  cue.onchange = () => change({cue:+cue.value});
+  promise.onchange = () => change({promise:promise.checked});
+  sound.onclick = () => change({audio:state.want});
+  picture.onclick = () => change({video:state.want});
+  go.onclick = () => change({live:!state.live});
+  window.addEventListener('openai:set_globals',e => {
+    if (e.detail?.globals?.widgetState) restore(e.detail.globals.widgetState);
+  });
+  restore(window.openai?.widgetState);
+})();
+</script>
