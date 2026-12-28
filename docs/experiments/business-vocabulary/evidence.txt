@@ -1,0 +1,31 @@
+dotnet 10.0.405
+souther 0.5.1 openjdk 25.0.5.1 2026-11-17 LTS
+plain/Allocation.cs: 21 nonblank lines, 716 nonspace characters
+invariants/Allocation.cs: 18 nonblank lines, 681 nonspace characters
+souther/allocation.sou: 14 nonblank lines, 576 nonspace characters
+Run.cs: 28 nonblank lines, 745 nonspace characters
+souther/Run.java: 37 nonblank lines, 982 nonspace characters
+souther/boundary.example: 4 nonblank lines, 179 nonspace characters
+plain
+  12101 sessions, 12109 observations {'InsufficientStock': 1930, 'Accepted': 3467, 'InvalidQuantity': 2247, 'InvalidState': 4465}
+  rejected: CS0122
+  rejected: CS8509
+  compiled mutant: 40 10 8 21 -> InsufficientStock 40 10 8
+  compiled mutant: 40 10 8 30 -> InsufficientStock 40 10 8
+  compiled mutant: 40 10 8 30 -> Accepted 40 10 8
+invariants
+  12101 sessions, 12109 observations {'InsufficientStock': 1930, 'Accepted': 3467, 'InvalidQuantity': 2247, 'InvalidState': 4465}
+  rejected: CS0122
+  rejected: CS8509
+  compiled mutant: 40 10 8 21 -> InvalidQuantity 40 10 8
+  compiled mutant: 40 10 8 30 -> InsufficientStock 40 10 8
+  compiled mutant: 40 10 8 30 -> Accepted 40 10 8
+souther
+  12101 sessions, 12109 observations {'InsufficientStock': 1930, 'Accepted': 3467, 'InvalidQuantity': 2247, 'InvalidState': 4465}
+  rejected: has private access in Allocation
+  rejected: does not cover all possible input values
+  rejected: E2015
+  compiled mutant: 40 10 8 21 -> InvalidQuantity 40 10 8
+  compiled mutant: 40 10 8 30 -> InsufficientStock 40 10 8
+  compiled mutant: 40 10 8 30 -> Accepted 40 10 8
+  rejected: E1905
