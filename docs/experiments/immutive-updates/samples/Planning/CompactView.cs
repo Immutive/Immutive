@@ -9,6 +9,7 @@ internal sealed partial class PlanTotals
 {
     private CompactView? compact;
     internal bool RangesReady => compact != null;
+    internal int RecheckedRows => compact?.RecheckedRows ?? 0;
 
     private bool TryCompact(GridDraft draft, int close, List<Problem> errors)
     {
@@ -42,13 +43,15 @@ internal sealed partial class PlanTotals
 // back pointer to a previous version. The domain has at most 99 jobs per team.
 internal sealed class CompactView
 {
-    // One 32-bit mask per range. Above the runner-up, the mask is the exact
-    // result. Below it we recheck the original values in this range only.
-    // Zero is a safe empty sentinel here (the grid's bounds start at one).
+    // Validated times fit in one byte (0..60). Keep the range at 12 bytes:
+    // two maxima, the maximum's positions, and one exact classification of
+    // source rows for the interval [low, high). An empty interval never hits.
     private struct Range
     {
-        internal int Max, Second;
+        internal byte Max, Second;
+        private byte low, high;
         internal uint Ties;
+        private uint mask;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void Include(int value, int position)
@@ -56,11 +59,35 @@ internal sealed class CompactView
             if (value > Max)
             {
                 Second = Max;
-                Max = value;
+                Max = checked((byte)value);
                 Ties = 1u << (position & 31);
             }
             else if (value == Max) Ties |= 1u << (position & 31);
-            else if (value > Second) Second = value;
+            else if (value > Second) Second = checked((byte)value);
+        }
+
+        // Called only below Second. At least one row is late. The greatest
+        // on-time end and least late end certify the entire mask, including
+        // ties. Draft edits always apply to a copy of the result.
+        internal uint Select(ReadOnlySpan<Job> jobs, int close, ref int reads)
+        {
+            if (low <= close && close < high) return mask;
+            int lower = 0, upper = Max;
+            uint late = 0;
+            reads += jobs.Length;
+            for (int j = 0; j < jobs.Length; j++)
+            {
+                int end = Shape.End(Read(jobs[j]));
+                if (end <= close) lower = Math.Max(lower, end);
+                else
+                {
+                    upper = Math.Min(upper, end);
+                    late |= 1u << j;
+                }
+            }
+            low = (byte)lower;
+            high = (byte)upper;
+            return mask = late;
         }
     }
 
@@ -78,6 +105,7 @@ internal sealed class CompactView
     private readonly Range[] blocks;
     private readonly Dictionary<TeamId, int> positions;
     private readonly int maximum;
+    internal int RecheckedRows;
 
     private static View.Job Read(Job job) => new(job.Id, job.Workers, job.Window.End, 0);
 
@@ -117,13 +145,12 @@ internal sealed class CompactView
         var jobs = team.Jobs.AsSpan();
         for (int start = 0; start < jobs.Length; start += 32)
         {
-            ref readonly var range = ref groups[i].Jobs[start >> 5];
+            // PlanStore serializes access to this version's source-only cache.
+            ref var range = ref groups[i].Jobs[start >> 5];
             if (range.Max <= close) continue;
-            if (range.Second <= close)
-                late |= (UInt128)range.Ties << start;
-            else
-                for (int j = start; j < Math.Min(start + 32, jobs.Length); ++j)
-                    if (Shape.End(Read(jobs[j])) > close) late |= UInt128.One << j;
+            uint positions = range.Second <= close ? range.Ties :
+                range.Select(jobs.Slice(start, Math.Min(32, jobs.Length - start)), close, ref RecheckedRows);
+            late |= (UInt128)positions << start;
         }
         return late;
     }
@@ -137,6 +164,7 @@ internal sealed class CompactView
 
     internal bool Check(Plan plan, GridDraft draft, int close, List<Problem> errors)
     {
+        RecheckedRows = 0;
         if (draft.TeamCount == 0 && maximum <= close) return true;
 
         int size = draft.TeamCount == 0 ? 0 : blocks.Length;

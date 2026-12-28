@@ -104,6 +104,50 @@ internal static class CompactChecks
         CheckStored();
         Console.WriteLine($"65 班 × 96 行で Compact と Scan の受否・違反順・確定結果が {requests} 件で一致。確定版 {version}。");
         CheckRanges();
+        CheckLastMask();
+    }
+
+    private static void CheckLastMask()
+    {
+        var plan = Plan.ForParentComparison(1, spread: true);
+        var totals = new PlanTotals(plan, ValidationMode.Compact);
+        static Change End(int job, int value) => new(1, job, "end", value.ToString());
+
+        void Check(int close, int rechecked, int[] late, params Change[] edits)
+        {
+            var draft = GridDraft.Read([new(0, 0, "close", close.ToString()), ..edits]);
+            var scan = new List<Problem>();
+            PlanRules.Validate(plan, draft, scan, full: true);
+            var actual = new List<Problem>();
+            if (!totals.TryValidate(plan, draft, actual) || !actual.SequenceEqual(scan) ||
+                !actual.Where(p => p.Field == "end").Select(p => p.Job).SequenceEqual(late))
+                throw new InvalidOperationException($"Compact cached mask disagreed at closing {close}.");
+            if (totals.RecheckedRows != rechecked)
+                throw new InvalidOperationException(
+                    $"Closing {close}: rechecked {totals.RecheckedRows} rows, expected {rechecked}.");
+        }
+
+        // Ends are 30, 29, 28, then 10. Only the first page needs a scan.
+        Check(25, 32, [1, 2, 3]);
+        for (int close = 10; close < 28; ++close) Check(close, 0, [1, 2, 3]);
+        Check(25, 0, [], End(3, 25), End(2, 25), End(1, 25));
+        Check(25, 0, [1, 2, 3]); // Cancelling a repair restores all original targets.
+
+        // Cross the upper boundary with an overlay. Cache the source, not the edits.
+        Check(28, 32, [2, 32], End(32, 29), End(1, 28));
+        Check(28, 0, [1, 2]);
+        Check(27, 32, [1, 2, 3]); // Only the most recent interval is retained.
+        Check(9, 32, [..Enumerable.Range(1, 96)]);
+        Check(9, 0, [..Enumerable.Range(1, 96)]);
+        Check(10, 32, [1, 2, 3]);
+
+        // The same max, runner-up and ties now describe a different set below 28.
+        var swap = GridDraft.Read([End(32, 28), End(3, 10)]);
+        plan = plan.TryCommit(swap, out _, totals) ?? throw new InvalidOperationException("Swap rejected.");
+        totals = totals.ForNextVersion(plan) ?? throw new InvalidOperationException("No next compact view.");
+        Check(25, 32, [1, 2, 32]);
+        Check(27, 0, [1, 2, 32]);
+        Console.WriteLine("Compact mask reuse matched Scan across interval boundaries, repairs and a commit.");
     }
 
     private static void CheckRanges()
