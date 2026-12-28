@@ -2,7 +2,7 @@ name: Development policy and decisions
 on:
   push:
     branches: [main]
-    paths: ['eng/vc_evidence.py', 'eng/vc_coverage.py',
+    paths: ['eng/vc_evidence.py', 'eng/vc_coverage.py', 'eng/report_links.py',
             'assurance/v1/**', 'policy/**', '.agents/skills/immutive-development/**', 'eng/rc_*.py', 'eng/cycle*.py', 'eng/review.py', 'eng/evidence.py', 'eng/impact.py', 'products/*/AGENTS.md', 'products/*/.github/pull_request_template.md', 'products/*/.agents/**', 'products/*/eng/quality/**', 'evidence/legacy-*', 'docs/**', 'eng/decisions.py', 'eng/provenance.*', 'eng/cutover.json', 'eng/handover.*', 'eng/test_*.py', 'AGENTS.md', '.github/pull_request_template.md', '.github/workflows/governance.yml']
   pull_request:
     branches: [main]

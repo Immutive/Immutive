@@ -77,17 +77,19 @@ class Selection(unittest.TestCase):
             self.assertEqual(r.route(base, "a"*40, self.rules)["products"], list(r.PRODUCTS))
 
     def test_offline_readers_still_run_in_governance(self):
-        paths = ["eng/vc_evidence.py", "eng/vc_coverage.py", "eng/test_vc_evidence.py", "eng/test_vc_hashes.py"]
+        paths = ["eng/vc_evidence.py", "eng/vc_coverage.py", "eng/test_vc_evidence.py", "eng/test_vc_hashes.py",
+                 "eng/report_links.py", "eng/test_report_links.py"]
         for path in paths:
             self.assertEqual(r.select([path], self.rules)["direct"], [], path)
         self.assertEqual(r.select(paths + ["docs/quality.md"], self.rules)["direct"], [])
         self.assertEqual(r.select(paths, self.rules, "diff-unavailable")["direct"], list(r.PRODUCTS))
-        for other in ("eng/vc_hashes.py", "eng/vc_coverage2.py", "eng/test_vc_other.py", "eng/route.py",
+        for other in ("eng/release_route.py", "eng/release_handoff.py", "eng/report_links_extra.py",
+                      "eng/vc_hashes.py", "eng/vc_coverage2.py", "eng/test_vc_other.py", "eng/route.py",
                       "products/ValueCollections/eng/coverage_summary.py", "products/Invariants/src/X.cs"):
             self.assertEqual(r.select(paths + [other], self.rules), r.select([other], self.rules), other)
         workflow = (r.ROOT / ".github/workflows/governance.yml").read_text(encoding="utf-8")
         push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
-        for expected in ("eng/vc_evidence.py", "eng/vc_coverage.py", "eng/test_*.py"):
+        for expected in ("eng/vc_evidence.py", "eng/vc_coverage.py", "eng/report_links.py", "eng/test_*.py"):
             self.assertIn(f"'{expected}'", push)
         self.assertIn("python3 -B -m unittest discover -s eng", workflow)
 
@@ -125,6 +127,12 @@ class Selection(unittest.TestCase):
             offline = commit()
             self.assertEqual(r.route(removed, offline, self.rules, root)["direct"], [])
             self.assertEqual(r.route(offline, removed, self.rules, root)["direct"], list(r.PRODUCTS))
+            links = reader.with_name("report_links.py")
+            reader.rename(links)
+            renamed = commit()
+            self.assertEqual(r.route(offline, renamed, self.rules, root)["fallback"], "offline-check-removed")
+            self.assertEqual(r.route(removed, renamed, self.rules, root)["direct"], [])
+            self.assertEqual(r.route(renamed, offline, self.rules, root)["fallback"], "offline-check-removed")
 
     def test_history(self):
         result = r.replay(self.rules)

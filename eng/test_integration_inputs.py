@@ -21,14 +21,20 @@ class Integration(unittest.TestCase):
         self.assertEqual(affected(["T", "policy/development.md"]), ALL)
 
     def test_offline_readers_are_not_site_inputs(self):
-        for name in ("vc_evidence", "vc_coverage", "test_vc_evidence", "test_vc_hashes"):
+        for name in ("vc_evidence", "vc_coverage", "test_vc_evidence", "test_vc_hashes",
+                     "report_links", "test_report_links"):
             reader = f"eng/{name}.py"
             self.assertEqual(affected(["M", reader, "A", "docs/quality.md"]), set())
             self.assertEqual(affected(["D", reader]), ALL)
             self.assertEqual(affected(["T", reader]), ALL)
             self.assertEqual(affected(["D", "products/ValueCollections/src/X.cs", "A", reader]), {VC})
-            for other in ("eng/vc_hashes.py", "eng/vc_evidence_old.py", "portal/site.py", "eng/route.py"):
+            for other in ("eng/vc_hashes.py", "eng/vc_evidence_old.py", "portal/site.py", "eng/route.py",
+                          "eng/release_route.py", "eng/release_handoff.py", "portal/quality_archive.py"):
                 self.assertEqual(affected(["M", reader, "M", other]), ALL, other)
+
+    def test_rehearsal_links_alone_do_not_build_the_site(self):
+        self.assertEqual(affected(["M", "docs/release-route.md", "A", "eng/report_links.py",
+                                   "A", "eng/test_report_links.py"]), set())
 
     def test_research_does_not_publish_or_disable_product_checks(self):
         for name in ("contract-analysis", "interning", "ownership", "semantic-collections",
