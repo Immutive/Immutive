@@ -1,0 +1,142 @@
+<div id="imm-infer">
+  <style>
+    #imm-infer {display:grid;gap:14px;color:var(--foreground);font-variant-numeric:tabular-nums}
+    #imm-infer .infer-label {display:grid;gap:5px;max-width:100%}
+    #imm-infer .infer-heading {font-weight:500;min-height:46px;display:grid;align-content:center;padding-right:88px}
+    #imm-infer .infer-readout {display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:baseline;margin:0}
+    #imm-infer dd {margin:0;overflow-wrap:anywhere}
+    #imm-infer .infer-status {font-size:.9em;display:inline-block;padding:2px 6px;border-radius:5px;white-space:nowrap}
+    #imm-infer .infer-change {background:color-mix(in srgb,var(--viz-series-1) 16%,transparent)}
+    #imm-infer .infer-equal {background:color-mix(in srgb,var(--viz-series-2) 16%,transparent)}
+    #imm-infer .infer-skip {background:var(--muted)}
+    #imm-infer .infer-grid {display:grid;grid-template-columns:minmax(0,1.15fr) repeat(2,minmax(0,1fr)) minmax(0,1fr);align-items:center;gap:4px}
+    #imm-infer .infer-grid>div {padding:6px 0}
+    #imm-infer .infer-grid>div:nth-child(4n+2),#imm-infer .infer-grid>div:nth-child(4n+3) {text-align:center}
+    #imm-infer .infer-grid>div:nth-child(4n) {text-align:right}
+    #imm-infer .infer-grid>div:nth-child(4n+3) {font-weight:500}
+    #imm-infer .infer-divider {height:1px;background:var(--line,var(--border))}
+    #imm-infer .infer-foot {display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+    #imm-infer .infer-mark {color:color-mix(in srgb,var(--viz-series-1) 68%,var(--foreground));font-weight:500}
+    @media(max-width:440px){
+      #imm-infer .infer-grid {font-size:12px;grid-template-columns:1fr 1fr 1fr 1.08fr}
+      #imm-infer .infer-readout {font-size:13px;column-gap:9px}
+      #imm-infer .infer-status {padding-inline:4px;font-size:11px}
+    }
+  </style>
+  <div class="infer-heading"><h3>生放送の進行表</h3><span class="text-small">放送枠 10 分</span></div>
+  <div class="viz-controls">
+    <label class="form-label infer-label">変更例
+      <select class="form-select" id="infer-example">
+        <option value="0">OP の 1 分をトークへ</option>
+        <option value="1">中継オフで遅延を変更</option>
+        <option value="2">遅延 0 秒のまま中継オン</option>
+        <option value="3">中継オンで遅延を変更</option>
+        <option value="4">歌を 1 分延長</option>
+        <option value="5">トークと歌を 1 分ずつ延長</option>
+        <option value="-1" disabled>自分で編集</option>
+      </select>
+    </label>
+  </div>
+  <div class="viz-row" id="infer-switches" role="group" aria-label="押して変更を切り替える"></div>
+  <div id="infer-results" aria-live="polite">
+    <div class="infer-grid text-small"><div>計算</div><div>確認時</div><div>変更後</div><div>処理</div></div>
+    <div id="infer-rows"></div>
+  </div>
+  <dl class="infer-readout text-small">
+    <dt>中継時刻の依存先</dt><dd id="infer-reads"></dd>
+    <dt>再計算の件数</dt><dd id="infer-count"></dd>
+    <dt>並列に計算可</dt><dd id="infer-parallel"></dd>
+    <dt>一括反映が必要</dt><dd id="infer-bundle"></dd>
+  </dl>
+  <div class="infer-divider"></div>
+  <div class="infer-foot">
+    <div aria-live="polite">再確認　<span class="infer-mark" id="infer-review"></span></div>
+    <button type="button" class="btn btn-primary" id="infer-approve">この案を確認</button>
+  </div>
+</div>
+<script>
+(() => {
+  const root = document.getElementById("imm-infer");
+  const el = id => root.querySelector("#infer-" + id);
+  const data = /*DATA*/null;
+  const names = ["歌の開始", "映像切替", "音響区間", "中継時刻", "放送終了", "枠判定"];
+  const people = ["", "映像", "音響", "中継", "", ""];
+  const fields = ["OP", "トーク", "歌", "中継", "遅延"];
+  const choices = [["3分","2分"], ["3分","4分"], ["3分","4分"], ["オフ","オン"], ["0秒","5秒"]];
+  const examples = [[0,3],[0,16],[0,8],[8,24],[0,4],[0,6]];
+  const labels = bits => fields.filter((_,i) => bits & (1<<i)).join("・");
+  const count = mask => data.nodes.filter(n => n.bit & mask).length;
+  const put = (name, text) => { el(name).textContent = text; };
+  const valid = n => Number.isInteger(n) && n >= 0 && n < data.states.length;
+  let base, edit;
+  function render() {
+    const a = data.states[base], b = data.states[edit], step = a.edits[edit];
+    el("example").value = String(examples.findIndex(([x,y]) => x === base && y === edit));
+    fields.forEach((field,i) => {
+      const btn = el("switches").children[i];
+      const old = (base >> i) & 1, now = (edit >> i) & 1;
+      btn.setAttribute("aria-pressed", String(old !== now));
+      btn.textContent = field + " " + (old === now ? "" : choices[i][old] + "→") + choices[i][now];
+    });
+    const rows = el("rows");
+    rows.replaceChildren();
+    const groups = new Map(), review = [];
+    data.nodes.forEach(({bit,stage}, i) => {
+      const changed = step.Changed & bit, ran = step.Ran & bit;
+      const rule = document.createElement("div");
+      rule.className = "infer-divider";
+      const row = document.createElement("div");
+      row.className = "infer-grid";
+      for (const text of [names[i],a.values[i],b.values[i]]) {
+        const d = document.createElement("div");
+        d.textContent = text;
+        row.append(d);
+      }
+      const last = document.createElement("div"), status = document.createElement("span");
+      status.className = "infer-status infer-" + (changed ? "change" : ran ? "equal" : "skip");
+      status.textContent = changed ? "値が変化" : ran ? "再計算＝同値" : "省略";
+      last.append(status);
+      row.append(last);
+      rows.append(rule,row);
+      if (step.Parallelizable & bit) {
+        if (!groups.has(stage)) groups.set(stage,[]);
+        groups.get(stage).push(names[i]);
+      }
+      if (step.pending & bit) review.push(people[i]);
+    });
+    put("reads", labels(b.reads));
+    put("count", "静的な依存だけで " + count(step.conservative) + " 件　実際は " + count(step.Ran) + " 件");
+    put("parallel", [...groups.values()].map(g => g.join(" ＋ ")).join("　→　") || "なし");
+    put("bundle", step.batches.filter(mask => mask & (mask-1)).map(labels).join(" / ") || "なし");
+    put("review", review.join("・") || "なし");
+    el("approve").disabled = base === edit;
+  }
+  function restore(snapshot) {
+    const s = snapshot?.modelContent;
+    [base,edit] = valid(s?.base) && valid(s?.edit) ? [s.base, s.edit] : examples[0];
+    render();
+  }
+  function change(x,y) {
+    [base,edit] = [x,y];
+    render();
+    window.openai?.setWidgetState?.({modelContent:{base,edit,inputs:[...el("switches").children].map(b=>b.textContent)},privateContent:null}).catch(()=>{});
+  }
+  fields.forEach((field,i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.addEventListener("click", () => change(base,edit ^ (1<<i)));
+    el("switches").append(btn);
+  });
+  el("approve").addEventListener("click", () => change(edit,edit));
+  el("example").addEventListener("change", event => {
+    const pair = examples[Number(event.target.value)];
+    if (pair) change(...pair);
+  });
+  window.addEventListener("openai:set_globals", event => {
+    const g = event.detail?.globals;
+    if (g && "widgetState" in g) restore(g.widgetState);
+  });
+  restore(window.openai?.widgetState);
+})();
+</script>
