@@ -7,9 +7,9 @@ import subprocess
 import sys
 
 if __package__:
-    from .route import SHA, documentation
+    from .route import OFFLINE_CHECKS, SHA, documentation
 else:
-    from route import SHA, documentation
+    from route import OFFLINE_CHECKS, SHA, documentation
 
 SV, INV, VC, IMM = SITES = ("StructuralView", "Invariants", "ValueCollections", "Immutability")
 ALL = frozenset(SITES)
@@ -28,6 +28,8 @@ def affected(pairs):
     for status, path in zip(pairs[::2], pairs[1::2]):
         if status not in ("A", "M", "D") or "\\" in path or any(p in ("", ".", "..") for p in path.split("/")):
             return ALL
+        if status != "D" and path in OFFLINE_CHECKS:
+            continue
         if documentation(path) or path.startswith("checks/Immutability/") or path.startswith(RESEARCH):
             continue
         root, _, sub = path.partition("/")

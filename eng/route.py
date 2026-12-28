@@ -117,10 +117,16 @@ def documentation(path):
 SITE_TOOLS = {"eng/website_ci.py", "eng/integration_inputs.py", ".github/workflows/integration.yml",
               ".github/workflows/pages-route.yml", ".github/workflows/pages-release.yml"}
 
+# Only governance runs these readers and tests. vc_hashes.py also runs during distribution.
+OFFLINE_CHECKS = frozenset({"eng/vc_evidence.py", "eng/vc_coverage.py",
+                            "eng/test_vc_evidence.py", "eng/test_vc_hashes.py"})
+
 
 def select(paths, products, fallback=None):
     direct = set()
     for path in paths:
+        if path in OFFLINE_CHECKS:
+            continue
         if not documentation(path) and not path.startswith(("design/", "portal/")) and path not in SITE_TOOLS:
             direct.update(scope(path))
     if not paths or fallback:
@@ -149,7 +155,11 @@ def route(base, head, products, root=ROOT):
     pairs = result.stdout.split(b"\0")[:-1]
     if not result.stdout.endswith(b"\0") or len(pairs) % 2 or any(status not in (b"A", b"M", b"D") for status in pairs[::2]):
         return select([], products, "unknown-or-type-change")
-    return select([os.fsdecode(s) for s in pairs[1::2]], products)
+    paths = [os.fsdecode(s) for s in pairs[1::2]]
+    # Removing or moving a reader/test can remove its governance coverage.
+    if any(status == b"D" and path in OFFLINE_CHECKS for status, path in zip(pairs[::2], paths)):
+        return select(paths, products, "offline-check-removed")
+    return select(paths, products)
 
 
 def source_owner(root, relative):
