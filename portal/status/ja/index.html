@@ -75,6 +75,7 @@
   <section id="purposes" class="panel" aria-labelledby="purpose-title" hidden>
     <div class="line">
       <h2 id="purpose-title">目的と手段</h2>
+      <label class="archive"><input type="checkbox" id="include-closed" autocomplete="off"> 終了した Issue を含める</label>
       <a id="all-goals" href="#purposes" hidden>全体に戻る</a>
       <div class="tree-actions" id="tree-actions">
         <button type="button" id="expand-goals" aria-controls="purpose-tree">すべて開く</button>
@@ -84,6 +85,7 @@
     <p class="note" id="purpose-scope"></p>
     <p class="note problem" id="missing-purpose" role="status" hidden></p>
     <ul id="purpose-tree"></ul>
+    <div id="unlinked-issues"></div>
   </section>
   <div class="columns">
     <div class="column">
@@ -135,7 +137,7 @@
   <details class="about">
     <summary>データの範囲と更新間隔</summary>
     <p>作業状態と対象版は Issue のラベルから集計します。定型の Issue では冒頭の現状と次の作業、判断事項または再開条件を表示します。受入条件の件数は作業量の割合を示しません。PR との関連は未統合と直近の PR の冒頭に明記した Refs・Closes が対象です。未統合 PR の先端をまとめて6分ごとに確認し、直近40実行から PR 番号とコミットが一致した検査を表示します。取得できない場合は未確認です。公開リポジトリの記録を日本時間で表示します。画面の表示中は Issue と PR を1分、Actions と main を3分、サイトの安定版を10分ごとに確認します。検索の反映やキャッシュには遅れがあり、利用制限時は更新を休止します。GitHub に記録される前の作業は含みません。</p>
-    <p>Issue 冒頭の「目的」と「関係」欄の親を結びます。親子のある作業は、自身から最上位までに目的の未記載、判断待ち、外部待ち、終了、未取得、関係の不備や循環があれば要確認です。目的を記載していない旧形式の単独 Issue は一覧で確認できます。目的に合う手段かどうかは選定時に確認します。</p>
+    <p>各 Issue の「目的」と「関係」欄の親を結び、理念 #247 から手段をたどります。経路上に目的や親の未記載、判断待ち、外部待ち、終了、未取得、関係の不備や循環があれば要確認です。手段が目的に合っているかは着手・統合前に確認します。終了分は選択時だけツリーに加え、5分ごとに更新します。GitHub 検索の上限は未完了・終了それぞれ直近の更新から1,000件です。</p>
     <p>先行・関連は目的の階層に含めません。未完了の子がある親、先行 Issue の完了を確認できない作業、関係の不備や目的の確認が必要な作業は着手候補から除きます。取得範囲外の参照先は未確認です。</p>
     <p>前回の閲覧時刻だけをこのブラウザーに記録します。履歴は直近の Issue・PR の最終更新で、すべての操作の記録ではありません。未完了 Issue 合計に PR は含みません。Backlog は ready・in-progress・blocked・decision・incident のいずれもない Issue です。着手候補は ready、担当分野、優先度がそろい、状態の競合がないものを数えます。各状態の件数には同じ Issue が含まれる場合があり、合計には使えません。</p>
   </details>

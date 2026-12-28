@@ -20,7 +20,7 @@
 
 [開発状況](https://immutive.github.io/Immutive/status/ja/) では未完了 Issue の合計と、そのうち状態ラベルがない Backlog を分けて見る。状態は `ready`、`in-progress`、`decision`、`blocked`、`incident` で示す。PR は別に数える。取得失敗や部分取得では候補ゼロと判断しない。分類不足や状態の競合は最新の担当・変更を照合して解消する。
 
-ダッシュボードでは親子をたどり、各 Issue の目的と手段を読む。親子関係のある `ready`・`in-progress` は、対象自身から最上位までに目的の未記載、Issue の未取得、関係の不備・循環、終了済み、`decision`・`blocked` があれば要確認とし、着手候補から外す。親子のない旧 Issue は目的欄がなくても従来どおり読める。先行・関連を通じて目的の判定は伝わらない。
+ダッシュボードでは未完了の Issue を基本に、終了分も選んで目的と手段をたどれる。対象から理念 #247 までに目的の未記載、親の欠落、Issue の未取得、関係の不備・循環があれば要確認とする。`ready`・`in-progress` では途中に終了済み、`decision`、`blocked` がある場合も要確認とし、着手候補から外す。先行・関連を通じて目的の判定は伝わらない。
 
 `ready` の検索結果も本文の関係と照合する。未完了の子を持つ親、先行作業の完了を確認できない Issue、関係の書式不備や循環がある Issue は候補から外す。表示だけでラベルは変わらない。元の Issue で条件を確認し、解消時に後続の着手可否を再評価する。
 
@@ -36,8 +36,11 @@ AI は[起票・更新のパターン](issue-patterns.md)に沿って重複を�
 
 ### 目的から手段を見直す
 
-着手・分割・引継ぎ・PR 統合の前に、対象から最上位まで親をたどり、各 Issue の最新の目的と手段を本人の要求に直接照らす。途中の親が目的から外れていれば、その下の作業も統合も止める。目的を改訂したら子孫と進行中の PR を再評価し、書き換えただけでは再開しない。
+唯一の最上位は [#247 Immutive の理念 ｜ Define meaning. Derive behavior.](https://github.com/Immutive/Immutive/issues/247)。「[意味を定義し、振る舞いを導出する](roadmap.md)」ために、[製品計画 #6](https://github.com/Immutive/Immutive/issues/6) と、持続的な開発を支える[支援受付 #19](https://github.com/Immutive/Immutive/issues/19) はそれぞれ #247 の子とする。
 
+着手・分割・引継ぎ・PR 統合の前に、対象から #247 まで直接の親を1件ずつたどり、各 Issue の最新の目的と手段を本人の要求に照らす。途中の親が目的から外れていれば、その下の作業も統合も止める。目的を改訂したら子孫と進行中の PR を再評価し、書き換えただけでは再開しない。
+
+- 新旧を問わず、目的や親が不明な Issue は要確認に残し、解消するまで着手・統合しない。推測で #247 に直結しない。
 - 貢献しない作業は `ready` から外す。不要と確定したら理由を残して `not planned` で閉じる。別の目的に貢献する根拠がある場合だけ親を付け替え、受入条件・優先度・着手可否を判断し直す。
 - 目的自体に本人の判断が必要なら該当する親を `decision`、外部条件待ちなら `blocked` にする。子ごとに同じ判断を求めない。
 
@@ -67,7 +70,7 @@ AI は[起票・更新のパターン](issue-patterns.md)に沿って重複を�
 1. 自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ain-progress%20-label%3Aincident%20label%3Apriority-S%2Cpriority-A%2Cpriority-B%2Cpriority-C%20-label%3Ablocked%20-label%3Adecision) で対象分野の候補全体を確認する。上の判断とラベルにずれがあれば根拠を記して更新し、再検索する。着手条件を満たすものを `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に選ぶ。未分類・保留のものを自動選定しない。
 2. 受入条件・依存先・承認範囲・担当・進行中の PR と最新 main を照合する。着手が競合しないことを確認し、`in-progress` を追加し、`ready` を外して再取得する。状態の変更は排他制御にならない。競合や取得失敗を「空き」とみなさない。
 3. 待機時は `ready` と `in-progress` を外し、実機・依存待ちは [blocked](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Ablocked)、本人の判断が必要なら [decision](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Adecision)。理由と解除条件を Issue に記す。条件が整ったら再評価して該当ラベルを外す。これらに該当しない保留・一覧用の親は状態ラベルなし（Backlog）とする。独立して完了できる部分だけ子に分ける。
-4. レビュー中も `in-progress` を維持し、レビューの詳細は関連 PR で確認する。[PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で対象と結ぶ。`Closes` はすべての条件を満たす作業だけに使う。統合後に main の結果と残件を対象 Issue に一度記録し、作業中ラベルを外し、完了なら版ラベルを残して閉じる。継続なら次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
+4. レビュー中も `in-progress` を維持し、レビューの詳細は関連 PR で確認する。[PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で担当 Issue と結ぶ。統合後に main の結果と残件を対象 Issue に一度記録し、作業中ラベルを外し、完了なら版ラベルを残して閉じる。継続なら次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
 
 GitHub Connector の Issue 更新とラベルの追加・解除を使う。新しい版ラベルも対象 Issue への付与で作成し、再取得と検索で確認する。検索反映に遅れがあれば個別取得を優先。全ラベルの置換を避け、失敗時は未反映分を明示する。待機・作業中のラベルが残る場合は ready より優先して候補から除く。旧 Issue Status、Milestone、Projects は同期しない。
 
