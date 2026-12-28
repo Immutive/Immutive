@@ -13,6 +13,12 @@ internal sealed partial class PlanTotals
 
     internal PlanTotals? ForNextVersion(Plan next)
     {
+        if (mode == ValidationMode.Compact)
+            return new PlanTotals(next, mode)
+            {
+                compact = compact == null || next.Teams == source.Teams
+                    ? compact : new CompactView(next, source, compact)
+            };
         if (mode is ValidationMode.Derived or ValidationMode.DerivedTree)
             return new PlanTotals(next, mode) { view = view == null ? null : new DerivedView(next, view) };
         if (ends is null && manual is null) return null;

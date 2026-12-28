@@ -1,0 +1,100 @@
+namespace Demo;
+
+internal static class CompactChecks
+{
+    private static bool Same(GridView? a, GridView? b) =>
+        a is null || b is null ? a is null && b is null :
+        a.Version == b.Version && a.Close == b.Close && a.Rows.SequenceEqual(b.Rows);
+
+    public static void Run()
+    {
+        var plan = Plan.ForParentComparison(65);
+        var scan = new PlanStore(initial: plan, validation: ValidationMode.Scan);
+        var compact = new PlanStore(useIndex: true, initial: plan, validation: ValidationMode.Compact);
+        int requests = 0;
+        long version = 1;
+        GridView? saved = null;
+
+        void Require(bool ok, string reason)
+        {
+            if (!ok) throw new InvalidOperationException($"Compact request {requests} failed: {reason}.");
+        }
+
+        Response Submit(Request input, bool commit)
+        {
+            ++requests;
+            var reference = scan.Submit(input, commit);
+            var actual = compact.Submit(input, commit);
+            Require(actual.Ok == reference.Ok && actual.Conflict == reference.Conflict &&
+                actual.Errors.SequenceEqual(reference.Errors), "acceptance and ordered cell diagnostics");
+            Require(Same(actual.Plan, reference.Plan), "published rows");
+            if (commit && actual.Ok)
+            {
+                if (input.Changes.Length != 0) ++version;
+                saved = actual.Plan;
+                Require(saved?.Version == version, "published version");
+            }
+            else Require(actual.Plan is null, "unexpected publication");
+            return actual;
+        }
+
+        // Project all 6,240 stored rows at checkpoints only. Every commit already returns its view.
+        void CheckStored() => Require(saved != null && Same(saved, scan.Read()) &&
+            Same(saved, compact.Read()), "stored plan after cancellation, rejection or commit");
+
+        Response Draft(bool valid, Change[] edits, bool commit = false)
+        {
+            var forward = Submit(new(version, edits), false);
+            var reverse = new Request(version, edits.Reverse().ToArray());
+            var preview = Submit(reverse, false);
+            Require(!forward.Conflict && !preview.Conflict && forward.Ok == valid && preview.Ok == valid,
+                "forward and reverse previews");
+            if (!commit) return preview;
+            var result = Submit(reverse, true);
+            Require(!result.Conflict && result.Ok == valid && result.Errors.SequenceEqual(preview.Errors),
+                "preview and commit");
+            return result;
+        }
+
+        static Change Close(string text) => new(0, 0, "close", text);
+        static Change End(int team, int job, string text) => new(team, job, "end", text);
+        static (int, int)[] Late(Response r) => r.Errors.Where(e => e.Field == "end")
+            .Select(e => (e.Team, e.Job)).ToArray();
+
+        Draft(true, [], commit: true);
+        Draft(true, [Close("50")]);
+        Draft(false, [new(64, 0, "limit", "95")]);
+        Draft(true, [new(64, 0, "limit", "96"), new(65, 0, "limit", "96")]);
+        var ties = Enumerable.Range(1, 65).SelectMany(t => new[] { (t, 3), (t, 65), (t, 96) });
+        Require(Late(Draft(false, [Close("29")])).SequenceEqual(ties), "all tied maxima in source order");
+        var over = Draft(false, [new(33, 0, "limit", "97"), End(33, 32, "51"), new(32, 32, "workers", "4"),
+            new(33, 33, "workers", "3"), Close("50"), new(32, 0, "limit", "98"), End(32, 33, "52")], true);
+        Require(over.Errors.Where(e => e.Field == "limit").Select(e => e.Team).SequenceEqual([32, 33]) &&
+            Late(over) is [(32, 33), (33, 32)], "adjacent pages with both rules failing");
+
+        Change[] first = [End(65, 96, "50"), End(1, 96, "30"), new(32, 0, "limit", "98"),
+            End(1, 65, "30"), Close("50"), new(32, 32, "workers", "3"), End(32, 32, "50"), End(1, 3, "30")];
+        Draft(true, first); // Cancel the complete draft by sending no changes.
+        Draft(true, []);
+        CheckStored();
+        var stale = new Request(version, first);
+        Draft(true, first, commit: true);
+        Require(Submit(stale, false).Conflict && Submit(stale, true).Conflict, "stale version");
+        Require(Late(Draft(false, [Close("49")])) is [(32, 32), (65, 96)], "first committed maxima");
+        Draft(true, [End(32, 32, "10"), End(65, 65, "50"), End(32, 33, "50"), End(65, 96, "30")], true);
+        Require(Late(Draft(false, [Close("49")])) is [(32, 33), (65, 65)], "same maxima, new targets");
+        Draft(false, [End(32, 33, "-"), new(65, 65, "start", "-"), End(65, 65, "58"), Close("49"),
+            new(32, 32, "workers", "-"), new(32, 0, "limit", "97")], true);
+        Draft(false, [End(65, 97, "20"), new(33, 33, "workers", "100"), End(64, 64, "61")], true);
+        CheckStored();
+
+        var many = Enumerable.Range(1, 65).SelectMany(t => new[] { End(t, 32, "55"), End(t, 33, "55") }).ToArray();
+        foreach (int count in new[] { 128, 129, 130 })
+            Require(Late(Draft(false, many[..count])).SequenceEqual(many.Take(count).Select(c => (c.Team, c.Job))),
+                "bulk edit targets across the sparse threshold");
+        Draft(true, [..many, Close("55")], true);
+        Require(Late(Draft(false, [Close("54")])).Length == many.Length, "committed bulk edits");
+        CheckStored();
+        Console.WriteLine($"65 班 × 96 行で Compact と Scan の受否・違反順・確定結果が {requests} 件で一致。確定版 {version}。");
+    }
+}

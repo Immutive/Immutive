@@ -6,7 +6,7 @@ namespace Demo.Structural;
 // from the same pair of immutable versions, without a supplied edit location.
 internal static class Comparison
 {
-    private readonly struct Hand : IShape<Plan, Team, Job>
+    internal readonly struct Hand : IShape<Plan, Team, Job>
     {
         public static Shared<Team> Teams(Plan p) => p.Teams;
         public static Shared<Job> Rows(Team t) => t.Jobs;

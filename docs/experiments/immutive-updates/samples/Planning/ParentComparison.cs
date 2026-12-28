@@ -128,7 +128,7 @@ internal static class ParentComparison
     }
 
     // One untimed warm-up per mode, then each of the six orders once.
-    private static (double Value, double Bytes)[] Sample(Func<int, (double Value, double Bytes)> measure)
+    internal static (double Value, double Bytes)[] Sample(Func<int, (double Value, double Bytes)> measure)
     {
         var values = Orders[0].Select(_ => new double[Orders.Length]).ToArray();
         var bytes = Orders[0].Select(_ => new double[Orders.Length]).ToArray();
@@ -145,9 +145,9 @@ internal static class ParentComparison
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static double Retained(Func<PlanStore> open, Request first)
+    internal static double Retained(Func<PlanStore> open, Request first, int count = 128)
     {
-        var stores = new PlanStore[128];
+        var stores = new PlanStore[count];
         long before = GC.GetTotalMemory(true);
         Populate(stores, open, first);
         long after = GC.GetTotalMemory(true);

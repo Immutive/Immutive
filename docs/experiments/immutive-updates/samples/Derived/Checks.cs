@@ -18,6 +18,7 @@ internal static class Checks
         var plan = new Plan(10, Shared<Team>.Create(35, t => new Team(100 + t, 67,
             Shared<Job>.Create(67, j => new Job(1000 + j, 1, 10, 0)))));
         var snapshot = Rules.Capture(plan);
+        var compact = Rules.CaptureCompact(plan);
         int checks = 0;
 
         void Verify()
@@ -43,18 +44,23 @@ internal static class Checks
             if (valid != (expected.Count == 0) || snapshot.Valid != valid || !actual.SequenceEqual(expected))
                 throw new InvalidOperationException($"Structural check {checks}: expected valid={valid}, " +
                     $"{expected.Count} issues, got valid={snapshot.Valid}, {actual.Count} issues.");
+            actual.Clear();
+            compact.Report(ref sink);
+            if (compact.Valid != valid || !actual.SequenceEqual(expected))
+                throw new InvalidOperationException($"Compact structural check {checks} failed.");
             ++checks;
         }
 
         void Move(Plan next)
         {
             snapshot = snapshot.Update(next);
+            compact = compact.Update(next);
             plan = next;
             Verify();
         }
 
         Verify();
-        var history = new[] { (plan, snapshot) }.ToList();
+        var history = new[] { (plan, snapshot, compact) }.ToList();
         var original = plan;
         var baseTeam = original.Teams[32];
         Plan Replace(Shared<Job> jobs) => original with
@@ -66,7 +72,7 @@ internal static class Checks
         var left = baseTeam.Jobs.SetItem(31, Late(31));
         var right = baseTeam.Jobs.SetItem(32, Late(32));
         Move(Replace(left));
-        history.Add((plan, snapshot));
+        history.Add((plan, snapshot, compact));
         Move(Replace(right)); // Same total and maximum, different late job across a page boundary.
         Move(Replace(right.SetItem(32, right[32] with { Memo = 7 })));
         Move(Replace(right.SetItem(64, Late(64))));
@@ -88,6 +94,7 @@ internal static class Checks
             Shared<Job>.Create(t == 2 ? 0 : 2, j => new Job(j,
                 t == 0 ? int.MaxValue : int.MinValue, int.MinValue, 0))))));
         snapshot = Rules.Capture(plan);
+        compact = Rules.CaptureCompact(plan);
         Verify();
         Move(new Plan(int.MinValue, Shared<Team>.Create(1, _ => plan.Teams[1])));
         Move(new Plan(-1, Shared<Team>.Create(1, _ => new Team(1, 0, Shared<Job>.Create(0, j => default)))));
@@ -98,7 +105,7 @@ internal static class Checks
         {
             if (step % 16 == 0)
             {
-                (plan, snapshot) = history[random.Next(history.Count)];
+                (plan, snapshot, compact) = history[random.Next(history.Count)];
                 Verify(); // Revisit the saved snapshot itself before branching from it.
             }
             var next = plan;
@@ -125,9 +132,9 @@ internal static class Checks
             }
             if (random.Next(3) == 0) next = next with { Close = random.Next(-1, 21) };
             Move(next);
-            if (step % 8 == 0) history.Add((plan, snapshot));
+            if (step % 8 == 0) history.Add((plan, snapshot, compact));
         }
-        Console.WriteLine($"構造差分と全件検査の受否・違反順・対象・値が {checks} 件で一致。");
+        Console.WriteLine($"2 種類の構造差分と全件検査の受否・違反順・対象・値が {checks} 件で一致。");
         CheckPaths();
     }
 
@@ -154,6 +161,7 @@ internal static class Checks
             snapshot.Update(Create()).Stats is not { Teams: 128, Rows: 12288, ChangedRows: 0 })
             throw new InvalidOperationException("Expected structural sharing and page pruning.");
         Console.WriteLine($"128 x 96: parent update reads 0 jobs, one late job visits {visit.Teams} team and {visit.Rows} job summaries. Single edit reads 1 job; copied input reads 12288.");
+        CheckMaximum(plan);
 
         // Compare sorted overlays against building a whole new version. Include
         // cross-page edits, a change to the old maximum and a concurrent limit.
@@ -193,5 +201,36 @@ internal static class Checks
             throw new InvalidOperationException("Duplicate edit accepted.");
         }
         catch (ArgumentException e) when (e.ParamName == "edits" && issues.Count == 0) { }
+    }
+
+    private static void CheckMaximum(Plan plan)
+    {
+        static Plan End(Plan p, int j, int end)
+        {
+            var team = p.Teams[0];
+            var jobs = team.Jobs.SetItem(j, team.Jobs[j] with { End = end });
+            return p with { Teams = p.Teams.SetItem(0, team with { Jobs = jobs }) };
+        }
+
+        var first = Rules.CaptureCompact(plan);
+        var shortened = plan with { Close = 10 };
+        var late = first.Update(shortened);
+        var tiedPlan = End(shortened, 0, 50);
+        var tied = late.Update(tiedPlan);
+        var movedPlan = End(tiedPlan, 64, 10);
+        var moved = tied.Update(movedPlan);
+        var done = moved.Update(End(movedPlan, 0, 10));
+        var issues = new List<Issue>();
+        var sink = new Sink(issues);
+        var visit = moved.Report(ref sink);
+        if (first.Stats.Rows != 12288 || late.Stats.Rows != 0 || late.Valid ||
+            tied.Stats.Rows != 1 || moved.Stats.Rows != 1 || done.Stats.Rows != 97 ||
+            !done.Valid || visit.Rows != 96 || !issues.SequenceEqual([new Issue(0, 0, 50, 10)]))
+            throw new InvalidOperationException("A tied or displaced maximum invalidated the wrong rows.");
+        issues.Clear();
+        late.Report(ref sink);
+        if (!issues.SequenceEqual([new Issue(0, 64, 50, 10)]))
+            throw new InvalidOperationException("A branch changed a previous snapshot.");
+        Console.WriteLine("Compact: one of two ties removed in 1 comparison; last maximum removed in 1 comparison + 96 row reads. Earlier branch unchanged.");
     }
 }

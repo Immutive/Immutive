@@ -1,5 +1,15 @@
 using Demo;
 
+if (args.Contains("--compare-compact"))
+{
+    CompactComparison.Run();
+    return;
+}
+if (args.Contains("--compare-compact-snapshot"))
+{
+    Demo.Structural.SnapshotComparison.Run();
+    return;
+}
 if (args.Contains("--compare-derived"))
 {
     Demo.Structural.Comparison.Run();
@@ -28,6 +38,7 @@ if (args.Contains("--compare-grid"))
 if (args.Contains("--test"))
 {
     Demo.Structural.Checks.Run();
+    CompactChecks.Run();
     Demo.Structural.Comparison.CompareAccessors();
     Checks.Run();
     RowComparison.Run();

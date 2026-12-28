@@ -13,5 +13,6 @@
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <Compile Include="../../samples/Derived/Upstream/Shared.cs" Link="Shared.cs" />
     <Compile Include="../../samples/Derived/ValidationTree.cs" Link="ValidationTree.cs" />
+    <Compile Include="../../samples/Derived/CompactSnapshot.cs" Link="CompactSnapshot.cs" />
   </ItemGroup>
 </Project>

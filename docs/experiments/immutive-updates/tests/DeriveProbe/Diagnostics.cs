@@ -19,9 +19,12 @@ internal static class Consumer
         var loads = Shared<Load>.Create(1, i => new Load(3, items, empty));
         var route = new Route(2, loads, Shared<Load>.Create(0, i => default));
         var first = Allowed.Capture(route);
+        var compact = Allowed.CaptureCompact(route);
         var heavy = route with { Loads = loads.SetItem(0, loads[0] with { Capacity = 2 }) };
         if (!first.Valid || first.Update(route with { Deadline = 1 }).Valid || first.Update(heavy).Valid)
             throw new InvalidOperationException("Renamed input or swapped rule order was not bound.");
+        if (!compact.Valid || compact.Update(route with { Deadline = 1 }).Valid || compact.Update(heavy).Valid)
+            throw new InvalidOperationException("Compact delivery rules were not bound.");
         Console.WriteLine("PASS  delivery rules with different type/field names and swapped declaration order");
     }
 }

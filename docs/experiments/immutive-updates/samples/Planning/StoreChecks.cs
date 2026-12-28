@@ -12,7 +12,8 @@ internal sealed class StoreChecks(Plan initial)
         ("parent", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Parent)),
         ("parent-hand", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.ParentHand)),
         ("tree", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.DerivedTree)),
-        ("derived", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Derived))
+        ("derived", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Derived)),
+        ("compact", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Compact))
     ];
     private int requests;
 

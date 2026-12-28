@@ -22,7 +22,7 @@ public sealed partial class DeriveGenerator
             return;
         handled = true;
         var linq = model.Compilation.GetTypeByMetadataName("System.Linq.Enumerable");
-        if (methods.Length != 2 || owner.Name is "Shape" or "Capture" ||
+        if (methods.Length != 2 || owner.Name is "Shape" or "Capture" or "CaptureCompact" ||
             owner.StaticConstructors.Length != 0 || owner.DeclaredAccessibility != Accessibility.Internal)
             throw new Rejected(type, "Use an internal static partial class with one sum rule and one bound rule.");
 
@@ -53,6 +53,8 @@ public sealed partial class DeriveGenerator
                 }
                 internal static global::Demo.Structural.ValidationTree<{{plan}}, {{team}}, {{row}}, Shape>
                     Capture({{plan}} input) => new(input);
+                internal static global::Demo.Structural.CompactSnapshot<{{plan}}, {{team}}, {{row}}, Shape>
+                    CaptureCompact({{plan}} input) => new(input);
             }
             """);
 
@@ -61,7 +63,7 @@ public sealed partial class DeriveGenerator
             if (declaration.AttributeLists.Count != 0 || declaration.ExpressionBody is not { Expression: var expr } ||
                 model.GetDeclaredSymbol(declaration) is not { IsStatic: true, Arity: 0, IsAsync: false,
                     IsExtensionMethod: false, RefKind: RefKind.None, ReturnType.SpecialType: SpecialType.System_Boolean,
-                    Parameters: [{ RefKind: RefKind.None } input] } method || method.Name is "Shape" or "Capture" ||
+                    Parameters: [{ RefKind: RefKind.None } input] } method || method.Name is "Shape" or "Capture" or "CaptureCompact" ||
                 input.GetAttributes().Length != 0 || !Plain(input.Type) || model.GetOperation(expr) is not { } root)
                 throw new Rejected(declaration, "Use a static bool expression over a positional readonly record struct.");
 
