@@ -19,7 +19,8 @@ compact = {
     "snapshot": ("--compare-compact-snapshot", ",", ("Full", "Compact", "Hand"),
                  "capture parent worker memo remove_max rebuild retention"),
     "grid": ("--compare-compact", ",", ("Derived", "Compact", "ParentHand"),
-             "first55 first_worker prepare warm55 warm40 warm25 warm9 repair40 worker commit_next retention"),
+             "first55 first_worker worker_then55 prepare warm55 warm40 warm25 warm9 repair40 worker "
+             "commit_next retention retention_worker"),
 }
 metrics = ["ns", "allocated_B", "retained_B"]
 
@@ -51,7 +52,7 @@ def summarize(rows, workloads):
     for key, group in samples.items():
         values = []
         for field in metrics:
-            if (field == "retained_B") == (key[-2] == "retention"):
+            if (field == "retained_B") == key[-2].startswith("retention"):
                 values.append(f"{median(float(r[field]) for r in group.values()):.1f}")
             else:
                 values.append("-")

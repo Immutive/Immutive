@@ -96,5 +96,32 @@ internal static class CompactChecks
         Require(Late(Draft(false, [Close("54")])).Length == many.Length, "committed bulk edits");
         CheckStored();
         Console.WriteLine($"65 班 × 96 行で Compact と Scan の受否・違反順・確定結果が {requests} 件で一致。確定版 {version}。");
+        CheckRanges();
+    }
+
+    private static void CheckRanges()
+    {
+        // Heterogeneous end times exercise both the exact mask and rechecking
+        // below the second highest value in a page. Include a partial last block.
+        var original = Plan.ForParentComparison(35);
+        var input = new List<Change>();
+        for (int t = 1; t <= 35; t++)
+        for (int j = 1; j <= 96; j++)
+            input.Add(new(t, j, "end", (1 + j * 13 % (1 + t * 19 % 60)).ToString()));
+        var plan = original.TryCommit(GridDraft.Read([..input]), out _) ?? throw new InvalidOperationException();
+        var totals = new PlanTotals(plan, ValidationMode.Compact);
+        for (int close = 60; close >= 1; close--)
+        {
+            var draft = GridDraft.Read([new(0, 0, "close", close.ToString()),
+                new(35, 32, "end", "60"), new(1, 96, "end", "1"),
+                new(33, 0, "limit", "96"), new(33, 65, "workers", "2")]);
+            var expected = new List<Problem>();
+            PlanRules.Validate(plan, draft, expected, full: true);
+            var actual = new List<Problem>();
+            if (!totals.TryValidate(plan, draft, actual) || !actual.SequenceEqual(expected) ||
+                totals.RangesReady != (close < 60))
+                throw new InvalidOperationException($"Compact range check failed at closing {close}.");
+        }
+        Console.WriteLine("All 60 closing bounds matched full diagnostics without fallback; range index deferred until shortening.");
     }
 }

@@ -30,6 +30,11 @@ internal static class CompactComparison
 
         RequestCase("first55", coldRuns, 0, true, store => store.Submit(first, false));
         RequestCase("first_worker", coldRuns, 0, true, store => store.Submit(worker, false));
+        RequestCase("worker_then55", coldRuns, 0, true, store =>
+        {
+            if (!store.Submit(worker, false).Ok) throw new InvalidOperationException("Unexpected worker rejection.");
+            return store.Submit(first, false);
+        });
 
         // Isolate cold validation on the same accepted input. No store creation,
         // text decoding, draft construction or response allocation in this case.
@@ -55,12 +60,18 @@ internal static class CompactComparison
             return store.Submit(next, false);
         });
 
-        // Share the plan, retaining each fresh store only after its first close preview.
-        var retained = ParentComparison.Sample(m =>
-            (ParentComparison.Retained(() => Open(Modes[m]), first, large ? 16 : 128), 0d));
-        for (int m = 0; m < Modes.Length; ++m)
-            Console.WriteLine(FormattableString.Invariant($"{teams},retention,{Modes[m]},,,{retained[m].Value:F1}"));
+        Retention("retention", first);
+        Retention("retention_worker", worker);
         GC.KeepAlive(warm);
+
+        // Include the row lookup table if the first input uses a job key.
+        void Retention(string name, Request request)
+        {
+            var retained = ParentComparison.Sample(m =>
+                (ParentComparison.Retained(() => Open(Modes[m]), request, large ? 16 : 128), 0d));
+            for (int m = 0; m < Modes.Length; ++m)
+                Console.WriteLine(FormattableString.Invariant($"{teams},{name},{Modes[m]},,,{retained[m].Value:F1}"));
+        }
 
         void Preview(string name, int n, int late, Request request) =>
             RequestCase(name, n, late, false, store => store.Submit(request, false));

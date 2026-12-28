@@ -28,7 +28,7 @@ internal struct TeamDelta(long workers) : IChangeFold<Job, JobChanges>
 // One immutable version only. Cache original totals, never the result of a preview.
 internal sealed partial class PlanTotals(Plan source, ValidationMode mode)
 {
-    private readonly long?[] counts = mode == ValidationMode.Compact ? [] : new long?[source.Teams.Length];
+    private long?[] counts = mode == ValidationMode.Compact ? [] : new long?[source.Teams.Length];
 
     public bool TryValidate(Plan plan, GridDraft draft, List<Problem> errors)
     {

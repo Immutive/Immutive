@@ -8,10 +8,32 @@ namespace Demo;
 internal sealed partial class PlanTotals
 {
     private CompactView? compact;
+    internal bool RangesReady => compact != null;
 
     private bool TryCompact(GridDraft draft, int close, List<Problem> errors)
     {
-        compact ??= new CompactView(source);
+        // A validated source proves that the original rows are on time until
+        // closing moves earlier. Build the range index only on that transition.
+        close = Shape.Bound(default(View.Plan) with { Close = close });
+        if (compact == null && close >= source.Close)
+        {
+            if (draft.TeamCount == 0) return true;
+            if (counts.Length == 0) counts = new long?[source.Teams.Length];
+            for (int i = 0; i < source.Teams.Length; ++i)
+            {
+                var team = source.Teams[i];
+                if (!draft.Touches(new(team.Id))) continue;
+                long total = counts[i] ??= CompactView.Sum(team);
+                if (!CompactView.CheckTeam(team, draft, close, total, 0, errors))
+                    return FallBack(errors);
+            }
+            return true;
+        }
+        if (compact == null)
+        {
+            compact = new CompactView(source);
+            counts = []; // The range summaries now include the original totals.
+        }
         return compact.Check(source, draft, close, errors) || FallBack(errors);
     }
 }
@@ -106,11 +128,15 @@ internal sealed class CompactView
         return late;
     }
 
-    internal bool Check(Plan plan, GridDraft draft, int proposedClose, List<Problem> errors)
+    internal static long Sum(Team team)
     {
-        // The generated scalar accessors only read the bound and limit. We do
-        // not construct a second graph just to pass those two numbers.
-        int close = Shape.Bound(default(View.Plan) with { Close = proposedClose });
+        long sum = 0;
+        foreach (var job in team.Jobs) sum += Shape.Weight(Read(job));
+        return sum;
+    }
+
+    internal bool Check(Plan plan, GridDraft draft, int close, List<Problem> errors)
+    {
         if (draft.TeamCount == 0 && maximum <= close) return true;
 
         int size = draft.TeamCount == 0 ? 0 : blocks.Length;
@@ -140,37 +166,42 @@ internal sealed class CompactView
                 int i = first + BitOperations.TrailingZeroCount(candidates);
                 candidates &= candidates - 1;
                 var team = plan.Teams[i];
-                if (draft.Limit(team) is not int limit || limit is < 1 or > 99) return false;
-                limit = Shape.Limit(default(View.Team) with { Id = team.Id, Limit = limit });
-                var late = groups[i].Max > close ? Late(team, i, close) : 0;
-                long sum = groups[i].Total;
-                if (draft.Jobs(new(team.Id)) is { } batch)
-                {
-                    var edits = batch.ReadChanges(team.Jobs);
-                    while (edits.MoveNext())
-                    {
-                        var (row, edit) = edits.Current;
-                        if (row is null || edits.SourceIndex is not int pos) return false;
-                        int workers = edit.GetWorkers(row), end = edit.GetEnd(row);
-                        if (workers is < 1 or > 99 || end is < 0 or > 60) return false;
-                        var after = new View.Job(row.Id, workers, end, 0);
-                        sum += (long)Shape.Weight(after) - Shape.Weight(Read(row));
-                        var bit = UInt128.One << pos;
-                        late = Shape.End(after) > close ? late | bit : late & ~bit;
-                    }
-                }
-
-                while (late != 0)
-                {
-                    int j = (int)UInt128.TrailingZeroCount(late);
-                    late &= late - 1;
-                    var job = team.Jobs[j];
-                    int end = draft.GetRow(RowKey.Of(team, job)).GetEnd(job);
-                    PlanRules.ReportEnd(team, job, end, close, errors);
-                }
-                if (sum > limit) PlanRules.ReportLimit(team, sum, limit, errors);
+                UInt128 late = groups[i].Max > close ? Late(team, i, close) : 0;
+                if (!CheckTeam(team, draft, close, groups[i].Total, late, errors)) return false;
             }
         }
+        return true;
+    }
+
+    internal static bool CheckTeam(Team team, GridDraft draft, int close, long sum, UInt128 late, List<Problem> errors)
+    {
+        if (draft.Limit(team) is not int limit || limit is < 1 or > 99) return false;
+        limit = Shape.Limit(default(View.Team) with { Id = team.Id, Limit = limit });
+        if (draft.Jobs(new(team.Id)) is { } batch)
+        {
+            var edits = batch.ReadChanges(team.Jobs);
+            while (edits.MoveNext())
+            {
+                var (row, edit) = edits.Current;
+                if (row is null || edits.SourceIndex is not int pos) return false;
+                int workers = edit.GetWorkers(row), end = edit.GetEnd(row);
+                if (workers is < 1 or > 99 || end is < 0 or > 60) return false;
+                var after = new View.Job(row.Id, workers, end, 0);
+                sum += (long)Shape.Weight(after) - Shape.Weight(Read(row));
+                var bit = UInt128.One << pos;
+                late = Shape.End(after) > close ? late | bit : late & ~bit;
+            }
+        }
+
+        while (late != 0)
+        {
+            int j = (int)UInt128.TrailingZeroCount(late);
+            late &= late - 1;
+            var job = team.Jobs[j];
+            int end = draft.GetRow(RowKey.Of(team, job)).GetEnd(job);
+            PlanRules.ReportEnd(team, job, end, close, errors);
+        }
+        if (sum > limit) PlanRules.ReportLimit(team, sum, limit, errors);
         return true;
     }
 }
