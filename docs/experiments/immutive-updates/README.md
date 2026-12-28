@@ -1,6 +1,6 @@
 # Immutive.Updates
 
-[日本語](README.ja.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [Results in Japanese](DERIVE.ja.md)
+[日本語](README.ja.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [Results in Japanese](COMPACT.ja.md)
 
 Edit any subset of declared properties, validate affected ancestors once and apply a batch of changes by row key. Experimental local alpha for .NET 10 and Immutive.Invariants 1.0.0. The generator runs in the .NET 10 SDK compiler.
 
@@ -168,6 +168,21 @@ if (!candidate.Valid)
 ```
 
 After running the checks, start `dotnet run --project samples/Planning -c Release -- --Validation=Derived --urls http://localhost:5104`. Set the closing time to 32. Change the two late end times to 32 in the same draft, then commit. `Derived` applies small sets of known edits to cached values during validation. `DerivedTree` builds a candidate tree for every preview. See [the supported expressions, limits and measurements](DERIVE.ja.md).
+
+## Reduce retained memory
+
+Use the same two rules with a per-team summary.
+
+```csharp
+var before = Rules.CaptureCompact(plan);
+var candidate = before.Update(plan with { Close = 32 });
+if (!candidate.Valid)
+    candidate.Report(ref sink);
+```
+
+This keeps a reference to the shared input plus each team's sum, maximum and count of ties. Removing the last maximum can require rereading that team. Diagnostics use the current version's positions.
+
+Launch the grid with `--Validation=Compact` to try the specialized adapter over its existing immutable arrays. A first worker edit computes only the affected team's sum. Moving the closing time earlier for the first time builds summaries for blocks of 32 teams and 32 jobs. Within a range of closing times known to leave the same source jobs late, the grid reuses their positions before applying draft edits. See [memory, construction, and repeated input measurements](COMPACT.ja.md).
 
 ## Use the package
 

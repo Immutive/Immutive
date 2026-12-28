@@ -1,6 +1,6 @@
 # Immutive.Updates
 
-[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](DERIVE.ja.md)
+[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](COMPACT.ja.md)
 
 宣言した項目から実行時に変更箇所を選べます。変更した子から親まで一度ずつ検証し、複数行をキーでまとめて更新できます。.NET 10 と Immutive.Invariants 1.0.0 向けのローカルな実験版です。生成器は .NET 10 SDK のコンパイラで動作します。
 
@@ -170,6 +170,21 @@ if (!candidate.Valid)
 検査後に `dotnet run --project samples/Planning -c Release -- --Validation=Derived --urls http://localhost:5104` で起動します。終業を 32 分にすると 2 行に違反が出ます。両方の終了も 32 分に直すと確定できます。`Derived` は編集位置が分かる少数の下書きを直接照合し、`DerivedTree` は毎回候補の木を作ります。
 
 この生成器は作業計画のプロジェクトから参照する試作です。ローカルの Updates パッケージに同梱していません。[対応する式・安全に使える条件・手書きとの比較](DERIVE.ja.md) を確認してください。
+
+## 保持メモリを減らす
+
+同じ 2 式を使い、集計を班単位で保持するには `CaptureCompact` を選びます。
+
+```csharp
+var before = Rules.CaptureCompact(plan);
+var candidate = before.Update(plan with { Close = 32 });
+if (!candidate.Valid)
+    candidate.Report(ref sink);
+```
+
+元の共有木への参照と、班ごとの合計・最大値・最大値の件数を保持します。最後の最大値を取り消すと、次の最大値を探すためその班を読み直します。違反位置は現在の版から取得します。
+
+グリッドで試すときは起動引数を `--Validation=Compact` にします。こちらは既存の配列を使う専用の実装です。最初に人数だけを編集すると、その班の合計だけを求めます。終業を初めて早めると、32 班・32 作業ごとの索引を作ります。原本の違反行が変わらない終業時刻の範囲では、行の位置を再利用してから下書きの訂正を反映します。[メモリ・初回構築・再入力の比較と追試手順](COMPACT.ja.md) を参照してください。
 
 ## 導入方法
 
