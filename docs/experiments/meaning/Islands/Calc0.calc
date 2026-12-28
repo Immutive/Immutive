@@ -1,0 +1,10 @@
+internal static class Calc0 {
+    public static int F0(int x) => x + 1;
+    public static int F1(int x) => F0(x) + 2;
+    public static int F2(int x) => F1(x) + 3;
+    public static int F3(int x) => F2(x) + 4;
+    public static int F4(int x) => F3(x) + 5;
+    public static int F5(int x) => F4(x) + 6;
+    public static int F6(int x) => F5(x) + 7;
+    public static int F7(int x) => F6(x) + 8;
+}
