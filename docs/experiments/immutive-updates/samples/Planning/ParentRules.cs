@@ -13,6 +13,8 @@ internal sealed partial class PlanTotals
 
     internal PlanTotals? ForNextVersion(Plan next)
     {
+        if (mode is ValidationMode.Derived or ValidationMode.DerivedTree)
+            return new PlanTotals(next, mode) { view = view == null ? null : new DerivedView(next, view) };
         if (ends is null && manual is null) return null;
         var result = new PlanTotals(next, mode);
         for (int i = 0; i < Math.Min(source.Teams.Length, next.Teams.Length); ++i)

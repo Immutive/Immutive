@@ -70,4 +70,6 @@ with tempfile.TemporaryDirectory(dir=base / "artifacts") as tmp:
     run("dotnet", "samples/Planning/bin/Release/net10.0/Planning.dll", "--compare-delta", measure=True)
     run("dotnet", "samples/Planning/bin/Release/net10.0/Planning.dll", "--compare-parent", measure=True)
     run(sys.executable, "tests/GeneratorTests/check_diagnostics.py")
+    run("dotnet", "run", "--project", "tests/DeriveProbe", "-c", "Release")
+    run(sys.executable, "tests/DeriveProbe/check_diagnostics.py")
     print("All consumer and diagnostic checks passed.")

@@ -1,5 +1,15 @@
 using Demo;
 
+if (args.Contains("--compare-derived"))
+{
+    Demo.Structural.Comparison.Run();
+    return;
+}
+if (args.Contains("--compare-derived-grid"))
+{
+    ParentComparison.Run(derived: true);
+    return;
+}
 if (args.Contains("--compare-parent"))
 {
     ParentComparison.Run();
@@ -17,6 +27,8 @@ if (args.Contains("--compare-grid"))
 }
 if (args.Contains("--test"))
 {
+    Demo.Structural.Checks.Run();
+    Demo.Structural.Comparison.CompareAccessors();
     Checks.Run();
     RowComparison.Run();
     return;

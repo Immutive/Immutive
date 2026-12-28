@@ -4,6 +4,7 @@
     <Project Path="src/Immutive.Updates.Generator/Immutive.Updates.Generator.csproj" />
   </Folder>
   <Folder Name="/samples/">
+    <Project Path="samples/Derived/Generator/ValidationGenerator.csproj" />
     <Project Path="samples/Orders/Orders.csproj" />
     <Project Path="samples/Planning/Planning.csproj" />
   </Folder>

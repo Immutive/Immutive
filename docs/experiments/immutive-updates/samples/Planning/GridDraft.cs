@@ -27,6 +27,16 @@ internal sealed class GridDraft(IReadOnlyDictionary<TeamId, RowIndex<JobId, Job>
     private int? closing;
 
     public int TeamCount => touched.Count;
+    internal HashSet<TeamId>.Enumerator ReadTeams() => touched.GetEnumerator();
+    internal int EditCount
+    {
+        get
+        {
+            int count = limits.Count;
+            foreach (var pair in rows) count += pair.Value.Count;
+            return count;
+        }
+    }
     public bool Touches(TeamId team) => touched.Contains(team);
     public bool ChangesClose => closing.HasValue || unavailable.Contains(Cell.Close);
     public List<Problem> Errors() => new(inputErrors);

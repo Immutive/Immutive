@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DefineConstants Condition="'$(CheckDiagnostics)'=='true'">$(DefineConstants);CHECK_DIAGNOSTICS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../samples/Derived/Generator/ValidationGenerator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="../../samples/Derived/Upstream/Shared.cs" Link="Shared.cs" />
+    <Compile Include="../../samples/Derived/ValidationTree.cs" Link="ValidationTree.cs" />
+  </ItemGroup>
+</Project>

@@ -10,7 +10,9 @@ internal sealed class StoreChecks(Plan initial)
         ("delta", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Delta)),
         ("hand", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Hand)),
         ("parent", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Parent)),
-        ("parent-hand", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.ParentHand))
+        ("parent-hand", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.ParentHand)),
+        ("tree", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.DerivedTree)),
+        ("derived", new PlanStore(useIndex: true, initial: initial, validation: ValidationMode.Derived))
     ];
     private int requests;
 
@@ -158,6 +160,13 @@ internal sealed class StoreChecks(Plan initial)
         Draft(true, [Close("47"), End(8, 96, "30")]);
         Require(Late(Draft(false, [Close("46")])) is [(1, 65)], "next maximum");
         Draft(true, [End(1, 65, "26"), Close("30")]);
+        // The stack overlay accepts up to 128 targets. Exercise both sides of
+        // the boundary, then commit a larger draft and shorten the time again.
+        Change[] many = Enumerable.Range(0, 129).Select(i => End(1 + i / 96, 1 + i % 96, "20")).ToArray();
+        Draft(false, [..many[..128], Close("19")]);
+        Draft(false, [..many, Close("19")]);
+        Draft(true, many);
+        Draft(false, [Close("19")]);
         Console.WriteLine($"768 行の終業変更で {alternatives.Length + 1} 方式が {requests} 回の要求で一致。確定版 {scan.Read().Version}。");
     }
 }

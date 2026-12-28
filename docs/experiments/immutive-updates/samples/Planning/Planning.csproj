@@ -9,5 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Immutive.Updates" Version="0.1.0-alpha.4" />
+    <Compile Include="../Derived/*.cs;../Derived/Upstream/Shared.cs" />
+    <ProjectReference Include="../Derived/Generator/ValidationGenerator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

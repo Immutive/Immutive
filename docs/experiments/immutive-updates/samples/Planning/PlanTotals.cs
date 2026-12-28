@@ -4,7 +4,7 @@ using Batch = Immutive.Updates.UpdateBatch<Demo.JobId, Demo.Job, Demo.JobChanges
 
 namespace Demo;
 
-internal enum ValidationMode { Scan, Delta, Hand, Parent, ParentHand }
+internal enum ValidationMode { Scan, Delta, Hand, Parent, ParentHand, DerivedTree, Derived }
 
 // The source plan has already passed all rules. Only count changes affect
 // capacity. Unless closing moved earlier, only edited end times can exceed it.
@@ -34,6 +34,7 @@ internal sealed partial class PlanTotals(Plan source, ValidationMode mode)
     {
         if (!ReferenceEquals(source, plan) || errors.Count != 0) return false;
         if (draft.Close(plan) is not int close || close is < 1 or > 60) return false;
+        if (mode is ValidationMode.Derived or ValidationMode.DerivedTree) return TryDerived(draft, close, errors);
         if (draft.ChangesClose && mode is ValidationMode.Parent or ValidationMode.ParentHand)
             return TryClosingChange(draft, close, errors);
         if (close < plan.Close) return false;

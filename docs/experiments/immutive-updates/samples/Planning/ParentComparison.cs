@@ -5,12 +5,14 @@ namespace Demo;
 
 internal static class ParentComparison
 {
-    private static readonly ValidationMode[] Modes = [ValidationMode.Delta, ValidationMode.Parent, ValidationMode.ParentHand];
     private static readonly int[][] Orders =
         [[0, 1, 2], [1, 2, 0], [2, 0, 1], [0, 2, 1], [2, 1, 0], [1, 0, 2]];
 
-    public static void Run()
+    public static void Run(bool derived = false)
     {
+        ValidationMode[] modes = derived
+            ? [ValidationMode.DerivedTree, ValidationMode.Derived, ValidationMode.ParentHand]
+            : [ValidationMode.Delta, ValidationMode.Parent, ValidationMode.ParentHand];
         var plan = Plan.ForParentComparison();
         int jobs = plan.Teams[0].Jobs.Length;
         PlanStore Open(ValidationMode mode) => new(useIndex: true, initial: plan, validation: mode);
@@ -19,15 +21,18 @@ internal static class ParentComparison
         var repair = new Request(1, [new(0, 0, "close", "40"), new(1, 3, "end", "40"),
             new(1, 65, "end", "40"), new(1, 96, "end", "40")]);
         var next = Close("39", 2);
-        var warm = Modes.Select(Open).ToArray();
-        Console.WriteLine("jobs\tscenario\tmode\tns\tallocated_B\tretained_B\tvs_scan_B");
-        SelectPositions(plan.Teams[0]);
+        var warm = modes.Select(Open).ToArray();
+        string baseline = derived ? "vs_tree_B" : "vs_scan_B";
+        Console.WriteLine($"jobs\tscenario\tmode\tns\tallocated_B\tretained_B\t{baseline}");
+        if (!derived) SelectPositions(plan.Teams[0]);
         Compare("first55", 400, 0, true, store => store.Submit(first, false));
         Preview("warm55", 6000, 0, first);
         Preview("warm40", 3000, 3, Close("40"));
         Preview("warm25", 600, 24, Close("25"));
         Preview("warm9", 32, 768, Close("9"));
         Preview("repair40", 3000, 0, repair);
+        if (derived)
+            Preview("worker", 3000, 0, new Request(1, [new(1, 65, "workers", "2")]));
         Compare("commit_next", 64, 3, true, store =>
         {
             var saved = store.Submit(repair, true);
@@ -37,10 +42,10 @@ internal static class ParentComparison
         });
 
         // Measure retained state separately, after a single parent preview on the shared plan.
-        var retained = Sample(m => (Retained(() => Open(Modes[m]), first), 0d));
-        for (int m = 0; m < Modes.Length; ++m)
+        var retained = Sample(m => (Retained(() => Open(modes[m]), first), 0d));
+        for (int m = 0; m < modes.Length; ++m)
             Console.WriteLine(FormattableString.Invariant(
-                $"{jobs}\tretention\t{Modes[m]}\t\t\t{retained[m].Value:F1}\t{retained[m].Value - retained[0].Value:F1}"));
+                $"{jobs}\tretention\t{modes[m]}\t\t\t{retained[m].Value:F1}\t{retained[m].Value - retained[0].Value:F1}"));
         GC.KeepAlive(warm);
 
         void Preview(string name, int n, int late, Request request) =>
@@ -59,10 +64,10 @@ internal static class ParentComparison
 
             // Compare complete ordered targets and messages before starting the clock.
             var expected = Check(Open(ValidationMode.Scan)).Errors;
-            PlanStore Store(int mode) => cold ? Open(Modes[mode]) : warm[mode];
-            for (int m = 0; m < Modes.Length; ++m)
+            PlanStore Store(int mode) => cold ? Open(modes[mode]) : warm[mode];
+            for (int m = 0; m < modes.Length; ++m)
                 if (!Check(Store(m)).Errors.SequenceEqual(expected))
-                    throw new InvalidOperationException($"Diagnostics differ for {name} in {Modes[m]}.");
+                    throw new InvalidOperationException($"Diagnostics differ for {name} in {modes[m]}.");
             var samples = Sample(m =>
             {
                 long before = GC.GetAllocatedBytesForCurrentThread();
@@ -71,9 +76,9 @@ internal static class ParentComparison
                 return (Stopwatch.GetElapsedTime(start).TotalNanoseconds / n,
                     (GC.GetAllocatedBytesForCurrentThread() - before) / (double)n);
             });
-            for (int m = 0; m < Modes.Length; ++m)
+            for (int m = 0; m < modes.Length; ++m)
                 Console.WriteLine(FormattableString.Invariant(
-                    $"{jobs}\t{name}\t{Modes[m]}\t{samples[m].Value:F1}\t{samples[m].Bytes:F1}\t\t"));
+                    $"{jobs}\t{name}\t{modes[m]}\t{samples[m].Value:F1}\t{samples[m].Bytes:F1}\t\t"));
         }
     }
 
@@ -113,9 +118,9 @@ internal static class ParentComparison
                     throw new InvalidOperationException("Prepared selection allocated.");
                 return (ns, 0d);
             });
-            for (int m = 0; m < Modes.Length; ++m)
+            for (int m = 0; m < Orders[0].Length; ++m)
             {
-                string name = m == 0 ? "Loop" : Modes[m].ToString();
+                string name = m switch { 0 => "Loop", 1 => "Parent", _ => "ParentHand" };
                 Console.WriteLine(FormattableString.Invariant(
                     $"{rows.Length}\tselect{bound}\t{name}\t{samples[m].Value:F1}\t0\t\t"));
             }
@@ -125,9 +130,9 @@ internal static class ParentComparison
     // One untimed warm-up per mode, then each of the six orders once.
     private static (double Value, double Bytes)[] Sample(Func<int, (double Value, double Bytes)> measure)
     {
-        var values = Modes.Select(_ => new double[Orders.Length]).ToArray();
-        var bytes = Modes.Select(_ => new double[Orders.Length]).ToArray();
-        for (int m = 0; m < Modes.Length; ++m) _ = measure(m);
+        var values = Orders[0].Select(_ => new double[Orders.Length]).ToArray();
+        var bytes = Orders[0].Select(_ => new double[Orders.Length]).ToArray();
+        for (int m = 0; m < Orders[0].Length; ++m) _ = measure(m);
         for (int r = 0; r < Orders.Length; ++r)
         foreach (int m in Orders[r])
             (values[m][r], bytes[m][r]) = measure(m);
@@ -136,7 +141,7 @@ internal static class ParentComparison
             Array.Sort(samples);
             return (samples[(samples.Length - 1) / 2] + samples[samples.Length / 2]) / 2;
         }
-        return Enumerable.Range(0, Modes.Length).Select(m => (Median(values[m]), Median(bytes[m]))).ToArray();
+        return Enumerable.Range(0, Orders[0].Length).Select(m => (Median(values[m]), Median(bytes[m]))).ToArray();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

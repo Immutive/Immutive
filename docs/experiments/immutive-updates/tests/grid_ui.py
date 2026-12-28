@@ -6,7 +6,7 @@ from grid_server import server
 
 
 for indexed, mode in [(False, "Scan"), (True, "Scan"), (True, "Delta"), (True, "Hand"),
-                      (True, "Parent"), (True, "ParentHand")]:
+                      (True, "Parent"), (True, "ParentHand"), (True, "DerivedTree"), (True, "Derived")]:
     print(f"RowIndex={indexed} Validation={mode}")
     with server(indexed, validation=mode) as url, sync_playwright() as p:
         browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True)
