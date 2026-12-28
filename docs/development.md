@@ -46,6 +46,29 @@ AI は[起票・更新のパターン](issue-patterns.md)に沿って重複を�
 
 実アプリは、開発者がライブラリの標準機能と公開されたカスタマイズで簡単に組めるかを確かめるドッグフーディングに使う。例えば工場シミュレーターの一括編集では、工場固有の検証規則をアプリに置き、全件の検証と一括取り消しを標準の表で実現できるか試す。不足を独自実装で隠さず、共通の課題はライブラリの改善につなげる。
 
+### 現行版で目的を満たせるか確認する
+
+最初に利用者の操作と必要な結果を一例で書く。提案された機能名を外しても説明できるか確かめる。手段を選ぶ前に、[製品ごとの入口](#製品ごとの入口)から対象版の利用例、公開 API、該当する検査を照合する。
+
+| 利用者がしたいこと | 最初に調べるところ |
+|---|---|
+| 表の操作対象を見分けたい | StructuralView の[利用場面](../products/StructuralView/docs/use-cases.ja.md)、[列見出しと範囲選択](../products/StructuralView/website/content/blazor.ja.md)、[標準の編集画面の検査](../products/StructuralView/eng/EditingRender.cs) |
+| 不正な値を確定せず、違反した行を直したい | [Invariants の生成と検証](../products/Invariants/README.ja.md)、[下書きと診断の対応](../products/StructuralView/docs/editing.ja.md) |
+| 辞書の一部分を効率よく更新したい | [ValueCollections の API と一括更新](../products/ValueCollections/docs/ja/api.md) |
+| 共有した値が後から変わるのを防ぎたい | [Immutability の診断と保証範囲](../products/Immutability/README.ja.md) |
+
+不足かどうかで判断が変わるときは、実例の制約を保った最小の操作を、標準機能と公開された設定で試す。表なら行と列の配置も候補になる。同じ前提の検証があれば再利用する。特に、権限を緩める、必要な診断を失う、アプリに共通操作を実装するといった方法でしか動かない場合は、その負担を明示する。
+
+例えば「発送元と配送先の市区を取り違えずに選ぶ」には、横並びの階層見出しを保ち、範囲指定などで使う列名を [`FieldStyle.Label`](../products/StructuralView/src/StructuralView.Blazor/EditorLayout.cs) で指定できる。
+
+```csharp
+var trips = Route.StructureFields.Trips.All();
+options.Field(trips.Origin.City, new(Label: "発送元の市区"))
+       .Field(trips.Destination.City, new(Label: "配送先の市区"));
+```
+
+住所を行単位で扱う表なら「種別」と「市区」の列を用意し、種別で配送先を選ぶ方法もある。[両方の確認結果 #283](https://github.com/Immutive/Immutive/issues/283) では、親の名前を自動で付ける機能は不要だった。一方、[工場の部分適用 #250](https://github.com/Immutive/Immutive/issues/250) では業務状態を外に出すと最初の取消で別の入力が消えた。標準の履歴に残らない操作を特定してから、ライブラリ側での試作に進んだ。
+
 ### 効果と実現性を分けて判断する
 
 本人の指定に従い、重大障害と必須受入を通常の改善より優先する。重大障害は AI Ready の検索対象外なので別に確認する。改善を選ぶときは次の2点を調べる。試作を簡単に作れることと、製品で必要な条件を満たせることを区別する。
