@@ -2,13 +2,30 @@
 
 [English](README.md) ・ [導入と判定表](../README.ja.md) ・ [実測値と公開可否 #16](https://github.com/Immutive/Immutive/issues/16)
 
+## 配布版ごとの単独導入結果
+
+表の版を選ぶと `Immutive.Immutability` の診断記録、コミットを選ぶと検査した nupkg と JSON の完全な SHA-256 を確認できます。表の値は先頭12桁です。
+
+| 版 | コミット | nupkg の SHA-256 | JSON の SHA-256 |
+|---|---|---|---|
+| [1.0.1](https://github.com/Immutive/Immutive/releases/download/immutability/v1.0.1/Immutive.Immutability.json) | [`1c888273c1f4`](https://github.com/Immutive/Immutive/releases/download/immutability/v1.0.1/release.json) | `b7cd01280642` | `d1f25f9b9f8f` |
+| [1.0.0](https://github.com/Immutive/Immutive/releases/download/immutability/v1.0.0/Immutive.Immutability.json) | [`5c37f0709277`](https://github.com/Immutive/Immutive/releases/download/immutability/v1.0.0/release.json) | `48a96be2e887` | `7f022a77c355` |
+| [1.0.0-alpha.1](https://github.com/Immutive/Immutive/releases/download/immutability/v1.0.0-alpha.1/Immutive.Immutability.json) | [`b54c2b7ff1df`](https://github.com/Immutive/Immutive/releases/download/immutability/v1.0.0-alpha.1/release.json) | `e3053cdfd6fd` | `1caadd9bb6e5` |
+
+各版を SDK 10.0.405（net10.0）と 11.0.101（net11.0）に単独で導入した記録です。各版・各 SDK とも142例中、警告は期待どおり77件（IMM001 が45件、IMM002 が32件）、無警告は65例でした。見逃し、誤警告、診断 ID の誤りは各0件です。1.0.1 で検査名が5件変わったため、各版の `package_diagnostics` で当時の期待値と実測値を比較してください。
+
+添付 JSON は配布前の候補の検査記録です。単独導入の検査では IDE での編集、増分解析の範囲、応答時間を測っていません。これらは各配布ファイルについて未確認です。
+
 ## v1.0.1
 
 [1.0.0 の互換性基準](#v100)を維持します。属性、診断 ID、既定の警告レベル、ホスト要件は同じです。添付の `Immutive.Immutability.json` で SDK ごとの単独導入結果を確認できます。
 
 - 同名型があると、`extern alias` で参照した標準の `List<int>` を `AssumeImmutable` で信頼できてしまいました。[修正後](https://github.com/Immutive/Immutive/issues/73#issuecomment-8089883654)は IMM001 です。警告をエラーにしている場合は、信頼宣言を外し、要素も不変な `ImmutableArray<int>` などに置き換えてください。
 - ValueCollections 1.1.0 の `ValueLookup` と `ValueMultiSet` は、全型引数が適合すれば IMM002 が解消します。可変の Builder や配列を含む要素は IMM001、標準の `ILookup` は引き続き未確認です。
-- [公開版と変更版の編集試験](https://github.com/Immutive/Immutive/issues/73#issuecomment-8090280508)では 1,000 型のモデルで .NET 10・11 計 8,160 件の診断数が期待と一致しました。共有 Linux の .NET 11 で追加割当 p95 は 4.821 → 4.607 MiB、追加時間 p95 は 425.33 → 469.84 ms でした。時間の回帰は否定できません。250 ms の目標は未達で、[専有環境での再測定](https://github.com/Immutive/Immutive/issues/73)が残ります。実際の IDE 応答時間は保証しません。
+
+### 開発中の編集試験
+
+[公開版と変更版の編集試験](https://github.com/Immutive/Immutive/issues/73#issuecomment-8090280508)では 1,000 型のモデルで .NET 10・11 計 8,160 件の診断数が期待と一致しました。共有 Linux の .NET 11 で追加割当 p95 は 4.821 → 4.607 MiB、追加時間 p95 は 425.33 → 469.84 ms でした。時間の回帰は否定できません。250 ms の目標は未達でした。比較対象は公開版 1.0.0 と開発時の `c5c3c78` で、配布した 1.0.1 の性能は未確認です。[#73 の終了判断](https://github.com/Immutive/Immutive/issues/73)により、専有環境での再測定は予定していません。
 
 ## v1.0.0
 
