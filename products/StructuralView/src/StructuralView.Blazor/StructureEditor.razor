@@ -12,6 +12,8 @@
 @{
     grid.BeginRender();
     var view = Project();
+    if (requestedValues is { } request && (view.Choices == null || !request.View.CanQuery(request.Id)))
+        HideChoices();
     var stamp = (mount, revision);
     hasEmbeddedTables = view.Embedded.Count > 0;
     expanded.RemoveWhere(address => !view.Embedded.TryGetValue(address, out var parent) || !parent.Access.Focusable);
@@ -460,7 +462,7 @@
                     var group = sortable ? query.GroupPriority(id) : 0;
                     var condition = sortable ? query.FilterText(id) : string.Empty;
                     var filter = column.Converted ? Text.FilterOriginal : Text.Filter;
-                    var choosing = sortable && requestedValues == (query, id) && choices != null;
+                    var choosing = sortable && Browsing(query, id) && choices != null;
                     @* Keep menu commands and unsubmitted filter text out of the header name. *@
                     var order = priority == 0 ? header.Label : $"{header.Label} · {direction} {Math.Abs(priority)}";
                     var heading = order + (condition.Length == 0 ? "" : $" · {filter} {condition}")
@@ -495,10 +497,14 @@
                                     @if (rejected != null) { <span role="alert">@Text.InvalidFilter</span> }
                                     var browse = prefix + "browse-" + column.TableAddress + "-" + id;
                                     <button @ref="elements[browse]" type="button" class="sv-browse-values" aria-expanded="@Pressed(choosing)"
-                                        @onclick="() => requestedValues = choosing ? null : (query, id)">@(choosing ? Text.HideValues : Text.ChooseValue)</button>
+                                        @onclick="() => requestedValues = choosing ? null : new(query, id)">@(choosing ? Text.HideValues : Text.ChooseValue)</button>
                                     @if (choosing)
                                     {
-                                        @if (choices!.TooMany) { <span class="sv-many-values" role="status">@Text.ManyValues</span> }
+                                        <label>@Text.SearchValues · @column.Label
+                                            <input type="search" class="sv-value-search" @bind:event="oninput"
+                                                @bind:get="choices!.Search" @bind:set="(string? value) => SearchChoices(query, id, value)" />
+                                        </label>
+                                        @if (choices.TooMany) { <span class="sv-many-values" role="status">@Text.ManyValues</span> }
                                         else if (choices.Options.Count == 0) { <span role="status">@Text.NoValues</span> }
                                         else
                                         {
