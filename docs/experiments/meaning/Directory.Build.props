@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- The .NET 10 GitHub Source Link task expects a 40-digit revision. This checkout uses 64. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+</Project>
