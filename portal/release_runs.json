@@ -1,0 +1,56 @@
+{
+  "immutability/v1.0.0": {
+    "commit": "5c37f07092774d21de2feafd80016b4d60024bd5de02bd77b99d762f43bf26c3",
+    "release_sha256": "33b253c9eac78a0d64243da7cf028b6af7b780f1d432ff9b5441419c6d5892fe",
+    "run": 51581614029,
+    "attempt": 1
+  },
+  "immutability/v1.0.0-alpha.1": {
+    "commit": "b54c2b7ff1df82f2079da3bcd0c804098688216c6e90501c1cf5d3bcfadee87f",
+    "release_sha256": "26d734d57c2298b70dda13efd90f916e220cb1333de6ed15bed063e4f49a64cb",
+    "run": 51548797979,
+    "attempt": 1
+  },
+  "immutability/v1.0.1": {
+    "commit": "1c888273c1f481a3188894da8c3d171d4844d48c56f134396f66e35da54a693c",
+    "release_sha256": "43059489feb4a9a8d5fb99fc00388d7bb1096dcb8c4e0e3afc6fc29fff92996e",
+    "run": 51955425095,
+    "attempt": 1
+  },
+  "invariants/v1.0.0": {
+    "commit": "bac3e691cc9423b15b4e4f2b981867ef9391237081d8fb17e917e9a6c19990b0",
+    "release_sha256": "7c452c61e103ae7b66b04a189fff06da7bd3661b5a9180da5164d99a30811a37",
+    "run": 51934787499,
+    "attempt": 1
+  },
+  "invariants/v1.0.0-alpha.1": {
+    "commit": "dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d",
+    "release_sha256": "98c63b0abbe95067d1a39d01bac8e3b0633fa5ecaccbe4df8f7c8c3afd0ba100",
+    "run": 51679734358,
+    "attempt": 1
+  },
+  "structuralview/v1.0.0": {
+    "commit": "7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc",
+    "release_sha256": "619093d83bd34507c18c2ed5f92d201c67efcf3d44c7305caeba8ed881c1cf98",
+    "run": 51951621248,
+    "attempt": 1
+  },
+  "structuralview/v1.0.0-alpha.1": {
+    "commit": "dfa2a651168de57c7f7799da46d52ed192a6a78d6b1ecacd43daa4f0f21bd04d",
+    "release_sha256": "f6350a63b192332322f4935af7b57dced4771a2efdacbf651cf1a8640848c3ef",
+    "run": 51680679184,
+    "attempt": 1
+  },
+  "structuralview/v1.0.1": {
+    "commit": "d61fc3045c4991e1152b690455b253936d1425f0c59e7f142ef48818ae3d6276",
+    "release_sha256": "ad4963dc6052a4ab3db8140270ff6061b2205d434a030e2b183204f9c4d8a7b2",
+    "run": 52005851317,
+    "attempt": 1
+  },
+  "valuecollections/v1.1.0": {
+    "commit": "7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc",
+    "release_sha256": "5403f2440a3867a7ac50ebe18d951744d8ee2ada1ed32f3c8bd87cf1e6161eba",
+    "run": 51953104843,
+    "attempt": 1
+  }
+}
