@@ -278,7 +278,7 @@ def render_status(site, commit):
     (target / "status.js").write_bytes((source / "status.js").read_bytes())
 
 
-def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, next_commits=None):
+def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, next_commits=None, report_ids=None):
     if commit is None:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=FOLDER, text=True).strip()
     if next_commits is None:
@@ -315,7 +315,7 @@ def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, n
             choices[name] = [(root + catalog.prefix(v) + locale, v) for v in versions[name]["versions"]]
             products[name] = choices[name][0][0]
         demo = products["StructuralView"] + "playground/"
-        body = landing.start(lang, home, "../" if ja else "ja/", info, products, demo, choices, apps)
+        body = landing.start(lang, home, "../" if ja else "ja/", info, products, demo, choices, apps, report_ids)
         body += landing.examples(lang, apps, rel) + "</main>" + footer(lang, home)
         page = document(lang, rel, "不変なモデルを扱う .NET ライブラリ" if ja else ".NET libraries for immutable models", body)
         dest = site / locale

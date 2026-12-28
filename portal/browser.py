@@ -11,7 +11,7 @@ from urllib.parse import urljoin, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
-from assemble import Links, PRODUCTS, entry_routes, read, verify
+from assemble import Links, PRODUCTS, entry_routes, read, report_targets, verify
 from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, has_sv, prefix, stage as channel
 from live import PROJECT_URL
 from status_browser import check_status
@@ -289,6 +289,9 @@ def check_examples(page, base, home, lang, screens):
             page.screenshot(path=screens / f"{slug}-{width}.png", full_page=True, animations="disabled")
     page.locator("header a.brand").click()
     expect(page).to_have_url(home + "#examples")
+    # Fragment navigation can move focus after the URL changes. Let the returning
+    # document finish loading before check_factory sends Enter to the next link.
+    page.wait_for_load_state("load")
     print(f"Verified {slug} from {lang} at 390px and 1280px")
 
 
@@ -487,6 +490,8 @@ def check_search(page, base, root, lang, screens):
         page.goto(home)
     if page.locator("#search").is_visible():
         page.keyboard.press("Escape")
+    targets = report_targets(root) or set()
+    checked_report = False
     for name in PRODUCTS:
         if name == "StructuralView" and not has_sv(root):
             continue
@@ -498,11 +503,33 @@ def check_search(page, base, root, lang, screens):
         picker.locator("summary").press("Enter")
         expect(picker.locator("a").first).to_be_visible()
         urls = picker.locator("a").evaluate_all("rows => rows.map(a => a.href)")
-        if urls != [base + name + "/" + prefix(v) + locale for v in versions]:
+        expected = []
+        for version in versions:
+            expected.append(base + name + "/" + prefix(version) + locale)
+            key = f"Immutive.{name}-{version}"
+            if key in targets:
+                expected.append(home + "reports/#" + key)
+        if urls != expected:
             raise AssertionError(f"Incorrect version links for {name}")
         page.keyboard.press("Tab")
         expect(picker.locator("a").first).to_be_focused()
-        picker.locator("summary").press("Enter")
+        reports = picker.locator('a[href^="reports/#"]')
+        if not checked_report and reports.count():
+            checked_report = True
+            href = reports.first.get_attribute("href")
+            reports.first.press("Enter")
+            expect(page).to_have_url(home + href)
+            check_page(page, lang, screens, "archive")
+            expect(page.locator("li:target")).to_be_in_viewport()
+            alternate = base + ("" if locale else "ja/") + href
+            switch = page.locator("#locale-switch")
+            expect(switch).to_have_js_property("href", alternate)
+            switch.click()
+            expect(page).to_have_url(alternate)
+            expect(page.locator("li:target")).to_be_in_viewport()
+            page.goto(home)
+        else:
+            picker.locator("summary").press("Enter")
     missing = page.goto(base + "absent/old/entry.html")
     if missing.status != 404:
         raise AssertionError("Expected a real 404")
