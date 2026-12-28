@@ -51,6 +51,8 @@ AI は[起票・更新のパターン](issue-patterns.md)に沿って重複を�
 
 ### 着手と引継ぎ
 
+候補選定時や途中で範囲が広がったとき、引継ぎ時には、AI が[大きな Issue を自律的に分割する](issue-patterns.md#大きな-issue-を自律的に分割する)。分割後は各成果の効果と実現性を見直し、候補を再検索する。
+
 1. 自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ain-progress%20-label%3Aincident%20label%3Apriority-S%2Cpriority-A%2Cpriority-B%2Cpriority-C%20-label%3Ablocked%20-label%3Adecision) で対象分野の候補全体を確認する。上の判断とラベルにずれがあれば根拠を記して更新し、再検索する。着手条件を満たすものを `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に選ぶ。未分類・保留のものを自動選定しない。
 2. 受入条件・依存先・承認範囲・担当・進行中の PR と最新 main を照合する。着手が競合しないことを確認し、`in-progress` を追加し、`ready` を外して再取得する。状態の変更は排他制御にならない。競合や取得失敗を「空き」とみなさない。
 3. 待機時は `ready` と `in-progress` を外し、実機・依存待ちは [blocked](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Ablocked)、本人の判断が必要なら [decision](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Adecision)。理由と解除条件を Issue に記す。条件が整ったら再評価して該当ラベルを外す。保留・親の一覧は状態ラベルなし（Backlog）とする。独立して完了できる部分だけ子に分ける。
