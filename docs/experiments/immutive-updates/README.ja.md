@@ -1,0 +1,88 @@
+# Immutive.Updates
+
+[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](RESULTS.ja.md)
+
+宣言した項目から実行時に変更箇所を選べます。変更した子から親まで一度ずつ検証し、複数行をキーでまとめて更新できます。.NET 10 と Immutive.Invariants 1.0.0 向けのローカルな実験版です。生成器は .NET 10 SDK のコンパイラで動作します。
+
+## 試す
+
+Python 3.10 以上と .NET SDK 10.0.405（同じ機能帯の後続パッチ可）を用意します。このディレクトリで初回だけ [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) を取得し、SHA-256 を照合してから実験用パッケージを作成します。試作の名前と版は仮のものです。
+
+```sh
+python3 verify.py --fetch
+dotnet run --project samples/Orders -c Release
+```
+
+オフラインでは事前に公式の `Immutive.Invariants.1.0.0.nupkg` を `packages/` に置き、`--fetch` を省きます。ハッシュは [verify.py](verify.py) に固定しています。
+
+注文の 1 行が拒否されると全行の原本が残ります。数量を直して再度確定します。`10 Quantity InStock` と `Committed 9 units` が順に表示されます。
+
+## 編集できる項目を宣言する
+
+検証済みの Line に Quantity.Units と null 許容の Note がある例です。モデルと同じコンパイルに部分構造体を加えます。[定義と実行例](samples/Orders/Program.cs) を参照してください。
+
+```csharp
+using Immutive.Updates;
+
+public partial struct LineChanges
+{
+    [GenerateUpdates]
+    public static (int Units, string? Note) Read(Line row)
+        => (row.Quantity.Units, row.Note);
+}
+```
+
+## 変更を適用する
+
+検証済みの line に対する操作です。
+
+```csharp
+LineChanges edit = default;
+edit.SetUnits(5);
+edit.SetNote(null);
+if (edit.TryApply(line, out var updated, out var failure))
+    line = updated;
+```
+
+初期状態は全項目が未指定です。Set でゼロや null も指定でき、Clear で未指定に戻せます。Has で指定の有無、Get で変更値または原本の値を取得します。生成コードが変更した子から親まで既存のファクトリを呼びます。最初に失敗したファクトリの全違反と相対経路を返します。原本には検証済みで null でない値を渡してください。
+
+## 複数行を変更する
+
+整数の Id を持つ検証済みの明細が ImmutableArray に入っている例です。LineChanges の名前空間を using すると、生成されたキー付きの拡張メソッドを使えます。
+
+```csharp
+var edits = new UpdateBatch<int, Line, LineChanges>(row => row.Id);
+edits.SetUnits(10, 5);
+edits.SetNote(10, null);
+edits.SetUnits(20, 3);
+var preview = edits.Check(lines);
+if (edits.TryApply(lines, out var candidate, out var problems)
+    && candidate.Sum(row => row.Quantity.Units) <= 10)
+{
+    lines = candidate;
+    edits.Clear();
+}
+```
+
+各 setter はそのキーの指定した項目だけを変更します。`ClearUnits(10)` は数量の指定を取り消し、`Remove(10)` は行の変更を破棄します。`TryGet(key, out var edit)` は構造体のコピーを取り出し、`Set(key, edit)` は行の変更一式を置き換えます。`Check` では配列のコピーを作らず各行を検証します。`TryApply` は失敗時に原本の配列を返します。いずれも下書きは保持します。Invalid はファクトリでの失敗で、相対経路と違反を含みます。MissingKey、DuplicateKey、KeyChanged は対象の欠落、重複、キー変更です。指定されたキーについてだけ、指定された比較器で照合します。
+
+## 導入方法
+
+検査後、`packages/` の 2 個のパッケージをローカルで使用できます。この実験の場所が `../immutive-updates` の場合、別の .NET 10 モデルプロジェクトから次を実行します。再度復元する際にも、このフォルダーを NuGet のパッケージソースに含めてください。
+
+```sh
+dotnet package add Immutive.Updates --version 0.1.0-alpha.1 --source ../immutive-updates/packages
+```
+
+この実験のディレクトリで `dotnet run --project samples/Planning -c Release -- --urls http://localhost:5104` を実行し、http://localhost:5104 を開きます。先頭 2 行で人数を 1 人移す、班の上限をどちらかの行から変更する、終業を超える終了時刻を入力して終業も変更する、といった操作を試せます。変換に失敗した文字列も保持します。保存先はメモリだけで、版が違う場合は確定を拒否します。
+
+## 保証範囲と制約
+
+- 最上位の書き換え可能な partial struct に、属性を付けた静的な式形式のメソッドを一つ定義します。プロパティの経路か、複数の経路のタプルを返します。タプル要素名が API の名前を決めます。単項目の場合はメソッド名を使います。64 列を超えると複数のマスクを使います。重複・親子の重なり・暗黙の型変更・途中の null 許容モデルは拒否します。末端の null 許容項目は丸ごと置換でき、明示的な null も指定できます。
+- ルートと途中のモデルには同じコンパイル内の sealed な Invariants モデルを使用します。検証済みの非 null の値、決定的な規則、不変な行キーを前提とします。集合全体の規則、訂正する欄、文字列の変換や版の照合はアプリが担当します。[PlanRules](samples/Planning/Plan.cs) と [GridDraft](samples/Planning/GridDraft.cs) がその例です。任意の C# の依存関係は自動推論しません。
+- バッチは単一スレッドで使用します。同じ配列・対象の再検査は位置を再利用します。対象キーの追加や原本の差し替えで再走査します。Clear で参照中の原本を解放できます。ImmutableArray の変更成功時は配列の中身を 1 回コピーし、未変更の要素を共有します。追加・削除・キー変更・自動マージ・永続化は対象外です。別の版へ再適用する前に競合を確認してください。
+- UPD001〜003 は構造体・メソッドの形・宣言数、UPD004〜005 は経路・モデル、UPD006〜008 は対象の重複・型不一致・生成名の衝突を指摘します。
+
+## 再現方法
+
+Python 3.10 以上と .NET 10 SDK で `python3 verify.py` を実行すると、パッケージを作り直し、独立したキャッシュで正常例とコンパイル拒否例を検査します。`--no-pack` は前回作成したパッケージの検査、`--jit` は逆アセンブルの比較を追加します。任意の画面検査 `python3 tests/grid_ui.py` には Python 版 Playwright と Chromium が必要です。[測定記録](RESULTS.ja.md) に比較範囲を示します。

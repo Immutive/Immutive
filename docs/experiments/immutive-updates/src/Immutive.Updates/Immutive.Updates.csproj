@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>0.1.0-alpha.1</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <Authors>Immutive.Updates prototype</Authors>
+    <Description>Experimental, local build. Generate typed changes to validated models and apply them atomically to keyed rows.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../packages</PackageOutputPath>
+    <GeneratorName>Immutive.Updates.Generator</GeneratorName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.Invariants" Version="[1.0.0]" PrivateAssets="none" />
+    <ProjectReference Include="../$(GeneratorName)/$(GeneratorName).csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../$(GeneratorName)/bin/$(Configuration)/net10.0/$(GeneratorName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="../../README.md;../../README.ja.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

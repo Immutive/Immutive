@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Immutive.Updates/Immutive.Updates.csproj" />
+    <Project Path="src/Immutive.Updates.Generator/Immutive.Updates.Generator.csproj" />
+  </Folder>
+  <Folder Name="/samples/">
+    <Project Path="samples/Orders/Orders.csproj" />
+    <Project Path="samples/Planning/Planning.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BatchTests/BatchTests.csproj" />
+    <Project Path="tests/GeneratorTests/GeneratorTests.csproj" />
+  </Folder>
+</Solution>

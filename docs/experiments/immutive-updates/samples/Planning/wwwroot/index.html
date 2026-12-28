@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>当日の作業計画 · Immutive</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#182d3e;--muted:#506577;--line:#dce4e9;--teal:#07695f;--bad:#aa3032}
+body{margin:0;background:#f5f8fa;color:var(--ink);font:14px/1.55 system-ui,"Yu Gothic",sans-serif}
+button,input{font:inherit;color:inherit;border:1px solid #cbd6de;background:white;border-radius:6px}
+button{cursor:pointer;padding:8px 18px;font-weight:600}
+button:hover:enabled{background:#edf4f5}
+button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:3px solid #2980bd;outline-offset:2px}
+input{width:100%;min-width:0;padding:6px 11px;font-size:16px;line-height:1.4;text-align:right;font-variant-numeric:tabular-nums}
+input:hover{border-color:#78a49f}
+input.edited{background:#e1f6f0;border-color:#4b9e92;color:#00554d}
+input[aria-invalid=true]{background:#fff1ef;border-color:#cb4c4d;color:var(--bad)}
+input:focus{outline:2px solid var(--teal);outline-offset:1px}
+header{background:white;border-bottom:1px solid var(--line)}
+.wrap{max-width:1160px;margin:auto;padding-inline:32px}
+nav,.heading,.toolbar,.buttons,.closing,.note{display:flex;align-items:center;gap:12px}
+nav{height:60px;color:var(--muted);font-size:13px}
+nav b{font-size:19px;letter-spacing:-.4px;color:var(--ink)}
+nav svg{margin-right:-5px}
+#version{margin-left:auto;font-variant-numeric:tabular-nums}
+.heading,.toolbar{justify-content:space-between;flex-wrap:wrap}
+.heading{margin:30px 0 20px}
+h1{font-size:26px;letter-spacing:.02em;margin:0 0 4px;line-height:1.35}
+p{margin:0;color:var(--muted)}
+.closing{gap:9px;font-weight:600}
+.closing input{width:88px}
+#closeError{max-width:300px}
+.card{background:#fff;box-shadow:0 3px 8px #102c4206;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.scroll{overflow:auto}
+table{width:100%;min-width:700px;border-collapse:collapse;table-layout:fixed}
+th,td{padding:10px 15px;vertical-align:top;text-align:left;border-bottom:1px solid var(--line)}
+thead th{color:#3e5366;background:#f0f5f7;font-size:13px;white-space:nowrap;vertical-align:middle}
+thead th:nth-child(n+3){text-align:right;padding-right:25px}
+th button{padding:0;border:none;border-radius:0;background:none}
+th button:hover:enabled{color:var(--teal);text-decoration:underline}
+th button span{font-size:14px;margin-left:6px;color:var(--teal)}
+tbody tr:last-child>*{border:0}
+tbody tr:focus-within{background:#f7fbfa}
+tbody th,tbody td:first-child{padding-top:17px}
+tbody th{font-weight:500;overflow-wrap:anywhere}
+.team{display:inline-block;font-size:13px;border-radius:5px;font-weight:600;padding:2px 9px;background:#e6efff;color:#25518d}
+.team.alt{background:#eeeafb;color:#4e448e}
+small{display:block;color:var(--bad);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+#closeError:not(:empty){margin-top:5px}
+small:not(:empty){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#message{white-space:pre-line;display:block}
+#message[data-tone=error]{font-size:14px;font-weight:500}
+#changes:empty{display:none}
+.note{font-size:13px;align-items:start;color:var(--muted);margin:16px 2px 0;gap:8px}
+.note svg{flex:none;margin-top:2px}
+.toolbar{border-top:1px solid var(--line);padding:16px 20px;gap:14px;background:#fbfcfd}
+.status{flex:1 1 240px;color:var(--muted);overflow-wrap:anywhere}
+#message[data-tone=error]{color:var(--bad)}
+#message[data-tone=good]{color:var(--teal)}
+#changes{font-variant-numeric:tabular-nums;color:var(--teal);font-weight:650}
+#changes:not(:empty){margin-right:12px}
+#commit{background:var(--teal);border-color:var(--teal);color:white;min-width:104px}
+#commit:hover:enabled{background:#07514b}
+@media(max-width:760px){
+.wrap{padding-inline:14px}
+nav{height:50px}
+.heading{margin:22px 0 15px}
+h1{font-size:22px}
+p,.status{font-size:13px}
+.toolbar{padding:13px;gap:9px}
+.buttons{margin-left:auto}
+th,td{padding:9px}
+thead th:nth-child(n+3){padding-right:18px}
+}
+</style>
+<header><nav class="wrap" aria-label="アプリ">
+  <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" fill="#087469"><rect x="1" y="1" width="10" height="24" rx="3"/><rect x="15" y="1" width="10" height="10" rx="3" fill="#67bdb1"/><rect x="15" y="15" width="10" height="10" rx="3"/></svg>
+  <b>Immutive</b><span aria-hidden="true">/</span>計画編集<span id="version"></span>
+</nav></header>
+<main class="wrap">
+  <div class="heading">
+    <div><h1>当日の作業計画</h1><p>時間は始業からの分数で入力します。各作業は終業までに終えてください。</p></div>
+    <div><div class="closing"><label for="close">終業</label><input id="close" disabled inputmode="numeric" aria-describedby="closeError" autocomplete="off">分</div><small id="closeError"></small></div>
+  </div>
+  <section class="card" aria-label="作業の編集">
+    <div class="scroll">
+      <table aria-label="班ごとの作業と時間、人数" aria-describedby="help">
+        <colgroup><col style="width:16%"><col style="width:24%"><col><col><col><col style="width:18%"></colgroup>
+        <thead><tr>
+          <th scope="col" aria-sort="ascending"><button data-sort="team">班<span aria-hidden="true">↑</span></button></th>
+          <th scope="col"><button data-sort="job">作業<span aria-hidden="true">↕</span></button></th>
+          <th scope="col">開始（分）</th><th scope="col">終了（分）</th><th scope="col">人数</th><th scope="col">班の上限（人）</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="toolbar">
+      <div class="status" role="status" aria-live="polite" aria-atomic="true"><span id="changes"></span><span id="message">読み込み中…</span></div>
+      <div class="buttons">
+        <button id="retry" hidden>再読込</button>
+        <button id="cancel" disabled>取消</button><button id="commit" disabled>確定</button>
+      </div>
+    </div>
+  </section>
+  <div class="note" id="help">
+    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.6" fill="none"><circle cx="10" cy="10" r="8"/><path d="M10 9v5 M10 5.5v1.8"/></svg>
+    <p>班の上限は同じ班の全行で共有します。班内で人数を移すときは、両方の行を直してからまとめて確定できます。</p>
+  </div>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const columns = { start:'開始', end:'終了', workers:'人数', limit:'班の上限' };
+const key = ({team,job,field}) => [team,job,field].join('/');
+const cells = new Map(), draft = new Map();
+let plan, busy = false, conflict = false, sequence = 0, timer, checking;
+let sortField = 'team', direction = 1;
+const tableRows = [];
+function message(text, tone = '') {
+  $('message').textContent = text;
+  $('message').dataset.tone = tone;
+}
+function controls() {
+  $('changes').textContent = draft.size ? '変更 ' + draft.size + ' 件' : '';
+  $('cancel').disabled = busy || (!draft.size && !conflict);
+  $('commit').disabled = busy || !draft.size || conflict;
+  $('retry').hidden = busy || !!plan;
+  for (const cell of cells.values())
+    for (const {input} of cell.views) input.readOnly = busy;
+}
+// One draft value per domain field. Different rows can point at the same team limit.
+function bind(input, hint, ref, original) {
+  const id = key(ref);
+  if (!cells.has(id)) cells.set(id, {original:String(original), views:[]});
+  const cell = cells.get(id);
+  cell.views.push({input, hint});
+  input.value = cell.original;
+  input.title = '';
+  input.classList.remove('edited');
+  input.removeAttribute('aria-invalid');
+  hint.textContent = '';
+  input.dataset.cell = id;
+  input.oninput = () => {
+    if (input.value === cell.original) draft.delete(id);
+    else draft.set(id, {...ref, text:input.value});
+    for (const view of cell.views) {
+      if (view.input !== input) view.input.value = input.value;
+      view.input.classList.toggle('edited', draft.has(id));
+    }
+    invalidate();
+    controls();
+    if (conflict) { showConflict(); return; }
+    if (!draft.size) { message('変更はありません'); return; }
+    message('確認中…');
+    timer = setTimeout(() => submit(false), 150);
+  };
+}
+function render(data) {
+  plan = data;
+  draft.clear(); cells.clear(); tableRows.length = 0;
+  conflict = false;
+  $('version').textContent = '確定版 ' + plan.version;
+  $('rows').replaceChildren();
+  $('close').disabled = false;
+  bind($('close'), $('closeError'), {team:0,job:0,field:'close'}, plan.close);
+  const teams = [...new Set(plan.rows.map(r => r.team))];
+  for (const r of plan.rows) {
+    const tr = document.createElement('tr');
+    const badge = document.createElement('span');
+    badge.className = 'team' + (teams.indexOf(r.team)%2 ? ' alt' : '');
+    badge.textContent = r.teamName;
+    tr.insertCell().append(badge);
+    const title = document.createElement('th');
+    title.scope = 'row'; title.textContent = r.jobName; tr.append(title);
+    for (const [field, label] of Object.entries(columns)) {
+      const input = document.createElement('input'), hint = document.createElement('small');
+      hint.id = 'issue-' + r.team + '-' + r.job + '-' + field;
+      input.autocomplete = 'off'; input.inputMode = 'numeric';
+      input.setAttribute('aria-label', [r.teamName,r.jobName,label].join(' '));
+      input.setAttribute('aria-describedby', hint.id);
+      bind(input, hint, {team:r.team,job:field === 'limit' ? 0 : r.job,field}, r[field]);
+      tr.insertCell().append(input,hint);
+    }
+    tableRows.push({r,tr});
+  }
+  sortRows();
+}
+function sortRows() {
+  const active = document.activeElement;
+  const keep = active instanceof HTMLInputElement && $('rows').contains(active);
+  const selection = keep && [active.selectionStart, active.selectionEnd];
+  const scroll = $('rows').closest('.scroll');
+  const left = scroll.scrollLeft;
+  tableRows.sort(({r:a},{r:b}) => {
+    const diff = sortField === 'team' ? a.team - b.team :
+      a.jobName.localeCompare(b.jobName, 'ja', {numeric:true});
+    return direction * diff || a.team - b.team || a.job - b.job;
+  });
+  for (const {tr} of tableRows) $('rows').append(tr);
+  if (keep) { active.focus({preventScroll:true}); active.setSelectionRange(...selection); }
+  scroll.scrollLeft = left;
+}
+for (const b of document.querySelectorAll('[data-sort]')) {
+  b.onmousedown = event => { if (document.activeElement instanceof HTMLInputElement) event.preventDefault(); };
+  b.onclick = () => {
+    direction = b.dataset.sort === sortField ? -direction : 1;
+    sortField = b.dataset.sort;
+    for (const other of document.querySelectorAll('[data-sort]')) {
+      other.parentElement.removeAttribute('aria-sort');
+      other.querySelector('span').textContent = '↕';
+    }
+    b.parentElement.setAttribute('aria-sort', direction === 1 ? 'ascending' : 'descending');
+    b.querySelector('span').textContent = direction === 1 ? '↑' : '↓';
+    sortRows();
+  };
+}
+function displayErrors(errors) {
+  const grouped = new Map();
+  for (const e of errors) {
+    const id = key(e);
+    if (!grouped.has(id)) grouped.set(id,new Set());
+    grouped.get(id).add(e.message);
+  }
+  for (const [id, cell] of cells) {
+    const issue = [...(grouped.get(id) || [])].join(' ');
+    for (const {input, hint} of cell.views) {
+      input.title = issue;
+      if (issue) input.setAttribute('aria-invalid','true');
+      else input.removeAttribute('aria-invalid');
+      hint.textContent = issue;
+    }
+  }
+}
+function invalidate() {
+  sequence++;
+  clearTimeout(timer);
+  checking?.abort();
+  displayErrors([]);
+}
+function showConflict() {
+  message('別の操作で更新されました。入力を控えた後、取消で最新版を読み込めます。','error');
+}
+async function request(path, options) {
+  const response = await fetch('/api/'+path, {cache:'no-store',...options});
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+async function submit(commit) {
+  if (busy || !draft.size || conflict) return;
+  clearTimeout(timer);
+  checking?.abort();
+  const seq = ++sequence;
+  if (commit) { busy = true; controls(); message('確定中…'); }
+  else checking = new AbortController();
+  try {
+    const result = await request(commit ? 'commit' : 'check', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({version:plan.version, changes:[...draft.values()]}),
+      signal:commit ? undefined : checking.signal
+    });
+    if (seq !== sequence) return;
+    if (result.conflict) { conflict = true; showConflict(); return; }
+    if (!result.ok) {
+      const errors = result.errors ?? [];
+      displayErrors(errors);
+      message([...new Set(errors.map(e => e.message))].join('\n') || '入力を確認してください。','error');
+      if (commit) document.querySelector('input[aria-invalid=true]')?.focus();
+      return;
+    }
+    if (commit) {
+      if (!result.plan) throw new Error('missing plan');
+      displayErrors([]); render(result.plan); message('更新を確定しました。','good');
+    } else { displayErrors([]); message('確定できます。','good'); }
+  } catch (e) {
+    if (seq === sequence && e.name !== 'AbortError')
+      message('通信に失敗しました。入力は保持しています。再度お試しください。','error');
+  } finally {
+    if (seq === sequence) { busy = false; controls(); }
+  }
+}
+async function load() {
+  busy = true; controls(); message('読み込み中…');
+  try {
+    render(await request('plan')); message('変更はありません');
+  } catch {
+    message('読み込めませんでした。もう一度お試しください。','error');
+  } finally { busy = false; controls(); }
+}
+$('retry').onclick = load;
+$('commit').onclick = () => submit(true);
+$('cancel').onclick = () => {
+  invalidate();
+  if (conflict) { load(); return; }
+  render(plan); controls(); message('変更を取り消しました。');
+};
+load();
+</script>
+</html>

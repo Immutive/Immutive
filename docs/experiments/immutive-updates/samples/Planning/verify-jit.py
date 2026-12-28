@@ -1,0 +1,22 @@
+"""Optional verification. Build in Release with .NET 10 first."""
+import difflib, os, subprocess, tempfile
+from pathlib import Path
+
+assembly = Path(__file__).resolve().parent / "bin/Release/net10.0/Planning.dll"
+with tempfile.TemporaryDirectory() as tmp:
+    log = Path(tmp) / "jit.txt"
+    env = dict(os.environ, DOTNET_TieredCompilation="0", DOTNET_JitDisasm="*Changes:TryApply",
+               DOTNET_JitStdOutFile=str(log))
+    subprocess.run(["dotnet", str(assembly), "--test"], check=True, env=env)
+    methods = {s.split("(")[0]: s.splitlines()[1:]
+               for s in log.read_text().split("; Assembly listing for method ")[1:]}
+    manual = methods["Demo.RowComparison+ManualChanges:TryApply"]
+    generated = methods["Demo.JobChanges:TryApply"]
+    if not manual or not generated:
+        raise SystemExit("Missing disassembly.")
+    # Informational comparison. Show every difference, including JIT helper calls.
+    print("Exact match excluding method signature:", manual == generated)
+    for name, listing in (("Hand", manual), ("Generated", generated)):
+        print(name, next(s for s in listing if "Total bytes of code" in s))
+    if manual != generated:
+        print("\n".join(difflib.unified_diff(manual, generated, "Hand", "Generated", lineterm="")))

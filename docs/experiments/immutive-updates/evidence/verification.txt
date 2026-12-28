@@ -1,0 +1,69 @@
+10.0.405
+  Determining projects to restore...
+  Restored ./src/Immutive.Updates.Generator/Immutive.Updates.Generator.csproj (in 190 ms).
+  Restored ./tests/BatchTests/BatchTests.csproj (in 234 ms).
+  Restored ./src/Immutive.Updates/Immutive.Updates.csproj (in 499 ms).
+  Restored ./tests/GeneratorTests/GeneratorTests.csproj (in 499 ms).
+  Restored ./samples/Planning/Planning.csproj (in 499 ms).
+  Restored ./samples/Orders/Orders.csproj (in 3 ms).
+  Orders -> ./samples/Orders/bin/Release/net10.0/Orders.dll
+  Planning -> ./samples/Planning/bin/Release/net10.0/Planning.dll
+  Immutive.Updates.Generator -> ./src/Immutive.Updates.Generator/bin/Release/net10.0/Immutive.Updates.Generator.dll
+  Immutive.Updates -> ./src/Immutive.Updates/bin/Release/net10.0/Immutive.Updates.dll
+  BatchTests -> ./tests/BatchTests/bin/Release/net10.0/BatchTests.dll
+  GeneratorTests -> ./tests/GeneratorTests/bin/Release/net10.0/GeneratorTests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:40.35
+10 Quantity InStock
+Committed 9 units
+PASS  defaults, aliases, sibling updates, failures, clearing, 65 columns
+PASS  hand-written vs generated, 135 accepted and 1305 rejected
+Prepared TryApply only, 7 alternating rounds, median ns/op and B/op
+No changes       hand     7.7 ns     0.0 B    generated     8.8 ns     0.0 B
+Clear note       hand   106.2 ns    48.0 B    generated    97.1 ns    48.0 B
+Both branches    hand   150.4 ns   144.0 B    generated   161.0 ns   144.0 B
+Root rejected    hand   200.1 ns   328.0 B    generated   200.4 ns   328.0 B
+Batch checks passed: 30
+Replace 1 of 1024 rows, same source, 7 rounds, median per update
+Hand, full scan              2855.5 ns    8248.0 B
+Batch, new + Set + scan     13562.7 ns    8560.0 B
+Hand, known position         1498.3 ns    8248.0 B
+Batch, cached TryApply       1518.5 ns    8248.0 B
+入力時と確定時の受否・診断が 2880 組で一致。
+階層・入力・共有・版の検査 36 件すべて成功。
+変更指定8通りの計 567 件で手書きと一致（成功 110 件、拒否 457 件）。
+成功時の TryApply の割当量（B/回、変更の準備は除外）
+Workers・End・Start の順で 1 が指定あり    手書き    生成
+  000                                          0.00    0.00
+  001                                         64.00   64.00
+  010                                         64.00   64.00
+  011                                         64.00   64.00
+  100                                         40.00   40.00
+  101                                         64.00   64.00
+  110                                         64.00   64.00
+  111                                         64.00   64.00
+TryApply の IL 長（バイト）  手書き 174、生成 174
+Exact match excluding method signature: False
+Hand ; Total bytes of code 343
+Generated ; Total bytes of code 344
+--- Hand
++++ Generated
+@@ -138,10 +138,10 @@
+ G_M000_IG18:                ;; offset=0x0139
+        mov      edi, 0x50D
+        mov      rsi, <address>
+-       call     CORINFO_HELP_STRCNS
++       call     [CORINFO_HELP_STRCNS]
+        mov      rdi, rax
+        call     [System.ArgumentNullException:Throw(System.String)]
+        int3
+
+-; Total bytes of code 343
++; Total bytes of code 344
+
+PASS  all 16 invalid declarations and calls rejected at their annotated lines
+All consumer and diagnostic checks passed.
