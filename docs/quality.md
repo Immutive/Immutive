@@ -26,7 +26,15 @@ python3 -B eng/vc_evidence.py --source run.json --source-sha256 "$trusted_sha256
 
 `trusted_sha256` は取得時に独立に固定した run.json の SHA-256（小文字64桁）です。検査時に入力一式から計算し直した値では出所を確認できません。信頼できる記録がない場合は未確認のままにします。
 
-成功時は同じ実物での Linux `full` と Windows `shared-input` を照合し、各 TRX の個別結果から数えた件数を `job_tests` に返します。ソース試験を含むため、配布物を直接実行した試験数には使えません。入力不足や不一致は非ゼロで終了します。公開の成否、性能、カバレッジは判定せず、既存の報告も変更しません。
+成功時は同じ実物での Linux `full` と Windows `shared-input` を照合し、各 TRX の個別結果から数えた件数を `job_tests` に返します。ソース試験を含むため、配布物を直接実行した試験数には使えません。入力不足や不一致は非ゼロで終了します。公開の成否や性能は判定せず、既存の報告も変更しません。
+
+#### Linux のソースカバレッジも検算する
+
+上のコマンドの末尾に `--coverage` を付けます。指定しない場合は従来どおり試験件数だけを照合します。追加指定には `--no-lazy-fetch` を使える Git と、対象コミットのオブジェクトがローカルに必要です。作業中のソースには依存せず、対象コミットから読み取ったソース、テストプロジェクト、収集設定を使います。ここでは`net10.0` の試験、対象コミットの `global.json` と同じ SDK 版、手元と同じ[集計器](../products/ValueCollections/eng/coverage_summary.py)、回帰基準を指定しない測定だけを扱います。対象コミットのコードは実行しません。
+
+Linux の TRX の添付先・時刻と Cobertura XML を対応付け、バイト列が同じ複製を一度だけ集計します。集計結果を `coverage-summary.json` のファイル別明細・測定条件と `verification.json` の記録に照合します。材料不足や不一致なら非ゼロで終了し、カバレッジは未確認です。同じ実行の元 ZIP と指定コミットが揃っているか確認してください。
+
+成功時は `linux_source_coverage` に元 XML の SHA-256、測定条件、`components` を追加します。`runtime` と `analyzer` ごとに、手書き部分（`handwritten`）の行（`lines`）と分岐（`branches`）を `covered` / `total` で読めます。手書き部分で分母がゼロなら照合を止めます。生成部分（`generated`）の 0/0 は割合なし（`null`）です。Windows や nupkg 自体のカバレッジ、契約の正しさ、回帰の有無は判定できません。
 
 ## 報告する範囲
 

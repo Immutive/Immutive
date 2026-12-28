@@ -36,9 +36,8 @@ class Digest(unittest.TestCase):
         with self.assertRaises(ValueError):
             vc.pdb(assembly(b"unexpected"))
 
-    def build(self, folder, system, text):
+    def build(self, folder, system, text, commit="f" * 64):
         folder.mkdir()
-        commit = "f" * 64
         spec = (f'<package><metadata><id>{vc.PACKAGE}</id>\n<version>1.2.0</version>'
                 f'<repository commit="{commit}" url="https://github.com/Immutive/Immutive"/>'
                 '</metadata></package>')
