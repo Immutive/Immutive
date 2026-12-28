@@ -104,7 +104,83 @@ internal static class Tests
         Throws<InvalidOperationException>(() => reentrant.Check(rows));
         reentrant.Clear();
         Assert(reentrant.Count == 0);
+        CheckSharedIndex(rows);
         Console.WriteLine($"Batch checks passed: {count}");
         BatchComparison.Run();
+    }
+
+    private static void CheckSharedIndex(ImmutableArray<Reading> rows)
+    {
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        int reads = 0;
+        bool interrupt = false;
+        var index = new RowIndex<string, Reading>(r =>
+        {
+            reads++;
+            if (interrupt && r.Sensor == "B") throw new ApplicationException();
+            return r.Sensor;
+        }, comparer);
+
+        var first = index.CreateBatch<Changes>();
+        Assert(first.Check(rows).Count == 0 && reads == 0);
+        first.SetAmount("a", 11);
+        Assert(first.Check(rows).Count == 0 && reads == rows.Length + 1);
+
+        // Even a previously untargeted sensor in a new batch needs only the replacement key check.
+        var second = index.CreateBatch<Changes>();
+        second.SetAmount("c", 12);
+        Assert(second.TryApply(rows, out var next, out _) && reads == rows.Length + 2);
+        Assert(next[2].Value == 12 && ReferenceEquals(next[0], rows[0]) && rows[2].Value == 8);
+        second.Remove("C");
+        second.SetAmount("b", 13);
+        Assert(second.TryApply(rows, out next, out _) && next[1].Value == 13 && reads == rows.Length + 3);
+
+        index.Clear();
+        reads = 0;
+        var fresh = index.CreateBatch<Changes>();
+        fresh.SetAmount("a", 14);
+        Assert(fresh.Check(rows).Count == 0 && reads == rows.Length + 1);
+        fresh.Clear();
+        fresh.SetAmount("a", 14);
+        Assert(fresh.Check(rows).Count == 0 && reads == rows.Length + 2);
+
+        // A failed rebuild has seen A at position 1. That must never affect the old array.
+        ImmutableArray<Reading> moved = [rows[2], rows[0], rows[1]];
+        interrupt = true;
+        Throws<ApplicationException>(() => fresh.Check(moved));
+        interrupt = false;
+        var retry = index.CreateBatch<Changes>();
+        retry.SetAmount("A", 15);
+        Assert(retry.TryApply(rows, out next, out _) && next[0].Value == 15 && ReferenceEquals(next[1], rows[1]));
+        Assert(fresh.TryApply(moved, out next, out _) && next[1].Value == 14 && ReferenceEquals(next[0], rows[2]));
+        Assert(first.TryApply(rows, out next, out _) && next[0].Value == 11 && rows[0].Value == 2);
+
+        RowIndex<string, Reading>? recursive = null;
+        recursive = new(r => { recursive!.Clear(); return r.Sensor; });
+        var interrupted = recursive.CreateBatch<Changes>();
+        interrupted.SetAmount("a", 5);
+        Throws<InvalidOperationException>(() => interrupted.Check(rows));
+        recursive.Clear();
+
+        // Both paths must ignore unrelated duplicates and reject the whole batch on a bad target.
+        ImmutableArray<Reading> ambiguous = [rows[0], Reading.Create("a", 9), rows[1]];
+        var scan = new UpdateBatch<string, Reading, Changes>(r => r.Sensor, comparer);
+        foreach (var batch in new[] { scan, index.CreateBatch<Changes>() })
+        {
+            batch.SetAmount("b", 16);
+            Assert(batch.TryApply(ambiguous, out next, out _) && next[2].Value == 16);
+            batch.SetAmount("a", 17);
+            batch.SetAmount("missing", 18);
+            Assert(!batch.TryApply(ambiguous, out next, out var problems) && next == ambiguous);
+            Assert(problems.Count == 2 &&
+                problems.Any(p => p.Key == "a" && p.Kind == UpdateProblemKind.DuplicateKey) &&
+                problems.Any(p => p.Key == "missing" && p.Kind == UpdateProblemKind.MissingKey));
+            batch.Clear();
+            batch.SetName("b", "D");
+            Assert(!batch.TryApply(rows, out next, out problems) && next == rows &&
+                problems is [{ Kind: UpdateProblemKind.KeyChanged }]);
+            batch.SetName("B", "b");
+            Assert(batch.TryApply(rows, out next, out _) && next[1].Sensor == "b" && rows[1].Sensor == "B");
+        }
     }
 }

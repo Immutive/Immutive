@@ -21,6 +21,23 @@ internal sealed class Plan
                 Make(1, "受入検査", 0, 10, 1), Make(2, "動作確認", 15, 30, 2),
                 Make(3, "出荷検査", 30, 40, 1)])
         ]);
+        return Validated(plan);
+    }
+
+    // Two teams share job IDs. Leave room for a valid 1 -> 2 -> 3 worker edit
+    // under the same 99-worker limit enforced in the regular sample.
+    public static Plan ForComparison(int jobsPerTeam)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(jobsPerTeam, 2);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(jobsPerTeam, 96);
+        Team MakeTeam(int id) => new(id, $"班 {id}", 99,
+            Enumerable.Range(1, jobsPerTeam).Select(j => Job.Create(j, $"作業 {j}",
+                WorkWindow.Create(0, 10), 1)).ToImmutableArray());
+        return Validated(new Plan(40, [MakeTeam(1), MakeTeam(2)]));
+    }
+
+    private static Plan Validated(Plan plan)
+    {
         var errors = new List<Problem>();
         PlanRules.Validate(plan, new GridDraft(), errors, full: true);
         if (errors.Count != 0) throw new InvalidOperationException();

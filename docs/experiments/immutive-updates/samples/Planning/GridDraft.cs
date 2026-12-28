@@ -15,7 +15,7 @@ internal readonly record struct Cell(int Team, int Job, Column Column)
     public Problem Report(string message) => new(Team, Job, Column.ToString().ToLowerInvariant(), message);
 }
 
-internal sealed class GridDraft
+internal sealed class GridDraft(IReadOnlyDictionary<TeamId, RowIndex<JobId, Job>>? indexes = null)
 {
     // A JobId is unique inside its team, not across the entire grid.
     private readonly Dictionary<TeamId, UpdateBatch<JobId, Job, JobChanges>> rows = new();
@@ -51,7 +51,9 @@ internal sealed class GridDraft
         touched.Add(key.Team);
         if (!rows.TryGetValue(key.Team, out var batch))
         {
-            batch = new UpdateBatch<JobId, Job, JobChanges>(static job => new JobId(job.Id));
+            batch = indexes is not null && indexes.TryGetValue(key.Team, out var index)
+                ? index.CreateBatch<JobChanges>()
+                : new UpdateBatch<JobId, Job, JobChanges>(Identify);
             rows.Add(key.Team, batch);
         }
         batch.Set(key.Job, changes);
@@ -65,11 +67,13 @@ internal sealed class GridDraft
 
     public void SetClose(int value) => closing = value;
 
+    internal static JobId Identify(Job job) => new(job.Id);
+
     // Each request contains the complete current draft. Decode all inputs first so a
     // malformed time blocks its pair regardless of which field arrived first.
-    public static GridDraft Read(Change[] changes)
+    public static GridDraft Read(Change[] changes, IReadOnlyDictionary<TeamId, RowIndex<JobId, Job>>? indexes = null)
     {
-        var draft = new GridDraft();
+        var draft = new GridDraft(indexes);
         var decoded = new Dictionary<Cell, int?>();
         foreach (var change in changes)
         {

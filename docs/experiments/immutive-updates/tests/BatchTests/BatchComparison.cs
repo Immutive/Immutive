@@ -1,6 +1,8 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using Batch = Immutive.Updates.UpdateBatch<string, BatchTests.Reading, BatchTests.Changes>;
+using SensorIndex = Immutive.Updates.RowIndex<string, BatchTests.Reading>;
 
 namespace BatchTests;
 
@@ -19,6 +21,8 @@ internal static class BatchComparison
         var rescan = Prepare();
         bool flip = false;
         var cached = Prepare();
+        var shared = NewIndex();
+        _ = Apply(Prepare(shared), rows);
         int position = Find(rows);
         (string Name, Func<ImmutableArray<Reading>> Run)[] cases =
         [
@@ -26,7 +30,9 @@ internal static class BatchComparison
             ("Batch, new + Set + scan", () => Apply(Prepare(), rows)),
             ("Batch, reused + rescan", () => Apply(rescan, (flip = !flip) ? rows : alternate)),
             ("Hand, known position", () => Hand(rows, position)),
-            ("Batch, cached TryApply", () => Apply(cached, rows))
+            ("Batch, cached TryApply", () => Apply(cached, rows)),
+            ("Index, cold + new batch", () => Apply(Prepare(NewIndex()), rows)),
+            ("Index, warm + new batch", () => Apply(Prepare(shared), rows))
         ];
 
         // Verify every row outside the timed loops.
@@ -57,6 +63,8 @@ internal static class BatchComparison
             double bytes = samples[i].Select(x => x.Bytes).Order().ElementAt(rounds / 2);
             Console.WriteLine($"{cases[i].Name,-25} {time,9:F1} ns  {bytes,8:F1} B");
         }
+        MeasureRetention(rows);
+        GC.KeepAlive(cases);
     }
 
     private static int Find(ImmutableArray<Reading> rows)
@@ -78,9 +86,11 @@ internal static class BatchComparison
         return rows.SetItem(index, next);
     }
 
-    private static Batch Prepare()
+    private static SensorIndex NewIndex() => new(static r => r.Sensor);
+
+    private static Batch Prepare(SensorIndex? index = null)
     {
-        var batch = new Batch(static r => r.Sensor);
+        var batch = index is null ? new Batch(static r => r.Sensor) : index.CreateBatch<Changes>();
         Changes changes = default;
         changes.SetAmount(Amount);
         batch.Set(Key, changes);
@@ -98,5 +108,32 @@ internal static class BatchComparison
         for (int i = 0; i < n; i++) GC.KeepAlive(run()[Position]);
         return (Stopwatch.GetElapsedTime(start).TotalNanoseconds / n,
             (GC.GetAllocatedBytesForCurrentThread() - before) / (double)n);
+    }
+
+    // The holding array and immutable source predate the baseline. These are heap
+    // estimates after full collections, separate from per-operation allocations.
+    private static void MeasureRetention(ImmutableArray<Reading> rows)
+    {
+        var indexes = new SensorIndex[128];
+        long before = GC.GetTotalMemory(true);
+        WarmIndexes(indexes, rows);
+        long warm = GC.GetTotalMemory(true);
+        foreach (var index in indexes) index.Clear();
+        long cleared = GC.GetTotalMemory(true);
+        GC.KeepAlive(indexes);
+        GC.KeepAlive(rows);
+        Console.WriteLine($"Estimated retained B/index ({indexes.Length} indexes sharing one source): " +
+            $"warm {(warm - before) / (double)indexes.Length:F1}, after Clear {(cleared - before) / (double)indexes.Length:F1}");
+    }
+
+    // Return before collecting so no transient batch or replacement array remains on the stack.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void WarmIndexes(SensorIndex[] indexes, ImmutableArray<Reading> rows)
+    {
+        for (int i = 0; i < indexes.Length; i++)
+        {
+            indexes[i] = NewIndex();
+            _ = Apply(Prepare(indexes[i]), rows);
+        }
     }
 }

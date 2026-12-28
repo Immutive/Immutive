@@ -7,14 +7,15 @@ namespace Immutive.Updates;
 /// Keep one batch per editing session and parent. Keys and source rows must be immutable.
 /// The selector must be pure and stable. Only targeted keys are checked for uniqueness.
 /// Operations are synchronous and single-threaded. Clear the batch after accepting a result.
-/// A batch retains its last indexed source until the batch is cleared, emptied or re-indexed.
+/// A standalone batch retains its last indexed source until cleared, emptied or re-indexed.
+/// A shared RowIndex owns its source independently of the lifetime of each draft.
 /// </remarks>
 public sealed class UpdateBatch<TKey, T, TUpdate>
     where TKey : notnull
     where T : class
     where TUpdate : struct, IUpdate<T>
 {
-    private const int Missing = -1, Duplicate = -2;
+    private const int Missing = RowIndex<TKey, T>.Missing, Duplicate = RowIndex<TKey, T>.Duplicate;
     private sealed class Entry(TUpdate update)
     {
         public TUpdate Update = update;
@@ -23,6 +24,7 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
 
     private readonly Func<T, TKey> selectKey;
     private readonly Dictionary<TKey, Entry> entries;
+    private readonly RowIndex<TKey, T>? shared;
     private ImmutableArray<T> indexed;
     private bool evaluating;
 
@@ -33,6 +35,9 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
         selectKey = keySelector;
         entries = new(comparer);
     }
+
+    internal UpdateBatch(Func<T, TKey> keySelector, IEqualityComparer<TKey>? comparer, RowIndex<TKey, T> index)
+        : this(keySelector, comparer) => shared = index;
 
     /// <summary>The number of distinct requested keys with non-empty updates.</summary>
     public int Count => entries.Count;
@@ -75,7 +80,7 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
         return removed;
     }
 
-    /// <summary>Discard the draft and release the index and references to the last source.</summary>
+    /// <summary>Discard the draft and its local positions. A shared RowIndex remains available.</summary>
     public void Clear()
     {
         EnsureIdle();
@@ -147,6 +152,13 @@ public sealed class UpdateBatch<TKey, T, TUpdate>
 
     private void Index(ImmutableArray<T> source)
     {
+        if (shared is not null)
+        {
+            var positions = shared.Positions(source);
+            foreach (var (key, entry) in entries)
+                entry.Index = positions.GetValueOrDefault(key, Missing);
+            return;
+        }
         // ImmutableArray equality compares backing storage. A sort, reload, or new
         // source must rebind every pending key. Do not cache an interrupted scan.
         if (indexed == source) return;

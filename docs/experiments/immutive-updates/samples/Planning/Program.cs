@@ -1,5 +1,10 @@
 using Demo;
 
+if (args.Contains("--compare-grid"))
+{
+    GridComparison.Run();
+    return;
+}
 if (args.Contains("--test"))
 {
     Checks.Run();
@@ -8,7 +13,8 @@ if (args.Contains("--test"))
 }
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
-var store = new PlanStore();
+var store = new PlanStore(builder.Configuration.GetValue<bool>("RowIndex"),
+    builder.Configuration.GetValue<int?>("JobsPerTeam") is int count ? Plan.ForComparison(count) : null);
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapGet("/api/plan", () => store.Read());
@@ -23,10 +29,11 @@ namespace Demo
     internal sealed record GridView(long Version, int Close, ViewRow[] Rows);
     internal sealed record Response(bool Ok, bool Conflict, List<Problem> Errors, GridView? Plan);
 
-    internal sealed class PlanStore
+    internal sealed class PlanStore(bool useIndex = false, Plan? initial = null)
     {
         private readonly object gate = new();
-        private Plan current = Plan.Sample();
+        private Plan current = initial ?? Plan.Sample();
+        private Dictionary<TeamId, RowIndex<JobId, Job>>? indexes;
         private long version = 1;
         private GridView Project() => new(version, current.Close,
             (from team in current.Teams from job in team.Jobs
@@ -45,7 +52,12 @@ namespace Demo
                 try
                 {
                     if (request.Changes is null) throw new ArgumentException("変更内容がありません。");
-                    draft = GridDraft.Read(request.Changes);
+                    // Only real teams can own an index. Never retain edits, input text or
+                    // an index for a user-supplied unknown team. Access is serialized by gate.
+                    if (useIndex)
+                        indexes ??= current.Teams.ToDictionary(t => new TeamId(t.Id),
+                            _ => new RowIndex<JobId, Job>(GridDraft.Identify));
+                    draft = GridDraft.Read(request.Changes, indexes);
                 }
                 catch (ArgumentException ex) { return new(false, false, [new(0,0,"plan",ex.Message)], null); }
 
@@ -56,7 +68,12 @@ namespace Demo
                 }
                 var next = current.TryCommit(draft, out var errors);
                 if (next is null) return new(false, false, errors, null);
-                if (!ReferenceEquals(current, next)) { current = next; version++; }
+                if (!ReferenceEquals(current, next))
+                {
+                    current = next;
+                    version++;
+                    indexes = null;
+                }
                 return new(true, false, [], Project());
             }
         }

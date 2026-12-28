@@ -1,0 +1,7 @@
+<Project>
+  <PropertyGroup>
+    <!-- .NET 10 Source Link rejects the repository's 64-digit commit IDs.
+         Use the same local-only build in a checkout and in a source archive. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>

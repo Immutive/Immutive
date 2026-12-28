@@ -1,6 +1,6 @@
 # Immutive.Updates
 
-[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](RESULTS.ja.md)
+[English](README.md) · [#289](https://github.com/Immutive/Immutive/issues/289) · [実験結果](INDEX.ja.md)
 
 宣言した項目から実行時に変更箇所を選べます。変更した子から親まで一度ずつ検証し、複数行をキーでまとめて更新できます。.NET 10 と Immutive.Invariants 1.0.0 向けのローカルな実験版です。生成器は .NET 10 SDK のコンパイラで動作します。
 
@@ -66,12 +66,32 @@ if (edits.TryApply(lines, out var candidate, out var problems)
 
 各 setter はそのキーの指定した項目だけを変更します。`ClearUnits(10)` は数量の指定を取り消し、`Remove(10)` は行の変更を破棄します。`TryGet(key, out var edit)` は構造体のコピーを取り出し、`Set(key, edit)` は行の変更一式を置き換えます。`Check` では配列のコピーを作らず各行を検証します。`TryApply` は失敗時に原本の配列を返します。いずれも下書きは保持します。Invalid はファクトリでの失敗で、相対経路と違反を含みます。MissingKey、DuplicateKey、KeyChanged は対象の欠落、重複、キー変更です。指定されたキーについてだけ、指定された比較器で照合します。
 
+## 別の下書きでも行の位置を使う
+
+同じ注文の原本を繰り返し検査するときは、行の検索結果を共有できます。各リクエストで新しいバッチを作る例です。
+
+```csharp
+var index = new RowIndex<int, Line>(row => row.Id);
+var first = index.CreateBatch<LineChanges>();
+first.SetUnits(10, 5);
+var initialErrors = first.Check(lines);
+
+var second = index.CreateBatch<LineChanges>();
+second.SetNote(20, null);
+var revisedErrors = second.Check(lines);
+index.Clear();
+```
+
+最初の検査で全行のキーと位置を記録します。2 回目は明細 20 の備考だけを検査します。明細 10 の変更は引き継ぎません。同じ原本の別の行にも索引を使えます。配列が変わると自動で再構築します。入力のたびに下書き全体を渡す必要があります。
+
+同じ親・版ごとに索引を分け、単一スレッドで使います。バッチの `Clear()` は自分の下書きだけを消します。共有索引が保持する配列を解放するには `index.Clear()` を呼ぶか索引ごと破棄します。キーの重複は変更対象だけがエラーになります。初回構築と保持メモリが必要です。版の一致と親の制約は引き続きアプリが検証します。
+
 ## 導入方法
 
 検査後、`packages/` の 2 個のパッケージをローカルで使用できます。この実験の場所が `../immutive-updates` の場合、別の .NET 10 モデルプロジェクトから次を実行します。再度復元する際にも、このフォルダーを NuGet のパッケージソースに含めてください。
 
 ```sh
-dotnet package add Immutive.Updates --version 0.1.0-alpha.1 --source ../immutive-updates/packages
+dotnet package add Immutive.Updates --version 0.1.0-alpha.2 --source ../immutive-updates/packages
 ```
 
 この実験のディレクトリで `dotnet run --project samples/Planning -c Release -- --urls http://localhost:5104` を実行し、http://localhost:5104 を開きます。先頭 2 行で人数を 1 人移す、班の上限をどちらかの行から変更する、終業を超える終了時刻を入力して終業も変更する、といった操作を試せます。変換に失敗した文字列も保持します。保存先はメモリだけで、版が違う場合は確定を拒否します。
@@ -80,9 +100,11 @@ dotnet package add Immutive.Updates --version 0.1.0-alpha.1 --source ../immutive
 
 - 最上位の書き換え可能な partial struct に、属性を付けた静的な式形式のメソッドを一つ定義します。プロパティの経路か、複数の経路のタプルを返します。タプル要素名が API の名前を決めます。単項目の場合はメソッド名を使います。64 列を超えると複数のマスクを使います。重複・親子の重なり・暗黙の型変更・途中の null 許容モデルは拒否します。末端の null 許容項目は丸ごと置換でき、明示的な null も指定できます。
 - ルートと途中のモデルには同じコンパイル内の sealed な Invariants モデルを使用します。検証済みの非 null の値、決定的な規則、不変な行キーを前提とします。集合全体の規則、訂正する欄、文字列の変換や版の照合はアプリが担当します。[PlanRules](samples/Planning/Plan.cs) と [GridDraft](samples/Planning/GridDraft.cs) がその例です。任意の C# の依存関係は自動推論しません。
-- バッチは単一スレッドで使用します。同じ配列・対象の再検査は位置を再利用します。対象キーの追加や原本の差し替えで再走査します。Clear で参照中の原本を解放できます。ImmutableArray の変更成功時は配列の中身を 1 回コピーし、未変更の要素を共有します。追加・削除・キー変更・自動マージ・永続化は対象外です。別の版へ再適用する前に競合を確認してください。
+- バッチは単一スレッドで使用します。同じ配列・対象の再検査は位置を再利用します。単独のバッチは対象キーの追加や原本の差し替えで再走査し、Clear で参照中の原本を解放できます。ImmutableArray の変更成功時は配列の中身を 1 回コピーし、未変更の要素を共有します。追加・削除・キー変更・自動マージ・永続化は対象外です。別の版へ再適用する前に競合を確認してください。
 - UPD001〜003 は構造体・メソッドの形・宣言数、UPD004〜005 は経路・モデル、UPD006〜008 は対象の重複・型不一致・生成名の衝突を指摘します。
 
 ## 再現方法
 
-Python 3.10 以上と .NET 10 SDK で `python3 verify.py` を実行すると、パッケージを作り直し、独立したキャッシュで正常例とコンパイル拒否例を検査します。`--no-pack` は前回作成したパッケージの検査、`--jit` は逆アセンブルの比較を追加します。任意の画面検査 `python3 tests/grid_ui.py` には Python 版 Playwright と Chromium が必要です。[測定記録](RESULTS.ja.md) に比較範囲を示します。
+Python 3.10 以上と .NET 10 SDK で `python3 verify.py` を実行すると、パッケージを作り直し、独立したキャッシュで正常例とコンパイル拒否例を検査します。`--no-pack` は前回作成したパッケージの検査、`--jit` は逆アセンブルの比較を追加します。任意の画面検査 `python3 tests/grid_ui.py` には Python 版 Playwright と Chromium が必要です。[前回の測定](RESULTS.ja.md) と [位置の再利用の検証](INDEX.ja.md) に比較範囲を示します。
+
+[作業計画のサンプル](samples/Planning/Program.cs) では、起動引数の末尾に `--RowIndex=true` を追加すると班ごとの索引を使います。既定では再走査します。検査後に `python3 tests/grid_latency.py` を実行すると、各班 96 行で入力イベントから検証メッセージが表示用の DOM に反映されるまでを比べます。画面の検査と同じ依存が必要です。

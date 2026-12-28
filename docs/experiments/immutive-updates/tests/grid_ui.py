@@ -1,21 +1,13 @@
+"""Exercise both the standalone and shared index paths on separate snapshots."""
+import shutil
+
 from playwright.sync_api import sync_playwright, expect
-import subprocess, time, os, urllib.request, shutil
-from pathlib import Path
+from grid_server import server
 
-root = Path(__file__).resolve().parents[1]
 
-with subprocess.Popen(['dotnet','bin/Release/net10.0/Planning.dll','--urls','http://127.0.0.1:5104'],cwd=root / 'samples/Planning',env={**os.environ, 'Logging__LogLevel__Default':'Warning'}) as server:
- try:
-    url='http://127.0.0.1:5104/'
-    for _ in range(100):
-        if server.poll() is not None: raise Exception('Server exited')
-        try:
-            with urllib.request.urlopen(url,timeout=1) as r: assert r.status==200
-            break
-        except OSError: time.sleep(.1)
-    else:
-        raise RuntimeError("No HTTP response from the sample")
-    with sync_playwright() as p:
+for indexed in (False, True):
+    print(f"RowIndex={indexed}")
+    with server(indexed) as url, sync_playwright() as p:
         browser=p.chromium.launch(executable_path=shutil.which('chromium'),headless=True)
         page=browser.new_page(viewport={'width':1180,'height':810})
         page.set_default_timeout(4300)
@@ -65,5 +57,3 @@ with subprocess.Popen(['dotnet','bin/Release/net10.0/Planning.dll','--urls','htt
         assert not problems,problems
         print('PASS grid, aggregate error, key sorting, rejected draft, invalid text, mirrored limit, batch commit, stale version, cross-level correction, cancel.')
         browser.close()
- finally:
-    if server.poll() is None: server.terminate()

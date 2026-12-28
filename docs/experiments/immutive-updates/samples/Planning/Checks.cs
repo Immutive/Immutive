@@ -73,6 +73,7 @@ internal static class Checks
         Assert(plan.TryCommit(Read(new(1,1,"workers","1"), new(2,3,"end","12")),out _) is null && a.Jobs[0].Workers == 2);
         Assert(ReferenceEquals(plan.TryCommit(new GridDraft(), out _),plan));
         // Differential check of selective preview and full commit across parents.
+        var stores = new StoreChecks(plan);
         int samples = 0;
         foreach (string? w1 in new string?[] {null, "-", "1", "3", "0", "100"})
         foreach (string? w2 in new string?[] {null, "-", "3", "4"})
@@ -86,14 +87,18 @@ internal static class Checks
             if (end != null) edits.Add(new(2,3,"end",end));
             if (close != null) edits.Add(new(0,0,"close",close));
             if (limit != null) edits.Add(new(1,0,"limit",limit));
-            var draft = GridDraft.Read(edits.ToArray());
+            var inputs = edits.ToArray();
+            var draft = GridDraft.Read(inputs);
             var problems = plan.Check(draft);
             var candidate = plan.TryCommit(draft, out var full);
-            if (!problems.SequenceEqual(full) || (candidate != null) != (problems.Count == 0))
+            var preview = stores.Submit(new Request(1, inputs), commit: false);
+            if (!problems.SequenceEqual(full) || (candidate != null) != (problems.Count == 0) ||
+                preview.Conflict || preview.Ok != (candidate != null) || !preview.Errors.SequenceEqual(full))
                 throw new InvalidOperationException($"Preview disagrees with commit at sample {samples}.");
             ++samples;
         }
         Console.WriteLine($"入力時と確定時の受否・診断が {samples} 組で一致。");
+        stores.CheckSequence();
         var store = new PlanStore();
         var edit = new Request(1,[new(1,1,"workers","3"), new(1,2,"workers","2")]);
         Assert(store.Submit(edit,false).Ok && store.Read().Version == 1);
