@@ -62,6 +62,20 @@ class Links(HTMLParser):
                 self.ids.add(value)
 
 
+def report_targets(site):
+    # Restored snapshots may predate permalinks. Language switching keeps the fragment.
+    pages = []
+    for locale in ("", "ja"):
+        path = site / locale / "reports/index.html"
+        if not path.is_file():
+            return None
+        parser = Links()
+        parser.feed(path.read_text(encoding="utf-8"))
+        parser.close()
+        pages.append(parser.ids)
+    return pages[0] & pages[1]
+
+
 def check_links(root, files, base="/", *, with_product=False):
     pages = {}
     for name in files:
@@ -365,7 +379,11 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
         versions = {name: catalog(rows) for name, rows in index.items()}
         refresh = [] if restore or previous and not product else [product] if product else [
             name for name in PRODUCTS[1:] if name not in selected]
-        render(site, refresh, base=PROJECT, versions=versions, commit=commit, next_commits=sources)
+        if not previous:
+            from quality_archive import write_archive
+            write_archive(site, index if public else {})
+        render(site, refresh, base=PROJECT, versions=versions, commit=commit, next_commits=sources,
+               report_ids=report_targets(site))
         for locale in ("", "ja"):
             policy_footer(site / locale / "index.html")
             policy_footer(site / "ValueCollections" / locale / "report/index.html")
@@ -382,9 +400,6 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                 dest = site / name / path
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(body, encoding="utf-8")
-        from quality_archive import write_archive
-        if not previous:
-            write_archive(site, index if public else {})
         metadata = dict(schema=2, mode="pages" if public else "preview", commit=commit,
                         nextCommits=sources, releases=index, files=inventory(site))
         (site / "portal.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")

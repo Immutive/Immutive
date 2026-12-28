@@ -49,17 +49,23 @@ def task_icon(name):
             f'stroke-linejoin="round">{drawings[name]}</svg>')
 
 
-def version_links(lang, name, entries):
+def version_links(lang, name, entries, report_ids):
     badge = catalog.badge(lang, entries[0][1])
     if len(entries) == 1:
         return badge
     label = f"{name} の版を選ぶ" if lang == "ja" else f"Choose a {name} version"
-    links = "".join(link(url, catalog.description(lang, version)) for url, version in entries)
+    links = []
+    for url, version in entries:
+        links.append(link(url, catalog.description(lang, version)))
+        target = f"Immutive.{name}-{version}"
+        if report_ids and target in report_ids:
+            title = f"{version} の品質報告" if lang == "ja" else f"{version} report"
+            links.append(link("reports/#" + target, title))
     return f"""<details class="versions"><summary><span class="sr">{label} </span>{badge}</summary>
-<div class="version-links">{links}</div></details>"""
+<div class="version-links">{"".join(links)}</div></details>"""
 
 
-def start(lang, home, other, info, products, demo, choices, apps):
+def start(lang, home, other, info, products, demo, choices, apps, report_ids):
     def t(ja, en):
         return ja if lang == "ja" else en
 
@@ -74,7 +80,8 @@ def start(lang, home, other, info, products, demo, choices, apps):
         purpose, summary = info[name]
         entries.append(f"""<div class="task" id="{name}">
 {task_icon(name)}<div><h3>{escape(purpose)}</h3><p>{escape(summary)}</p></div>
-<div class="destination">{link(href, name, True)}{version_links(lang, name, choices[name])}</div></div>""")
+<div class="destination">{link(href, name, True)}{version_links(lang, name, choices[name], report_ids)}</div></div>""")
+    archive = link("reports/", t("パッケージ別の品質評価報告書", "Package quality reports")) if report_ids is not None else ""
     combine = t("各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。",
                 "Use each library on its own or combine them. For orders, Immutability checks the order type, Invariants keeps quantities positive, ValueCollections compares line items and StructuralView shows what changed.")
     return f"""{header(lang, home, other, products=products, playground=demo)}
@@ -96,7 +103,7 @@ def start(lang, home, other, info, products, demo, choices, apps):
 <section class="chooser" id="versions" aria-labelledby="libraries"><h2 id="libraries">{t("課題から製品を選ぶ","Which library do I need?")}</h2>
 {"".join(entries)}
 <p class="together">{combine}</p>
-<p>{link("reports/", t("パッケージ別の品質評価報告書", "Package quality reports"))}</p></section>"""
+<p>{archive}</p></section>"""
 
 
 def examples(lang, apps, rel):

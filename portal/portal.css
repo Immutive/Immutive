@@ -45,6 +45,15 @@
 .versions summary:hover .badge{text-decoration:underline;text-underline-offset:3px}
 .version-links{display:grid;justify-items:end;gap:var(--space-1);font-size:var(--small);text-align:end}
 .version-links a{padding-block:var(--space-1);overflow-wrap:anywhere}
+.archive{max-width:var(--measure);padding-top:var(--space-8);overflow-wrap:anywhere}
+.archive h1{font-size:var(--title);letter-spacing:-.035em;line-height:var(--heading);margin-bottom:var(--space-3);text-wrap:balance}
+.archive h2{margin-top:var(--space-8)}
+.archive h3{margin-top:var(--space-4)}
+.archive ul{list-style:none;padding:0;margin-block:var(--space-2) var(--space-5)}
+.archive li{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-4);border-top:var(--border);padding:var(--space-2);font-size:var(--label)}
+.archive li a:first-child{text-wrap:balance}
+.archive li a:last-child{flex:none;font-weight:var(--semibold)}
+.archive li:target{background:var(--hover);box-shadow:inset 3px 0 var(--blue)}
 .task:has(details[open]){align-items:start}
 .together{margin-block:var(--space-5) var(--space-8);max-width:104ch}
 .product{max-width:var(--measure);padding-top:var(--space-8)}

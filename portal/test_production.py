@@ -366,6 +366,12 @@ class Publication(unittest.TestCase):
         self.assertFalse((old / "site.json").exists())
         self.assertIn("../../../../v/1.3.0/ja/api/", (old / "ja/api/index.html").read_text())
         self.assertIn("1.2.10", (second / "ja/reports/index.html").read_text())
+        for locale in ("", "ja"):
+            page = (second / locale / "index.html").read_text()
+            self.assertIn('href="reports/#Immutive.ValueCollections-1.3.0"', page)
+            self.assertNotIn('href="reports/#Immutive.ValueCollections-1.2.10"', page)
+            self.assertNotIn('href="reports/#Immutive.Invariants-', page)
+            self.assertIn('id="Immutive.ValueCollections-1.2.10"', (second / locale / "reports/index.html").read_text())
         self.assertIn("../v/1.3.0/", (second / "ValueCollections/latest/index.html").read_text())
         self.versions["ValueCollections"].pop("1.2.1")
         self.index.write_text(json.dumps(self.versions))
