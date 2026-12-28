@@ -22,13 +22,13 @@ internal static class ParentComparison
         var warm = Modes.Select(Open).ToArray();
         Console.WriteLine("jobs\tscenario\tmode\tns\tallocated_B\tretained_B\tvs_scan_B");
         SelectPositions(plan.Teams[0]);
-        Compare("first55", 120, 0, true, store => store.Submit(first, false));
-        Preview("warm55", 600, 0, first);
-        Preview("warm40", 360, 3, Close("40"));
-        Preview("warm25", 160, 24, Close("25"));
-        Preview("warm9", 16, 768, Close("9"));
-        Preview("repair40", 200, 0, repair);
-        Compare("commit_next", 32, 3, true, store =>
+        Compare("first55", 400, 0, true, store => store.Submit(first, false));
+        Preview("warm55", 6000, 0, first);
+        Preview("warm40", 3000, 3, Close("40"));
+        Preview("warm25", 600, 24, Close("25"));
+        Preview("warm9", 32, 768, Close("9"));
+        Preview("repair40", 3000, 0, repair);
+        Compare("commit_next", 64, 3, true, store =>
         {
             var saved = store.Submit(repair, true);
             if (!saved.Ok || saved.Conflict || saved.Errors.Count != 0 || saved.Plan is not { Version: 2, Close: 40 })
@@ -84,7 +84,7 @@ internal static class ParentComparison
         var rows = team.Jobs;
         var generic = new UpperBoundIndex<Job, int>(rows, static job => job.Window.End);
         var hand = new HandEndIndex(rows);
-        const int n = 20_000;
+        const int n = 600_000;
         foreach (int bound in new[] { 55, 40, 9 })
         {
             UInt128 expected = bound switch
