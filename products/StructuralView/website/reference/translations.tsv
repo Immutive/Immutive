@@ -901,10 +901,12 @@ One-based priority. Negative means descending, zero means unsorted.	1 から始�
 Order by a schema field ID. Append keeps other priorities. Pass null to remove this key. Null values come first in ascending order. Equal values retain the underlying query order.	スキーマの項目 ID で並べ替えます。append で他の優先順位を保ち、null でこのキーを解除します。昇順では null が先頭になり、同順位では元のクエリの順序を保ちます。
 Return the accepted input for the field, or an empty string if there is no filter.	その項目で受理した条件を返します。条件がなければ空文字列です。
 Filter by a typed comparison (=, !=, <, <=, >, >=), null, !null or a ~substring. Empty input clears the filter. Invalid input returns false without replacing the condition.	型に応じた比較（=、!=、<、<=、>、>=）、null、!null、~ で始まる部分一致で抽出します。空の入力で条件を解除します。不正な入力には false を返し、条件を維持します。
+The accepted search text, or an empty string when no search is active.	受理した検索文字列を返します。検索条件がなければ空文字列です。
+Match a literal substring in any specified string column, ignoring case in the input culture. Column filters still apply. Empty input clears only the search. Invalid columns or a missing scope return false without replacing the search. Losing copy access to any search column clears the search on projection.	指定した文字列型の列のいずれかに入力文字列が含まれる行を、入力時のカルチャで大文字と小文字を区別せずに抽出します。列ごとの絞り込みも有効です。空の入力で検索だけを解除します。列の指定が不正な場合や指定がない場合は false を返し、前の検索条件を保ちます。検索対象の 1 列でもコピーできなくなると、表示対象の更新時に検索を解除します。
 One-based grouping depth for a schema field ID, or zero if ungrouped.	スキーマの項目 ID に対応する 1 から始まるグループの深さです。グループ化していなければ 0 です。
 Append or remove a grouping level. Groups follow first occurrence after sorting.	グループの階層を追加または解除します。並べ替え後に現れる順でグループが並びます。
 Toggle a projected row's group at a zero-based depth. The default selects the innermost visible group.	表示行のグループを展開または折りたたみます。深さは 0 から数え、省略時は表示中の最も内側のグループを選びます。
-Clear header filters, sorting, grouping and collapse state. The host's base query remains in effect.	見出しの絞り込み、並べ替え、グループ化、折りたたみを解除します。アプリが指定した元のクエリは有効です。
+Clear the search, header filters, sorting, grouping and collapse state. The host's base query remains in effect.	検索、見出しの絞り込み、並べ替え、グループ化、折りたたみを解除します。アプリが指定した元のクエリは有効です。
 State backgrounds for grid cells and form labels. Use Color.Empty to keep the inherited background.	表のセルとフォームのラベルで状態ごとに使う背景色です。Color.Empty を指定すると継承した背景を保ちます。
 Background for an edited field without a diagnostic.	診断のない変更済みの項目に使う背景色です。
 Background for a warning without an error.	エラーのない警告に使う背景色です。

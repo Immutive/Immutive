@@ -75,6 +75,13 @@
             var matches = orders.Rows();
         }
         <div class="sv-actions">
+            @if (CanSearchAddress)
+            {
+                <label>@L("Find city or site", "市区または拠点を検索")
+                    <input type="search" id="order-search" @bind:get="orders.SearchText"
+                           @bind:set="SearchAddress" @bind:event="oninput" />
+                </label>
+            }
             <strong>@L("All matching pages", "全ページの抽出結果") · <output id="order-total">@matches.Sum(r => r.Fields.Price.Value * r.Fields.Quantity.Value)</output></strong>
             @if (!hideOrderId)
             {
@@ -146,6 +153,13 @@
         Deliveries.StructureSchema.BeginEdit(new Deliveries([new(7, 1, new("Tokyo", "HQ", 2), 10m),
             new(8, 2, new("Osaka", "West", 3), 20m)]));
     private bool CanEditAddress => !deliveries.IsSaving && addressMode == EditMode.Editable;
+    private bool CanSearchAddress => new EditAccess(addressMode).CanCopy && !hideSite && !restrictSite;
+    private void SearchAddress(string? text)
+    {
+        if (!CanSearchAddress) return;
+        var address = Deliveries.StructureFields.Orders.All().ShipTo;
+        orders.Search(text, deliveries.FieldId(address.City), deliveries.FieldId(address.Site));
+    }
     private bool HasSeven => deliveries.Fields.Orders.Keys().Contains(7);
     private bool CanEditSeven => CanEditAddress && HasSeven;
     private bool CanAdd => CanEditAddress && !deliveries.Fields.Orders.Keys().Contains(9);

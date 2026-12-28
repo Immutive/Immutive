@@ -5,6 +5,8 @@ using Immutive.StructuralView;
 using Immutive.StructuralView.Blazor;
 using Immutive.StructuralView.Editing;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.HtmlRendering.Infrastructure;
+using Microsoft.AspNetCore.Components.RenderTree;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -15,6 +17,7 @@ using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntim
 await CheckDiagnostics();
 await CheckValueList();
 await CheckGrid();
+await CheckGridSearch();
 await CheckSupplement();
 await CheckBindingParity();
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
@@ -167,6 +170,51 @@ async Task CompareViews(Shipment original)
             Console.WriteLine($"rows={original.Parcels.Length} mode={mode} {times.Order().ElementAt(3):F3} ms {bytes.Order().ElementAt(3)} B");
         });
     }
+}
+
+async Task CheckGridSearch()
+{
+    // Flat rows exercise the shortcuts for storage order and sorted pages.
+    var edit = Routes.StructureSchema.BeginEdit(new Routes([
+        new(1, "Osaka", "Nara", 1), new(2, "Tokyo", "Kobe", 1), new(3, "Osaka", "Tokyo", 1),
+        new(4, "Kyoto", "Kobe", 2), new(5, "Nara", "Osaka", 3)]));
+    var query = edit.RowView(f => f.Trips);
+    var row = edit.Fields.Trips.ByKey(1);
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = edit, ["WarnOnLeave"] = false,
+        ["Language"] = System.Globalization.CultureInfo.InvariantCulture,
+        ["Layout"] = new EditorLayout<Routes> { Tabs = false, RowViews = [query], PageSize = 2 }
+    });
+    await using var renderer = new GridRenderer(services);
+    await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var root = renderer.BeginRenderingComponent(typeof(StructureEditor<Routes, RoutesStructureEditing.Fields0>), parameters);
+        await root.QuiescenceTask;
+        void ExpectKeys(params string[] keys)
+        {
+            var rows = Regex.Matches(root.ToHtmlString(), @"<th scope=""row"">(\d+)");
+            if (!rows.Select(r => r.Groups[1].Value).SequenceEqual(keys))
+                throw new Exception($"Expected search page: {string.Join(",", keys)}");
+        }
+        if (!query.Search("to", row.Origin.Id, row.Destination.Id) || query.SearchText != "to")
+            throw new Exception("Search was not accepted.");
+        ExpectKeys("2", "3");
+        query.Sort(edit.FieldId(Routes.StructureFields.Trips.All().Id), descending: true);
+        ExpectKeys("4", "3");
+        await renderer.Click("sv-next");
+        ExpectKeys("2");
+        if (!query.Filter(row.Zone.Id, "=1")) throw new Exception("Zone filter rejected.");
+        ExpectKeys("3", "2");
+        await renderer.Click("sv-browse-values", row.Zone.Id);
+        var menu = Regex.Match(root.ToHtmlString(), @"<select class=""sv-values"".*?</select>", RegexOptions.Singleline);
+        var options = Regex.Matches(menu.Value, @"<option value=""\d+"">([^<]+)</option>");
+        if (!options.Select(o => o.Groups[1].Value).SequenceEqual(["1 (2)", "2 (1)"]))
+            throw new Exception("Zone counts must include all search matches before applying the zone filter.");
+        if (!query.Search("") || query.SearchText != "") throw new Exception("Search did not clear.");
+        await renderer.Click("sv-next");
+        ExpectKeys("1");
+    });
 }
 
 async Task CheckGrid()
@@ -543,6 +591,35 @@ async Task CheckValueList()
     await CheckMessage(new() { Tabs = false, PageSize = 1 }, "Check scores");
     Console.WriteLine("Blazor scalar list order, errors and restricted collection messages passed.");
 }
+
+[GenerateStructureSchema("routes"), GenerateStructureEdits]
+public sealed record Routes(System.Collections.Immutable.ImmutableArray<Trip> Trips);
+public sealed record Trip([property: StructureSchemaKey] int Id, string Origin, string Destination, int Zone);
+
+// Dispatch the actual buttons from this test's single root component.
+#pragma warning disable BL0006
+sealed class GridRenderer(IServiceProvider services)
+    : StaticHtmlRenderer(services, services.GetRequiredService<ILoggerFactory>())
+{
+    public Task Click(string button, string? column = null)
+    {
+        var frames = GetCurrentRenderTreeFrames(0);
+        string? current = null;
+        bool match = false;
+        for (int i = 0; i < frames.Count; i++)
+        {
+            var frame = frames.Array[i];
+            if (frame.FrameType != RenderTreeFrameType.Attribute) { match = false; continue; }
+            if (frame.AttributeName == "data-sv-column") current = frame.AttributeValue as string;
+            if (frame.AttributeName == "class")
+                match = Equals(frame.AttributeValue, button) && (column == null || current == column);
+            if (match && frame.AttributeName == "onclick")
+                return DispatchEventAsync(frame.AttributeEventHandlerId, null, new MouseEventArgs());
+        }
+        throw new Exception($"Missing button {button} for {column}.");
+    }
+}
+#pragma warning restore BL0006
 
 [GenerateStructureSchema("bill"), GenerateStructureEdits]
 public sealed record Bill(int Quantity, int Price)

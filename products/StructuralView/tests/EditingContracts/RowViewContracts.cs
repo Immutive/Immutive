@@ -74,6 +74,8 @@ internal static class RowViewContracts
             view.CanQuery(price) && view.Filter(price, "<=2") && Keys().SequenceEqual([2, 4]),
             "empty query retains the column needed to recover");
         view.Clear();
+        Check(view.Search("null", city) && Keys().Length == 0, "search treats null as text, not a missing value");
+        view.Clear();
 
         view.GroupBy(city, true);
         view.GroupBy(paid, true);
@@ -197,14 +199,42 @@ internal static class RowViewContracts
             added.SortPriority(price) == -1, "a genuinely empty table preserves header state");
 
         var deliveries = Deliveries.StructureSchema.BeginEdit(new Deliveries([
-            new(7, 1, new("West", "Market", 2), 9), new(8, 1, new("East", "Store", 1), 5)]));
+            new(7, 1, new("West", "Market", 2), 9), new(8, 1, new("East", "Westside", 1), 5),
+            new(9, 2, new("West", "WEST", 1), 3), new(10, 2, new("We", "st", 2), 6)]));
         var destination = Deliveries.StructureFields.Orders.All().ShipTo;
         var detail = deliveries.RowView(f => f.Orders);
         string nestedCity = deliveries.FieldId(destination.City);
         string groupId = deliveries.GroupColumn(destination.Source, _ => "").Id;
+        string site = deliveries.FieldId(destination.Site), floor = deliveries.FieldId(destination.Floor);
+        int[] Matches() => detail.Rows().Select(r => r.Key).ToArray();
+        int notifications = 0;
+        detail.Changed += (_, _) => notifications++;
+        string[] scope = [nestedCity, site, site];
+        Check(detail.Search("wEsT", scope), "accept an explicit set of string columns");
+        Array.Fill(scope, floor);
+        Check(Matches().SequenceEqual([7, 8, 9]) && !deliveries.HasChanges,
+            "any column, one match per row, no cross-column substring or borrowed array");
+        Check(!detail.Search("East") && !detail.Search("East", site, floor) &&
+            !detail.Search("East", "missing") && notifications == 1 && detail.SearchText == "wEsT",
+            "invalid search leaves the last accepted scope, text and notifications intact");
+        Check(detail.Filter(floor, "=1") && Matches().SequenceEqual([8, 9]), "combine search with a column filter");
+        deliveries.Fields.Orders.ByKey(8).ShipTo.Site.Set("Store");
+        Check(Matches().SequenceEqual([9]) && detail.Search("") && detail.SearchText == "" &&
+            Matches().SequenceEqual([8, 9]), "read live fields and clear just the search");
+        Check(detail.Search("west", site) && Matches().SequenceEqual([9]), "only the requested column");
+        detail.Clear();
+        Check(detail.SearchText == "" && Matches().SequenceEqual([7, 8, 9, 10]), "clear all query terms");
+        Check(detail.Search("West", nestedCity, site), "search before a change of parent access");
         detail.GroupBy(nestedCity, true);
         var obscured = detail.Project(deliveries.Fields.Orders, m => new(m.Id == groupId ? EditMode.Hidden : EditMode.ReadOnly));
-        Check(obscured!.All(r => r.Group == null) && !detail.CanQuery(nestedCity), "parent permission protects child labels");
+        Check(obscured!.Count == 4 && obscured.All(r => r.Group == null) && !detail.CanQuery(nestedCity) &&
+            detail.SearchText == "" && !detail.Search("West", site) && detail.Project(deliveries.Fields.Orders)!.Count == 4,
+            "parent permission protects child labels and removes the search even after access returns");
+        var denied = deliveries.Fields.Orders.ByKey(10).ShipTo.City.Problem("restricted").Target;
+        Check(detail.Search("West", nestedCity, site) &&
+            detail.Project(deliveries.Fields.Orders, m => new(EditMode.ReadOnly, m.Address != denied),
+                key => key != 7)!.Select(r => r.Key).SequenceEqual([8, 9, 10]) && detail.SearchText == "",
+            "one denied cell invalidates the whole search before matching, retaining row permissions");
 
         var scores = ValueDraft.StructureSchema.BeginEdit(new ValueDraft([5, 2, 5], [], []));
         var byValue = scores.RowView(f => f.Scores.Rows);

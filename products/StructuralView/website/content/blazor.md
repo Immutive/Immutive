@@ -128,6 +128,7 @@ Keep the same [RowView](../editing/#grid) across renders. Click a column name to
 
 | Task | Behavior |
 |---|---|
+| Search by city or site | In the [orders example]({{github}}/site/Playground/GeneratedEditorDemo.razor), type `tok` to find order 7 or `WEST` for order 8. [Search](../editing/#search-columns) reads the current draft. Blocking site copying hides the box and clears the search. |
 | Page through rows | `PageSize = 1` shows one per page, zero shows all. Storage order stays intact. Header filters apply across pages. |
 | Restrict visibility | Use `ShowRow`. **Include filtered-out rows** clears ordinary filters. Use only permitted values in headings. Keyless identities last one draft. |
 | Summarize a group | Pass a session [`GroupColumn`](../api/editing-editsession-2/#member-groupcolumn) to `GroupColumns`. Details open from the summary and cannot contain another group column or table. |

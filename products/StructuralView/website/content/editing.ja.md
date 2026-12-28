@@ -235,6 +235,16 @@
 <p>生成される <a href="../api/editing-editdefinition-2/">Editor()</a> は <code>Schema</code> とセッションの生成処理をまとめます。<code>editor.Begin(before)</code> は <code>BeginEdit(before)</code> と同じ初期状態です。並べ替えキーを取らない場合は格納順のままグループ化します。同順位なら格納順を保ち、グループは最初に現れた順です。グループ名には閲覧可能な情報だけを使います。<code>Project(rows)</code> は別の表なら null、該当行がなければ空の一覧を返します。</p>
 </details>
 
+### ルートの ID またはパスから探す {#search-columns}
+
+[サービス設定の例](../examples/#review)の `before` を使い、`Service` に `GenerateStructureEdits` を付けます。ここでは両方のルートを表示できます。[`Search`](../api/editing-editrowview/#member-search) には、アプリで閲覧とコピーを許可した文字列型の列の ID だけを渡します。
+
+{{code:searchRoutes}}
+
+`STAT` がパス `/status` に一致し、**`health` が見つかります。** 待ち時間は 500 ms なので、1,000 ms 以上の条件も加えると **0 件**です。数値型の待ち時間を検索対象にすると `false` が返り、[`SearchText`](../api/editing-editrowview/#member-searchtext) は `STAT` のままです。`null` または `""` で検索だけを解除すると **`pay`** が残ります。
+
+入力文字列が指定した列のどれかに含まれ、すべての列フィルターも満たす行を抽出します。入力時のカルチャで大文字と小文字を区別せずに検索します。検索対象の指定がない場合や不明な列 ID を渡した場合は `false` を返し、前の検索条件を保ちます。最新の権限で `Project` を呼び直してください。検索対象の 1 列でもコピーできなくなるか、値の計算に失敗すると、検索条件全体が解除されます。
+
 ## 自作の入力部品で編集とコピーを制限する {#permissions}
 
 [`Bind`](../api/editing-editfield-1/#member-bind) で権限、表示書式、必要なら変換関数を指定した [`EditCell`](../api/editing-editcell/) を作ります。[`Restrict`](../api/editing-editaccess/#member-restrict) は親子で厳しい方の制限を適用します。
