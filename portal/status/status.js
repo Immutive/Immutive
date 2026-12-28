@@ -102,6 +102,10 @@
   sources.open.pulls = search("is:pr is:open");
   source("history", search("is:issue", 50), 1, searchResult);
   sources.history.pulls = search("is:pr", 50);
+  // Browsing closed issues must not change eligibility or trigger a default read.
+  const archive = {url: search("is:issue is:closed"), parse: searchResult, bucket: "search", interval: 5, next: 0};
+  const includeClosed = byId("include-closed");
+  const purposeRoot = 247;
   source("main", api + "/repos/" + repo + "/git/ref/heads/main", 3, data => {
     if (!/^[0-9a-f]{40,64}$/.test(data.object?.sha)) throw Error("ref");
     return data.object.sha;
@@ -149,6 +153,22 @@
   }
   async function sample(s) {
     const first = await request(s, s.url);
+    // A rarely edited ancestor can be on a later page. GitHub Search exposes
+    // at most 1,000 matches. Do not infer a complete tree if the sample moved.
+    if (s === sources.open || s === archive) {
+      const seen = new Set(first.items.map(item => item.number));
+      for (let page = 2; page <= 10 && !first.incomplete_results &&
+           seen.size === (page - 1) * 100 && seen.size < first.total_count; page++) {
+        const more = await request(s, s.url + "&page=" + page);
+        if (more.incomplete_results || more.total_count !== first.total_count ||
+            more.items.some(item => seen.has(item.number)) || seen.size + more.items.length > first.total_count) {
+          first.incomplete_results = true;
+          break;
+        }
+        for (const item of more.items) seen.add(item.number);
+        first.items.push(...more.items);
+      }
+    }
     if (!s.pulls) return first;
     const second = await request(s, s.pulls);
     const merged = first.items.concat(second.items).sort((a, b) =>
@@ -180,6 +200,9 @@
     const relation = graph.get(item.number);
     const problems = [];
     const statuses = statusLabels(item);
+    if (item.number === purposeRoot && (label(item, "ready") || label(item, "in-progress"))) {
+      problems.push("理念は作業対象にできません");
+    }
     if (statuses.length > 1) problems.push("状態ラベルの競合: " + statuses.join(" / "));
     if (relation.invalid) problems.push("関係欄の書式を確認してください");
     if (relation.cycle) problems.push("親子または先行の関係が循環しています");
@@ -237,18 +260,16 @@
     return refs;
   }
 
-  // Read one explicit outcome immediately after the current summary, never a
-  // quotation or an old plan further down. Standalone legacy issues still work.
+  // Historical issues without a structured summary carry the outcome first.
   function issuePurpose(body) {
     if (typeof body !== "string") return "";
     const paragraphs = body.trimStart().split(/\r?\n[ \t]*\r?\n/, 3);
-    if (!openingFields(body) || !paragraphs[1] || paragraphs[1].includes("<!--")) return "";
-    return /^\*\*目的\*\*[ \t　]+(\S.*)$/.exec(paragraphs[1].trimEnd())?.[1] || "";
+    const outcome = paragraphs[openingFields(body) ? 1 : 0];
+    if (!outcome || outcome.includes("<!--")) return "";
+    return /^\*\*目的\*\*[ \t　]+(\S.*)$/.exec(outcome.trimEnd())?.[1] || "";
   }
 
   function purposeHold(id, graph) {
-    const start = graph.get(id);
-    if (!start.parent && !hasOpenChild(start, graph)) return "";
     // Only "親" conveys purpose. Prerequisites and references have separate rules.
     while (id) {
       const node = graph.get(id);
@@ -259,6 +280,8 @@
       if (!node.purpose) return which + " が未記載です";
       if (label(node.item, "decision")) return which + " は判断待ちです";
       if (label(node.item, "blocked")) return which + " は外部待ちです";
+      if (id === purposeRoot) return node.parent ? which + " は理念のため親を指定できません" : "";
+      if (!node.parent) return which + " の親が未指定です";
       id = node.parent;
     }
     return "";
@@ -480,9 +503,11 @@
     const warning = byId("missing-purpose");
     warning.hidden = !number || !!target;
     if (!warning.hidden) {
-      warning.replaceChildren(link("/issues/" + number, "#" + number), " の経路は取得した未完了 Issue から確認できません。");
+      warning.replaceChildren(link("/issues/" + number, "#" + number), " の経路は表示範囲から確認できません。",
+        includeClosed.checked ? "" : " 終了済みの場合は「終了した Issue を含める」を選んでください。");
     }
-    byId("purposes").hidden = byId("purpose-jump").hidden = !tree.childElementCount && !number;
+    byId("purposes").hidden = byId("purpose-jump").hidden = !tree.childElementCount &&
+      !byId("unlinked-issues").childElementCount && !includeClosed.checked && !number;
     for (const row of tree.querySelectorAll("li")) {
       row.hidden = !!target && !row.contains(target);
     }
@@ -502,10 +527,16 @@
   }
   window.addEventListener("hashchange", tracePurpose);
 
-  function showPurposes(issues, graph) {
+  function showPurposes(issues, workGraph) {
     const tree = byId("purpose-tree");
+    const visible = new Map(issues.map(item => [item.number, item]));
+    const past = includeClosed.checked ? items(archive) : [];
+    for (const item of past) {
+      if (!item.pull_request && item.state === "closed" && !visible.has(item.number)) visible.set(item.number, item);
+    }
+    const graph = past.length ? issueGraph(issues, past) : workGraph;
     const seen = new Set();
-    const live = item => label(item, "ready") || label(item, "in-progress");
+    const live = item => graph.get(item.number).state === "open" && (label(item, "ready") || label(item, "in-progress"));
     function branch(item) {
       const id = item.number;
       const node = graph.get(id);
@@ -519,11 +550,16 @@
       title.id = "purpose-" + id;
       text.append(outcome, title);
       header.append(text);
-      if (node.hold || node.invalid || node.cycle) {
-        text.append(note(node.hold || "目的の関係を確認してください", true));
+      const hold = workGraph.get(id)?.hold;
+      if (hold || !node.purpose) text.append(note(hold || "目的が未記載です", true));
+      if (node.state === "closed") {
+        const status = item.state_reason === "completed" ? "完了" : item.state_reason === "not_planned" ? "見送り" : "終了";
+        header.append(el("span", status, "tag dim"));
+      } else if (id === purposeRoot) {
+        header.append(el("span", "理念", "tag"));
       } else if (live(item)) {
         const active = label(item, "in-progress");
-        const flagged = concerns(item, graph).length;
+        const flagged = concerns(item, workGraph).length;
         const badge = flagged ? "要確認" : active ? "作業中" : complete(sources.open) ? "候補 " + level(item) : "候補未確認";
         header.append(el("span", badge, "tag " + (flagged ? "wait" : "good")));
       }
@@ -532,7 +568,7 @@
       const children = el("ul");
       const branches = [];
       for (const n of node.children) {
-        if (seen.has(n) || graph.get(n).state !== "open") continue;
+        if (seen.has(n) || !visible.has(n)) continue;
         const child = branch(graph.get(n).item);
         branches.push(child);
         expanded ||= child.expanded;
@@ -549,20 +585,26 @@
       }
       return {row, expanded};
     }
-    const roots = [];
-    for (const item of issues) {
-      const node = graph.get(item.number);
-      if (node.parent && graph.get(node.parent).state === "open") continue;
-      if (node.purpose || node.parent || hasOpenChild(node, graph)) roots.push(branch(item).row);
+    const root = graph.get(purposeRoot);
+    const rooted = root?.state === "open" && !root.invalid && !root.parent;
+    tree.replaceChildren(...(rooted ? [branch(root.item).row] : []));
+    const missing = [...visible.values()].filter(item => !seen.has(item.number));
+    const unlinked = byId("unlinked-issues");
+    unlinked.replaceChildren();
+    if (missing.length) {
+      unlinked.append(el("h3", "理念 #" + purposeRoot + " までの目的を要確認 · " + missing.length + " 件"));
+      for (const item of missing) {
+        const row = el("p");
+        row.append(link("/issues/" + item.number, "#" + item.number + " " + item.title),
+          "　" + (workGraph.get(item.number)?.hold || "親の経路を確認できません"));
+        unlinked.append(row);
+      }
     }
-    // A parent cycle has no root. Keep its warning visible, rendering each issue once.
-    for (const item of issues) {
-      if (!seen.has(item.number) && graph.get(item.number).cycle) roots.push(branch(item).row);
-    }
-    tree.replaceChildren(...roots);
-    byId("purpose-scope").textContent = complete(sources.open) ?
-      "未完了の Issue を表示しています。目的の下に、それを実現する手段が並びます。" :
-      "取得できた範囲の記録です。最新の目的と手段は未確認です。";
+    const counts = [sources.open.value ? "未完了 " + issues.length + " 件" : "未完了分は未取得"];
+    if (includeClosed.checked) counts.push(archive.value ? "終了 " + (visible.size - issues.length) + " 件" : "終了分は未取得");
+    const partial = !complete(sources.open) || (includeClosed.checked && !complete(archive));
+    byId("purpose-scope").textContent = counts.join(" · ") + "　" + (partial ?
+      "取得できた範囲の記録です。最新の目的と手段は未確認です。" : "目的の下に、それを実現する手段が並びます。");
   }
 
   function relationLinks(node, graph) {
@@ -631,7 +673,7 @@
       trace.href = "#purpose-" + item.number;
       trace.setAttribute("aria-label", "#" + item.number + " の目的をたどる");
       const why = el("div", purpose + " ", "why");
-      why.append(trace);
+      if (byId("purpose-" + item.number)) why.append(trace);
       group.append(why);
     }
     if (refs.length) {
@@ -910,6 +952,7 @@
     const refresh = byId("refresh");
     refresh.disabled = true;
     const queue = Object.values(sources).filter(s => force || Date.now() >= s.next);
+    if (includeClosed.checked && (force || Date.now() >= archive.next)) queue.push(archive);
     try {
       if (queue.length) {
         byId("fresh").textContent = "GitHub を確認中";
@@ -941,6 +984,16 @@
     });
   });
   byId("refresh").addEventListener("click", () => update(true));
+  includeClosed.addEventListener("change", async () => {
+    if (includeClosed.checked) {
+      includeClosed.disabled = true;
+      byId("purpose-scope").textContent = "終了した Issue を確認中";
+      await load(archive);
+      archive.next = Date.now() + archive.interval * minute;
+      includeClosed.disabled = false;
+    }
+    draw();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clearTimeout(timer);
     else update();

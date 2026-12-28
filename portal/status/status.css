@@ -32,6 +32,10 @@ h3{font-size:var(--label);font-weight:var(--semibold);margin:var(--space-4) 0 va
 .jump a:hover{background:var(--hover)}
 #purpose-jump[hidden]{display:none}
 #purposes{margin-bottom:var(--space-5);scroll-margin-top:96px}
+.archive{display:inline-flex;align-items:center;gap:var(--space-2);min-height:40px;cursor:pointer;font-size:var(--label)}
+.archive input{width:18px;height:18px;accent-color:var(--blue)}
+#unlinked-issues:not(:empty){margin-top:var(--space-4);border-left:3px solid var(--warning);padding-left:var(--space-3);font-size:var(--label)}
+#unlinked-issues p{margin-top:var(--space-2)}
 .tree-actions:not([hidden]){display:flex;gap:var(--space-2)}
 .tree-actions button{color:var(--pressed);background:var(--paper);border:var(--border);padding:6px 10px;min-height:38px;font-size:var(--small)}
 .tree-actions button:hover{background:var(--hover)}
