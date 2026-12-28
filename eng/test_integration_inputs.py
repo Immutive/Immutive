@@ -20,6 +20,16 @@ class Integration(unittest.TestCase):
             self.assertEqual(affected(docs + ["A", path]), ALL, path)
         self.assertEqual(affected(["T", "policy/development.md"]), ALL)
 
+    def test_offline_readers_are_not_site_inputs(self):
+        for name in ("vc_evidence", "vc_coverage", "test_vc_evidence", "test_vc_hashes"):
+            reader = f"eng/{name}.py"
+            self.assertEqual(affected(["M", reader, "A", "docs/quality.md"]), set())
+            self.assertEqual(affected(["D", reader]), ALL)
+            self.assertEqual(affected(["T", reader]), ALL)
+            self.assertEqual(affected(["D", "products/ValueCollections/src/X.cs", "A", reader]), {VC})
+            for other in ("eng/vc_hashes.py", "eng/vc_evidence_old.py", "portal/site.py", "eng/route.py"):
+                self.assertEqual(affected(["M", reader, "M", other]), ALL, other)
+
     def test_research_does_not_publish_or_disable_product_checks(self):
         for name in ("contract-analysis", "interning", "ownership", "semantic-collections",
                      "validated-updates", "value-sequences"):

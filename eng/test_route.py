@@ -76,6 +76,21 @@ class Selection(unittest.TestCase):
         for base in ("", "0"*40, "nonsense", "f"*64):
             self.assertEqual(r.route(base, "a"*40, self.rules)["products"], list(r.PRODUCTS))
 
+    def test_offline_readers_still_run_in_governance(self):
+        paths = ["eng/vc_evidence.py", "eng/vc_coverage.py", "eng/test_vc_evidence.py", "eng/test_vc_hashes.py"]
+        for path in paths:
+            self.assertEqual(r.select([path], self.rules)["direct"], [], path)
+        self.assertEqual(r.select(paths + ["docs/quality.md"], self.rules)["direct"], [])
+        self.assertEqual(r.select(paths, self.rules, "diff-unavailable")["direct"], list(r.PRODUCTS))
+        for other in ("eng/vc_hashes.py", "eng/vc_coverage2.py", "eng/test_vc_other.py", "eng/route.py",
+                      "products/ValueCollections/eng/coverage_summary.py", "products/Invariants/src/X.cs"):
+            self.assertEqual(r.select(paths + [other], self.rules), r.select([other], self.rules), other)
+        workflow = (r.ROOT / ".github/workflows/governance.yml").read_text(encoding="utf-8")
+        push = workflow.split("  push:", 1)[1].split("  pull_request:", 1)[0]
+        for expected in ("eng/vc_evidence.py", "eng/vc_coverage.py", "eng/test_*.py"):
+            self.assertIn(f"'{expected}'", push)
+        self.assertIn("python3 -B -m unittest discover -s eng", workflow)
+
     def test_git_add_rename_delete_and_empty(self):
         with TemporaryDirectory() as folder:
             root = Path(folder)
@@ -104,6 +119,12 @@ class Selection(unittest.TestCase):
             self.assertEqual(r.route(added, moved, self.rules, root)["direct"], [r.VC, r.IMM])
             self.assertEqual(r.route(moved, removed, self.rules, root)["direct"], [r.VC])
             self.assertEqual(r.route(added, added, self.rules, root)["direct"], list(r.PRODUCTS))
+            reader = root / "eng/vc_evidence.py"
+            reader.parent.mkdir()
+            reader.write_text("test")
+            offline = commit()
+            self.assertEqual(r.route(removed, offline, self.rules, root)["direct"], [])
+            self.assertEqual(r.route(offline, removed, self.rules, root)["direct"], list(r.PRODUCTS))
 
     def test_history(self):
         result = r.replay(self.rules)
