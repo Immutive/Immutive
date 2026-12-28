@@ -1,6 +1,6 @@
 # 旧2製品の移行記録と配布物の照合
 
-[作業状況 #7](https://github.com/Immutive/Immutive/issues/7) ・ [製品計画](roadmap.md) ・ [引継ぎ一覧](backlog.md) ・ [移行記録](transition.md)
+[作業状況 #7](https://github.com/Immutive/Immutive/issues/7) ・ [開発ダッシュボード](https://immutive.github.io/Immutive/status/ja/#purposes) ・ [引継ぎ一覧](backlog.md) ・ [移行記録](transition.md)
 
 ## 移行後の保管場所
 

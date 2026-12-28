@@ -21,13 +21,15 @@ C# の型と規則から編集画面を生成し、不正な更新を防ぎま�
 
 ## 製品計画と移行
 
-[製品計画](https://github.com/Immutive/Immutive/issues/6) ・ [設計思想と採否基準](docs/roadmap.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.ja.md) ・ [配布候補の検証](docs/release-route.md) ・ [旧リポジトリの凍結手順](docs/retirement.md)
+[開発ダッシュボード](https://immutive.github.io/Immutive/status/ja/#purposes)で、Immutive の理念から各製品の目的、具体的な作業と進捗までたどれます。
+
+[設計思想と採否基準](docs/design-principles.md) ・ [旧番号から現在の Issue を探す](docs/backlog.md) ・ [Pages](docs/pages-route.ja.md) ・ [配布候補の検証](docs/release-route.md) ・ [旧リポジトリの凍結手順](docs/retirement.md)
 
 ## 開発者向け
 
 - [共通開発方針](policy/development.md) ・ [このリポジトリでの分担](AGENTS.md) ・ [製品別 CI](docs/routing.md)
 - [品質をパッケージごとに確認する](assurance/README.ja.md) ・ [統合サイトをプレビューする](portal/README.ja.md)
-- [移行元の履歴](docs/provenance.md) ・ [開発状況](https://github.com/Immutive/Immutive/issues/6) ・ [旧 Issue と PR の移管表](docs/backlog.md) ・ [正式移行の条件と復帰](docs/transition.md)
+- [移行元の履歴](docs/provenance.md) ・ [正式移行の条件と復帰](docs/transition.md)
 - [Immutability の開発を使った比較実験](https://github.com/Immutive/Immutive/blob/612edd990b9d15f75dee847af4022e571931e7780ff019f9e457b2b2e8f3187f/README.md) ・ [CI と運用の比較](docs/measurements.md)
 
 各製品のライセンスおよび NOTICE は製品ディレクトリに保持しています。

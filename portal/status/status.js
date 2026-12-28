@@ -506,7 +506,9 @@
       warning.replaceChildren(link("/issues/" + number, "#" + number), " の経路は表示範囲から確認できません。",
         includeClosed.checked ? "" : " 終了済みの場合は「終了した Issue を含める」を選んでください。");
     }
-    byId("purposes").hidden = byId("purpose-jump").hidden = !tree.childElementCount &&
+    const section = byId("purposes");
+    const wasHidden = section.hidden;
+    section.hidden = byId("purpose-jump").hidden = !tree.childElementCount &&
       !byId("unlinked-issues").childElementCount && !includeClosed.checked && !number;
     for (const row of tree.querySelectorAll("li")) {
       row.hidden = !!target && !row.contains(target);
@@ -520,8 +522,11 @@
       }
       if (target.id !== traced) {
         target.focus({preventScroll: true});
-        byId("purposes").scrollIntoView();
+        section.scrollIntoView();
       }
+    } else if (wasHidden && !section.hidden && location.hash === "#purposes") {
+      // The browser could not scroll to the hidden section on initial navigation.
+      section.scrollIntoView();
     }
     traced = target?.id || "";
   }

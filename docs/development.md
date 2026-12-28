@@ -36,7 +36,7 @@ AI は[起票・更新のパターン](issue-patterns.md)に沿って重複を�
 
 ### 目的から手段を見直す
 
-唯一の最上位は [#247 Immutive の理念 ｜ Define meaning. Derive behavior.](https://github.com/Immutive/Immutive/issues/247)。「[意味を定義し、振る舞いを導出する](roadmap.md)」ために、[製品計画 #6](https://github.com/Immutive/Immutive/issues/6) と、持続的な開発を支える[支援受付 #19](https://github.com/Immutive/Immutive/issues/19) はそれぞれ #247 の子とする。
+唯一の最上位は [#247 Immutive の理念 ｜ Define meaning. Derive behavior.](https://github.com/Immutive/Immutive/issues/247)。各 Issue に直接の上位目的を記すと、[開発ダッシュボード](https://immutive.github.io/Immutive/status/ja/#purposes)で理念から具体的な手段までたどれる。計画を一覧にするためだけの Issue や文書は作らない。
 
 着手・分割・引継ぎ・PR 統合の前に、対象から #247 まで直接の親を1件ずつたどり、各 Issue の最新の目的と手段を本人の要求に照らす。途中の親が目的から外れていれば、その下の作業も統合も止める。目的を改訂したら子孫と進行中の PR を再評価し、書き換えただけでは再開しない。
 
@@ -74,7 +74,7 @@ AI は[起票・更新のパターン](issue-patterns.md)に沿って重複を�
 
 GitHub Connector の Issue 更新とラベルの追加・解除を使う。新しい版ラベルも対象 Issue への付与で作成し、再取得と検索で確認する。検索反映に遅れがあれば個別取得を優先。全ラベルの置換を避け、失敗時は未反映分を明示する。待機・作業中のラベルが残る場合は ready より優先して候補から除く。旧 Issue Status、Milestone、Projects は同期しない。
 
-対象版・優先度は担当 Issue で更新し、全体の目標・公開版・重要な採否が変わった場合に[全体 Issue](https://github.com/Immutive/Immutive/issues/6) を見直す。採否基準には[製品方針](roadmap.md)、旧番号の調査には[移管表](backlog.md)、時間の比較には[計測方法](cycle.md)を使う。
+対象版・優先度・採否とその根拠は担当 Issue で更新する。上位の目的自体が変わるときは、その目的を記した Issue を見直す。採否基準には[設計思想](design-principles.md)、旧番号の調査には[移管表](backlog.md)、時間の比較には[計測方法](cycle.md)を使う。
 
 ### CI 実行中の進め方
 

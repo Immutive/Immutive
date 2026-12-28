@@ -19,9 +19,11 @@ Define how your data can change. Immutive uses C# types and rules to generate ed
 
 All four libraries are developed here. [Open an issue](https://github.com/Immutive/Immutive/issues/new) or submit a pull request in this repository. Each product has its own checks, versions and [GitHub Releases](https://github.com/Immutive/Immutive/releases). StructuralView 0.4.0 and ValueCollections 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
 
-## Roadmap and migration
+## Plans and migration
 
-[Design and evaluation criteria](docs/roadmap.md) · [Product roadmap](https://github.com/Immutive/Immutive/issues/6) · [Legacy issue mapping](docs/backlog.md) · [Pages](docs/pages-route.md) · [Release checks](docs/release-route.md) · [Archived repositories](docs/retirement.md) · [Migration record](https://github.com/Immutive/Immutive/issues/3)
+Follow each goal from the Immutive philosophy to the work in progress on the [development dashboard](https://immutive.github.io/Immutive/status/ja/#purposes) (Japanese).
+
+[Design principles and evaluation criteria](docs/design-principles.md) · [Legacy issue mapping](docs/backlog.md) · [Pages](docs/pages-route.md) · [Release checks](docs/release-route.md) · [Archived repositories](docs/retirement.md) · [Migration record](https://github.com/Immutive/Immutive/issues/3)
 
 ## Development
 
