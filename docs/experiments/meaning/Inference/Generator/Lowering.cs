@@ -3,10 +3,25 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
+// Optional so the original linear lookup remains available for comparison.
+internal sealed class SymbolIndex
+{
+    public readonly Dictionary<ISymbol, Formula> Methods = new(SymbolEqualityComparer.Default);
+    public readonly Dictionary<ISymbol, int> Fields = new(SymbolEqualityComparer.Default);
+
+    public SymbolIndex(Formula[] nodes, IPropertySymbol[] inputs)
+    {
+        foreach (var n in nodes) Methods.Add(n.Method, n);
+        for (int i = 0; i < inputs.Length; i++) Fields.Add(inputs[i], i);
+    }
+}
+
 // Lower a deliberately small total language. Never copy unchecked source text into the
 // cache. In particular, an unrecognised read is NOT a constant.
-internal sealed class Lowering(SemanticModel model, Formula current, Formula[] nodes, IPropertySymbol[] inputs)
+internal sealed class Lowering(SemanticModel model, Formula current, Formula[] nodes, IPropertySymbol[] inputs,
+    SymbolIndex? lookup = null)
 {
+    private ulong called;
     private readonly Dictionary<ISymbol, string> locals = new(SymbolEqualityComparer.Default);
     private readonly HashSet<ISymbol> counters = new(SymbolEqualityComparer.Default);
     private bool IsInput(ExpressionSyntax s) => s is IdentifierNameSyntax &&
@@ -54,16 +69,24 @@ internal sealed class Lowering(SemanticModel model, Formula current, Formula[] n
                 u.OperatorToken.Text is "!" or "~" or "-" or "+":
                 return $"({u.OperatorToken.Text} {Expr(u.Operand)})";
             case MemberAccessExpressionSyntax m when IsInput(m.Expression) && op is IPropertyReferenceOperation property:
-                int index = Array.FindIndex(inputs, p => SymbolEqualityComparer.Default.Equals(p, property.Property));
+                int index = lookup == null
+                    ? Array.FindIndex(inputs, p => SymbolEqualityComparer.Default.Equals(p, property.Property))
+                    : lookup.Fields.GetValueOrDefault(property.Property, -1);
                 if (index < 0) break;
                 ulong bit = 1UL << index;
                 current.Inputs |= bit;
                 return $"__Read(__source.@{property.Property.Name}, {bit}UL, ref seen)";
             case InvocationExpressionSyntax call when op is IInvocationOperation invocation &&
                 call.Expression is IdentifierNameSyntax && call.ArgumentList.Arguments is [var arg] && IsInput(arg.Expression):
-                var node = Array.Find(nodes, n => SymbolEqualityComparer.Default.Equals(n.Method, invocation.TargetMethod));
+                var node = lookup == null
+                    ? Array.Find(nodes, n => SymbolEqualityComparer.Default.Equals(n.Method, invocation.TargetMethod))
+                    : lookup.Methods.GetValueOrDefault(invocation.TargetMethod);
                 if (node is null) break;
-                if (!current.Calls.Contains(node)) current.Calls.Add(node);
+                if (lookup == null ? !current.Calls.Contains(node) : (called & node.Bit) == 0)
+                {
+                    current.Calls.Add(node);
+                    called |= node.Bit;
+                }
                 return $"__Read(this.@{node.Name}, {node.Bit}UL, ref seen)";
         }
         throw new Rejected(e, "Use positional input properties, built-in total operations or another formula on the same input.");

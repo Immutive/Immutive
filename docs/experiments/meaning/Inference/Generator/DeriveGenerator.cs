@@ -5,10 +5,22 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 [Generator]
 public sealed partial class DeriveGenerator : IIncrementalGenerator
 {
-    private static readonly DiagnosticDescriptor Unsupported = new("DEP001", "Cannot derive dependencies",
+    internal static readonly DiagnosticDescriptor Unsupported = new("DEP001", "Cannot derive dependencies",
         "{0}", "Derive", DiagnosticSeverity.Error, true);
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
+    {
+        RegisterHeaders(context);
+        var declarations = context.SyntaxProvider.ForAttributeWithMetadataName("DeriveAttribute",
+            static (_, _) => true, static (c, _) => c);
+        context.RegisterSourceOutput(declarations, static (c, target) =>
+        {
+            try { Generate(c, target); }
+            catch (Rejected e) { c.ReportDiagnostic(Diagnostic.Create(Unsupported, e.Location, e.Message)); }
+        });
+    }
+
+    internal static void RegisterHeaders(IncrementalGeneratorInitializationContext context)
     {
         context.RegisterPostInitializationOutput(c => c.AddSource("DeriveAttribute.g.cs", """
             [global::System.AttributeUsage(global::System.AttributeTargets.Class)]
@@ -20,13 +32,6 @@ public sealed partial class DeriveGenerator : IIncrementalGenerator
             using var reader = new StreamReader(stream);
             c.AddSource("Batches.g.cs", "#nullable enable\n" + reader.ReadToEnd());
         });
-        var declarations = context.SyntaxProvider.ForAttributeWithMetadataName("DeriveAttribute",
-            static (_, _) => true, static (c, _) => c);
-        context.RegisterSourceOutput(declarations, static (c, target) =>
-        {
-            try { Generate(c, target); }
-            catch (Rejected e) { c.ReportDiagnostic(Diagnostic.Create(Unsupported, e.Location, e.Message)); }
-        });
     }
 
     // An isolated experiment can link this generator and supply an aggregate lowering.
@@ -35,6 +40,18 @@ public sealed partial class DeriveGenerator : IIncrementalGenerator
 
     private static void Generate(SourceProductionContext context, GeneratorAttributeSyntaxContext target)
     {
+        var (type, symbol) = Validate(target);
+        bool handled = false;
+        TryAggregate(context, target, ref handled);
+        if (handled) return;
+        var (input, nodes, properties) = Analyze(type, target.SemanticModel);
+        context.AddSource(symbol.ToDisplayString() + ".g.cs", Emitter.Emit(
+            symbol.ContainingNamespace.IsGlobalNamespace ? null : symbol.ContainingNamespace.ToDisplayString(),
+            symbol.Name, input, nodes, properties));
+    }
+
+    internal static (ClassDeclarationSyntax, INamedTypeSymbol) Validate(GeneratorAttributeSyntaxContext target)
+    {
         if (target.TargetNode is not ClassDeclarationSyntax type ||
             target.TargetSymbol is not INamedTypeSymbol { IsStatic: true, Arity: 0, ContainingType: null } symbol ||
             symbol.IsFileLocal || symbol.DeclaringSyntaxReferences.Length != 1 ||
@@ -42,10 +59,12 @@ public sealed partial class DeriveGenerator : IIncrementalGenerator
             type.Members.Any(m => m is not MethodDeclarationSyntax))
             throw new Rejected(target.TargetNode, "Use one non-file-local static partial class of methods.");
 
-        bool handled = false;
-        TryAggregate(context, target, ref handled);
-        if (handled) return;
-        var model = target.SemanticModel;
+        return (type, symbol);
+    }
+
+    internal static (string Input, Formula[] Nodes, string[] Properties) Analyze(
+        ClassDeclarationSyntax type, SemanticModel model, bool indexed = false)
+    {
         var nodes = type.Members.Cast<MethodDeclarationSyntax>().Select((m, i) =>
         {
             if (model.GetDeclaredSymbol(m) is not { IsStatic: true, Arity: 0, IsAsync: false,
@@ -81,9 +100,10 @@ public sealed partial class DeriveGenerator : IIncrementalGenerator
             throw new Rejected(type, "The prototype has 63 slots for inputs and formulas.");
 
         foreach (var n in nodes) n.Bit = 1UL << (properties.Length + n.Index);
+        var index = indexed ? new SymbolIndex(nodes, properties) : null;
         foreach (var n in nodes)
         {
-            var lowering = new Lowering(model, n, nodes, properties);
+            var lowering = new Lowering(model, n, nodes, properties, index);
             n.Body = lowering.Body();
             n.Work = lowering.Estimate();
         }
@@ -104,8 +124,8 @@ public sealed partial class DeriveGenerator : IIncrementalGenerator
             return n.Stage = stage;
         }
         foreach (var n in nodes) Visit(n);
-        context.AddSource(symbol.ToDisplayString() + ".g.cs", Emitter.Emit(symbol,
-            input.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), nodes, properties));
+        return (input.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), nodes,
+            properties.Select(p => p.Name).ToArray());
     }
 
     internal static bool Scalar(ITypeSymbol? t) => t?.SpecialType is SpecialType.System_Int32 or SpecialType.System_Boolean;
@@ -118,17 +138,19 @@ internal sealed class Rejected(SyntaxNode node, string message) : Exception(mess
     public Location Location => node.GetLocation();
 }
 
-internal sealed class Formula(IMethodSymbol method, MethodDeclarationSyntax syntax, int index)
+internal sealed class Formula(IMethodSymbol method, MethodDeclarationSyntax syntax, int index) : IFormula
 {
     public IMethodSymbol Method => method;
     public MethodDeclarationSyntax Syntax => syntax;
     public int Index => index;
     public string Name => method.Name;
     public string Type => method.ReturnType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-    public string Body = "";
-    public string? Work;
-    public ulong Bit, Inputs, AllInputs;
-    public int Stage;
+    public string Body { get; set; } = "";
+    public string? Work { get; set; }
+    public ulong Bit { get; set; }
+    public ulong Inputs;
+    public ulong AllInputs { get; set; }
+    public int Stage { get; set; }
     public readonly List<Formula> Calls = [];
     public ulong Direct => Calls.Aggregate(Inputs, (mask, n) => mask | n.Bit);
 }
