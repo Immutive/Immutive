@@ -57,6 +57,26 @@ python3 -B eng/mixed_trial.py --feed "$work/feed"
 python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed "$work/feed"
 ```
 
+#### 版別の品質リンクを模擬配布で照合する
+
+新たに固定リンクを試すときだけ、隔離した作業ツリーで梱包前に日英の README と Release ノートを用意する。英語のリンク先は `https://immutive.github.io/Immutive/reports/#<ID>-<版>`、日本語は `https://immutive.github.io/Immutive/ja/reports/#<ID>-<版>`。本文に `[表示名](URL)` 形式で、各 README に自身の ID を1回、ノートの `## English` と `## 日本語` にそれぞれ製品の全 ID を1回ずつ記す。複数パッケージを含む StructuralView のノートでは、各節で6件のリンクにそれぞれの ID を表示名として使う。
+
+以下は Invariants の例。`version` に対象版、`commit` にその完全な SHA、`bundle` に同じフィードから `eng/release_route.py prepare --destination github-release` で作った候補ディレクトリ、`digest` にそのとき記録した release.json の SHA-256 を指定する。一覧は一時ディレクトリにだけ生成する。
+
+```sh
+site=$(mktemp -d)
+PYTHONPATH=portal python3 -B -c '
+import sys
+from pathlib import Path
+from quality_archive import write_archive
+write_archive(Path(sys.argv[1]), {"Invariants": {sys.argv[2]: sys.argv[3]}})
+' "$site" "$version" "$commit"
+python3 -B eng/report_links.py --product invariants --version "$version" --commit "$commit" \
+  --bundle "$bundle" --digest "$digest" --site "$site" --notes "releases/invariants/v$version.md"
+```
+
+配布目録を再生成してもリンク先の誤りは残り得る。検査は候補の照合後、実際の nupkg 内の日英 README とノートから、一覧の該当行と同じタグの `<ID>.json` へのリンクまでを確認する。公開先への通信や送信は行わない。過去の配布物や通常の候補にこの検査は課さず、模擬一覧は配信しない。
+
 ## 公開の実行
 
 対象の製品・版ごとに、次のどちらか一方を実行する。
