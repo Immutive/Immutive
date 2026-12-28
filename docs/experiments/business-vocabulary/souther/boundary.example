@@ -1,0 +1,4 @@
+example replace
+    | "replacing eight with thirty fills the last slot" :
+        (Allocation { stock = 40, others = 10, current = 8 }, 30)
+            -> Decision { verdict = Accepted, state = Allocation { stock = 40, others = 10, current = 30 } }

@@ -1,0 +1,18 @@
+module orders
+
+data Allocation = { stock: Int, others: Int, current: Int }
+    invariant inRange = stock >= 0 && stock <= 100 && others >= 0 && others <= 100
+        && current >= 1 && current <= 100
+    invariant fits = others + current <= stock
+
+data Verdict = Accepted | InvalidQuantity | InsufficientStock
+data Decision = { verdict: Verdict, state: Allocation }
+
+behavior replace : (before: Allocation, requested: Int) -> Decision
+
+let replace (before, requested) = {
+    guard Allocation { ...before, current = requested } as next else
+        | inRange -> Decision { verdict = InvalidQuantity, state = before }
+        | fits -> Decision { verdict = InsufficientStock, state = before }
+    Decision { verdict = Accepted, state = next }
+}
