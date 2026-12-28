@@ -15,7 +15,7 @@ Console.WriteLine(LinearSeries.Create(actual, readings).At(1));  // 8
 Console.WriteLine(LinearSeries.Create(nominal, readings).At(1)); // 9
 ```
 
-[計画](../../roadmap.md)の研究優先度 P1、5/4/4、86 点は事前評価。本稿の P0〜P5 はこの実験の手順を指す。基準は [main d057fc6](https://github.com/Immutive/Immutive/commit/d057fc637826deb4454c261db126b240007bbdb364f28e417e3dcf6b1c1fff64)。[#6](https://github.com/Immutive/Immutive/issues/6) の製品優先、[#58](https://github.com/Immutive/Immutive/issues/58) の評価条件、[#54](https://github.com/Immutive/Immutive/issues/54) の証明と未確認の区別、[#17](https://github.com/Immutive/Immutive/issues/17)・[#18](https://github.com/Immutive/Immutive/issues/18) の既存契約を維持する。ここにあるのは配布対象外の実験であり、製品の受入や性能の保証には使わない。
+当時の研究優先度 P1、5/4/4、86 点は事前評価。本稿の P0〜P5 はこの実験の手順を指す。基準は [main d057fc6](https://github.com/Immutive/Immutive/commit/d057fc637826deb4454c261db126b240007bbdb364f28e417e3dcf6b1c1fff64)。[当時の方針](https://github.com/Immutive/Immutive/issues/6#issuecomment-8114378859) にある既存製品の優先、[#58](https://github.com/Immutive/Immutive/issues/58) の評価条件、[#54](https://github.com/Immutive/Immutive/issues/54) の証明と未確認の区別、[#17](https://github.com/Immutive/Immutive/issues/17)・[#18](https://github.com/Immutive/Immutive/issues/18) の既存契約を維持する。ここにあるのは配布対象外の実験であり、製品の受入や性能の保証には使わない。
 
 ## P0　既存の実装で足りる部分
 

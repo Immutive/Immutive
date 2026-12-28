@@ -2,7 +2,7 @@
 
 **UI 外で一括確定する用途はある。現時点では手書きの変更と既存ファクトリを推奨する。** 配送のように検証済みの子を組み替える場合は、Invariants から型付き更新を生成できた。一方、設定の全行検査も、受注の旧引当解除・再集計・版照合も消えなかった。両アプリで実装を純減できるという[事前条件](protocol.ja.md)を満たさず、新製品も公開 API も提案しない。
 
-[#6 P4a](https://github.com/Immutive/Immutive/issues/6) の隔離実験。基準 main は [0f534d4](https://github.com/Immutive/Immutive/commit/0f534d4d3759fedeacf4fedd4a93981a6b972708c2420c054ca767cdc5edad6f)、[比較条件 a525db6](https://github.com/Immutive/Immutive/commit/a525db6571a60c04012c62b53d2b6c16a55ef0fda7345a92faead847bf166f2b)、[測定ソース ec85587](https://github.com/Immutive/Immutive/commit/ec855870c40869d095bf974e74ca5b15ecdb45cee0b334c1b5c6e1079db0bb79)。開発中のソース参照であり、公開済みパッケージの互換性判定には使わない。
+[#6 P4a](https://github.com/Immutive/Immutive/issues/6#issuecomment-8114378859) の隔離実験。基準 main は [0f534d4](https://github.com/Immutive/Immutive/commit/0f534d4d3759fedeacf4fedd4a93981a6b972708c2420c054ca767cdc5edad6f)、[比較条件 a525db6](https://github.com/Immutive/Immutive/commit/a525db6571a60c04012c62b53d2b6c16a55ef0fda7345a92faead847bf166f2b)、[測定ソース ec85587](https://github.com/Immutive/Immutive/commit/ec855870c40869d095bf974e74ca5b15ecdb45cee0b334c1b5c6e1079db0bb79)。開発中のソース参照であり、公開済みパッケージの互換性判定には使わない。
 
 ## 保証が成立する範囲
 
