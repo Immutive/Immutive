@@ -8,12 +8,15 @@ public abstract partial class EditRowView
     private readonly List<(string Id, bool Descending)> sorts = [];
     private readonly List<string> groups = [];
     private readonly Dictionary<string, (string Text, Predicate<object?> Matches)> filters = [];
+    private sealed record TextSearch(string Text, Dictionary<string, Predicate<object?>> Terms);
+    private TextSearch? search;
     private readonly HashSet<GroupPath> collapsed = [];
     private readonly Dictionary<object, (string Label, int Count, bool Collapsed, object Id)[]> headings = [];
     private CultureInfo culture = CultureInfo.CurrentCulture;
     private Dictionary<string, ParseCondition>? columns;
-    internal bool ProjectsAll => StorageOrder && filters.Count == 0 && collapsed.Count == 0;
-    private protected bool HasQuery => sorts.Count + groups.Count + filters.Count != 0;
+    private bool HasFilter => search != null || filters.Count != 0;
+    internal bool ProjectsAll => StorageOrder && !HasFilter && collapsed.Count == 0;
+    private protected bool HasQuery => HasFilter || sorts.Count + groups.Count != 0;
 
     /// <summary>Raised synchronously for a header operation. Observe the session separately for draft changes.</summary>
     public event EventHandler? Changed;
@@ -75,6 +78,36 @@ public abstract partial class EditRowView
         return true;
     }
 
+    /// <summary>The accepted search text, or an empty string when no search is active.</summary>
+    public string SearchText => search?.Text ?? "";
+
+    /// <summary>Match a literal substring in any specified string column, ignoring case in the input culture.
+    /// Column filters still apply. Empty input clears only the search. Invalid columns or a missing scope
+    /// return false without replacing the search. Losing copy access to any search column clears the search on projection.</summary>
+    public bool Search(string? text, params string[] ids)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            if (search == null) return true;
+            search = null;
+        }
+        else
+        {
+            if (ids is not { Length: > 0 }) return false;
+            var terms = new Dictionary<string, Predicate<object?>>();
+            string expression = "~" + text;
+            foreach (var id in ids)
+            {
+                if (id == null || !CanQuery(id) || columns![id](expression, culture) is not { } matches)
+                    return false;
+                terms[id] = matches;
+            }
+            search = new(text, terms);
+        }
+        Notify();
+        return true;
+    }
+
     /// <summary>One-based grouping depth for a schema field ID, or zero if ungrouped.</summary>
     public int GroupPriority(string id) => groups.IndexOf(id) + 1;
 
@@ -103,7 +136,7 @@ public abstract partial class EditRowView
         Notify();
     }
 
-    /// <summary>Clear header filters, sorting, grouping and collapse state. The host's base query remains in effect.</summary>
+    /// <summary>Clear the search, header filters, sorting, grouping and collapse state. The host's base query remains in effect.</summary>
     public void Clear()
     {
         if (!HasQuery) return;
@@ -113,6 +146,7 @@ public abstract partial class EditRowView
 
     private protected void ResetQuery()
     {
+        search = null;
         filters.Clear();
         sorts.Clear();
         groups.Clear();
@@ -170,8 +204,9 @@ public abstract partial class EditRowView
         // one value vector per active column even when it serves several operations.
         // 行は一度だけ保持し、条件・順序・グループで同じ列の値を共有する。
         var data = source.ToArray();
-        var values = filters.Keys.Concat(sorts.Select(s => s.Id)).Concat(groups)
-            .Distinct().ToDictionary(id => id, _ => new object?[data.Length]);
+        var keys = filters.Keys.Concat(sorts.Select(s => s.Id)).Concat(groups);
+        if (search != null) keys = keys.Concat(search.Terms.Keys);
+        var values = keys.Distinct().ToDictionary(id => id, _ => new object?[data.Length]);
         if (choices != null && !values.ContainsKey(choices.Id)) values.Add(choices.Id, new object?[data.Length]);
         var reader = new ColumnReader(access, values);
         foreach (var row in data) reader.Read(row.Fields as IEditFields);
@@ -189,13 +224,26 @@ public abstract partial class EditRowView
                 }
             sorts.RemoveAll(s => !reader.Columns.ContainsKey(s.Id));
             if (groups.RemoveAll(id => !reader.Columns.ContainsKey(id)) > 0) collapsed.Clear();
+            if (search != null && search.Terms.Keys.Any(id => !reader.Columns.ContainsKey(id))) search = null;
             headings.Clear();
+        }
+        var result = Enumerable.Range(0, data.Length);
+        if (search != null)
+        {
+            var terms = search.Terms.Select(t => (Column: values[t.Key], Matches: t.Value)).ToArray();
+            result = result.Where(i =>
+            {
+                foreach (var (column, matches) in terms)
+                    if (matches(column[i])) return true;
+                return false;
+            });
+            // Choices and rows share the same matches, even for a column in the search scope.
+            if (choices != null) result = result.ToArray();
         }
         // Count after visibility and copy checks, before grouping, collapsing or paging.
         // Replacing a filter must also offer alternatives hidden by that very filter.
         if (choices != null && reader.Columns.TryGetValue(choices.Id, out var parse))
-            CollectChoices(choices, values, parse);
-        var result = Enumerable.Range(0, data.Length);
+            CollectChoices(choices, values, parse, result);
         foreach (var (id, filter) in filters)
         {
             var column = values[id];
@@ -272,7 +320,7 @@ public abstract partial class EditRowView
     // A plain sort cannot change the page count. Recheck every identity and
     // read the live keys once, but keep only the requested ranks. In particular,
     // never reverse equal keys or carry values into another permission scope.
-    internal bool CanPageSort => StorageOrder && sorts.Count > 0 && groups.Count == 0 && filters.Count == 0;
+    internal bool CanPageSort => StorageOrder && sorts.Count > 0 && groups.Count == 0 && !HasFilter;
 
     internal IEnumerable<(K Key, int Position)> SortedPage<K, V, F>(EditRows<K, V, F> table, int start, int size)
         where K : notnull where F : IEditFields
@@ -295,13 +343,14 @@ public abstract partial class EditRowView
         foreach (int i in order.Skip(start).Take(size)) yield return (keys[i], i + 1);
     }
 
-    private void CollectChoices(ValueChoices choices, Dictionary<string, object?[]> values, ParseCondition parse)
+    private void CollectChoices(ValueChoices choices, Dictionary<string, object?[]> values, ParseCondition parse,
+        IEnumerable<int> rows)
     {
         var others = filters.Where(f => f.Key != choices.Id).ToArray();
         var column = values[choices.Id];
         var counts = new SortedDictionary<int, int>(
             Comparer<int>.Create((a, b) => Compare(column[a], column[b], culture)));
-        for (int i = 0; i < column.Length; ++i)
+        foreach (int i in rows)
         {
             bool keep = true;
             foreach (var (id, filter) in others)

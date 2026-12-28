@@ -128,6 +128,7 @@ section[aria-label="Second view"] {
 
 | 目的 | 動作 |
 |---|---|
+| 市区と拠点をまとめて検索する | [注文の例]({{github}}/site/Playground/GeneratedEditorDemo.razor)の検索欄に `tok` と入力すると注文 7、`WEST` なら注文 8 が残る。[Search](../editing/#search-columns) は入力中の値を調べる。拠点のコピーを禁止すると検索欄を隠して検索を解除する |
 | ページを分ける | `PageSize = 1` は 1 ページ 1 行、0 は全行。格納順は変わらない。ヘッダーの条件は全ページに適用 |
 | 表示を制限する | `ShowRow` を使用。通常の抽出は「絞り込み対象外も表示」で解除可能。見出しには閲覧可能な値だけを使う。キーなしの識別子は下書き内だけで有効 |
 | グループを要約する | セッションの [`GroupColumn`](../api/editing-editsession-2/#member-groupcolumn) を `GroupColumns` に渡す。要約から開く詳細には別のグループ列や表を置けない |

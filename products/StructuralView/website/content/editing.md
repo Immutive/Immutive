@@ -235,6 +235,16 @@ For [nested rows]({{github}}/tests/EditingContracts/NestedRows.cs), select the p
 <p>The generated <a href="../api/editing-editdefinition-2/">Editor()</a> pairs <code>Schema</code> with a session factory. <code>editor.Begin(before)</code> starts like <code>BeginEdit(before)</code>. Without a sort key, rows keep storage order before grouping. Ties keep storage order. Groups follow first occurrence. Use only permitted data in group names. <code>Project(rows)</code> returns null for another table and an empty list for no matches.</p>
 </details>
 
+### Search the ID or path of a route {#search-columns}
+
+Use `before` from the [service example](../examples/#review) with `GenerateStructureEdits` on `Service`. Both routes are visible. For [`Search`](../api/editing-editrowview/#member-search), pass only the IDs of text columns the user can read and copy.
+
+{{code:searchRoutes}}
+
+**`STAT` finds `health`** through its path `/status`. Its timeout is 500 ms, so adding the 1,000 ms minimum leaves **no rows**. The numeric timeout column cannot be searched. The replacement returns `false` and [`SearchText`](../api/editing-editrowview/#member-searchtext) stays `STAT`. Passing `null` or `""` clears only the search, leaving **`pay`**.
+
+Search matches literal text in any selected column, ignoring case in the input culture. All column filters still apply. A search with no columns or an unknown column returns `false` and keeps the previous search. Call `Project` with current permissions on each refresh. If any search column loses copy access or fails to compute a value, the whole search is cleared.
+
 ## Bind a control and limit input or copying {#permissions}
 
 [`Bind`](../api/editing-editfield-1/#member-bind) gives a control an [`EditCell`](../api/editing-editcell/) with a live policy, formatter and optional parser. [`Restrict`](../api/editing-editaccess/#member-restrict) applies the tighter parent or child limits.

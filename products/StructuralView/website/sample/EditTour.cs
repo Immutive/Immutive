@@ -1,4 +1,5 @@
 #if EDITING
+using Checkout;
 using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 
@@ -108,6 +109,7 @@ internal static class EditTour
         await CheckExternal(original);
         CheckTargets();
         CheckViews(output);
+        CheckSearch(output);
         CheckUnits();
     }
 
@@ -231,6 +233,33 @@ internal static class EditTour
             cell.Input("0.0005") || ms.Value != 2250 || ms.InputError != EditInputError.Inexact ||
             ms.InvalidUnit != "s" || edit.TryBuild(out _, out _))
             throw new InvalidOperationException("Only exact milliseconds can reach storage.");
+    }
+
+    private static void CheckSearch(TextWriter? output)
+    {
+        var (before, _) = Review.Inputs();
+        // <snippet searchRoutes>
+        var edit = Service.StructureSchema.BeginEdit(before);
+        var view = edit.RowView(f => f.Routes);
+        var route = Service.StructureFields.Routes.All();
+        var id = edit.FieldId(route.Id);
+        var path = edit.FieldId(route.Path);
+        var timeout = edit.FieldId(route.Policy.TimeoutMs);
+        view.Project(edit.Fields.Routes);
+        bool accepted = view.Search("STAT", id, path);
+        var found = view.Rows();
+        bool filtered = view.Filter(timeout, ">=1000");
+        var both = view.Rows();
+        bool replaced = view.Search("500", timeout);
+        string retained = view.SearchText;
+        view.Search(null);
+        var remaining = view.Rows();
+        // </snippet>
+        if (!accepted || found is not [{ Key: "health" }] || !filtered || both.Count != 0 ||
+            replaced || retained != "STAT" || view.SearchText != "" || remaining is not [{ Key: "pay" }] ||
+            edit.HasChanges)
+            throw new InvalidOperationException("Search across text columns and keep the timeout filter.");
+        output?.WriteLine($"Search: {found[0].Key}, with filter: {both.Count}, filter only: {remaining[0].Key}");
     }
 
     private static void CheckViews(TextWriter? output)
