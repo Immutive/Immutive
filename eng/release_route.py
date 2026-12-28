@@ -74,6 +74,12 @@ def package_diagnostics(packages, commit, output):
 
 def check_candidate(row, *, diagnostics=False):
     """A matching manifest alone does not establish which checks actually ran."""
+    check_record(row, diagnostics=diagnostics)
+    if diagnostics:
+        check_diagnostics(row)
+
+
+def check_record(row, *, diagnostics):
     expected = report.candidate_checks()
     if diagnostics:
         expected["package_diagnostics"] = "pass"
@@ -83,27 +89,29 @@ def check_candidate(row, *, diagnostics=False):
     locations = report.candidate_locations(row["id"], row["version"], row["commit"])
     for field, expected_location in locations.items():
         require(row.get(field) == expected_location, f"Invalid candidate location for {row['id']}: {field}")
-    if diagnostics:
-        check_diagnostics(row)
 
 
 def check_diagnostics(row):
     """Verify the recorded results without running code from a received bundle."""
     from products.Immutability.eng import verify_package as analyzer
 
+    # Never accept a supplied definition of success in the release path.
+    check_runs(row, analyzer.SDKS, analyzer.EXPECTED, analyzer.counts(analyzer.EXPECTED))
+
+
+def check_runs(row, sdks, cases, counts):
     result = row.get("package_diagnostics")
     require(isinstance(result, dict) and result.get("passed") is True
             and row.get("checks", {}).get("package_diagnostics") == "pass"
             and result.get("repository") == route.REPOSITORY
             and all(result.get(k) == row[k] for k in ("id", "version", "commit", "sha256")),
             "Missing or stale package diagnostics")
-    # Use the checked-out product's case matrix, not the bundle's own definition of success.
-    cases = analyzer.EXPECTED
-    counts = analyzer.counts(cases)
     runs = [dict(sdk=sdk, tfm=tfm, expected=cases, actual=cases, counts=counts)
-            for sdk, tfm in analyzer.SDKS]
+            for sdk, tfm in sdks]
     require(runs and cases and result.get("sdks") == runs
-            and result.get("totals") == {k: n * len(runs) for k, n in counts.items()},
+            and result.get("totals") == {k: n * len(runs) for k, n in counts.items()}
+            and all(type(n) is int for n in result["totals"].values())
+            and all(type(n) is int for run in result["sdks"] for n in run["counts"].values()),
             "Incomplete or failed SDK diagnostics")
 
 

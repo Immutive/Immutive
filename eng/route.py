@@ -284,6 +284,11 @@ def candidate_version(key, version):
 
 def candidate(products, key, version, feed, head, tag=None):
     """Verify the single product's local package scope. Never authorize publication."""
+    return inspect_candidate(products, key, version, feed, head, tag=tag)
+
+
+def inspect_candidate(products, key, version, feed, head, *, tag=None, dependencies=None):
+    """Only single-package historical reads can supply separately pinned versions."""
     require(key in products and candidate_version(key, version), "Invalid candidate product or version")
     require(re.fullmatch(SHA, head or "") and head.strip("0"), "Expected a full candidate commit")
     product = products[key]
@@ -292,7 +297,13 @@ def candidate(products, key, version, feed, head, tag=None):
                 and tag == product["tagPrefix"] + version,
                 "Unexpected release tag")
     minimum = None
-    if key == SV:
+    if dependencies is not None:
+        require(tag is None and len(product["packages"]) == 1 and type(dependencies) is dict and dependencies
+                and set(dependencies) == set(EXPECTED[product["packages"][0]])
+                and all(type(v) is str and (tag_version(INV, v) if name == INV_ID else v == version)
+                        for name, v in dependencies.items()),
+                "Invalid historical dependency versions")
+    elif key == SV:
         minimum = read(ROOT / SV_ROOT / "eng/products.json")[SV]["invariantsMinimum"]
         require(tag_version(INV, minimum), "Invalid Invariants dependency floor")
         if tag is not None and "-" not in version:
@@ -328,7 +339,10 @@ def candidate(products, key, version, feed, head, tag=None):
             require(sorted(d.get("id") for d in internal) == sorted(EXPECTED[package]),
                     f"Unexpected dependencies in {package}")
             for dep in internal:
-                expected_version = minimum if dep.get("id") == "Immutive.Invariants" else version
+                name = dep.get("id")
+                expected_version = minimum if name == INV_ID else version
+                if dependencies is not None:
+                    expected_version = dependencies[name]
                 require(dep.get("version") == expected_version, "Inconsistent product dependency version")
         hashes[filename] = sha256(data).hexdigest()
     return dict(product=key, version=version, commit=head, tag=tag, sha256=hashes, publication=False)

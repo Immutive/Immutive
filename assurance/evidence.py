@@ -24,7 +24,24 @@ CANDIDATE_FIELDS = frozenset((
     "reproduction", "checks", "scope", "pending"))
 
 
-def candidate(data, package, expected):
+def historical_diagnostics(data, matrix):
+    """Validate an old fixed SDK/case definition without executing code from its release."""
+    require(type(matrix) is dict and matrix.keys() == {"sdks", "cases"}, "Expected a diagnostic matrix")
+    sdks, cases = matrix["sdks"], matrix["cases"]
+    require(type(sdks) is list and sdks and all(type(pair) is list and len(pair) == 2 and
+            all(type(s) is str and s.strip() for s in pair) for pair in sdks)
+            and len({tuple(pair) for pair in sdks}) == len(sdks), "Invalid historical SDK pairs")
+    require(type(cases) is dict and cases and all(name.strip() and
+            (code is None or type(code) is str and code.strip()) for name, code in cases.items()),
+            "Invalid historical diagnostic cases")
+    expected = sum(code is not None for code in cases.values())
+    counts = dict(cases=len(cases), expected=expected, actual=expected, false_positives=0,
+                  false_negatives=0, wrong_rule=0)
+    release_route.check_record(data, diagnostics=True)
+    release_route.check_runs(data, sdks, cases, counts)
+
+
+def candidate(data, package, expected, archive=None):
     diagnostics = "package_diagnostics" in data
     require(set(data) == CANDIDATE_FIELDS | ({"package_diagnostics"} if diagnostics else set()),
             "Expected candidate-v1 fields")
@@ -38,7 +55,15 @@ def candidate(data, package, expected):
             and data["publication"] is False, "Candidate identity or stage")
     require(not diagnostics or owner == route.IMM, "Unexpected package diagnostics")
     profile = profiles.recorded(data, commit)
-    release_route.check_candidate(data, diagnostics=diagnostics)
+    if archive is None:
+        archive = {}
+    else:
+        require(type(archive) is dict and archive and archive.keys() <= {"dependencies", "diagnostics"}
+                and None not in archive.values(), "Invalid archive rules")
+    if "diagnostics" in archive:
+        historical_diagnostics(data, archive["diagnostics"])
+    else:
+        release_route.check_candidate(data, diagnostics=diagnostics)
     # A one-package read checks that package, not completeness of a release unit.
     # Isolate a copy so the existing directory validator can keep its exact-set rule.
     with TemporaryDirectory() as directory:
@@ -48,10 +73,11 @@ def candidate(data, package, expected):
         require(route.candidate_version(owner, version), "Invalid candidate version")
         shutil.copyfile(package, feed / filename)
         subset = {owner: dict(products[owner], packages=[name])}
-        checked = route.candidate(subset, owner, version, feed, commit)
+        checked = route.inspect_candidate(subset, owner, version, feed, commit,
+                                          dependencies=archive.get("dependencies"))
         require(data["sha256"] == checked["sha256"][filename], "Candidate package digest")
         inventory.check(data, feed / filename)
-    return dict(package=name, version=version, commit=commit, stage="candidate",
+    return dict(schema=data["schema"], package=name, version=version, commit=commit, stage="candidate",
                 package_sha256=data["sha256"], package_bytes=data["bytes"],
                 checks=[dict(id=key, status=value, evidence=None) for key, value in data["checks"].items()],
                 coverage=[], metrics=[], package_diagnostics=data.get("package_diagnostics"),
@@ -78,6 +104,12 @@ def read(kind, source, package, expected, source_sha256):
     No remote evidence or execution is retrieved. Inputs and existing outputs stay
     unchanged; the package validator uses an automatically removed temporary copy.
     """
+    checked = verify(kind, source, package, expected, source_sha256)
+    return view(kind, source_sha256, checked)
+
+
+def verify(kind, source, package, expected, source_sha256, *, archive=None):
+    """Keep the validated report available for the original comparison engine."""
     require(kind in KINDS, "Choose an explicit evidence kind")
     require(type(expected) is tuple and len(expected) == 3 and all(type(item) is str for item in expected)
             and re.fullmatch(route.SHA, expected[2]) and expected[2].strip("0"), "Expected package, version and full commit")
@@ -89,11 +121,14 @@ def read(kind, source, package, expected, source_sha256):
     data = json.loads(raw, object_pairs_hook=route.unique)
     require(type(data) is dict, "Expected evidence object")
     if kind == "candidate-v1":
-        checked = candidate(data, package, expected)
-    else:
-        checked = measured(data, package, expected, generated=kind == "measured-report-v1")
+        return candidate(data, package, expected, archive)
+    require(archive is None, "Unexpected archive rules for measured evidence")
+    return measured(data, package, expected, generated=kind == "measured-report-v1")
+
+
+def view(kind, source_sha256, checked):
     return {
-        "input": {"kind": kind, "schema": data["schema"], "sha256": source_sha256},
+        "input": {"kind": kind, "schema": checked["schema"], "sha256": source_sha256},
         "package": {key: checked[key] for key in
                     ("package", "version", "commit", "stage", "package_sha256", "package_bytes")},
         "evaluations": [dict(id=row["id"], result=row["status"], evidence=row["evidence"])
