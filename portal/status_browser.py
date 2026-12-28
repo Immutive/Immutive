@@ -631,3 +631,15 @@ def check_status(page, base, screens, products):
     assert len(closed_queries) == before_jump
     page.locator("#all-goals").press("Enter")
     expect(page.locator("#purposes")).to_be_hidden()
+
+    # The README targets a section that is hidden until issues arrive.
+    mode = "purpose"
+    page.goto("about:blank")
+    page.goto(base + "status/ja/#purposes")
+    expect(root.locator("#purpose-247")).to_be_visible()
+    expect(page.locator("#purpose-title")).to_be_in_viewport()
+    expect(page.locator("header a[href$='/issues/247']")).to_have_count(1)
+    page.evaluate("scrollTo(0, 0)")
+    page.locator("#refresh").evaluate("button => button.click()")
+    expect(page.locator("#refresh")).to_be_enabled()
+    assert page.evaluate("scrollY") == 0
