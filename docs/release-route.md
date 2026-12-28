@@ -74,6 +74,14 @@ python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed
 - 一時的な下書きに `release.json` と各パッケージの `.nupkg`、`<ID>.json` を添付する。合計は StructuralView が13点、他製品は3点。添付を再取得し、全件が検査済みのファイルと一致したら同じ下書きを自動公開する。手動の ZIP 受け渡しや下書きの公開操作は不要。
 - 公開後もタグと添付を再確認する。照合に成功したら [Pages](pages-route.ja.md) に `product-release-verified` を通知する。Pages は main で公開版一覧を再取得し、日英の版別ドキュメントを生成、検査して配信する。下書き、パッケージ本体、検証中の品質候補はサイトに載せない。
 
+### 品質報告の一覧に公開記録を追加する
+
+公開後、[対応表](../portal/release_runs.json)に追記する前に次を照合する。通常の一覧生成は[公開版のタグとコミット](../portal/releases_index.py)に対応表を照合し、Actions のログや添付を再取得しない。未登録・コミット不一致の版には補足リンクを出さない。
+
+1. 公開済み Release のタグが指す完全なコミット、`release.json` の製品・版・コミット、各添付のファイル名と実際の SHA-256 を照合する。当時の `assurance/README.md` と `assurance/README.ja.md` に候補報告の再現手順があることも確認する。
+2. 日英の Release ノートの実行 URL から、同じリポジトリとコミットの `release-route.yml` と `publish` ジョブが成功したことを確認する。同一コミットで別製品を公開できるため、当該ジョブの `RELEASE_TAG`、`DIGEST`（`release.json` の SHA-256）、`release-<実行 ID>-<試行番号>` を実物と照合する。現在は main で手動実行した初回の試行だけを扱う。ログの保存期限前に証跡を確認し、再試行や対応を特定できない版は保留する。
+3. 照合したタグ、コミット、目録の SHA-256、実行 ID、試行番号を記録し、根拠を PR に残す。対応表の UTF-8・LF での SHA-256 を[生成器](../portal/quality_archive.py)の `RUNS_SHA256` に反映する。これは誤編集の検出用で、実物との照合は別途必要となる。`python3 -B -m unittest discover -s portal` で検査する。既存の配布物や記録は書き換えない。
+
 ## 失敗時と他の配布先
 
 検査失敗、証拠の欠測、想定外の下書き、添付の過不足・不一致があれば、追加の送信を止める。実行 URL、タグの参照先、Release の公開状態、添付とハッシュを照合する。タグ作成後は、元のワークフロー実行から失敗したジョブを再試行する。別の実行で作ったタグや下書きを引き継がない。既存のタグや原本を削除・上書きしない。公開後の不具合は新しい版で訂正する。Pages だけが失敗した場合は[サイトの復旧手順](pages-route.ja.md)を使う。

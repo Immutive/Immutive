@@ -1,12 +1,42 @@
 """Link to published evidence independently of the retained documentation."""
 
+from hashlib import sha256
 import json
+from pathlib import Path
 import re
 
 from catalog import REPO
 from releases_index import git, route
 from shell import header, footer, link, switch_targets
 from views import document, release_url
+
+
+RUNS = Path(__file__).with_name("release_runs.json")
+RUNS_SHA256 = "156c21b12d51c662bed1f25eb91e60e5491b809a2c7557feca43dd03165115ca"
+
+
+def verified_runs():
+    """Use reviewed publish-job bindings offline, even after Actions logs expire."""
+    text = RUNS.read_text(encoding="utf-8")
+    rows = json.loads(text, object_pairs_hook=route.unique)
+    route.require(type(rows) is dict and rows, "Expected release runs")
+    runs, digests = set(), set()
+    for tag, row in rows.items():
+        product, _, version = tag.partition("/v")
+        route.require(route.tag_version(product, version) and type(row) is dict
+                      and row.keys() == {"commit", "release_sha256", "run", "attempt"},
+                      f"Invalid release record: {tag}")
+        run, digest = row["run"], row["release_sha256"]
+        route.require(type(run) is int and run > 0 and type(row["attempt"]) is int and row["attempt"] == 1
+                      and type(row["commit"]) is str and re.fullmatch(route.SHA, row["commit"])
+                      and type(digest) is str and re.fullmatch("[0-9a-f]{64}", digest),
+                      f"Invalid release run: {tag}")
+        route.require(run not in runs and digest not in digests, f"Duplicate release run or digest: {tag}")
+        runs.add(run)
+        digests.add(digest)
+    # Uniqueness alone cannot catch two valid run IDs swapped at the same commit.
+    route.require(sha256(text.encode()).hexdigest() == RUNS_SHA256, "Review the release run bindings")
+    return rows
 
 
 def write_archive(site, releases):
@@ -17,6 +47,7 @@ def write_archive(site, releases):
             if sha not in manifests:
                 route.require(re.fullmatch(route.SHA, sha), "Invalid report revision")
                 manifests[sha] = json.loads(git("show", sha + ":eng/products.json"))["products"]
+    runs = verified_runs() if manifests else {}
     for lang in ("en", "ja"):
         ja = lang == "ja"
         locale = "ja/" if ja else ""
@@ -26,10 +57,12 @@ def write_archive(site, releases):
         title = "パッケージ別の品質評価報告書" if ja else "Package quality reports"
         note = ("パッケージ名を選ぶと、その版の検査記録への固定リンクを共有できます。"
                 "公開済みの版でも JSON の candidate は配布前の検査時点を示します。"
-                "版、コミット、SHA-256 は各版の release.json で照合できます。" if ja else
+                "版、コミット、SHA-256 は各版の release.json で照合できます。"
+                "製品の公開記録は、未確認の検査の合格や再実行を示すものではありません。" if ja else
                 "Select a package name to share a link to that version’s checks. "
                 "The candidate label in the JSON refers to checks before distribution, even for published versions. "
-                "Verify the version, commit and SHA-256 against release.json.")
+                "Verify the version, commit and SHA-256 against release.json. "
+                "A product release run does not show that unverified checks passed or ran again.")
         if not any(releases.values()):
             note = "この一覧では旧版の検査記録を参照できます。" if ja else "This index includes the archived report."
         body = [header(lang, home, other, products=switch_targets(site, rel, locale)),
@@ -47,7 +80,17 @@ def write_archive(site, releases):
                 tag = product["tagPrefix"] + version
                 base = f"{REPO}/releases/download/{tag}/"
                 body.append(f'<h3>{link(release_url(name, version), version)} · '
-                            f'{link(base + "release.json", "release.json")}</h3><ul>')
+                            f'{link(base + "release.json", "release.json")}</h3>')
+                row = runs.get(tag)
+                if row and row["commit"] == versions[version]:
+                    run = f'{REPO}/actions/runs/{row["run"]}/attempts/{row["attempt"]}'
+                    guide = f'{REPO}/blob/{row["commit"]}/assurance/README{".ja" if ja else ""}.md'
+                    body.append(f'<p>{link(run, "製品の公開記録" if ja else "Release run")} · '
+                                f'{link(guide, "候補報告の再現手順" if ja else "Reproduce candidate reports")}</p>')
+                else:
+                    body.append("<p>この版の公開記録との対応は未確認です。</p>" if ja else
+                                "<p>The release run for this version is unverified.</p>")
+                body.append("<ul>")
                 for package in product["packages"]:
                     anchor = f"{package}-{version}"
                     route.require(anchor not in seen, f"Ambiguous report link: {anchor}")

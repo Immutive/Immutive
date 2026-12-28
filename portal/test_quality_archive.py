@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 import assemble
+import quality_archive
 import views
 from quality_archive import write_archive
 
@@ -21,6 +22,7 @@ class PublishedReports(unittest.TestCase):
                 self.assertNotIn('href="reports/#', home)
                 self.assertIn("ValueCollections 1.0.2", page)
                 self.assertNotIn("/releases/download/", page)
+                self.assertNotIn("/actions/runs/", page)
 
     def test_all_versions_including_superseded_and_prerelease(self):
         releases = {"StructuralView": dict.fromkeys(["1.9.0", "1.10.0", "2.0.0-alpha.1"]),
@@ -83,3 +85,53 @@ class PublishedReports(unittest.TestCase):
         with TemporaryDirectory() as tmp, patch("quality_archive.git", return_value=manifest):
             with self.assertRaisesRegex(ValueError, "Ambiguous report link"):
                 write_archive(Path(tmp), {"Invariants": {"1.0.0": "a"*40}})
+
+    def test_release_runs_require_both_tag_and_commit_and_stay_outside_package_rows(self):
+        # Same source, two distinct products and publishing attempts.
+        sha = "7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc"
+        releases = {"StructuralView": {"1.0.0": sha, "1.0.1": sha},
+                    "ValueCollections": {"1.1.0": sha}, "Invariants": {"2.0.0": sha}}
+        manifest = (assemble.ROOT / "eng/products.json").read_text()
+        with TemporaryDirectory() as tmp, patch("quality_archive.git", return_value=manifest):
+            site = Path(tmp)
+            write_archive(site, releases)
+            for locale, guide in (("", "README.md"), ("ja", "README.ja.md")):
+                page = (site / locale / "reports/index.html").read_text(encoding="utf-8")
+                self.assertEqual(page.count("/actions/runs/"), 2)
+                self.assertEqual(page.count(f"/blob/{sha}/assurance/{guide}"), 2)
+                self.assertIn("未確認の検査" if locale else "unverified checks", page)
+                self.assertEqual(page.count("この版の公開記録との対応は未確認" if locale else
+                                            "The release run for this version is unverified"), 2)
+                for tag, run in (("structuralview/v1.0.0", 51951621248), ("valuecollections/v1.1.0", 51953104843)):
+                    section = page.split(f"/download/{tag}/release.json", 1)[1].split("<ul>", 1)[0]
+                    self.assertIn(f"https://github.com/Immutive/Immutive/actions/runs/{run}/attempts/1", section)
+                    self.assertIn(f"/blob/{sha}/assurance/{guide}", section)
+                for entry in page.split('<li id="Immutive.')[1:]:
+                    self.assertEqual(entry.split("</li>", 1)[0].count('href="'), 2)
+
+    def test_reject_duplicate_unreviewed_or_retried_release_records(self):
+        records = quality_archive.verified_runs()
+        first = records["invariants/v1.0.0-alpha.1"]
+        other = records["structuralview/v1.0.0-alpha.1"]
+        self.assertEqual(first["commit"], other["commit"])
+        with TemporaryDirectory() as tmp, patch("quality_archive.RUNS", Path(tmp) / "runs.json") as source:
+            source.write_text('{"tag": {}, "tag": {}}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Duplicate JSON key"):
+                quality_archive.verified_runs()
+            for field, value, error in (
+                    ("run", other["run"], "Duplicate release"),
+                    ("release_sha256", other["release_sha256"], "Duplicate release"),
+                    ("attempt", 2, "Invalid release run"),
+                    ("attempt", True, "Invalid release run"),
+                    ("run", False, "Invalid release run"),
+                    ("run", 0, "Invalid release run"),
+                    ("commit", "main", "Invalid release run"),
+                    ("release_sha256", "0" * 64, "Review the release")):
+                with self.subTest(field=field, value=value), patch.dict(first, {field: value}):
+                    source.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, error):
+                        quality_archive.verified_runs()
+            first["run"], other["run"] = other["run"], first["run"]
+            source.write_text(json.dumps(records, indent=2) + "\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "Review the release"):
+                quality_archive.verified_runs()
