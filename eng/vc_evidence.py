@@ -77,10 +77,10 @@ def count(archive, location, reported, pattern):
     totals = ("total", "executed", "passed")
     require(all(reported.get(k) == str(len(tests)) for k in totals)
             and all(v == "0" for k, v in reported.items() if k not in totals), "Incomplete TRX execution")
-    return len(tests)
+    return len(tests), root
 
 
-def verify(source, source_sha256, run, commit, version, package, linux, windows):
+def verify(source, source_sha256, run, commit, version, package, linux, windows, coverage=False):
     record, artifacts = source_record(source, source_sha256, run, commit)
     require(route.candidate_version(route.VC, version) and package.name == f"{vc_hashes.PACKAGE}.{version}.nupkg",
             "Unexpected package name or version")
@@ -106,11 +106,19 @@ def verify(source, source_sha256, run, commit, version, package, linux, windows)
         require(parity["commit"] == commit and parity["sha256"] == digest and parity["candidate"] == version
                 and parity["publication"] is False and parity["linux_x64_trim_aot"] == "passed",
                 "Unexpected Linux parity record")
-        counts = dict(linux=count(left, modern["test_results"], modern["tests"], r"test-results/run-[\w-]+/tests\.trx"),
-                      windows=count(right, legacy["tests"]["results"], legacy["tests"]["counters"],
-                                    r"legacy-test-results/run-[\w-]+/framework-tests\.trx"))
-    return dict(target, run=run, attempt=record["attempt"], workflow=record["workflow"],
-                source_sha256=source_sha256, job_tests=counts, publication=False)
+        linux_count, trx = count(left, modern["test_results"], modern["tests"], r"test-results/run-[\w-]+/tests\.trx")
+        windows_count, _ = count(right, legacy["tests"]["results"], legacy["tests"]["counters"],
+                                 r"legacy-test-results/run-[\w-]+/framework-tests\.trx")
+        result = dict(target, run=run, attempt=record["attempt"], workflow=record["workflow"],
+                      source_sha256=source_sha256, job_tests=dict(linux=linux_count, windows=windows_count),
+                      publication=False)
+        if coverage:
+            if __package__:
+                from . import vc_coverage
+            else:
+                import vc_coverage
+            result["linux_source_coverage"] = vc_coverage.verify(left, trx, modern, read(left, "coverage-summary.json"))
+    return result
 
 
 def main():
@@ -120,6 +128,8 @@ def main():
     for name in ("source-sha256", "commit", "version"):
         parser.add_argument("--" + name, required=True)
     parser.add_argument("--run", type=int, required=True)
+    parser.add_argument("--coverage", action="store_true",
+                        help="Also recount Linux source coverage. Requires the pinned Git objects locally.")
     args = parser.parse_args()
     try:
         print(json.dumps(verify(**vars(args))))
