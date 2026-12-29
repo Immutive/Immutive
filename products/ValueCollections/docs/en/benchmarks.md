@@ -6,7 +6,7 @@
 
 ## Measurement conditions
 
-Measured on 2026-12-29 on shared Linux x64, Intel Xeon Platinum 8573C, SDK 10.0.405, .NET 10.0.16 and BenchmarkDotNet 0.15.8. Each workload uses 4,096 integers with seed 42. Lookup times are per operation over batches of 64, with 50% hits for sets and dictionaries. Batch includes 16 edits and the final snapshot. Equality compares distinct values with equal contents. Competitors include the BCL, Badeend.ValueCollections 0.3.2, ImTools.dll 4.0.0 and TunnelVisionLabs.Collections.Trees 1.0.0-alpha.74.
+Measured on 2026-12-29 on shared Linux x64, Intel Xeon Platinum 8573C, SDK 10.0.405, .NET 10.0.16 and BenchmarkDotNet 0.15.8. Sequences use the integers 0 through 4,095 in ascending order. Sets and dictionaries use the same 4,096 integer keys shuffled with seed 42. Lookup times are per operation over batches of 64, with 50% hits for sets and dictionaries. Batch includes 16 edits and the final snapshot. Equality compares distinct values with equal contents. Competitors include the BCL, Badeend.ValueCollections 0.3.2, ImTools.dll 4.0.0 and TunnelVisionLabs.Collections.Trees 1.0.0-alpha.74.
 
 We ran the three comparisons sequentially on CPU 3, using one launch, three warmups and three measurements per case. The CSV contains the 114 tabulated cases and 11 variants with different implementations or output contracts. In 99 of 125 cases, the 99.9% confidence interval half-width exceeded the mean. These short runs on a shared host do not establish a speed ranking.
 

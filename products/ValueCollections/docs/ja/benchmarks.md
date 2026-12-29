@@ -6,7 +6,7 @@
 
 ## 測定条件
 
-2026-12-29、共有 Linux x64、Intel Xeon Platinum 8573C、SDK 10.0.405、.NET 10.0.16、BenchmarkDotNet 0.15.8。4096 件の int、seed 42。検索は64操作を1操作に換算し、辞書と集合のヒット率は50%。一括更新は16回の編集と最終スナップショットの生成。等価比較には同じ内容の別の値を使用。競合は BCL、Badeend.ValueCollections 0.3.2、ImTools.dll 4.0.0、TunnelVisionLabs.Collections.Trees 1.0.0-alpha.74。
+2026-12-29、共有 Linux x64、Intel Xeon Platinum 8573C、SDK 10.0.405、.NET 10.0.16、BenchmarkDotNet 0.15.8。列には 0 から 4,095 までの整数を昇順で使いました。集合の要素と辞書のキーには、乱数のシードを 42 に固定して並べ替えた同じ 4,096 個の整数を使いました。検索は64操作を1操作に換算し、辞書と集合のヒット率は50%。一括更新は16回の編集と最終スナップショットの生成。等価比較には同じ内容の別の値を使用。競合は BCL、Badeend.ValueCollections 0.3.2、ImTools.dll 4.0.0、TunnelVisionLabs.Collections.Trees 1.0.0-alpha.74。
 
 三つの比較を CPU 3 に固定して順に実行しました。各ケースは起動1回、準備3回、計測3回です。CSV に表の114件と実装経路や出力契約を変えた11件を収録しました。125件のうち99件で99.9%信頼区間の半幅が平均を超えました。この共有環境での少数試行から速度の順位を判断することはできません。
 

@@ -20,7 +20,7 @@
 
 ### 1.1.0 候補の測定
 
-[bf5b819](https://github.com/Immutive/Immutive/commit/bf5b819b26eab92ff19ff07c4c7292fe88e8c0a49b09df7ff73151f944d26e41) で [競合125件と辞書の保持量](../products/ValueCollections/docs/ja/benchmarks.md)を再測定した。測定した入力との差分は版番号のみ。測定済みソースの SHA-256 を更新し、版番号を除く入力が違う場合は従来どおり拒否する。旧版の実測と混ぜない。ベンチマークを並列実行するときは生成先の競合を避けるため、別の作業ディレクトリを使う。
+[bf5b819](https://github.com/Immutive/Immutive/commit/bf5b819b26eab92ff19ff07c4c7292fe88e8c0a49b09df7ff73151f944d26e41) で [競合125件と辞書の保持量](https://github.com/Immutive/Immutive/blob/7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc/products/ValueCollections/docs/ja/benchmarks.md)を再測定した。測定した入力との差分は版番号のみ。測定済みソースの SHA-256 を更新し、版番号を除く入力が違う場合は従来どおり拒否する。旧版の実測と混ぜない。ベンチマークを並列実行するときは生成先の競合を避けるため、別の作業ディレクトリを使う。
 
 ### 過去の配布元 URL の変更と測定条件
 
