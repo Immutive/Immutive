@@ -1,0 +1,26 @@
+SDK 11.0.101 tiered=off, generated source bytes 4536
+all steps=18, invalid cases=21, methods=4, differences=0
+generate (no I/O) 21.13 us; cold project build incl restore 7.116 s
+ns / request (3 transitions), 5 process medians, median, paired ratio vs manual, max B / 102400 requests
+print manual 28.84 32.79 29.89 30.19 29.90 29.90 1.000 0
+print lookup 27.55 30.85 29.12 27.95 29.48 29.12 0.966 0
+print generated 46.26 46.60 44.87 45.59 45.97 45.97 1.550 0
+print grouped 45.04 46.97 46.41 45.23 47.16 46.41 1.554 0
+mixed manual 32.01 29.72 31.50 29.67 31.76 31.50 1.000 0
+mixed lookup 28.98 29.04 28.99 27.33 28.59 28.98 0.915 0
+mixed generated 44.69 47.44 48.22 47.10 46.26 47.10 1.534 0
+mixed grouped 46.17 46.67 47.63 47.79 47.14 47.14 1.524 0
+mutated branch rejected: Different output: Print, 1, Delivery
+case | new checks/total | witness | unsafe | direct/full/incremental us
+unchanged | 0/4 | equal | match | 7.29 / 3.88 / 1.86
+one reply | 1/4 | DQ | match | 5.48 / 4.07 / 2.78
+all rows | 8/8 | D | match | 6.63 / 8.44 / 8.14
+equivalent reroute | 3/4 | equal | match | 8.29 / 3.98 / 3.43
+new target | 3/4 | DQ | FALSE PASS | 13.24 / 4.03 / 3.83
+cycle | 3/6 | DDD | FALSE PASS | 7.33 / 5.79 / 4.43
+initial | 2/4 | D | FALSE PASS | 6.13 / 4.08 / 3.03
+external | 4/4 | DQ | FALSE PASS | 5.89 / 4.51 / 4.31
+observer | 4/4 | DQ | FALSE PASS | 6.52 / 3.77 / 4.40
+replace loses arrival | 1/2 | D | match | 2.48 / 2.92 / 1.79
+replace same | 0/2 | equal | match | 2.75 / 2.08 / 1.14
+unknown external: unsupported

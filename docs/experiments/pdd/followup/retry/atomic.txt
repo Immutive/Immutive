@@ -1,0 +1,18 @@
+Print Atomic | 0 2 | k=2,code=177 | 19 165 | 38 544
+  0 Delivery -> Apply 1
+  0 Query -> Retry 0
+  1 Delivery -> Skip 1
+  1 Query -> Confirm 1
+Import Atomic | 0 2 | k=2,code=177 | 19 165 | 38 544
+  0 Delivery -> Apply 1
+  0 Query -> Retry 0
+  1 Delivery -> Skip 1
+  1 Query -> Confirm 1
+Replace Atomic | 1 68 | k=1,code=2 | 2 1 | 89 493
+  0 Delivery -> Apply 0
+  0 Query -> Retry 0
+ReplaceOnce Atomic | 0 2 | k=2,code=177 | 19 165 | 38 544
+  0 Delivery -> Apply 1
+  0 Query -> Retry 0
+  1 Delivery -> Skip 1
+  1 Query -> Confirm 1
