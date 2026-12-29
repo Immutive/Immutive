@@ -1,0 +1,40 @@
+4.11.0+fcb2042d6d043a2634f0854338c08feeaaaf4ae2
+Z3 version 4.12.1 - 64 bit
+Fresh extraction matches frozen IR. C# last-seat replay: [[0, 2, True]] [[1, 2, False]]
+Unsupported checked arithmetic, division, remainder, bitwise and, out-of-range literal and unknown name rejected.
+Generated Step body:
+  var local0 := (if reserve then (s.free > (0)) else (s.free < (2)));
+  var local1 := (if reserve then ((((-(1)) + 2147483648) % 4294967296) - 2147483648) else (1));
+  var local2 := (if local0 then ((((s.free + local1) + 2147483648) % 4294967296) - 2147483648) else s.free);
+  var local3 := ((((s.revision + (1)) + 2147483648) % 4294967296) - 2147483648);
+  t := State(local2, local3);
+  ok := local0;
+
+Dafny program verifier finished with 4 verified, 0 errors
+FromCSharp.dfy VERIFIED
+FromCSharpFault.dfy(27,0): Error: a postcondition could not be proved on this return path
+   |
+27 | {
+   | ^
+
+FromCSharpFault.dfy(26,20): Related location: this is the postcondition that could not be proved
+   |
+26 |   ensures Transition(s, reserve, t, ok)
+   |                     ^
+
+FromCSharpFault.dfy(21,19): Related location: this proposition could not be proved
+   |
+21 |   && FollowsRequest(s, reserve, t, ok)
+   |                    ^
+
+FromCSharpFault.dfy(13,6): Related location: this proposition could not be proved
+   |
+13 |   (ok <==> 0 <= requested <= 2) &&
+   |       ^^^^
+
+
+Dafny program verifier finished with 3 verified, 1 error
+FromCSharpFault.dfy EXPECTED POSTCONDITION FAILURE
+
+Dafny program verifier finished with 4 verified, 0 errors
+FromCSharpWeak.dfy VERIFIED

@@ -1,0 +1,212 @@
+[
+  {
+    "method": "contract",
+    "process": 0,
+    "bind_ns": 27526959,
+    "samples_ns": [
+      12749648,
+      17227088,
+      18836925,
+      8696760,
+      12239350
+    ],
+    "python_KiB": 63100,
+    "dotnet_KiB": 107596
+  },
+  {
+    "method": "direct",
+    "process": 0,
+    "bind_ns": 31052429,
+    "samples_ns": [
+      7891082,
+      8977912,
+      4916527,
+      4800852,
+      4429348
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 107820
+  },
+  {
+    "method": "bound+suite",
+    "process": 0,
+    "bind_ns": 27162531,
+    "samples_ns": [
+      93213460,
+      92596770,
+      90777467,
+      84760374,
+      91372021
+    ],
+    "python_KiB": 64728,
+    "dotnet_KiB": 107976
+  },
+  {
+    "method": "suite",
+    "process": 0,
+    "bind_ns": 23625837,
+    "samples_ns": [
+      66574,
+      19733,
+      30345,
+      15180,
+      23370
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 107896
+  },
+  {
+    "method": "small",
+    "process": 0,
+    "bind_ns": 25065680,
+    "samples_ns": [
+      911999,
+      907456,
+      828705,
+      2208715,
+      765511
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 108016
+  },
+  {
+    "method": "direct",
+    "process": 1,
+    "bind_ns": 27210487,
+    "samples_ns": [
+      9852735,
+      7444633,
+      5079539,
+      4263617,
+      4846807
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 107560
+  },
+  {
+    "method": "bound+suite",
+    "process": 1,
+    "bind_ns": 22455621,
+    "samples_ns": [
+      101117397,
+      92927582,
+      89466004,
+      83182039,
+      96407928
+    ],
+    "python_KiB": 63336,
+    "dotnet_KiB": 107764
+  },
+  {
+    "method": "suite",
+    "process": 1,
+    "bind_ns": 23101136,
+    "samples_ns": [
+      69677,
+      19289,
+      14943,
+      12274,
+      11895
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 107772
+  },
+  {
+    "method": "small",
+    "process": 1,
+    "bind_ns": 28207974,
+    "samples_ns": [
+      892758,
+      1029482,
+      805795,
+      1974623,
+      970888
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 108036
+  },
+  {
+    "method": "contract",
+    "process": 1,
+    "bind_ns": 26260473,
+    "samples_ns": [
+      15015289,
+      14632759,
+      32900354,
+      9493478,
+      12195735
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 107344
+  },
+  {
+    "method": "bound+suite",
+    "process": 2,
+    "bind_ns": 30047209,
+    "samples_ns": [
+      88785990,
+      94481400,
+      90974613,
+      91743326,
+      91413395
+    ],
+    "python_KiB": 63196,
+    "dotnet_KiB": 107592
+  },
+  {
+    "method": "suite",
+    "process": 2,
+    "bind_ns": 24375751,
+    "samples_ns": [
+      77858,
+      19172,
+      13579,
+      11687,
+      11494
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 107816
+  },
+  {
+    "method": "small",
+    "process": 2,
+    "bind_ns": 22040617,
+    "samples_ns": [
+      3868449,
+      1038548,
+      1004084,
+      1245622,
+      1017310
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 108132
+  },
+  {
+    "method": "contract",
+    "process": 2,
+    "bind_ns": 25169875,
+    "samples_ns": [
+      15840525,
+      15623476,
+      28319979,
+      12070758,
+      12591564
+    ],
+    "python_KiB": 63224,
+    "dotnet_KiB": 107644
+  },
+  {
+    "method": "direct",
+    "process": 2,
+    "bind_ns": 24107513,
+    "samples_ns": [
+      9821821,
+      10394827,
+      4409795,
+      3906761,
+      8767306
+    ],
+    "python_KiB": 62732,
+    "dotnet_KiB": 107496
+  }
+]

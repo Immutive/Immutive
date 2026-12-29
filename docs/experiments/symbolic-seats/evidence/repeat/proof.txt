@@ -1,0 +1,1 @@
+PROVED seat contract, all valid states and both commands

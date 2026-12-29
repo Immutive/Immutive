@@ -1,0 +1,6 @@
+method,median_ms,bind_ms,python_peak_KiB,dotnet_peak_KiB
+contract,14.633,26.260,63100,107596
+direct,5.080,27.210,62732,107560
+bound+suite,91.413,27.163,63336,107764
+suite,0.019,23.626,62732,107816
+small,1.004,25.066,62732,108036

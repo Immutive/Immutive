@@ -1,0 +1,3 @@
+normal reachable 12884901888 distinguishable >= 3 (BB)
+trigger 12 reachable 12884901888 distinguishable 12884901888 (BB for seats, BB B^k A for unequal revisions)
+trigger 2147483647 reachable 12884901888 distinguishable 12884901888 (BB for seats, BB B^k A for unequal revisions)

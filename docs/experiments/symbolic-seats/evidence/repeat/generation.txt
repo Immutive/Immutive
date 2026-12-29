@@ -1,0 +1,4 @@
+reference {"box": [[0, 1, 2], null], "words": ["A", "AA"], "access": ["", "A", "AA"], "table": [[1, 1, 0, 0], [2, 1, 0, 1], [2, 0, 1, 1]]}
+capped {'AABBB': '11110', 'BAAAA': '01100'} miss/shorter/fewer UNSAT
+free {'BBAAAABBB': '001100110'} miss/shorter/fewer UNSAT
+census states=3 tables=46656 equivalent=2 detected=46654 cappedSteps=10 cappedCases=2 freeSteps=9 freeCases=1
