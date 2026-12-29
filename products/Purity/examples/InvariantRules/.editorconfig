@@ -1,0 +1,4 @@
+[*.cs]
+dotnet_diagnostic.PURE001.severity = error
+dotnet_diagnostic.PURE002.severity = error
+dotnet_diagnostic.PURE003.severity = error

@@ -135,7 +135,7 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
                 if (call.Syntax is InvocationExpressionSyntax invocation &&
                     compilation.GetSemanticModel(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null)
                     Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "intercepted call");
-                else
+                else if (!CoreComparison(call.TargetMethod))
                     Inspect(call.TargetMethod, op.Syntax.GetLocation(), depth + 1);
                 break;
             case IArgumentOperation { ArgumentKind: ArgumentKind.Explicit, Parameter.RefKind: RefKind.None,
@@ -181,6 +181,15 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
     private bool FrameworkType(INamedTypeSymbol type, string name) =>
         SymbolEqualityComparer.Default.Equals(type,
             compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly.GetTypeByMetadataName(name));
+
+    // Rely on the .NET core library contract only for these exact overloads.
+    // Interception is checked first. Always descend into the argument expressions.
+    private bool CoreComparison(IMethodSymbol method) =>
+        method.Name is "Min" or "Max" && method.MethodKind == MethodKind.Ordinary &&
+        !method.IsGenericMethod && method.RefKind == RefKind.None && method.Parameters.Length == 2 &&
+        method.ReturnType.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 &&
+        method.Parameters.All(p => p.RefKind == RefKind.None && p.Type.SpecialType == method.ReturnType.SpecialType) &&
+        FrameworkType(method.ContainingType, "System.Math");
 
     private bool Ambient(IPropertySymbol property) => property.IsStatic && property.Name switch
     {
