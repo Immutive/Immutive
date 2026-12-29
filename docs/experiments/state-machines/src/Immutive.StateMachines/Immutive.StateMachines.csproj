@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>0.1.0-alpha.2</Version>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <DebugType>embedded</DebugType>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../packages</PackageOutputPath>
+    <PackageId>Immutive.StateMachines</PackageId>
+    <Authors>Immutive</Authors>
+    <Description>Execute a typed C# decision synchronously or asynchronously, recover one external effect, check replay assumptions and reproduce counterexamples. Local .NET 10 preview.</Description>
+    <PackageTags>state-machine;immutable;recovery;csharp</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/Immutive/Immutive</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/spike/429-integrated-operations/docs/experiments/state-machines</PackageProjectUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md;../../README.ja.md;../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,7 @@
+Replay boundaries passed.
+Admission, cancellation, lease cleanup, ambiguous writes, version and restart checks passed.
+24h truthful: 111 traces, 17 complete, 60 review.
+72h truthful: 147 traces, 49 complete, 0 review.
+72h claimed, 24h actual: duplicate application in 2 calls.
+One trace budget: BudgetExceeded. Invalid decision: RejectedInput.
+Search: 434.10 us, 390050 B per 111 traces.

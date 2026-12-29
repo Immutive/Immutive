@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.StateMachines" Version="[0.1.0-alpha.2]" />
+    <Compile Include="../Operations/Business.cs" Link="Business.cs" />
+  </ItemGroup>
+</Project>
