@@ -1,0 +1,92 @@
+SDK 11.0.101
+before 18 independent witness checks passed
+after 18 independent witness checks passed
+Independent controls on both uninstrumented builds passed
+FactorySource.cs 1ae004477b1b633ea2610762b535f0811a05319783991aec0d105452553f0b5d
+InputCapture.cs 92e53a6093e14c4bb9176b12eeaa240cb9b06dd74af0ce45b0537165b505349f
+CaptureInvariants.rsp 1d578056d27a778b78916b7d95b78c812c66344c9088d9d605851a6100a86597
+Recorded distinct tuples 21 types 18
+  ["Revision","Other.Distant","Serial:int",[33515]]
+  ["Revision","Probe.Adjacent","Serial:int",[33529]]
+  ["Revision","Probe.Batch","Serial:int",[558310]]
+  ["Revision","Probe.Distant","Serial:int",[33529]]
+  ["Revision","Probe.Edge","Value:int",[-2147483648]]
+  ["Revision","Probe.Edge","Value:int",[2147483647]]
+  ["Revision","Probe.Nulls","Count:int?,Approved:bool?",[null,null]]
+  ["Revision","Probe.Optional","Category:int?,Serial:int",[null,33529]]
+  ["Revision","Probe.Refactoring","Flag:bool?",[false]]
+  ["Revision","Probe.Refactoring","Flag:bool?",[true]]
+  ["Revision","Probe.Refactoring","Flag:bool?",[null]]
+  ["Revision","Probe.Transfer","To:int,From:int",[33529,33515]]
+main 2e0a74d30f7b211052b0929009c7b28ef14b5fdf03323060a46085e4a7785d87
+candidate 8c79f41e6c079b8070515ac6d98d56965d060167ce04d744150a416a87ab706b
+run type exit sampled differences examples truncation replay-failure-or-reason
+main Limit 1 121 11 2 - global::@Probe.@Limit(0, 0)
+main Nulls 1 21 1 1 - global::@Probe.@Nulls(null, null)
+main Edge 1 7 2 2 - global::@Probe.@Edge(-2147483648)
+main Members 1 4 1 1 - global::@Probe.@Members(false, false)
+main Order 1 4 1 1 - global::@Probe.@Order(false, false)
+main Count 1 2 1 1 - global::@Probe.@Count(false)
+main event 1 2 1 1 - global::@Probe.@event(false)
+main Budget 1 4 1 1 - global::@Probe.@Budget(true, true)
+main Sparse 1 9 1 1 - global::@Probe.@Sparse(743521)
+main Batch 0 15 0 0 - -
+main prior-10 9 189 20 11
+main Transfer 0 324 0 0 - -
+main Adjacent 0 15 0 0 - -
+main Distant 0 15 0 0 - -
+main Refactoring 0 3 0 0 - -
+main Unsupported 2 0 0 0 - Comparison incomplete: Unsupported input type: System.Int64.
+main Declaration 2 0 0 0 - Comparison incomplete: Input names, order or types changed. Check positional callers before comparing.
+main Throws 2 0 0 0 - Comparison incomplete: No verdict
+main Optional 0 270 0 0 - -
+recorded Limit 1 122 12 2 - global::@Probe.@Limit(3, 3) | recorded, standard
+recorded Nulls 1 21 1 1 - global::@Probe.@Nulls(null, null) | recorded
+recorded Edge 1 7 2 2 - global::@Probe.@Edge(-2147483648) | recorded, recorded
+recorded Members 1 4 1 1 - global::@Probe.@Members(false, false) | recorded
+recorded Order 1 4 1 1 - global::@Probe.@Order(false, false) | recorded
+recorded Count 1 2 1 1 - global::@Probe.@Count(false) | recorded
+recorded event 1 2 1 1 - global::@Probe.@event(false) | recorded
+recorded Budget 1 4 1 1 - global::@Probe.@Budget(true, true) | recorded
+recorded Sparse 1 9 1 1 - global::@Probe.@Sparse(743521) | recorded
+recorded Batch 1 16 1 1 - global::@Probe.@Batch(558310) | recorded
+recorded prior-10 10 191 22 12
+recorded Transfer 1 325 1 1 - global::@Probe.@Transfer(33529, 33515) | recorded
+recorded Adjacent 0 16 0 0 - -
+recorded Distant 0 16 0 0 - -
+recorded Refactoring 0 3 0 0 - -
+recorded Unsupported 2 0 0 0 - Comparison incomplete: Unsupported input type: System.Int64.
+recorded Declaration 2 0 0 0 - Comparison incomplete: Input names, order or types changed. Check positional callers before comparing.
+recorded Throws 2 0 0 0 - Comparison incomplete: No verdict
+recorded Optional 0 271 0 0 - -
+explore Limit 1 148 16 2 - global::@Probe.@Limit(3, 3) | recorded, standard
+explore Nulls 1 21 1 1 - global::@Probe.@Nulls(null, null) | recorded
+explore Edge 1 7 2 2 - global::@Probe.@Edge(-2147483648) | recorded, recorded
+explore Members 1 4 1 1 - global::@Probe.@Members(false, false) | recorded
+explore Order 1 4 1 1 - global::@Probe.@Order(false, false) | recorded
+explore Count 1 2 1 1 - global::@Probe.@Count(false) | recorded
+explore event 1 2 1 1 - global::@Probe.@event(false) | recorded
+explore Budget 1 4 1 1 - global::@Probe.@Budget(true, true) | recorded
+explore Sparse 1 9 1 1 - global::@Probe.@Sparse(743521) | recorded
+explore Batch 1 18 1 1 - global::@Probe.@Batch(558310) | recorded
+explore prior-10 10 219 26 12
+explore Transfer 1 331 1 1 - global::@Probe.@Transfer(33529, 33515) | recorded
+explore Adjacent 1 18 1 1 - global::@Probe.@Adjacent(33530) | explored from tests
+explore Distant 0 18 0 0 - -
+explore Refactoring 0 3 0 0 - -
+explore Unsupported 2 0 0 0 - Comparison incomplete: Unsupported input type: System.Int64.
+explore Declaration 2 0 0 0 - Comparison incomplete: Input names, order or types changed. Check positional callers before comparing.
+explore Throws 2 0 0 0 - Comparison incomplete: No verdict
+explore Optional 1 273 1 1 - global::@Probe.@Optional(null, 33530) | explored from tests
+defaults Batch 0 15 0 0 - -
+defaults Transfer 0 324 0 0 - -
+defaults Adjacent 0 15 0 0 - -
+defaults Distant 0 15 0 0 - -
+defaults Optional 0 270 0 0 - -
+limit1 Batch 1 1 1 1 sample global::@Probe.@Batch(558310) | recorded
+limit1 Edge 1 1 1 1 sample global::@Probe.@Edge(-2147483648) | recorded
+limit1 Adjacent 2 1 0 0 sample Sampled 1 inputs; 0 differences; 0 representative examples. Sample limit reached. Sampling does not prove equivalence.
+Separate recording: 8193 calls, 4096 unique retained, 1 overflow marker, differing final input dropped
+retention Batch 2 4111 0 0 capture Sampled 4111 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+wrong-order Transfer 2 0 0 0 - Comparison incomplete: Recorded parameter names, order or types do not match.
+wrong-assembly Transfer 2 0 0 0 - Comparison incomplete: No inputs for this assembly and model. Check the capture build and directory.

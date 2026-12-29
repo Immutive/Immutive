@@ -1,5 +1,7 @@
 # Invariants の変更を具体例でレビューする
 
+[既存テストの入力を再利用した追試](inputs/README.md)
+
 旧版で有効だった設定を保存できなくなったり、注文が拒否される理由だけが変わったりする。変更前後の実際の C# を動かし、影響を示す入力と旧版の挙動を検査する回帰テストを得られた。[#54](https://github.com/Immutive/Immutive/issues/54) の INV-LOGIC-02/03 と採否の部分評価、[#13](https://github.com/Immutive/Immutive/issues/13) の自製品利用の実例。
 
 ## 結論

@@ -1,0 +1,24 @@
+SDK 11.0.101
+before Immutive.Invariants.1.0.0.nupkg 62591 B; payload 123645 B; tool 14581 B; tool compressed 4961 B; docs compressed 9719 B
+after Immutive.Invariants.1.0.0.nupkg 68045 B; payload 144320 B; tool 20248 B; tool compressed 6483 B; docs compressed 11952 B
+changed entries ['README.ja.md', 'README.md', '[Content_Types].xml', 'analyzers/dotnet/cs/Immutive.Invariants.Generator.dll', 'tools/CaptureInvariants.rsp', 'tools/CompareInvariants.cs.txt']
+analyzers/dotnet/cs/Immutive.Invariants.Generator.dll different 53760 62464 B fa64689e72e9c9f7b88b1d912ab2a71b5d254ab6c9f4d1246ab503871d31b6b6 6a4964996d535dd8adf96129261d629e1675cc6a0a3696d11f617b6e3de34fc0
+lib/net10.0/Immutive.Invariants.dll identical 25600 25600 B 4ccf0c53b4255887297190c721a3fc73d95a7b4b4637d060dca2d843a77865ca 4ccf0c53b4255887297190c721a3fc73d95a7b4b4637d060dca2d843a77865ca
+tools/CompareInvariants.cs.txt different 14581 20248 B 2e0a74d30f7b211052b0929009c7b28ef14b5fdf03323060a46085e4a7785d87 8c79f41e6c079b8070515ac6d98d56965d060167ce04d744150a416a87ab706b
+response sha256 1d578056d27a778b78916b7d95b78c812c66344c9088d9d605851a6100a86597
+ordinary generated code and consumer DLLs identical
+previous 1 generated files 3360 B, Consumer.dll 13312 B
+normal 1 generated files 3360 B, Consumer.dll 13312 B
+capture 1 generated files 5278 B, Consumer.dll 15360 B
+previous/normal ms | base 5497.9 6227.3 5492.9 | new 5171.2 5762.4 4214.7 | medians 5497.9 5171.2 | paired diff min/median/max -1278.2 -464.9 -326.7
+normal/capture ms | base 5171.2 5762.4 4214.7 | new 4978.8 6332.6 6598.7 | medians 5171.2 6332.6 | paired diff min/median/max -192.4 +570.1 +2384.1
+captured 3602 rows including two warm-up points, 211434 B
+normal+env first ns/B; repeated ns/B; medians 19.10 12.20 16.36 12.20
+  ns/call 14.49 18.88 13.92 19.33 20.3 21.13
+  ns/call 14.14 19.28 14.46 18.95 18.26 14.18
+instrumented first ns/B; repeated ns/B; medians 19.51 12.20 18.09 12.20
+  ns/call 19.94 16.54 17.54 24.56 20.22 19.07
+  ns/call 19.18 15.8 16.99 16.17 19.19 19.9
+instrumented+env first ns/B; repeated ns/B; medians 3862.80 1108.76 2449.33 1065.98
+  ns/call 5406.08 3969.39 4135.88 3756.2 3236.56 3262.07
+  ns/call 4018.25 2427.67 3920.26 2369.04 2470.99 2425.46

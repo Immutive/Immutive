@@ -1,0 +1,7 @@
+README.md source +6 B, original hash matches after removing the two command separators
+README.ja.md source +6 B, original hash matches after removing the two command separators
+reviewed Immutive.Invariants.1.0.0.nupkg 68056 B; payload 144332 B; tool 20248 B; tool compressed 6483 B; docs compressed 11963 B
+analyzers/dotnet/cs/Immutive.Invariants.Generator.dll same SHA256 as timed candidate
+lib/net10.0/Immutive.Invariants.dll same SHA256 as timed candidate
+tools/CaptureInvariants.rsp same SHA256 as timed candidate
+tools/CompareInvariants.cs.txt same SHA256 as timed candidate

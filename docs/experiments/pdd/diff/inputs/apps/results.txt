@@ -1,0 +1,270 @@
+dotnet 11.0.101
+InputCapture.cs SHA256 92e53a6093e14c4bb9176b12eeaa240cb9b06dd74af0ce45b0537165b505349f
+ConfigurationEditor clean snapshots 7 without recorder marker
+BusinessDataManagement clean snapshots 4 without recorder marker
+ConfigurationEditor check Passed 117 document, history, diagnostic and commit checks.
+  signature Minimum:int,Capacity:int,Allocated:int rows 32 distinct 32
+  axes [[-1, 1, 2, 5, 9, 65], [-1, 0, 1, 2, 4, 5, 6, 7, 8, 10, 64, 65], [-1, 4, 5, 6, 8, 9, 64, 65]]
+  occurrences of 17 by column [0, 0, 0]
+ConfigurationEditor verify Comparison.Verify passed 549
+  signature Minimum:int,Capacity:int,Allocated:int rows 323 distinct 323
+  axes [[-2147483648, 0, 1, 2, 63, 64, 65, 2147483647], [-2147483648, 0, 1, 2, 63, 64, 65, 2147483647], [-1, 1, 2, 3, 31, 32, 64, 65]]
+  occurrences of 17 by column [0, 0, 0]
+BusinessDataManagement check PASS 1510 catalogue, ordering, isolation, history and comparison checks
+  signature OnHand:int,Reserved:int,Quantity:int rows 1431 distinct 1431
+  axes [[-2147483648, -1, 0, 1, 2, 40, 71, 98, 99, 100, 101, 2147483647], [-2147483648, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 98, 99, 100, 101, 2147483647], [-2147483648, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 38, 40, 41, 98, 99, 100, 101, 2147483647]]
+  occurrences of 17 by column [0, 1, 1]
+BusinessDataManagement verify Comparison.Verify passed
+  signature OnHand:int,Reserved:int,Quantity:int rows 1331 distinct 1331
+  axes [[-2147483648, -1, 0, 1, 2, 40, 98, 99, 100, 101, 2147483647], [-2147483648, -1, 0, 1, 2, 40, 98, 99, 100, 101, 2147483647], [-2147483648, -1, 0, 1, 2, 40, 98, 99, 100, 101, 2147483647]]
+  occurrences of 17 by column [0, 0, 0]
+fitted Passed 117 document, history, diagnostic and commit checks.
+fitted Comparison.Verify passed 549
+previous SHA256 2e0a74d30f7b211052b0929009c7b28ef14b5fdf03323060a46085e4a7785d87
+candidate SHA256 8c79f41e6c079b8070515ac6d98d56965d060167ce04d744150a416a87ab706b
+
+ConfigurationEditor.Budget before
+  previous        sampled= 729 diff=  0 examples=0 exit=0 capped=0 test=-
+  normal          sampled= 729 diff=  0 examples=0 exit=0 capped=0 test=-
+  explore         sampled=1089 diff=  0 examples=0 exit=0 capped=0 test=-
+  check           sampled= 759 diff=  0 examples=0 exit=0 capped=0 test=-
+  check+explore   sampled=4096 diff=  0 examples=0 exit=2 capped=1 test=-
+  verify          sampled= 795 diff=  0 examples=0 exit=0 capped=0 test=-
+  verify+explore  sampled=4096 diff=  0 examples=0 exit=2 capped=1 test=-
+
+ConfigurationEditor.Budget strict
+  previous        sampled= 729 diff= 81 examples=2 exit=1 capped=0 test=T01
+  normal          sampled= 729 diff= 81 examples=2 exit=1 capped=0 test=T01
+  explore         sampled=1089 diff=201 examples=2 exit=1 capped=0 test=T01 standard,standard
+  check           sampled= 759 diff= 82 examples=2 exit=1 capped=0 test=T02 recorded,standard
+  check+explore   sampled=4096 diff=523 examples=2 exit=1 capped=1 test=T02 recorded,standard
+  verify          sampled= 795 diff= 89 examples=2 exit=1 capped=0 test=T03 recorded,recorded
+  verify+explore  sampled=4096 diff=630 examples=2 exit=1 capped=1 test=T03 recorded,recorded
+
+ConfigurationEditor.Budget diagnostic
+  previous        sampled= 729 diff=135 examples=1 exit=1 capped=0 test=T04
+  normal          sampled= 729 diff=135 examples=1 exit=1 capped=0 test=T04
+  explore         sampled=1089 diff=135 examples=1 exit=1 capped=0 test=T04 standard
+  check           sampled= 759 diff=137 examples=1 exit=1 capped=0 test=T05 recorded
+  check+explore   sampled=4096 diff=137 examples=1 exit=1 capped=1 test=T05 recorded
+  verify          sampled= 795 diff=135 examples=1 exit=1 capped=0 test=T06 recorded
+  verify+explore  sampled=4096 diff=135 examples=1 exit=1 capped=1 test=T06 recorded
+
+ConfigurationEditor.Budget interior
+  previous        sampled=1296 diff=  9 examples=2 exit=1 capped=0 test=T07
+  normal          sampled=1296 diff=  9 examples=2 exit=1 capped=0 test=T07
+  explore         sampled=1647 diff=  9 examples=2 exit=1 capped=0 test=T07 standard,standard
+  check           sampled=1326 diff=  9 examples=2 exit=1 capped=0 test=T07 standard,standard
+  check+explore   sampled=4096 diff= 14 examples=2 exit=1 capped=1 test=T07 standard,standard
+  verify          sampled=1362 diff=  9 examples=2 exit=1 capped=0 test=T07 standard,standard
+  verify+explore  sampled=4096 diff= 12 examples=2 exit=1 capped=1 test=T07 standard,standard
+
+ConfigurationEditor.Budget sum
+  previous        sampled=1296 diff=  0 examples=0 exit=0 capped=0 test=-
+  normal          sampled=1296 diff=  0 examples=0 exit=0 capped=0 test=-
+  explore         sampled=1647 diff=  1 examples=1 exit=1 capped=0 test=T08 explored from defaults
+  check           sampled=1326 diff=  0 examples=0 exit=0 capped=0 test=-
+  check+explore   sampled=4096 diff=  6 examples=2 exit=1 capped=1 test=T09 explored from tests,explored from tests
+  verify          sampled=1362 diff=  0 examples=0 exit=0 capped=0 test=-
+  verify+explore  sampled=4096 diff=  6 examples=2 exit=1 capped=1 test=T10 explored from tests,explored from tests
+
+ConfigurationEditor.Budget fixed
+  previous        sampled= 729 diff=  0 examples=0 exit=0 capped=0 test=-
+  normal          sampled= 729 diff=  0 examples=0 exit=0 capped=0 test=-
+  explore         sampled=1089 diff=  0 examples=0 exit=0 capped=0 test=-
+  check           sampled= 759 diff=  0 examples=0 exit=0 capped=0 test=-
+  check+explore   sampled=4096 diff=  0 examples=0 exit=2 capped=1 test=-
+  verify          sampled= 795 diff=  0 examples=0 exit=0 capped=0 test=-
+  verify+explore  sampled=4096 diff=  0 examples=0 exit=2 capped=1 test=-
+
+ConfigurationEditor.Budget fitted
+  previous        sampled= 729 diff=  0 examples=0 exit=0 capped=0 test=-
+  normal          sampled= 729 diff=  0 examples=0 exit=0 capped=0 test=-
+  explore         sampled=1089 diff=  0 examples=0 exit=0 capped=0 test=-
+  check           sampled= 759 diff=  1 examples=1 exit=1 capped=0 test=T11 recorded
+  check+explore   sampled=4096 diff= 60 examples=1 exit=1 capped=1 test=T11 recorded
+  verify          sampled= 795 diff=  0 examples=0 exit=0 capped=0 test=-
+  verify+explore  sampled=4096 diff=  0 examples=0 exit=2 capped=1 test=-
+
+BusinessDataManagement.Allocation before
+  previous        sampled= 576 diff=  0 examples=0 exit=0 capped=0 test=-
+  normal          sampled= 576 diff=  0 examples=0 exit=0 capped=0 test=-
+  explore         sampled= 963 diff=  0 examples=0 exit=0 capped=0 test=-
+  check           sampled=1431 diff=  0 examples=0 exit=0 capped=0 test=-
+  check+explore   sampled=4096 diff=  0 examples=0 exit=2 capped=1 test=-
+  verify          sampled=1331 diff=  0 examples=0 exit=0 capped=0 test=-
+  verify+explore  sampled=4096 diff=  0 examples=0 exit=2 capped=1 test=-
+
+BusinessDataManagement.Allocation strict
+  previous        sampled= 576 diff= 34 examples=2 exit=1 capped=0 test=T12
+  normal          sampled= 576 diff= 34 examples=2 exit=1 capped=0 test=T12
+  explore         sampled= 963 diff= 34 examples=2 exit=1 capped=0 test=T12 standard,standard
+  check           sampled=1431 diff= 55 examples=2 exit=1 capped=0 test=T13 recorded,recorded
+  check+explore   sampled=4096 diff= 57 examples=2 exit=1 capped=1 test=T13 recorded,recorded
+  verify          sampled=1331 diff= 49 examples=2 exit=1 capped=0 test=T13 recorded,recorded
+  verify+explore  sampled=4096 diff= 51 examples=2 exit=1 capped=1 test=T13 recorded,recorded
+
+BusinessDataManagement.Allocation diagnostic
+  previous        sampled= 648 diff= 72 examples=1 exit=1 capped=0 test=T14
+  normal          sampled= 648 diff= 72 examples=1 exit=1 capped=0 test=T14
+  explore         sampled=1034 diff= 72 examples=1 exit=1 capped=0 test=T14 standard
+  check           sampled=1431 diff=121 examples=1 exit=1 capped=0 test=T15 recorded
+  check+explore   sampled=4096 diff=344 examples=1 exit=1 capped=1 test=T15 recorded
+  verify          sampled=1331 diff=121 examples=1 exit=1 capped=0 test=T15 recorded
+  verify+explore  sampled=4096 diff=442 examples=1 exit=1 capped=1 test=T15 recorded
+
+BusinessDataManagement.Allocation fixed
+  previous        sampled= 576 diff=  0 examples=0 exit=0 capped=0 test=-
+  normal          sampled= 576 diff=  0 examples=0 exit=0 capped=0 test=-
+  explore         sampled= 963 diff=  0 examples=0 exit=0 capped=0 test=-
+  check           sampled=1431 diff=  0 examples=0 exit=0 capped=0 test=-
+  check+explore   sampled=4096 diff=  0 examples=0 exit=2 capped=1 test=-
+  verify          sampled=1331 diff=  0 examples=0 exit=0 capped=0 test=-
+  verify+explore  sampled=4096 diff=  0 examples=0 exit=2 capped=1 test=-
+
+Generated regressions grouped by identical file within the same variant
+T01 ConfigurationEditor strict SHA256 f27526a24e1dbf2731d68e1f146429e1859321238e61d1c5fc2aa32d1fe5d24d
+Different violations: ConfigurationEditor.Budget(Minimum = 0, Capacity = 0, Allocated = 0)
+  before: rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Order","Members":["Minimum","Capacity"]}]
+Newly rejected: ConfigurationEditor.Budget(Minimum = 1, Capacity = 1, Allocated = 1)
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]}]
+  regression before pass
+  regression strict Invariant changed: global::@ConfigurationEditor.@Budget(0, 0, 0)
+  regression fixed pass
+T02 ConfigurationEditor strict SHA256 f0fa031b7e823093c53eca26ce2535e5dc3c68fe17668d06480abb4fd414f7db
+Newly rejected: ConfigurationEditor.Budget(Minimum = 5, Capacity = 5, Allocated = 5)
+  source: recorded
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]}]
+Different violations: ConfigurationEditor.Budget(Minimum = 0, Capacity = 0, Allocated = 0)
+  source: standard
+  before: rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Order","Members":["Minimum","Capacity"]}]
+  regression before pass
+  regression strict Invariant changed: global::@ConfigurationEditor.@Budget(5, 5, 5)
+  regression fixed pass
+T03 ConfigurationEditor strict SHA256 ef3b942d2cb4ccef313fa9a7e3d1082d42f88714e94bc02be6b90f211f1f8f9e
+Different violations: ConfigurationEditor.Budget(Minimum = -2147483648, Capacity = -2147483648, Allocated = -1)
+  source: recorded
+  before: rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Order","Members":["Minimum","Capacity"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+Newly rejected: ConfigurationEditor.Budget(Minimum = 2, Capacity = 2, Allocated = 2)
+  source: recorded
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]}]
+  regression before pass
+  regression strict Invariant changed: global::@ConfigurationEditor.@Budget(-2147483648, -2147483648, -1)
+  regression fixed pass
+T04 ConfigurationEditor diagnostic SHA256 a90dd59f9098194666b171e8049f9cb2b43bab4be74baf9d80652726825a7a92
+Different violations: ConfigurationEditor.Budget(Minimum = 0, Capacity = 0, Allocated = 65)
+  before: rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]}]
+  regression before pass
+  regression diagnostic Invariant changed: global::@ConfigurationEditor.@Budget(0, 0, 65)
+  regression fixed pass
+T05 ConfigurationEditor diagnostic SHA256 a7b789a2a5b962c7acf48dbfaceb91e4891898c04f6a9885639d5bb0d97f77db
+Different violations: ConfigurationEditor.Budget(Minimum = 5, Capacity = -1, Allocated = 65)
+  source: recorded
+  before: rejected [{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Order","Members":["Minimum","Capacity"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Order","Members":["Minimum","Capacity"]}]
+  regression before pass
+  regression diagnostic Invariant changed: global::@ConfigurationEditor.@Budget(5, -1, 65)
+  regression fixed pass
+T06 ConfigurationEditor diagnostic SHA256 1fd66698af2fd99b4092b491b87d0001c5a8fb9431c3d22a56629dd2341ef25a
+Different violations: ConfigurationEditor.Budget(Minimum = -2147483648, Capacity = -2147483648, Allocated = 65)
+  source: recorded
+  before: rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]}]
+  regression before pass
+  regression diagnostic Invariant changed: global::@ConfigurationEditor.@Budget(-2147483648, -2147483648, 65)
+  regression fixed pass
+T07 ConfigurationEditor interior SHA256 9f3839d0bf6fcbffc181e11130344a8e76f96c5a57a9e1ffb202c61bec3ef323
+Different violations: ConfigurationEditor.Budget(Minimum = 17, Capacity = 17, Allocated = -2147483648)
+  before: rejected [{"Code":"RangeAttribute","Members":["Allocated"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Order","Members":["Minimum","Capacity"]}]
+Newly rejected: ConfigurationEditor.Budget(Minimum = 17, Capacity = 17, Allocated = 1)
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]}]
+  regression before pass
+  regression interior Invariant changed: global::@ConfigurationEditor.@Budget(17, 17, -2147483648)
+  regression fixed pass
+T08 ConfigurationEditor sum SHA256 8be9550d34e2b79be9ecf2d475978f51c09b288359610aa72a461393118c8a00
+Newly rejected: ConfigurationEditor.Budget(Minimum = 17, Capacity = 17, Allocated = 1)
+  source: explored from defaults
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]}]
+  regression before pass
+  regression sum Invariant changed: global::@ConfigurationEditor.@Budget(17, 17, 1)
+  regression fixed pass
+T09 ConfigurationEditor sum SHA256 eda09129c1c2ae7ef1809a4b840810fb2cff2cc986e96c102d77f75c083bfdc5
+Newly rejected: ConfigurationEditor.Budget(Minimum = 17, Capacity = 17, Allocated = 4)
+  source: explored from tests
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]}]
+Different violations: ConfigurationEditor.Budget(Minimum = 17, Capacity = 17, Allocated = 64)
+  source: explored from tests
+  before: rejected [{"Code":"Total","Members":["Allocated","Capacity"]}]
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  regression before pass
+  regression sum Invariant changed: global::@ConfigurationEditor.@Budget(17, 17, 4)
+  regression fixed pass
+T10 ConfigurationEditor sum SHA256 83bd13affb7ab3e336654afd1ee472d1b9f3c75b74e1caefd4646999ba9badbe
+Newly rejected: ConfigurationEditor.Budget(Minimum = 17, Capacity = 17, Allocated = 2)
+  source: explored from tests
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]}]
+Different violations: ConfigurationEditor.Budget(Minimum = 17, Capacity = 17, Allocated = 64)
+  source: explored from tests
+  before: rejected [{"Code":"Total","Members":["Allocated","Capacity"]}]
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  regression before pass
+  regression sum Invariant changed: global::@ConfigurationEditor.@Budget(17, 17, 2)
+  regression fixed pass
+T11 ConfigurationEditor fitted SHA256 3f30a02c0e1555d16ea613671a55f2f3cdf999ff00b2b759dfd5552159153971
+Different violations: ConfigurationEditor.Budget(Minimum = 5, Capacity = 4, Allocated = 5)
+  source: recorded
+  before: rejected [{"Code":"Order","Members":["Minimum","Capacity"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  after:  rejected [{"Code":"Total","Members":["Allocated","Capacity"]},{"Code":"Order","Members":["Minimum","Capacity"]}]
+  regression before pass
+  regression fitted Invariant changed: global::@ConfigurationEditor.@Budget(5, 4, 5)
+  regression fixed pass
+T12 BusinessDataManagement strict SHA256 7c34990bd9410fc223a6c889b2a36f100ea923ce3221ec52cb1969c37c79dffe
+Different violations: BusinessDataManagement.Allocation(OnHand = 0, Reserved = 0, Quantity = 0)
+  before: rejected [{"Code":"RangeAttribute","Members":["Quantity"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Quantity"]},{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+Newly rejected: BusinessDataManagement.Allocation(OnHand = 1, Reserved = 0, Quantity = 1)
+  before: accepted
+  after:  rejected [{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+  regression before pass
+  regression strict Invariant changed: global::@BusinessDataManagement.@Allocation(0, 0, 0)
+  regression fixed pass
+T13 BusinessDataManagement strict SHA256 5f32a41c52b454f89ecc03e30983e5abebd7c0a4f02359f68c8f76d0548cc088
+Different violations: BusinessDataManagement.Allocation(OnHand = -1, Reserved = -1, Quantity = 0)
+  source: recorded
+  before: rejected [{"Code":"RangeAttribute","Members":["OnHand"]},{"Code":"RangeAttribute","Members":["Reserved"]},{"Code":"RangeAttribute","Members":["Quantity"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["OnHand"]},{"Code":"RangeAttribute","Members":["Reserved"]},{"Code":"RangeAttribute","Members":["Quantity"]},{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+Newly rejected: BusinessDataManagement.Allocation(OnHand = 1, Reserved = 0, Quantity = 1)
+  source: recorded
+  before: accepted
+  after:  rejected [{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+  regression before pass
+  regression strict Invariant changed: global::@BusinessDataManagement.@Allocation(-1, -1, 0)
+  regression fixed pass
+T14 BusinessDataManagement diagnostic SHA256 8207329eb939bfc5afcdcdbb63bf216a20b0fe5da40cfe2cb7e37362b4a00a61
+Different violations: BusinessDataManagement.Allocation(OnHand = 100, Reserved = 100, Quantity = 2)
+  before: rejected [{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Reserved"]},{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+  regression before pass
+  regression diagnostic Invariant changed: global::@BusinessDataManagement.@Allocation(100, 100, 2)
+  regression fixed pass
+T15 BusinessDataManagement diagnostic SHA256 b2bfb1dd804c964d90e95282f2f5db2085015b97bdf5c9210060c7805a20f100
+Different violations: BusinessDataManagement.Allocation(OnHand = -1, Reserved = 100, Quantity = -1)
+  source: recorded
+  before: rejected [{"Code":"RangeAttribute","Members":["OnHand"]},{"Code":"RangeAttribute","Members":["Quantity"]},{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["OnHand"]},{"Code":"RangeAttribute","Members":["Reserved"]},{"Code":"RangeAttribute","Members":["Quantity"]},{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+  regression before pass
+  regression diagnostic Invariant changed: global::@BusinessDataManagement.@Allocation(-1, 100, -1)
+  regression fixed pass
+Passed 15 before/change/fixed regression checks

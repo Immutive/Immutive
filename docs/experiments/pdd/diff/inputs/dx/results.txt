@@ -1,0 +1,13 @@
+SDK 11.0.101
+normal Passed!  - Failed:     0, Passed:     2, Skipped:     0, Total:     2, Duration: 38 ms - Tests.dll (net10.0)
+capture Passed!  - Failed:     0, Passed:     2, Skipped:     0, Total:     2, Duration: 172 ms - Tests.dll (net10.0)
+standard Sampled 225 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+sweep Sampled 375 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+tests Captured 2 distinct test inputs for Delivery.Window.
+Newly rejected: Delivery.Window(Start = 7, End = 15)
+  source: recorded
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Start","End"]}]
+Sampled 491 inputs; 1 differences; 1 representative examples. Sampling does not prove equivalence.
+Created <temp>/work/WindowRegression.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+Generated xUnit regression failed on (7, 15) and passed after repair.

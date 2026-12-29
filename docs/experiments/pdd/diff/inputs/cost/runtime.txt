@@ -1,0 +1,41 @@
+SDK 11.0.101 limit 4096
+clean generator inputs match 5 C# files
+capture generator inputs match 6 C# files
+previous SHA256 2e0a74d30f7b211052b0929009c7b28ef14b5fdf03323060a46085e4a7785d87
+normal SHA256 8c79f41e6c079b8070515ac6d98d56965d060167ce04d744150a416a87ab706b
+ConfigurationEditor
+before SHA256 fdea9b70f0ab792a5278afe22bde53f8e1f2f92e447fca507adb55b2af431585
+capture SHA256 e31606f44c07eca8b3143f86ed13b9361ecf42616d6deaa7e5757ef3090f7576
+checks Passed 117 document, history, diagnostic and commit checks.
+files / lines / distinct JSON / bytes [(1, 32, 32, 3286)]
+checks normal/capture ms | base 482.6 585.1 489.8 587.2 | new 537.3 533.0 551.0 552.0 | medians 537.4 544.2 | paired diff min/median/max -52.1 +9.8 +61.2
+sum
+previous exit/sampled/different 0 1296 0 ms 157.7 137.3 141.4 142.8 143.1 131.0 136.1 145.7 143.3 145.3 | median 142.9 | paired vs previous +0.0 +0.0 +0.0
+normal exit/sampled/different 0 1296 0 ms 147.4 144.6 149.2 151.9 149.1 151.1 155.2 141.8 145.8 148.2 | median 148.6 | paired vs previous -10.3 +6.7 +20.1
+inputs exit/sampled/different 0 1326 0 ms 171.1 165.8 173.7 163.1 191.4 171.9 172.1 224.2 167.6 168.8 | median 171.5 | paired vs previous +13.4 +30.4 +78.4
+explore exit/sampled/different 1 1647 1 ms 222.3 205.7 193.6 243.1 201.2 204.4 187.9 205.7 238.9 204.3 | median 205.1 | paired vs previous +51.8 +62.3 +100.3
+both exit/sampled/different 1 4096 6 ms 225.1 227.1 227.2 252.9 228.6 271.4 207.1 223.3 226.9 227.8 | median 227.2 | paired vs previous +67.3 +84.6 +140.4
+fitted
+previous exit/sampled/different 0 729 0 ms 137.7 138.7 131.9 133.8 137.4 140.5 155.5 142.9 139.2 144.8 | median 138.9 | paired vs previous +0.0 +0.0 +0.0
+normal exit/sampled/different 0 729 0 ms 133.1 149.2 140.5 156.7 150.5 145.2 148.1 149.1 143.7 145.5 | median 146.8 | paired vs previous -7.5 +5.5 +22.9
+inputs exit/sampled/different 1 759 1 ms 202.1 199.3 200.5 201.4 205.7 207.8 202.7 193.3 203.2 264.2 | median 202.4 | paired vs previous +47.1 +65.8 +119.5
+explore exit/sampled/different 0 1089 0 ms 151.6 187.6 142.2 156.8 242.4 148.8 175.2 156.5 144.5 236.1 | median 156.7 | paired vs previous +5.3 +16.8 +105.0
+both exit/sampled/different 1 4096 60 ms 229.9 234.3 230.9 226.4 296.3 223.1 225.3 234.5 301.4 219.9 | median 230.4 | paired vs previous +69.8 +92.4 +162.2
+BusinessDataManagement
+before SHA256 7257e9e4af5b7c75c475bc063000f6c9deb803977748085faed7e69ed048ae52
+capture SHA256 b7dc776f31897e3b00b59fb6983916d52d9760dfc945d5ce6d7adac84e777329
+checks PASS 1510 catalogue, ordering, isolation, history and comparison checks
+files / lines / distinct JSON / bytes [(1, 1431, 1431, 167419)]
+checks normal/capture ms | base 13485.4 8276.8 7610.6 7691.7 | new 11074.4 21603.0 7561.7 8021.4 | medians 7984.3 9547.9 | paired diff min/median/max -2411.0 +140.4 +13326.2
+strict
+previous exit/sampled/different 1 576 34 ms 126.4 173.0 237.6 113.9 113.4 118.0 114.8 113.6 125.6 119.0 | median 118.5 | paired vs previous +0.0 +0.0 +0.0
+normal exit/sampled/different 1 576 34 ms 157.6 188.4 186.4 120.1 121.4 132.6 124.1 120.6 125.4 122.9 | median 124.7 | paired vs previous -51.3 +7.5 +31.2
+inputs exit/sampled/different 1 1431 55 ms 186.5 202.4 201.8 191.9 147.7 149.3 145.7 140.7 309.9 141.4 | median 167.9 | paired vs previous -35.8 +31.1 +184.3
+explore exit/sampled/different 1 963 34 ms 130.2 210.8 238.3 192.5 124.6 132.5 123.5 128.2 123.3 131.0 | median 130.6 | paired vs previous -2.3 +11.6 +78.6
+both exit/sampled/different 1 4096 57 ms 172.3 239.3 260.7 241.6 157.8 356.6 159.1 155.7 163.8 157.4 | median 168.1 | paired vs previous +23.1 +44.4 +238.6
+fixed
+previous exit/sampled/different 0 576 0 ms 89.0 91.1 87.6 89.8 92.1 92.6 90.6 87.7 92.8 90.6 | median 90.6 | paired vs previous +0.0 +0.0 +0.0
+normal exit/sampled/different 0 576 0 ms 98.3 93.0 97.3 100.4 97.3 96.3 94.1 98.7 96.4 93.8 | median 96.8 | paired vs previous +2.0 +4.5 +11.0
+inputs exit/sampled/different 0 1431 0 ms 122.7 120.4 120.0 123.6 123.6 119.7 127.8 227.7 121.6 123.4 | median 123.1 | paired vs previous +27.1 +32.6 +140.0
+explore exit/sampled/different 0 963 0 ms 97.5 99.8 99.5 100.6 107.3 100.6 94.2 110.3 98.4 98.2 | median 99.7 | paired vs previous +3.6 +8.6 +22.6
+both exit/sampled/different 2 4096 0 ms 263.3 133.7 136.5 140.1 236.7 128.3 134.3 138.7 130.9 130.6 | median 135.4 | paired vs previous +35.7 +46.3 +174.3
