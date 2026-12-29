@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Immutive ｜ 何を覚えておく？</title>
+<style>
+:root{color-scheme:light dark;--foreground:CanvasText;--border:color-mix(in srgb,CanvasText 20%,Canvas);--viz-series-1:Highlight}
+body{font:16px/1.55 system-ui,sans-serif;max-width:700px;margin:2em auto;padding:0 12px}
+button,select{font:inherit;color:inherit;background:Canvas;min-height:44px;padding:4px 9px;border-radius:8px;border:1px solid var(--border);cursor:pointer}
+button[aria-pressed=true]{background:Highlight;color:HighlightText}
+.viz-row,.viz-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.form-label{display:grid;gap:4px}
+h2,h3{margin:0;font-weight:600}
+.text-small{font-size:.85em}
+</style>
+<h2>何を覚えておく？</h2>
+<p>各行のボタンで条件を変えられます。「保持する情報」を切り替えると、同じ質問に答えるために読み直す原本の行が変わります。</p>
+<!-- inline -->
+<div id="derive-orders">
+<style>
+#derive-orders{display:grid;gap:14px;container-type:inline-size;font-variant-numeric:tabular-nums}
+#derive-orders .records{display:grid;gap:6px}
+#derive-orders .entry{display:grid;grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 72px;gap:8px;align-items:center;text-align:center}
+#derive-orders .read{color:var(--foreground);background:color-mix(in srgb,var(--viz-series-1) 16%,transparent);border-radius:6px;padding:4px 0}
+#derive-orders .output{display:grid;gap:6px;padding-top:12px;border-top:1px solid var(--border)}
+#derive-orders .line{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+@container(max-width:410px){
+  #derive-orders .entry{grid-template-columns:22px minmax(0,1fr) minmax(0,1fr) 53px;gap:5px}
+}
+</style>
+<div class="viz-row">
+  <button class="btn" data-kind="0">受注</button>
+  <button class="btn" data-kind="1">設備</button>
+</div>
+<h3 data-title></h3>
+<div class="viz-controls">
+  <label class="form-label">保持する情報
+    <select class="form-select" data-plan>
+      <option>各条件の件数だけ</option>
+      <option selected>各件数 ＋ 延滞の位置</option>
+      <option>各件数 ＋ いずれかの件数</option>
+      <option>両条件の位置索引</option>
+    </select>
+  </label>
+  <label class="form-label">知りたいこと
+    <select class="form-select" data-limit>
+      <option>正確な件数</option>
+      <option>1件以上か</option>
+      <option>2件以上か</option>
+      <option>3件以上か</option>
+      <option>4件以上か</option>
+      <option>5件以上か</option>
+      <option>6件以上か</option>
+    </select>
+  </label>
+</div>
+<div class="viz-controls"><span data-switch></span>
+  <button class="btn" data-mask="9">2件</button>
+  <button class="btn" data-mask="47">5件</button>
+  <button class="btn" data-mask="63">全件</button>
+</div>
+<div class="records">
+  <div class="entry text-small"><span>No.</span><span data-a></span><span data-b></span><span>原本</span></div>
+</div>
+<div class="output" aria-live="polite">
+  <div class="line"><span data-both></span><strong data-answer></strong></div>
+  <div class="line"><span>読み直した原本</span><strong data-read></strong></div>
+  <span class="text-small" data-how></span>
+</div>
+<script>
+(()=>{
+  const results=__TRACE__;
+  const root=document.getElementById("derive-orders");
+  const el=s=>root.querySelector(s);
+  const menu=el("[data-plan]");
+  const kinds=root.querySelectorAll("[data-kind]");
+  const choices=root.querySelectorAll("[data-mask]");
+  const text=(key,value)=>{el("[data-"+key+"]").textContent=value};
+  const count=n=>n.toString(2).split("1").length-1;
+  const limit=el("[data-limit]");
+  let model=0, a=21, b=9, plan=1, k=0;
+  const make=(where,type)=>{
+    const node=document.createElement(type);
+    where.appendChild(node);return node;
+  };
+  const entries=Array.from({length:6},(_,i)=>{
+    const row=make(el(".records"),"div");row.className="entry";
+    make(row,"span").textContent=i+1;
+    const buttons=[0,1].map(j=>{
+      const btn=make(row,"button");btn.className="btn";
+      btn.onclick=()=>{if(j===0)a^=1<<i;else b^=1<<i;draw(true)};
+      return btn;
+    });
+    return {buttons,mark:make(row,"span")};
+  });
+  for(const k of kinds)k.onclick=()=>{model=+k.dataset.kind;draw(true)};
+  for(const c of choices)c.onclick=()=>{b=+c.dataset.mask;draw(true)};
+  menu.onchange=()=>{plan=menu.selectedIndex;draw(true)};
+  limit.onchange=()=>{k=limit.selectedIndex;draw(true)};
+  function draw(save){
+    const bounded=k>0 && plan<2;
+    const value=results[bounded?4+plan*6+k-1:plan][a+64*b];
+    const read=value>>(bounded?6:3), low=value&7, high=bounded?(value>>3)&7:low;
+    const title=(model?"高温かつ高圧の設備は":"高額かつ延滞中の注文は")+(k?k+"件以上？":"何件？");
+    const left=model?"高温":"高額",right=model?"高圧":"延滞";
+    text("title",title);text("switch",right+"を");text("both",left+"かつ"+right);
+    text("a",left+" "+count(a)+"件");text("b",right+" "+count(b)+"件");
+    menu.options[1].textContent="各件数 ＋ "+right+"の位置";
+    menu.selectedIndex=plan;
+    limit.selectedIndex=k;
+    kinds.forEach(k=>k.setAttribute("aria-pressed",String(model===+k.dataset.kind)));
+    choices.forEach(k=>k.setAttribute("aria-pressed",String(b===+k.dataset.mask)));
+    const labels=model?[["45°C","90°C"],["10 bar","15 bar"]]:[["5千円","1.2万円"],["期限内","延滞"]];
+    entries.forEach(({buttons,mark},i)=>{
+      const seen=(read>>i)&1;
+      mark.textContent=seen?"再読":"―";mark.className=seen?"read":"";
+      buttons.forEach((btn,j)=>{
+        const on=((j===0?a:b)>>i)&1;
+        btn.textContent=labels[j][on];
+        btn.setAttribute("aria-label",(i+1)+"番 "+btn.textContent);
+        btn.setAttribute("aria-pressed",String(!!on));
+      });
+    });
+    text("answer",(k?(low>=k?"はい · ":"いいえ · "):"")+(low===high?low:low+"〜"+high)+"件");
+    text("read",count(read)+" / 6件");
+    text("how",bounded?(read===0?"各件数だけで判定が確定":low===high?"件数が確定":"判定が確定した時点で終了"):
+      plan===0?"全件の条件を確認":plan===2?"いずれかに該当する "+count(a|b)+" 件と各件数を利用":
+      plan===3?"位置索引の重なりを集計":read===0?"保持している件数で確定":
+      read===b?right+"に該当する側を確認":right+"に該当しない側を確認し、"+left+"の件数から差し引く");
+    if(save && window.openai?.setWidgetState)
+      window.openai.setWidgetState({modelContent:{model,a,b,plan,k},privateContent:null}).catch(()=>{});
+  }
+  function restore(state){
+    const s=state?.modelContent;
+    if(s && [s.model,s.a,s.b,s.plan,s.k].every((v,i)=>Number.isInteger(v)&&v>=0&&v<[2,64,64,4,7][i]))
+      ({model,a,b,plan,k}=s);
+    draw(false);
+  }
+  restore(window.openai?.widgetState);
+  window.addEventListener("openai:set_globals",e=>restore(e.detail?.globals?.widgetState));
+})();
+</script>
+</div>
+<!-- end inline -->
+<p>受注は1万円以上、設備は80°C以上・12 bar以上が判定の境目です。C# で各分野4,096配置を実行しました。再読は質問時に原本を参照した件数で、事前の索引構築や索引自体の参照は含みません。</p>
+</html>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Roslyn>$(MSBuildSDKsPath)/../Roslyn/bincore</Roslyn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.dll" Private="false" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />
+    <!-- Link the unchanged analyzer into this isolated SDK 10 experiment. No product project changes. -->
+    <Compile Include="../../../../products/Purity/src/Immutive.Purity/*.cs" Link="Purity/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
