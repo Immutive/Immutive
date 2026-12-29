@@ -2,7 +2,7 @@
 
 Find the hidden input that changes a C# calculation. When a checked method reads a mutable tax rate through a helper, the diagnostic points to the read and names the call path.
 
-[日本語](README.ja.md) · [QuickStart](examples/QuickStart/Program.cs) · [Assembly defaults](examples/DefaultRules/Program.cs)
+[日本語](README.ja.md) · [QuickStart](examples/QuickStart/Program.cs) · [Assembly defaults](examples/DefaultRules/Program.cs) · [Constructing values](examples/ConstructionRules/Program.cs)
 
 ## Check a calculation
 
@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.6" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.7" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -54,7 +54,7 @@ static class Invoice
 
 Adding `[assembly: PureByDefault]` makes PURE001, PURE003 and PURE004 errors by default. PURE002 and PURE005 stay informational. To start with warnings, configure the individual rules in `.editorconfig`.
 
-Each selected method or lambda reports one primary finding in priority order PURE001, PURE003, PURE002. Rebuild after a repair to uncover the next one. PURE004 also checks unused declarations. PURE005 reports each assumed call reached during inspection separately. Informational diagnostics can be hidden in console output. Use this project `.editorconfig` to fail builds on problems. Add `dotnet_diagnostic.PURE005.severity = error` to reject reliance on user assumptions too.
+Each selected member or lambda reports one primary finding in priority order PURE001, PURE003, PURE002. Rebuild after a repair to uncover the next one. PURE004 also checks unused declarations. PURE005 reports each assumed call reached during inspection separately. Informational diagnostics can be hidden in console output. Use this project `.editorconfig` to fail builds on problems. Add `dotnet_diagnostic.PURE005.severity = error` to reject reliance on user assumptions too.
 
 ```ini
 [*.cs]
@@ -213,7 +213,7 @@ Limited quantity: 12
 ### Where to place the attribute
 
 - Put `[Pure]` on a single calculation. This includes methods on readonly structs and `readonly` methods on structs with readonly fields. For example, `[Pure] public readonly int Age(int start) => Environment.TickCount - start;` produces PURE001 because it reads the clock.
-- Put `[Pure]` on a class or struct to check all ordinary methods declared directly in that type, across partial declarations. A method also marked individually is checked once. Constructors, accessors, synthesized methods, nested types and derived types are outside the scope of this selection. The analyzer follows getters and helpers that the calculations call.
+- Put `[Pure]` on a class or struct to check its declared ordinary methods, instance constructors and getters with bodies across partial declarations. A member marked individually is still checked once. Nested and derived types have their own selection.
 - `[Immutable]` alone does not select any calculations. A sealed class marked `[Immutable]` in this compilation can be an input if its direct base is object and Purity can check the type and readonly storage of every instance field. Guard reference inputs with a check such as `s is not null` before accessing a member. Suppressing diagnostics or adding `[AssumeImmutable]` does not bypass these checks.
 - Reading `Environment.TickCount` in `Line.Total` produces PURE001. Adding a mutable array to the line produces IMM001 from Immutability and leaves the calculation unverified in Purity. Pass prices and times as arguments and use `ImmutableArray<int>` for quantities.
 
@@ -279,23 +279,74 @@ Current year: True
 ### Scope and exclusions
 
 - The method takes precedence over its declaring type, then the assembly default. Mark an individual calculation `[Pure]` even inside an `[Impure]` type. The two attributes conflict on the same declaration. Nested types have their own settings and use the assembly default.
-- `[PureByDefault]` selects ordinary methods declared in source. Mark a regular Main method that performs I/O with `[Impure]`. Top-level statements, constructors, accessors, local functions, lambdas and generated code are outside this automatic selection. Checks still follow generated helpers, getters and supported inline lambdas. Unsupported operations produce PURE003.
+- `[PureByDefault]` selects source-declared ordinary methods, instance constructors including primary constructors, and expression or block getters. Upgrading from alpha.6 can reveal errors even in unused declarations. An automatic getter gets its own check only when marked individually. Reads also check its storage. Mark a regular Main method performing I/O with `[Impure]`. Top-level statements, static constructors, setters, local functions, lambdas and generated code are outside automatic selection. Calls still follow helpers and supported lambdas.
 - `[Impure]` marks a boundary where effects are allowed. Changing Order.IsCurrent to use `Year == Clock.Year()` produces PURE001. Even a call that currently returns a constant is rejected. A type-wide `[Impure]` includes automatic getters. On data models, mark just the methods that perform I/O. With assembly checks enabled, an indirect dependency is reported at the calling expression with a related location pointing to the cause. An explicit boundary preserved in another assembly's metadata also applies and cannot be overridden by `AssumePure`. An external `[Pure]` marker alone does not grant trust.
 - `[Mutable]` excludes the type itself from immutability checks. Models holding that type and calculations using it remain subject to checks. Remove `[Mutable]` from Draft and IMM001 reports the writable Quantity property. Purity applies the same field checks to a sealed class selected by default as to one marked `[Immutable]`.
 - Neither assembly default flows to consumers. To revert a default, remove the corresponding assembly attribute. Individual `[Pure]` and `[Immutable]` checks still run.
+
+## Build a value and read its result
+
+A member qualifies when the assessment year minus the joining year is at least five. Assessing a 2018 membership as of 2024 gives six years whenever the code runs. This rule uses calendar years only. The example requires only Purity.
+
+```csharp
+using Immutive.Purity;
+
+[assembly: PureByDefault]
+
+var member = Membership.AsOf(2018, 2024);
+Console.WriteLine($"Years: {member.Years}");
+Console.WriteLine($"Eligible: {Membership.IsEligible(member)}");
+
+public readonly struct Membership
+{
+    public Membership(int joinedYear, int currentYear)
+    {
+        JoinedYear = joinedYear;
+        CurrentYear = currentYear;
+    }
+
+    public int JoinedYear { get; }
+    public int CurrentYear { get; }
+    public int Years => CurrentYear - JoinedYear;
+
+    public static Membership AsOf(int joinedYear, int currentYear) => new(joinedYear, currentYear);
+    public static bool IsEligible(Membership member) => member.Years >= 5;
+}
+```
+
+```sh
+dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
+dotnet restore examples/ConstructionRules --source ./bin/feed
+dotnet run --project examples/ConstructionRules --no-restore
+```
+
+```text
+Years: 6
+Eligible: True
+```
+
+- Change the assignment in the constructor to `CurrentYear = DateTime.UtcNow.Year;`. PURE001 appears at the clock read and at `new` in `AsOf`. Pass the assessment year from the caller.
+- Change the expression in `Years` to `DateTime.UtcNow.Year - JoinedYear`. PURE001 appears at the getter and the read in `IsEligible`. Use the stored `CurrentYear` for a consistent assessment date.
+- To opt in individually, mark a constructor, a property or the getter itself with `[Pure]`, as in `[Pure] get`. Use `[method: Pure]` on the type declaration for its primary constructor. The same locations accept `[Impure]`. The getter takes precedence over the property, then the declaring type, then the assembly.
+
+### What gets checked during construction
+
+- Both `new Membership(...)` and target-typed `new(...)` check arguments, the constructor body, delegation via `this(...)`, and instance field and property initializers across partial declarations. Implicit parameterless class constructors also run initializers. Diagnostics for initializers point to the constructor or type name and link to the cause. Zero-initializing a struct skips them.
+- A constructor can initialize its own readonly fields and automatic properties. An object initializer can assign an automatic `init` property on the fresh instance. The assigned expressions are checked too. Writing an external mutable static field produces PURE001. Custom `init` accessors, collection initializers, unverified base classes and types with finalizers remain unverified (PURE003).
+- Verified models and supported `ImmutableArray<T>` values can be locals and results. A custom getter may return an array, but separate reads cannot be assumed to identify the same array for LINQ guards. Reference types require a sealed class or sealed record in this compilation, the immutability selection above and verified storage. Each allocation has a distinct identity. Comparisons that rely on reference identity remain unverified. Sharing the returned instance may change behavior.
 
 ## Exceptions and stack traces
 
 Allow for exceptional exits at every call. PURE002 highlights a visible cause. An intentional `throw new ArgumentOutOfRangeException(nameof(n))` can be appropriate even when the calculation depends only on its arguments. No diagnostic guarantees that execution will return normally.
 
-The analyzer never wraps a method, catches or rethrows an exception, or caches a result. A caller can inspect the original exception and stack. Inlining and other runtime optimizations still affect which frames are visible. The package test disables inlining on the throwing method and checks the exception type, parameter name and frame.
+The analyzer never wraps a method, catches or rethrows an exception, or caches a result. A caller can inspect the original exception and stack. Inlining and other runtime optimizations still affect which frames are visible. The package test disables inlining on the throwing method, constructor and getter and checks the exception type, parameter name and frame.
 
-The analyzer recognizes direct construction of System.Exception, InvalidOperationException, ArgumentException, ArgumentNullException, ArgumentOutOfRangeException, OverflowException and DivideByZeroException with no arguments or constant strings. Other constructors, handlers and rethrows are unverified. The analyzer still looks for hidden state in the message.
+The analyzer recognizes direct construction of System.Exception, InvalidOperationException, ArgumentException, ArgumentNullException, ArgumentOutOfRangeException, OverflowException and DivideByZeroException with no arguments or constant strings. Other exception constructors, handlers and rethrows are unverified. The analyzer still looks for hidden state in the message.
 
 ## Scope and verification
 
-- Apply `Immutive.Purity.PureAttribute` to ordinary methods, lambdas, classes or structs. Other attributes with the same short name are ignored. The analyzer follows source helpers and supported getters in the current compilation even without the attribute.
-- Supported results include bool, int, long, decimal, string and enum types. The analyzer accepts by-value scalars and the inputs described above. Generic or cyclic models and unsupported field types remain unverified. The input check allows up to 256 model types and fields combined. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.
-- Unsupported signatures, unrecognized external implementations, type initialization, recursive calls and exhausted analysis budgets produce PURE003. The limit per selected method or lambda is 4,096 visited operations and 128 levels of traversal. Each guard check follows by-value parameters with a budget of 256 traversal steps and 64 levels of logical nesting. An unproved condition can leave a diagnostic.
+- Apply `Immutive.Purity.PureAttribute` to ordinary methods, instance constructors, properties, getters, lambdas, classes or structs. Other attributes with the same short name are ignored. The analyzer follows source helpers and supported getters in the current compilation even without the attribute.
+- Supported results include bool, int, long, decimal, string, enum types and verified models. The analyzer accepts by-value scalars and the inputs described above. Generic or cyclic models and unsupported field types remain unverified. The input check allows up to 256 model types and fields combined. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.
+- Unsupported signatures, unrecognized external implementations, type initialization, recursive calls and exhausted analysis budgets produce PURE003. The limit per selected member or lambda is 4,096 visited operations and 128 levels of traversal. Each guard check follows by-value parameters with a budget of 256 traversal steps and 64 levels of logical nesting. An unproved condition can leave a diagnostic.
 - A clean result depends on running the analyzer without suppressions. It does not establish business correctness, justify caching or allow evaluation order to change. Keep runtime validation and tests.
 - Run `python3 -B eng/ci.py` from this directory to check diagnostics, the package contents and isolated consumers. The package targets Roslyn 4.14 or later. Use a fresh NuGet cache when rebuilding the same development version.

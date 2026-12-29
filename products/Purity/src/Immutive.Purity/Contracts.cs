@@ -62,18 +62,26 @@ internal sealed class Contracts
         }
     }
 
-    // The immediately declaring type controls its own methods only. An
-    // explicitly marked method wins even on a partial or excluded type.
-    private Selection Scope(IMethodSymbol method)
+    // The most specific declaration wins both at the entry point and at
+    // every call site, including a property read across a DLL boundary.
+    private Selection Member(IMethodSymbol method)
     {
         var local = Declared(method);
-        return local == Selection.Unspecified ? Declared(method.ContainingType) : local;
+        return local == Selection.Unspecified && method.AssociatedSymbol is IPropertySymbol property
+            ? Declared(property) : local;
     }
 
-    public bool Check(IMethodSymbol method, bool generated) => Scope(method) switch
+    private Selection Scope(IMethodSymbol method)
+    {
+        var member = Member(method);
+        return member == Selection.Unspecified ? Declared(method.ContainingType) : member;
+    }
+
+    public bool Check(IMethodSymbol method, bool generated, bool storage = false) => (storage ? Member(method) : Scope(method)) switch
     {
         Selection.Pure => true,
-        Selection.Unspecified => PureByDefault && !generated && method.MethodKind == MethodKind.Ordinary,
+        Selection.Unspecified => !storage && PureByDefault && !generated &&
+            method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.Constructor,
         _ => false
     };
 
