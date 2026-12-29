@@ -6,6 +6,7 @@ if (args.Contains("--evidence"))
     EvidenceChecks.Run();
     DecisionCases.Run();
     TrackChecks.Run();
+    EditDistanceChecks.Run();
     if (args.Contains("--bench")) EvidenceMeasure.Run();
     return;
 }

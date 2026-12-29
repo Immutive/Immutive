@@ -16,6 +16,7 @@ internal sealed partial class Plan<T>
         private readonly int[] ids;
         private readonly Formula[] known;
         private readonly Evidence engine;
+        private readonly bool canBeTrue, canBeFalse;
 
         internal Observation(Plan<T> owner, int target, int k, int n, int[] ids)
         {
@@ -24,6 +25,24 @@ internal sealed partial class Plan<T>
             known = ids.Select(i => owner.formulas[i] ??
                 throw new ArgumentException("The plan does not supply " + owner.Schema.Names[i])).ToArray();
             engine = Compile(n);
+            var domain = engine.Range(new int[ids.Length], 0);
+            (canBeTrue, canBeFalse) = (domain.Max >= k, domain.Min < k);
+        }
+
+        // Zero means that the evidence is already inconclusive. Null means the
+        // opposite is impossible even after replacing every row. Otherwise the
+        // nearest possible contrary world starts at an attained endpoint.
+        private int? Distance(int min, int max)
+        {
+            if (!canBeTrue || !canBeFalse) return null;
+            if (min >= k) return min - k + 1;
+            return max < k ? k - max : 0;
+        }
+
+        private static bool Safe(int? distance, long editsSinceProof)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(editsSinceProof);
+            return distance == null || editsSinceProof < distance;
         }
 
         private Evidence Compile(int length) => new(plan.Schema.Signatures, ids, target, length, k);
@@ -53,6 +72,8 @@ internal sealed partial class Plan<T>
             public bool? Yes => result.Yes;
             public int Min => result.Min;
             public int Max => result.Max;
+            public int? MinEditsToFlip => owner.Distance(Min, Max);
+            public bool HoldsAfter(long editsSinceProof) => Safe(MinEditsToFlip, editsSinceProof);
             public ReadOnlySpan<int> Reasons => result.Reasons;
             public ReadOnlySpan<int> Changes => result.Changes;
             public ReadOnlySpan<int> Counts => counts;
@@ -121,6 +142,8 @@ internal sealed partial class Plan<T>
             public int Min { get; }
             public int Max { get; }
             public bool? Yes => Min >= owner.k ? true : Max < owner.k ? false : null;
+            public int? MinEditsToFlip => owner.Distance(Min, Max);
+            public bool HoldsAfter(long editsSinceProof) => Safe(MinEditsToFlip, editsSinceProof);
 
             internal Tracking(Observation owner, Snapshot snapshot, int[] remaining,
                 ImmutableHashSet<int> seen, int hits, Evidence residual)

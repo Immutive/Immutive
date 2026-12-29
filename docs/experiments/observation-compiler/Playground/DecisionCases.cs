@@ -43,6 +43,7 @@ internal static class DecisionCases
         Require(aCounts.Counts.SequenceEqual(bCounts.Counts) && aCounts.Yes == null && bCounts.Yes == null);
         Require(triple.Check(a.Current.Detach()) == Review.NeedRows);
         Require(a is { Yes: true, Min: 1 } && b.Yes == null && b.Inspect(1).Inspect(2).Yes == false);
+        Require(a.HoldsAfter(0) && !a.HoldsAfter(1) && !b.HoldsAfter(0));
         Require(proof.Check(a.Current.Detach()) == Review.NeedRows); // two accumulated changes
         Require(bCounts.Check(baseRows.Detach()) == Review.Established);
         Require(aCounts.Example(false).Count(Bills.Joint) == 0 && aCounts.Example(true).Count(Bills.Joint) == 2);
