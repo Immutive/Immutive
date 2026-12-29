@@ -1,0 +1,15 @@
+name,enabled_all,edges_all,csharp_us,z3_check_us,trace_us
+seats.weak,6,7,2.2193,64551.3,9.7
+seats.strict,6,6,4.0372,56632.9,6.4
+seats.wrong,6,6,3.5214,48596.2,5.8
+seats.contradiction,6,5,1.6247,66627.6,5.7
+stock.weak,9,11,6.8695,74179.4,32.5
+stock.strict,9,9,2.8229,82445.9,7.8
+printer.weak,4,5,0.8850,46256.1,8.0
+printer.strict,4,4,1.5206,49449.2,5.0
+imports.weak,12,13,3.0182,94559.7,44.3
+imports.strict,12,12,4.9811,94623.8,10.0
+report.weak,3,4,0.7892,38444.6,6.8
+report.strict,3,3,0.5735,33050.1,3.8
+report.ties,1,2,0.1308,20423.9,5.7
+report.cache,6,12,0.8078,46126.5,55.9

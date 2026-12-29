@@ -1,0 +1,143 @@
+state | request -> reply | command | next state
+
+[seats.weak] reachable states=3 enabled=6 zero=0 one=5 many=1
+  immediate
+  shared
+    2 | True -> True | None | 1
+  left
+    1 | True -> False | None | 1
+  right
+    1 | True -> True | None | 0
+
+[seats.strict] reachable states=3 enabled=6 zero=0 one=6 many=0
+  example expects True | None MATCH
+    2 | True -> True | None | 1
+    1 | True -> True | None | 0
+
+[seats.wrong] reachable states=2 enabled=4 zero=0 one=4 many=0
+  example expects True | None MISMATCH
+    2 | True -> True | None | 1
+    1 | True -> False | None | 1
+
+[seats.contradiction] reachable states=2 enabled=4 zero=1 one=3 many=0
+  gap
+    2 | True -> True | None | 1
+    1 | True -> no outcome
+
+[stock.weak] reachable states=3 enabled=9 zero=0 one=7 many=2
+  later
+  separating suffix on the right
+  left
+    8 | Request { Lookup = False, First = 13, Second = 18 } -> Denied | None | 8
+    8 | Request { Lookup = True, First = 0, Second = 0 } -> Eight | None | 8
+  right
+    8 | Request { Lookup = False, First = 13, Second = 18 } -> Denied | None | 0
+    0 | Request { Lookup = True, First = 0, Second = 0 } -> Empty | None | 0
+  later
+  separating suffix on the left
+  shared
+    8 | Request { Lookup = False, First = 13, Second = 17 } -> Changed | None | 30
+  left
+    30 | Request { Lookup = False, First = 13, Second = 18 } -> Denied | None | 0
+    0 | Request { Lookup = True, First = 0, Second = 0 } -> Empty | None | 0
+  right
+    30 | Request { Lookup = False, First = 13, Second = 18 } -> Denied | None | 30
+    30 | Request { Lookup = True, First = 0, Second = 0 } -> Thirty | None | 30
+
+[stock.strict] reachable states=2 enabled=6 zero=0 one=6 many=0
+  example expects Eight | None MATCH
+    8 | Request { Lookup = False, First = 13, Second = 18 } -> Denied | None | 8
+    8 | Request { Lookup = True, First = 0, Second = 0 } -> Eight | None | 8
+
+[printer.weak] reachable states=4 enabled=4 zero=0 one=3 many=1
+  immediate
+  shared
+    Ready | Print -> Pending | SendLabel | Waiting
+    Waiting | Timeout -> Pending | None | Unconfirmed
+  left
+    Unconfirmed | Retry -> Pending | SendLabel | Waiting
+  right
+    Unconfirmed | Retry -> Pending | ReadStatus | Waiting
+
+[printer.strict] reachable states=4 enabled=4 zero=0 one=4 many=0
+  example expects Pending | ReadStatus MATCH
+    Ready | Print -> Pending | SendLabel | Waiting
+    Waiting | Timeout -> Pending | None | Unconfirmed
+    Unconfirmed | Retry -> Pending | ReadStatus | Waiting
+
+[imports.weak] reachable states=8 enabled=12 zero=0 one=11 many=1
+  later
+  separating suffix on the right
+  left
+    Batch { Total = 0, Seen = False, Closed = False } | Import -> -1 | None | Batch { Total = 7, Seen = False, Closed = False }
+    Batch { Total = 7, Seen = False, Closed = False } | Import -> -1 | None | Batch { Total = 14, Seen = True, Closed = False }
+    Batch { Total = 14, Seen = True, Closed = False } | Close -> -1 | None | Batch { Total = 14, Seen = True, Closed = True }
+    Batch { Total = 14, Seen = True, Closed = True } | Read -> 14 | None | Batch { Total = 14, Seen = True, Closed = True }
+  right
+    Batch { Total = 0, Seen = False, Closed = False } | Import -> -1 | None | Batch { Total = 7, Seen = True, Closed = False }
+    Batch { Total = 7, Seen = True, Closed = False } | Import -> -1 | None | Batch { Total = 7, Seen = True, Closed = False }
+    Batch { Total = 7, Seen = True, Closed = False } | Close -> -1 | None | Batch { Total = 7, Seen = True, Closed = True }
+    Batch { Total = 7, Seen = True, Closed = True } | Read -> 7 | None | Batch { Total = 7, Seen = True, Closed = True }
+
+[imports.strict] reachable states=4 enabled=6 zero=0 one=6 many=0
+  example expects 7 | None MATCH
+    Batch { Total = 0, Seen = False, Closed = False } | Import -> -1 | None | Batch { Total = 7, Seen = True, Closed = False }
+    Batch { Total = 7, Seen = True, Closed = False } | Import -> -1 | None | Batch { Total = 7, Seen = True, Closed = False }
+    Batch { Total = 7, Seen = True, Closed = False } | Close -> -1 | None | Batch { Total = 7, Seen = True, Closed = True }
+    Batch { Total = 7, Seen = True, Closed = True } | Read -> 7 | None | Batch { Total = 7, Seen = True, Closed = True }
+
+[report.weak] reachable states=1 enabled=3 zero=0 one=2 many=1
+  immediate
+  left
+    12 | 1440 -> 12 | None | 12
+  right
+    12 | 1440 -> 15 | None | 12
+
+[report.strict] reachable states=1 enabled=3 zero=0 one=3 many=0
+  example expects 12 | None MATCH
+    12 | 1440 -> 12 | None | 12
+
+[report.ties] reachable states=1 enabled=1 zero=0 one=0 many=1
+  permitted
+  left
+    12 | Tied -> AB | None | 12
+  right
+    12 | Tied -> BA | None | 12
+
+[report.cache] reachable states=2 enabled=6 zero=0 one=0 many=6
+  internal
+  left
+    False | 1439 -> 15 | None | False
+  right
+    False | 1439 -> 15 | None | True
+  internal
+  left
+    False | 1440 -> 12 | None | False
+  right
+    False | 1440 -> 12 | None | True
+  internal
+  left
+    False | 1441 -> 12 | None | False
+  right
+    False | 1441 -> 12 | None | True
+  internal
+  shared
+    False | 1439 -> 15 | None | True
+  left
+    True | 1439 -> 15 | None | False
+  right
+    True | 1439 -> 15 | None | True
+  internal
+  shared
+    False | 1439 -> 15 | None | True
+  left
+    True | 1440 -> 12 | None | False
+  right
+    True | 1440 -> 12 | None | True
+  internal
+  shared
+    False | 1439 -> 15 | None | True
+  left
+    True | 1441 -> 12 | None | False
+  right
+    True | 1441 -> 12 | None | True

@@ -1,0 +1,36 @@
+4.11.0+fcb2042d6d043a2634f0854338c08feeaaaf4ae2
+Z3 version 4.12.1 - 64 bit
+
+Dafny program verifier finished with 8 verified, 0 errors
+Seats.dfy VERIFIED (wall 5.602 s including startup)
+WeakUnique.dfy(6,0): Error: a postcondition could not be proved on this return path
+  |
+6 | {}
+  | ^
+
+WeakUnique.dfy(5,12): Related location: this is the postcondition that could not be proved
+  |
+5 |   ensures a == b
+  |             ^^
+
+
+Dafny program verifier finished with 0 verified, 1 error
+WeakUnique.dfy EXPECTED POSTCONDITION FAILURE (wall 4.928 s including startup)
+WrongConforms.dfy(6,0): Error: a postcondition could not be proved on this return path
+  |
+6 | {}
+  | ^
+
+WrongConforms.dfy(5,16): Related location: this is the postcondition that could not be proved
+  |
+5 |   ensures Strict(f, reserve, KeepOne(f, reserve))
+  |                 ^
+
+Seats.dfy(12,14): Related location: this proposition could not be proved
+   |
+12 |   (r.accepted <==> Valid(requested)) &&
+   |               ^^^^
+
+
+Dafny program verifier finished with 1 verified, 1 error
+WrongConforms.dfy EXPECTED POSTCONDITION FAILURE (wall 5.259 s including startup)
