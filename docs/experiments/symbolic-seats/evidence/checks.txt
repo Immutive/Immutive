@@ -1,0 +1,40 @@
+reference {"box": [[0, 1, 2], null], "words": ["A", "AA"], "access": ["", "A", "AA"], "table": [[1, 1, 0, 0], [2, 1, 0, 1], [2, 0, 1, 1]]}
+capped {'AABBB': '11110', 'BAAAA': '01100'} miss/shorter/fewer UNSAT
+free {'BBAAAABBB': '001100110'} miss/shorter/fewer UNSAT
+census states=3 tables=46656 equivalent=2 detected=46654 cappedSteps=10 cappedCases=2 freeSteps=9 freeCases=1
+corrupt initial coverage, access and edge rejected
+numeric and evaluation-order comparisons 1470
+unsupported, external, stale binding rejected
+timeout (injected) UNKNOWN
+small Seats mask 1 reachable 6 minimum 3 exact
+small Seats mask 3 reachable 12 minimum 3 exact
+small Seats mask 15 reachable 48 minimum 3 exact
+small ReleaseRequiresSingleBooking mask 1 reachable 6 minimum 3 exact
+small ReleaseRequiresSingleBooking mask 3 reachable 12 minimum 3 exact
+small ReleaseRequiresSingleBooking mask 15 reachable 48 minimum 3 exact
+small ReleaseLeavesAvailabilityUnchanged mask 1 reachable 6 minimum 3 exact
+small ReleaseLeavesAvailabilityUnchanged mask 3 reachable 12 minimum 3 exact
+small ReleaseLeavesAvailabilityUnchanged mask 15 reachable 48 minimum 3 exact
+small RejectedReservationRestoresCapacity mask 1 reachable 6 minimum 3 exact
+small RejectedReservationRestoresCapacity mask 3 reachable 12 minimum 3 exact
+small RejectedReservationRestoresCapacity mask 15 reachable 48 minimum 3 exact
+small ReplyEchoesRequestKind mask 1 reachable 6 minimum 1 exact
+small ReplyEchoesRequestKind mask 3 reachable 12 minimum 1 exact
+small ReplyEchoesRequestKind mask 15 reachable 48 minimum 1 exact
+ReleaseRequiresSingleBooking suite alone DIFF guarded FAIL 3 direct UNPROVED contract SAT (0, -1, False) -> [0, 0, False]
+ReleaseLeavesAvailabilityUnchanged suite alone DIFF guarded FAIL 3 direct UNPROVED contract SAT (0, 2147483647, False) -> [0, -2147483648, True]
+RejectedReservationRestoresCapacity suite alone DIFF guarded FAIL 3 direct UNPROVED contract SAT (0, 1708376063, True) -> [2, 1708376064, False]
+ReplyEchoesRequestKind suite alone DIFF guarded FAIL 1 direct UNPROVED contract SAT (0, 2147483647, True) -> [0, -2147483648, True]
+Rewritten suite alone same guarded PASS 3 direct EQUAL (all fields) contract PROVED
+both implementations wrong: equal; range invariant holds; exact contract fails
+LastSeat suite alone DIFF guarded FAIL 2 direct UNPROVED contract SAT (1, -992717825, True) -> [1, -992717824, False]
+NoCounter suite alone same guarded PASS 3 direct EQUAL (free only) contract SAT (0, 0, False) -> [1, 0, True]
+Parity suite alone DIFF guarded OUTSIDE at least 4 direct UNPROVED contract SAT (2, 1073741823, True) -> [2, 1073741824, False]
+Thirteenth suite alone same guarded OUTSIDE at least 4 direct UNPROVED contract SAT (2, 12, True) -> [2, 13, False]
+Thirteenth first mismatch at step 13; witness B^12A; inductive prefix; replayed final call; independent lower bound >= 4
+Distant suite alone same guarded UNKNOWN refinement budget reached direct UNPROVED contract SAT (1, 2147483647, True) -> [1, -2147483648, False]
+Distant first mismatch at step 2147483648; witness B^2147483647A; inductive prefix; replayed final call; independent lower bound >= 4
+Overflow suite alone same guarded UNKNOWN unsafe envelope at (1, 2147483647, True): OverflowException direct UNPROVED contract SAT (0, 2147483647, False) -> OverflowException
+Guarded suite alone same guarded PASS 3 direct EQUAL (all fields) contract PROVED
+ZeroDivision suite alone DIFF guarded UNKNOWN unsafe envelope at (0, 0, True): DivideByZeroException direct UNPROVED contract SAT (0, 1673357311, True) -> DivideByZeroException
+verified

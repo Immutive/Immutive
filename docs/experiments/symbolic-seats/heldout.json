@@ -1,0 +1,22 @@
+[
+  {
+    "name": "ReleaseRequiresSingleBooking",
+    "old": "state.Free < 2",
+    "new": "state.Free == 1"
+  },
+  {
+    "name": "ReleaseLeavesAvailabilityUnchanged",
+    "old": "reserve ? -1 : 1",
+    "new": "reserve ? -1 : 0"
+  },
+  {
+    "name": "RejectedReservationRestoresCapacity",
+    "old": "allowed ? state.Free + change : state.Free",
+    "new": "allowed ? state.Free + change : 2"
+  },
+  {
+    "name": "ReplyEchoesRequestKind",
+    "old": "return (new State(free, revision), allowed);",
+    "new": "return (new State(free, revision), reserve);"
+  }
+]
