@@ -1,0 +1,34 @@
+valid=4776 one-sided=507
+mask= 0 words= 120 shortest=Edit
+mask=16 words=2750 shortest=Save
+mask=17 words= 709 shortest=CancelAck
+mask=18 words= 882 shortest=RaceWrite
+mask=19 words=  41 shortest=CancelAck Lookup RaceWrite
+mask=20 words= 193 shortest=LoseAck Lookup
+mask=21 words=  20 shortest=LoseAck Lookup CancelAck
+mask=22 words=  21 shortest=LoseAck Lookup RaceWrite
+mask=25 words=  19 shortest=CancelAck Edit Lookup
+mask=27 words=   1 shortest=CancelAck Edit Lookup RaceWrite
+mask=28 words=  18 shortest=LoseAck Edit Lookup
+mask=29 words=   1 shortest=LoseAck Edit Lookup CancelAck
+mask=30 words=   1 shortest=LoseAck Edit Lookup RaceWrite
+RaceWrite detects IgnoreConflict, DoubleRead
+LoseAck Edit Lookup CancelAck detects IgnoreCancel, ForgetTicket, UseDraft, DoubleRead
+oracle words=16104 valid=4776 groups=12 subsets=4096 steps=5 cases=2
+first IgnoreCancel: CancelAck
+first IgnoreConflict: RaceWrite
+first ForgetTicket: LoseAck Lookup
+first UseDraft: CancelAck Edit Lookup
+first DoubleRead: Save
+first witnesses=8 steps / 5 cases, best subset=6 / 3, all candidates=5 / 2
+equal counts=1,1,1,1,3
+pool=Save Save Save Save / Save CancelAck Lookup RaceWrite / Save LoseAck Edit Lookup steps=8 cases=2
+pool=Save Save Save CancelAck / Save Save Save RaceWrite / Save LoseAck Edit Lookup steps=12 cases=3
+no events: uncovered DoubleRead, no Lookup: uncovered ForgetTicket and UseDraft
+shared defect: no difference on common domain
+oracle words=16104 valid=4776 groups=21 subsets=2097152 steps=6 cases=2
+held-out first: CancelAck Save
+extended: LoseAck Edit Lookup RaceWrite mask=30
+extended: CancelAck Save mask=49
+independent small coverage problems=256
+PASS
