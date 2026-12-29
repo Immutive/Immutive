@@ -16,9 +16,10 @@ def check(package, root):
     shutil.copy(package, feed)
     with ZipFile(package) as archive:
         version = ET.fromstring(archive.read("Immutive.Invariants.nuspec")).findtext(".//{*}version")
-        tool = archive.extract("tools/CompareInvariants.cs", root)
+        tool = archive.extract("tools/CompareInvariants.cs.txt", root)
 
-    env = dict(os.environ, NUGET_PACKAGES=str(root / "packages"), NuGetAudit="false")
+    # The application must still build when the NuGet cache is under its source root.
+    env = dict(os.environ, NUGET_PACKAGES=str(root / "Contracts" / "packages"), NuGetAudit="false")
 
     def run(*args, expected=0):
         result = subprocess.run(["dotnet", *args], cwd=root, env=env, text=True,

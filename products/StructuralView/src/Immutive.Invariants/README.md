@@ -103,7 +103,7 @@ You can also use another model with `[GenerateInvariantFactory]` in the same com
 
 Changing `start <= end` to `start < end` rejects a window that starts and ends at 0. You can find this example and save a regression test without writing a second specification.
 
-Use `tools/CompareInvariants.cs` from this development checkout or the locally built package (absent from release 1.0.0). Build both versions of your application into separate directories, including their dependencies. From this directory, run the following with .NET SDK 10 or later, substituting your paths and the full model name. **Use trusted builds only.** This executes both factories in the current process. Their assembly loading contexts are separate, with no security isolation.
+Use `tools/CompareInvariants.cs` from this development checkout. In a locally built package use `tools/CompareInvariants.cs.txt` in the same command to keep the source out of project builds. Release 1.0.0 does not contain the tool. Build both versions of your application into separate directories, including their dependencies. From this directory, run the following with .NET SDK 10 or later, substituting your paths and the full model name. **Use trusted builds only.** This executes both factories in the current process. Their assembly loading contexts are separate, with no security isolation.
 
 ```sh
 dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Window --test before/WindowRegression.cs
@@ -111,7 +111,7 @@ dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Win
 
 Look for `Newly rejected: Window(Start = 0, End = 0)` and the new `Order` violation. The tool also reports newly accepted inputs and changes to ordered codes and members when both versions reject. It skips localized text and the contents of successful instances.
 
-For each observed category, `--test` saves one example of the **previous** behavior in a new file. Move it into a test project that can access the model and call `InvariantRegression.Run();` from your test. Rename this class if adding another file. Run against each version and review intentional changes before keeping the expectations. Existing files are never overwritten. Omit `--test` for a report only.
+For each observed category, `--test` saves one example of the **previous** behavior in a new file. Move it into a test project that can access the model and call `InvariantRegression.Run();` from your test. Rename the generated class if its name conflicts with another type. Run against each version and review intentional changes before keeping the expectations. Existing files are never overwritten. Omit `--test` for a report only.
 
 Use a top-level, non-generic model with the same input names, order and types in both versions. Inputs can be `int`, `bool`, `int?` or `bool?`. The tool samples boundaries, neighbors, nulls where applicable and some integer constants from compiled rules. It can miss values such as a threshold computed in another method. **No observed change does not establish equivalence.** Keep important domain cases and runtime checks.
 
