@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Xml.Linq;
 using Immutive.Purity;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -24,6 +23,7 @@ if (args is ["--census", var path, .. var rest])
 }
 var (analyzer, markers) = LoadAnalyzer(args);
 ExternalBody.Check();
+ProjectSources.Check();
 var analyzers = ImmutableArray.Create(analyzer);
 var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
     .Where(file => Path.GetDirectoryName(file) == Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory()))
@@ -52,13 +52,7 @@ foreach (var project in new[]
 })
 {
     var folder = Path.Combine(repo.FullName, "products", project);
-    var csproj = XDocument.Load(Directory.GetFiles(folder, "*.csproj").Single());
-    var linked = csproj.Descendants("Compile").Select(node =>
-        Path.GetFullPath((string)node.Attribute("Include")!, folder));
-    var files = Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
-        .Where(file => !Path.GetRelativePath(folder, file).Split(Path.DirectorySeparatorChar).Any(s => s is "bin" or "obj"))
-        .Concat(linked).Order(StringComparer.Ordinal);
-    var trees = files.Select(Load).ToArray();
+    var trees = ProjectSources.Read(folder).Select(Load).ToArray();
     await Measure(Path.GetFileName(project), trees,
         project == "StructuralView/src/StructuralView" ? [markers, JsonGenerator()] : [markers], report);
 }
