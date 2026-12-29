@@ -1,0 +1,11 @@
+round,variant,ms,allocated_bytes
+1,baseline,140.98,14936624
+1,candidate,181.21,16122064
+2,candidate,166.55,16121952
+2,baseline,134.12,14936232
+3,baseline,134.30,14936008
+3,candidate,164.71,16121504
+4,candidate,171.37,16122920
+4,baseline,136.05,14936176
+5,baseline,129.35,14936288
+5,candidate,170.96,16121672

@@ -2,7 +2,6 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Immutive.Invariants.Generator;
 using System.Diagnostics;
-using System.Reflection;
 using System.Text;
 
 // The oracle evaluates C# on the entire test domain. It never uses interval arithmetic.
@@ -46,6 +45,25 @@ var refs = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Pa
     .Select(path=>MetadataReference.CreateFromFile(path));
 var c = CSharpCompilation.Create("Samples", [CSharpSyntaxTree.ParseText(src.ToString())], refs,
     new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+if (args is ["--measure"])
+{
+    // Cold driver on a new compilation, same resident references, one warm process.
+    var samples = new List<(double Ms, long Allocated)>();
+    for (int trial = 0; trial < 15; trial++)
+    {
+        var input = c.RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText(src.ToString()));
+        long start = GC.GetTotalAllocatedBytes(true);
+        var trialClock = Stopwatch.StartNew();
+        var run = CSharpGeneratorDriver.Create(new Factory()).RunGenerators(input).GetRunResult();
+        trialClock.Stop();
+        long allocated = GC.GetTotalAllocatedBytes(true) - start;
+        if (run.GeneratedTrees.Length != cases.Count || run.Diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
+            throw new Exception("Generation failed");
+        if (trial >= 4) samples.Add((trialClock.Elapsed.TotalMilliseconds,allocated));
+    }
+    Console.WriteLine($"{samples.Select(s=>s.Ms).Order().ElementAt(5):F2},{samples.Select(s=>s.Allocated).Order().ElementAt(5)}");
+    return 0;
+}
 var clock=Stopwatch.StartNew();
 var driver=CSharpGeneratorDriver.Create(new Factory()).RunGeneratorsAndUpdateCompilation(c, out var generated, out var diagnostics);
 clock.Stop();
