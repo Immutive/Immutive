@@ -1,0 +1,11 @@
+PASS Sync cases=761 steps=3015
+PASS Inline cases=761 steps=3015
+PASS Delayed cases=761 steps=3015
+tiny models=65536 equivalent=4 detected=65532 subsets=16384 complete=576 bestSteps=18 bestCases=6 ties=4
+PASS manual cases=2 steps=6
+PASS known cases=2 steps=5
+PASS access cases=78 steps=232
+PASS edge cases=757 steps=2810
+PASS uniform cases=936 steps=3708
+PASS local cases=761 steps=3015
+PASS all cases=4116 steps=16464
