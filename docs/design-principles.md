@@ -45,7 +45,7 @@ private static bool Unit(int amount, int quantity, int limit) =>
 | 製品 | この操作で頼れること | アプリが決めること |
 |---|---|---|
 | [Immutability](../products/Immutability/README.ja.md) | `[Immutable]` を付けた明細などで、可変な状態や不変性を確認できない箇所への経路をビルド時に診断する。 | 警告をエラーとして扱う範囲、外部の値をいつコピーするか。関数の純粋性は別に確認する。 |
-| [Purity（alpha）](../products/Purity/README.ja.md) | `[Pure]` を付けた静的メソッドで、隠れた入力や副作用、例外の可能性、解析できない箇所をビルド時に診断する。 | どの値を引数で渡すか。単価を計算できないとき、どの規則で何を報告するか。 |
+| [Purity（alpha）](../products/Purity/README.ja.md) | `[Pure]` を付けたメソッドや型で、隠れた入力や副作用、例外の可能性、解析できない箇所をビルド時に診断する。 | どの値を引数で渡すか。単価を計算できないとき、どの規則で何を報告するか。 |
 | [Invariants](../products/StructuralView/src/Immutive.Invariants/README.ja.md) | 引当済み数量と今回の数量の和が在庫以下という規則から、違反時に構築を拒否する `Allocation.TryCreate` を生成する。 | どの行を合計し、差し替える注文の旧引当をどの時点で除くか。 |
 | [StructuralView](../products/StructuralView/README.ja.md) | 行キーで明細を識別し、`EditTargets.Rows` で一つの違反を複数の入力欄に対応付ける。 | 違反に関係した値のうち、誰がどの欄を直せるか。保存を許す条件は何か。 |
 | [ValueCollections](../products/ValueCollections/docs/ja/api.md) | 保存済みの `ValueArray<Line>` を、同じ等価比較器のインスタンスの下で、順序を含めて中身で比べられる。 | 業務上どの違いが重要か。注文の内容が同じでも、保存先の版が同じかは別に確かめる。 |
@@ -60,7 +60,12 @@ private static bool Unit(int amount, int quantity, int limit) =>
 - **不変性**　変更前の値が保たれれば、前後を比較し、元の入力から候補を作り直せる。読み取り専用の窓口を渡すだけでは、別の参照からの書き換えを防げない。共有する要素と所有権まで確認する。
 - **純粋関数**　同じ入力に同じ結果を返し、外部状態を変えない計算は、単独で試し、条件が整えば結果を再利用できる。時刻や在庫の版など結果を左右する値を明示し、外部への保存や通知は境界で扱う。再計算できることから、保存の再送も安全だとは言えない。
 
-たとえば、明細が不変でも税率を変更可能な設定から読むと、同じ明細の税額が変わる。税率も引数にすれば、再計算に必要な入力が見える。[別の DLL の税額計算を信頼する例](../products/Purity/README.ja.md#別の-dll-の処理を条件付きで信頼する)では、税率を渡すオーバーロードだけを指定する。`PURE005` はその仮定に頼る箇所を示す。外部実装や型の初期化が変わったら仮定を再確認する。診断がなくても、正常終了や結果を再利用できる期間までは保証されない。
+[明細の合計を求める例](../products/Purity/examples/SnapshotRules/Program.cs)で、`Line` に `[Immutable, Pure]` を付けると、二つの問いを別々に確かめられる。
+
+- **明細は変わらないか。** 書き換え可能な配列を明細に加えると、Immutability は `IMM001` でその経路を示し、Purity は合計の計算を未確認（`PURE003`）とする。
+- **合計は明細だけで決まるか。** 元の明細のまま `Total()` で単価の代わりに `Environment.TickCount` を読むと、同じ明細でも時刻によって結果が変わる。Purity が `PURE001` で隠れた入力を知らせる。
+
+[別の DLL の税額計算を信頼する例](../products/Purity/README.ja.md#別の-dll-の処理を条件付きで信頼する)では、税率を引数で渡すオーバーロードだけを指定する。`PURE005` はその仮定に頼る箇所を示す。外部実装や型の初期化が変わったら仮定を再確認する。診断がなくても、正常終了や結果を再利用できる期間までは保証されない。
 
 保存にも段階がある。[`EditSession`](../products/StructuralView/src/StructuralView.Editing/EditSession.cs) で `TryBuild` が成功しても検証や保存の成功は確定しない。候補を作った段階と保存先が受け入れた段階を区別し、拒否後にどの値が残るか、何を訂正・再確認すればよいかを示す。
 

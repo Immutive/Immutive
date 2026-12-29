@@ -101,10 +101,11 @@ internal sealed class Assumptions
     {
         public Location Site { get; } = site;
         public bool Conditional { get; } = conditional;
+        public bool Has(string name) => attribute.NamedArguments.Any(p => p.Key == name);
         public TypedConstant Named(string name) => attribute.NamedArguments.FirstOrDefault(p => p.Key == name).Value;
     }
 
-    // Alternatives are a union on one parameter. A conflicting declaration
+    // Each alternative is a complete set of conditions. A conflicting declaration
     // invalidates the whole group so declaration order cannot widen trust.
     private void Bind(IMethodSymbol method, List<Declaration> declarations)
     {
@@ -118,56 +119,94 @@ internal sealed class Assumptions
         if (declarations.Any(d => !d.Conditional))
         {
             if (declarations.Count != 1)
-                RejectGroup("Use either one AssumePure or distinct AssumePureWhen values for one parameter");
+                RejectGroup("Use either one AssumePure or distinct AssumePureWhen alternatives");
             else
-                contracts.Add(method, new ExternalContract(target, sites, null, []));
+                contracts.Add(method, new ExternalContract(target, sites, null, [], null, null));
             return;
         }
 
-        IParameterSymbol? parameter = null;
-        var seen = new HashSet<object>();
+        IParameterSymbol? first = null, second = null;
+        var values = new HashSet<object>();
+        var pairs = ImmutableHashSet.CreateBuilder<(object, object)>();
         var display = new List<string>();
         foreach (var declaration in declarations)
         {
-            var name = declaration.Named("WhenParameter").Value as string;
-            var bound = method.Parameters.FirstOrDefault(p => p.Name == name);
-            if (bound == null || parameter != null && bound.Ordinal != parameter.Ordinal)
+            var left = BindValue("WhenParameter", "Is");
+            if (left == null) return;
+            var (p, a) = left.Value;
+            IParameterSymbol? q = null;
+            TypedConstant b = default;
+            if (declaration.Has("AndParameter") || declaration.Has("AndIs"))
             {
-                RejectGroup($"Check WhenParameter '{name}'. Use the same declared parameter name on every alternative");
+                var right = BindValue("AndParameter", "AndIs");
+                if (right == null) return;
+                (q, b) = right.Value;
+                if (p.Ordinal == q.Ordinal)
+                {
+                    RejectGroup("WhenParameter and AndParameter must name two different parameters");
+                    return;
+                }
+                // Written order may differ across attributes and named calls.
+                if (p.Ordinal > q.Ordinal) (p, q, a, b) = (q, p, b, a);
+            }
+            if (first != null && (first.Ordinal != p.Ordinal || second?.Ordinal != q?.Ordinal))
+            {
+                RejectGroup("Use the same set of parameter names on every alternative");
                 return;
             }
-            parameter = bound;
-            var value = declaration.Named("Is");
-            if (value.Kind is not (TypedConstantKind.Primitive or TypedConstantKind.Enum) ||
-                value.Value == null || !SymbolEqualityComparer.Default.Equals(value.Type, parameter.Type))
+            (first, second) = (p, q);
+            if (!(q == null ? values.Add(a.Value!) : pairs.Add((a.Value!, b.Value!))))
             {
-                RejectGroup($"Set Is to a non-null constant of type '{parameter.Type}' for '{name}'");
+                RejectGroup("Remove the duplicate condition");
                 return;
             }
-            if (!seen.Add(value.Value))
+            display.Add(q == null ? a.ToCSharpString() :
+                $"({p.Name} is {a.ToCSharpString()} and {q.Name} is {b.ToCSharpString()})");
+
+            (IParameterSymbol, TypedConstant)? BindValue(string key, string valueName)
             {
-                RejectGroup($"Remove the duplicate value for '{name}'");
-                return;
+                var name = declaration.Named(key).Value as string;
+                var parameter = method.Parameters.FirstOrDefault(x => x.Name == name);
+                if (parameter == null)
+                {
+                    RejectGroup($"Check {key} '{name}'. Use the declared parameter name");
+                    return null;
+                }
+                var value = declaration.Named(valueName);
+                if (value.Kind is not (TypedConstantKind.Primitive or TypedConstantKind.Enum) ||
+                    value.Value == null || !SymbolEqualityComparer.Default.Equals(value.Type, parameter.Type))
+                {
+                    RejectGroup($"Set {valueName} to a non-null constant of type '{parameter.Type}' for '{name}'");
+                    return null;
+                }
+                return (parameter, value);
             }
-            display.Add(value.ToCSharpString());
         }
-        contracts.Add(method, new ExternalContract(
-            $"{target} when {parameter!.Name} is {string.Join(" or ", display)}", sites, parameter, seen.ToImmutableArray()));
+        var condition = (second == null ? $"{first!.Name} is " : "") + string.Join(" or ", display);
+        contracts.Add(method, new ExternalContract($"{target} when {condition}", sites, first,
+            values.ToImmutableArray(), second, second == null ? null : pairs.ToImmutable()));
     }
 }
 
 internal sealed class ExternalContract(string description, ImmutableArray<Location> declarations,
-    IParameterSymbol? parameter, ImmutableArray<object> allowed)
+    IParameterSymbol? first, ImmutableArray<object> allowed,
+    IParameterSymbol? second, ImmutableHashSet<(object, object)>? pairs)
 {
     public string Description { get; } = description;
     public ImmutableArray<Location> Declarations { get; } = declarations;
 
     public CallContract Resolve(IInvocationOperation call, System.Func<IParameterReferenceOperation, bool> stable)
     {
-        if (parameter == null) return CallContract.AssumePure();
-        var argument = call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == parameter.Ordinal);
-        return CallContract.AssumePureWhen(argument != null && Guards.IsOneOf(argument.Value, allowed) &&
-            (argument.Value is not IParameterReferenceOperation reference || stable(reference)),
-            "could not establish the condition for " + Description);
+        if (first == null) return CallContract.AssumePure();
+        var a = Argument(first);
+        bool proven = a != null && (second == null ? Guards.IsOneOf(a, allowed) :
+            Argument(second) is { } b && Guards.IsAllowedPair(call, a, b, pairs!));
+        return CallContract.AssumePureWhen(proven, "could not establish the condition for " + Description);
+
+        IOperation? Argument(IParameterSymbol parameter)
+        {
+            var value = call.Arguments.FirstOrDefault(x => x.Parameter?.Ordinal == parameter.Ordinal)?.Value;
+            return value is IParameterReferenceOperation reference && !stable(reference) ? null : value;
+        }
     }
 }

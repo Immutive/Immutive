@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.4" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.5" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -51,7 +51,7 @@ static class Invoice
 | PURE004 | Warning | An assumption is invalid. Check the exact parameter list, condition name, value type and duplicate declarations. |
 | PURE005 | Info | This call relies on a consumer assumption. Follow the related locations to the declarations and check the implementation. |
 
-Each marked method reports one primary finding in priority order PURE001, PURE003, PURE002. Rebuild after a repair to uncover the next one. PURE004 also checks unused declarations. PURE005 reports each assumed call reached during inspection separately. Informational diagnostics can be hidden in console output. Use this project `.editorconfig` to fail builds on problems. Add `dotnet_diagnostic.PURE005.severity = error` to reject reliance on user assumptions too.
+Each selected method or lambda reports one primary finding in priority order PURE001, PURE003, PURE002. Rebuild after a repair to uncover the next one. PURE004 also checks unused declarations. PURE005 reports each assumed call reached during inspection separately. Informational diagnostics can be hidden in console output. Use this project `.editorconfig` to fail builds on problems. Add `dotnet_diagnostic.PURE005.severity = error` to reject reliance on user assumptions too.
 
 ```ini
 [*.cs]
@@ -89,7 +89,7 @@ The analyzer checks the resolved .NET core library method and inspects its argum
 |---|---|
 | Strings | Supports string-only `+`, `==`, `!=`, `??`, `string.Empty`, `Length`, `IsNullOrEmpty`, `IsNullOrWhiteSpace` and `Concat` with two to four strings. Implicit numeric formatting and `ToUpper()` remain unverified. |
 | Comparison | Supports two-string `string.CompareOrdinal` and static `string.Equals`. The latter also accepts a third argument proven to be `Ordinal` or `OrdinalIgnoreCase`. |
-| Integers | Supports `Math.Min`, `Max`, `Abs` and `Clamp` on matching int or long inputs. `Abs` produces PURE002 if the minimum value is possible. For int, widen first with `Math.Abs((long)x)`. Only constant bounds with min <= max clear this diagnostic for `Clamp`. |
+| Integers | Supports `Math.Min`, `Max`, `Abs` and `Clamp` on matching int or long inputs. `Abs` produces PURE002 if the minimum value is possible. For int, widen first with `Math.Abs((long)x)`. For `Clamp`, establish `min <= max` with constants, a comparison, short-circuiting or an early return. |
 
 Setting `dotnet_diagnostic.PURE003.severity = none` suppresses that finding. The implementation remains unverified.
 
@@ -159,10 +159,66 @@ ArgumentOutOfRangeException: rate
 
 - Changing the call to `Pricing.Tax(price)` selects a different overload and produces PURE003. Removing the mode check also produces PURE003 on `Codes.Match(a, b, mode)`. Guard the call or pass an allowed constant.
 - For both assembly attributes, specify the declaring type, method name and every parameter type in declaration order in the consumer. Omit the list only for a parameterless method. Targets are public ordinary static methods on public types in a separate assembly. Both the type and method must be non-generic. Parameters and results must be by-value scalars listed below. These declarations cannot override source inspection or core library contracts.
-- For `AssumePureWhen`, set `WhenParameter` to the exact parameter name and `Is` to a non-null constant of the same type (bool, int, long, string or enum). Repeat for alternative values of one parameter. Different parameter names, duplicate values or mixing unconditional and conditional declarations invalidate the group for that overload. Local aliases and general expression equivalence are outside the guard analysis.
+- For `AssumePureWhen`, set `WhenParameter` to the exact parameter name and `Is` to a non-null constant of the same type (bool, int, long, string or enum). To require two simultaneous conditions, add `AndParameter` and `AndIs`. Repeat declarations to specify alternatives using the same set of parameter names. For example, allowing the pairs `(price, rate) = (100, 8)` and `(200, 10)` leaves `Pricing.Tax(100, 10)` unverified. Use `WhenParameter = "price", Is = 100, AndParameter = "rate", AndIs = 8` for the first pair. Replace the unconditional declaration for that overload. Different parameter sets, duplicate conditions or mixed unconditional and conditional declarations invalidate the group. Local aliases and general expression equivalence are outside the guard analysis.
 - You can also use `mode is CodeMode.Exact or CodeMode.IgnoreCase`. Omitted arguments are checked against the default value bound at the call site. A guard cannot establish a condition on a parameter written or captured anywhere in the method.
 - When a helper makes the call, PURE005 appears on the marked method name. The related locations include the actual call and the declarations. Build the project for complete results.
 - **Review the trusted implementation yourself.** Assumptions apply only in this compilation. The analyzer checks argument expressions but does not inspect the external body or type initialization. Recheck dependencies after updates because implementation changes can retain the same signature. Even correct assumptions allow exceptions. This example verifies the original parameter name and throwing frame for a negative rate.
+
+## Checking orders with immutable inputs
+
+The [order example](examples/SnapshotRules/Program.cs) checks a line total, stock availability, a bulk order and a quantity limit. On the line model, `[Immutable]` asks Immutive.Immutability to check stored data and `[Pure]` asks Purity to check the calculations.
+
+```csharp
+[Immutable, Pure]
+public sealed record Line(int Price, int Quantity)
+{
+    public long Total() => (long)Price * Quantity;
+}
+
+public readonly record struct Stock(int Available)
+{
+    [Pure] public bool HasEnough(int quantity) => Available >= quantity;
+}
+
+public static class Orders
+{
+    [Pure]
+    public static bool HasBulk(ImmutableArray<int> quantities, int minimum) =>
+        !quantities.IsDefault && quantities.Any(x => x > minimum);
+
+    [Pure]
+    public static int Limit(int requested, int min, int max) =>
+        min <= max ? Math.Clamp(requested, min, max) : 0;
+}
+```
+
+Pack Purity first, then run these commands in the same directory. This example also uses Immutability. Purity alone can check readonly structs, LINQ and conditions relating arguments.
+
+```sh
+dotnet pack ../Immutability/src/Immutive.Immutability -c Release -o ./bin/feed
+dotnet restore examples/SnapshotRules --source ./bin/feed
+dotnet run --project examples/SnapshotRules --no-restore
+```
+
+```text
+Total: 1200 cents
+In stock: True
+Bulk order: True
+Limited quantity: 12
+```
+
+### Where to place the attribute
+
+- Put `[Pure]` on a single calculation. This includes methods on readonly structs and `readonly` methods on structs with readonly fields. For example, `[Pure] public readonly int Age(int start) => Environment.TickCount - start;` produces PURE001 because it reads the clock.
+- Put `[Pure]` on a class or struct to check all ordinary methods declared directly in that type, across partial declarations. A method also marked individually is checked once. Constructors, accessors, synthesized methods, nested types and derived types are outside the scope of this selection. The analyzer follows getters and helpers that the calculations call.
+- `[Immutable]` alone does not select any calculations. A sealed class marked `[Immutable]` in this compilation can be an input if its direct base is object and Purity can check the type and readonly storage of every instance field. Guard reference inputs with a check such as `s is not null` before accessing a member. Suppressing diagnostics or adding `[AssumeImmutable]` does not bypass these checks.
+- Reading `Environment.TickCount` in `Line.Total` produces PURE001. Adding a mutable array to the line produces IMM001 from Immutability and leaves the calculation unverified in Purity. Pass prices and times as arguments and use `ImmutableArray<int>` for quantities.
+
+### LINQ and lambdas
+
+- Start with a by-value `ImmutableArray<T>` parameter or a verified readonly field or automatic property on `this`. Check the same source you enumerate. You can chain `Where` and `Select` before `Any`, `All`, `Count` or `LongCount`. Removing `!quantities.IsDefault` produces PURE002 because an uninitialized array may throw. Use `!quantities.IsDefaultOrEmpty` to exclude empty input too.
+- Inline one-parameter lambdas in these immediate queries can capture unchanged scalar parameters of the enclosing method. Replacing `minimum` with `Environment.TickCount` produces PURE001. Arbitrary IEnumerable sources, captured locals, escaping lazy queries and indexed overloads are unverified.
+- Check standalone lambdas with `Func<int, int> twice = [Pure] static (int x) => x * 2;`. Pass captured variables as parameters because their values could change before evaluation.
 
 ## Exceptions and stack traces
 
@@ -174,8 +230,8 @@ The analyzer recognizes direct construction of System.Exception, InvalidOperatio
 
 ## Scope and verification
 
-- Apply `Immutive.Purity.PureAttribute` to ordinary static methods. Other attributes with the same short name are ignored. The analyzer follows source helpers and supported getters in the current compilation even without the attribute.
-- Supported results include bool, int, long, decimal, string and enum types. The analyzer accepts by-value scalar inputs and positional readonly record structs with scalar fields. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.
-- Unsupported signatures, unrecognized external implementations, type initialization, recursive calls and exhausted analysis budgets produce PURE003. The limit per marked method is 4,096 visited operations and 128 levels of traversal. Each guard check follows the same by-value parameter with a budget of 256 traversal steps and 64 levels of logical nesting. An unproved condition can leave a diagnostic.
+- Apply `Immutive.Purity.PureAttribute` to ordinary methods, lambdas, classes or structs. Other attributes with the same short name are ignored. The analyzer follows source helpers and supported getters in the current compilation even without the attribute.
+- Supported results include bool, int, long, decimal, string and enum types. The analyzer accepts by-value scalars and the inputs described above. Generic or cyclic models and unsupported field types remain unverified. The input check allows up to 256 model types and fields combined. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.
+- Unsupported signatures, unrecognized external implementations, type initialization, recursive calls and exhausted analysis budgets produce PURE003. The limit per selected method or lambda is 4,096 visited operations and 128 levels of traversal. Each guard check follows by-value parameters with a budget of 256 traversal steps and 64 levels of logical nesting. An unproved condition can leave a diagnostic.
 - A clean result depends on running the analyzer without suppressions. It does not establish business correctness, justify caching or allow evaluation order to change. Keep runtime validation and tests.
 - Run `python3 -B eng/ci.py` from this directory to check diagnostics, the package contents and isolated consumers. The package targets Roslyn 4.14 or later. Use a fresh NuGet cache when rebuilding the same development version.

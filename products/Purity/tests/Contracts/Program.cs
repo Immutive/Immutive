@@ -11,6 +11,7 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
     .Select(p => MetadataReference.CreateFromFile(p)).ToArray();
 var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 var passed = 0;
+await Members.Run(references, analyzers);
 
 // Only the product's marker opts in. Use the same analyzer for every compilation,
 // including corrections where method names and call sites remain unchanged.
@@ -363,6 +364,7 @@ await Check("selective suppression", """
 
 Console.WriteLine($"PASS Purity analyzer contracts ({passed} cases)");
 await Assumptions.Run(references, analyzers, Intercept);
+await Sequences.Run(references, analyzers, Intercept);
 
 async Task Check(string name, string members, string? id = null, string? cause = null,
     string[]? path = null, string helpers = "", string helperPath = "Helpers.cs", bool checkOverflow = false,
