@@ -6,6 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Vendor/Vendor.csproj" />
-    <PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.4" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.5" PrivateAssets="all" />
   </ItemGroup>
 </Project>

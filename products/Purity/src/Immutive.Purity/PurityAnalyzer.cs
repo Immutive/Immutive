@@ -2,7 +2,9 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 using System.Collections.Immutable;
+using System.Linq;
 
 namespace Immutive.Purity;
 
@@ -40,7 +42,7 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
             if (marker is null) return;
             var assumptions = Assumptions.Read(start.Compilation, start.CancellationToken);
             start.RegisterSyntaxNodeAction(c => Analyze(c, marker, assumptions),
-                SyntaxKind.MethodDeclaration, SyntaxKind.Attribute);
+                SyntaxKind.MethodDeclaration, SyntaxKind.Attribute, SyntaxKind.ParenthesizedLambdaExpression);
         });
     }
 
@@ -48,33 +50,43 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
     {
         var model = context.SemanticModel;
         var token = context.CancellationToken;
-        bool Marked(AttributeSyntax attribute) =>
-            model.GetSymbolInfo(attribute, token).Symbol is IMethodSymbol ctor &&
-            SymbolEqualityComparer.Default.Equals(ctor.ContainingType, marker);
+        bool Marked(ISymbol symbol) => symbol.GetAttributes().Any(attribute =>
+            SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker));
 
         if (context.Node is AttributeSyntax attribute)
         {
-            if (attribute.Parent?.Parent is MethodDeclarationSyntax) return;
+            if (attribute.Parent?.Parent is MethodDeclarationSyntax or TypeDeclarationSyntax or LambdaExpressionSyntax)
+                return;
             if (assumptions.ErrorAt(attribute) is { } error)
                 context.ReportDiagnostic(error);
-            else if (Marked(attribute))
+            else if (model.GetSymbolInfo(attribute, token).Symbol is IMethodSymbol ctor &&
+                     SymbolEqualityComparer.Default.Equals(ctor.ContainingType, marker))
                 context.ReportDiagnostic(Diagnostic.Create(Unknown, attribute.GetLocation(),
-                    "this declaration", "apply [Pure] to an ordinary static method"));
+                    "this declaration", "apply [Pure] to a method, lambda, class or struct"));
             return;
         }
 
-        // Use the method as the action's span. In live document analysis Roslyn
-        // can filter out diagnostics beyond the narrower attribute span.
-        var declaration = (MethodDeclarationSyntax)context.Node;
-        foreach (var list in declaration.AttributeLists)
-        foreach (var candidate in list.Attributes)
+        // Document analysis filters diagnostics outside the registered node.
+        // Use the entire lambda so a diagnostic can point into its body.
+        if (context.Node is ParenthesizedLambdaExpressionSyntax lambda)
         {
-            if (!Marked(candidate) || model.GetDeclaredSymbol(declaration, token) is not IMethodSymbol method)
-                continue;
+            if (lambda.AttributeLists.Count == 0 ||
+                model.GetOperation(lambda, token) is not IAnonymousFunctionOperation operation ||
+                !Marked(operation.Symbol)) return;
             var inspection = new Inspection(context.Compilation, token, assumptions, context.ReportDiagnostic);
-            var diagnostic = inspection.Check(method, declaration.Identifier.GetLocation());
-            if (diagnostic != null) context.ReportDiagnostic(diagnostic);
+            if (inspection.CheckLambda(operation, lambda.ArrowToken.GetLocation()) is { } found)
+                context.ReportDiagnostic(found);
             return;
         }
+
+        // Inspect each source method once, including other parts of a marked
+        // partial type. Neither synthesized record methods nor nested types opt in.
+        var declaration = (MethodDeclarationSyntax)context.Node;
+        if (model.GetDeclaredSymbol(declaration, token) is not IMethodSymbol method ||
+            method.PartialImplementationPart != null ||
+            !(Marked(method) || Marked(method.ContainingType))) return;
+        var check = new Inspection(context.Compilation, token, assumptions, context.ReportDiagnostic);
+        if (check.Check(method, declaration.Identifier.GetLocation()) is { } diagnostic)
+            context.ReportDiagnostic(diagnostic);
     }
 }

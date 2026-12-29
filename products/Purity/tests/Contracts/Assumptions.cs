@@ -19,6 +19,7 @@ internal static class Assumptions
             public static long Tax(long price, long rate) => System.Environment.TickCount;
             public static int Zero() => 0;
             public static bool Match(string text, Mode mode) => text == "a";
+            public static bool Check(Mode mode = Mode.Exact, bool strict = true) => strict;
             public static bool Flag(bool enabled = true) => enabled;
             public static bool Format(string key) => key == "ok";
             public static long Scale(long scale) => scale;
@@ -208,6 +209,74 @@ internal static class Assumptions
         foreach (var conflict in new[] { Tax, rate, rate.Replace("\"rate\"", "\"price\"") })
             await Check("conflict " + conflict, [rate, conflict], TaxRule,
                 [Invalid(rate), Invalid(conflict), Unknown("C.Tax(p, 2)")]);
+
+        const string pair = "AssumePureWhen(typeof(C), nameof(C.Check), typeof(Mode), typeof(bool)";
+        const string strict = pair + ", WhenParameter = \"mode\", Is = Mode.Exact, AndParameter = \"strict\", AndIs = true)";
+        const string loose = pair + ", WhenParameter = \"strict\", Is = false, AndParameter = \"mode\", AndIs = Mode.Fold)";
+        const string call = "C.Check(mode, strict)";
+        const string signature = "[Pure] static bool Valid(Mode mode, bool strict, bool other)";
+        const string check = signature + " => ";
+        await Check("missing second condition", [strict], check + "mode == Mode.Exact && " + call + ";", [Unknown(call)]);
+        await Check("paired guard", [strict], check + "mode == Mode.Exact && strict && " + call + ";", [Used(call, strict)]);
+        await Check("paired named arguments", [strict], check + "C.Check(strict: true, mode: Mode.Exact);",
+            [Used("C.Check(strict: true, mode: Mode.Exact)", strict)]);
+        await Check("defaults match both", [strict], check + "C.Check();", [Used("C.Check()", strict)]);
+        await Check("changed second default", [strict], check + "C.Check();", [Unknown("C.Check()")],
+            replacement: Compile("Vendor", Vendor.Replace("strict = true", "strict = false")));
+        await Check("two early returns", [strict], signature +
+            " { if (mode != Mode.Exact) return false; if (!strict) return false; return " + call + "; }", [Used(call, strict)]);
+        await Check("one early return", [strict], signature +
+            " { if (mode != Mode.Exact || !strict) return false; return " + call + "; }", [Used(call, strict)]);
+        await Check("alternate pairs", [strict, loose], check +
+            "((mode is Mode.Exact && strict) || (mode == Mode.Fold && !strict)) && " + call + ";", [Used(call, loose)]);
+        const string union = "(mode is Mode.Exact or Mode.Fold) && strict is true && " + call + ";";
+        await Check("pair patterns", [strict, strict.Replace("Mode.Exact", "Mode.Fold")], check + union, [Used(call, strict)]);
+        await Check("pair patterns mixed", [strict, loose], check + union, [Unknown(call)]);
+        await Check("pair unrelated pattern", [strict], check + "mode is Mode.Exact && other is true && " + call + ";",
+            [Unknown(call)]);
+        await Check("pair second constant", [strict], check + "mode == Mode.Exact && C.Check(mode, true);",
+            [Used("C.Check(mode, true)", strict)]);
+        await Check("pair budget", [strict], check + "mode == Mode.Exact && strict && " +
+            string.Concat(Enumerable.Repeat("(other || !other) && ", 12)) + call + ";", [Unknown(call)]);
+        await Check("crossed pair", [strict, loose], check + "C.Check(Mode.Exact, false);",
+            [Unknown("C.Check(Mode.Exact, false)")]);
+        await Check("wrong path", [strict, loose], check +
+            "((mode == Mode.Exact && strict) || (mode == Mode.Fold && strict)) && " + call + ";", [Unknown(call)]);
+        await Check("wrong symbol", [strict], check + "mode == Mode.Exact && other && " + call + ";", [Unknown(call)]);
+        await Check("changed second argument", [strict], signature +
+            " { if (mode != Mode.Exact || !strict) return false; strict = false; return " + call + "; }",
+            [Unknown("strict = false")]);
+        foreach (var bad in new[] {
+            strict.Replace(", AndIs = true", ""), strict.Replace(", AndParameter = \"strict\"", ""),
+            strict.Replace("\"strict\"", "null"), strict.Replace("AndIs = true", "AndIs = null"),
+            strict.Replace("AndIs = true", "AndIs = new int[] { 1 }"),
+            strict.Replace("AndIs = true", "AndIs = 1"), strict.Replace("\"strict\"", "\"unknown\""),
+            strict.Replace("\"strict\", AndIs = true", "\"mode\", AndIs = Mode.Fold")
+        })
+            await Check("invalid pair " + bad, [bad], check + "C.Check();", [Invalid(bad), Unknown("C.Check()")]);
+        foreach (var conflict in new[] {
+            pair + ", WhenParameter = \"mode\", Is = Mode.Fold)",
+            pair + ", WhenParameter = \"strict\", Is = true, AndParameter = \"mode\", AndIs = Mode.Exact)"
+        })
+            await Check("conflicting pairs", [strict, conflict], check + "C.Check();",
+                [Invalid(strict), Invalid(conflict), Unknown("C.Check()")]);
+
+        foreach (var type in new[] { "int", "long" })
+        {
+            string limit = $"[Pure] static {type} Limit({type} value, {type} lo, {type} hi)";
+            const string clamp = "System.Math.Clamp(max: hi, value: value, min: lo)";
+            foreach (var ordered in new[] { "lo <= hi", "hi > lo", "!(lo > hi)", "lo == hi",
+                                           "(value > 0 && lo < hi) || hi == lo" })
+                await Check(type + " ordered " + ordered, [], limit + " => " + ordered + " ? " + clamp + " : value;", []);
+            foreach (var unsafeGuard in new[] { "hi <= lo", "lo != hi", "lo < value", "lo <= hi || value > 0" })
+                await Check(type + " unordered " + unsafeGuard, [], limit + " => " + unsafeGuard + " ? " + clamp + " : value;",
+                    [new("PURE002", clamp)]);
+            await Check(type + " early return", [], limit + " { if (hi < lo) return value; return " + clamp + "; }", []);
+            await Check(type + " equal bounds", [], limit + " => System.Math.Clamp(value, lo, lo);", []);
+            await Check(type + " constant lower bound", [], limit + " => hi >= 0 ? System.Math.Clamp(value, 0, hi) : value;", []);
+            await Check(type + " short circuit", [],
+                $"[Pure] static bool Ok({type} value, {type} lo, {type} hi) => lo <= hi && {clamp} > 0;", []);
+        }
         Console.WriteLine($"PASS Purity assumption contracts ({passed} cases)");
 
         PortableExecutableReference Compile(string name, string source)

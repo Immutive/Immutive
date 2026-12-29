@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
+using System;
 using System.Linq;
 
 namespace Immutive.Purity;
@@ -45,13 +46,14 @@ internal static class CoreLibrary
         method.Parameters.Length is >= 2 and <= 4 &&
         HasSignature(method, SpecialType.System_String, SpecialType.System_String, method.Parameters.Length);
 
-    public static CallContract Resolve(IInvocationOperation call, Compilation compilation)
+    public static CallContract Resolve(IInvocationOperation call, Compilation compilation,
+        Func<IParameterReferenceOperation, bool> stable)
     {
         const SpecialType text = SpecialType.System_String;
         var method = call.TargetMethod;
         if (method.ContainingType.Name == "Math" && SymbolEqualityComparer.Default.Equals(method.ContainingType,
             compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly.GetTypeByMetadataName("System.Math")))
-            return MathContract(call);
+            return MathContract(call, stable);
         if (method.ContainingType.SpecialType != text) return default;
         if (IsNullTest(method) || IsConcat(method) ||
             method.Name == "CompareOrdinal" && HasSignature(method, SpecialType.System_Int32, text, 2) ||
@@ -88,7 +90,7 @@ internal static class CoreLibrary
     }
 
     // Called only for System.Math in the compilation's core assembly.
-    private static CallContract MathContract(IInvocationOperation call)
+    private static CallContract MathContract(IInvocationOperation call, Func<IParameterReferenceOperation, bool> stable)
     {
         var method = call.TargetMethod;
         var type = method.ReturnType.SpecialType;
@@ -108,9 +110,10 @@ internal static class CoreLibrary
                     ? "Math.Abs (exclude int.MinValue or widen to long before calling)"
                     : "Math.Abs (exclude long.MinValue)");
             case "Clamp" when HasSignature(method, type, type, 3):
-                var min = Argument(call, 1)?.ConstantValue.Value;
-                var max = Argument(call, 2)?.ConstantValue.Value;
-                bool ordered = min is int a && max is int b && a <= b || min is long x && max is long y && x <= y;
+                bool Stable(IOperation value) => value.ConstantValue.HasValue ||
+                    value is IParameterReferenceOperation p && stable(p);
+                bool ordered = Argument(call, 1) is { } min && Argument(call, 2) is { } max &&
+                    Stable(min) && Stable(max) && Guards.IsOrdered(call, min, max);
                 return CallContract.AssumePure(ordered ? null : "Math.Clamp (ensure min <= max)");
             default:
                 return default;
