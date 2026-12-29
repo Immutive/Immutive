@@ -3,6 +3,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 using System.Linq;
+using System.Reflection;
 
 namespace Immutive.Purity;
 
@@ -18,13 +19,29 @@ internal sealed partial class Inspection
         !SymbolEqualityComparer.Default.Equals(reference, compilation.Assembly) &&
         SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, compilation.GetTypeByMetadataName(metadataName));
 
-    private bool Sequence(ITypeSymbol? type) =>
+    private bool ArrayType(ITypeSymbol? type) =>
         type is INamedTypeSymbol { Name: "ImmutableArray", TypeArguments.Length: 1 } array &&
         LibraryType(array, "System.Collections.Immutable", "System.Collections.Immutable.ImmutableArray`1") &&
-        (Scalar(array.TypeArguments[0]) || Row(array.TypeArguments[0]));
+        Value(array.TypeArguments[0]);
+
+    private bool ListType(ITypeSymbol? type) =>
+        type is INamedTypeSymbol { Name: "ImmutableList", TypeArguments.Length: 1 } list &&
+        LibraryType(list, "System.Collections.Immutable", "System.Collections.Immutable.ImmutableList`1") &&
+        Value(list.TypeArguments[0]);
+
+    private bool Sequence(ITypeSymbol? type) => ArrayType(type) || ListType(type);
 
     private bool SequenceFlag(IPropertySymbol property) =>
-        !property.IsStatic && property.Name is "IsDefault" or "IsDefaultOrEmpty" && Sequence(property.ContainingType);
+        !property.IsStatic && property.Name is "IsDefault" or "IsDefaultOrEmpty" && ArrayType(property.ContainingType);
+
+    private bool ListNullCheck(IBinaryOperation test) =>
+        test is { OperatorMethod: null, OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } &&
+        (IsNullPair(test.LeftOperand, test.RightOperand) || IsNullPair(test.RightOperand, test.LeftOperand));
+
+    private bool IsNullPair(IOperation source, IOperation other) =>
+        other.ConstantValue is { HasValue: true, Value: null } &&
+        source is IConversionOperation { IsImplicit: true, OperatorMethod: null, Conversion.IsReference: true } cast &&
+        ListType(cast.Operand.Type);
 
     private bool LinqOperator(IMethodSymbol method) =>
         method is { IsStatic: true, IsExtensionMethod: true, MethodKind: MethodKind.Ordinary,
@@ -32,12 +49,32 @@ internal sealed partial class Inspection
         (LibraryType(method.ContainingType, "System.Linq", "System.Linq.Enumerable") ||
          LibraryType(method.ContainingType, "System.Collections.Immutable", "System.Linq.ImmutableArrayExtensions"));
 
-    private bool InterceptedQuery(IInvocationOperation call) =>
-        call.Syntax is not InvocationExpressionSyntax invocation ||
-        compilation.GetSemanticModel(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null;
+    private bool Materializer(IMethodSymbol method)
+    {
+        if (!method.IsStatic || method.MethodKind != MethodKind.Ordinary ||
+            method.Name is not ("ToImmutableArray" or "ToImmutableList" or "CreateRange")) return false;
+        bool array = ArrayType(method.ReturnType);
+        if (!array && !ListType(method.ReturnType) ||
+            !LibraryType(method.ContainingType, "System.Collections.Immutable",
+                array ? "System.Collections.Immutable.ImmutableArray" : "System.Collections.Immutable.ImmutableList")) return false;
 
-    // Start only at a terminal operation. Never infer purity for an escaping
-    // delegate, an arbitrary enumerable, or a deferred query passed elsewhere.
+        if (method.Parameters.Length == 1 && method.Arity == 1)
+            return method.Parameters[0].Type.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T;
+        // Only the two-argument projection overload. The other forms can
+        // select a slice or invoke a callback with an extra state argument.
+        return array && method.Name == "CreateRange" && method.Arity == 2 &&
+            method.Parameters.Length == 2 && ArrayType(method.Parameters[0].Type) &&
+            method.Parameters[1].Type is INamedTypeSymbol selector &&
+            FrameworkType(selector.OriginalDefinition, "System.Func`2");
+    }
+
+    private bool InterceptedQuery(IInvocationOperation call) =>
+        call.Syntax is InvocationExpressionSyntax invocation
+            ? compilation.GetSemanticModel(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null
+            : !call.IsImplicit || call.Syntax is not (WhereClauseSyntax or SelectClauseSyntax);
+
+    // Start at a terminal operation. An arbitrary iterator or a delegate
+    // escaping the call can execute later, with different inputs.
     private bool TrySequence(IInvocationOperation call, IMethodSymbol owner, int depth)
     {
         var method = call.TargetMethod;
@@ -52,11 +89,11 @@ internal sealed partial class Inspection
                 Visit(argument, owner, depth + 1);
             return true;
         }
-        if (method.Name is not ("Any" or "All" or "Count" or "LongCount") || !LinqOperator(method))
-            return false;
+        if (!Materializer(method) &&
+            !(method.Name is "Any" or "All" or "Count" or "LongCount" && LinqOperator(method))) return false;
 
-        // Work back through a contiguous Where/Select chain. Explicit casts
-        // and arbitrary implementations of IEnumerable may run user code.
+        // Walk the chain iteratively, checking each bound call, including
+        // named arguments. Do not strip casts or user-defined conversions.
         while (true)
         {
             token.ThrowIfCancellationRequested();
@@ -73,46 +110,92 @@ internal sealed partial class Inspection
                 Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "incomplete query");
                 return true;
             }
-            if (call.Arguments.Length == 2)
-            {
-                var filter = call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 1)?.Value;
-                if (filter is IDelegateCreationOperation { Target: IAnonymousFunctionOperation { Symbol.Parameters.Length: 1 } inline })
-                    VisitLambda(inline, owner, depth);
-                else
-                {
-                    Report(PurityAnalyzer.Unknown, (filter ?? call).Syntax.GetLocation(), "use an inline one-parameter lambda");
-                    if (filter != null) Visit(filter, owner, depth);
-                }
-            }
-            if (source is IInvocationOperation next && next.TargetMethod.Name is "Where" or "Select" && LinqOperator(next.TargetMethod))
+            if (call.Arguments.Length == 2) VisitQueryArgument(call, owner, depth);
+            if (TryLiteralElements(source, owner, depth)) return true;
+            if (source is IConversionOperation { IsImplicit: true, OperatorMethod: null, Conversion.IsUserDefined: false } conversion &&
+                conversion.Type?.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)
+                source = conversion.Operand;
+            if (source is ITranslatedQueryOperation query) source = query.Operation;
+            if (source is IInvocationOperation next &&
+                next.TargetMethod.Name is "Where" or "Select" or "Take" or "Skip" or "Reverse" && LinqOperator(next.TargetMethod))
             {
                 call = next;
                 continue;
             }
-            if (source is IConversionOperation { IsImplicit: true, OperatorMethod: null, Conversion.IsUserDefined: false } conversion)
-                source = conversion.Operand;
-            if (Sequence(source.Type) && QuerySource(source) is { } symbol)
-            {
-                if (!Guards.IsInitialized(source,
-                    other => SymbolEqualityComparer.Default.Equals(symbol, QuerySource(other)), SequenceFlag))
-                    Report(PurityAnalyzer.MayThrow, source.Syntax.GetLocation(), "default ImmutableArray (exclude IsDefault)");
-            }
+
+            if (Sequence(source.Type))
+                RequireInitialized(source);
             else
-                Report(PurityAnalyzer.Unknown, source.Syntax.GetLocation(), "use an ImmutableArray parameter or stored member as the query source");
+                Report(PurityAnalyzer.Unknown, source.Syntax.GetLocation(), "expected a verified ImmutableArray or ImmutableList source");
             Visit(source, owner, depth);
             return true;
         }
     }
 
-    // Repeated access to the same field or automatic property on this
-    // is stable. A custom getter could compute a different sequence.
-    private ISymbol? QuerySource(IOperation value) => value switch
+    private void VisitQueryArgument(IInvocationOperation call, IMethodSymbol owner, int depth)
     {
-        IParameterReferenceOperation { Parameter.RefKind: RefKind.None } p => p.Parameter,
-        IPropertyReferenceOperation { Instance: IInstanceReferenceOperation } p when StoredProperty(p.Property) => p.Property,
-        IFieldReferenceOperation { Instance: IInstanceReferenceOperation, Field.IsReadOnly: true } f
-            when Row(f.Field.ContainingType) => f.Field,
-        _ => null
+        var argument = call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 1)?.Value;
+        if (call.TargetMethod.Name is "Take" or "Skip" && argument?.Type?.SpecialType == SpecialType.System_Int32)
+            Visit(argument, owner, depth);
+        else if (argument is IDelegateCreationOperation { Target: IAnonymousFunctionOperation { Symbol.Parameters.Length: 1 } inline })
+            VisitLambda(inline, owner, depth);
+        else
+        {
+            Report(PurityAnalyzer.Unknown, (argument ?? call).Syntax.GetLocation(), "use an inline one-parameter lambda or a supported count");
+            if (argument != null) Visit(argument, owner, depth);
+        }
+    }
+
+    // A successful factory or materialization returns initialized storage.
+    // Still visit the operation itself, including all of its inputs.
+    private bool InitializedResult(IOperation value) =>
+        ProducesCollection(value) || value is IInvocationOperation call && Materializer(call.TargetMethod);
+
+    private void RequireInitialized(IOperation source)
+    {
+        if (InitializedResult(source)) return;
+        if (source is ILocalReferenceOperation local && StableInitializer(local.Local) is { } syntax &&
+            compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax, token) is IVariableInitializerOperation initializer &&
+            InitializedResult(initializer.Value)) return;
+        if (source is IPropertyReferenceOperation property && !StoredProperty(property.Property))
+        {
+            Report(PurityAnalyzer.Unknown, source.Syntax.GetLocation(), "store the computed collection in a local before checking it");
+            return;
+        }
+
+        bool Same(IOperation other) => SameSource(source, other);
+        if (ArrayType(source.Type))
+        {
+            if (!Guards.IsInitialized(source, Same, SequenceFlag))
+                Report(PurityAnalyzer.MayThrow, source.Syntax.GetLocation(), "default ImmutableArray (exclude IsDefault)");
+        }
+        else if (!Guards.IsNonNull(source, Same))
+            Report(PurityAnalyzer.MayThrow, source.Syntax.GetLocation(), "null ImmutableList (exclude null)");
+    }
+
+    // Two reads of a stored member must refer to the same owner. A check
+    // against orderA.Lines says nothing about orderB.Lines.
+    private bool SameSource(IOperation source, IOperation other)
+    {
+        if (source is IMemberReferenceOperation { Instance: { } left } a &&
+            other is IMemberReferenceOperation { Instance: { } right } b &&
+            SymbolEqualityComparer.Default.Equals(a.Member, b.Member) &&
+            (a.Member is IPropertySymbol p && StoredProperty(p) ||
+             a.Member is IFieldSymbol { IsReadOnly: true } field && Row(field.ContainingType)))
+            return SameReceiver(left, right);
+        return SameReceiver(source, other);
+    }
+
+    private bool SameReceiver(IOperation source, IOperation other) => (source, other) switch
+    {
+        (IParameterReferenceOperation { Parameter.RefKind: RefKind.None } a, IParameterReferenceOperation b) =>
+            SymbolEqualityComparer.Default.Equals(a.Parameter, b.Parameter),
+        (ILocalReferenceOperation a, ILocalReferenceOperation b) =>
+            SymbolEqualityComparer.Default.Equals(a.Local, b.Local) && StableInitializer(a.Local) != null,
+        (IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance },
+            IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }) =>
+            !source.Syntax.Ancestors().OfType<ConstructorDeclarationSyntax>().Any(),
+        _ => false
     };
 
     private IMethodSymbol? captureOwner;
@@ -120,6 +203,8 @@ internal sealed partial class Inspection
     private void VisitLambda(IAnonymousFunctionOperation lambda, IMethodSymbol owner, int depth)
     {
         var method = lambda.Symbol;
+        if ((method.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0)
+            Report(PurityAnalyzer.Unknown, lambda.Syntax.GetLocation(), "implicit synchronization");
         if (contracts.Declared(method) is Selection.Impure or Selection.Conflict)
         {
             Report(PurityAnalyzer.Effect, lambda.Syntax.GetLocation(), "evaluates an [Impure] lambda");
@@ -139,7 +224,7 @@ internal sealed partial class Inspection
     }
 
     // A closure is admissible only during an immediate evaluation, and then
-    // only for scalar parameters of its caller which aren't assigned anywhere.
+    // only for scalar parameters or locals that cannot be changed.
     private bool CapturedInput(IParameterReferenceOperation reference, IMethodSymbol owner) =>
         owner.MethodKind == MethodKind.AnonymousFunction && captureOwner?.MethodKind == MethodKind.Ordinary &&
         reference.Parameter.RefKind == RefKind.None && Scalar(reference.Type) &&

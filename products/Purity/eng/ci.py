@@ -186,13 +186,21 @@ static class ExceptionCheck
 
 def inspect_package(package):
     with ZipFile(package) as archive:
+        names = archive.namelist()
+        if len(set(names)) != len(names) or archive.testzip() is not None:
+            raise ValueError(f"Duplicate or corrupt entries in {package}")
         spec = ET.fromstring(archive.read(PACKAGE + ".nuspec"))
         if (spec.findtext(".//{*}id") != PACKAGE or spec.findtext(".//{*}version") != VERSION
+                or spec.findtext(".//{*}readme") != "README.md" or spec.findtext(".//{*}license") != "MIT"
                 or spec.findtext(".//{*}developmentDependency") != "true" or spec.findall(".//{*}dependency")):
             raise ValueError(f"Unexpected identity or dependencies in {package}")
-        dlls = [name for name in archive.namelist() if name.lower().endswith(".dll")]
-        if dlls != [ANALYZER]:
-            raise ValueError(f"Expected only {ANALYZER}, found {dlls}")
+        # Analyzer-only installation. No runtime assets or MSBuild hooks.
+        payload = {name for name in names
+                   if not re.fullmatch(r"package/services/metadata/core-properties/[^/]+\.psmdcp", name)}
+        expected = {"_rels/.rels", "[Content_Types].xml", PACKAGE + ".nuspec", ANALYZER,
+                    "README.md", "README.ja.md", "LICENSE"}
+        if payload != expected:
+            raise ValueError(f"Unexpected or missing package files: {sorted(payload ^ expected)}")
         for name in ("README.md", "README.ja.md", "LICENSE"):
             if archive.read(name) != (ROOT / name).read_bytes():
                 raise ValueError(f"Stale package file {name}")
@@ -203,9 +211,11 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    _, check, rule, external, snapshot, defaults, construction = [code for lang, code in english if lang == "csharp"]
+    _, check, rule, external, snapshot, defaults, construction, projection = [
+        code for lang, code in english if lang == "csharp"]
     (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
-     setup["defaults-output"], setup["construction-output"]) = [code for lang, code in english if lang == "text"]
+     setup["defaults-output"], setup["construction-output"], setup["projection-output"]) = [
+        code for lang, code in english if lang == "text"]
     for example, snippet in (("QuickStart", check), ("InvariantRules", rule)):
         program = (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8")
         if textwrap.indent(snippet, "    ") not in program:
@@ -214,7 +224,8 @@ def inspect_package(package):
         raise ValueError("The guides differ from the executable ExternalRules example")
     if snapshot not in (ROOT / "examples/SnapshotRules/Program.cs").read_text(encoding="utf-8"):
         raise ValueError("The guides differ from the executable SnapshotRules example")
-    for example, program in (("DefaultRules", defaults), ("ConstructionRules", construction)):
+    for example, program in (("DefaultRules", defaults), ("ConstructionRules", construction),
+                             ("ProjectionRules", projection)):
         if program != (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8"):
             raise ValueError(f"The guides differ from the executable {example} example")
     return setup
@@ -227,7 +238,8 @@ def restore(package, root, framework, env, examples, companion=None):
     if sorted(item.attrib["Include"] for item in references) != expected:
         raise ValueError(f"{project} must reference only {expected}")
     reference, = [item for item in references if item.get("Include") == PACKAGE]
-    if reference.get("Version") != VERSION or ET.fromstring(examples["xml"]).attrib != reference.attrib:
+    if (reference.get("Version") != VERSION or reference.get("PrivateAssets") != "all"
+            or ET.fromstring(examples["xml"]).attrib != reference.attrib):
         raise ValueError(f"{project} and the READMEs must reference the same package under test")
     # Even when a different development build has the same version, use these exact bytes.
     cache = Path(env["NUGET_PACKAGES"])
@@ -240,7 +252,7 @@ def restore(package, root, framework, env, examples, companion=None):
         if (cache / name.lower() / version / archive.name.lower()).read_bytes() != archive.read_bytes():
             raise ValueError(f"The restored {name} differs from the package under test")
 
-    def build(stage, expected, *options):
+    def build(stage, expected, *options, sites=None):
         # SARIF includes informational diagnostics that the console may omit.
         report = root / (stage + ".sarif")
         result = subprocess.run(["dotnet", "build", target, "--no-restore", "--no-incremental",
@@ -250,15 +262,18 @@ def restore(package, root, framework, env, examples, companion=None):
             raise RuntimeError(result.stdout)
         run, = json.loads(report.read_text(encoding="utf-8-sig"))["runs"]
         # Match the marked method, or the exact declaration/call site for external assumptions.
-        actual = []
+        actual, actual_sites = [], []
         for item in run["results"]:
             rule = item["ruleId"]
-            if rule in ("PURE004", "PURE005"):
+            if rule in ("PURE004", "PURE005") or (sites is not None and rule.startswith("PURE")):
                 site = item["locations"][0]["resultFile"]
                 region = site["region"]
                 source = (root / Path(site["uri"]).name).read_text(encoding="utf-8")
                 line = source.splitlines()[region["startLine"] - 1]
-                actual.append((line[region["startColumn"] - 1:region["endColumn"] - 1], rule, item["level"]))
+                span = line[region["startColumn"] - 1:region["endColumn"] - 1]
+                actual_sites.append((rule, span))
+            if rule in ("PURE004", "PURE005"):
+                actual.append((span, rule, item["level"]))
             elif rule.startswith("PURE") or item["level"] in ("warning", "error"):
                 message = item["message"]
                 method = re.search(r"\b\w+\.\w+", message if isinstance(message, str) else message["text"])
@@ -266,6 +281,8 @@ def restore(package, root, framework, env, examples, companion=None):
         should_fail = any(level == "error" for _, _, level in expected)
         if sorted(actual) != sorted(expected) or bool(result.returncode) != should_fail:
             raise RuntimeError(f"{stage} expected {expected}, got {actual}\n{result.stdout}")
+        if sites is not None and sorted(actual_sites) != sorted(sites):
+            raise RuntimeError(f"{stage} expected diagnostic locations {sites}, got {actual_sites}")
 
     return build
 
@@ -318,6 +335,7 @@ def consume(package, root, sdk, framework, examples):
     env = dict(os.environ, NUGET_PACKAGES=str(root / "packages"))
     check_external(package, root / "ExternalRules", framework, env, examples)
     check_construction(package, root, sdk, framework, examples)
+    check_projection(package, root, sdk, framework, examples)
     root = root / "QuickStart"
     root.mkdir()
     shutil.copy(EXAMPLE / "QuickStart.csproj", root)
@@ -403,6 +421,111 @@ def check_construction(package, root, sdk, framework, examples):
          [("Membership.AsOf", "PURE001", "error")])
 
 
+def unsafe_projection(source):
+    return source.replace("line.Quantity + extra", "line.Quantity + Environment.TickCount")
+
+
+def unguarded_projection(source):
+    return source.replace("        lines.IsDefaultOrEmpty ? ImmutableArray<Line>.Empty :\n", "")
+
+
+def unknown_projection(source):
+    return source + """
+public static class Imports
+{
+    public static ImmutableArray<Line> Copy(IEnumerable<Line> lines) => lines.ToImmutableArray();
+    public static IEnumerable<Line> Later(ImmutableArray<Line> lines) => lines.Where(line => line.Quantity > 0);
+}
+"""
+
+
+def projection_edges(source):
+    # Run these against the compiled consumer, including duplicate keys,
+    # a second update and an empty result from a non-empty input.
+    checks = """
+var batch = ImmutableArray.Create(new Line("D", 4), new Line("C", -1), new Line("D", 2));
+var first = Orders.Adjust(batch, 3);
+var second = Orders.Adjust(first, 1);
+var positive = Lists.Positive();
+if (batch[0] != new Line("D", 4) || batch[1] != new Line("C", -1) || batch[2] != new Line("D", 2) ||
+    first.Length != 2 || first[0] != new Line("D", 7) || first[1] != new Line("D", 5) ||
+    second.Length != 2 || second[0] != new Line("D", 8) || second[1] != new Line("D", 6) ||
+    !Orders.Adjust(ImmutableArray<Line>.Empty, 1).IsEmpty ||
+    !Orders.Adjust(ImmutableArray.Create(new Line("C", 0)), 1).IsEmpty ||
+    positive.Count != 1 || positive[0] != new Line("D", 2))
+    throw new InvalidOperationException("Changed projection, order or original input");
+Console.WriteLine("PASS projection edges");
+
+"""
+    return source.replace("public readonly record", checks + "public readonly record") + """
+public static class Lists
+{
+    public static ImmutableList<Line> Positive() =>
+        ImmutableList.Create(new Line("C", 0), new Line("D", 2))
+                     .Where(line => line.Quantity > 0)
+                     .ToImmutableList();
+}
+"""
+
+
+def projection_exception(source):
+    # Confirm what the informational default-array diagnostic predicts, and
+    # keep the application's throwing frame observable in optimized builds.
+    source = unguarded_projection(source).replace(
+        "    public static ImmutableArray<Line> Adjust(",
+        "    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]\n"
+        "    public static ImmutableArray<Line> Adjust(")
+    return source.replace('Console.WriteLine($"Default input: {Orders.Adjust(default, 3).Length} lines");', """
+try
+{
+    Orders.Adjust(default, 3);
+    throw new InvalidOperationException("Expected the uninitialized array to throw");
+}
+catch (NullReferenceException error) when (error.StackTrace?.Contains("Orders.Adjust(") == true)
+{
+    Console.WriteLine("PASS default array exception and throwing frame");
+}
+""")
+
+
+def check_projection(package, root, sdk, framework, examples):
+    edit = verify_model(package, root, sdk, framework, examples, "ProjectionRules", "projection-output")
+    expected = examples["projection-output"].splitlines()
+    edit("edges", projection_edges, [], output_lines=expected + ["PASS projection edges"])
+    edit("clock", unsafe_projection, [("Orders.Adjust", "PURE001", "error")],
+         sites=[("PURE001", "Environment.TickCount")])
+    edit("unknown", unknown_projection, [("Imports.Copy", "PURE003", "error"), ("Imports.Later", "PURE003", "error")],
+         sites=[("PURE003", "Copy"), ("PURE003", "Later")])
+    edit("unguarded", projection_exception, [("Orders.Adjust", "PURE002", "note")],
+         sites=[("PURE002", "lines")], output_lines=expected[:2] + ["PASS default array exception and throwing frame"])
+
+
+def check_record_projection(edit, examples):
+    # Unlike ProjectionRules this consumer uses a sealed reference record
+    # selected by the real companion analyzer's ImmutableByDefault marker.
+    def project(source):
+        probe = """
+var orders = Revisions.Update([saved], 2);
+if (saved.Quantity != 4 || orders.Count != 1 || orders[0].Quantity != 6 ||
+    orders[0].Price != saved.Price || orders[0].Year != saved.Year)
+    throw new InvalidOperationException("Record copy changed the original or lost a field");
+Console.WriteLine("PASS order revision");
+
+"""
+        return "using System.Collections.Immutable;\n" + source.replace("[Mutable]", probe + "[Mutable]") + """
+public static class Revisions
+{
+    public static ImmutableList<Order> Update(ImmutableArray<Order> orders, int extra) =>
+        orders.IsDefault ? ImmutableList<Order>.Empty :
+        orders.Select(o => o is null ? o : o with { Quantity = o.Quantity + extra }).ToImmutableList();
+}
+"""
+
+    edit("records", project, [], output_lines=examples["defaults-output"].splitlines() + ["PASS order revision"])
+    edit("record-clock", lambda source: project(source).replace("o.Quantity + extra", "o.Quantity + Environment.TickCount"),
+         [("Revisions.Update", "PURE001", "error")], sites=[("PURE001", "Environment.TickCount")])
+
+
 def check_snapshots(package, root, examples):
     # Keep the package standalone. Only these consumers install both analyzers.
     project = ROOT.parent / "Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
@@ -419,6 +542,7 @@ def check_snapshots(package, root, examples):
               ("Source.Unknown", "PURE003", "error")])
         edit = verify_model(package, root, sdk, framework, examples, "DefaultRules", "defaults-output",
                             companion="Immutive.Immutability")
+        check_record_projection(edit, examples)
         edit("unsafe", unsafe_defaults,
              [("Draft.Quantity", "IMM001", "warning"), ("Order.IsCurrent", "PURE001", "error"),
               ("Fees.Rate", "PURE001", "error"), ("Fees.Direction", "PURE003", "error")])
@@ -435,15 +559,24 @@ def verify_model(package, root, sdk, framework, examples, name, output_key, comp
     dll = output / f"{name}.dll"
     if list(output.rglob("*.dll")) != [dll]:
         raise ValueError(f"Unexpected runtime DLLs in {output}")
-    lines = subprocess.check_output(["dotnet", dll], cwd=app, env=env, text=True).splitlines()
-    if lines != examples[output_key].splitlines():
-        raise ValueError(f"Unexpected {name} output {lines}")
+
+    def verify_output(expected):
+        lines = subprocess.check_output(["dotnet", dll], cwd=app, env=env, text=True).splitlines()
+        if lines != expected:
+            raise ValueError(f"Unexpected {name} output {lines}")
+
+    verify_output(examples[output_key].splitlines())
     source = app / "Program.cs"
     original = source.read_text(encoding="utf-8")
 
-    def edit(stage, transform, expected):
-        source.write_text(transform(original), encoding="utf-8")
-        build(stage, expected)
+    def edit(stage, transform, expected, *, sites=None, output_lines=None):
+        changed = transform(original)
+        if changed == original:
+            raise ValueError(f"{name} {stage} did not modify the example")
+        source.write_text(changed, encoding="utf-8")
+        build(stage, expected, sites=sites)
+        if output_lines is not None:
+            verify_output(output_lines)
         print(f"PASS {name} on {framework} (verified output and {stage} edit)", flush=True)
 
     return edit

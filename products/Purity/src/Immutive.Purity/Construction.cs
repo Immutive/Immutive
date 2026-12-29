@@ -35,8 +35,9 @@ internal sealed partial class Inspection
                 Report(PurityAnalyzer.Unknown, site, "missing constructor body");
                 return;
             }
-            // The delegated constructor runs the initializers, exactly once.
-            if (ctor.Initializer?.IsKind(SyntaxKind.ThisConstructorInitializer) != true)
+            // A delegated constructor runs the initializers. A record copy
+            // constructor copies existing state without running them at all.
+            if (ctor.Initializer?.IsKind(SyntaxKind.ThisConstructorInitializer) != true && !RecordCopy(method))
                 InspectInitializers(method, depth);
             Visit(body, method, depth);
             return;
@@ -59,6 +60,51 @@ internal sealed partial class Inspection
             return;
         }
         InspectInitializers(method, depth);
+    }
+
+    private static bool RecordCopy(IMethodSymbol ctor) =>
+        ctor.ContainingType is { IsRecord: true, IsReferenceType: true } type &&
+        ctor.Parameters.Length == 1 && ctor.Parameters[0].RefKind == RefKind.None &&
+        SymbolEqualityComparer.Default.Equals(ctor.Parameters[0].Type, type);
+
+    // Roslyn visits the operand and initializer as children of a with
+    // expression. The clone and the copy constructor are implicit calls.
+    private IMethodSymbol? CheckWith(IWithOperation update)
+    {
+        if (update.Type is not INamedTypeSymbol type || !Row(type) ||
+            !SymbolEqualityComparer.Default.Equals(type, update.Operand.Type))
+        {
+            Report(PurityAnalyzer.Unknown, update.Syntax.GetLocation(), "unverified storage for with expression");
+            return null;
+        }
+
+        // Struct copies never call user constructors, even for a record
+        // struct declaring a constructor that accepts its own type.
+        if (type.IsValueType) return null;
+        CheckNull(update, update.Operand);
+        if (!type.IsRecord || update.CloneMethod is not
+                { IsImplicitlyDeclared: true, IsVirtual: false, IsStatic: false } clone ||
+            !SymbolEqualityComparer.Default.Equals(clone.ContainingType, type) ||
+            type.InstanceConstructors.FirstOrDefault(RecordCopy) is not { } copy)
+        {
+            Report(PurityAnalyzer.Unknown, update.Syntax.GetLocation(), "unverified record clone");
+            return null;
+        }
+
+        if (contracts.Boundary(clone))
+        {
+            Report(PurityAnalyzer.Effect, update.Syntax.GetLocation(), $"copies [Impure] {type.Name}");
+            return null;
+        }
+        if (contracts.Boundary(copy))
+        {
+            ReportBoundary(update, copy);
+            return null;
+        }
+
+        // The synthesized constructor only copies fields verified by Row.
+        // Inspect a user body through the usual call graph and depth limit.
+        return copy.IsImplicitlyDeclared ? null : copy;
     }
 
     // Roslyn exposes these operations separately from the constructor body.
@@ -111,24 +157,23 @@ internal sealed partial class Inspection
             receiver.ReferenceKind == InstanceReferenceKind.ContainingTypeInstance &&
             SymbolEqualityComparer.Default.Equals(type, owner.ContainingType);
         bool fresh = receiver.ReferenceKind == InstanceReferenceKind.ImplicitReceiver &&
-            assignment.Parent is IObjectOrCollectionInitializerOperation { Parent: IObjectCreationOperation creation } &&
-            SymbolEqualityComparer.Default.Equals(type, creation.Type);
+            assignment.Parent is IObjectOrCollectionInitializerOperation { Parent: IObjectCreationOperation or IWithOperation } init &&
+            SymbolEqualityComparer.Default.Equals(type, init.Type);
         if (!own && !fresh) return false;
         if (target.Member is IFieldSymbol field)
             return own && field.IsReadOnly && !field.IsStatic && Row(type);
-        if (target.Member is not IPropertySymbol property) return false;
-        if (property.SetMethod is { } setter)
-        {
-            if (contracts.Boundary(setter))
-            {
-                ReportBoundary(target, setter);
-                return false;
-            }
-            if (!setter.IsInitOnly || setter.IsVirtual || setter.IsExtern ||
-                (setter.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0) return false;
-        }
-        else if (!own) return false;
-        return StoredProperty(property);
+        if (target.Member is not IPropertySymbol { IsIndexer: false } property) return false;
+        if (property.SetMethod is not { } setter) return own && StoredProperty(property);
+
+        // A simple assignment invokes only the setter. Even when we cannot
+        // verify it, descending into the getter could report an unrelated read.
+        if (contracts.Boundary(setter))
+            ReportBoundary(target, setter);
+        else if (!setter.IsInitOnly || setter.IsVirtual || setter.IsExtern ||
+                 (setter.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0 ||
+                 property.PartialImplementationPart != null || !StoredProperty(property))
+            Report(PurityAnalyzer.Unknown, target.Syntax.GetLocation(), "unverified property initialization");
+        return true;
     }
 
     private static IOperation.OperationList.Enumerator SkipTarget(ISimpleAssignmentOperation assignment)

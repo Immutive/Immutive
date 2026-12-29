@@ -49,33 +49,35 @@ internal sealed partial class Inspection
 
     private void CheckNull(IOperation access, IOperation? receiver)
     {
-        if (receiver?.Type?.IsReferenceType == true && receiver is not (IInstanceReferenceOperation or IObjectCreationOperation) &&
-            !(receiver is ILocalReferenceOperation local && FreshLocal(local.Local)) &&
+        if (receiver?.Type?.IsReferenceType == true &&
+            receiver is not (IInstanceReferenceOperation or IObjectCreationOperation or IWithOperation) &&
+            !(receiver is ILocalReferenceOperation local && StableInitializer(local.Local)?.Value is
+                BaseObjectCreationExpressionSyntax or WithExpressionSyntax) &&
             !(receiver is IParameterReferenceOperation p && Guards.IsNonNull(receiver, p.Parameter)))
             Report(PurityAnalyzer.MayThrow, access.Syntax.GetLocation(), "instance access (exclude null)");
     }
 
     // A successful new yields a non-null receiver. A later assignment (even
     // on another branch) or capture invalidates that fact for the local.
-    private bool FreshLocal(ILocalSymbol local)
+    private EqualsValueClauseSyntax? StableInitializer(ILocalSymbol local, bool allowCapture = false)
     {
+        if (local.RefKind != RefKind.None || local.DeclaringSyntaxReferences is not { Length: 1 } sources ||
+            sources[0].GetSyntax(token) is not VariableDeclaratorSyntax
+            {
+                Initializer: { } initializer,
+                Parent: VariableDeclarationSyntax { Variables.Count: 1, Parent: LocalDeclarationStatementSyntax statement }
+            } || statement.Parent is not BlockSyntax block) return null;
         if (!flows.TryGetValue(local, out var flow))
         {
-            if (local.DeclaringSyntaxReferences is not { Length: 1 } sources ||
-                sources[0].GetSyntax(token) is not VariableDeclaratorSyntax
-                {
-                    Initializer.Value: BaseObjectCreationExpressionSyntax,
-                    Parent: VariableDeclarationSyntax { Variables.Count: 1, Parent: LocalDeclarationStatementSyntax statement }
-                } || statement.Parent is not BlockSyntax block) return false;
             var next = block.Statements.IndexOf(statement) + 1;
-            if (next >= block.Statements.Count) return false;
+            if (next >= block.Statements.Count) return null;
             var model = compilation.GetSemanticModel(statement.SyntaxTree);
             flow = model.AnalyzeDataFlow(block.Statements[next], block.Statements.Last());
             flows.Add(local, flow);
         }
         return flow is { Succeeded: true } &&
             !flow.WrittenInside.Contains(local, SymbolEqualityComparer.Default) &&
-            !flow.Captured.Contains(local, SymbolEqualityComparer.Default);
+            (allowCapture || !flow.Captured.Contains(local, SymbolEqualityComparer.Default)) ? initializer : null;
     }
 
     private bool StoredProperty(IPropertySymbol property)
