@@ -75,7 +75,7 @@ internal sealed partial class Inspection
 
     private bool InterceptedQuery(IInvocationOperation call) =>
         call.Syntax is InvocationExpressionSyntax invocation
-            ? compilation.GetSemanticModel(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null
+            ? Model(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null
             : !call.IsImplicit || call.Syntax is not (WhereClauseSyntax or SelectClauseSyntax);
 
     // Start at a terminal operation. An arbitrary iterator or a delegate
@@ -161,7 +161,7 @@ internal sealed partial class Inspection
     {
         if (InitializedResult(source)) return;
         if (source is ILocalReferenceOperation local && StableInitializer(local.Local) is { } syntax &&
-            compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax, token) is IVariableInitializerOperation initializer &&
+            Model(syntax.SyntaxTree).GetOperation(syntax, token) is IVariableInitializerOperation initializer &&
             InitializedResult(initializer.Value)) return;
         if (source is IPropertyReferenceOperation property && !StoredProperty(property.Property))
         {
@@ -235,6 +235,33 @@ internal sealed partial class Inspection
         owner.MethodKind == MethodKind.AnonymousFunction && captureOwner?.MethodKind == MethodKind.Ordinary &&
         reference.Parameter.RefKind == RefKind.None && (Scalar(reference.Type) || CalendarOrId(reference.Type)) &&
         SymbolEqualityComparer.Default.Equals(reference.Parameter.ContainingSymbol, captureOwner) &&
-        ParameterFlow(reference) is { Succeeded: true } flow &&
-        !flow.WrittenInside.Contains(reference.Parameter, SymbolEqualityComparer.Default);
+        (SingleRead(reference) || ParameterFlow(reference) is { Succeeded: true } flow &&
+            !flow.WrittenInside.Contains(reference.Parameter, SymbolEqualityComparer.Default));
+
+    // The only textual use of a by-value scalar in a short expression body
+    // cannot also assign to it or introduce a ref alias when that use is a
+    // direct argument passed by value or a built-in binary operand. Compare
+    // ValueText to include escaped identifiers. Fall back to Roslyn data flow
+    // for all other cases, including helpers that use the input twice.
+    private bool SingleRead(IParameterReferenceOperation reference)
+    {
+        if (reference.IsImplicit || reference.Syntax is not IdentifierNameSyntax name ||
+            name.Identifier.ValueText != reference.Parameter.Name ||
+            reference.Parent is not (IBinaryOperation { OperatorMethod: null } or
+                IArgumentOperation { ArgumentKind: ArgumentKind.Explicit, IsImplicit: false,
+                    Parameter.RefKind: RefKind.None, Syntax: ArgumentSyntax { RefKindKeyword.RawKind: 0 } }) ||
+            reference.Parameter.ContainingSymbol.DeclaringSyntaxReferences is not { Length: 1 } declarations ||
+            declarations[0].GetSyntax(token) is not MethodDeclarationSyntax { Body: null,
+                ExpressionBody.Expression: { ContainsDiagnostics: false, ContainsDirectives: false, Span.Length: <= 512 } body } ||
+            name.SyntaxTree != body.SyntaxTree || !body.Span.Contains(name.Span))
+            return false;
+
+        foreach (var part in body.DescendantTokens())
+        {
+            if (part.Parent is FromClauseSyntax or InterpolatedStringExpressionSyntax or MakeRefExpressionSyntax ||
+                part.IsKind(SyntaxKind.IdentifierToken) && part.Span != name.Span && part.ValueText == reference.Parameter.Name)
+                return false;
+        }
+        return true;
+    }
 }

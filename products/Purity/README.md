@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.1" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.2" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -391,7 +391,7 @@ Review diagnostic changes when upgrading from alpha.7. Replace `extra` inside th
 
 Arbitrary `IEnumerable<T>` inputs, supplied arrays or spans, builders, indexed lambdas, custom comparers and escaping deferred results remain unverified. For PURE003, try enumerating external data at the caller and passing an immutable collection. Read a custom getter once into a local and check that same local before using it.
 
-## Count deliveries by date with 1.0.0-beta.1
+## Count deliveries by date with 1.0.0-beta.2
 
 [DeliveryRules](examples/DeliveryRules/Program.cs) counts two parcels per box on the requested day. Three and two boxes on February 29 give ten parcels. The four boxes on the next day do not contribute. An invalid index returns missing. The example uses Purity alone.
 
@@ -475,8 +475,17 @@ The analyzer recognizes direct construction of System.Exception, InvalidOperatio
 - A clean result depends on running the analyzer without suppressions. It does not establish business correctness, justify caching or allow evaluation order to change. Keep runtime validation and tests.
 - Run `python3 -B eng/ci.py` from this directory to check diagnostics, the package contents and isolated consumers. The package targets Roslyn 4.14 or later. Use a fresh NuGet cache when rebuilding the same development version.
 
+### What the analyzer checks in beta.2
+
+- In a constructor, `(Id, Price, Quantity) = (id, price, quantity)` can initialize the object's own readonly fields or get-only automatic properties. The analyzer checks the values on the right. It requires a verified model, a flat tuple of two to seven matching elements and direct storage. Custom setters, conversions and user-defined deconstruction remain outside this rule.
+- A numeric expression such as `value.ToString("0.##", CultureInfo.InvariantCulture)` has a fixed culture. Unverified format strings can still produce PURE002. Omitting the provider can introduce a culture dependency.
+- UTF-8 byte counts and a byte loop over `GetBytes(text)` are supported for a restricted static class with one readonly field initialized directly by the framework UTF8Encoding constructor with literal flags. Other static initializers, derived encoders and mutable clones are unverified. Invalid input can still throw.
+- Checking a helper from several files can reuse up to eight Roslyn semantic models within a compilation. Edited compilations get fresh state. Each entry still has its own analysis budget, call path and assumptions audit.
+
 ### Compatibility and quality checks for v1
 
-This development candidate tests attribute names, arguments and targets, along with the IDs and default severities of PURE001 through PURE006. Diagnostic wording and analysis precision can change. Use IDs for automation. Code actions are tested in a Roslyn workspace. Individual IDE interfaces have yet to be tested.
+This development candidate tests attribute names, arguments and targets, along with the IDs and default severities of PURE001 through PURE006. Diagnostic wording and analysis precision can change. Use IDs for automation. Tests cover Roslyn workspaces and an automated Linux VS Code session with the Microsoft C# extension, including unsaved edits, undo and the overflow fix. Other IDEs have yet to be tested.
 
-On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.1.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
+On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.2.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
+
+Add `--baseline /path/to/Immutive.Purity.1.0.0-beta.1.nupkg` with a trusted local build to run six balanced rounds with no Purity, beta.1 and beta.2. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both Purity builds record PURE003 as a warning to allow output comparisons. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.

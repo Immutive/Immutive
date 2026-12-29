@@ -52,7 +52,7 @@ internal sealed partial class Inspection
     private bool LengthOf(IOperation operand, IOperation receiver)
     {
         if (operand is ILocalReferenceOperation local && StableInitializer(local.Local) is { } syntax &&
-            compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax, token) is IVariableInitializerOperation init)
+            Model(syntax.SyntaxTree).GetOperation(syntax, token) is IVariableInitializerOperation init)
             operand = init.Value;
         return operand is IPropertyReferenceOperation { Instance: { } source, Property.Name: "Length" or "Count" } property &&
             Sequence(property.Property.ContainingType) && SameSource(receiver, source);

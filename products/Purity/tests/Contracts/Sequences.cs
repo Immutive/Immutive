@@ -62,6 +62,26 @@ internal static class Sequences
         await Check("dictionary output", "[Pure] static ImmutableDictionary<int,int> Index(int key) => ImmutableDictionary<int,int>.Empty.SetItem(key, 3);");
         await Check("any", guarded + "a.Any(static x => x > 2);");
         await Check("predicate omitted", guarded + "a.Any();");
+        const string accepts = " static bool Accept(int value, int threshold) => value > threshold;";
+        await Check("argument capture", guarded + "a.Any(x => Accept(x, min));" + accepts);
+        await Check("escaped argument capture", guarded + @"a.Any(x => Accept(x, m\u0069n));" + accepts);
+        await Check("argument capture reread", guarded + "a.Any(x => Accept(x, min)) && min >= 0;" + accepts);
+        await Check("captured value with later escaped write",
+            guarded + @"a.Any(x => Accept(x, min)) && ++m\u0069n > 0;" + accepts, unknown, "min");
+        await Check("captured value with later ref write",
+            guarded + "a.Any(x => Accept(x, min)) && Change(ref @min);" + accepts +
+            " static bool Change(ref int n) => ++n > 0;", unknown, "min");
+        await Check("mutating capture by reference",
+            guarded + "a.Any(x => Change(ref min)); static bool Change(ref int n) => ++n > 0;", unknown);
+        await Check("out argument capture",
+            guarded + "a.Any(x => Overwrite(out min)); static bool Overwrite(out int n) => (n = 3) > 0;", unknown);
+        await Check("captured mutable static argument", guarded + "a.Any(x => Accept(State.Rate, min));" + accepts,
+            effect, "State.Rate");
+        await Check("capture in long expression", guarded + "a.Any(x => Accept(x, min) " +
+            string.Concat(Enumerable.Repeat(" && true", 68)) + ");" + accepts);
+        await Check("captured parameter implicit ref receiver",
+            guarded + "a.Any(x => Accept(x, min)) && min.Change();" + accepts, unknown, "min",
+            extra: "static class Extensions { public static bool Change(this ref int n) => ++n > 0; }");
         await Check("capture parameter", guarded + "a.All(x => x >= min);");
         await Check("filter and project", guarded + "a.Where(x => x > min).Select(x => x + 1).Any(x => x > 0);");
         await Check("terminal count", guarded + "a.Select(x => x * 2).Count() > min;");

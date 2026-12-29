@@ -11,6 +11,63 @@ internal static class Construction
         const string effect = "PURE001", risk = "PURE002", unknown = "PURE003";
         var passed = 0;
 
+        await Check("immutable order uses tuple assignment", """
+            [Immutable] sealed class Line
+            {
+                public int Id { get; }
+                public decimal Price { get; }
+                public int Quantity { get; }
+                [Pure] public Line(int id, decimal price, int quantity) =>
+                    (Id, Price, Quantity) = (id, price, quantity);
+            }
+            """);
+        await Check("tuple assignment to readonly storage", """
+            readonly struct Pair
+            {
+                public readonly int A;
+                public int B { get; }
+                [Pure] public Pair(int x) => (this.A, this.B) = (x, x + 1);
+            }
+            """);
+        await Check("clock inside tuple assignment", """
+            readonly struct Pair
+            {
+                public readonly int A, B;
+                [Pure] public Pair(int x) => (A, B) = (x, Environment.TickCount);
+            }
+            """, [(effect, "Environment.TickCount")]);
+        await Check("mutable field on tuple left", """
+            struct Pair
+            {
+                public int A, B;
+                [Pure] public Pair(int x) => (A, B) = (x, x);
+            }
+            """, [(unknown, null)]);
+        await Check("tuple assignment invokes custom setter", """
+            [Immutable] sealed class Pair
+            {
+                public int A { get; }
+                public int B { get => 0; init => State.Value = value; }
+                [Pure] public Pair(int x) => (A, B) = (x, x);
+            }
+            """, [(unknown, null)]);
+        await Check("tuple read with deconstruct method", """
+            readonly struct Source { public void Deconstruct(out int a, out int b) { a = State.Value; b = 1; } }
+            readonly struct Pair
+            {
+                public readonly int A, B;
+                [Pure] public Pair(Source s) => (A, B) = s;
+            }
+            """, [(unknown, null)]);
+        await Check("tuple assignment requires matching component types", """
+            readonly struct Source { public static implicit operator int(Source s) => State.Value; }
+            readonly struct Pair
+            {
+                public readonly int A, B;
+                [Pure] public Pair(Source s) => (A, B) = (s, 1);
+            }
+            """, [(unknown, null)]);
+
         // Keep the shape and the call site stable while moving the clock outside.
         await Check("clock in constructor and caller", """
             readonly struct Stamp

@@ -32,7 +32,7 @@ internal sealed partial class Inspection
         // Visit each update separately. If a single link does not have known
         // comparers it will reject the chain, including a local's initializer.
         if (value is ILocalReferenceOperation local && StableInitializer(local.Local) is { } syntax &&
-            compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax, token) is IVariableInitializerOperation initial)
+            Model(syntax.SyntaxTree).GetOperation(syntax, token) is IVariableInitializerOperation initial)
             value = initial.Value;
         return HashFactory(value) || value is IInvocationOperation
             { TargetMethod: { IsStatic: false, Name: "Add" or "Remove" or "SetItem" } m } &&
