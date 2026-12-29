@@ -4,7 +4,7 @@ Run from `products/Purity` in a checkout with the .NET 11 SDK and reference pack
 
 ```sh
 dotnet run --project tests/Field -c Release
-dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-beta.1.nupkg
+dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-beta.2.nupkg
 ```
 
 The second form executes the specified package's analyzer and generator. Only use a trusted local build. Compare versions with the same SDK, runtime and checkout. The runner is opt-in because it reads sibling projects and repository samples.
@@ -29,6 +29,14 @@ The focused subset (`eligible`) selects synchronous static methods on non-generi
 
 The reviewed Microsoft.CodeAnalysis.CSharp 5.12.0.0 module has ID `a5ad2489-3eb3-4320-a49e-7699aa8cc747`. Its keyword lookup references string length, character indexing and string equality. In a manual check, `class` returned ClassKeyword, while `CLASS`, `@class`, `partial`, empty and null returned None. These observations motivate the test assumption. They do not prove purity or authenticate the DLL. Review each new implementation independently.
 
+### What can the implementation image establish?
+
+`ExternalBody` runs a separate offline experiment on trusted compiler outputs. It reads the PE metadata and IL without invoking the target methods. It scans all branches of one static string-to-enum lookup, with a 4,096-byte IL budget. It recognizes only a small set of instructions and exact framework string operations. It assumes valid compiler IL and the expected framework libraries. It does not establish termination, exception safety or which image a consumer will load.
+
+In the reviewed SDK the method body fits this subset. The declaring type also has a static initializer that constructs and stores a comparer. Its `BeforeFieldInit` flag leaves the timing of initialization open. The experiment stops at the initializer and makes no claim that a lookup runs it or that the initializer has observable effects. The consumer still gets PURE003.
+
+The 17 separate controls compile same-signature replacements in memory. They exercise string operations, direct and conditional clock reads, mutable state, a helper, implicit and explicit type initialization, synchronization, module initialization, reference-only metadata, version changes, both sides of the budget limit and a return to the original body. No finding is cached by name or version. These controls add no methods to the product sample.
+
 ## Checking other applications
 
 The following groups were chosen by source and declaration kind before running Purity. Each `Transfer` line has its own denominator. Automatic storage properties do not enter the count.
@@ -37,5 +45,7 @@ The following groups were chosen by source and declaration kind before running P
 |---|---|---|
 | examples/LegacyOrders/Order.cs | Whole file, both constructors, ShippingLabel, Replace and Total | The order stores the supplied depot and immutable array. ShippingLabel reads stored data. Replace constructs another order. Total can overflow decimal. The line constructor rejects nonpositive quantities and assigns three stored values. |
 | site/Playground/App.razor.cs | Both static methods, copied into a standalone class with the System.Globalization import | Number uses a fixed decimal format and the invariant culture. Pressed selects one of two fixed strings. Neither reads UI state. |
+
+For a separate project-reference check, expose those same two Playground methods as public static methods on a public class. Two client methods forward their input unchanged. `DisplaySource` uses the live C# compilation, including the producer's PureByDefault policy. `DisplayDll` references its emitted binary instead. Both bodies must be rechecked in the first case and remain unverified in the second. These two reference forms use the same inputs and are not independent additions to the 17 methods.
 
 The original order classes lack an immutability declaration. `LegacyOrdersOptIn` recompiles the same source with `ImmutableByDefault` in a separate tree using the sibling marker generator. This checks Purity's own structural inspection and does not run the Immutability analyzer. Count the five methods only once within each configuration. A missing opt-in, unsupported API or unsupported constructor expression can yield PURE003 even for a calculation reviewed as free of effects.

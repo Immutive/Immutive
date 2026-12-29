@@ -16,6 +16,7 @@ var repo = new DirectoryInfo(Environment.CurrentDirectory);
 while (repo != null && !File.Exists(Path.Combine(repo.FullName, "eng/products.json"))) repo = repo.Parent;
 if (repo == null) throw new InvalidOperationException("Run in the Immutive checkout.");
 var (analyzer, markers) = LoadAnalyzer(args);
+ExternalBody.Check();
 var analyzers = ImmutableArray.Create(analyzer);
 var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
     .Where(file => Path.GetDirectoryName(file) == Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory()))
@@ -236,6 +237,7 @@ async Task CheckReview(Compilation clean, MethodDeclarationSyntax identifier,
         Console.WriteLine($"SKIP SyntaxFacts unreviewed mvid={actual:D}");
         return;
     }
+    ExternalBody.CheckSdk();
     if (clean.Assembly.GetTypeByMetadataName("Immutive.Purity.AssumePureAttribute")?
             .GetMembers("ModuleVersionId").Length != 1)
     {
@@ -283,6 +285,27 @@ async Task Transfer()
     await Report("LegacyOrdersOptIn", order, 5, Compile("Orders", [order, policy],
         [markers, new Immutive.Immutability.MarkerGenerator().AsSourceGenerator()]));
     await Report("Playground", playground, 2, Compile("Playground", [playground], [markers]));
+
+    // Same bodies, exposed as a public library so a second project can call
+    // them. The only change between the two consumers is the reference form.
+    var exports = wrapper.AddModifiers(Token(SyntaxKind.PublicKeyword))
+        .WithMembers(List<MemberDeclarationSyntax>(methods.Select(m => m.WithModifiers(
+            TokenList(Token(SyntaxKind.PublicKeyword), Token(SyntaxKind.StaticKeyword))))));
+    var library = CSharpSyntaxTree.Create(unit.WithMembers(SingletonList<MemberDeclarationSyntax>(exports)), options, app.FilePath);
+    var producer = Compile("Display", [library], [markers]);
+    var calls = CSharpSyntaxTree.ParseText("""
+        static class DisplayClient
+        {
+            public static string Format(decimal value) => App.Number(value);
+            public static string State(bool value) => App.Pressed(value);
+        }
+        """, options, "DisplayClient.cs");
+    var client = Compile("DisplayClient", [calls], [markers]);
+    await Report("DisplaySource", calls, 2, client.AddReferences(producer.ToMetadataReference()));
+    using var image = new MemoryStream();
+    var emitted = producer.Emit(image);
+    if (!emitted.Success) throw new InvalidOperationException(string.Join(", ", emitted.Diagnostics));
+    await Report("DisplayDll", calls, 2, client.AddReferences(MetadataReference.CreateFromImage(image.ToArray())));
 
     async Task Report(string label, SyntaxTree tree, int count, Compilation consumer)
     {

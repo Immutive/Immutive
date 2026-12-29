@@ -38,15 +38,17 @@ if (!generatorErrors.IsEmpty || output.GetDiagnostics().Any(d => d.Severity == D
     throw new InvalidOperationException("Invalid benchmark compilation");
 var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 
-// Timings are for Roslyn diagnostics, not compilation preparation or IDE UI.
-// Measure all managed threads in this isolated process before starting stress.
+// Report the first diagnostic requests separately. Their costs may include
+// JIT and analyzer startup. All requests exclude compilation preparation,
+// marker generation and IDE UI. Allocations cover all managed threads.
+var initial = await Analyze(original);
+await Analyze(changed);
+await Analyze(original);
 var traces = new List<object>();
-foreach (var edit in new[] { original, changed, original })
-    await Analyze(edit, report: false);
 for (int i = 0; i < 3; ++i)
 {
-    await Analyze(changed, report: true);
-    await Analyze(original, report: true);
+    traces.Add(await Analyze(changed));
+    traces.Add(await Analyze(original));
 }
 
 // Cancellation is a contract, not a timing threshold. Reuse the analyzer in
@@ -62,15 +64,15 @@ using (var stop = new CancellationTokenSource())
     catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
 }
 var edits = new[] { original, changed, original, changed };
-await Task.WhenAll(edits.Select(edit => Task.Run(() => Analyze(edit, report: false))));
+await Task.WhenAll(edits.Select(edit => Task.Run(() => Analyze(edit))));
 Console.WriteLine(JsonSerializer.Serialize(new
 {
     roslyn = typeof(CSharpCompilation).Assembly.GetName().Version?.ToString(),
     runtime = Environment.Version.ToString(), processors = Environment.ProcessorCount,
-    warmup_edits = 3, edits = traces, precancelled = true, concurrent_snapshots = edits.Length
+    warmup_edits = 3, initial, edits = traces, precancelled = true, concurrent_snapshots = edits.Length
 }));
 
-async Task Analyze(string expression, bool report)
+async Task<object> Analyze(string expression)
 {
     var replacement = CSharpSyntaxTree.ParseText(helperSource.Replace(original, expression), path: helper.FilePath);
     var compilation = output.ReplaceSyntaxTree(helper, replacement);
@@ -102,8 +104,7 @@ async Task Analyze(string expression, bool report)
             !live[0].AdditionalLocations.Any(location => location.SourceTree == replacement) ||
             !build.Select(d => d.Location.SourceTree).ToHashSet().SetEquals(callers.Append(replacement))))
         throw new InvalidOperationException("Edited diagnostics do not match the current snapshot");
-    if (report)
-        traces.Add(new { clock, document_ms = documentMs, document_allocated_bytes = documentBytes,
-            subsequent_build_ms = fullMs, subsequent_build_allocated_bytes = fullBytes,
-            diagnostics = build.Length });
+    return new { clock, document_ms = documentMs, document_allocated_bytes = documentBytes,
+        subsequent_build_ms = fullMs, subsequent_build_allocated_bytes = fullBytes,
+        diagnostics = build.Length };
 }

@@ -6,19 +6,21 @@ namespace Immutive.Purity;
 
 internal sealed partial class Inspection
 {
-    private bool checkingReference;
+    private Compilation? consumer;
+    private int referenceDepth;
+    private (string Path, string Reason) referenceFinding;
 
     // A workspace can supply a live CompilationReference. Recheck the actual
-    // source from that snapshot, never a success flag on a marker. A command
-    // line build using just metadata has no source proof and remains unknown.
-    private bool CheckProjectReference(IInvocationOperation call)
+    // source from that snapshot, including the producer's choice of defaults.
+    // Neither a marker nor a binary reference supplies a body to inspect.
+    private bool CheckProjectReference(IOperation call, IMethodSymbol method)
     {
-        var method = call.TargetMethod;
-        if (checkingReference || method is not { IsStatic: true, IsGenericMethod: false,
-                MethodKind: MethodKind.Ordinary, IsVirtual: false, IsAbstract: false,
+        if (method is not { IsStatic: true, IsGenericMethod: false,
+                MethodKind: MethodKind.Ordinary or MethodKind.PropertyGet, IsVirtual: false, IsAbstract: false,
                 ContainingType.IsGenericType: false, DeclaredAccessibility: Accessibility.Public } ||
             method.DeclaringSyntaxReferences.Length != 1 ||
             SymbolEqualityComparer.Default.Equals(compilation.Assembly, method.ContainingAssembly) ||
+            referenceDepth >= 3 || !HasStack() ||
             compilation.GetMetadataReference(method.ContainingAssembly) is not CompilationReference project ||
             project.Compilation is not { Language: LanguageNames.CSharp } source ||
             !SymbolEqualityComparer.Default.Equals(source.Assembly, method.ContainingAssembly) ||
@@ -26,13 +28,19 @@ internal sealed partial class Inspection
             source.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute") is not { } marker)
             return false;
 
+        // A client can reference a different revision of a dependency with
+        // exactly the same identity. Require the same live compilation at
+        // both ends of each transitive edge, even if the source text matches.
+        if (consumer != null && (consumer.GetMetadataReference(method.ContainingAssembly) is not CompilationReference direct ||
+                                 !ReferenceEquals(direct.Compilation, source))) return false;
         var policy = new Contracts(source.Assembly, marker);
-        if (policy.Declared(method) != Selection.Pure || policy.Boundary(method)) return false;
-        // Do not inherit a producer's external assumptions, suppressions or
-        // additional project references. Share the caller's remaining budget.
+        if (!policy.Check(method, generated: false)) return false;
+        // Do not inherit assumptions or suppressions. Each edge consumes
+        // the same caller's remaining operation and input budgets.
         var nested = new Inspection(source, token, policy, Assumptions.None(policy), _ => { })
         {
-            checkingReference = true,
+            consumer = consumer ?? compilation,
+            referenceDepth = referenceDepth + 1,
             remaining = remaining,
             inputBudget = inputBudget
         };
@@ -40,8 +48,10 @@ internal sealed partial class Inspection
         var result = nested.Check(method, method.DeclaringSyntaxReferences[0].GetSyntax(token).GetLocation());
         remaining = nested.remaining;
         inputBudget = nested.inputBudget;
+        // Preserve the chain as data. Inserting a formatted diagnostic into
+        // another one would repeat its advice at every project boundary.
         if (result != null)
-            Report(result.Descriptor, site, "referenced project: " + result.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+            Report(result.Descriptor, site, nested.referenceFinding.Reason, nested.referenceFinding.Path);
         return true;
     }
 }

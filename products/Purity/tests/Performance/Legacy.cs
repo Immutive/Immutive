@@ -15,12 +15,12 @@ internal static class Legacy
 
     internal static void Validate(ImmutableArray<Diagnostic> diagnostics, SyntaxTree tree, bool clock)
     {
-        // In the editor, use the default severities. The CLI benchmark separately
-        // records the baseline's unverified tuple assignment as a warning.
+        // Both packages must verify the tuple assignment and preserve the
+        // constructor's quantity check with the same default severity.
         var total = diagnostics.Single(d => d.Location.GetLineSpan().StartLinePosition.Line == 17);
-        var constructor = diagnostics.Single(d => d.Location.GetLineSpan().StartLinePosition.Line >= 19);
+        var constructor = diagnostics.Single(d => d.Location.GetLineSpan().StartLinePosition.Line == 21);
         if (diagnostics.Length != 2 || diagnostics.Any(d => d.Location.SourceTree != tree) ||
-            constructor.Id is not ("PURE002" or "PURE003") ||
+            (constructor.Id, constructor.Severity) != ("PURE002", DiagnosticSeverity.Info) ||
             (total.Id, total.Severity, tree.GetText().ToString(total.Location.SourceSpan)) !=
             (clock ? ("PURE001", DiagnosticSeverity.Error, "System.Environment.TickCount") :
                      ("PURE002", DiagnosticSeverity.Info, "Price * Quantity")))
