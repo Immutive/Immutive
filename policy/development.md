@@ -1,8 +1,8 @@
 # Immutive 共通開発方針
 
-第21版　製品間で共有する設計・検証・公開の原則　2026-12-29
+第22版　製品間で共有する設計・検証・公開の原則　2026-12-29
 
-StructuralView、Immutive.Invariants、Immutive.ValueCollections、Immutive.Immutability の開発者と AI が判断をそろえるための方針です。ルートと製品の `AGENTS.md` に製品契約、検証コマンド、リリース手順を残します。共通方針は同じチェックアウトの本書を参照し、改訂時は4製品の設計・実装・検証への影響と対応を同じPRで記録します。製品ごとの複製・外部同期は不要です。
+StructuralView、Immutive.Invariants、Immutive.ValueCollections、Immutive.Immutability、Immutive.Purity の開発者と AI が判断をそろえるための方針です。ルートと製品の `AGENTS.md` に製品契約、検証コマンド、リリース手順を残します。共通方針は同じチェックアウトの本書を参照し、改訂時は5製品の設計・実装・検証への影響と対応を同じPRで記録します。製品ごとの複製・外部同期は不要です。
 
 ## 対象の版を最初に確認する
 
@@ -126,7 +126,7 @@ Immutive は、分野を越えて使える .NET の基盤ライブラリ群で�
 
 ## 配布と CI
 
-[製品別の公開方針](../docs/release-route.md)に従い、StructuralView の6パッケージを同時採番し、Invariants、ValueCollections、Immutability はそれぞれ独立採番します。製品ごとに公開を承認し、保証はパッケージと版ごとに示します。候補の生成・検査と外部への配布を別の操作にします。
+[製品別の公開方針](../docs/release-route.md)に従い、StructuralView の6パッケージを同時採番し、Invariants、ValueCollections、Immutability、Purity はそれぞれ独立採番します。Purity は現在ローカルと CI で開発版を検証します。製品ごとに公開を承認し、保証はパッケージと版ごとに示します。候補の生成・検査と外部への配布を別の操作にします。
 
 新規製品タグの版は `X.Y.Z` または `X.Y.Z-alpha.N`、`X.Y.Z-beta.N`、`X.Y.Z-rc.N` とします。段階、採番規則と配布可否は[公開手順](../docs/release-route.md#プレリリースの採番)に定めます。版の形式に適合しても公開承認にはなりません。
 

@@ -32,6 +32,7 @@ Remaining 残件と追跡先
 - Invariants 影響と理由
 - ValueCollections 影響と理由
 - Immutability 影響と理由
+- Purity 影響と理由
 -->
 
 ## 人の判断

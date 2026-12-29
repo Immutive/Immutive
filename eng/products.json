@@ -31,6 +31,12 @@
       "tagPrefix": "immutability/v",
       "packages": ["Immutive.Immutability"],
       "dependsOn": []
+    },
+    "purity": {
+      "root": "products/Purity",
+      "tagPrefix": null,
+      "packages": ["Immutive.Purity"],
+      "dependsOn": []
     }
   }
 }

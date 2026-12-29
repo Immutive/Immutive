@@ -16,8 +16,9 @@ Define how your data can change. Immutive uses C# types and rules to generate ed
 | Invariants | Create only valid models. | [Guide](https://immutive.github.io/Immutive/Invariants/) · [Source](products/StructuralView/src/Immutive.Invariants/) |
 | ValueCollections | Compare immutable collections by content. | [Guide](https://immutive.github.io/Immutive/ValueCollections/) · [API](https://immutive.github.io/Immutive/ValueCollections/api/) · [Example](products/ValueCollections/examples/QuickStart/) |
 | Immutability | Enforce immutability at build time. | [Guide](https://immutive.github.io/Immutive/Immutability/) · [Diagnostic rules](products/Immutability/README.md) · [Prototype comparison](docs/immutability-gap.md) |
+| Purity (alpha) | Find hidden inputs and side effects in C# calculations. | [Build locally](products/Purity/) · [Example](products/Purity/examples/QuickStart/) |
 
-All four libraries are developed here. [Open an issue](https://github.com/Immutive/Immutive/issues/new) or submit a pull request in this repository. Each product has its own checks, versions and [GitHub Releases](https://github.com/Immutive/Immutive/releases). StructuralView 0.4.0 and ValueCollections 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
+All five libraries are developed here. [Open an issue](https://github.com/Immutive/Immutive/issues/new) or submit a pull request in this repository. Each product has its own checks and versions. See [GitHub Releases](https://github.com/Immutive/Immutive/releases) for published packages. Purity is currently built from source. StructuralView 0.4.0 and ValueCollections 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
 
 ## Plans and migration
 
