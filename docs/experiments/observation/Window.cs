@@ -5,6 +5,12 @@ internal sealed class Window(int width, Func<ReadOnlySpan<bool>, bool> matches)
 
     public Segments Compile()
     {
+        var (scanner, start) = Scanner();
+        return Segments.From(scanner, start);
+    }
+
+    public (Machine<bool, bool> Table, int Start) Scanner()
+    {
         // Enumerate predicate inputs, not documents. Reject before allocating large tables.
         if (width > 12) throw new NotSupportedException("Width > 12. Use Local instead.");
         int size = 1 << width;
@@ -29,7 +35,7 @@ internal sealed class Window(int width, Func<ReadOnlySpan<bool>, bool> matches)
         int first = truth.Contains(true) ? 0 : 1;
         var scan = Observation.Compile(Enumerable.Range(first, size - first).ToArray(),
             new[] { false, true }, s => s == 0, (s, bit) => (Append(s, bit), false));
-        return Segments.From(scan.Table, scan.Map[1 - first]);
+        return (scan.Table, scan.Map[1 - first]);
     }
 }
 

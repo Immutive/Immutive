@@ -5,4 +5,5 @@ Examples.Check();
 WindowCheck.Run();
 PatternCheck.Run();
 LowerBound.Run();
+Overwrite.Run();
 if (args.Contains("--bench")) Experiment.Run();
