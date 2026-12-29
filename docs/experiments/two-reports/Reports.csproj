@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Update="Demo.html" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../rule-transfer/Shared/*.cs" />
+    <Compile Include="../rule-transfer/New/Transfer.cs;../rule-transfer/New/Order.cs" />
+    <ProjectReference Include="../derived-observations/Compiler/Compiler.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

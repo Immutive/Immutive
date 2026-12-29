@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2つの集計表で、答えはどこまで絞れる？ ｜ Immutive</title>
+<style>
+:root { --ink:#122e34; --muted:#50676a; --edge:#d2dfde; --teal:#006855; --tint:#e0f4ec }
+* { box-sizing:border-box }
+[hidden] { display:none!important }
+body { margin:0; background:#f4f7f5; color:var(--ink); font:16px/1.55 system-ui,"Noto Sans CJK JP",sans-serif; font-variant-numeric:tabular-nums }
+main { width:min(975px,94%); margin:18px auto 28px; overflow-wrap:anywhere }
+header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:5px 12px; border-bottom:1px solid var(--edge); padding-bottom:10px }
+header,footer,small { color:var(--muted); font-size:.86rem }
+header b { display:flex; align-items:center; gap:8px; color:var(--teal); font-size:1.05rem }
+h1 { font-size:clamp(1.3rem,4vw,1.8rem); margin:12px 0 }
+h2,p { margin:0 }
+h2 { font-size:1.05rem }
+p { font-size:.93rem }
+button { cursor:pointer; font:inherit; font-size:.93rem; font-weight:600; padding:8px 13px; min-height:43px; color:inherit; border:1px solid #b2c9c6; border-radius:10px; background:white }
+button:hover { border-color:var(--teal) }
+button:focus-visible { outline:3px solid #0677b5; outline-offset:2px }
+#scenarios { display:flex; flex-wrap:wrap; gap:6px }
+#scenarios [aria-pressed=true] { color:white; background:var(--ink); border-color:var(--ink) }
+#description { margin:8px 0 13px }
+.pair { display:grid; grid-template-columns:1fr 1fr; gap:12px }
+.paper { overflow:hidden; border:1px solid var(--edge); border-radius:14px; background:white }
+table { border-collapse:collapse; width:100%; font-size:.89rem }
+caption { text-align:left; background:#edf3f0; padding:8px 14px; font-weight:700 }
+td,th { padding:4px 14px; border-bottom:1px solid #e4ece9 }
+th { text-align:left; font-weight:500 }
+tbody tr:last-child > * { border:0 }
+#reports td { text-align:right; font-weight:700; white-space:nowrap }
+#reports [data-used=true] caption,.hit { background:var(--tint); color:var(--teal) }
+#reports [data-used=false] { color:var(--muted); background:transparent }
+#reports caption span { float:right; font-weight:500; font-size:.85rem }
+#work { display:grid; gap:12px }
+#ask { padding:13px 16px; display:grid; gap:11px }
+#plans { display:grid; grid-template-columns:repeat(3,1fr); gap:7px }
+#plans button { display:flex; flex-wrap:wrap; gap:0 10px; justify-content:center; align-items:center }
+#plans button span { font-weight:500 }
+#plans [aria-pressed=true] { border-color:var(--teal); color:white; background:var(--teal) }
+#result { border-top:1px solid var(--edge); padding-top:10px; display:flex; align-items:center; gap:8px 22px; flex-wrap:wrap }
+#bounds { margin-left:10px; font-size:1.35rem; vertical-align:middle }
+#possible { font-size:1.12rem; color:var(--teal) }
+#reason { font-size:.89rem; color:var(--muted) }
+#examples { margin-top:16px }
+#examples p { margin:3px 0 9px }
+#witnesses th,#witnesses td { font-size:.88rem; text-align:center; padding:5px 3px }
+#witnesses th { color:var(--muted); font-size:.82rem }
+#witnesses .paper:only-child { grid-column:1/-1 }
+.hit { font-weight:bold }
+footer { margin-top:14px }
+@media(max-width:670px) {
+  .pair { grid-template-columns:1fr; gap:9px }
+  #ask { order:-1; padding:11px }
+  #plans button { padding:6px 2px; font-size:.85rem; flex-direction:column }
+  #scenarios button { flex:auto; padding:6px; font-size:.85rem }
+  #result { align-items:baseline; gap:4px 14px }
+  #bounds { font-size:1.13rem }
+  #possible { font-size:1rem }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <b><svg width="22" height="22" aria-hidden="true" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 4h18M2 11h18M2 18h18"/><path stroke="#f4f7f5" stroke-width="4" d="M8 4h4M14 11h4M4 18h4"/></svg>Immutive</b>
+  <span>研究 #397　集計表から分かること</span>
+</header>
+<h1>2つの集計表で、答えはどこまで絞れる？</h1>
+<noscript>このデモを操作するには JavaScript が必要です。</noscript>
+<p id="empty" hidden>表示用のひな型です。実行結果を含む HTML を開いてください。</p>
+<div id="app" hidden>
+  <div id="scenarios" role="group" aria-label="例を選ぶ"></div>
+  <p id="description"></p>
+  <div id="work">
+    <div id="reports" class="pair">
+      <div id="left" class="paper"></div><div id="right" class="paper"></div>
+    </div>
+    <section id="ask" class="paper">
+      <div><small id="summary"></small><h2 id="question"></h2></div>
+      <div id="plans" role="group" aria-label="使う集計表を選ぶ"></div>
+      <div id="result" role="status" aria-atomic="true">
+        <div><small>件数の範囲</small><b id="bounds"></b></div>
+        <div><strong id="possible"></strong><p id="reason"></p></div>
+      </div>
+    </section>
+  </div>
+  <section id="examples" hidden>
+    <h2>両方の集計表に合う仮の明細</h2>
+    <p>この例を2通りの方法で集計すると、上の左表と右表ができます。元の明細を特定したわけではありません。</p>
+    <div class="pair" id="witnesses"></div>
+  </section>
+  <footer>範囲と両端の例は、C# が2つの集計表だけから導きました。範囲内で実際に可能な件数は、この小さな例の全組合せを別に調べて確認しています。</footer>
+</div>
+</main>
+<script>
+"use strict";
+const data = /*DATA*/null;
+const el = id => document.getElementById(id);
+const put = (id, text) => { el(id).textContent = text; };
+function make(tag, text, css) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (css) node.className = css;
+  return node;
+}
+function choose(id, index) {
+  Array.from(el(id).children).forEach((btn,i) => btn.setAttribute("aria-pressed",String(index === i)));
+}
+function report(id, title, entries) {
+  const table = make("table");
+  const caption = make("caption",title);
+  const state = make("span");
+  caption.append(state);
+  table.append(caption);
+  const body = table.createTBody();
+  for (const item of entries) body.insertRow().append(make("th",item.key),make("td",item.count + "件"));
+  el(id).replaceChildren(table);
+  return used => {
+    el(id).dataset.used = String(used);
+    state.textContent = used ? "使用中" : "使わない";
+  };
+}
+function example(label, rows) {
+  const card = make("div",null,"paper");
+  const table = make("table");
+  table.append(make("caption",label));
+  const head = table.createTHead().insertRow();
+  for (const key of ["金額（円）","超過日数","フラグ","新しい条件"]) head.append(make("th",key));
+  const body = table.createTBody();
+  for (const row of rows) {
+    body.insertRow().append(make("td",row.yen.toLocaleString("ja-JP")),make("td",row.days),
+      make("td",row.flag ? "あり" : "なし"),make("td",row.hit ? "該当" : "対象外",row.hit ? "hit" : ""));
+  }
+  card.append(table);
+  el("witnesses").append(card);
+}
+let plan = 2;
+function show(s, index) {
+  choose("scenarios",index);
+  put("description",s.description);
+  put("summary","同じ" + s.n + "件を集計した2つの表から、新しい質問に答える");
+  put("question",s.question);
+  const useLeft = report("left",s.leftTitle || "左表　金額 × フラグ",s.left);
+  const useRight = report("right",s.rightTitle || "右表　金額 × 超過の有無",s.right);
+  const exact = s.min === s.max;
+  const ranges = [s.onlyLeft,s.onlyRight,exact ? s.min + "件" : s.min + "〜" + s.max + "件"];
+  const counts = values => values.map(n => n + "件").join("、");
+  const gaps = [];
+  for (let n = s.min; n <= s.max; n++) if (!s.possible.includes(n)) gaps.push(n);
+  el("witnesses").replaceChildren();
+  example((exact ? "一例" : "最小の例") + "　" + s.min + "件",s.low);
+  if (!exact) example("最大の例　" + s.max + "件",s.high);
+  function select(i) {
+    plan = i;
+    choose("plans",i);
+    useLeft(i !== 1);
+    useRight(i !== 0);
+    put("bounds",ranges[i]);
+    el("examples").hidden = i !== 2;
+    put("possible",i === 2 ? "可能な答えは " + counts(s.possible) : "");
+    put("reason",i !== 2 ? "「両方を使う」で、両方の表に合う件数と明細の例を確認できます。" :
+      s.note ? s.note : exact ? "明細を読み直さずに件数が確定します。" :
+      gaps.length ? "範囲内でも " + counts(gaps) + " になる明細は、どちらかの表と矛盾します。" :
+      "範囲内のどの件数でも、両方の表に合う明細を作れます。");
+  }
+  el("plans").replaceChildren();
+  ["左表のみ","右表のみ","両方を使う"].forEach((label,i) => {
+    const btn = make("button",label);
+    btn.append(make("span",ranges[i]));
+    btn.addEventListener("click",() => select(i));
+    el("plans").append(btn);
+  });
+  select(plan);
+}
+if (data?.scenarios.length) {
+  data.scenarios.forEach((s,i) => {
+    const btn = make("button",s.label);
+    btn.addEventListener("click",() => show(s,i));
+    el("scenarios").append(btn);
+  });
+  show(data.scenarios[0],0);
+  el("app").hidden = false;
+} else el("empty").hidden = false;
+</script>
+</body>
+</html>
