@@ -1,0 +1,26 @@
+public static partial class Probe
+{
+    private static void Execute()
+    {
+        if(Command==-1)
+        {
+            for(int i=-1;i<9;i++)
+            {
+                Verify(()=>NodaTime.Extensions.DayOfWeekExtensions.ToIsoDayOfWeek((DayOfWeek)i));
+                Verify(()=>NodaTime.Extensions.IsoDayOfWeekExtensions.ToDayOfWeek((NodaTime.IsoDayOfWeek)i));
+                Verify(()=>NodaTime.Utility.BclConversions.ToIsoDayOfWeek((DayOfWeek)i));
+                Verify(()=>NodaTime.Utility.BclConversions.ToDayOfWeek((NodaTime.IsoDayOfWeek)i));
+                var flags=(NodaTime.Text.Patterns.PatternFields)i;
+                Verify(()=>NodaTime.Text.Patterns.PatternFieldsExtensions.HasAny(flags,(NodaTime.Text.Patterns.PatternFields)3));
+                Verify(()=>NodaTime.Text.Patterns.PatternFieldsExtensions.HasAll(flags,(NodaTime.Text.Patterns.PatternFields)3));
+            }
+            foreach(var d in new[]{int.MinValue,0,100,int.MaxValue})
+            foreach(var t in new[]{long.MinValue,0L,1L,long.MaxValue})
+                Verify(()=>NodaTime.Utility.TickArithmetic.DaysAndTickOfDayToTicks(d,t));
+        }
+        Case("Week/repeat",i=>(int)NodaTime.Extensions.DayOfWeekExtensions.ToIsoDayOfWeek(DayOfWeek.Sunday));
+        Case("Week/change",i=>(int)NodaTime.Extensions.DayOfWeekExtensions.ToIsoDayOfWeek((DayOfWeek)(i%7)));
+        Case("Ticks/repeat",i=>NodaTime.Utility.TickArithmetic.DaysAndTickOfDayToTicks(70,445));
+        Case("Ticks/change",i=>NodaTime.Utility.TickArithmetic.DaysAndTickOfDayToTicks(i,445));
+    }
+}

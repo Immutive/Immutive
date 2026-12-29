@@ -1,0 +1,79 @@
+Smart
+files=3 methods=14 eligible=6 internally-called=0 PURE003=8 PURE002=1 clean=5
+unchanged sources: intercepts=0 generated=3300B wrappers=0B dll=8192
+Lean
+files=1 methods=20 eligible=6 internally-called=0 PURE003=16 PURE002=4
+unchanged sources: intercepts=0 generated=3300B wrappers=0B dll=5632
+Nop
+files=296 methods=34 eligible=6 internally-called=1 PURE003=32 PURE002=2
+unchanged sources: intercepts=1 generated=4795B wrappers=1495B dll=364544
+Ledger
+files=292 methods=1748 eligible=5 internally-called=4 PURE003=1561 PURE001=183 clean=3 PURE002=1
+unchanged sources: intercepts=7 generated=7238B wrappers=3938B dll=852480
+Noda
+files=180 methods=1230 eligible=7 internally-called=6 PURE003=1192 PURE001=21 PURE002=5 clean=12
+unchanged sources: intercepts=25 generated=11482B wrappers=8182B dll=387072
+
+Boundaries: 8 excluded cases, 2 intercepted sites, repeated throw and thread isolation passed.
+Smart
+plain: intercepts=0, wrapper=0B, generated=0B, dll=13312B, checks=1410
+all: intercepts=10, wrapper=6138B, generated=9438B, dll=17920B, checks=1410
+table: intercepts=10, wrapper=6276B, generated=9576B, dll=17920B, checks=1410
+select: intercepts=4, wrapper=1720B, generated=5020B, dll=15872B, checks=1410
+Lean
+plain: intercepts=0, wrapper=0B, generated=0B, dll=10240B, checks=1662
+all: intercepts=12, wrapper=5861B, generated=9161B, dll=14848B, checks=1662
+table: intercepts=12, wrapper=6323B, generated=9623B, dll=14848B, checks=1662
+select: intercepts=7, wrapper=3648B, generated=6948B, dll=13824B, checks=1662
+Nop
+plain: intercepts=0, wrapper=0B, generated=0B, dll=367616B, checks=1772
+all: intercepts=11, wrapper=6388B, generated=9688B, dll=372224B, checks=1772
+table: intercepts=11, wrapper=6526B, generated=9826B, dll=372224B, checks=1772
+select: intercepts=0, wrapper=0B, generated=3300B, dll=369152B, checks=1772
+Ledger
+plain: intercepts=0, wrapper=0B, generated=0B, dll=855040B, checks=1861
+all: intercepts=20, wrapper=5969B, generated=9269B, dll=860672B, checks=1861
+table: intercepts=20, wrapper=6169B, generated=9469B, dll=860672B, checks=1861
+select: intercepts=13, wrapper=3353B, generated=6653B, dll=859136B, checks=1861
+Noda
+plain: intercepts=0, wrapper=0B, generated=0B, dll=386048B, checks=1104
+all: intercepts=36, wrapper=10120B, generated=13420B, dll=392704B, checks=1104
+table: intercepts=36, wrapper=10281B, generated=13581B, dll=392704B, checks=1104
+select: intercepts=0, wrapper=0B, generated=3300B, dll=387584B, checks=1104
+
+Scale: in-process Roslyn Release, serial compilation, UTF-8 without BOM, median of 3, process-wide managed allocations. Fresh and reuse emit the same edited program.
+methods,mode,source_B,marker_B,calls_B,dll_B,fresh_ms,reuse_ms,fresh_alloc_B,reuse_alloc_B
+16,plain,2741,0,0,3584,20.999,18.199,806328,512256
+16,optimized,2741,3300,10169,10240,122.903,130.634,2453640,2081144
+128,plain,21613,0,0,13824,165.301,125.729,4187680,2860048
+128,optimized,21613,3300,77852,52224,1254.434,1426.303,14240960,12711008
+512,plain,86893,0,0,49664,858.462,455.554,15896672,10854544
+512,optimized,86893,3300,313628,201728,1923.067,1512.100,55282944,49675392
+
+Ledger: 292 files, shared compiler=True; times in ms
+1 base rebuild=10586.9 noop=1827.7
+1 field rebuild=12732.1 noop=1587.3
+2 field rebuild=12908.1 noop=1666.8
+2 base rebuild=12043.3 noop=1605.3
+3 base rebuild=11620.2 noop=2144.8
+3 field rebuild=15186.4 noop=1864.7
+Ledger base median ms={'rebuild': 11620.2, 'noop': 1827.7} generated=0 B (calls=0, purity=0) dll=850944 B delta=+0 B
+Ledger field median ms={'rebuild': 12908.1, 'noop': 1666.8} generated=7244 B (calls=3941, purity=3303) dll=855040 B delta=+4096 B
+Nop: 296 files, shared compiler=True; times in ms
+1 base rebuild=6653.3 noop=1655.5
+1 field rebuild=6239.7 noop=1738.2
+2 field rebuild=7240.1 noop=1689.4
+2 base rebuild=6428.3 noop=1759.9
+3 base rebuild=6966.7 noop=1399.5
+3 field rebuild=6875.5 noop=1406.7
+Nop base median ms={'rebuild': 6653.3, 'noop': 1655.5} generated=0 B (calls=0, purity=0) dll=363520 B delta=+0 B
+Nop field median ms={'rebuild': 6875.5, 'noop': 1689.4} generated=4801 B (calls=1498, purity=3303) dll=366080 B delta=+2560 B
+Smart: 3 files, shared compiler=True; times in ms
+1 base rebuild=5362.5 noop=1792.5
+1 field rebuild=5713.0 noop=2051.1
+2 field rebuild=5403.8 noop=1502.5
+2 base rebuild=4737.1 noop=1512.9
+3 base rebuild=5727.2 noop=2124.2
+3 field rebuild=5482.2 noop=1786.4
+Smart base median ms={'rebuild': 5362.5, 'noop': 1792.5} generated=0 B (calls=0, purity=0) dll=8192 B delta=+0 B
+Smart field median ms={'rebuild': 5482.2, 'noop': 1786.4} generated=3303 B (calls=0, purity=3303) dll=9728 B delta=+1536 B

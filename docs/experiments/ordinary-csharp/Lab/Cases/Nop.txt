@@ -1,0 +1,26 @@
+public static partial class Probe
+{
+    private static void Execute()
+    {
+        var item=new Nop.Core.Domain.Catalog.ProductAttributeMapping();
+        if(Command==-1)
+        {
+            foreach(var row in new[]{null,item})
+            for(int i=-1;i<61;i++)
+            {
+                item.AttributeControlTypeId=i;
+                Verify(()=>Nop.Services.Catalog.ProductAttributeExtensions.IsNonCombinable(row));
+                Verify(()=>Nop.Services.Catalog.ProductAttributeExtensions.ShouldHaveValues(row));
+                Verify(()=>Nop.Services.Catalog.ProductAttributeExtensions.ValidationRulesAllowed(row));
+                Verify(()=>Nop.Services.Catalog.ProductAttributeExtensions.CanBeUsedAsCondition(row));
+                Verify(()=>Nop.Core.Domain.Customers.RewardPointsActivatingDelayPeriodExtensions.ToHours(
+                    (Nop.Core.Domain.Customers.RewardPointsActivatingDelayPeriod)i,int.MaxValue));
+                Verify(()=>Nop.Core.Domain.Messages.MessageDelayPeriodExtensions.ToHours((Nop.Core.Domain.Messages.MessageDelayPeriod)i,int.MaxValue));
+            }
+        }
+        Case("Hours/repeat",i=>Nop.Core.Domain.Messages.MessageDelayPeriodExtensions.ToHours(Nop.Core.Domain.Messages.MessageDelayPeriod.Days,5));
+        Case("Attribute/unrelated",i=>{item.DisplayOrder=i;return Nop.Services.Catalog.ProductAttributeExtensions.ShouldHaveValues(item)?1:0;});
+        Case("Attribute/change",i=>{item.AttributeControlTypeId=i&7;return Nop.Services.Catalog.ProductAttributeExtensions.ShouldHaveValues(item)?1:0;});
+        Case("Combination/change",i=>{item.AttributeControlTypeId=i&7;return Nop.Services.Catalog.ProductAttributeExtensions.IsNonCombinable(item)?1:0;});
+    }
+}

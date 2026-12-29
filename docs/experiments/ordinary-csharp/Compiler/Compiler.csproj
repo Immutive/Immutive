@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);RSEXPERIMENTAL002</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.dll" Private="false" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.CSharp.dll" Private="false" />
+    <Compile Include="../../../../products/Purity/src/Immutive.Purity/*.cs" Link="Purity/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

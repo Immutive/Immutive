@@ -1,0 +1,113 @@
+using System;
+using System.Text;
+using System.Diagnostics;
+using System.Reflection;
+using System.Collections.Generic;
+using System.Globalization;
+
+public static partial class Probe
+{
+    public static int Hits;
+    private static readonly StringBuilder Results = new();
+    private static int Checks;
+    private static int Command;
+    private static long sink;
+    private static FieldInfo[] Slots() =>
+        typeof(Probe).Assembly.GetType("AutoField.Calls")?.GetFields(BindingFlags.Static|BindingFlags.NonPublic) ?? [];
+    private static void Reset()
+    {
+        foreach(var f in Slots()) f.SetValue(null,null);
+        Hits=0;
+    }
+    // Cloning an array allocates the same sized object, including its header.
+    // Strings kept alive by the entries and thread infrastructure are separate.
+    private static (long slotBytes,int strings,int chars) Retained()
+    {
+        long retained=0;
+        var refs=new HashSet<object>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+        int chars=0;
+        foreach(var f in Slots())
+        {
+            if(f.GetValue(null) is not Array a)continue;
+            long initial=GC.GetAllocatedBytesForCurrentThread();
+            object copy=a.Clone();
+            retained+=GC.GetAllocatedBytesForCurrentThread()-initial;
+            GC.KeepAlive(copy);
+            foreach(object row in a)
+            foreach(var key in row.GetType().GetFields())
+                if(key.GetValue(row) is string s && refs.Add(s)) chars+=s.Length;
+        }
+        return(retained,refs.Count,chars);
+    }
+
+    private static void Verify(Func<object> action)
+    {
+        Checks++;
+        string value;
+        try
+        {
+            object x=action();
+            value=x switch {
+                decimal d => string.Join("/",decimal.GetBits(d)),
+                double d => BitConverter.DoubleToInt64Bits(d).ToString(),
+                float f => BitConverter.SingleToInt32Bits(f).ToString(),
+                null => "<null>",
+                _ => x.ToString()
+            };
+        }
+        catch(Exception ex) { value="!"+ex.GetType().Name+"/"+(ex as ArgumentException)?.ParamName; }
+        Results.Append(value.Length).Append(':').Append(value);
+    }
+
+    private static void Case(string label,Func<int,long> call,int count=20000)
+    {
+        if(Command==-1)
+        {
+            for(int i=0;i<257;i++) Verify(()=>call(i));
+            return;
+        }
+        for(int i=0;i<1500;i++) sink=call(i);
+        Reset();
+        long first=GC.GetAllocatedBytesForCurrentThread();
+        sink=call(0);
+        first=GC.GetAllocatedBytesForCurrentThread()-first;
+        if(Command==-2)
+        {
+            for(int i=1;i<4096;i++) sink=call(i);
+            Results.Append(label).Append('=').Append(Hits).Append(' ');
+            return;
+        }
+        // Single warm-code call with empty caches. Reflection is outside timing.
+        var empty=new double[31];
+        for(int i=0;i<empty.Length;i++)
+        {
+            Reset();
+            long t=Stopwatch.GetTimestamp();
+            sink=call(0);
+            empty[i]=(Stopwatch.GetTimestamp()-t)*(1e9/Stopwatch.Frequency);
+        }
+        Array.Sort(empty);
+        double[] times=new double[9],alloc=new double[9];
+        for(int run=0;run<times.Length;run++)
+        {
+            long startBytes=GC.GetAllocatedBytesForCurrentThread(), start=Stopwatch.GetTimestamp(), sum=0;
+            for(int i=0;i<count;i++)sum=unchecked(sum+call(i));
+            times[run]=Stopwatch.GetElapsedTime(start).TotalNanoseconds/count;
+            alloc[run]=(GC.GetAllocatedBytesForCurrentThread()-startBytes)/(double)count;
+            sink=sum;
+        }
+        var held=Retained();
+        Array.Sort(times); Array.Sort(alloc);
+        Results.AppendLine(FormattableString.Invariant($"{label},{times[4]:F2},{times[2]:F2},{times[6]:F2},{alloc[4]:F2},{first},{held.slotBytes},{held.strings},{held.chars},{empty[15]:F0}"));
+    }
+
+    public static string Run(int command)
+    {
+        Command=command;
+        Results.Clear();
+        Checks=0;
+        if(command==0)Results.AppendLine("case,ns,p25,p75,bytes,firstBytes,slotBytes,strings,chars,emptyNs");
+        Execute();
+        return command==-1?Checks+"|"+Results:Results.ToString();
+    }
+}

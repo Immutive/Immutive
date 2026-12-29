@@ -1,0 +1,28 @@
+public static partial class Probe
+{
+    private static void Execute()
+    {
+        decimal[] prices=new decimal[256];
+        for(int i=0;i<prices.Length;i++)prices[i]=105.42m+i;
+        if(Command==-1)
+        {
+            for(int j=0;j<3;j++)
+            foreach(decimal p in new[]{0m,1m,1.00m,-1m,decimal.MaxValue,decimal.MinValue,0.0000000000000000000000000001m})
+            foreach(decimal cost in new[]{1.00m,1m,0m,decimal.MinValue,0.001m})
+                Verify(()=>Smartstore.NumericExtensions.ToTaxPercentage(p,cost));
+            foreach(var n in new[]{0,1,1,220,255})
+            {
+                Verify(()=>Smartstore.NumericExtensions.Clamp((byte)n,(byte)1,(byte)200));
+                Verify(()=>Smartstore.NumericExtensions.Clamp((uint)n,1u,200u));
+                Verify(()=>Smartstore.NumericExtensions.Clamp((float)n,1f,200f));
+            }
+            foreach(double d in new[]{0d,-0d,double.NaN,BitConverter.Int64BitsToDouble(0x7ff8000000000001),double.PositiveInfinity})
+                Verify(()=>Smartstore.NumericExtensions.Clamp(d,-1d,1d));
+        }
+        Case("Tax/repeat",i=>(long)Smartstore.NumericExtensions.ToTaxPercentage(prices[0],97.91m));
+        Case("Tax/cycle8",i=>(long)Smartstore.NumericExtensions.ToTaxPercentage(prices[i&7],97.91m));
+        Case("Tax/change",i=>(long)Smartstore.NumericExtensions.ToTaxPercentage(prices[i&255],97.91m));
+        Case("Clamp/repeat",i=>Smartstore.NumericExtensions.Clamp(81,1,99));
+        Case("Clamp/change",i=>Smartstore.NumericExtensions.Clamp(i,1,99));
+    }
+}

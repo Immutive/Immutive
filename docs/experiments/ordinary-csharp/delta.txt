@@ -1,0 +1,50 @@
+Delta 19/27 generated reductions; 40820 direct comparisons. State=48 B, witness=32 B incl. input root and shared delegate references.
+Cart: captures=7, hits=1, deltas=4
+ImmutableList 16 lines, one edit, first hit at 0
+SetItem only                         274.9 ns     224.0 B/op
+Count baseline                       925.6 ns      72.0 B/op
+Count capture                        498.1 ns       0.0 B/op
+Count read                             3.4 ns       0.0 B/op
+Count edit + LINQ                  1,162.1 ns     320.0 B/op
+Count edit + foreach                 454.8 ns     248.0 B/op
+Count edit + delta                   392.0 ns     248.0 B/op
+Sum edit + LINQ                    1,663.3 ns     320.0 B/op
+Sum edit + delta                     715.6 ns     248.0 B/op
+Any baseline                         432.1 ns      72.0 B/op
+Any capture                          690.5 ns       0.0 B/op
+Any edit + LINQ                      935.7 ns     320.0 B/op
+Any edit + delta                     273.5 ns     248.0 B/op
+Any capture witness                   82.1 ns       0.0 B/op
+Any edit + witness                   279.0 ns     248.0 B/op
+Any erase + LINQ                   1,905.0 ns     376.0 B/op
+Any erase + delta                    614.8 ns     304.0 B/op
+Any erase + witness                  973.4 ns     304.0 B/op
+Chain edit + LINQ                  1,637.1 ns     320.0 B/op
+Cart session object 224 B, incl. 3 slots and edit pair, excluding roots.
+Cart Count cold miss                 358.5 ns       0.0 B/op
+Cart Count repeat                     25.8 ns       0.0 B/op
+Cart edit + Count                    518.2 ns     248.0 B/op
+ImmutableList 1000000 lines, one edit, first hit at 0
+SetItem only                         995.2 ns    1064.0 B/op
+Count baseline               105,694,700.0 ns      72.0 B/op
+Count capture                 78,244,500.0 ns       0.0 B/op
+Count read                             3.4 ns       0.0 B/op
+Count edit + LINQ            112,891,200.0 ns    1160.0 B/op
+Count edit + foreach          56,558,500.0 ns    1088.0 B/op
+Count edit + delta                   640.7 ns    1088.0 B/op
+Sum edit + LINQ               92,637,200.0 ns    1160.0 B/op
+Sum edit + delta                     592.5 ns    1088.0 B/op
+Any baseline                         463.2 ns      72.0 B/op
+Any capture                   70,847,500.0 ns       0.0 B/op
+Any edit + LINQ                    1,176.0 ns    1160.0 B/op
+Any edit + delta                     780.9 ns    1088.0 B/op
+Any capture witness                  126.4 ns       0.0 B/op
+Any edit + witness                 1,156.0 ns    1088.0 B/op
+Any erase + LINQ              96,477,900.0 ns    1216.0 B/op
+Any erase + delta                  2,093.0 ns    1144.0 B/op
+Any erase + witness           67,937,100.0 ns    1144.0 B/op
+Chain edit + LINQ             94,808,200.0 ns    1160.0 B/op
+Cart session object 224 B, incl. 3 slots and edit pair, excluding roots.
+Cart Count cold miss          70,201,300.0 ns       0.0 B/op
+Cart Count repeat                     25.3 ns       0.0 B/op
+Cart edit + Count                  7,717.8 ns    1088.0 B/op

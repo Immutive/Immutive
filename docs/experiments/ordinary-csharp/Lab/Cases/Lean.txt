@@ -1,0 +1,28 @@
+public static partial class Probe
+{
+    private static void Execute()
+    {
+        string[] money=new string[256];
+        for(int i=0;i<money.Length;i++)money[i]=(i+5000).ToString(CultureInfo.InvariantCulture)+".03141592653589793238";
+        string[] fresh=Array.ConvertAll(money,s=>new string(money[0].ToCharArray()));
+        if(Command==-1)
+        {
+            foreach(string s in new[]{null,"","nan","-0","-1e999","123.456","10000000000000000000000000000000000000","13","  13","１４２"})
+            for(int j=0;j<2;j++)
+            {
+                Verify(()=>QuantConnect.Parse.Decimal(s));
+                Verify(()=>QuantConnect.Parse.Long(s));
+                Verify(()=>QuantConnect.Parse.Long(s,NumberStyles.Integer));
+                Verify(()=>QuantConnect.Parse.Double(s));
+                Verify(()=>QuantConnect.Parse.Int(s));
+                Verify(()=>QuantConnect.Parse.Decimal(s,NumberStyles.Currency));
+            }
+        }
+        Case("Decimal/repeat",i=>(long)QuantConnect.Parse.Decimal(money[0]));
+        Case("Decimal/cycle8",i=>(long)QuantConnect.Parse.Decimal(money[i&7]));
+        Case("Decimal/change",i=>(long)QuantConnect.Parse.Decimal(money[i&255]));
+        Case("Decimal/newRef",i=>(long)QuantConnect.Parse.Decimal(fresh[i&255]));
+        Case("Double/repeat",i=>(long)QuantConnect.Parse.Double(money[0]));
+        Case("Double/change",i=>(long)QuantConnect.Parse.Double(money[i&255]));
+    }
+}

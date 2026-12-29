@@ -1,0 +1,42 @@
+public static partial class Probe
+{
+    private static void Execute()
+    {
+        using var acquired=new NLedger.MainApplicationContext().AcquireCurrentThread();
+        var prefix=new string('p',90);
+        string key=prefix+"-amount", name=prefix+"_amount";
+        var opts=new NLedger.Scopus.OptionCollection();
+        opts.Add(new NLedger.Scopus.Option(name));
+        opts.AddLookupOpt(name);
+        var keys=new string[128];
+        for(int i=0;i<keys.Length;i++) keys[i]=prefix+"-amoun"+(char)(i+40);
+        var records=new string[64];
+        for(int i=0;i<records.Length;i++)records[i]="P USD "+i+" JPY\r\n"+new string('t',500)+"\n"+new string('v',500);
+        if(Command==-1)
+        {
+            foreach(var s in new[]{null,"","\n","\rA","a","ab\r","a\rb","abc\n","日本語\r\n二行目",new string('y',300)})
+            {
+                Verify(()=>NLedger.Utility.StringExtensions.GetFirstLine(s));
+                Verify(()=>ReferenceEquals(s,NLedger.Utility.StringExtensions.GetFirstLine(s)));
+                Verify(()=>ReferenceEquals(NLedger.Utility.StringExtensions.GetFirstLine(s),NLedger.Utility.StringExtensions.GetFirstLine(s)));
+                Verify(()=>NLedger.Xacts.XactBase.AccountEndsWithSpecialChar(s));
+                Verify(()=>NLedger.Scopus.OptionCollection.IsEq(s,s));
+            }
+            Verify(()=>opts.LookupOption(key)!=null);
+            foreach(var flag in new[]{0,int.MaxValue,int.MaxValue,int.MinValue})
+                Verify(()=>NLedger.Extensibility.Export.FlagsAdapter.EnumToInt(flag));
+            var example = new NLedger.Scopus.Option("example");
+            foreach(var option in new[]{example,example,null,null})
+                Verify(()=>NLedger.Scopus.Option.IsNotNullAndHandled(option));
+            foreach (var parent in new object[]{new(),new(),null})
+                Verify(()=>ReferenceEquals(opts.LookupOption(key,parent).Parent,parent));
+        }
+        Case("OptionLookup/repeat",i=>opts.LookupOption(key)!=null?1:0);
+        Case("OptionLookup/change",i=>opts.LookupOption(keys[i&127])!=null?1:0);
+        Case("Equal/repeat",i=>NLedger.Scopus.OptionCollection.IsEq(key,name)?1:0);
+        Case("Equal/change",i=>NLedger.Scopus.OptionCollection.IsEq(keys[i&127],name)?1:0);
+        Case("Account/repeat",i=>NLedger.Xacts.XactBase.AccountEndsWithSpecialChar(name)?1:0);
+        Case("FirstLine/1KiB",i=>NLedger.Utility.StringExtensions.GetFirstLine(records[i&63]).Length,4000);
+        Case("FirstLine/short",i=>NLedger.Utility.StringExtensions.GetFirstLine(keys[i&127]).Length,8000);
+    }
+}

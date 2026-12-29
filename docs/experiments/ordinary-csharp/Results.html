@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>入力を変えて比べる C# の実行性能 ｜ Immutive #407</title>
+<style>
+:root { color-scheme:light; --ink:#123137; --muted:#4f6669; --edge:#cfdddb; --accent:#006956; --soft:#def5ed }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:#f3f7f5; font:16px/1.55 system-ui,"Noto Sans CJK JP",sans-serif; font-variant-numeric:tabular-nums }
+main { margin:20px auto; width:min(1020px,94%); overflow-wrap:anywhere }
+header,.line { display:flex; justify-content:space-between; align-items:center; gap:6px 15px; flex-wrap:wrap }
+header { border-bottom:1px solid var(--edge); padding-bottom:9px }
+header strong { color:var(--accent); font-size:1.1rem; display:flex; align-items:center; gap:8px }
+small,footer,p { color:var(--muted); font-size:.9rem }
+h1,h2,p { margin:0 }
+h1 { margin:15px 0 5px; font-size:clamp(1.3rem,3vw,1.9rem); line-height:1.35 }
+h2 { font-size:1.08rem }
+section { border:1px solid var(--edge); background:white; border-radius:15px; padding:16px 20px; margin-top:14px }
+.pick { display:grid; grid-template-columns:2fr 3fr; gap:9px 16px }
+label,fieldset { font-size:.9rem; font-weight:650; min-width:0 }
+select,button { font:inherit; color:inherit; background:white; border:1px solid #a8bfbd; border-radius:8px; min-height:42px; padding:7px 12px; cursor:pointer }
+select { width:100%; display:block; margin-top:4px; font-size:1rem }
+button:hover,select:hover { border-color:var(--accent) }
+:focus-visible { outline:3px solid #217bc1; outline-offset:2px }
+#detail { margin-top:10px; color:var(--ink) }
+fieldset { border:0; margin:12px 0 0; padding:0 }
+legend { padding:0 }
+#workloads { display:flex; flex-wrap:wrap; gap:6px; margin-top:5px }
+[aria-pressed=true] { background:var(--ink); color:white; border-color:var(--ink) }
+#summary { color:var(--accent); font-weight:650; font-size:.97rem; margin:6px 0 10px }
+#bars { display:grid; gap:8px }
+.bar { display:grid; grid-template-columns:7rem 1fr minmax(6rem,auto); gap:12px; align-items:center; font-size:.9rem }
+.bar > :last-child { text-align:right }
+.track { height:15px; background:#edf3f1; border-radius:4px; overflow:hidden }
+.track i { display:block; height:100%; background:#6c9097; border-radius:4px }
+.bar:first-child i { background:var(--ink) }
+.bar.best i { background:var(--accent) }
+.best { color:var(--accent); font-weight:700 }
+table { border-collapse:collapse; width:100%; font-size:.9rem; margin-top:10px }
+th,td { text-align:right; padding:8px 6px; border-bottom:1px solid var(--edge) }
+th:first-child { text-align:left }
+thead th { background:#f2f6f5; color:var(--muted); font-size:.83rem; font-weight:600 }
+tbody .best { background:var(--soft); color:var(--ink); font-weight:400 }
+.note { margin-top:10px; font-size:.84rem }
+footer { margin:14px 2px 22px; font-size:.85rem }
+@media(max-width:740px) {
+  main { margin-top:12px }
+  section { padding:12px; margin-top:10px }
+  .pick { grid-template-columns:1fr }
+  .bar { grid-template-columns:4.8rem 1fr 5.8rem; font-size:.82rem; gap:6px }
+  table,tbody { display:block }
+  thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+  tbody { display:grid; grid-template-columns:1fr 1fr; gap:7px }
+  tr { border:1px solid var(--edge); border-radius:8px; padding:6px 9px; display:block }
+  th,td { display:block; border:0; padding:2px 0; font-size:.82rem }
+  td { display:flex; justify-content:space-between; gap:5px; flex-wrap:wrap }
+  td::before { content:attr(data-label); color:var(--muted); text-align:left }
+  tbody th { border-bottom:1px solid var(--edge); margin-bottom:4px }
+}
+@media(max-width:540px) {
+  tbody { grid-template-columns:1fr }
+  #workloads button { padding:6px 9px; flex-grow:1 }
+}
+
+nav:not([hidden]) {display:flex;flex-wrap:wrap;gap:6px;margin:15px 0 6px}
+pre {white-space:pre-wrap;overflow-wrap:anywhere;font-size:.9rem;color:#f3f7f5;background:var(--ink);padding:14px;border-radius:9px}
+#compare {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:10px;margin:10px 0}
+#compare div {padding:12px;border-radius:8px;background:#f3f7f5}
+#compare .best {background:var(--soft)}
+#compare b {display:block;font-size:1.3rem}
+#edit-note {margin-top:10px}
+</style>
+<main>
+<header>
+<strong><svg aria-hidden="true" width="21" height="21" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 4h18M2 11h18M2 18h18"/><path stroke="#f3f7f5" stroke-width="4" d="M8 4h4M14 11h4M4 18h4"/></svg>Immutive</strong>
+<small>実験 #407　.NET 10 / C#</small>
+</header>
+<h1>同じ C# でも、入力が変わると速さはどう変わる？</h1>
+<nav aria-label="実験を選ぶ" hidden><button id="apps" aria-pressed="true">公開コードの処理</button><button id="million" aria-pressed="false">明細を1件編集する</button></nav>
+<div id="live"><p>元のメソッドをそのまま使い、実験用の入力で4方式を比べました。処理を選び、入力の渡し方を切り替えてください。</p>
+<noscript>結果の切り替えには JavaScript が必要です。</noscript>
+<p id="empty" hidden>これは表示用のひな型です。実測値の入った HTML を開いてください。</p>
+<div id="app" hidden>
+<section aria-label="実験の条件">
+<div class="pick">
+<label>対象プロジェクト<select id="group"></select></label>
+<label>処理<select id="task"></select></label>
+</div>
+<p id="detail"></p>
+<fieldset><legend>入力の渡し方</legend><div id="workloads"></div></fieldset>
+</section>
+<section aria-label="実行時間の比較">
+<div class="line"><h2>1回の実行時間</h2><small>棒が短いほど高速　単位はナノ秒</small></div>
+<p id="summary" role="status"></p>
+<div id="bars"></div>
+<p class="note">「通常」は元の処理です。「直前1件」と「16枠」は再利用する結果を保存できる数を変えています。「選別」は処理の形や戻り値の型で最適化の対象を絞ります。</p>
+</section>
+<section aria-label="実測値">
+<div class="line"><h2>時間とメモリの内訳</h2><small>最短の実測値を緑で表示</small></div>
+<table id="metrics">
+<thead><tr><th scope="col">方式</th><th scope="col">時間<br>ns / 回</th><th scope="col">定常割当<br>B / 回</th><th scope="col">キャッシュ配列<br>B / スレッド</th><th scope="col">保持文字数<br>文字</th><th scope="col">初回割当<br>B</th><th scope="col">省略・置換<br>回</th></tr></thead>
+<tbody></tbody>
+</table>
+<p class="note">キャッシュは処理ごとにスレッド単位で保持します。配列のサイズには参照先の文字列を含めず、同じ参照は1度だけ文字数に数えています。初回割当はウォームアップ後にキャッシュを空にして測りました。</p>
+<p class="note">省略・置換は4,096回の呼び出しで結果を再利用した回数と、生成した専用処理で置き換えた回数の合計です。内部の呼び出しも数えるため、4,096回を超えることがあります。</p>
+</section>
+<footer>公開アプリやライブラリから選んだメソッドでの測定です。アプリ全体での効果は入力の分布や呼び出し頻度で変わります。表示は記録済みの値で、小さな差には測定のばらつきも含まれます。</footer>
+</div>
+</div>
+<div id="delta" hidden>
+<p>こちらは比較用に書いた C# です。最初の1件だけが条件を満たす不変リストで、最初の集計と編集後の差を測りました。</p>
+<section>
+<div class="pick">
+<label>明細の件数<select id="size"><option value="1000000">100万件</option><option value="16">16件</option></select></label>
+<label>計算と操作<select id="action">
+<option value="edit">Count　末尾の明細を変更</option>
+<option value="cold">Count　初めてのリストを集計</option>
+<option value="repeat">Count　何も変えず再確認</option>
+<option value="sum">Sum　末尾の明細を変更</option>
+<option value="any">Any　末尾の行も対象に変更</option>
+<option value="erase">Any　唯一の該当行を対象外に変更</option>
+</select></label>
+</div>
+<pre id="example"></pre>
+<p id="story"></p>
+</section>
+<section>
+<div class="line"><h2>1操作の実測値</h2><small>初回と繰り返しの両方を比べてください</small></div>
+<div id="compare" aria-live="polite"></div>
+<p id="edit-note"></p>
+<p class="note">changed はフラグをオンにした明細、removed はオフにした明細です。金額が1万円以上、日数が正、かつフラグがオンなら該当します。Sum はフラグがオンの行だけを合計します。変更時の数値には、どの方式も ImmutableList の SetItem が含まれます。</p>
+</section>
+<footer>元のルールと呼び出しを保つ方式では、実験用プロジェクトの設定と、外側の同期処理を囲む Session が必要です。監視外の更新や分岐では通常の全件評価からやり直します。時間は記録済みで、ブラウザーでは C# を実行しません。</footer>
+</div>
+</main>
+<script>
+"use strict";
+const data = /*DATA*/null;
+const el = id => document.getElementById(id);
+const project = {Ledger:"NLedger",Noda:"Noda Time",Smart:"Smartstore",Nop:"nopCommerce",Lean:"QuantConnect LEAN"};
+const fields = ["ns","bytes","slotBytes","chars","firstBytes","hits"];
+const labels = ["時間（ns / 回）","定常割当（B / 回）","配列（B / スレッド）","保持文字数","初回割当（B）","省略・置換（回）"];
+const format = new Intl.NumberFormat("ja-JP",{maximumFractionDigits:2});
+const num = value => format.format(value);
+function make(tag, text, css) {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (css) node.className = css;
+  return node;
+}
+function show(workload, index) {
+  Array.from(el("workloads").children).forEach((button,i) => button.setAttribute("aria-pressed", String(i === index)));
+  const modes = workload.modes;
+  const base = modes[0];
+  const min = Math.min(...modes.map(m=>m.ns));
+  const max = Math.max(...modes.map(m=>m.ns));
+  const best = modes.filter(m=>m.ns===min).map(m=>m.name).join("・");
+  el("summary").textContent = "最短は「" + best + "」で " + num(min) + " ns。" +
+    (min < base.ns ? "通常より1回あたり " + num(base.ns-min) + " ns 短くなりました。" : "");
+  const body = el("metrics").tBodies[0];
+  body.replaceChildren();
+  el("bars").replaceChildren();
+  for (const mode of modes) {
+    const bar = make("div",null,mode.ns===min?"bar best":"bar");
+    const track = make("div",null,"track");
+    const fill = make("i");
+    fill.style.width = (max ? mode.ns/max*100 : 0) + "%";
+    track.append(fill);
+    bar.append(make("span",mode.name),track,make("b",num(mode.ns)+" ns"));
+    el("bars").append(bar);
+    const tr = body.insertRow();
+    if (mode.ns===min) tr.className="best";
+    const label = make("th",mode.name);
+    label.scope = "row";
+    tr.append(label);
+    fields.forEach((field,i)=>{
+      const cell = tr.insertCell();
+      cell.textContent = num(mode[field]);
+      cell.dataset.label = labels[i];
+    });
+  }
+}
+function chooseTask() {
+  const task = data[Number(el("task").value)];
+  el("detail").textContent = task.detail;
+  el("workloads").replaceChildren();
+  task.workloads.forEach((workload,i)=>{
+    const button = make("button",workload.label);
+    button.type = "button";
+    button.addEventListener("click",()=>show(workload,i));
+    el("workloads").append(button);
+  });
+  show(task.workloads[0],0);
+}
+function chooseGroup() {
+  el("task").replaceChildren();
+  data.forEach((task,i)=>{
+    if (task.group===el("group").value)
+      el("task").add(new Option(task.label,String(i)));
+  });
+  chooseTask();
+}
+const edits = /*EDITS*/null;
+function view(showEdits) {
+  el("live").hidden=showEdits;
+  el("delta").hidden=!showEdits;
+  el("apps").setAttribute("aria-pressed",String(!showEdits));
+  el("million").setAttribute("aria-pressed",String(showEdits));
+}
+function refreshEdit() {
+  const values = edits[el("size").value];
+  const action = el("action").value;
+  const [query, names, note] = {
+    edit:["Count",["Chain edit + LINQ","Cart edit + Count"],"直前の集計を使い、変更前の1行分を引いて変更後の1行分を足します。条件に合う行が1件から2件に増える場合と元に戻る場合を交互に測りました。"],
+    cold:["Count",["Count baseline","Cart Count cold miss"],"準備済みの集計がないときは、差分方式も全行を調べます。内容がほぼ同じでも別のリストであれば再利用しません。"],
+    repeat:["Count",["Count baseline","Cart Count repeat"],"前に見たのと同じ不変リストなら、明細を1行も読み直さずに済みます。"],
+    sum:["Sum",["Sum edit + LINQ","Sum edit + delta"],"2万円が4万円になります。集計中に整数があふれる可能性があれば、元の式を実行して例外も再現します。"],
+    any:["Any",["Any edit + LINQ","Any edit + delta","Any edit + witness"],"最初の明細だけで「ある」と言えます。全件の該当数を覚える方法と、該当した先頭の位置だけを覚える方法を比べます。"],
+    erase:["Any",["Any erase + LINQ","Any erase + delta","Any erase + witness"],"該当していた先頭の行を外します。位置しか覚えていないと、ほかに該当する行がないことを最後まで確認する必要があります。"]
+  }[action];
+  const cart=query==="Count";
+  const line=action==="erase"?"0":"lines.Count - 1";
+  const next=action==="erase"?"removed":"changed";
+  const change=["cold","repeat"].includes(action)?"":"var i = "+line+";\nlines = "+
+    (cart?"Cart.Edit(lines, i, ":"lines.SetItem(i, ")+next+");\n";
+  el("example").textContent=change+"var result = "+(cart?"Cart.Count(lines);":"Rules."+query+"Direct(lines);");
+  el("story").textContent=note;
+  el("compare").replaceChildren();
+  const best=Math.min(...names.map(n=>values[n].ns));
+  names.forEach((n,i)=>{
+    const {ns,bytes}=values[n];
+    const time = ns>=1e6 ? num(ns/1e6)+" ms" : ns>=1000 ? num(ns/1000)+" µs" : num(ns)+" ns";
+    const card=make("div",["元の LINQ",cart?"呼び出しを自動で置換":"該当数・合計を保持","先頭の該当位置を保持"][i],ns===best?"best":"");
+    card.append(make("b",time),make("small","割当 "+num(bytes)+" B / 操作"));
+    el("compare").append(card);
+  });
+  el("edit-note").textContent=cart?"Cart.Edit の中の SetItem と、Cart.Count の中の集計を生成コードが捕捉します。準備したセッションの割当は "+num(values.session)+" B。リスト本体と共有ノードは別です。":"コードは比較元です。差分方式は生成した集計専用の入口を直接使って測りました。初回の集計費用は含みません。";
+}
+if (data?.length) {
+  if (edits) {
+    document.querySelector("nav").hidden=false;
+    el("apps").onclick=()=>view(false);
+    el("million").onclick=()=>view(true);
+    el("action").onchange=el("size").onchange=refreshEdit;
+    refreshEdit();
+  }
+  for (const name of new Set(data.map(t=>t.group)))
+    el("group").add(new Option(project[name] || name,name));
+  el("group").addEventListener("change",chooseGroup);
+  el("task").addEventListener("change",chooseTask);
+  el("app").hidden=false;
+  chooseGroup();
+} else el("empty").hidden=false;
+</script>
+</html>
