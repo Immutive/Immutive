@@ -77,6 +77,55 @@ public class GroupedValueTests
     }
 
     [Fact]
+    public void InitialLookupProjectsEachItemOnceWithDistinctPolicies()
+    {
+        int reads = 0;
+        IEnumerable<string?> Once()
+        {
+            Assert.Equal(1, ++reads);
+            yield return "A";
+            yield return null;
+            yield return "a";
+        }
+        string[] values = ["first", "second", "third"];
+        int projected = 0;
+        var lookup = Once().ToValueLookup(key => key, _ => values[projected++],
+            StringComparer.OrdinalIgnoreCase, StringComparer.Ordinal);
+        Assert.Same(StringComparer.OrdinalIgnoreCase, lookup.KeyComparer);
+        Assert.Same(StringComparer.Ordinal, lookup["a"].ElementComparer);
+        Assert.Equal(new[] { "first", "third" }, lookup["a"]);
+        Assert.Equal(new[] { "second" }, lookup[null]);
+    }
+
+    [Fact]
+    public void FailedAppendBeforeFirstBuildKeepsPrefixAcrossCollidingUpdates()
+    {
+        static IEnumerable<int> Fail()
+        {
+            yield return 1;
+            throw new FormatException();
+        }
+
+        var key = new string('X', 2);
+        var builder = new ValueLookupBuilder<string, int>(new CollisionPolicy());
+        builder.Add("Y", 7);
+        Assert.Throws<FormatException>(() => builder.AddRange(key, Fail()));
+        var first = builder.Build();
+        builder.AddRange("xx", [2, 2]);
+        builder.Add("Z", 3);
+        var next = builder.Build();
+
+        Assert.Equal(new[] { 1 }, first["xx"]);
+        Assert.Empty(first["Z"]);
+        Assert.Equal(new[] { 1, 2, 2 }, next[key]);
+        Assert.Equal(new[] { 3 }, next["z"]);
+        Assert.Same(key, Assert.Single(next, group => group.Key == "XX").Key);
+        Assert.Equal(new[] { 7 }, first["Y"]);
+        Assert.Same(first["Y"], next["y"]);
+        Assert.Same(next, builder.Build());
+    }
+
+    [Fact]
     public void SnapshotsKeepSpansAndPolicies()
     {
         var policy = StringComparer.OrdinalIgnoreCase;
