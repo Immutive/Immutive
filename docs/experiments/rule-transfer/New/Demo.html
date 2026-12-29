@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ルールを変えたら、明細は何行読み直す？ ｜ Immutive</title>
+<style>
+:root {
+  color-scheme:light;
+  --ink:#122e34; --muted:#50676a; --edge:#d2dfde; --teal:#006855; --tint:#e0f4ec;
+  --warm:#924509; --peach:#fff0db; --red:#912842; --rose:#ffe8ee;
+}
+* { box-sizing:border-box }
+body { margin:0; background:#f4f7f5; color:var(--ink); font:16px/1.55 system-ui,"Noto Sans CJK JP",sans-serif; font-variant-numeric:tabular-nums }
+main { width:min(1080px,94%); margin:20px auto 28px; overflow-wrap:anywhere }
+header, .line { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:4px 12px }
+header,footer,.sub { color:var(--muted); font-size:.87rem }
+header { border-bottom:1px solid var(--edge); padding-bottom:11px }
+header b { display:flex; align-items:center; gap:8px; color:var(--teal); font-size:1.05rem }
+h1,h2,p,fieldset { margin:0 }
+h1 { font-size:clamp(1.3rem,3vw,1.95rem); margin-top:12px; line-height:1.4 }
+h2,legend { font-size:1.04rem; font-weight:700 }
+fieldset { padding:0; border:0; min-width:0 }
+legend { padding:0 }
+button { cursor:pointer; text-align:left; font:inherit; font-size:.9rem; min-height:43px; color:inherit; border:1px solid #bacdc9; border-radius:9px; background:white }
+button:hover { border-color:var(--teal) }
+button:focus-visible,input:focus-visible { outline:3px solid #0677b5; outline-offset:2px }
+#scenarios { display:flex; flex-wrap:wrap; gap:7px; margin:14px 0 12px }
+#scenarios button { padding:8px 13px; font-weight:600 }
+#scenarios [aria-pressed=true] { color:white; background:var(--ink); border-color:var(--ink) }
+#description { font-size:.96rem; margin:4px 0 14px }
+.paper { background:white; border:1px solid var(--edge); border-radius:16px; overflow:hidden }
+.rules,.work,.tables { display:grid; grid-template-columns:1fr 1fr }
+.rules { border-bottom:1px solid var(--edge); background:#fafcfb; position:relative }
+.rules::after { content:"→"; position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:1.4rem; color:var(--teal) }
+.rules > div { padding:12px 22px 15px; min-width:0 }
+.rules .sub { display:block; margin-bottom:4px; font-weight:600 }
+.rules strong { font-size:1.07rem; white-space:pre-wrap }
+.work > div { padding:16px 20px; min-width:0 }
+#plans { display:grid; gap:6px }
+.plan { display:grid; grid-template-columns:minmax(0,1fr) 6.4rem 6.3rem; gap:6px; align-items:center; padding:9px 12px }
+.plan > :not(:first-child) { text-align:right }
+.plan b { display:flex; align-items:center; gap:9px }
+.plan b::before { content:""; flex:none; width:12px; height:12px; border:1px solid #8baca5; border-radius:50%; background:white }
+.plan[aria-pressed=true] { border-color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal); background:#f0fcf6; color:var(--teal) }
+.plan[aria-pressed=true] b::before { background:var(--teal); border-color:var(--teal); box-shadow:inset 0 0 0 3px white }
+.sub.plan { padding:8px 13px 5px; font-size:.8rem }
+#result { border-left:1px solid var(--edge); display:flex; flex-direction:column; gap:9px; justify-content:center }
+#result[data-state="決定"] { --fg:var(--teal); --bg:var(--tint) }
+#result[data-state="追加読取"] { --fg:var(--warm); --bg:var(--peach) }
+#result[data-state="失効"] { --fg:var(--red); --bg:var(--rose) }
+#status { padding:4px 10px; font-weight:700; border-radius:6px; font-size:.85rem; background:var(--bg); color:var(--fg) }
+.metrics { display:grid; grid-template-columns:1.35fr 1fr .9fr; border:1px solid var(--edge); border-radius:10px; padding:9px 0 }
+.metrics > div { padding:0 8px; min-width:0 }
+.metrics > div+div { border-left:1px solid var(--edge) }
+.metrics b { display:block; font-size:clamp(.96rem,1.65vw,1.17rem) }
+.metrics span { color:var(--muted); font-size:.8rem }
+#answer { color:var(--fg) }
+#explanation { font-size:.92rem }
+#examples { margin-top:18px }
+#examples p { margin:3px 0 10px; font-size:.91rem }
+.picker { display:flex; align-items:center; gap:12px; padding:6px 14px; margin-bottom:10px }
+.picker label { font-size:.92rem; font-weight:bold }
+.track { flex:1; display:flex; gap:9px; align-items:center; color:var(--muted); font-size:.85rem }
+.track input { flex:1; min-width:0; width:100%; margin:0; height:36px; accent-color:var(--teal); cursor:pointer }
+#selectedCount { min-width:3em; text-align:right; font-size:1.2rem; font-weight:bold; color:var(--teal) }
+#high caption { color:var(--teal); background:var(--tint) }
+.tables { gap:14px }
+table { font-size:.9rem; width:100%; border-collapse:collapse; text-align:center; table-layout:fixed }
+caption { padding:10px 12px; text-align:left; font-size:.96rem; font-weight:bold; background:#edf3f0 }
+th,td { padding:5px 2px; border-bottom:1px solid #e4ece9 }
+th { color:var(--muted); font-size:.83rem; font-weight:500 }
+thead th:first-child { width:8% }
+thead th:nth-child(2) { width:28% }
+thead th:nth-child(3) { width:19% }
+tbody :last-child > * { border-bottom:none }
+.hit { color:var(--teal); font-weight:bold; background:var(--tint) }
+.diff { font-weight:bold; color:var(--warm); background:var(--peach) }
+footer { margin-top:17px; padding-top:12px; border-top:1px solid var(--edge) }
+[hidden] { display:none!important }
+@media(max-width:850px){
+  main { width:min(94%,670px); margin-top:15px }
+  .work,.tables { grid-template-columns:1fr }
+  #high { order:-1 }
+  .work > div { padding:14px 16px }
+  #result { border:0; border-top:1px solid var(--edge) }
+  .rules > div { padding:12px 16px }
+}
+@media(max-width:525px){
+  body { font-size:15px }
+  .rules { grid-template-columns:1fr }
+  .rules::after { display:none }
+  .rules > div { padding:8px 12px }
+  .rules > div+div { padding-top:0 }
+  .rules .sub { margin:0 }
+  .rules strong { font-size:.97rem }
+  #scenarios { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin:10px 0 }
+  #scenarios button { padding:7px; font-size:.86rem; text-align:center }
+  #scenarios button:last-child:nth-child(odd) { grid-column:1/-1 }
+  .work > div { padding:11px 10px }
+  .metrics { grid-template-columns:1fr 1fr }
+  .metrics > div:first-child { grid-column:1/-1; display:flex; gap:8px; align-items:center; flex-wrap:wrap; border-bottom:1px solid var(--edge); padding-bottom:5px; margin-bottom:5px }
+  .metrics > div:nth-child(2) { border-left:0 }
+  .metrics > div { padding:0 6px }
+  .metrics b { font-size:1.04rem }
+  .metrics span { font-size:.73rem }
+  .plan { grid-template-columns:minmax(0,1fr) 5.3rem 5rem; font-size:.84rem; padding:7px; gap:4px }
+  .plan b { gap:5px }
+  .plan b::before { width:10px; height:10px }
+  .sub.plan { padding:6px 8px 3px }
+  .picker { display:grid; grid-template-columns:1fr auto; gap:0 6px; padding:6px 11px }
+  .track { grid-column:1/-1; grid-row:2 }
+  table { font-size:.84rem }
+  th { font-size:.78rem }
+  caption { font-size:.88rem }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <b><svg width="22" height="22" aria-hidden="true" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M2 4h18M2 11h18M2 18h18"/><path stroke="#f4f7f5" stroke-width="4" d="M8 4h4M14 11h4M4 18h4"/></svg>Immutive</b>
+  <span>研究 #384　別々にビルドした新旧の C#</span>
+</header>
+<h1>ルールを変えたら、明細は何行読み直す？</h1>
+<noscript>このデモを操作するには JavaScript が必要です。</noscript>
+<p id="empty" hidden>これは表示用のひな型です。実行結果を含む HTML を開いてください。</p>
+<div id="app" hidden>
+<div id="scenarios" role="group" aria-label="規則の変更例を選ぶ"></div>
+<p id="description"></p>
+<section class="paper" aria-label="新旧の規則と再利用の判断">
+  <div class="rules">
+    <div><span class="sub" id="summary"></span><strong id="oldRule"></strong></div>
+    <div><span class="sub">新版で知りたいこと</span><strong id="newRule"></strong></div>
+  </div>
+  <div class="work">
+    <div>
+      <fieldset>
+        <legend>旧版で何を残す？</legend>
+        <div class="sub plan" aria-hidden="true"><span>保存方法を選択</span><span>記録サイズ</span><span>再読行数</span></div>
+        <div id="plans"></div>
+      </fieldset>
+    </div>
+    <div id="result" role="status" aria-live="polite" aria-atomic="true">
+      <div class="line"><h2>新版での判断</h2><span id="status"></span></div>
+      <div class="metrics">
+        <div><span>再読前の件数範囲</span><b id="bounds"></b></div>
+        <div><span>追加で再読</span><b id="reads"></b></div>
+        <div><span>最終結果</span><b id="answer"></b></div>
+      </div>
+      <p id="explanation"></p>
+    </div>
+  </div>
+</section>
+<section id="examples" hidden>
+  <h2>旧版の記録を変えずに、新版の件数を変えてみる</h2>
+  <p>スライダーを動かすと、旧版で同じ記録が残る仮の明細を作れます。最小の例と比べて、どの行が新版で該当するかを確かめてください。上の実測結果は変わりません。</p>
+  <div class="picker paper">
+    <label for="slider">仮の明細で新版に該当する件数</label>
+    <div class="track">
+      <span id="sliderMin"></span>
+      <input type="range" id="slider" step="1" aria-controls="high">
+      <span id="sliderMax"></span>
+    </div>
+    <output id="selectedCount" for="slider"></output>
+  </div>
+  <div class="tables"><div class="paper" id="low"></div><div class="paper" id="high"></div></div>
+</section>
+<footer>別々にビルドした C# で得た結果を収録しています。再読前の範囲は、旧版の記録だけで絞れる件数です。計算の根拠を使えても、新しい規則に対する人の同意は引き継ぎません。</footer>
+</div>
+</main>
+<script>
+"use strict";
+const data = /*DATA*/null;
+const el = id => document.getElementById(id);
+const put = (id, value) => { el(id).textContent = value; };
+const make = (tag, text, css) => {
+  const node = document.createElement(tag);
+  if (text != null) node.textContent = text;
+  if (css) node.className = css;
+  return node;
+};
+const number = new Intl.NumberFormat("ja-JP");
+const fmt = n => number.format(n);
+const readLabel = n => n == null ? "—" : fmt(n) + "行";
+function example(id, label, rows) {
+  const table = make("table");
+  const total = flag => rows.filter(row => row[flag]).length;
+  table.append(make("caption", label + "　旧版 " + total("oldHit") + "件 → 新版 " + total("newHit") + "件"));
+  const head = table.createTHead().insertRow();
+  for (const title of ["行", "金額（円）", "超過日数", "フラグ", "旧版", "新版"]) {
+    const cell = make("th", title);
+    cell.scope = "col";
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  rows.forEach((row, index) => {
+    const tr = body.insertRow();
+    const th = make("th", index + 1);
+    th.scope = "row";
+    tr.append(th, make("td",fmt(row.yen)), make("td",fmt(row.days)), make("td",row.flag ? "あり" : "なし"));
+    tr.append(make("td", row.oldHit ? "該当" : "対象外", row.oldHit ? "hit" : ""));
+    tr.append(make("td", row.newHit ? "該当" : "対象外", row.oldHit !== row.newHit ? "diff" : row.newHit ? "hit" : ""));
+  });
+  el(id).replaceChildren(table);
+}
+function choose(group, index) {
+  Array.from(el(group).children).forEach((node, i) => node.setAttribute("aria-pressed", String(i === index)));
+}
+let selected = 0;
+function showPlan(s, index) {
+  selected = index;
+  choose("plans", index);
+  const p = s.plans[index];
+  el("result").dataset.state = p.status;
+  put("status", p.status);
+  put("bounds", p.min == null || p.max == null ? "—" :
+    (p.min === p.max ? fmt(p.min) : fmt(p.min) + "〜" + fmt(p.max)) + "件");
+  put("reads", readLabel(p.reads));
+  put("answer", p.answer);
+  put("explanation", p.explanation);
+  const both = p.low?.length && p.high?.length;
+  el("examples").hidden = !both;
+  if (both) {
+    example("low","最小の例",p.low);
+    const slider = el("slider");
+    slider.min = String(p.min);
+    slider.max = String(p.max);
+    slider.value = slider.max;
+    put("sliderMin", fmt(p.min) + "件");
+    put("sliderMax", fmt(p.max) + "件");
+    slider.oninput = () => {
+      const count = Number(slider.value);
+      let remaining = count - p.min;
+      // Both alternatives occupy the same old bin at this position.
+      // Switch only the first requested number of ambiguous rows.
+      const rows = p.low.map((row, i) => {
+        if (!row.newHit && p.high[i].newHit && remaining > 0) {
+          remaining--;
+          return p.high[i];
+        }
+        return row;
+      });
+      const label = count === p.max ? "最大の例" : count === p.min ? "最小と同じ例" : "途中の例";
+      put("selectedCount", fmt(count) + "件");
+      slider.setAttribute("aria-valuetext", fmt(count) + "件");
+      example("high", label, rows);
+    };
+    slider.oninput();
+  } else {
+    el("slider").oninput = null;
+    el("low").replaceChildren();
+    el("high").replaceChildren();
+  }
+}
+function showScenario(index) {
+  choose("scenarios", index);
+  const s = data.scenarios[index];
+  put("description", s.description);
+  put("summary","旧版の規則　" + fmt(s.n) + "件中 " + fmt(s.oldCount) + "件が該当");
+  put("oldRule", s.oldRule);
+  put("newRule", s.newRule);
+  el("plans").replaceChildren();
+  s.plans.forEach((p, i) => {
+    const button = make("button", null, "plan");
+    button.type = "button";
+    const bytes = fmt(p.bytes) + " B";
+    button.setAttribute("aria-label", p.label + "、" + bytes + "、再読 " + readLabel(p.reads));
+    button.append(make("b",p.label),make("span",bytes),make("span",readLabel(p.reads)));
+    button.addEventListener("click", () => showPlan(s, i));
+    el("plans").append(button);
+  });
+  showPlan(s, Math.min(selected,s.plans.length - 1));
+}
+if (data?.scenarios?.length) {
+  el("app").hidden = false;
+  data.scenarios.forEach((s,i) => {
+    const button = make("button",s.label);
+    button.type = "button";
+    button.addEventListener("click", () => showScenario(i));
+    el("scenarios").append(button);
+  });
+  showScenario(0);
+} else el("empty").hidden = false;
+</script>
+</body>
+</html>
