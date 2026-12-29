@@ -41,7 +41,7 @@ Run("編集を明示したモデルだけで型付き更新を生成し、読み
         public sealed record Line([property: StructureSchemaKey] int Id, int Quantity);
         public sealed record Address(string City);
         [GenerateStructureSchema("order"), GenerateStructureEdits]
-        public sealed record Order(Address Ship, IReadOnlyList<Line> Lines);
+        public sealed record Order(Address Ship, IReadOnlyList<Line> Lines, IReadOnlyList<Line> rows2);
         """;
     var plain = Generate(source.Replace(", GenerateStructureEdits", "")).Result;
     var edited = Generate(source).Result;
@@ -52,11 +52,29 @@ Run("編集を明示したモデルだけで型付き更新を生成し、読み
         {
             public static void Run()
             {
-                var edit = Order.StructureSchema.BeginEdit(new Order(new("A"), new Line[] { new(1, 4) }));
+                // The same key belongs to different tables. A member may also match a generated local name.
+                var original = new Order(new("A"), [new(1, 4), new(2, 9)], [new(1, 8)]);
+                var edit = Order.StructureSchema.BeginEdit(original);
                 edit.Fields.Ship.City.Set("B");
                 edit.Fields.Lines.ByKey(1).Quantity.Set(2);
-                if (!edit.TryBuild(out var order, out _) || order.Lines[0].Quantity != 2 || order.Ship.City != "B")
-                    throw new System.Exception();
+                if (!edit.TryBuild(out var order, out _) || order.Lines[0].Quantity != 2 || order.Ship.City != "B" ||
+                    !ReferenceEquals(order.Lines[1], original.Lines[1]) || !ReferenceEquals(order.rows2, original.rows2))
+                    throw new System.Exception("Rebuilt an untouched row or table");
+                var other = edit.Fields.rows2.ByKey(1).Quantity;
+                other.SetInput("?", _ => (false, 0));
+                if (edit.TryBuild(out _, out var error) || error is not System.FormatException)
+                    throw new System.Exception("Accepted invalid text in the second table");
+                other.Set(3);
+                if (!edit.TryBuild(out var retry, out _) || retry.Lines[0].Quantity != 2 || retry.rows2[0].Quantity != 3 ||
+                    original.Lines[0].Quantity != 4 || original.rows2[0].Quantity != 8)
+                    throw new System.Exception("Lost an independent edit on retry");
+
+                // Editing a unique key must not hide a duplicate elsewhere in the rebuilt table.
+                var duplicate = Order.StructureSchema.BeginEdit(original with { Lines = [new(1, 4), new(2, 9), new(2, 7)] });
+                duplicate.Fields.Lines.ByKey(1).Quantity.Set(3);
+                if (duplicate.TryBuild(out var rejected, out var reason, e => e is System.InvalidOperationException) ||
+                    rejected != null || reason is not System.InvalidOperationException)
+                    throw new System.Exception("Accepted duplicate keys in the same table");
             }
         }
         """;

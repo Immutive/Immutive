@@ -79,7 +79,8 @@ public sealed class ValueLookupBuilder<TKey, T>
     {
         var wrapped = new GroupKey<TKey>(key);
         if (!groups.TryGetValue(wrapped, out var list)) groups.Add(wrapped, list = new());
-        dirty.Add(wrapped);
+        // Until the first snapshot every group must be frozen, so there is no delta to track.
+        if (snapshot is not null) dirty.Add(wrapped);
         list.Add(item);
     }
 
@@ -93,12 +94,20 @@ public sealed class ValueLookupBuilder<TKey, T>
     /// <summary>Freezes only changed groups and shares all untouched groups with earlier snapshots.</summary>
     public ValueLookup<TKey, T> Build()
     {
-        if (dirty.Count == 0 && snapshot is not null) return snapshot;
+        if (snapshot is not null && dirty.Count == 0) return snapshot;
         var next = frozen.ToBuilder();
-        foreach (var key in dirty)
+        if (snapshot is null)
         {
-            var representative = frozen.TryGetKey(key, out var stored) ? stored : key;
-            next[representative] = new ValueArray<T>(groups[key], elements);
+            foreach (var pair in groups)
+                next.Add(pair.Key, new ValueArray<T>(pair.Value, elements));
+        }
+        else
+        {
+            foreach (var key in dirty)
+            {
+                var representative = frozen.TryGetKey(key, out var stored) ? stored : key;
+                next[representative] = new ValueArray<T>(groups[key], elements);
+            }
         }
         frozen = next.ToImmutable();
         dirty.Clear();
