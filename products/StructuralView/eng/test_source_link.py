@@ -123,6 +123,29 @@ class SourceLinkTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Other.cs"):
                 verify({payload: b"app"})
 
+    def test_core_alone_must_not_contain_the_invariants_tool(self):
+        tool = "tools/CompareInvariants.cs"
+        source = "src/Immutive.Invariants/" + tool
+        self.expected[source] = sha256(b"app").hexdigest()
+
+        def inspect(args, **kwargs):
+            args[-1].write_text(json.dumps(self.modules), encoding="utf-8")
+
+        with TemporaryDirectory() as folder, patch("verify_source_link.git_sources", return_value=self.expected), \
+                patch("verify_source_link.subprocess.run", side_effect=inspect):
+            package = Path(folder) / "Core.nupkg"
+            with ZipFile(package, "w") as archive:
+                archive.writestr(self.modules[0]["name"], b"dll")
+            verify_modules([package], Path(folder), self.commit, MODULES)
+            self.modules[0]["documents"].append({"path": "/_/" + source, "hash": self.expected[source]})
+            with self.assertRaisesRegex(RuntimeError, "Git"):
+                verify_modules([package], Path(folder), self.commit, MODULES)
+            self.modules[0]["documents"].pop()
+            with ZipFile(package, "a") as archive:
+                archive.writestr(tool + ".txt", b"app")
+            with self.assertRaisesRegex(RuntimeError, "同梱先"):
+                verify_modules([package], Path(folder), self.commit, MODULES)
+
     def test_isolated_build_only_embeds_generated_csharp_for_its_own_project(self):
         for module in self.modules:
             folder = MODULES[module["name"]].split("/")[1]

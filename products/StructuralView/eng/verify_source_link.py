@@ -107,7 +107,7 @@ def compiled_sources(packages, projects, expected):
     module = "lib/net10.0/Immutive.Invariants.dll"
     tool = "tools/CompareInvariants.cs"
     source = "src/Immutive.Invariants/" + tool
-    if module not in projects or source not in expected:
+    if source not in expected:
         return expected
     payload = tool + ".txt"
     found = False
@@ -121,8 +121,8 @@ def compiled_sources(packages, projects, expected):
                 if found or sha256(archive.read(payload)).hexdigest() != expected[source]:
                     raise RuntimeError(f"比較ツールの重複または Git との不一致があります。{package}")
                 found = True
-    if not found:
-        raise RuntimeError("比較ツールを含む Invariants パッケージがありません。")
+    if found != (module in projects):
+        raise RuntimeError("比較ツールの同梱先と検査対象の DLL が一致しません。")
     return {path: digest for path, digest in expected.items() if path != source}
 
 
