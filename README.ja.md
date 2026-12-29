@@ -2,13 +2,15 @@
 
 **Define meaning. Derive behavior.**
 
-C# の型と規則から編集画面を生成し、不正な更新を防ぎます。Immutive は不変なデータの変更点を比較できる .NET ライブラリ群です。
+Immutive は、利用者が目的を安全かつ高効率に達成できるソフトウェアを作るための .NET ライブラリ群です。C# で型や規則を一度定義し、そこから導いた比較・検証・編集の操作を組み合わせます。
 
 [English](README.md) ・ [製品ガイド](https://immutive.github.io/Immutive/ja/)
 
 [Configuration Editor を試す](examples/ConfigurationEditor/README.ja.md)と、処理の上限とキューの割当をまとめて編集し、差分を確認して以前の設定に戻せます。
 
-[注文と在庫の管理](examples/BusinessDataManagement/README.ja.md)では、商品10万件の検索と、複数の注文にまたがる在庫引当を SQLite で試せます。
+[注文と在庫の管理](examples/BusinessDataManagement/README.ja.md)では、商品10万件の検索と、複数の注文にまたがる在庫引当を SQLite で試せます。引当可能な在庫が40個の商品を2行に分けて13個と28個注文すると、両方の数量欄にエラーが出ます。28個を27個に直すと、全明細をまとめて保存できます。
+
+[Invariants と Purity を併用する注文例](products/Purity/README.ja.md#invariants-の規則を検査する)では、数量0と割引率101%の誤りを一度に返します。単価の規則で `||` を `|` に変えると、数量0でも除算するため、この例では `PURE002` がビルドエラーになります。
 
 | 製品 | できること | 開発と利用 |
 |---|---|---|
