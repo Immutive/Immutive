@@ -1,0 +1,15 @@
+census states=2 tables=256 equivalent=1 detected=255 cappedSteps=8 cappedCases=3 freeSteps=6 freeCases=1
+change product/reachable/width manual free full direct verdict
+ReadLeavesTicketPending 8/4/2 - BBAABB ABB ABB FAIL at BBAABB
+DuplicateSaveRejected 8/4/2 - BBAA AA AA FAIL at BBAA
+LookupUsesIncomingFlag 8/4/1 AB BBAAB AAB AB FAIL at BBAAB
+ThirdSave 8/6/3 - - AAA AAA OUTSIDE width 3 > 2
+ExtraUnusedHistory 16/8/2 - - - - PASS
+FourthSave 16/8/4 - - - AAAA OUTSIDE width 4 > 2
+OneBit 2/2/2 - - - - PASS
+provider and hidden clock UNKNOWN
+census states=3 tables=46656 equivalent=2 detected=46654 cappedSteps=10 cappedCases=2 freeSteps=9 freeCases=1
+change product/reachable/width manual free full direct verdict
+LastReleaseKeepsSeat 8/6/3 - BBAAAABBB AABBB ABB FAIL at BBAAAABBB
+AnySuccessfulReservationFillsRoom 8/6/3 AA BBAA AA AA FAIL at BBAA
+ReleaseRequiresFullRoom 8/6/3 - BBAAAABB AAABB AB FAIL at BBAAAABB

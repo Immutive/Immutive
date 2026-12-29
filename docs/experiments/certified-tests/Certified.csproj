@@ -11,7 +11,8 @@
     <Roslyn>$(MSBuildSDKsPath)/../Roslyn/bincore</Roslyn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs" />
+    <Compile Include="Bounds.cs;Census.cs;Compile.cs;CompilerTests.cs;Observation.cs;Program.cs;Purity.cs;Tests.cs" />
+    <Compile Include="Evaluation.cs;Measure.cs" />
     <Compile Include="../../../products/Purity/src/Immutive.Purity/*.cs" Link="Purity/%(Filename)%(Extension)" />
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.dll" />
     <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.CSharp.dll" />

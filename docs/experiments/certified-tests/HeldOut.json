@@ -1,0 +1,38 @@
+[
+  {
+    "name": "ReadLeavesTicketPending",
+    "model": "Ticket",
+    "old": "new State(save,",
+    "new": "new State(save || found,"
+  },
+  {
+    "name": "DuplicateSaveRejected",
+    "model": "Ticket",
+    "old": "save || found",
+    "new": "save ^ found"
+  },
+  {
+    "name": "LookupUsesIncomingFlag",
+    "model": "Ticket",
+    "old": "bool found = state.Pending;",
+    "new": "bool found = save;"
+  },
+  {
+    "name": "LastReleaseKeepsSeat",
+    "model": "Seats",
+    "old": "reserve || state.Full",
+    "new": "reserve || state.Occupied"
+  },
+  {
+    "name": "AnySuccessfulReservationFillsRoom",
+    "model": "Seats",
+    "old": "reserve && state.Occupied",
+    "new": "reserve && allowed"
+  },
+  {
+    "name": "ReleaseRequiresFullRoom",
+    "model": "Seats",
+    "old": "reserve ? !state.Full : state.Occupied",
+    "new": "reserve ? !state.Full : state.Full"
+  }
+]

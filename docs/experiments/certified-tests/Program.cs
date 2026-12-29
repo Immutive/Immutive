@@ -25,6 +25,8 @@ internal static partial class Program
     public static void Main(string[] args)
     {
         if (args is ["export", var path]) Export(path);
+        else if (args is ["evaluate", var output]) Evaluate(output);
+        else if (args is ["measure"]) Measure();
         else if (args is ["check", var name, var input] && Names.Contains(name))
         {
             var verified = new Verified(name, Reference(name));
@@ -42,6 +44,6 @@ internal static partial class Program
                 Console.WriteLine($"{example} {result}");
             }
         }
-        else throw new ArgumentException("Use export NEW.json or check Ticket|Seats FILE.cs");
+        else throw new ArgumentException("Use export NEW.json, check Ticket|Seats FILE.cs, evaluate NEW.json or measure");
     }
 }

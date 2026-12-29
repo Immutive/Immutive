@@ -1,0 +1,4 @@
+census states=2 tables=256 equivalent=1 detected=255 cappedSteps=8 cappedCases=3 freeSteps=6 freeCases=1
+Ticket PASS
+census states=3 tables=46656 equivalent=2 detected=46654 cappedSteps=10 cappedCases=2 freeSteps=9 freeCases=1
+Seats PASS

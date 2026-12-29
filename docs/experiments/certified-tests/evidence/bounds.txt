@@ -1,0 +1,11 @@
+Z3 4.13.3
+ReadLeavesTicketPending reachable 4 width 2 map SAT, smaller impossible
+DuplicateSaveRejected reachable 4 width 2 map SAT, smaller impossible
+LookupUsesIncomingFlag reachable 4 width 1 map SAT, smaller impossible
+ThirdSave reachable 6 width 3 map SAT, smaller impossible
+ExtraUnusedHistory reachable 8 width 2 map SAT, smaller impossible
+FourthSave reachable 8 width 4 map SAT, smaller impossible
+OneBit reachable 2 width 2 map SAT, smaller impossible
+LastReleaseKeepsSeat reachable 6 width 3 map SAT, smaller impossible
+AnySuccessfulReservationFillsRoom reachable 6 width 3 map SAT, smaller impossible
+ReleaseRequiresFullRoom reachable 6 width 3 map SAT, smaller impossible
