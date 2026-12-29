@@ -1,0 +1,14 @@
+Print NoRestart k=2 code=177 valid
+Print Atomic k=1 code=0 false confirmation | RequestLost -> Query.Confirm
+Print Atomic k=1 code=1 false confirmation | Send.Skip
+Print Atomic k=1 code=2 unsafe value | Send.Apply.ReplyLost -> Query.Retry -> Send.Apply
+Print Atomic k=1 code=3 false confirmation | Send.Skip
+Print Atomic k=1 code=4 infinite wait | RequestLost -> loop: Query.Wait
+Print Atomic k=1 code=5 false confirmation | Send.Skip
+Print Atomic k=2 code=177 valid
+Print Volatile k=2 code=177 unsafe value | Send.Apply.ReplyLost -> Restart -> Query.Retry -> Send.Apply
+Print Split k=2 code=177 false confirmation | Send.MemoryOnly -> Query.Confirm
+Volatile: lost vs commit + lost reply, restart both | labels=0 vs 1, memory=0, Query -> Retry in both
+Split: lost vs effect only | labels=0 vs 1, memory=0, Query -> Retry in both
+Split: memory only vs commit + lost reply | labels=0 vs 1, memory=1, Query -> Confirm in both
+Identical key, payload and attempt: Query -> Delivery -> Delivery | delayed old needs Skip, new job needs Apply

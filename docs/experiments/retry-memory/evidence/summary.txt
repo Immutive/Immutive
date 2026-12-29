@@ -1,0 +1,31 @@
+Job Boundary | valid/6 valid/576 | first result | graphs excluded | full graphs excluded
+Print NoRestart | 0 2 | k=2,code=177 | 19 165 | 38 544
+Print Atomic | 0 2 | k=2,code=177 | 19 165 | 38 544
+  0 Delivery -> Apply 1
+  0 Query -> Retry 0
+  1 Delivery -> Skip 1
+  1 Query -> Confirm 1
+Print Volatile | 0 0 | NoSolutionWithinBound | 33 549 | 33 549
+Print Split | 0 0 | NoSolutionWithinBound | 33 549 | 33 549
+Import NoRestart | 0 2 | k=2,code=177 | 19 165 | 38 544
+Import Atomic | 0 2 | k=2,code=177 | 19 165 | 38 544
+  0 Delivery -> Apply 1
+  0 Query -> Retry 0
+  1 Delivery -> Skip 1
+  1 Query -> Confirm 1
+Import Volatile | 0 0 | NoSolutionWithinBound | 33 549 | 33 549
+Import Split | 0 0 | NoSolutionWithinBound | 33 549 | 33 549
+Replace NoRestart | 1 68 | k=1,code=2 | 2 1 | 89 493
+Replace Atomic | 1 68 | k=1,code=2 | 2 1 | 89 493
+  0 Delivery -> Apply 0
+  0 Query -> Retry 0
+Replace Volatile | 1 68 | k=1,code=2 | 2 1 | 89 493
+Replace Split | 1 52 | k=1,code=2 | 2 1 | 79 503
+ReplaceOnce NoRestart | 0 2 | k=2,code=177 | 19 165 | 38 544
+ReplaceOnce Atomic | 0 2 | k=2,code=177 | 19 165 | 38 544
+  0 Delivery -> Apply 1
+  0 Query -> Retry 0
+  1 Delivery -> Skip 1
+  1 Query -> Confirm 1
+ReplaceOnce Volatile | 0 0 | NoSolutionWithinBound | 33 549 | 33 549
+ReplaceOnce Split | 0 0 | NoSolutionWithinBound | 33 549 | 33 549

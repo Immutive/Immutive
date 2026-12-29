@@ -1,0 +1,6 @@
+measurement,job,boundary,graphs,excluded,iterations,median_us,median_allocated_bytes,checksum,min_median_us,max_median_us
+Find,Print,Atomic,19,165,1,86.6,87120,,82.6,270.4
+Find,Import,Atomic,19,165,1,82.8,87120,,79.9,359.6
+Find,Replace,Atomic,2,1,1,7.4,7112,,6.9,22.9
+Find,ReplaceOnce,Atomic,19,165,1,52.7,87120,,50.9,77.1
+Decide,Print,Atomic,,,100000,1776.1,0,200000,1661.8,3038.4

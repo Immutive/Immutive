@@ -1,0 +1,123 @@
+using System.Diagnostics;
+using System.Runtime.CompilerServices;
+
+internal static class Program
+{
+    private const int Jobs = 100_000;
+    private const View Fixed = View.NoAge;
+    // The four possible inputs are immutable class instances in #382.
+    private static readonly Observation Fresh = Observation.Delivery(Fixed, false, false);
+    private static readonly Observation Repeat = Observation.Delivery(Fixed, true, true);
+    private static readonly Observation Missing = Observation.Query(Fixed, false);
+    private static readonly Observation Recorded = Observation.Query(Fixed, true);
+
+    public static void Main()
+    {
+        Console.WriteLine("measurement,job,view,checked_tables,iterations,median_us,median_allocated_bytes,table,checksum");
+        Infer(Cases.Print, 6665);
+        Infer(Cases.Import, 6665);
+        Infer(Cases.Replace, 6669);
+        Infer(Cases.ReplaceOnce, 6665);
+
+        var rule = Rule.Infer(Cases.Print, Fixed).Single();
+        foreach (bool initial in new[] { false, true })
+        foreach (bool query in new[] { false, true })
+        {
+            bool actual = initial, expected = initial;
+            if (Decide(rule, query, ref actual) != Handwritten(query, ref expected) || actual != expected)
+                throw new InvalidOperationException("Print decisions disagree");
+        }
+        Decisions("Rule.Allowed", rule);
+        Decisions("Handwritten", null);
+    }
+
+    private static void Infer<T>(Goal<T> goal, int table) where T : struct
+    {
+        Result SearchOnce() => Search.Infer(Receiver.Build(goal, Fixed));
+        int checkedTables = 0;
+        var cost = Measure(SearchOnce, result =>
+        {
+            if (result.Frontier.Single().Table != table || (checkedTables != 0 && result.Examined != checkedTables))
+                throw new InvalidOperationException($"Unexpected search result for {goal.Name}");
+            checkedTables = result.Examined;
+        });
+        Console.WriteLine(FormattableString.Invariant(
+            $"Build+Infer,{goal.Name},{Fixed},{checkedTables},1,{cost.Us:F1},{cost.Bytes},{table},"));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static ActionId Decide(Rule rule, bool query, ref bool recorded)
+    {
+        var observation = query ? (recorded ? Recorded : Missing) : (recorded ? Repeat : Fresh);
+        var allowed = rule.Allowed(observation);
+        // A recorded query permits Confirm or Retry. Resolve it consistently.
+        var action = query && allowed.Contains(ActionId.Confirm) ? ActionId.Confirm : allowed[0];
+        if (action == ActionId.Apply) recorded = true;
+        return action;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static ActionId Handwritten(bool query, ref bool recorded)
+    {
+        if (query) return recorded ? ActionId.Confirm : ActionId.Retry;
+        if (recorded) return ActionId.Skip;
+        recorded = true;
+        return ActionId.Apply;
+    }
+
+    private static void Decisions(string name, Rule? rule)
+    {
+        int Run()
+        {
+            int score = 0;
+            for (int i = 0; i < Jobs; i++)
+            {
+                bool recorded = false;
+                // Delivery reply lost, then a query and a delayed duplicate.
+                ActionId first, answer, late;
+                if (rule is null)
+                {
+                    first = Handwritten(false, ref recorded);
+                    answer = Handwritten(true, ref recorded);
+                    late = Handwritten(false, ref recorded);
+                }
+                else
+                {
+                    first = Decide(rule, false, ref recorded);
+                    answer = Decide(rule, true, ref recorded);
+                    late = Decide(rule, false, ref recorded);
+                }
+                if (first == ActionId.Apply) score++;
+                if (answer == ActionId.Confirm) score++;
+                if (late == ActionId.Apply) score++;
+            }
+            return score;
+        }
+        var cost = Measure(Run, score =>
+        {
+            if (score != Jobs * 2) throw new InvalidOperationException($"Unexpected {name} checksum");
+        });
+        Console.WriteLine(FormattableString.Invariant(
+            $"{name},Print,{Fixed},,{Jobs},{cost.Us:F1},{cost.Bytes},,{Jobs * 2}"));
+    }
+
+    private static (double Us, long Bytes) Measure<T>(Func<T> run, Action<T> verify)
+    {
+        for (int i = 0; i < 2; i++) verify(run());
+        const int samples = 11;
+        double[] us = new double[samples];
+        long[] bytes = new long[samples];
+        for (int i = 0; i < samples; i++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            long start = Stopwatch.GetTimestamp();
+            T result = run();
+            us[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+            bytes[i] = GC.GetAllocatedBytesForCurrentThread() - before;
+            verify(result);
+        }
+        Array.Sort(us);
+        Array.Sort(bytes);
+        return (us[samples / 2], bytes[samples / 2]);
+    }
+}
