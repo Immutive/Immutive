@@ -1,4 +1,4 @@
-"""Compare clean builds, preserving the beta.1 order workloads and the checkout's LegacyOrders."""
+"""Compare clean builds with no Purity, beta.2 and the current candidate."""
 import argparse
 from hashlib import sha256
 from itertools import permutations
@@ -48,13 +48,9 @@ def legacy(root, arm):
         policy += "[assembly: Immutive.Purity.PureByDefault]\n"
         analyzer = f'<Analyzer Include="../../{arm}-files/*.dll" />'
     (folder / "Selection.cs").write_text(policy, encoding="utf-8")
-    # beta.1 cannot verify the tuple assignment. Keep the diagnostic visible
-    # and record its exact location in both arms while allowing emit to finish.
-    (folder / ".editorconfig").write_text(
-        "root = true\n[*.cs]\ndotnet_diagnostic.PURE003.severity = warning\n", encoding="utf-8")
+    (folder / ".editorconfig").write_text("root = true\n", encoding="utf-8")
     (folder / "Directory.Build.targets").write_text(f"""<Project>
   <PropertyGroup>
-    <WarningsNotAsErrors>PURE003</WarningsNotAsErrors>
     <ErrorLog>obj/diagnostics.sarif,version=2.1</ErrorLog>
     <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
     <CompilerGeneratedFilesOutputPath>obj/generated</CompilerGeneratedFilesOutputPath>
@@ -80,8 +76,7 @@ def legacy_build(folder, runner):
     if folder.name == "control":
         valid = not diagnostics
     else:
-        constructor = ("PURE003", "warning", 23) if folder.name == "baseline" else ("PURE002", "note", 22)
-        valid = sorted(d[:3] for d in diagnostics) == sorted([("PURE002", "note", 18), constructor])
+        valid = [d[:3] for d in diagnostics] == [("PURE002", "note", 18), ("PURE002", "note", 22)]
     if not valid:
         raise ValueError(f"Unexpected {folder.name} diagnostics: {diagnostics}")
     return stats, {"output": output, "dll_bytes": binary.stat().st_size,
@@ -102,12 +97,6 @@ def measure(temp, runners, size, rounds):
     root = temp / name
     root.mkdir()
     folders = {a: perf.prepare(root, a, size) if size else legacy(root, a) for a in ARMS}
-    for arm, folder in folders.items():
-        if arm != "control":
-            if size:
-                perf.clock_probe(folder / "Adjuster.cs", "n + delta", "n + System.Environment.TickCount")
-            else:
-                perf.clock_probe(folder / "Order.cs", "Price * Quantity", "System.Environment.TickCount")
 
     def build(arm):
         folder = folders[arm]
@@ -115,13 +104,22 @@ def measure(temp, runners, size, rounds):
             return perf.build(folder, size)
         return legacy_build(folder, runners.get(arm, runners["package"]))
 
-    artifacts = {arm: build(arm)[1] for arm in ARMS}
+    # Take an unmodified first build in each folder before the negative probe.
+    # This is a single warm-up observation per arm, outside the balanced rounds.
+    initial, artifacts = {}, {}
+    for arm in ARMS:
+        initial[arm], artifacts[arm] = build(arm)
     for arm, folder in folders.items():
         if artifacts[arm]["output"] != artifacts["control"]["output"]:
             raise ValueError("Order output differs by arm")
         for f in folders["control"].glob("*.cs"):
             if f.name != "Selection.cs" and f.read_bytes() != (folder / f.name).read_bytes():
                 raise ValueError(f"Input mismatch: {f.name}")
+        if arm != "control":
+            if size:
+                perf.clock_probe(folder / "Adjuster.cs", "n + delta", "n + System.Environment.TickCount")
+            else:
+                perf.clock_probe(folder / "Order.cs", "Price * Quantity", "System.Environment.TickCount")
     rows = []
     for i in range(rounds):
         order = ORDERS[i % len(ORDERS)]
@@ -131,16 +129,17 @@ def measure(temp, runners, size, rounds):
             if actual != artifacts[arm]:
                 raise ValueError(f"Build output changed for {name} {arm}")
         rows.append(row)
-    stats = {key: summary(rows, key) for key in ("elapsed_ns", "max_rss_kib")}
+    stats = {key: summary(rows, key) for key in perf.BUILD_METRICS}
     roslyn = {arm: json.loads(perf.run(temp, runner, folders[arm])) for arm, runner in runners.items()}
-    return {"name": name, "callers": size, "artifacts": artifacts, "samples": rows, "summary": stats,
+    return {"name": name, "callers": size, "artifacts": artifacts, "initial_build": initial,
+            "samples": rows, "summary": stats,
             "within_10_percent": stats["elapsed_ns"]["package_over_control"]["median"] <= 1.10, "roslyn": roslyn}
 
 
 def compare(temp, package, baseline, rounds):
     perf.setup(temp)
     runners, versions = {}, {}
-    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.1")
+    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.2")
     runners["package"], versions["package"] = perf.install(temp, package)
     sibling = immutable(temp)
     workloads = []
@@ -154,7 +153,7 @@ def compare(temp, package, baseline, rounds):
     return {"id": perf.PRODUCT, "versions": versions, "sdk": perf.SDK, "os": platform.platform(),
             "architecture": platform.machine(), "rounds": rounds, "warmups": 1, "build": ["dotnet", *perf.BUILD],
             "legacy": {"source_sha256": digest(LEGACY / "examples/LegacyOrders/Order.cs"),
-                       "immutability_sha256": digest(sibling), "PURE003_build_severity": "warning"},
+                       "immutability_sha256": digest(sibling), "PURE003_build_severity": "default"},
             "workloads": workloads}
 
 
