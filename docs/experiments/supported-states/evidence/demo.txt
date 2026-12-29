@@ -1,0 +1,5 @@
+Edit (Overwrite) Uncertain -> Done, writes=2, last confirmed=Order { Revision = 5, Limit = 50, Group = Group { Reserved = 5, First = Line { Quantity = 2, UnitPrice = 10 }, Second = Line { Quantity = 5, UnitPrice = 5 } } }
+Device (Keyed) Uncertain -> Done, writes=1, last confirmed=Station { Stock = 5 }
+Device (None) Uncertain -> Review, writes=1, last confirmed=Station { Stock = 8 }
+Import (Keyed) Uncertain -> Done, writes=1, last confirmed=Totals { Count = 6, Sum = 25 }
+Report (Overwrite) Uncertain -> Done, writes=2, last confirmed=Catalog { LastPublished = 7 }

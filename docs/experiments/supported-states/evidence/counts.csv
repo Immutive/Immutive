@@ -1,0 +1,16 @@
+jobs,policy,states,edges
+1,Parallel,8,16
+1,Serial,8,16
+1,Ordered,8,16
+2,Parallel,64,192
+2,Serial,28,60
+2,Ordered,15,31
+3,Parallel,512,2048
+3,Serial,80,176
+3,Ordered,22,46
+4,Parallel,4096,20480
+4,Serial,208,464
+4,Ordered,29,61
+5,Parallel,32768,196608
+5,Serial,512,1152
+5,Ordered,36,76

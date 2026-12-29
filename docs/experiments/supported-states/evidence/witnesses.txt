@@ -1,0 +1,12 @@
+Edit Unprotected | Review, actual writes could be 0 or 1
+Edit Assumed | Accept -> Arm -> PowerLoss -> Guess (false success)
+Device Overwrite | Accept -> Arm -> Apply -> PowerLoss -> Retry -> Apply (duplicate)
+Device Unprotected | Review, actual writes could be 0 or 1
+Device Blind | Accept -> Arm -> Apply -> PowerLoss -> Retry -> Apply (duplicate)
+Device Assumed | Accept -> Arm -> PowerLoss -> Guess (false success)
+Import Overwrite | Accept -> Arm -> Apply -> PowerLoss -> Retry -> Apply (duplicate)
+Import Unprotected | Review, actual writes could be 0 or 1
+Import Blind | Accept -> Arm -> Apply -> PowerLoss -> Retry -> Apply (duplicate)
+Import Assumed | Accept -> Arm -> PowerLoss -> Guess (false success)
+Report Unprotected | Review, actual writes could be 0 or 1
+Report Assumed | Accept -> Arm -> PowerLoss -> Guess (false success)
