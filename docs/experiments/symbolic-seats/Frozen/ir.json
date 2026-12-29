@@ -1,0 +1,1 @@
+{"locals": [["allowed", ["?:", "reserve", [">", "Free", 0], ["<", "Free", 2]]], ["change", ["?:", "reserve", ["neg", 1], 1]], ["free", ["?:", "allowed", ["+", "Free", "change"], "Free"]], ["revision", ["+", "Revision", 1]]], "result": ["free", "revision", "allowed"]}
