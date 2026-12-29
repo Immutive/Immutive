@@ -1,0 +1,40 @@
+Sync states=224->113 depth=4
+Inline words=16104 valid=4776 checkedSides=94644 leftOnly=0 rightOnly=0 states=224->113 pairs=223->112 hand=True MatchWithinBound [-]
+Delayed words=16104 valid=4776 checkedSides=94644 leftOnly=0 rightOnly=507 states=250->113 pairs=223->112 hand=True PartialDomain [-]
+IgnoreCancel words=16104 valid=4776 checkedSides=94644 leftOnly=0 rightOnly=489 states=250->113 pairs=223->112 hand=False Difference [CancelAck]
+CancelAck [different]
+  Sync: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 30, Verify = True }, Reply = Verify, Saved = 30, Version = 2, Others = 10, Events = RentR Read(1,10,8) ReturnR RentW Write(1,1,30,1) Ack Cancel ReturnW }
+  IgnoreCancel: Observed { View = Screen { Confirmed = 30, Version = 2, Draft = 30, Verify = False }, Reply = Saved, Saved = 30, Version = 2, Others = 10, Events = RentR Read(1,10,8) ReturnR RentW Write(1,1,30,1) Ack Cancel ReturnW }
+waits=0/7
+IgnoreConflict words=16104 valid=4498 checkedSides=93940 leftOnly=0 rightOnly=398 states=231->140 pairs=174->112 hand=False Difference [RaceWrite]
+RaceWrite [different]
+  Sync: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 30, Verify = False }, Reply = Conflict, Saved = 8, Version = 2, Others = 9, Events = RentR Read(1,10,8) ReturnR RentW Compete Write(1,1,30,1) ReturnW }
+  IgnoreConflict: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 30, Verify = True }, Reply = Stale, Saved = 30, Version = 3, Others = 9, Events = RentR Read(1,10,8) ReturnR RentW Compete Write(1,1,30,1) Ack ReturnW }
+waits=0/7
+ForgetTicket words=16104 valid=4678 checkedSides=94534 leftOnly=0 rightOnly=489 states=290->146 pairs=253->139 hand=True Difference [LoseAck Lookup]
+LoseAck [same]
+  Sync: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 30, Verify = True }, Reply = Verify, Saved = 30, Version = 2, Others = 10, Events = RentR Read(1,10,8) ReturnR RentW Write(1,1,30,1) Ack Lose ReturnW }
+  ForgetTicket: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 30, Verify = True }, Reply = Verify, Saved = 30, Version = 2, Others = 10, Events = RentR Read(1,10,8) ReturnR RentW Write(1,1,30,1) Ack Lose ReturnW }
+Lookup [different]
+  Sync: Observed { View = Screen { Confirmed = 30, Version = 2, Draft = 30, Verify = False }, Reply = Saved, Saved = 30, Version = 2, Others = 10, Events = Lookup(1,1,30,1) }
+  ForgetTicket: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 30, Verify = False }, Reply = Retry, Saved = 30, Version = 2, Others = 10, Events = Lookup(1,1,30,1) }
+waits=0/7
+UseDraft words=16104 valid=4776 checkedSides=94644 leftOnly=0 rightOnly=505 states=251->114 pairs=223->112 hand=True Difference [CancelAck Edit Lookup]
+CancelAck [same]
+  Sync: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 30, Verify = True }, Reply = Verify, Saved = 30, Version = 2, Others = 10, Events = RentR Read(1,10,8) ReturnR RentW Write(1,1,30,1) Ack Cancel ReturnW }
+  UseDraft: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 30, Verify = True }, Reply = Verify, Saved = 30, Version = 2, Others = 10, Events = RentR Read(1,10,8) ReturnR RentW Write(1,1,30,1) Ack Cancel ReturnW }
+Edit [same]
+  Sync: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 12, Verify = True }, Reply = Edited, Saved = 30, Version = 2, Others = 10, Events =  }
+  UseDraft: Observed { View = Screen { Confirmed = 8, Version = 1, Draft = 12, Verify = True }, Reply = Edited, Saved = 30, Version = 2, Others = 10, Events =  }
+Lookup [different]
+  Sync: Observed { View = Screen { Confirmed = 30, Version = 2, Draft = 12, Verify = False }, Reply = Saved, Saved = 30, Version = 2, Others = 10, Events = Lookup(1,1,30,1) }
+  UseDraft: Observed { View = Screen { Confirmed = 12, Version = 2, Draft = 12, Verify = False }, Reply = Saved, Saved = 30, Version = 2, Others = 10, Events = Lookup(1,1,30,1) }
+waits=0/7
+DoubleRead words=16104 valid=4776 checkedSides=94644 leftOnly=0 rightOnly=40 states=250->113 pairs=10->10 hand=False Difference [Save]
+Save [different]
+  Sync: Observed { View = Screen { Confirmed = 30, Version = 2, Draft = 30, Verify = False }, Reply = Saved, Saved = 30, Version = 2, Others = 10, Events = RentR Read(1,10,8) ReturnR RentW Write(1,1,30,1) Ack ReturnW }
+  DoubleRead: Observed { View = Screen { Confirmed = 30, Version = 2, Draft = 30, Verify = False }, Reply = Saved, Saved = 30, Version = 2, Others = 10, Events = RentR Read(1,10,8) Read(1,10,8) ReturnR RentW Write(1,1,30,1) Ack ReturnW }
+waits=0/7
+normal waits=0/0/7 common=MatchWithinBound limited=Incomplete
+add Lookup: 100->146 ambiguous=14
+PASS
