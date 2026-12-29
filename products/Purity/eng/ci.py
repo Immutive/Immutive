@@ -12,27 +12,117 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples/QuickStart"
+EXTERNAL = ROOT / "examples/ExternalRules"
 PACKAGE = "Immutive.Purity"
 VERSION = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
 ANALYZER = f"analyzers/dotnet/cs/{PACKAGE}.Analyzers.dll"
-OUTPUT = ["Tax: 800 cents", "Duration: 480 minutes"]
+OUTPUT = ["Tax: 800 cents", "Duration: 480 minutes", "Name: Ada Lovelace", "Code and unit check: True"]
 TARGETS = (("10.0.405", "net10.0"), ("11.0.101", "net11.0"))
 
 PROBE = """
 static class Rules
 {
     [Pure] public static long Cost(int price, int quantity) => checked((long)(price * quantity));
-    [Pure] public static int Magnitude(int x) => System.Math.Abs(x);
+    [Pure] public static int Sign(int x) => System.Math.Sign(x);
+    [Pure] public static bool Match(string a, string b) => string.Equals(a, b, System.StringComparison.Ordinal);
+    [Pure] public static bool UncheckedMode(string a, string b, System.StringComparison mode) => string.Equals(a, b, mode);
+    [Pure] public static int Length(string s) => s?.Length ?? 0;
+    [Pure] public static long Magnitude(int x) => System.Math.Abs((long)x);
+    [Pure] public static bool Eager(int amount, int q) => q < 1 | q > 100 | amount / q <= 100;
     [Pure] public static bool Fits(int amount, int q, int limit) => q <= 0 || amount / q <= System.Math.Max(0, limit);
     [Pure] public static long Cap(long n) => System.Math.Min(n, 100L);
 }
 """
+EXTERNAL_PROBE = """using Immutive.Purity;
+using Vendor;
+
+[assembly: AssumePure(typeof(Pricing), nameof(Pricing.Tax), typeof(long))]
+
+static class Settings { public static int Rate = 8; }
+static class Probe
+{
+    [Pure] public static long OtherOverload(int p) => Pricing.Tax(p);
+    [Pure] public static bool Unguarded(string a, string b, CodeMode mode) => Codes.Match(a, b, mode);
+    [Pure] public static long Mutable(int p) => Pricing.Tax(p, Settings.Rate);
+    [Pure] public static long Divisor(int p, int q) => Pricing.Tax(p / q, 8);
+}
+"""
+PAIR_PROBE = """using Immutive.Purity;
+using Vendor;
+
+[assembly: AssumePureWhen(typeof(Pricing), nameof(Pricing.Tax), typeof(int), typeof(int),
+    WhenParameter = "price", Is = 100, AndParameter = "rate", AndIs = 8)]
+[assembly: AssumePureWhen(typeof(Pricing), nameof(Pricing.Tax), typeof(int), typeof(int),
+    WhenParameter = "price", Is = 200, AndParameter = "rate", AndIs = 10)]
+
+static class Pairs
+{
+    [Pure] public static long Guarded(int p, int r) =>
+        p == 100 && r == 8 ? Pricing.Tax(rate: r, price: p) : 0;
+    [Pure] public static long Mixed() => Pricing.Tax(100, 10);
+    public static void Main() { }
+}
+"""
+
+DEFAULT_MODE_PROBE = """using System;
+using Immutive.Purity;
+
+[assembly: AssumePure(typeof(Math), nameof(Math.Abs), typeof(int))]
+
+Console.WriteLine(Billing.Read());
+
+public static class Billing
+{
+    [Impure] public static int Read() => 5;
+    public static int Fee() => Read();
+    public static int Unit(int quantity) => 100 / quantity;
+    public static int Direction(int amount) => Math.Sign(amount);
+}
+"""
+
+SNAPSHOT_PROBE = """
+[Immutable]
+public sealed record Draft(int[] Quantities);
+
+public static class Source
+{
+    [Pure] public static bool Unknown(IEnumerable<int> values) => values.Any(x => x > 0);
+}
+"""
+
 EXCEPTION_PROBE = """using System;
 using System.Runtime.CompilerServices;
 using Immutive.Purity;
 
+readonly struct Units
+{
+    private readonly int count;
+
+    [Pure, MethodImpl(MethodImplOptions.NoInlining)]
+    public Units(int count)
+    {
+        if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+        this.count = count;
+    }
+
+    [Pure]
+    public int Required
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        get
+        {
+            if (count == 0) throw new InvalidOperationException("No units");
+            return count;
+        }
+    }
+}
+
 static class ExceptionCheck
 {
+    [Pure] static int Magnitude(int x) => Math.Abs(x);
+    [Pure] static int Clamp(int x) => Math.Clamp(x, 1, 100);
+    [Pure] static long Clamp(long x) => Math.Clamp(x, 1L, 100L);
+
     [Pure, MethodImpl(MethodImplOptions.NoInlining)]
     public static int Fail(int n)
     {
@@ -42,6 +132,41 @@ static class ExceptionCheck
 
     public static void Main()
     {
+        if (Calculations.CodeAndUnitFit(null, 1, 1) || Calculations.CodeAndUnitFit("", 1, 1) ||
+            Calculations.CodeAndUnitFit("123456789", 1, 1) || !Calculations.CodeAndUnitFit("12345678", 0, 1) ||
+            Calculations.CodeAndUnitFit("A", 100, 10100) || !Calculations.CodeAndUnitFit("A", 101, 10201))
+            throw new InvalidOperationException("Changed text or quantity guard");
+        if (Clamp(int.MinValue) != 1 || Clamp(long.MaxValue) != 100)
+            throw new InvalidOperationException("Changed clamp bounds");
+        if (!Calculations.MatchesCode("ab", "AB", StringComparison.OrdinalIgnoreCase) ||
+            Calculations.MatchesCode("ab", "AB", StringComparison.Ordinal) ||
+            Calculations.MatchesCode("ab", "ab", StringComparison.CurrentCulture))
+            throw new InvalidOperationException("Changed comparison condition");
+        try
+        {
+            Magnitude(int.MinValue);
+            throw new InvalidOperationException("Missing overflow");
+        }
+        catch (OverflowException) { }
+
+        if (new Units(3).Required != 3) throw new InvalidOperationException("Changed unit count");
+        try
+        {
+            _ = new Units(-1);
+            throw new InvalidOperationException("Missing constructor exception");
+        }
+        catch (ArgumentOutOfRangeException error) when (
+            error.GetType() == typeof(ArgumentOutOfRangeException) && error.ParamName == "count" &&
+            error.StackTrace?.Contains("Units..ctor(") == true) { }
+        try
+        {
+            _ = new Units(0).Required;
+            throw new InvalidOperationException("Missing getter exception");
+        }
+        catch (InvalidOperationException error) when (
+            error.GetType() == typeof(InvalidOperationException) && error.Message == "No units" &&
+            error.StackTrace?.Contains("Units.get_Required(") == true) { }
+
         if (Fail(1) != 1) throw new InvalidOperationException("Changed return value");
         try
         {
@@ -78,54 +203,138 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    rules = (ROOT / "examples/InvariantRules/Program.cs").read_text(encoding="utf-8")
-    if textwrap.indent([code for lang, code in english if lang == "csharp"][1], "    ") not in rules:
-        raise ValueError("The Invariants rule in the guides differs from the executable example")
+    _, check, rule, external, snapshot, defaults, construction = [code for lang, code in english if lang == "csharp"]
+    (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
+     setup["defaults-output"], setup["construction-output"]) = [code for lang, code in english if lang == "text"]
+    for example, snippet in (("QuickStart", check), ("InvariantRules", rule)):
+        program = (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8")
+        if textwrap.indent(snippet, "    ") not in program:
+            raise ValueError(f"The guides differ from the executable {example} example")
+    if external not in (EXTERNAL / "App/Program.cs").read_text(encoding="utf-8"):
+        raise ValueError("The guides differ from the executable ExternalRules example")
+    if snapshot not in (ROOT / "examples/SnapshotRules/Program.cs").read_text(encoding="utf-8"):
+        raise ValueError("The guides differ from the executable SnapshotRules example")
+    for example, program in (("DefaultRules", defaults), ("ConstructionRules", construction)):
+        if program != (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8"):
+            raise ValueError(f"The guides differ from the executable {example} example")
     return setup
+
+
+def restore(package, root, framework, env, examples, companion=None):
+    project, = root.glob("*.csproj")
+    references = ET.parse(project).findall(".//PackageReference")
+    expected = [PACKAGE] if companion is None else sorted([PACKAGE, companion])
+    if sorted(item.attrib["Include"] for item in references) != expected:
+        raise ValueError(f"{project} must reference only {expected}")
+    reference, = [item for item in references if item.get("Include") == PACKAGE]
+    if reference.get("Version") != VERSION or ET.fromstring(examples["xml"]).attrib != reference.attrib:
+        raise ValueError(f"{project} and the READMEs must reference the same package under test")
+    # Even when a different development build has the same version, use these exact bytes.
+    cache = Path(env["NUGET_PACKAGES"])
+    target = "-p:TargetFramework=" + framework
+    subprocess.run(["dotnet", "restore", target, "--source", str(package.parent), "-p:NuGetAudit=false"],
+                   cwd=root, env=env, check=True)
+    for item in references:
+        name, version = item.attrib["Include"], item.attrib["Version"]
+        archive = package.parent / f"{name}.{version}.nupkg"
+        if (cache / name.lower() / version / archive.name.lower()).read_bytes() != archive.read_bytes():
+            raise ValueError(f"The restored {name} differs from the package under test")
+
+    def build(stage, expected, *options):
+        # SARIF includes informational diagnostics that the console may omit.
+        report = root / (stage + ".sarif")
+        result = subprocess.run(["dotnet", "build", target, "--no-restore", "--no-incremental",
+                                 "-c", "Release", "-p:UseSharedCompilation=false", "-p:ErrorLog=" + report.name, *options],
+                                cwd=root, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if not report.exists():
+            raise RuntimeError(result.stdout)
+        run, = json.loads(report.read_text(encoding="utf-8-sig"))["runs"]
+        # Match the marked method, or the exact declaration/call site for external assumptions.
+        actual = []
+        for item in run["results"]:
+            rule = item["ruleId"]
+            if rule in ("PURE004", "PURE005"):
+                site = item["locations"][0]["resultFile"]
+                region = site["region"]
+                source = (root / Path(site["uri"]).name).read_text(encoding="utf-8")
+                line = source.splitlines()[region["startLine"] - 1]
+                actual.append((line[region["startColumn"] - 1:region["endColumn"] - 1], rule, item["level"]))
+            elif rule.startswith("PURE") or item["level"] in ("warning", "error"):
+                message = item["message"]
+                method = re.search(r"\b\w+\.\w+", message if isinstance(message, str) else message["text"])
+                actual.append((method[0] if method else "", rule, item["level"]))
+        should_fail = any(level == "error" for _, _, level in expected)
+        if sorted(actual) != sorted(expected) or bool(result.returncode) != should_fail:
+            raise RuntimeError(f"{stage} expected {expected}, got {actual}\n{result.stdout}")
+
+    return build
+
+
+def check_external(package, root, framework, env, examples):
+    shutil.copytree(EXTERNAL, root, ignore=shutil.ignore_patterns("bin", "obj"))
+    # A ProjectReference drops the caller's TargetFramework override during build.
+    vendor = root / "Vendor/Vendor.csproj"
+    vendor.write_text(vendor.read_text(encoding="utf-8").replace("net10.0", framework), encoding="utf-8")
+    app = root / "App"
+    build = restore(package, app, framework, env, examples)
+    config = app / ".editorconfig"
+    config.write_text("root = true\n", encoding="utf-8")
+    # Keep the same vendor binary throughout. Only the consumer opts in to trust.
+    source = app / "Program.cs"
+    original = source.read_text(encoding="utf-8")
+    source.write_text(re.sub(r"^\[assembly: .*?\]\n", "", original, flags=re.M | re.S), encoding="utf-8")
+    build("untrusted", [("Rules.Tax", "PURE003", "warning"), ("Rules.Matches", "PURE003", "warning")])
+    source.write_text(original, encoding="utf-8")
+    calls = [("Pricing.Tax(price, rate)", "PURE005", "note"), ("Codes.Match(a, b, mode)", "PURE005", "note")]
+    build("external", calls, "--no-dependencies")
+    output = app / "bin/Release" / framework
+    if sorted(dll.name for dll in output.rglob("*.dll")) != ["App.dll", "Vendor.dll"]:
+        raise ValueError(f"Unexpected runtime DLLs in {output}")
+    lines = subprocess.check_output(["dotnet", output / "App.dll"], cwd=app, env=env, text=True).splitlines()
+    if lines != examples["external-output"].splitlines():
+        raise ValueError(f"Unexpected ExternalRules output {lines}")
+
+    # An allowed price and an allowed rate can still form an unapproved pair.
+    source.write_text(PAIR_PROBE, encoding="utf-8")
+    build("pairs", [("Pricing.Tax(rate: r, price: p)", "PURE005", "note"),
+                    ("Pairs.Mixed", "PURE003", "warning")], "--no-dependencies")
+    source.write_text(original, encoding="utf-8")
+    (app / "Probe.cs").write_text(EXTERNAL_PROBE, encoding="utf-8")
+    findings = calls + [
+        ("AssumePure(typeof(Pricing), nameof(Pricing.Tax), typeof(long))", "PURE004", "warning"),
+        ("Probe.OtherOverload", "PURE003", "warning"), ("Probe.Unguarded", "PURE003", "warning"),
+        ("Pricing.Tax(p, Settings.Rate)", "PURE005", "note"), ("Probe.Mutable", "PURE001", "warning"),
+        ("Pricing.Tax(p / q, 8)", "PURE005", "note"), ("Probe.Divisor", "PURE002", "note")]
+    build("external-probe", findings, "--no-dependencies")
+    config.write_text("root = true\n" + examples["ini"] + "dotnet_diagnostic.PURE005.severity = error\n",
+                      encoding="utf-8")
+    build("audit", [(site, rule, "error") for site, rule, _ in findings], "--no-dependencies")
+    print(f"PASS ExternalRules on {framework} (external DLL, exception, diagnostics, audit)", flush=True)
 
 
 def consume(package, root, sdk, framework, examples):
     root.mkdir()
     (root / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
-    project = shutil.copy(EXAMPLE / "QuickStart.csproj", root)
-    reference, = ET.parse(project).findall(".//PackageReference")
-    if (reference.get("Include") != PACKAGE or reference.get("Version") != VERSION
-            or ET.fromstring(examples["xml"]).attrib != reference.attrib):
-        raise ValueError("QuickStart and the READMEs must reference the same package under test")
+    env = dict(os.environ, NUGET_PACKAGES=str(root / "packages"))
+    check_external(package, root / "ExternalRules", framework, env, examples)
+    check_construction(package, root, sdk, framework, examples)
+    root = root / "QuickStart"
+    root.mkdir()
+    shutil.copy(EXAMPLE / "QuickStart.csproj", root)
     shutil.copy(EXAMPLE / "Program.cs", root)
-    # Even when a different development build has the same version, use these exact bytes.
-    cache = root / "packages"
-    env = dict(os.environ, NUGET_PACKAGES=str(cache))
-    target = "-p:TargetFramework=" + framework
-    subprocess.run(["dotnet", "restore", target, "--source", str(package.parent), "-p:NuGetAudit=false"],
-                   cwd=root, env=env, check=True)
-    if (cache / PACKAGE.lower() / VERSION / package.name.lower()).read_bytes() != package.read_bytes():
-        raise ValueError("The restored analyzer differs from the package under test")
-
-    def build(stage, expected):
-        # SARIF includes informational diagnostics that the console may omit.
-        report = root / (stage + ".sarif")
-        result = subprocess.run(["dotnet", "build", target, "--no-restore", "--no-incremental",
-                                 "-c", "Release", "-p:UseSharedCompilation=false", "-p:ErrorLog=" + report.name],
-                                cwd=root, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-        if not report.exists():
-            raise RuntimeError(result.stdout)
-        run, = json.loads(report.read_text(encoding="utf-8-sig"))["runs"]
-        actual = sorted((item["ruleId"], item["level"]) for item in run["results"]
-                        if item["ruleId"].startswith("PURE") or item["level"] in ("warning", "error"))
-        should_fail = any(level == "error" for _, level in expected)
-        if actual != expected or bool(result.returncode) != should_fail:
-            raise RuntimeError(f"{stage} expected {expected}, got {actual}\n{result.stdout}")
-
+    build = restore(package, root, framework, env, examples)
     probe = root / "Probe.cs"
     config = root / ".editorconfig"
     probe.write_text(examples["csharp"] + PROBE, encoding="utf-8")
     config.write_text("root = true\n", encoding="utf-8")
-    build("defaults", [("PURE001", "warning"), ("PURE002", "note"), ("PURE003", "warning")])
+    defaults = [("Invoice.Tax", "PURE001", "warning"), ("Rules.Cost", "PURE002", "note"),
+                ("Rules.Eager", "PURE002", "note"), ("Rules.Sign", "PURE003", "warning"),
+                ("Rules.UncheckedMode", "PURE003", "warning")]
+    build("defaults", defaults)
     config.write_text("root = true\n" + examples["ini"], encoding="utf-8")
-    build("strict", [("PURE001", "error"), ("PURE002", "error"), ("PURE003", "error")])
+    build("strict", [(name, rule, "error") for name, rule, _ in defaults])
     config.write_text("root = true\n[*.cs]\ndotnet_diagnostic.PURE003.severity = none\n", encoding="utf-8")
-    build("suppressed", [("PURE001", "warning"), ("PURE002", "note")])
+    build("suppressed", [entry for entry in defaults if entry[1] != "PURE003"])
     config.write_text("root = true\n", encoding="utf-8")
     probe.unlink()
     build("quickstart", [])
@@ -138,10 +347,106 @@ def consume(package, root, sdk, framework, examples):
         raise ValueError(f"Unexpected QuickStart output {lines}")
 
     # The compiler reports the throw, and the caller still observes the original exception.
-    (root / "Program.cs").write_text(EXCEPTION_PROBE, encoding="utf-8")
-    build("exception", [("PURE002", "note")])
-    subprocess.run(["dotnet", app], cwd=root, env=env, check=True)
-    print(f"PASS {package.name} on {framework} (diagnostics, overrides, QuickStart, exception)", flush=True)
+    probe.write_text(EXCEPTION_PROBE, encoding="utf-8")
+    build("exception", [("ExceptionCheck.Fail", "PURE002", "note"), ("ExceptionCheck.Magnitude", "PURE002", "note"),
+                        ("Units.Units", "PURE002", "note"), ("Units.Required", "PURE002", "note")],
+          "-p:StartupObject=ExceptionCheck")
+    checked = subprocess.check_output(["dotnet", app], cwd=root, env=env, text=True).splitlines()
+    if checked != ["PASS exception type, parameter and throwing frame"]:
+        raise ValueError(f"Expected boundary and exception checks, got {checked}")
+    # Change only the assembly policy on a project with no companion package.
+    probe.unlink()
+    source = root / "Program.cs"
+    source.write_text(DEFAULT_MODE_PROBE, encoding="utf-8")
+    bad = "AssumePure(typeof(Math), nameof(Math.Abs), typeof(int))"
+    build("explicit-only", [(bad, "PURE004", "warning")])
+    probe.write_text("[assembly: Immutive.Purity.PureByDefault]\n", encoding="utf-8")
+    build("opt-in", [(bad, "PURE004", "error"), ("Billing.Fee", "PURE001", "error"),
+                     ("Billing.Unit", "PURE002", "note"), ("Billing.Direction", "PURE003", "error")])
+    print(f"PASS {package.name} on {framework} (diagnostics, overrides, QuickStart, exception, PureByDefault)", flush=True)
+
+
+def unsafe_snapshot(source):
+    # Distinguish mutable data, ambient state, unsafe bounds and unverified iteration.
+    changed = source.replace("(long)Price", "(long)Environment.TickCount")
+    changed = changed.replace("x > minimum", "x > Environment.TickCount")
+    changed = changed.replace("min <= max ? Math.Clamp(requested, min, max) : 0", "Math.Clamp(requested, min, max)")
+    return changed + SNAPSHOT_PROBE
+
+
+def unsafe_defaults(source):
+    # Remove the editing exception and move a clock read into the calculation.
+    return source.replace("[Mutable]\n", "").replace("Year == year", "Year == Clock.Year()") + """
+
+public static class Fees
+{
+    [Impure] public static int ReadRate() => 8;
+    public static int Rate() => ReadRate();
+    public static int Direction(int amount) => Math.Sign(amount);
+}
+"""
+
+
+def unsafe_construction(source):
+    return source.replace("CurrentYear = currentYear;", "CurrentYear = DateTime.UtcNow.Year;").replace(
+        "Years => CurrentYear", "Years => DateTime.UtcNow.Year")
+
+
+def check_construction(package, root, sdk, framework, examples):
+    edit = verify_model(package, root, sdk, framework, examples, "ConstructionRules", "construction-output")
+    # Both the declaration and its caller must be diagnosed for each clock read.
+    edit("clock", unsafe_construction,
+         [("Membership.Membership", "PURE001", "error"), ("Membership.AsOf", "PURE001", "error"),
+          ("Membership.Years", "PURE001", "error"), ("Membership.IsEligible", "PURE001", "error")])
+    # Start again from the safe body. The boundary alone must rule out the factory.
+    edit("impure", lambda source: source.replace("public Membership(", "[Impure] public Membership("),
+         [("Membership.AsOf", "PURE001", "error")])
+
+
+def check_snapshots(package, root, examples):
+    # Keep the package standalone. Only these consumers install both analyzers.
+    project = ROOT.parent / "Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
+    if not project.exists():
+        return
+    subprocess.run(["dotnet", "pack", project, "-c", "Release", "-o", package.parent,
+                    "--artifacts-path", root / "snapshot-build"], cwd=ROOT, check=True)
+    for sdk, framework in TARGETS:
+        edit = verify_model(package, root, sdk, framework, examples, "SnapshotRules", "snapshot-output",
+                            companion="Immutive.Immutability")
+        edit("unsafe", unsafe_snapshot,
+             [("Draft.Quantities", "IMM001", "error"), ("Line.Total", "PURE001", "error"),
+              ("Orders.HasBulk", "PURE001", "error"), ("Orders.Limit", "PURE002", "error"),
+              ("Source.Unknown", "PURE003", "error")])
+        edit = verify_model(package, root, sdk, framework, examples, "DefaultRules", "defaults-output",
+                            companion="Immutive.Immutability")
+        edit("unsafe", unsafe_defaults,
+             [("Draft.Quantity", "IMM001", "warning"), ("Order.IsCurrent", "PURE001", "error"),
+              ("Fees.Rate", "PURE001", "error"), ("Fees.Direction", "PURE003", "error")])
+
+
+def verify_model(package, root, sdk, framework, examples, name, output_key, companion=None):
+    app = root / name / framework
+    shutil.copytree(ROOT / "examples" / name, app, ignore=shutil.ignore_patterns("bin", "obj"))
+    (app / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
+    env = dict(os.environ, NUGET_PACKAGES=str(app.parent / "packages" / framework))
+    build = restore(package, app, framework, env, examples, companion=companion)
+    build("verified", [])
+    output = app / "bin/Release" / framework
+    dll = output / f"{name}.dll"
+    if list(output.rglob("*.dll")) != [dll]:
+        raise ValueError(f"Unexpected runtime DLLs in {output}")
+    lines = subprocess.check_output(["dotnet", dll], cwd=app, env=env, text=True).splitlines()
+    if lines != examples[output_key].splitlines():
+        raise ValueError(f"Unexpected {name} output {lines}")
+    source = app / "Program.cs"
+    original = source.read_text(encoding="utf-8")
+
+    def edit(stage, transform, expected):
+        source.write_text(transform(original), encoding="utf-8")
+        build(stage, expected)
+        print(f"PASS {name} on {framework} (verified output and {stage} edit)", flush=True)
+
+    return edit
 
 
 def check_invariants(package, root, examples):
@@ -163,7 +468,7 @@ def check_invariants(package, root, examples):
     subprocess.run(build, cwd=target, env=env, check=True)
     output = subprocess.check_output(["dotnet", "bin/Release/net10.0/InvariantRules.dll"],
                                      cwd=target, env=env, text=True)
-    if output.splitlines() != examples["text"].splitlines():
+    if output.splitlines() != examples["invariants-output"].splitlines():
         raise ValueError(f"Unexpected InvariantRules output {output}")
     source = target / "Program.cs"
     source.write_text(source.read_text(encoding="utf-8").replace("quantity <= 0 ||", "quantity <= 0 |"),
@@ -192,6 +497,7 @@ def main():
         examples = inspect_package(package)
         for sdk, framework in TARGETS:
             consume(package, root / framework, sdk, framework, examples)
+        check_snapshots(package, root, examples)
         check_invariants(package, root, examples)
 
 

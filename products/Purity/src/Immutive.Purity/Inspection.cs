@@ -5,18 +5,23 @@ using Microsoft.CodeAnalysis.Operations;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace Immutive.Purity;
 
 // Each marked method has its own search. Neither verdicts nor symbols survive an edit.
-internal sealed class Inspection(Compilation compilation, CancellationToken token)
+internal sealed partial class Inspection(Compilation compilation, CancellationToken token,
+    Contracts contracts, Assumptions assumptions, System.Action<Diagnostic> reportUse)
 {
     private readonly HashSet<IMethodSymbol> visiting = new(SymbolEqualityComparer.Default);
     private readonly HashSet<IMethodSymbol> visited = new(SymbolEqualityComparer.Default);
+    private readonly Dictionary<ISymbol, DataFlowAnalysis?> flows = new(SymbolEqualityComparer.Default);
     private readonly List<string> path = [];
     private Diagnostic? result;
     private Location root = Location.None;
+    private Location firstCall = Location.None;
+    private bool inRootInitializer;
     private int remaining = 4096;
 
     public Diagnostic? Check(IMethodSymbol method, Location entry)
@@ -32,24 +37,40 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
     {
         if (result != null && (result.Descriptor == PurityAnalyzer.Effect ||
             result.Descriptor == rule || rule == PurityAnalyzer.MayThrow)) return;
-        result = Diagnostic.Create(rule, site, additionalLocations: path.Count > 1 ? [root] : null,
+        // In assembly mode each method has its own obligation. Anchor an
+        // indirect finding at this caller's edge so live document analysis
+        // can show it even when the body is in a different or generated file.
+        bool indirect = contracts.PureByDefault && path.Count > 1 && !site.Equals(firstCall);
+        result = Diagnostic.Create(rule, inRootInitializer ? root : indirect ? firstCall : site, contracts.Severity(rule),
+            additionalLocations: inRootInitializer ? [site] : indirect ? [site, root] : path.Count > 1 ? [root] : null,
             properties: null, messageArgs: [string.Join(" -> ", path), reason]);
     }
 
-    private static bool Scalar(ITypeSymbol? type) => type?.SpecialType is
-        SpecialType.System_Boolean or SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_Decimal;
+    internal static bool Scalar(ITypeSymbol? type) => type?.SpecialType is
+        SpecialType.System_Boolean or SpecialType.System_Int32 or SpecialType.System_Int64 or
+        SpecialType.System_Decimal or SpecialType.System_String || type?.TypeKind == TypeKind.Enum;
 
-    private bool Row(ITypeSymbol? type) =>
-        type is INamedTypeSymbol { IsReadOnly: true, IsValueType: true, IsRecord: true, Arity: 0,
-            DeclaringSyntaxReferences: { Length: 1 } sources, StaticConstructors.Length: 0 } record &&
-        sources[0].GetSyntax(token) is RecordDeclarationSyntax { ParameterList: not null } &&
-        record.GetMembers().OfType<IFieldSymbol>().All(f => f.IsStatic || Scalar(f.Type));
+    // Following a constructor can reenter the visitor via a field initializer
+    // before seeing its body. Some hosts run analyzers on small worker stacks.
+    private static bool HasStack()
+    {
+        try
+        {
+            RuntimeHelpers.EnsureSufficientExecutionStack();
+            return true;
+        }
+        catch (System.InsufficientExecutionStackException)
+        {
+            return false;
+        }
+    }
 
     private void Inspect(IMethodSymbol method, Location site, int depth)
     {
         method = method.PartialImplementationPart ?? method;
         if (visited.Contains(method)) return;
-        path.Add(method.ContainingType.Name + "." + (method.AssociatedSymbol?.Name ?? method.Name));
+        if (path.Count == 1) firstCall = site;
+        path.Add(MemberName(method));
         if (!visiting.Add(method))
         {
             Report(PurityAnalyzer.Unknown, site, "recursive call");
@@ -62,17 +83,11 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
         if (method.ContainingType.StaticConstructors.Length != 0)
             Report(PurityAnalyzer.Unknown, site, "type initialization may have effects");
 
-        if (!(method.IsStatic && method.MethodKind == MethodKind.Ordinary ||
-              method.MethodKind == MethodKind.PropertyGet && (method.IsStatic || Row(method.ContainingType))) ||
-            method.IsGenericMethod || method.IsVirtual || method.IsAbstract || method.IsAsync ||
-            method.IsExtern || method.RefKind != RefKind.None || !Scalar(method.ReturnType) ||
-            method.Parameters.Any(p => p.RefKind != RefKind.None || !(Scalar(p.Type) || Row(p.Type))))
-            Report(PurityAnalyzer.Unknown, site, "unsupported signature or dispatch");
-        else if (method.DeclaringSyntaxReferences is not { Length: 1 } sources ||
-                 !compilation.ContainsSyntaxTree(sources[0].SyntaxTree) ||
-                 compilation.GetSemanticModel(sources[0].SyntaxTree).GetOperation(sources[0].GetSyntax(token), token) is not { } body)
-            Report(PurityAnalyzer.Unknown, site, "no source body in this compilation");
-        else
+        if (depth >= 16 && !HasStack())
+            Report(PurityAnalyzer.Unknown, site, "analysis stack limit reached");
+        else if (method.MethodKind == MethodKind.Constructor)
+            InspectConstructor(method, site, depth);
+        else if (CallableBody(method, site) is { } body)
             Visit(body, method, depth);
 
         visiting.Remove(method);
@@ -80,64 +95,195 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
         path.RemoveAt(path.Count - 1);
     }
 
-    private void Visit(IOperation op, IMethodSymbol owner, int depth)
+    private IOperation? CallableBody(IMethodSymbol method, Location site)
     {
-        token.ThrowIfCancellationRequested();
-        if (--remaining < 0 || depth >= 128)
+        if (method.MethodKind is not (MethodKind.Ordinary or MethodKind.PropertyGet) ||
+            method.IsGenericMethod || method.IsVirtual || method.IsAbstract || method.IsAsync ||
+            method.IsExtern || method.RefKind != RefKind.None ||
+            method.Parameters.Any(p => p.RefKind != RefKind.None || !Input(p.Type)))
         {
-            Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "analysis limit reached");
-            return;
+            Report(PurityAnalyzer.Unknown, site, "unsupported signature or dispatch");
+            return null;
         }
 
+        // An unsupported receiver or result still permits a definite finding
+        // in a statically resolved getter or factory.
+        if (!method.IsStatic && !Receiver(method) || !Input(method.ReturnType))
+            Report(PurityAnalyzer.Unknown, site, "unsupported signature or dispatch");
+        if (method.AssociatedSymbol is IPropertySymbol property && StoredProperty(property)) return null;
+        if (method.DeclaringSyntaxReferences is { Length: 1 } sources &&
+            compilation.ContainsSyntaxTree(sources[0].SyntaxTree) &&
+            compilation.GetSemanticModel(sources[0].SyntaxTree).GetOperation(sources[0].GetSyntax(token), token) is { } body)
+            return body;
+        Report(PurityAnalyzer.Unknown, site, "no source body in this compilation");
+        return null;
+    }
+
+    // Walk children in source order with one enumerator per level. Keeping
+    // the large operation switch off the recursive call chain matters on
+    // Windows, where the analyzer worker can have a small native stack.
+    private readonly Stack<IOperation.OperationList.Enumerator> children = new();
+
+    private void Visit(IOperation op, IMethodSymbol owner, int depth)
+    {
+        // A helper or an inline lambda may reenter this visitor. Leave all
+        // of its caller's enumerators untouched.
+        int start = children.Count;
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            int level = depth + children.Count - start;
+            if (--remaining < 0 || level >= 128)
+                Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "analysis limit reached");
+            else if (op is IInvocationOperation query && TrySequence(query, owner, level))
+            {
+                // The query visitor owns its source and lambda bodies.
+            }
+            else if (op is ISimpleAssignmentOperation { IsRef: false } assignment && Initialize(assignment, owner))
+            {
+                // An assignment to fresh storage does not call its getter.
+                // Continue with just the value, retaining the depth bound.
+                children.Push(SkipTarget(assignment));
+            }
+            else if (Examine(op, owner, out var target))
+            {
+                if (target != null) Inspect(target, op.Syntax.GetLocation(), level + 1);
+                if (op.ChildOperations.Count != 0) children.Push(op.ChildOperations.GetEnumerator());
+            }
+
+            // Even after the highest-priority finding, audit later assumptions.
+            while (true)
+            {
+                if (children.Count == start) return;
+                var iterator = children.Pop();
+                if (remaining < 0 || assumptions.IsEmpty && result?.Descriptor == PurityAnalyzer.Effect ||
+                    !iterator.MoveNext()) continue;
+                children.Push(iterator);
+                op = iterator.Current;
+                break;
+            }
+        }
+    }
+
+    // Return whether to descend, and defer following a source call until
+    // this frame has returned.
+    private bool Examine(IOperation op, IMethodSymbol owner, out IMethodSymbol? target)
+    {
+        target = null;
+        if (op is IParameterReferenceOperation capture && CapturedInput(capture, owner)) return false;
         switch (op)
         {
-            case IMethodBodyOperation or IBlockOperation or IReturnOperation or IExpressionStatementOperation:
+            case IMethodBodyOperation or IConstructorBodyOperation or IBlockOperation or IReturnOperation or IExpressionStatementOperation:
             case IVariableDeclarationGroupOperation or IVariableDeclarationOperation or IVariableInitializerOperation:
-            case IVariableDeclaratorOperation { Symbol.RefKind: RefKind.None } decl when Scalar(decl.Symbol.Type):
+            case IVariableDeclaratorOperation { Symbol.RefKind: RefKind.None } decl when Input(decl.Symbol.Type):
             case ISimpleAssignmentOperation { IsRef: false, Target: ILocalReferenceOperation }:
             case IConditionalOperation { IsRef: false, Condition.Type.SpecialType: SpecialType.System_Boolean }:
+            case ICoalesceOperation { Type.SpecialType: SpecialType.System_String, ValueConversion.IsUserDefined: false }:
+            // For s?.Length ?? fallback, visit both the string expression and the
+            // fallback. Only the conditional access instance is known non-null.
+            case ICoalesceOperation { Value: IConditionalAccessOperation, ValueConversion.IsUserDefined: false,
+                Type.SpecialType: SpecialType.System_Int32 or SpecialType.System_Int64 }:
+            case IConditionalAccessOperation { Operation.Type.SpecialType: SpecialType.System_String,
+                WhenNotNull: IPropertyReferenceOperation { Property.Name: "Length", Instance: IConditionalAccessInstanceOperation } }:
+            case IIsPatternOperation pattern when Value(pattern.Value.Type):
+            case INegatedPatternOperation or IBinaryPatternOperation:
+            case IConstantPatternOperation literal when Scalar(literal.Value.Type):
                 break;
             // nameof does not evaluate its operand. A throw expression has an implicit
             // conversion to its surrounding type, but never supplies a value.
+            case IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } }:
             case INameOfOperation:
-            case ILiteralOperation { Type.SpecialType: SpecialType.System_String }:
-                return;
+            case IConditionalAccessInstanceOperation { Type.SpecialType: SpecialType.System_String }:
+            case IConversionOperation { OperatorMethod: null, Type.SpecialType: SpecialType.System_String,
+                Operand: ILiteralOperation { Type: null, ConstantValue: { HasValue: true, Value: null } } }:
+                return false;
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IThrowOperation }:
+            case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IObjectCreationOperation creation }
+                when SymbolEqualityComparer.Default.Equals(creation.Type, op.Type):
+            case IObjectOrCollectionInitializerOperation { Parent: IObjectCreationOperation }:
+                break;
+            case IObjectCreationOperation { Constructor: { } constructor }:
+                if (contracts.Boundary(constructor)) ReportBoundary(op, constructor);
+                else target = constructor;
                 break;
             case IThrowOperation fault when KnownException(fault.Exception):
                 Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "explicit throw");
-                return;
+                return false;
             case ILiteralOperation or IDefaultValueOperation when Scalar(op.Type):
+            case IDefaultValueOperation when Row(op.Type):
             case IFieldReferenceOperation { Field.IsConst: true } when Scalar(op.Type):
-                return;
+            case IFieldReferenceOperation empty when CoreLibrary.IsEmptyField(empty.Field):
+                return false;
             case IParameterReferenceOperation p when p.Parameter.RefKind == RefKind.None &&
-                SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) && (Scalar(op.Type) || Row(op.Type)):
+                SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) && Input(op.Type):
+            case IParameterReferenceOperation primary when PrimaryInput(primary.Parameter, owner):
             case ILocalReferenceOperation l when l.Local.RefKind == RefKind.None &&
-                SymbolEqualityComparer.Default.Equals(l.Local.ContainingSymbol, owner) && Scalar(op.Type):
+                SymbolEqualityComparer.Default.Equals(l.Local.ContainingSymbol, owner) && Input(op.Type):
             case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }
-                when owner.MethodKind == MethodKind.PropertyGet && Row(op.Type):
-                return;
+                when !owner.IsStatic && owner.MethodKind != MethodKind.AnonymousFunction && Row(op.Type):
+                return false;
             case IFieldReferenceOperation { Field: { IsStatic: true, IsReadOnly: false, IsConst: false } field }:
                 State(op, field);
-                return;
-            case IPropertyReferenceOperation { Property: { IsIndexer: false, GetMethod: { } getter } property }:
+                return false;
+            case IFieldReferenceOperation { Field: { IsStatic: false, IsReadOnly: true } field } read
+                when Row(field.ContainingType) && Input(field.Type):
+                CheckNull(read, read.Instance);
+                break;
+            case IPropertyReferenceOperation { Property.GetMethod: { } get } access when contracts.Boundary(get):
+                ReportBoundary(access, get);
+                break;
+            case IInvocationOperation invocationAtBoundary when contracts.Boundary(invocationAtBoundary.TargetMethod):
+                ReportBoundary(invocationAtBoundary, invocationAtBoundary.TargetMethod);
+                break;
+            case IInvocationOperation { TargetMethod.MethodKind: MethodKind.Constructor } chain
+                when owner.MethodKind == MethodKind.Constructor:
+                if (chain.TargetMethod.ContainingType.SpecialType == SpecialType.System_Object &&
+                    chain.Arguments.IsEmpty) return false;
+                target = chain.TargetMethod;
+                break;
+            case IPropertyReferenceOperation flag when SequenceFlag(flag.Property):
+                break;
+            case IPropertyReferenceOperation { Property: { Name: "Length", IsStatic: false,
+                ContainingType.SpecialType: SpecialType.System_String }, Instance: { } text }:
+                if (!CoreLibrary.NonNullString(text))
+                    Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "string.Length (exclude null)");
+                break;
+            case IPropertyReferenceOperation { Property: { IsIndexer: false, GetMethod: { } getter } property } access:
+                CheckNull(access, access.Instance);
                 if (Ambient(property) || MutableAutoProperty(property))
                     State(op, property);
-                else if (!property.IsStatic && Row(property.ContainingType) && Scalar(property.Type) &&
-                         property.DeclaringSyntaxReferences is { Length: 1 } sources && sources[0].GetSyntax(token) is ParameterSyntax)
-                {
-                    // The positional getter reads only this input. Check its receiver below.
-                }
-                else
-                    Inspect(getter, op.Syntax.GetLocation(), depth + 1);
+                else if (!StoredProperty(property))
+                    target = getter;
                 break;
-            case IInvocationOperation { TargetMethod.IsStatic: true, IsVirtual: false } call:
+            case IInvocationOperation { IsVirtual: false } call when call.TargetMethod.IsStatic ||
+                call.TargetMethod.MethodKind == MethodKind.Ordinary && Row(call.TargetMethod.ContainingType):
+                CheckNull(call, call.Instance);
                 if (call.Syntax is InvocationExpressionSyntax invocation &&
                     compilation.GetSemanticModel(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null)
                     Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "intercepted call");
-                else if (!CoreComparison(call.TargetMethod))
-                    Inspect(call.TargetMethod, op.Syntax.GetLocation(), depth + 1);
+                else
+                {
+                    var contract = CoreLibrary.Resolve(call, compilation, Stable);
+                    if (!contract.Recognized && assumptions.For(call.TargetMethod) is { } external)
+                    {
+                        contract = external.Resolve(call, Stable);
+                        if (contract.UnmetCondition == null)
+                            ReportAssumption(call, external);
+                    }
+                    if (!contract.Recognized)
+                        target = call.TargetMethod;
+                    else if (contract.UnmetCondition is { } requirement)
+                        Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), requirement);
+                    else if (contract.ExceptionRisk is { } riskAtCall)
+                        Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), riskAtCall);
+                }
                 break;
+            // An omitted argument is a value from metadata. Inspect the bound
+            // constant without treating the compiler's enum conversion as user code.
+            case IArgumentOperation { ArgumentKind: ArgumentKind.DefaultValue, IsImplicit: true,
+                Parameter.RefKind: RefKind.None, Value.ConstantValue.HasValue: true } optional
+                when Scalar(optional.Parameter.Type):
+                return false;
             case IArgumentOperation { ArgumentKind: ArgumentKind.Explicit, Parameter.RefKind: RefKind.None,
                     InConversion.IsUserDefined: false, OutConversion.IsUserDefined: false }:
                 break;
@@ -145,31 +291,84 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
                 if (unary.IsChecked && unary.OperatorKind == UnaryOperatorKind.Minus && !op.ConstantValue.HasValue)
                     Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "checked negation");
                 break;
+            case IBinaryOperation { OperatorMethod: null, OperatorKind: BinaryOperatorKind.Add,
+                Type.SpecialType: SpecialType.System_String } concat:
+                if (concat.LeftOperand.Type?.SpecialType != SpecialType.System_String ||
+                    concat.RightOperand.Type?.SpecialType != SpecialType.System_String)
+                    Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "implicit object formatting");
+                break;
             case IBinaryOperation { OperatorMethod: null, IsLifted: false } binary when Scalar(op.Type):
-                if (Arithmetic.Risk(binary) is { } risk)
+                if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals &&
+                    (Row(binary.LeftOperand.Type) || Row(binary.RightOperand.Type)))
+                    Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "reference identity is not a value comparison");
+                else if (Arithmetic.Risk(binary) is { } risk)
                     Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), risk);
                 break;
             case IConversionOperation { OperatorMethod: null, Conversion.IsUserDefined: false } cast
                 when Scalar(cast.Operand.Type) && Scalar(op.Type):
-                if (!cast.Conversion.IsIdentity && !op.ConstantValue.HasValue &&
-                    (cast.Operand.Type!.SpecialType == SpecialType.System_Decimal ||
-                     cast.IsChecked && cast.Operand.Type.SpecialType == SpecialType.System_Int64 &&
-                     op.Type!.SpecialType == SpecialType.System_Int32))
+                if (Arithmetic.Risk(cast))
                     Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "numeric conversion");
                 break;
             default:
                 Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), $"unsupported {op.Kind}");
                 // These bodies are not evaluated by declaring them.
-                if (op is ILocalFunctionOperation or IAnonymousFunctionOperation) return;
+                if (op is ILocalFunctionOperation or IAnonymousFunctionOperation) return false;
                 break;
         }
 
-        foreach (var child in op.ChildOperations)
-        {
-            if (remaining < 0 || result?.Descriptor == PurityAnalyzer.Effect) break;
-            Visit(child, owner, depth + 1);
-        }
+        return true;
     }
+
+    // A by-value parameter can still be overwritten or aliased inside a method.
+    // Compute flow only for conditionally trusted calls that depend on a guard.
+    private DataFlowAnalysis? ParameterFlow(IParameterReferenceOperation reference)
+    {
+        var parameter = reference.Parameter;
+        if (!flows.TryGetValue(parameter.ContainingSymbol, out var flow))
+        {
+            SyntaxNode? body = parameter.ContainingSymbol.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(token) switch
+            {
+                MethodDeclarationSyntax method => (SyntaxNode?)method.Body ?? method.ExpressionBody?.Expression,
+                ConstructorDeclarationSyntax { Initializer: null } ctor => (SyntaxNode?)ctor.Body ?? ctor.ExpressionBody?.Expression,
+                LambdaExpressionSyntax lambda => lambda.Body,
+                _ => null
+            };
+            if (body == null) return null;
+            flow = compilation.GetSemanticModel(body.SyntaxTree).AnalyzeDataFlow(body);
+            flows.Add(parameter.ContainingSymbol, flow);
+        }
+        return flow;
+    }
+
+    private bool Stable(IParameterReferenceOperation reference)
+    {
+        var flow = ParameterFlow(reference);
+        var parameter = reference.Parameter;
+        return flow is { Succeeded: true } &&
+            !flow.WrittenInside.Contains(parameter, SymbolEqualityComparer.Default) &&
+            !flow.Captured.Contains(parameter, SymbolEqualityComparer.Default);
+    }
+
+    private void ReportAssumption(IInvocationOperation call, ExternalContract contract)
+    {
+        var site = call.Syntax.GetLocation();
+        var related = contract.Declarations;
+        // Single-document analysis filters diagnostics outside the marked
+        // method's span. Preserve the helper call as a related location.
+        if (path.Count > 1 || inRootInitializer)
+        {
+            related = related.Insert(0, site);
+            site = root;
+        }
+        reportUse(Diagnostic.Create(PurityAnalyzer.Assumed, site, additionalLocations: related,
+            properties: null, messageArgs: [string.Join(" -> ", path), contract.Description]));
+    }
+
+    private static string MemberName(IMethodSymbol method) => method.ContainingType.Name + "." +
+        (method.MethodKind == MethodKind.Constructor ? method.ContainingType.Name : method.AssociatedSymbol?.Name ?? method.Name);
+
+    private void ReportBoundary(IOperation operation, IMethodSymbol method) =>
+        Report(PurityAnalyzer.Effect, operation.Syntax.GetLocation(), $"calls [Impure] {MemberName(method)}");
 
     private void State(IOperation op, ISymbol symbol)
     {
@@ -181,15 +380,6 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
     private bool FrameworkType(INamedTypeSymbol type, string name) =>
         SymbolEqualityComparer.Default.Equals(type,
             compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly.GetTypeByMetadataName(name));
-
-    // Rely on the .NET core library contract only for these exact overloads.
-    // Interception is checked first. Always descend into the argument expressions.
-    private bool CoreComparison(IMethodSymbol method) =>
-        method.Name is "Min" or "Max" && method.MethodKind == MethodKind.Ordinary &&
-        !method.IsGenericMethod && method.RefKind == RefKind.None && method.Parameters.Length == 2 &&
-        method.ReturnType.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 &&
-        method.Parameters.All(p => p.RefKind == RefKind.None && p.Type.SpecialType == method.ReturnType.SpecialType) &&
-        FrameworkType(method.ContainingType, "System.Math");
 
     private bool Ambient(IPropertySymbol property) => property.IsStatic && property.Name switch
     {

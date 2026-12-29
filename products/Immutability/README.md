@@ -8,14 +8,14 @@ Adding an array to a type marked with `[Immutable]` triggers a warning by defaul
 
 ## Try it in a new project
 
-This guide covers `1.0.1`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v101). The analyzer adds no runtime DLL and requires no other Immutive package.
+The published stable version is `1.0.1`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v101). The analyzer adds no runtime DLL and requires no other Immutive package.
 
 - Download the attached `.nupkg` from [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.1) and verify its SHA-256 against the release notes.
-- For a local build, check out the same commit as this README. In `products/Immutability/`, use .NET SDK 11.0.101 to run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` and take the package from `bin/feed/`.
+- To check types by default, try development version `1.1.0-alpha.1`. From `products/Immutability/` at this commit, run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` using .NET SDK 11.0.101. See the [development checks](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v110-alpha1).
 
 For the [published alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1), follow the [alpha instructions](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/).
 
-Start with an empty working directory. Save `Immutive.Immutability.1.0.1.nupkg` in a subdirectory named `local-feed/`.
+In an empty working directory, copy the development package `Immutive.Immutability.1.1.0-alpha.1.nupkg` into `local-feed/`. For the stable version, save `Immutive.Immutability.1.0.1.nupkg` there and set Version below to `1.0.1`.
 
 Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or `net11.0` with SDK 11.0.101.
 
@@ -28,7 +28,7 @@ Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.1.0-alpha.1" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -207,11 +207,34 @@ using Immutive.Immutability;
 
 `Catalog` and `Entry` produce no warnings. The array in `BufferEntry` and the builder in `Draft` are mutable, so both trigger IMM001. `OpenCatalog` triggers IMM002 because the analyzer cannot verify that the list itself stays unchanged.
 
+## Check new types by default
+
+In development version `1.1.0-alpha.1`, replace `Models.cs` above with this example and rebuild. Catch an editable draft stored in history even when you omit `[Immutable]` on new models.
+
+```csharp
+using System.Collections.Immutable;
+using Immutive.Immutability;
+
+[assembly: ImmutableByDefault]
+
+sealed record Line(int[] Quantities);                     // IMM001
+[Mutable] sealed record Draft(int[] Quantities);           // skipped
+sealed record History(Draft Editor);                      // IMM001
+sealed record Snapshot(ImmutableArray<int> Quantities);   // OK
+sealed record Saved(Snapshot Value);                      // OK
+```
+
+IMM001 identifies the paths to `Line.Quantities` and `History.Editor`. Mark an editing type with `[Mutable]` to skip checking that type on its own. Storing it still triggers IMM001, even with `[AssumeImmutable]`. The conflicting declaration `[Immutable, Mutable]` triggers IMM001 on the type. For history, copy the quantities with `ImmutableArray.CreateRange(draft.Quantities)` and store a `Snapshot`.
+
+- The assembly attribute selects classes, structs and records in this compilation. Nested types are independent. All parts of a partial type contribute to its state. The default skips static classes, interfaces, enums, delegates and generated-only types as inspection roots.
+- The analyzer also inspects selected types reached through fields. `[AssumeImmutable]` cannot bypass this inspection. The default does not select types in referenced assemblies. A type marked `[Mutable]` in its own DLL still triggers IMM001 when stored, even if the consumer declares it trusted. A DLL’s `[Immutable]` marker does not establish trust in a consumer.
+- Remove the assembly attribute to start checks only at types marked `[Immutable]`. The same warning severity settings apply. Use Immutive.Purity separately to check whether calculations read the clock or other external state.
+
 ## Adoption
 
 ### Migrate from the prototype
 
-The generator defines `ImmutableAttribute` and `AssumeImmutableAttribute` as `internal` types in the consuming assembly's `Immutive.Immutability` namespace. If the prototype's global attribute remains in scope, `[Immutable]` can still bind to it after adding `using Immutive.Immutability;`. An array can then go undetected.
+The generator defines all attributes as `internal` types in the consuming assembly's `Immutive.Immutability` namespace. If the prototype's global attribute remains in scope, `[Immutable]` can still bind to it after adding `using Immutive.Immutability;`. An array can then go undetected.
 
 1. Apply `[global::Immutive.Immutability.ImmutableAttribute]` to the `OptedIn` example above. Check that the array triggers IMM001.
 2. Remove the old declaration. Switch back to `[Immutable]` and confirm the same diagnostic.
@@ -228,6 +251,8 @@ We tested C# 14 command-line builds on Linux and Windows with .NET SDK 10.0.405 
 We also edited a C# 13 sample in Visual Studio 2022 17.14 (Windows, net8.0) and VS Code 1.151.1 (Linux, C# extension 11.10.7, net10.0). Before saving, switching to an array produced IMM001, switching to `IReadOnlyList<int>` produced IMM002 and reverting to `ImmutableArray<int>` cleared the warning. Other editor and extension combinations may behave differently.
 
 ### v1 contract and migration
+
+The stable 1.0.1 package supports these attributes. The two assembly opt-in and exclusion attributes above require the development version.
 
 | Generated attribute | Supported placement | Effect |
 |---|---|---|

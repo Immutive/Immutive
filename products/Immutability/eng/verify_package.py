@@ -26,6 +26,19 @@ MESSAGES = {
     UNKNOWN: "contains state whose immutability is unknown",
 }
 
+# Rebuild the same isolated consumer with the two new declarations enabled.
+DEFAULT_EXAMPLE = """using System.Collections.Immutable;
+using Immutive.Immutability;
+
+[assembly: ImmutableByDefault]
+
+sealed record Line(int[] Quantities);                     // IMM001
+[Mutable] sealed record Draft(int[] Quantities);           // skipped
+sealed record History(Draft Editor);                      // IMM001
+sealed record Snapshot(ImmutableArray<int> Quantities);   // OK
+sealed record Saved(Snapshot Value);                      // OK
+"""
+
 # One declaration per line so that both diagnostic name and source location are checked.
 HEADER = """using System;
 using System.Collections.Generic;
@@ -302,8 +315,9 @@ def readme_example(markdown):
           "README must reference this exact analyzer package")
     examples = [code for lang, code in blocks if lang == "csharp"]
     groups = (("OptedIn", "View", "Snapshot"), ("Catalog", "Entry", "BufferEntry", "OpenCatalog", "Draft"))
-    check(len(examples) == len(groups), "Expected both README examples")
-    for code, names in zip(examples, groups, strict=True):
+    check(len(examples) == len(groups) + 1 and examples[-1] == DEFAULT_EXAMPLE,
+          "Missing or stale assembly opt-in example")
+    for code, names in zip(examples[:-1], groups, strict=True):
         rows = [line.split("//") for line in code.splitlines() if line.startswith("[Immutable]")]
         actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
         expected = [(CASES[name][1], CASES[name][0] or "OK") for name in names]
@@ -400,6 +414,7 @@ def self_tests():
     reject(lambda: parse(sample))
     check(counts(parse([]))["false_negatives"] > 0, "Missing analyzer went undetected")
     guide = (PRODUCT / "README.md").read_text(encoding="utf-8")
+    reject(lambda: readme_example(guide.replace("[assembly: ImmutableByDefault]", "")))
     reject(lambda: readme_example(guide.replace("OptedIn.Items (array int[])", "OptedIn")))
     reject(lambda: readme_example(guide.replace("// IMM001", "// OK")))
     reject(lambda: readme_example(guide.replace("[assembly: AssumeImmutable(typeof(Version))]", "")))
@@ -412,7 +427,7 @@ def self_tests():
     return rejected + 3
 
 
-def consume(feed, sha256, sdk, tfm):
+def consume(feed, sha256, sdk, tfm, *, verify_defaults=True):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         cache = root / "packages"
@@ -457,6 +472,16 @@ def consume(feed, sha256, sdk, tfm):
         check(hashlib.sha256(cached.read_bytes()).hexdigest() == sha256, "Restored package differs")
         run("build", "--no-restore", "-c", "Release", "-tl:off", "-v:minimal")
         actual = parse_sarif(json.loads((root / "compiler.sarif").read_text(encoding="utf-8-sig")))
+        if verify_defaults:
+            (root / "Models.cs").write_text(DEFAULT_EXAMPLE)
+            run("build", "--no-restore", "--no-incremental", "-c", "Release", "-tl:off", "-v:minimal")
+            build, = json.loads((root / "compiler.sarif").read_text(encoding="utf-8-sig"))["runs"]
+            messages = sorted((item["level"], item["ruleId"], item["message"]["text"]) for item in build["results"]
+                              if item.get("level") not in ("note", "none"))
+            expected = [("warning", MUTABLE, "History contains mutable state at History.Editor (declared mutable Draft)"),
+                        ("warning", MUTABLE, "Line contains mutable state at Line.Quantities (array int[])")]
+            check(messages == expected, f"Assembly defaults on {tfm}: {messages}")
+            print(f"PASS immutable defaults on {tfm} (5 types, 2 warnings)")
         return dict(sdk=sdk, tfm=tfm, expected=EXPECTED, actual=actual, counts=counts(actual))
 
 

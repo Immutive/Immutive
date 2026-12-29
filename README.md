@@ -2,13 +2,15 @@
 
 **Define meaning. Derive behavior.**
 
-Define how your data can change. Immutive uses C# types and rules to generate editors, reject invalid updates and compare immutable values.
+Immutive is a set of .NET libraries for building software that helps people complete tasks safely and efficiently. Define types and rules once in C#, then combine the comparison, validation and editing operations they provide.
 
 [日本語](README.ja.md) · [Product guides](https://immutive.github.io/Immutive/)
 
 [Try the Configuration Editor](examples/ConfigurationEditor/) to edit worker limits and queues together, review a change and restore a previous configuration.
 
-[Try Orders & inventory](examples/BusinessDataManagement/) to search 100,000 products and reserve stock across orders with SQLite.
+[Try Orders & inventory](examples/BusinessDataManagement/) to search 100,000 products and reserve stock across orders with SQLite. Order 13 and 28 units of the same product on two lines when only 40 are available. Both quantity fields show the error. Change 28 to 27 and save the whole order.
+
+[Try Invariants with Purity](products/Purity/README.md#check-an-invariants-rule) in a separate order example. It reports both errors at once for a quantity of 0 and a discount of 101%. Change `||` to `|` in the unit price rule and the example fails to build with `PURE002` because the rule could divide by zero.
 
 | Product | What it does | Resources |
 |---|---|---|

@@ -1,0 +1,9 @@
+root = true
+
+[*.cs]
+dotnet_diagnostic.IMM001.severity = error
+dotnet_diagnostic.IMM002.severity = error
+dotnet_diagnostic.PURE001.severity = error
+dotnet_diagnostic.PURE002.severity = error
+dotnet_diagnostic.PURE003.severity = error
+dotnet_diagnostic.PURE004.severity = error

@@ -1,0 +1,95 @@
+using Microsoft.CodeAnalysis;
+using System.Linq;
+
+namespace Immutive.Purity;
+
+internal enum Selection { Unspecified, Pure, Impure, Conflict }
+
+// One immutable set of marker symbols per consumer. No default flows across
+// assembly boundaries. An exclusion changes the obligations of the caller.
+internal sealed class Contracts
+{
+    private readonly IAssemblySymbol assembly;
+    private readonly INamedTypeSymbol pure;
+    private readonly INamedTypeSymbol? impure;
+    private readonly INamedTypeSymbol? immutable;
+    private readonly INamedTypeSymbol? mutable;
+    private readonly bool immutableByDefault;
+    public bool PureByDefault { get; }
+
+    public Contracts(IAssemblySymbol assembly, INamedTypeSymbol pure)
+    {
+        this.assembly = assembly;
+        this.pure = pure;
+        impure = assembly.GetTypeByMetadataName("Immutive.Purity.ImpureAttribute");
+        PureByDefault = Has(assembly, assembly.GetTypeByMetadataName("Immutive.Purity.PureByDefaultAttribute"));
+        immutable = assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableAttribute");
+        mutable = assembly.GetTypeByMetadataName("Immutive.Immutability.MutableAttribute");
+        immutableByDefault = Has(assembly, assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableByDefaultAttribute"));
+    }
+
+    private static bool Has(ISymbol symbol, INamedTypeSymbol? marker) =>
+        marker != null && symbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
+
+    public bool IsPureMarker(INamedTypeSymbol type) => SymbolEqualityComparer.Default.Equals(type, pure);
+    public bool IsImpureMarker(INamedTypeSymbol type) => SymbolEqualityComparer.Default.Equals(type, impure);
+    public bool Mutable(INamedTypeSymbol type) => Has(type, mutable);
+    public bool Immutable(INamedTypeSymbol type) => immutableByDefault || Has(type, immutable);
+
+    public Selection Declared(ISymbol symbol)
+    {
+        // Internal attributes are generated separately in every consumer.
+        // Resolve a referenced member's markers against its own assembly,
+        // never against the caller's symbols or just an attribute's spelling.
+        bool check = false, excluded = false;
+        foreach (var attribute in symbol.GetAttributes())
+        {
+            if (attribute.AttributeClass is not { } type) continue;
+            if (type.Name == "PureAttribute" && Match(type, pure, "Immutive.Purity.PureAttribute"))
+                check = true;
+            if (type.Name == "ImpureAttribute" && Match(type, impure, "Immutive.Purity.ImpureAttribute"))
+                excluded = true;
+        }
+        if (excluded) return check ? Selection.Conflict : Selection.Impure;
+        return check ? Selection.Pure : Selection.Unspecified;
+
+        bool Match(INamedTypeSymbol candidate, INamedTypeSymbol? local, string name)
+        {
+            var origin = symbol.ContainingAssembly;
+            var expected = SymbolEqualityComparer.Default.Equals(origin, assembly) ? local :
+                origin?.GetTypeByMetadataName(name);
+            return SymbolEqualityComparer.Default.Equals(candidate, expected);
+        }
+    }
+
+    // The most specific declaration wins both at the entry point and at
+    // every call site, including a property read across a DLL boundary.
+    private Selection Member(IMethodSymbol method)
+    {
+        var local = Declared(method);
+        return local == Selection.Unspecified && method.AssociatedSymbol is IPropertySymbol property
+            ? Declared(property) : local;
+    }
+
+    private Selection Scope(IMethodSymbol method)
+    {
+        var member = Member(method);
+        return member == Selection.Unspecified ? Declared(method.ContainingType) : member;
+    }
+
+    public bool Check(IMethodSymbol method, bool generated, bool storage = false) => (storage ? Member(method) : Scope(method)) switch
+    {
+        Selection.Pure => true,
+        Selection.Unspecified => !storage && PureByDefault && !generated &&
+            method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.Constructor,
+        _ => false
+    };
+
+    public bool Boundary(IMethodSymbol method) =>
+        Scope(method) is Selection.Impure or Selection.Conflict;
+
+    // Keep the same rule IDs for editor configuration. Enabling a default
+    // tightens warnings, while information on exceptions and assumptions stays visible.
+    public DiagnosticSeverity Severity(DiagnosticDescriptor rule) =>
+        PureByDefault && rule.DefaultSeverity == DiagnosticSeverity.Warning ? DiagnosticSeverity.Error : rule.DefaultSeverity;
+}

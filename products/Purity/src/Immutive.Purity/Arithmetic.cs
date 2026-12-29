@@ -1,10 +1,45 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
 namespace Immutive.Purity;
 
 internal static class Arithmetic
 {
+    // Enum conversions use the range of the underlying integer, which may
+    // differ in both width and signedness from the source of a checked cast.
+    public static bool Risk(IConversionOperation cast)
+    {
+        if (cast.Conversion.IsIdentity || cast.ConstantValue.HasValue) return false;
+        var from = Range(cast.Operand.Type!);
+        var to = Range(cast.Type!);
+        if (from.Min >= to.Min && from.Max <= to.Max) return false;
+        if (cast.IsChecked || cast.Operand.Type!.SpecialType == SpecialType.System_Decimal) return true;
+        // Roslyn leaves IsChecked false on enum casts, including checked((int)e).
+        if (cast.Type!.TypeKind != TypeKind.Enum && cast.Operand.Type.TypeKind != TypeKind.Enum) return false;
+        foreach (var outer in cast.Syntax.Ancestors())
+        {
+            if (outer is CheckedExpressionSyntax expression) return expression.IsKind(SyntaxKind.CheckedExpression);
+            if (outer is CheckedStatementSyntax statement) return statement.IsKind(SyntaxKind.CheckedStatement);
+        }
+        return cast.SemanticModel?.Compilation.Options.CheckOverflow != false;
+    }
+
+    private static (decimal Min, decimal Max) Range(ITypeSymbol type) =>
+        ((type as INamedTypeSymbol)?.EnumUnderlyingType ?? type).SpecialType switch
+        {
+            SpecialType.System_SByte => (sbyte.MinValue, sbyte.MaxValue),
+            SpecialType.System_Byte => (byte.MinValue, byte.MaxValue),
+            SpecialType.System_Int16 => (short.MinValue, short.MaxValue),
+            SpecialType.System_UInt16 => (ushort.MinValue, ushort.MaxValue),
+            SpecialType.System_Int32 => (int.MinValue, int.MaxValue),
+            SpecialType.System_UInt32 => (uint.MinValue, uint.MaxValue),
+            SpecialType.System_Int64 => (long.MinValue, long.MaxValue),
+            SpecialType.System_UInt64 => (ulong.MinValue, ulong.MaxValue),
+            _ => (decimal.MinValue, decimal.MaxValue)
+        };
+
     public static string? Risk(IBinaryOperation op)
     {
         if (op.ConstantValue.HasValue) return null;
@@ -23,7 +58,7 @@ internal static class Arithmetic
     }
 
     // Casting a product after an Int32 multiplication cannot repair a prior overflow.
-    private static bool FromInt(IOperation term) =>
+    internal static bool FromInt(IOperation term) =>
         term.Type?.SpecialType == SpecialType.System_Int32 ||
         term is IConversionOperation { OperatorMethod: null, Type.SpecialType:
             SpecialType.System_Int64 or SpecialType.System_Decimal, Operand.Type.SpecialType: SpecialType.System_Int32 };
@@ -34,64 +69,6 @@ internal static class Arithmetic
         if (divisor.ConstantValue.Value is int i) return i != 0 && i != -1;
         if (divisor.ConstantValue.Value is long l) return l != 0 && l != -1;
 
-        // Only a by-value parameter can supply this fact. Inspection rejects
-        // assignments to parameters, by-ref arguments and unmodeled control flow.
-        if (divisor is not IParameterReferenceOperation parameter) return false;
-        var symbol = parameter.Parameter;
-        for (IOperation child = division; child.Parent is { } parent; child = parent)
-        {
-            switch (parent)
-            {
-                case IConditionalOperation branch when child != branch.Condition:
-                    if (Positive(branch.Condition, symbol, child == branch.WhenTrue)) return true;
-                    break;
-                case IBinaryOperation { OperatorMethod: null, IsLifted: false } test
-                    when test.RightOperand == child && test.OperatorKind is
-                        BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr:
-                    if (Positive(test.LeftOperand, symbol, test.OperatorKind == BinaryOperatorKind.ConditionalAnd))
-                        return true;
-                    break;
-                case IBlockOperation block when child is IReturnOperation:
-                    var index = block.Operations.IndexOf(child);
-                    if (index > 0 && block.Operations[index - 1] is IConditionalOperation
-                        { WhenFalse: null } guard && Returns(guard.WhenTrue) &&
-                        Positive(guard.Condition, symbol, false)) return true;
-                    break;
-            }
-        }
-        return false;
-    }
-
-    private static bool Returns(IOperation statement) => statement is IReturnOperation ||
-        statement is IBlockOperation { Operations.Length: 1 } block && block.Operations[0] is IReturnOperation;
-
-    // Recognize q > 0, q >= 1 and their reversed or negated forms. A nonzero
-    // divisor alone does not exclude MinValue / -1, even in unchecked code.
-    private static bool Positive(IOperation condition, IParameterSymbol divisor, bool whenTrue)
-    {
-        if (condition is not IBinaryOperation { OperatorMethod: null, IsLifted: false } comparison)
-            return false;
-
-        var (operand, bound, kind) = (comparison.LeftOperand, comparison.RightOperand, comparison.OperatorKind);
-        if (operand.ConstantValue.HasValue)
-        {
-            (operand, bound) = (bound, operand);
-            kind = kind switch
-            {
-                BinaryOperatorKind.LessThan => BinaryOperatorKind.GreaterThan,
-                BinaryOperatorKind.LessThanOrEqual => BinaryOperatorKind.GreaterThanOrEqual,
-                BinaryOperatorKind.GreaterThan => BinaryOperatorKind.LessThan,
-                BinaryOperatorKind.GreaterThanOrEqual => BinaryOperatorKind.LessThanOrEqual,
-                _ => kind
-            };
-        }
-
-        if (operand is not IParameterReferenceOperation reference ||
-            !SymbolEqualityComparer.Default.Equals(reference.Parameter, divisor)) return false;
-        return (kind, whenTrue, bound.ConstantValue.Value) is
-            (BinaryOperatorKind.GreaterThan, true, 0 or 0L) or
-            (BinaryOperatorKind.GreaterThanOrEqual, true, 1 or 1L) or
-            (BinaryOperatorKind.LessThanOrEqual, false, 0 or 0L) or
-            (BinaryOperatorKind.LessThan, false, 1 or 1L);
+        return divisor is IParameterReferenceOperation parameter && Guards.IsSafeDivisor(division, parameter.Parameter);
     }
 }
