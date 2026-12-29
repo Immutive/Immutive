@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <EnableSourceLink>false</EnableSourceLink>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Roslyn>$(MSBuildSDKsPath)/../Roslyn/bincore</Roslyn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../../products/Purity/src/Immutive.Purity/*.cs" Link="Purity/%(Filename)%(Extension)" />
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(Roslyn)/Microsoft.CodeAnalysis.CSharp.dll" />
+  </ItemGroup>
+</Project>
