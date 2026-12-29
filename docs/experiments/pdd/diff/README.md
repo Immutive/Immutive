@@ -4,7 +4,7 @@
 
 ## 結論
 
-標準のビルドを変えずに使える [C# 比較ツール](https://github.com/Immutive/Immutive/blob/ec72f831449e991027d47e0891a0cfef625cb0f61cf217f4cc1653725a3e6f38/products/StructuralView/src/Immutive.Invariants/tools/CompareInvariants.cs) を Invariants 開発版のパッケージにソースで同梱する。[前回](../followup/README.md) の固定モデルに対する証明とは保証が異なる。差の有無が分からない変更を、実際の DLL に対して短時間で調べる用途に絞る。
+標準のビルドを変えずに使える [C# 比較ツール](https://github.com/Immutive/Immutive/blob/05ad30ab1c33aa0e33f6e75467163aac445d797b5a555be516d70e2678decd95/products/StructuralView/src/Immutive.Invariants/tools/CompareInvariants.cs) を Invariants 開発版のパッケージにソースで同梱する。[前回](../followup/README.md) の固定モデルに対する証明とは保証が異なる。差の有無が分からない変更を、実際の DLL に対して短時間で調べる用途に絞る。
 
 | 選択 | 判断に使った事実 |
 |---|---|
@@ -17,17 +17,18 @@
 
 - [実アプリの10ビルド](apps/README.ja.md)　設定の33＋32枠で `Total` が消え、在庫100を予約済みの注文では追加分の最初の拒否理由が `Stock` から `RangeAttribute` へ変わる。意図的に作った差で、既存アプリの障害ではない。5件すべてで生成したテストが旧版で成功、変更後に失敗、修正後に成功。受理範囲が同じでも、消してよい検査かは判断できない。
 - [独立した期待値と14型](independent/README.ja.md)　差がある対応10型のうち [初版](initial/CompareInvariants.cs) は8型、改良版は9型を検出し、9ファイルが旧版で成功、新版で失敗した。等価な1型では差を報告せず、引数の入れ替え、未対応の型、例外の3型は比較を保留した。各ファイルは失敗時に中断するため、すべての代表例を個別に失敗させた結果ではない。
-- [パッケージと時間](cost/README.ja.md)　小さな利用プロジェクトで6組。初回ビルドの組内差の中央値は +34.4 ms（−487.4〜+1,240.8 ms）。一貫した増減は確認できなかった。同じ条件での製品 DLL、生成器、利用側 DLL と生成ソースはバイト一致。パッケージは日英の説明を含めて +7,103 B。明示比較の初回は 4.63 秒。64入力の再実行は差なし 138 ms、差あり・テスト作成 179 ms（中央値）。生成した2例25行のレビュー時間や人の手戻り削減は未計測。
+- [パッケージと時間](cost/README.ja.md)　小さな利用プロジェクトで6組。初回ビルドの中央値は 3,706.4 → 3,112.6 ms。組内差の中央値は −251.7 ms（−651.0〜−167.9 ms）。[同梱方法を変える前](https://github.com/Immutive/Immutive/blob/d6512802bc1e7ff1941fc0df0ca6a5fb69c2704981388fc3e9a9423b2a1f0e90/docs/experiments/pdd/diff/cost/run.txt) の別試行では +34.4 ms。同梱で遅くなる傾向は観測せず、別プロセスや負荷の差があるため高速化の根拠にもしない。同じ条件での製品 DLL、生成器、利用側 DLL と生成ソースはバイト一致。パッケージは日英の説明を含めて +7,195 B。明示比較の初回は 4.12 秒。64入力の再実行は差なし 378 ms、差あり・テスト作成 406 ms（中央値）。生成した2例25行のレビュー時間や人の手戻り削減は未計測。
+- [公開パッケージでの試行](published/README.ja.md)　公開済み 1.0.0 のアプリ2版をそのまま比較できた。同梱時にキャッシュ内の .cs がアプリの通常ビルドに混ざる事例が見つかり、ツールをパッケージ内で .cs.txt として提供するよう修正した。ツール本体のバイト列は初回の製品候補と同じ。アプリと独立例の記録は同一のツール本体を使った初回候補で取得し、パッケージ、通常ビルド、回帰、公開版との照合は修正後に再実行した。
 
 ## 自製品で試して改善する
 
 1. 比較ツールに先立って用意した一点の変更を初版が見逃した。コンパイル後の各規則から直接読み込む整数を最大16種類ずつ候補の手掛かりに追加。新旧両方の範囲と合わせて周辺も試す。定数から結果を推定せず、候補を両方のファクトリで実行する。
 2. 同じ例で 743521 の拒否を確認し、アプリの最小値と容量がともに17のときの変更も検出した。和が34という書き換えや、商と余りで特定される 558310 は見逃した。上限を増やしても候補にない値は試せない。これらは改善に使った例を含み、一般的な検出率には換算できない。
-3. Invariants 自身の [パッケージ試験](https://github.com/Immutive/Immutive/blob/ec72f831449e991027d47e0891a0cfef625cb0f61cf217f4cc1653725a3e6f38/products/StructuralView/tests/InvariantsContracts/compare.py) で `Limits.Right` の上限4を3へ変更した。従来の診断検査は両方で成功。81入力で9件の差を検出。[生成したテスト](LimitsRegression.cs) は、含まれるべき上限の (4, 4) が拒否され、(0, 4) では違反の対象が増える例を記録する。SDK 10.0.405 と 11.0.101 で上書き防止と旧成功・変更失敗・修正成功を確認した。意図の判断には上限を含むという要件を使った。
+3. Invariants 自身の [パッケージ試験](https://github.com/Immutive/Immutive/blob/05ad30ab1c33aa0e33f6e75467163aac445d797b5a555be516d70e2678decd95/products/StructuralView/tests/InvariantsContracts/compare.py) で `Limits.Right` の上限4を3へ変更した。従来の診断検査は両方で成功。81入力で9件の差を検出。[生成したテスト](LimitsRegression.cs) は、含まれるべき上限の (4, 4) が拒否され、(0, 4) では違反の対象が増える例を記録する。SDK 10.0.405 と 11.0.101 で上書き防止と旧成功・変更失敗・修正成功を確認した。意図の判断には上限を含むという要件を使った。
 
 ## 再現する
 
-このブランチには比較実験と旧ツールを置いた。製品は別に [基準 6bfeeb2](https://github.com/Immutive/Immutive/commit/6bfeeb27d2528e8b82a3813e7e29f846f11c4328a02ec5a5dd1c70b26dd356a4) と [候補 ec72f83](https://github.com/Immutive/Immutive/commit/ec72f831449e991027d47e0891a0cfef625cb0f61cf217f4cc1653725a3e6f38) を用意し、各実験の手順を使う。先に候補のルートで次を実行すると、自製品での試行を再現できる。利用者の比較には Python は不要。
+このブランチには比較実験と旧ツールを置いた。製品は別に [基準 6bfeeb2](https://github.com/Immutive/Immutive/commit/6bfeeb27d2528e8b82a3813e7e29f846f11c4328a02ec5a5dd1c70b26dd356a4) と [候補 05ad30a](https://github.com/Immutive/Immutive/commit/05ad30ab1c33aa0e33f6e75467163aac445d797b5a555be516d70e2678decd95) を用意し、各実験の手順を使う。先に候補のルートで次を実行すると、自製品での試行を再現できる。利用者の比較には Python は不要。
 
 ```sh
 cd products/StructuralView
@@ -35,11 +36,11 @@ dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages
 python3 -B tests/InvariantsContracts/compare.py artifacts/packages/Immutive.Invariants.1.0.0.nupkg
 ```
 
-通常の使い方は [日本語ガイド](https://github.com/Immutive/Immutive/blob/ec72f831449e991027d47e0891a0cfef625cb0f61cf217f4cc1653725a3e6f38/products/StructuralView/src/Immutive.Invariants/README.ja.md) を参照。モデルにアクセスできるテストに生成物を加え、`InvariantRegression.Run()` を呼ぶ。同名の型がある場合は生成したクラス名を変更する。変更を意図していた場合は、旧動作を維持するか新しい期待値を書くかを決める。
+通常の使い方は [日本語ガイド](https://github.com/Immutive/Immutive/blob/05ad30ab1c33aa0e33f6e75467163aac445d797b5a555be516d70e2678decd95/products/StructuralView/src/Immutive.Invariants/README.ja.md) を参照。モデルにアクセスできるテストに生成物を加え、`InvariantRegression.Run()` を呼ぶ。同名の型がある場合は生成したクラス名を変更する。変更を意図していた場合は、旧動作を維持するか新しい期待値を書くかを決める。
 
 ## 保証の限界と次に試すこと
 
 - **実行して確認**　各記録の入力とビルドに対する受否、違反コード、対象名、並びと個数。実アプリの別検査では指定した有限域を全列挙した。成功したモデルの内容や翻訳文は比較 CLI の対象外。
 - **証明**　今回のツールに全域の同値性や仕様自体の正しさの証明はない。正常終了で差がなくても、検証の省略や最適化の根拠にはしない。
 - **信頼する条件**　指定するビルドと依存物、生成器、決定的で全入力に対して安全な規則、実行環境。両版が同じように誤ると差は出ない。実行権限は分離されない。
-- **未確認**　公開物との一致、他の型や業務、手動での調査や保守の短縮。今後は実際の変更で、既存の業務テストが持つ入力を候補に使うと計算式の見逃しと人の確認時間がどこまで減るかを #54 と #13 で比べる。
+- **未確認**　公開版と開発版の全域の互換性、他の型や業務、手動での調査や保守の短縮。今後は実際の変更で、既存の業務テストが持つ入力を候補に使うと計算式の見逃しと人の確認時間がどこまで減るかを #54 と #13 で比べる。

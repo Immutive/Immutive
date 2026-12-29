@@ -1,20 +1,20 @@
 SDK 11.0.101 pairs 6
 base Immutive.Invariants.1.0.0.nupkg 55396 B; payload 103661 B; tool 0 B; tool compressed 0 B; docs compressed 7625 B
-new Immutive.Invariants.1.0.0.nupkg 62499 B; payload 123333 B; tool 14581 B; tool compressed 4961 B; docs compressed 9635 B
-changed entries README.ja.md, README.md, [Content_Types].xml, tools/CompareInvariants.cs
-delta B 7103 tool sha256 2e0a74d30f7b211052b0929009c7b28ef14b5fdf03323060a46085e4a7785d87
+new Immutive.Invariants.1.0.0.nupkg 62591 B; payload 123645 B; tool 14581 B; tool compressed 4961 B; docs compressed 9719 B
+changed entries README.ja.md, README.md, [Content_Types].xml, tools/CompareInvariants.cs.txt
+delta B 7195 tool sha256 2e0a74d30f7b211052b0929009c7b28ef14b5fdf03323060a46085e4a7785d87
 no package dependencies
 identical analyzers/dotnet/cs/Immutive.Invariants.Generator.dll 53760 B sha256 fa64689e72e9c9f7b88b1d912ab2a71b5d254ab6c9f4d1246ab503871d31b6b6
 identical lib/net10.0/Immutive.Invariants.dll 25600 B sha256 4ccf0c53b4255887297190c721a3fc73d95a7b4b4637d060dca2d843a77865ca
 identical consumer DLLs and generated sources 1 files 3360 B
 no comparison source in application output
-restore ms | base 1461.7 1616.5 2082.0 1974.9 1407.0 1322.0 | new 1419.8 1295.0 1806.1 1990.3 1360.0 1387.0 | medians 1539.1 1403.4 | paired diff min/median/max -321.4 -44.5 +65.0
-build ms | base 4237.5 4382.4 5011.0 4411.5 3905.0 3248.4 | new 4298.5 4390.2 4523.6 5652.3 3761.7 3579.2 | medians 4309.9 4344.3 | paired diff min/median/max -487.4 +34.4 +1240.8
-no change ms | base 991.2 1472.4 1189.1 1390.8 1104.2 983.6 | new 1159.7 1102.3 1487.5 1265.9 922.3 1020.5 | medians 1146.7 1131.0 | paired diff min/median/max -370.1 -44.0 +298.4
-explicit first 4628.9 ms Newly rejected: Delivery.Window(Start = 0, End = 0)
+restore ms | base 1734.1 1206.2 1260.4 1399.0 1753.3 1160.2 | new 1265.1 1102.3 1780.5 1631.1 1181.8 1250.2 | medians 1329.7 1257.6 | paired diff min/median/max -571.5 -6.9 +520.1
+build ms | base 3602.0 3810.7 3823.6 4477.3 3304.0 3233.4 | new 2977.9 3159.8 3612.1 4219.4 3058.7 3065.5 | medians 3706.4 3112.6 | paired diff min/median/max -651.0 -251.7 -167.9
+no change ms | base 978.9 1021.5 1225.1 1153.4 924.5 840.4 | new 943.9 839.3 904.2 856.4 853.5 885.9 | medians 1000.2 871.2 | paired diff min/median/max -320.9 -126.6 +45.5
+explicit first 4124.0 ms Newly rejected: Delivery.Window(Start = 0, End = 0)
 Sampled 64 inputs; 8 differences; 2 representative examples. Sampling does not prove equivalence.
-explicit unchanged/different+write ms | base 135.4 147.5 134.0 137.1 224.2 138.1 | new 179.3 178.5 173.6 165.3 280.3 179.7 | medians 137.6 178.9 | paired diff min/median/max +28.2 +40.6 +56.1
+explicit unchanged/different+write ms | base 380.7 409.2 352.9 366.9 424.5 375.2 | new 404.9 398.0 430.0 398.2 411.4 407.1 | medians 378.0 406.0 | paired diff min/median/max -13.0 +27.8 +77.0
 regression 1137 B 25 lines
-rebuild with regression 3745.9 ms, new process 23.7 ms exit 0
-rebuild with regression 3234.9 ms, new process 36.4 ms exit 7 System.InvalidOperationException
-regression steady success ns/call median 494.53 max B/call 136.0 samples 491.86 497.20 497.90 765.17 487.33 457.70
+rebuild with regression 3240.1 ms, new process 30.3 ms exit 0
+rebuild with regression 3126.1 ms, new process 39.3 ms exit 7 System.InvalidOperationException
+regression steady success ns/call median 530.645 max B/call 136.0 samples 791.16 690.93 582.89 478.40 453.78 456.47

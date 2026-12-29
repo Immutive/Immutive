@@ -1,0 +1,18 @@
+Immutive.Invariants.1.0.0.nupkg af53fd73c530ba2e5295454cf2cfee72e8179c63c3399ccd9127f3edb7703a0b
+CompareInvariants.cs.txt 2e0a74d30f7b211052b0929009c7b28ef14b5fdf03323060a46085e4a7785d87
+SDK 11.0.101
+release runtime matched '20\nOrder'
+release-strict runtime matched '20\nOrder'
+candidate runtime matched '20\nOrder'
+Newly rejected: Window(Start = 0, End = 0)
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Start","End"]}]
+Different violations: Window(Start = -1, End = -1)
+  before: rejected [{"Code":"RangeAttribute","Members":["Start"]},{"Code":"RangeAttribute","Members":["End"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Start"]},{"Code":"RangeAttribute","Members":["End"]},{"Code":"Order","Members":["Start","End"]}]
+Sampled 64 inputs; 8 differences; 2 representative examples. Sampling does not prove equivalence.
+Created <temp>/WindowRegression.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+Sampled 64 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+replay-release runtime matched '20\nOrder'
+replay-release-strict runtime matched 'Invariant changed: global::@Window(0, 0)'
+replay-candidate runtime matched '20\nOrder'

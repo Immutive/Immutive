@@ -13,7 +13,7 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
-TOOL = "tools/CompareInvariants.cs"
+TOOL = "tools/CompareInvariants.cs.txt"
 PID = "Immutive.Invariants"
 SERVER = ("-m:1", "--disable-build-servers")
 BUILD = ("build", "-c", "Release", "--no-restore", *SERVER)
