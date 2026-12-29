@@ -26,6 +26,14 @@ var options = new CSharpParseOptions(LanguageVersion.CSharp14, preprocessorSymbo
      "NET9_0_OR_GREATER", "NET10_0_OR_GREATER"]);
 Console.WriteLine($"Purity {analyzer.GetType().Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion}" +
                   $" / Roslyn {typeof(CSharpCompilation).Assembly.GetName().Version} / .NET {Environment.Version}");
+var controls = new[]
+{
+    (Name: "clock", Site: "global::System.Environment.TickCount", Test: " == 0"),
+    (Name: "guid", Site: "global::System.Guid.NewGuid()", Test: " == global::System.Guid.Empty"),
+    (Name: "mutable", Site: "global::EffectProbe.Data", Test: " == 0"),
+    (Name: "indirect", Site: "global::EffectProbe.Indirect()", Test: " == 0")
+};
+var hits = controls.ToDictionary(c => c.Name, _ => 0);
 int covered = 0;
 foreach (var project in new[]
 {
@@ -59,13 +67,16 @@ foreach (var app in new[] { "BusinessDataManagement", "ConfigurationEditor", "Fa
     var wrapper = ClassDeclaration("Model").AddModifiers(Token(SyntaxKind.StaticKeyword)).AddMembers(methods);
     await Measure(app, [CSharpSyntaxTree.Create(CompilationUnit().AddMembers(wrapper), options, file.FilePath)], [markers]);
 }
-if (covered == 0) throw new InvalidOperationException("No eligible methods.");
+if (covered != 17 || hits.Values.Any(n => n != covered))
+    throw new InvalidOperationException("The original 17-method sample changed. Review the cohorts before comparing.");
+await Transfer();
+Console.WriteLine("PASS Controls " + string.Join(" ", controls.Select(c => $"{c.Name}={hits[c.Name]}")));
 Console.WriteLine($"PASS Field checked {covered} injected clock reads");
 
 SyntaxTree Load(string path) => CSharpSyntaxTree.ParseText(File.ReadAllText(path), options,
     Path.GetRelativePath(repo.FullName, path).Replace('\\', '/'));
 
-async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generators)
+Compilation Compile(string label, SyntaxTree[] files, ISourceGenerator[] generators)
 {
     const string usings = """
         global using System;
@@ -84,11 +95,19 @@ async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generato
         .RunGeneratorsAndUpdateCompilation(raw, out var clean, out var failures);
     if (failures.Length != 0) throw new InvalidOperationException(string.Join("\n", failures));
 
+    return clean;
+}
+
+async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generators)
+{
+    var clean = Compile(label, files, generators);
     var models = files.ToDictionary(tree => tree, tree => clean.GetSemanticModel(tree));
     var census = files.SelectMany(Methods).Where(m =>
         models[m.SyntaxTree].GetDeclaredSymbol(m)?.MethodKind == MethodKind.Ordinary).ToArray();
     var eligible = census.Where(m => Eligible(models[m.SyntaxTree].GetDeclaredSymbol(m)!)).ToArray();
     var diagnostics = await Inspect(clean);
+    if (label == "Immutive.Immutability")
+        await CheckReview(clean, eligible.Single(m => m.Identifier.ValueText == "Identifier"), diagnostics);
     Console.WriteLine($"{label} methods={census.Length} {Counts(census)} eligible={eligible.Length} {Counts(eligible)}");
     foreach (var m in eligible)
     {
@@ -106,34 +125,52 @@ async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generato
     // Inject an effect at the start of each eligible method before other
     // expressions. Check its exact span, so a caller finding cannot mask a miss.
     if (eligible.Length == 0) return;
-    var changed = clean;
-    var probes = new List<MethodDeclarationSyntax>();
-    foreach (var group in eligible.GroupBy(m => m.SyntaxTree))
+    var helper = CSharpSyntaxTree.ParseText(
+        "internal static class EffectProbe { public static int Data; public static int Indirect() => Data; }",
+        options, "EffectProbe.cs");
+    foreach (var (name, site, test) in controls)
     {
-        var root = group.Key.GetRoot().ReplaceNodes(group, (m, _) => Inject(m));
-        var tree = group.Key.WithRootAndOptions(root, options);
-        changed = changed.ReplaceSyntaxTree(group.Key, tree);
-        probes.AddRange(Methods(tree).Where(m => m.HasAnnotations("ClockProbe")));
+        var changed = clean.AddSyntaxTrees(helper);
+        var probes = new List<MethodDeclarationSyntax>();
+        foreach (var group in eligible.GroupBy(m => m.SyntaxTree))
+        {
+            var root = group.Key.GetRoot().ReplaceNodes(group, (m, _) => Inject(m, site + test));
+            var tree = group.Key.WithRootAndOptions(root, options);
+            changed = changed.ReplaceSyntaxTree(group.Key, tree);
+            probes.AddRange(Methods(tree).Where(m => m.HasAnnotations("EffectProbe")));
+        }
+        var injected = await Inspect(changed);
+        foreach (var m in probes)
+        {
+            var first = m.Body!.Statements[0].DescendantNodes().Single(n => n.ToString() == site);
+            if (injected.GetValueOrDefault(m) is not { Id: "PURE001", Severity: DiagnosticSeverity.Error } d ||
+                d.Location.SourceTree != m.SyntaxTree || d.Location.SourceSpan != first.Span)
+                throw new InvalidOperationException($"{name} not found at {m.SyntaxTree.FilePath} {m.Identifier}");
+        }
+        if (probes.Count != eligible.Length) throw new InvalidOperationException("Changed probe population.");
+        hits[name] += probes.Count;
     }
-    var injected = await Inspect(changed);
-    foreach (var m in probes)
-        if (injected.GetValueOrDefault(m) is not { Id: "PURE001", Severity: DiagnosticSeverity.Error } d ||
-            d.Location.SourceTree?.GetText().ToString(d.Location.SourceSpan) != "global::System.Environment.TickCount")
-            throw new InvalidOperationException($"Clock not found at {m.SyntaxTree.FilePath} {m.Identifier}");
-    if (probes.Count != eligible.Length) throw new InvalidOperationException("Changed probe population.");
-    Console.WriteLine($"  injected clocks detected at source={probes.Count}/{eligible.Length}");
-    covered += probes.Count;
+    covered += eligible.Length;
 }
 
-async Task<Dictionary<MethodDeclarationSyntax, Diagnostic>> Inspect(Compilation input)
+async Task<ImmutableArray<Diagnostic>> Analyze(Compilation input)
 {
     var errors = input.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
     if (errors.Length > 0)
         throw new InvalidOperationException($"{errors.Length} compiler errors:\n" + string.Join("\n", errors.Take(10)));
+    var diagnostics = await input.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+    foreach (var d in diagnostics)
+        if (d.Id is not ("PURE001" or "PURE002" or "PURE003" or "PURE004" or "PURE005"))
+            throw new InvalidOperationException(d.ToString());
+    return diagnostics;
+}
+
+async Task<Dictionary<MethodDeclarationSyntax, Diagnostic>> Inspect(Compilation input)
+{
     var map = new Dictionary<MethodDeclarationSyntax, Diagnostic>();
-    foreach (var d in await input.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync())
+    foreach (var d in await Analyze(input))
     {
-        if (d.Id is not ("PURE001" or "PURE002" or "PURE003")) throw new InvalidOperationException(d.ToString());
+        if (d.Id is "PURE004" or "PURE005") throw new InvalidOperationException(d.ToString());
         var owner = d.Location.SourceTree!.GetRoot().FindToken(d.Location.SourceSpan.Start).Parent?
             .FirstAncestorOrSelf<MethodDeclarationSyntax>();
         // Constructors and getters have separate obligations in assembly mode.
@@ -157,13 +194,13 @@ static bool Scalar(ITypeSymbol t) => t.TypeKind == TypeKind.Enum ||
         SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 or
         SpecialType.System_Decimal or SpecialType.System_Double or SpecialType.System_Single or SpecialType.System_DateTime;
 
-static MethodDeclarationSyntax Inject(MethodDeclarationSyntax method)
+static MethodDeclarationSyntax Inject(MethodDeclarationSyntax method, string condition)
 {
     var body = method.Body ?? Block(method.ExpressionBody!.Expression is ThrowExpressionSyntax error
         ? ThrowStatement(error.Expression) : ReturnStatement(method.ExpressionBody.Expression));
-    var probe = ParseStatement("if (global::System.Environment.TickCount == 0) throw new global::System.InvalidOperationException();");
+    var probe = ParseStatement($"if ({condition}) throw new global::System.InvalidOperationException();");
     return method.WithBody(body.WithStatements(body.Statements.Insert(0, probe))).WithExpressionBody(null)
-        .WithSemicolonToken(default).WithAdditionalAnnotations(new SyntaxAnnotation("ClockProbe"));
+        .WithSemicolonToken(default).WithAdditionalAnnotations(new SyntaxAnnotation("EffectProbe"));
 }
 
 static (DiagnosticAnalyzer, ISourceGenerator) LoadAnalyzer(string[] command)
@@ -186,4 +223,98 @@ static ISourceGenerator JsonGenerator()
     var assembly = Assembly.LoadFrom(Path.Combine(pack, "analyzers/dotnet/cs/System.Text.Json.SourceGeneration.dll"));
     var generator = assembly.GetTypes().Single(t => t.GetCustomAttribute<GeneratorAttribute>() != null);
     return ((IIncrementalGenerator)Activator.CreateInstance(generator)!).AsSourceGenerator();
+}
+
+// The baseline is immutable. Add a separate policy tree only for this counterfactual.
+async Task CheckReview(Compilation clean, MethodDeclarationSyntax identifier,
+    Dictionary<MethodDeclarationSyntax, Diagnostic> baseline)
+{
+    const string reviewed = "a5ad2489-3eb3-4320-a49e-7699aa8cc747";
+    var actual = typeof(SyntaxFacts).Module.ModuleVersionId;
+    if (actual != Guid.Parse(reviewed))
+    {
+        Console.WriteLine($"SKIP SyntaxFacts unreviewed mvid={actual:D}");
+        return;
+    }
+    if (clean.Assembly.GetTypeByMetadataName("Immutive.Purity.AssumePureAttribute")?
+            .GetMembers("ModuleVersionId").Length != 1)
+    {
+        Console.WriteLine("SKIP SyntaxFacts analyzer lacks pin support");
+        return;
+    }
+    var call = identifier.DescendantNodes().OfType<InvocationExpressionSyntax>().Single();
+    bool OnCall(Diagnostic d) => d.Location.SourceTree == call.SyntaxTree && d.Location.SourceSpan == call.Span;
+    if (!baseline.TryGetValue(identifier, out var original) || original.Id != "PURE003" || !OnCall(original))
+        throw new InvalidOperationException("Expected an unverified external keyword lookup without a policy.");
+
+    foreach (var id in new[] { reviewed, "00000000-0000-0000-0000-000000000001" })
+    {
+        var policy = CSharpSyntaxTree.ParseText($"""
+            [assembly: Immutive.Purity.AssumePure(typeof(Microsoft.CodeAnalysis.CSharp.SyntaxFacts),
+                "GetKeywordKind", typeof(string), ModuleVersionId = "{id}")]
+            """, options, "Review.cs");
+        var all = await Analyze(clean.AddSyntaxTrees(policy));
+        var result = all.Single(OnCall);
+        if (id == reviewed)
+        {
+            if (result.Id != "PURE005" || !result.AdditionalLocations.Any(l => l.SourceTree == policy) ||
+                all.Any(d => d.Id == "PURE004"))
+                throw new InvalidOperationException("Expected the review site to be visible in the audit.");
+        }
+        else if (result.Id != "PURE003" || all.Any(d => d.Id == "PURE005") ||
+            all.Single(d => d.Id == "PURE004").Location.SourceTree != policy)
+            throw new InvalidOperationException("The stale policy must be rejected.");
+    }
+    Console.WriteLine($"PASS SyntaxFacts reviewed=1 stale=1 assumed=1 mvid={reviewed}");
+}
+
+// New applications stay outside the original 17 methods, including their denominators.
+async Task Transfer()
+{
+    var folder = Path.Combine(repo.FullName, "products", "StructuralView");
+    var order = Load(Path.Combine(folder, "examples/LegacyOrders/Order.cs"));
+    var app = Load(Path.Combine(folder, "site/Playground/App.razor.cs"));
+    var methods = Methods(app).Where(m => m.Modifiers.Any(SyntaxKind.StaticKeyword)).ToArray();
+    var wrapper = ClassDeclaration("App").AddModifiers(Token(SyntaxKind.StaticKeyword)).AddMembers(methods);
+    var unit = CompilationUnit().AddUsings(UsingDirective(ParseName("System.Globalization"))).AddMembers(wrapper);
+    var playground = CSharpSyntaxTree.Create(unit, options, app.FilePath);
+    var policy = CSharpSyntaxTree.ParseText("[assembly: Immutive.Immutability.ImmutableByDefault]", options, "Immutable.cs");
+    await Report("LegacyOrders", order, 5, Compile("Orders", [order], [markers]));
+    await Report("LegacyOrdersOptIn", order, 5, Compile("Orders", [order, policy],
+        [markers, new Immutive.Immutability.MarkerGenerator().AsSourceGenerator()]));
+    await Report("Playground", playground, 2, Compile("Playground", [playground], [markers]));
+
+    async Task Report(string label, SyntaxTree tree, int count, Compilation consumer)
+    {
+        var diagnostics = await Analyze(consumer);
+        if (diagnostics.Any(d => d.Id is "PURE004" or "PURE005" || d.Location.SourceTree != tree))
+            throw new InvalidOperationException($"Unexpected diagnostic in {label}");
+        var members = tree.GetRoot().DescendantNodes().OfType<MemberDeclarationSyntax>()
+            .Where(n => n is MethodDeclarationSyntax or ConstructorDeclarationSyntax or
+                PropertyDeclarationSyntax { ExpressionBody: not null } or TypeDeclarationSyntax { ParameterList: not null })
+            .ToArray();
+        if (members.Length != count) throw new InvalidOperationException($"Review changed declarations in {label}");
+        var findings = diagnostics.ToDictionary(d =>
+            d.Location.SourceTree!.GetRoot().FindToken(d.Location.SourceSpan.Start).Parent!
+                .FirstAncestorOrSelf<MemberDeclarationSyntax>()!);
+        if (findings.Keys.Any(m => !members.Contains(m)))
+            throw new InvalidOperationException($"Unexpected diagnostic owner in {label}");
+        int Count(string id) => diagnostics.Count(d => d.Id == id);
+        Console.WriteLine($"Transfer {label} total={count} clean={count - findings.Count} effect={Count("PURE001")}" +
+                          $" risk={Count("PURE002")} unknown={Count("PURE003")}");
+        foreach (var member in members)
+        {
+            var name = member switch
+            {
+                TypeDeclarationSyntax t => t.Identifier,
+                ConstructorDeclarationSyntax c => c.Identifier,
+                PropertyDeclarationSyntax p => p.Identifier,
+                MethodDeclarationSyntax m => m.Identifier,
+                _ => throw new InvalidOperationException()
+            };
+            var d = findings.GetValueOrDefault(member);
+            Console.WriteLine($"  {tree.FilePath} {name} {d?.Id ?? "clean"} " +
+                d?.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+        }
+    }
 }

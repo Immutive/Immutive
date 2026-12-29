@@ -6,7 +6,13 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Diagnostics;
 
+if (args is ["--legacy-output", var binary])
+{
+    Legacy.Verify(binary);
+    return;
+}
 var folder = args.Single();
+bool legacy = File.Exists(Path.Combine(folder, "LegacyOrders.csproj"));
 var files = Directory.GetFiles(folder, "Order*.cs").Order().ToArray();
 if (files.Length == 0) throw new InvalidOperationException("Missing live-edit workload");
 var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
@@ -14,10 +20,16 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
         "System.Linq.dll" or "System.Collections.Immutable.dll" or "System.Collections.dll")
     .Select(p => MetadataReference.CreateFromFile(p));
 var settings = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(folder, "Selection.cs")));
-var records = CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(folder, "Line.cs")));
-var callers = files.Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(f), path: Path.GetFileName(f))).ToArray();
-var helperSource = File.ReadAllText(Path.Combine(folder, "Adjuster.cs"));
-var helper = CSharpSyntaxTree.ParseText(helperSource, path: "Adjuster.cs");
+var records = legacy
+    ? CSharpSyntaxTree.ParseText(Legacy.Marker(folder), path: "Immutive.ImmutableAttribute.g.cs")
+    : CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(folder, "Line.cs")));
+var callers = (legacy ? Array.Empty<string>() : files)
+    .Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(f), path: Path.GetFileName(f))).ToArray();
+var editFile = legacy ? "Order.cs" : "Adjuster.cs";
+var helperSource = File.ReadAllText(Path.Combine(folder, editFile));
+var helper = CSharpSyntaxTree.ParseText(helperSource, path: editFile);
+var original = legacy ? "Price * Quantity" : "n + delta";
+var changed = legacy ? "System.Environment.TickCount" : "n + System.Environment.TickCount";
 var input = CSharpCompilation.Create("Orders", callers.Append(settings).Append(records).Append(helper), references,
     new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
@@ -29,12 +41,12 @@ var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 // Timings are for Roslyn diagnostics, not compilation preparation or IDE UI.
 // Measure all managed threads in this isolated process before starting stress.
 var traces = new List<object>();
-foreach (var edit in new[] { "n + delta", "n + System.Environment.TickCount", "n + delta" })
+foreach (var edit in new[] { original, changed, original })
     await Analyze(edit, report: false);
 for (int i = 0; i < 3; ++i)
 {
-    await Analyze("n + System.Environment.TickCount", report: true);
-    await Analyze("n + delta", report: true);
+    await Analyze(changed, report: true);
+    await Analyze(original, report: true);
 }
 
 // Cancellation is a contract, not a timing threshold. Reuse the analyzer in
@@ -49,7 +61,7 @@ using (var stop = new CancellationTokenSource())
     }
     catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
 }
-var edits = new[] { "n + delta", "n + System.Environment.TickCount", "n + delta", "n + System.Environment.TickCount" };
+var edits = new[] { original, changed, original, changed };
 await Task.WhenAll(edits.Select(edit => Task.Run(() => Analyze(edit, report: false))));
 Console.WriteLine(JsonSerializer.Serialize(new
 {
@@ -60,12 +72,12 @@ Console.WriteLine(JsonSerializer.Serialize(new
 
 async Task Analyze(string expression, bool report)
 {
-    var replacement = CSharpSyntaxTree.ParseText(helperSource.Replace("n + delta", expression), path: helper.FilePath);
+    var replacement = CSharpSyntaxTree.ParseText(helperSource.Replace(original, expression), path: helper.FilePath);
     var compilation = output.ReplaceSyntaxTree(helper, replacement);
     if (compilation.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
         throw new InvalidOperationException("Edit failed to compile");
     var analysis = compilation.WithAnalyzers(analyzers);
-    var model = compilation.GetSemanticModel(callers[0]);
+    var model = compilation.GetSemanticModel(legacy ? replacement : callers[0]);
     long startBytes = GC.GetTotalAllocatedBytes(precise: true);
     long start = Stopwatch.GetTimestamp();
     var live = await analysis.GetAnalyzerSemanticDiagnosticsAsync(model, null, CancellationToken.None);
@@ -79,7 +91,12 @@ async Task Analyze(string expression, bool report)
     long fullBytes = GC.GetTotalAllocatedBytes(precise: true) - startBytes;
 
     bool clock = expression.Contains("TickCount", StringComparison.Ordinal);
-    if (live.Length != (clock ? 1 : 0) || build.Length != (clock ? callers.Length + 1 : 0) ||
+    if (legacy)
+    {
+        Legacy.Validate(live, replacement, clock);
+        Legacy.Validate(build, replacement, clock);
+    }
+    else if (live.Length != (clock ? 1 : 0) || build.Length != (clock ? callers.Length + 1 : 0) ||
         live.Concat(build).Any(d => d.Id != "PURE001" || d.Severity != DiagnosticSeverity.Error) ||
         clock && (live[0].Location.SourceTree != callers[0] ||
             !live[0].AdditionalLocations.Any(location => location.SourceTree == replacement) ||

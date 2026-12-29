@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.1" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.2" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -391,7 +391,7 @@ alpha.7 からの移行時は診断の変化を確認してください。上の
 
 任意の `IEnumerable<T>`、配列や Span の持ち込み、ビルダー、添字付きラムダ、独自の比較、後で列挙する遅延結果は未確認です。PURE003 が出たら、例えば外部データの列挙を呼び出し側に移し、不変コレクションを渡してください。独自の getter は一度だけ読んでローカル変数に保存し、その変数を検査して使います。
 
-## 1.0.0-beta.1 で日付別の配送数を集計する
+## 1.0.0-beta.2 で日付別の配送数を集計する
 
 [DeliveryRules](examples/DeliveryRules/Program.cs) は指定日の箱だけを選び、1箱を2個口として合計します。2月29日の3箱と2箱から10個口を得ます。翌日の4箱を除き、範囲外の添字には missing を返します。Purity 単体で実行できます。
 
@@ -475,8 +475,17 @@ System.Exception、InvalidOperationException、ArgumentException、ArgumentNullE
 - 診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。
 - このディレクトリで `python3 -B eng/ci.py` を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。
 
+### beta.2 で検査できる計算
+
+- コンストラクターで `(Id, Price, Quantity) = (id, price, quantity)` と書くと、自分の readonly フィールドや取得専用の自動プロパティに代入する値を検査します。検査できるモデルで、型が一致する2～7要素の平らなタプルを直接代入する場合が対象です。独自の setter、型変換、ユーザー定義の分解は対象外です。
+- 数値の `value.ToString("0.##", CultureInfo.InvariantCulture)` はカルチャーが固定されています。書式の妥当性を確認できない場合は PURE002 が残ります。プロバイダーを省くと現在のカルチャーに依存する場合があります。
+- UTF-8 のバイト数取得と `GetBytes(text)` の結果を byte で順に読むループに対応します。静的クラスが readonly フィールドを1つだけ持ち、標準の UTF8Encoding を真偽値リテラルの引数で直接初期化する場合に限定します。別の静的初期化、派生型、変更できる複製は未確認です。入力によって例外が出る可能性も残ります。
+- 複数のファイルからヘルパーを呼ぶとき、同じコンパイルで最大8件の Roslyn の意味モデルを再利用します。編集後のコンパイルには引き継ぎません。解析の上限、呼び出し経路、信頼宣言の監査は起点ごとに管理します。
+
 ### v1 に向けた互換性と品質の確認
 
-この開発候補では、属性の名前・引数・適用先と PURE001～PURE006 の ID・既定の重大度を互換性の基準として検査します。診断文の表現や解析の精度は変わり得ます。診断を機械処理するときは ID を使ってください。修正機能は Roslyn のワークスペース上で検査しています。各 IDE の画面での動作は未確認です。
+この開発候補では、属性の名前・引数・適用先と PURE001～PURE006 の ID・既定の重大度を互換性の基準として検査します。診断文の表現や解析の精度は変わり得ます。診断を機械処理するときは ID を使ってください。Roslyn のワークスペースに加え、Linux の VS Code と Microsoft 製 C# 拡張で、未保存の変更、取り消し、あふれの修正を自動検査しました。他の IDE は未確認です。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.1.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.2.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+
+信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.1.nupkg` で指定すると、未導入・beta.1・beta.2 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で実行結果を比較するため PURE003 を警告として記録します。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。

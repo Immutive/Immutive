@@ -12,7 +12,7 @@ namespace Immutive.Purity;
 
 // Each marked method has its own search. Neither verdicts nor symbols survive an edit.
 internal sealed partial class Inspection(Compilation compilation, CancellationToken token,
-    Contracts contracts, Assumptions assumptions, System.Action<Diagnostic> reportUse)
+    Contracts contracts, Assumptions assumptions, System.Action<Diagnostic> reportUse, SemanticModel? rootModel = null)
 {
     private readonly HashSet<IMethodSymbol> visiting = new(SymbolEqualityComparer.Default);
     private readonly HashSet<IMethodSymbol> visited = new(SymbolEqualityComparer.Default);
@@ -23,6 +23,11 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     private Location firstCall = Location.None;
     private bool inRootInitializer;
     private int remaining = 4096;
+
+    // The analyzer driver has already bound the entry tree. Use that same
+    // model for operation, interceptor and data-flow queries in this search.
+    private SemanticModel Model(SyntaxTree tree) =>
+        rootModel?.SyntaxTree == tree ? rootModel : contracts.Model(compilation, tree);
 
     public Diagnostic? Check(IMethodSymbol method, Location entry)
     {
@@ -83,7 +88,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
 
         if ((method.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0)
             Report(PurityAnalyzer.Unknown, site, "implicit synchronization");
-        if (method.ContainingType.StaticConstructors.Length != 0)
+        if (method.ContainingType.StaticConstructors.Length != 0 && Utf8Initializer(method.ContainingType) == null)
             Report(PurityAnalyzer.Unknown, site, "type initialization may have effects");
 
         if (depth >= 16 && !HasStack())
@@ -117,7 +122,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         if (method.AssociatedSymbol is IPropertySymbol property && StoredProperty(property)) return null;
         if (method.DeclaringSyntaxReferences is { Length: 1 } sources &&
             compilation.ContainsSyntaxTree(sources[0].SyntaxTree) &&
-            compilation.GetSemanticModel(sources[0].SyntaxTree).GetOperation(sources[0].GetSyntax(token), token) is { } body)
+            Model(sources[0].SyntaxTree).GetOperation(sources[0].GetSyntax(token), token) is { } body)
             return body;
         Report(PurityAnalyzer.Unknown, site, "no source body in this compilation");
         return null;
@@ -148,7 +153,9 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             {
                 // The helper's parameters and this invocation's lambdas have separate obligations.
             }
-            else if (op is ISimpleAssignmentOperation { IsRef: false } assignment && Initialize(assignment, owner))
+            else if (op is IAssignmentOperation assignment &&
+                (assignment is ISimpleAssignmentOperation { IsRef: false } simple && Initialize(simple, owner) ||
+                 assignment is IDeconstructionAssignmentOperation tuple && InitializeTuple(tuple, owner)))
             {
                 // An assignment to fresh storage does not call its getter.
                 // Continue with just the value, retaining the depth bound.
@@ -285,7 +292,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 call.TargetMethod.MethodKind == MethodKind.Ordinary && Row(call.TargetMethod.ContainingType):
                 CheckNull(call, call.Instance);
                 if (call.Syntax is InvocationExpressionSyntax invocation &&
-                    compilation.GetSemanticModel(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null)
+                    Model(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null)
                     Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "intercepted call");
                 else
                 {
@@ -341,6 +348,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                     Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "numeric conversion");
                 break;
             default:
+                if (EncodingOperation(op)) break;
                 Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), $"unsupported {op.Kind}");
                 // These bodies are not evaluated by declaring them.
                 if (op is ILocalFunctionOperation or IAnonymousFunctionOperation) return false;
@@ -365,7 +373,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 _ => null
             };
             if (body == null) return null;
-            flow = compilation.GetSemanticModel(body.SyntaxTree).AnalyzeDataFlow(body);
+            flow = Model(body.SyntaxTree).AnalyzeDataFlow(body);
             flows.Add(parameter.ContainingSymbol, flow);
         }
         return flow;

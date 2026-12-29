@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using System.Linq;
+using System.Threading;
 
 namespace Immutive.Purity;
 
@@ -16,6 +17,27 @@ internal sealed class Contracts
     private readonly INamedTypeSymbol? mutable;
     private readonly bool immutableByDefault;
     public bool PureByDefault { get; }
+
+    // Cross-file calls often revisit the same few helper trees. Keep their
+    // models only for this compilation and bound the number of retained trees.
+    // A miss or concurrent replacement only costs a fresh bind. Diagnostics,
+    // guards, analysis budgets and cancellation always belong to the caller.
+    private readonly SemanticModel?[] helpers = new SemanticModel?[8];
+    private int next;
+
+    internal SemanticModel Model(Compilation compilation, SyntaxTree tree)
+    {
+        for (int i = 0; i < helpers.Length; i++)
+        {
+            var cached = Volatile.Read(ref helpers[i]);
+            if (cached != null && cached.SyntaxTree == tree && cached.Compilation == compilation)
+                return cached;
+        }
+        var model = compilation.GetSemanticModel(tree);
+        int slot = Interlocked.Increment(ref next) & (helpers.Length - 1);
+        Volatile.Write(ref helpers[slot], model);
+        return model;
+    }
 
     public Contracts(IAssemblySymbol assembly, INamedTypeSymbol pure)
     {

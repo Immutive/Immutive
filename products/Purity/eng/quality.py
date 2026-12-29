@@ -42,9 +42,21 @@ def field(output):
     require(len(rows) == 7, "Missing checkout or sample projects")
     counts = [sum(map(int, column)) for column in zip(*rows)]
     total, clean, effect, risk, unknown = counts
-    require(total > 0 and total == sum(counts[1:]) and
+    require(total == 17 and total == sum(counts[1:]) and
+            "PASS Controls clock=17 guid=17 mutable=17 indirect=17" in output.splitlines() and
             output.rstrip().endswith(f"PASS Field checked {total} injected clock reads"), "Incomplete field run")
-    return dict(total=total, clean=clean, effect=effect, risk=risk, unknown=unknown, verified=clean + risk)
+    transfer = {}
+    for name, expected in (("LegacyOrders", 5), ("LegacyOrdersOptIn", 5), ("Playground", 2)):
+        row, = re.findall(rf"^Transfer {name} total=(\d+) clean=(\d+) effect=(\d+) risk=(\d+) unknown=(\d+)$",
+                          output, re.M)
+        n, good, bad, risk_count, unverified = map(int, row)
+        require(n == expected == good + bad + risk_count + unverified, f"Invalid {name} results")
+        transfer[name] = dict(total=n, clean=good, effect=bad, risk=risk_count, unknown=unverified,
+                              verified=good + risk_count)
+    review, = re.findall(r"^(?:PASS SyntaxFacts reviewed=1 stale=1 assumed=1 mvid=[0-9a-f-]+|SKIP SyntaxFacts .+)$",
+                         output, re.M)
+    return dict(total=total, clean=clean, effect=effect, risk=risk, unknown=unknown, verified=clean + risk,
+                transfers=transfer, syntax_facts=review, controls=total * 4)
 
 
 def contracts(package, out, collector):
@@ -74,7 +86,7 @@ def contracts(package, out, collector):
     return dict(component="Analyzer + generator + code fix (.NET 10)", lines=count("lines"), branches=count("branches"))
 
 
-def measure(package, out, collector, pairs):
+def measure(package, out, collector, pairs, baseline=None):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     run("git", "diff", "--exit-code", "--quiet", commit, "--", ".")
     digest = sha256(package.read_bytes()).hexdigest()
@@ -88,11 +100,23 @@ def measure(package, out, collector, pairs):
     coverage = contracts(package, out, collector)
     result = field(run("dotnet", "run", "--project", "tests/Field", "-c", "Release", "--",
                        "--package", package, log=out / "field.log"))
-    run(sys.executable, "-B", "eng/performance.py", "--package", package, "--out", out / "performance.json",
-        "--pairs", str(pairs))
+    arguments = ["--package", package, "--out", out / "performance.json"]
+    if baseline:
+        previous = sha256(baseline.read_bytes()).hexdigest()
+        prior = field(run("dotnet", "run", "--project", "tests/Field", "-c", "Release", "--no-build", "--",
+                          "--package", baseline, log=out / "baseline.log"))
+        run(sys.executable, "-B", "eng/compare.py", *arguments, "--baseline", baseline, "--rounds", str(pairs))
+    else:
+        run(sys.executable, "-B", "eng/performance.py", *arguments, "--pairs", str(pairs))
     perf = json.loads((out / "performance.json").read_bytes())
-    require(digest == perf["package_sha256"] == sha256(package.read_bytes()).hexdigest()
-            and commit == perf["commit"] and [w["callers"] for w in perf["workloads"]] == [8, 128],
+    identity = perf["versions"]["package"] if baseline else perf
+    if baseline:
+        require(previous == perf["versions"]["baseline"]["package_sha256"] == sha256(baseline.read_bytes()).hexdigest()
+                and perf["rounds"] == pairs and perf["workloads"][-1]["name"] == "LegacyOrders",
+                "Wrong baseline or missing project")
+    require(digest == identity["package_sha256"] == sha256(package.read_bytes()).hexdigest()
+            and commit == identity["commit"] and
+            [w["callers"] for w in perf["workloads"]] == ([8, 128, None] if baseline else [8, 128]),
             "Measurement identity or workload mismatch")
     run("git", "diff", "--exit-code", "--quiet", commit, "--", ".")
     data = dict(package=ci.PACKAGE, version=ci.VERSION, package_sha256=digest, commit=commit,
@@ -103,28 +127,43 @@ def measure(package, out, collector, pairs):
             ("source-link", "PackageProof / embedded PDB / both DLLs"),
             ("consumer", "DeliveryRules + ValueCollections / .NET 10, 11"),
             ("tests", "net10.0.log + net11.0.log / package DLLs"),
-            ("clock", f"field.log / {result['total']} injected reads at exact source locations")):
+            ("effects", f"field.log / {result['controls']} injected effects at exact source locations")):
         data["checks"].append(dict(id=name, status="pass", evidence=evidence))
+    if baseline:
+        data["baseline"] = dict(**perf["versions"]["baseline"], field=prior)
     for w in perf["workloads"]:
-        suffix = "" if w["callers"] == 128 else "_8"
-        edits = w["roslyn"]["edits"]
+        suffix = {8: "_8", 128: "", None: "_legacy"}[w["callers"]]
+        timing = w["summary"]["elapsed_ns"]
+        edits = (w["roslyn"]["package"] if baseline else w["roslyn"])["edits"]
+        if baseline:
+            for name in ("package_over_baseline", "baseline_over_control"):
+                data["metrics"].append(dict(name=name + suffix, value=round(timing[name]["median"], 5), unit="x"))
         artifacts = w["artifacts"]["package"]
-        for name, value, unit in (
-                ("generated_source", artifacts["generated_source_bytes"], "B"),
-                ("consumer_dll", artifacts["dll_bytes"], "B"), ("consumer_il", artifacts["il_bytes"], "B"),
-                ("paired_build_ratio", w["summary"]["elapsed_ns"]["paired_ratio"]["median"], "x"),
+        measures = [
+                ("consumer_dll", artifacts["dll_bytes"], "B"),
+                ("paired_build_ratio", timing["package_over_control" if baseline else "paired_ratio"]["median"], "x"),
                 ("document_median", median(e["document_ms"] for e in edits), "ms"),
-                ("document_allocation_median", median(e["document_allocated_bytes"] for e in edits), "B")):
+                ("document_allocation_median", median(e["document_allocated_bytes"] for e in edits), "B")]
+        if w["callers"]:
+            measures.extend([("generated_source", artifacts["generated_source_bytes"], "B"),
+                             ("consumer_il", artifacts["il_bytes"], "B")])
+        for name, value, unit in measures:
             data["metrics"].append(dict(name=name + suffix, value=round(value, 5), unit=unit))
     data["targets"] = dict(field_95=result["verified"] * 100 >= result["total"] * 95,
                            build_10=all(w["within_10_percent"] for w in perf["workloads"]))
     data["limitations"] = [
         f"選定した静的な計算で副作用を検証できたのは {result['verified']}/{result['total']} 件。"
         f"診断なし {result['clean']}、例外の可能性 {result['risk']}、副作用 {result['effect']}、未確認 {result['unknown']}。",
-        "実装4製品と業務例3件を再コンパイル。対象を限定しており、全メソッドの適用率や誤診断率は示しません。",
-        f"SDK {perf['sdk']} で復元後に交互に {pairs} 組を再ビルド。末尾 _8 は8呼び出し、他は128呼び出し。"
+        "4製品と業務例3件の選定分。全メソッドの適用率や誤診断率は示しません。仮定による判断は含みません。",
+        result["syntax_facts"],
+        *[f"{key} で副作用を検証できたのは {x['verified']}/{x['total']} 件。既存17件とは別に集計。"
+          for key, x in result["transfers"].items()],
+        f"SDK {perf['sdk']} で復元後に順序を入れ替えて {pairs} 組を再ビルド。末尾 _8 は8呼び出し、_legacy は受注例、他は128呼び出し。"
         "時間比は各組の導入後÷導入前の中央値。詳細は performance.json を参照。",
         "文書編集の割当はプロセス全体。実際の IDE での操作時間、実行中の取消応答、一般のプロジェクトでの上限は未確認。"]
+    if baseline:
+        data["limitations"].append(f"beta.1 の選定分は {prior['verified']}/{prior['total']} 件。"
+            "受注例は全条件で Immutability を使用。比較のため両版の PURE003 を警告として記録。")
     common.check_results(data)
     return data
 
@@ -151,11 +190,16 @@ if __name__ == "__main__":
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--collector", default="dotnet-coverage")
-    parser.add_argument("--pairs", type=int, default=4)
+    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local beta.1 and LegacyOrders")
+    parser.add_argument("--pairs", type=int)
     args = parser.parse_args()
-    if not sys.platform.startswith("linux") or args.pairs < 2 or args.pairs % 2:
-        parser.error("Use Linux with an even number of pairs of at least 2")
+    block = 6 if args.baseline else 2
+    if args.pairs is None:
+        args.pairs = 6 if args.baseline else 4
+    if not sys.platform.startswith("linux") or args.pairs < block or args.pairs % block:
+        parser.error(f"Use Linux with a positive multiple of {block} rounds")
     os.environ["DOTNET_CLI_UI_LANGUAGE"] = "en-US"
     output = args.out.resolve()
     output.mkdir(parents=True, exist_ok=False)
-    write(measure(args.package.resolve(), output, args.collector, args.pairs), output)
+    write(measure(args.package.resolve(), output, args.collector, args.pairs,
+                  args.baseline.resolve() if args.baseline else None), output)

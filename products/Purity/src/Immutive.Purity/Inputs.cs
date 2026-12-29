@@ -71,7 +71,7 @@ internal sealed partial class Inspection
         {
             var next = block.Statements.IndexOf(statement) + 1;
             if (next >= block.Statements.Count) return null;
-            var model = compilation.GetSemanticModel(statement.SyntaxTree);
+            var model = Model(statement.SyntaxTree);
             flow = model.AnalyzeDataFlow(block.Statements[next], block.Statements.Last());
             flows.Add(local, flow);
         }

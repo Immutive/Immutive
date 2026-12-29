@@ -55,6 +55,7 @@ internal static class Editing
         if (!(await analysis.GetAnalyzerDiagnosticsAsync()).IsEmpty)
             throw new Exception("Fresh diagnostics failed after cancellation");
         Console.WriteLine("PASS Purity cancellation and retry");
+        await SelectionEdits(framework, analyzers);
 
         async Task Edit(string expression, string? id = null, string? cause = null, bool incomplete = false)
         {
@@ -89,6 +90,55 @@ internal static class Editing
                 live.Length != 1 || !Match(live[0], callers[0]) || build.Length != callers.Length + 1 ||
                 callers.Append(next).Any(tree => !build.Any(d => Match(d, tree))))
                 throw new Exception($"Edit '{expression}': unexpected live/build results: {string.Join(", ", live.Concat(build))}");
+        }
+    }
+
+    // Keep the very same helper syntax trees across different compilations.
+    // The constant and the partial type's contract live in a separate file.
+    private static async Task SelectionEdits(PortableExecutableReference[] framework,
+        ImmutableArray<DiagnosticAnalyzer> analyzers)
+    {
+        var helpers = Enumerable.Range(0, 12).Select(i => CSharpSyntaxTree.ParseText($$"""
+            static class Helper{{i}}
+            {
+                public static int Read() => State.Input;
+            }
+            """, path: $"Helper{i}.cs")).ToArray();
+        var calls = string.Join(" + ", Enumerable.Range(0, helpers.Length).Select(i => $"Helper{i}.Read()"));
+        var consumer = CSharpSyntaxTree.ParseText($$"""
+            static partial class Domain
+            {
+                public static int Run() => {{calls}};
+            }
+            static class Labels
+            {
+                public static int Clock { [Immutive.Purity.Pure] get => System.Environment.TickCount; }
+            }
+            """, path: "Use.cs");
+        var source = CSharpCompilation.Create("SameTrees", helpers.Append(consumer), framework,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
+            source, out var template, out _);
+        await Task.WhenAll(Check(true, false), Check(false, true), Check(true, true), Check(true, false));
+        Console.WriteLine("PASS Purity selection across four compilations and twelve shared helper trees");
+
+        async Task Check(bool selected, bool mutable)
+        {
+            var config = CSharpSyntaxTree.ParseText($$"""
+                using Verify = Immutive.Purity.PureAttribute;
+                {{(selected ? "[Verify]" : "")}} static partial class Domain { }
+                static class State { public {{(mutable ? "static" : "const")}} int Input = 1; }
+                """, path: "Selection.cs");
+            var compilation = template.AddSyntaxTrees(config);
+            if (compilation.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+                throw new Exception("Invalid selection fixture");
+            var results = await compilation.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+            string[] sites = results.Select(d => d.Location.SourceTree?.GetText().ToString(d.Location.SourceSpan) ?? "")
+                .Order(StringComparer.Ordinal).ToArray();
+            string[] expected = selected && mutable
+                ? ["State.Input", "System.Environment.TickCount"] : ["System.Environment.TickCount"];
+            if (results.Any(d => d.Id != "PURE001") || !sites.SequenceEqual(expected))
+                throw new Exception($"Unexpected selection {selected}/{mutable}: {string.Join(", ", results)}");
         }
     }
 }

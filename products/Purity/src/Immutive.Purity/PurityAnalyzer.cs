@@ -105,11 +105,21 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
             if (lambda.AttributeLists.Count == 0 ||
                 model.GetOperation(lambda, token) is not IAnonymousFunctionOperation operation ||
                 contracts.Declared(operation.Symbol) != Selection.Pure) return;
-            var inspection = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic);
+            var inspection = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic, model);
             if (inspection.CheckLambda(operation, lambda.ArrowToken.GetLocation()) is { } found)
                 context.ReportDiagnostic(found);
             return;
         }
+
+        // In opt-in code a plain member on an unmarked, non-partial type has
+        // no possible selection. Its body is still inspected if called by
+        // checked code. Never guess an attribute's identity from its spelling.
+        if (!contracts.PureByDefault && context.Node is MemberDeclarationSyntax { AttributeLists.Count: 0 } member &&
+            member is MethodDeclarationSyntax or ConstructorDeclarationSyntax or BasePropertyDeclarationSyntax &&
+            member.Parent is TypeDeclarationSyntax { AttributeLists.Count: 0 } typeOwner &&
+            !typeOwner.Modifiers.Any(SyntaxKind.PartialKeyword) &&
+            !(member is BasePropertyDeclarationSyntax { AccessorList: { } accessors } &&
+              accessors.Accessors.Any(a => a.AttributeLists.Count != 0))) return;
 
         switch (context.Node)
         {
@@ -141,7 +151,7 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         {
             if (method == null || method.PartialImplementationPart != null ||
                 !contracts.Check(method, context.IsGeneratedCode, storage)) return;
-            var check = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic);
+            var check = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic, model);
             if (check.Check(method, identifier.GetLocation()) is { } diagnostic)
                 context.ReportDiagnostic(diagnostic);
         }
