@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
@@ -94,6 +95,7 @@ public sealed class Factory : IIncrementalGenerator
 
         var resources = new FactoryResources(type, compilation);
         var source = new FactorySource(type, properties, resources);
+        var ranges = new Dictionary<string, (int Min, int Max)>();
         bool hasExplicitRule = false;
         foreach (var property in properties)
         {
@@ -112,6 +114,7 @@ public sealed class Factory : IIncrementalGenerator
                     Reject(property, "Only inclusive Range(int, int) on int or int? properties is supported.", Rule);
                     return;
                 }
+                ranges[property.Name] = (min, max);
                 source.AddCheck(FormattableString.Invariant($"@{property.Name} < {min} || @{property.Name} > {max}"),
                     "RangeAttribute", resources.Constraint(property,
                         FormattableString.Invariant($"RangeAttribute({min}, {max})")), property.Name);
@@ -145,6 +148,7 @@ public sealed class Factory : IIncrementalGenerator
             }
 
             var arguments = inputs.Select(p => p!.Name).ToArray();
+            ImpossibleComparison.Check(output, compilation, method, arguments, ranges);
             // A null input already has its own violation. Do not pass it to a non-nullable rule.
             string guard = string.Concat(inputs.Where(p => IsRequiredReference(p!)).Select(p => $"@{p!.Name} is not null && "));
             string call = $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.@{method.Name}({string.Join(", ", arguments.Select(n => "@" + n))})";
