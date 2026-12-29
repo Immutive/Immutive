@@ -1,0 +1,5 @@
+job,policies,expanded,median_us,median_allocated_bytes
+Print,28,917,783.0,1597496
+Import,28,917,776.2,1597496
+Replace,28,1338,1155.8,2298520
+ReplaceOnce,28,917,809.3,1610720

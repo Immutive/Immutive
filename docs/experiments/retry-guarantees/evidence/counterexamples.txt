@@ -1,0 +1,155 @@
+[Print]
+Same observation, different completion
+  request lost | Send/Timeout | Print { Labels = 0 } | runs=0 record=False pending=False next=Send
+  commit reply lost | Send/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Send
+drop Logged from 31 | SSS | remaining 30 | unsafe effect
+  send effect only | Send/Timeout | Print { Labels = 1 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+drop Sound from 31 | SSS | remaining 29 | false confirmation
+  send record only | Send/Timeout | Print { Labels = 0 } | runs=0 record=True pending=False next=Send
+  send matched | Send/Ack | Print { Labels = 0 } | runs=0 record=True pending=False next=Done
+drop Durable from 31 | SSS | remaining 27 | unsafe effect
+  commit reply lost | Send/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Send
+  restart loses record | - | Print { Labels = 1 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+drop Retained from 31 | SSS | remaining 23 | unsafe effect
+  commit reply lost | Send/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Send
+  record expires | - | Print { Labels = 1 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+drop Dedup from 31 | SSS | remaining 15 | unsafe effect
+  commit reply lost | Send/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+drop Logged from 111 | QQS | remaining 110 | unsafe effect
+  send effect only | Send/Timeout | Print { Labels = 1 } | runs=1 record=False pending=False next=Query
+  miss | Query/Missing | Print { Labels = 1 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+drop Sound from 111 | QQS | remaining 109 | false confirmation
+  send record only | Send/Timeout | Print { Labels = 0 } | runs=0 record=True pending=False next=Query
+  found | Query/Found | Print { Labels = 0 } | runs=0 record=True pending=False next=Done
+drop Durable from 111 | QQS | remaining 107 | unsafe effect
+  commit reply lost | Send/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Query
+  restart loses record | - | Print { Labels = 1 } | runs=1 record=False pending=False next=Query
+  miss | Query/Missing | Print { Labels = 1 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+drop Retained from 111 | QQS | remaining 103 | unsafe effect
+  commit reply lost | Send/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Query
+  record expires | - | Print { Labels = 1 } | runs=1 record=False pending=False next=Query
+  miss | Query/Missing | Print { Labels = 1 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+drop Current from 111 | QQS | remaining 79 | unsafe effect
+  commit reply lost | Send/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Query
+  stale miss | Query/Missing | Print { Labels = 1 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+drop Fence from 111 | QQS | remaining 47 | unsafe effect
+  request delayed | Send/Timeout | Print { Labels = 0 } | runs=0 record=False pending=True next=Query
+  miss leaves delayed request | Query/Missing | Print { Labels = 0 } | runs=0 record=False pending=True next=Send
+  late committed | - | Print { Labels = 1 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+blind retry | Fresh | remaining 127 | unsafe effect
+  commit reply lost | Send/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+hold | HHH | remaining 127 | permanent wait after recovery
+  request lost | Send/Timeout | Print { Labels = 0 } | runs=0 record=False pending=False next=Hold
+  wait forever | - | Print { Labels = 0 } | runs=0 record=False pending=False next=Hold
+only query | QQQ | remaining 127 | permanent wait after recovery
+  request lost | Send/Timeout | Print { Labels = 0 } | runs=0 record=False pending=False next=Query
+  miss | Query/Missing | Print { Labels = 0 } | runs=0 record=False pending=False next=Query
+query timeout followed by send | QSS | remaining 111 | unsafe effect
+  commit reply lost | Send/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Query
+  query timeout | Query/Timeout | Print { Labels = 1 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Print { Labels = 2 } | runs=2+ record=True pending=False next=Done
+
+[Import]
+Same observation, different completion
+  request lost | Send/Timeout | Batch { Total = 0 } | runs=0 record=False pending=False next=Send
+  commit reply lost | Send/Timeout | Batch { Total = 7 } | runs=1 record=True pending=False next=Send
+drop Logged from 31 | SSS | remaining 30 | unsafe effect
+  send effect only | Send/Timeout | Batch { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Batch { Total = 14 } | runs=2+ record=True pending=False next=Done
+drop Sound from 31 | SSS | remaining 29 | false confirmation
+  send record only | Send/Timeout | Batch { Total = 0 } | runs=0 record=True pending=False next=Send
+  send matched | Send/Ack | Batch { Total = 0 } | runs=0 record=True pending=False next=Done
+drop Durable from 31 | SSS | remaining 27 | unsafe effect
+  commit reply lost | Send/Timeout | Batch { Total = 7 } | runs=1 record=True pending=False next=Send
+  restart loses record | - | Batch { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Batch { Total = 14 } | runs=2+ record=True pending=False next=Done
+drop Retained from 31 | SSS | remaining 23 | unsafe effect
+  commit reply lost | Send/Timeout | Batch { Total = 7 } | runs=1 record=True pending=False next=Send
+  record expires | - | Batch { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Batch { Total = 14 } | runs=2+ record=True pending=False next=Done
+drop Dedup from 31 | SSS | remaining 15 | unsafe effect
+  commit reply lost | Send/Timeout | Batch { Total = 7 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Batch { Total = 14 } | runs=2+ record=True pending=False next=Done
+drop Logged from 111 | QQS | remaining 110 | unsafe effect
+  send effect only | Send/Timeout | Batch { Total = 7 } | runs=1 record=False pending=False next=Query
+  miss | Query/Missing | Batch { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Batch { Total = 14 } | runs=2+ record=True pending=False next=Done
+drop Sound from 111 | QQS | remaining 109 | false confirmation
+  send record only | Send/Timeout | Batch { Total = 0 } | runs=0 record=True pending=False next=Query
+  found | Query/Found | Batch { Total = 0 } | runs=0 record=True pending=False next=Done
+drop Durable from 111 | QQS | remaining 107 | unsafe effect
+  commit reply lost | Send/Timeout | Batch { Total = 7 } | runs=1 record=True pending=False next=Query
+  restart loses record | - | Batch { Total = 7 } | runs=1 record=False pending=False next=Query
+  miss | Query/Missing | Batch { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Batch { Total = 14 } | runs=2+ record=True pending=False next=Done
+drop Retained from 111 | QQS | remaining 103 | unsafe effect
+  commit reply lost | Send/Timeout | Batch { Total = 7 } | runs=1 record=True pending=False next=Query
+  record expires | - | Batch { Total = 7 } | runs=1 record=False pending=False next=Query
+  miss | Query/Missing | Batch { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Batch { Total = 14 } | runs=2+ record=True pending=False next=Done
+drop Current from 111 | QQS | remaining 79 | unsafe effect
+  commit reply lost | Send/Timeout | Batch { Total = 7 } | runs=1 record=True pending=False next=Query
+  stale miss | Query/Missing | Batch { Total = 7 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Batch { Total = 14 } | runs=2+ record=True pending=False next=Done
+drop Fence from 111 | QQS | remaining 47 | unsafe effect
+  request delayed | Send/Timeout | Batch { Total = 0 } | runs=0 record=False pending=True next=Query
+  miss leaves delayed request | Query/Missing | Batch { Total = 0 } | runs=0 record=False pending=True next=Send
+  late committed | - | Batch { Total = 7 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Batch { Total = 14 } | runs=2+ record=True pending=False next=Done
+
+[Replace]
+
+[ReplaceOnce]
+drop Logged from 31 | SSS | remaining 30 | executed twice
+  send effect only | Send/Timeout | Snapshot { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Snapshot { Total = 7 } | runs=2+ record=True pending=False next=Done
+drop Sound from 31 | SSS | remaining 29 | false confirmation
+  send record only | Send/Timeout | Snapshot { Total = 0 } | runs=0 record=True pending=False next=Send
+  send matched | Send/Ack | Snapshot { Total = 0 } | runs=0 record=True pending=False next=Done
+drop Durable from 31 | SSS | remaining 27 | executed twice
+  commit reply lost | Send/Timeout | Snapshot { Total = 7 } | runs=1 record=True pending=False next=Send
+  restart loses record | - | Snapshot { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Snapshot { Total = 7 } | runs=2+ record=True pending=False next=Done
+drop Retained from 31 | SSS | remaining 23 | executed twice
+  commit reply lost | Send/Timeout | Snapshot { Total = 7 } | runs=1 record=True pending=False next=Send
+  record expires | - | Snapshot { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Snapshot { Total = 7 } | runs=2+ record=True pending=False next=Done
+drop Dedup from 31 | SSS | remaining 15 | executed twice
+  commit reply lost | Send/Timeout | Snapshot { Total = 7 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Snapshot { Total = 7 } | runs=2+ record=True pending=False next=Done
+drop Logged from 111 | QQS | remaining 110 | executed twice
+  send effect only | Send/Timeout | Snapshot { Total = 7 } | runs=1 record=False pending=False next=Query
+  miss | Query/Missing | Snapshot { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Snapshot { Total = 7 } | runs=2+ record=True pending=False next=Done
+drop Sound from 111 | QQS | remaining 109 | false confirmation
+  send record only | Send/Timeout | Snapshot { Total = 0 } | runs=0 record=True pending=False next=Query
+  found | Query/Found | Snapshot { Total = 0 } | runs=0 record=True pending=False next=Done
+drop Durable from 111 | QQS | remaining 107 | executed twice
+  commit reply lost | Send/Timeout | Snapshot { Total = 7 } | runs=1 record=True pending=False next=Query
+  restart loses record | - | Snapshot { Total = 7 } | runs=1 record=False pending=False next=Query
+  miss | Query/Missing | Snapshot { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Snapshot { Total = 7 } | runs=2+ record=True pending=False next=Done
+drop Retained from 111 | QQS | remaining 103 | executed twice
+  commit reply lost | Send/Timeout | Snapshot { Total = 7 } | runs=1 record=True pending=False next=Query
+  record expires | - | Snapshot { Total = 7 } | runs=1 record=False pending=False next=Query
+  miss | Query/Missing | Snapshot { Total = 7 } | runs=1 record=False pending=False next=Send
+  send committed | Send/Ack | Snapshot { Total = 7 } | runs=2+ record=True pending=False next=Done
+drop Current from 111 | QQS | remaining 79 | executed twice
+  commit reply lost | Send/Timeout | Snapshot { Total = 7 } | runs=1 record=True pending=False next=Query
+  stale miss | Query/Missing | Snapshot { Total = 7 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Snapshot { Total = 7 } | runs=2+ record=True pending=False next=Done
+drop Fence from 111 | QQS | remaining 47 | executed twice
+  request delayed | Send/Timeout | Snapshot { Total = 0 } | runs=0 record=False pending=True next=Query
+  miss leaves delayed request | Query/Missing | Snapshot { Total = 0 } | runs=0 record=False pending=True next=Send
+  late committed | - | Snapshot { Total = 7 } | runs=1 record=True pending=False next=Send
+  send committed | Send/Ack | Snapshot { Total = 7 } | runs=2+ record=True pending=False next=Done

@@ -1,0 +1,46 @@
+Print   31 [Logged, Sound, Durable, Retained, Dedup] OR 111 [Logged, Sound, Durable, Retained, Current, Fence]
+  31 with SSS
+  111 with QQS
+  without status queries   31 [Logged, Sound, Durable, Retained, Dedup]
+  no further sends         impossible
+  Fresh   0/128   impossible
+  SSS     4/128   31 [Logged, Sound, Durable, Retained, Dedup]
+  QSS     4/128   31 [Logged, Sound, Durable, Retained, Dedup]
+  QQS     5/128   31 [Logged, Sound, Durable, Retained, Dedup] OR 111 [Logged, Sound, Durable, Retained, Current, Fence]
+  QQQ     0/128   impossible
+  HHH     0/128   impossible
+
+Import   31 [Logged, Sound, Durable, Retained, Dedup] OR 111 [Logged, Sound, Durable, Retained, Current, Fence]
+  31 with SSS
+  111 with QQS
+  without status queries   31 [Logged, Sound, Durable, Retained, Dedup]
+  no further sends         impossible
+  Fresh   0/128   impossible
+  SSS     4/128   31 [Logged, Sound, Durable, Retained, Dedup]
+  QSS     4/128   31 [Logged, Sound, Durable, Retained, Dedup]
+  QQS     5/128   31 [Logged, Sound, Durable, Retained, Dedup] OR 111 [Logged, Sound, Durable, Retained, Current, Fence]
+  QQQ     0/128   impossible
+  HHH     0/128   impossible
+
+Replace   0 [None]
+  0 with Fresh
+  without status queries   0 [None]
+  no further sends         impossible
+  Fresh 128/128   0 [None]
+  SSS    64/128   2 [Sound]
+  QSS    64/128   2 [Sound]
+  QQS    64/128   2 [Sound]
+  QQQ     0/128   impossible
+  HHH     0/128   impossible
+
+ReplaceOnce   31 [Logged, Sound, Durable, Retained, Dedup] OR 111 [Logged, Sound, Durable, Retained, Current, Fence]
+  31 with SSS
+  111 with QQS
+  without status queries   31 [Logged, Sound, Durable, Retained, Dedup]
+  no further sends         impossible
+  Fresh   0/128   impossible
+  SSS     4/128   31 [Logged, Sound, Durable, Retained, Dedup]
+  QSS     4/128   31 [Logged, Sound, Durable, Retained, Dedup]
+  QQS     5/128   31 [Logged, Sound, Durable, Retained, Dedup] OR 111 [Logged, Sound, Durable, Retained, Current, Fence]
+  QQQ     0/128   impossible
+  HHH     0/128   impossible

@@ -1,0 +1,34 @@
+case,policy,mask,event,observed,runs,recorded,pending,next,outcome
+lost,SSS,31,request lost,Send/Timeout,0,0,0,Send,Open
+lost,SSS,31,send committed,Send/Ack,1,1,0,Done,Complete
+lostReply,SSS,31,commit reply lost,Send/Timeout,1,1,0,Send,Open
+lostReply,SSS,31,send matched,Send/Ack,1,1,0,Done,Complete
+blind,Fresh,127,commit reply lost,Send/Timeout,1,1,0,Send,Open
+blind,Fresh,127,send committed,Send/Ack,2,1,0,Done,Unsafe
+hold,HHH,127,request lost,Send/Timeout,0,0,0,Hold,Open
+hold,HHH,127,wait forever,-,0,0,0,Hold,Stuck
+queryOnly,QQQ,127,request lost,Send/Timeout,0,0,0,Query,Open
+queryOnly,QQQ,127,miss,Query/Missing,0,0,0,Query,Stuck
+late,QQS,47,request delayed,Send/Timeout,0,0,1,Query,Open
+late,QQS,47,miss leaves delayed request,Query/Missing,0,0,1,Send,Open
+late,QQS,47,send committed,Send/Ack,1,1,1,Done,Open
+late,QQS,47,late committed,-,2,1,0,Done,Unsafe
+fenced,QQS,111,request delayed,Send/Timeout,0,0,1,Query,Open
+fenced,QQS,111,miss,Query/Missing,0,0,0,Send,Open
+fenced,QQS,111,send committed,Send/Ack,1,1,0,Done,Complete
+reboot,SSS,27,commit reply lost,Send/Timeout,1,1,0,Send,Open
+reboot,SSS,27,restart loses record,-,1,0,0,Send,Open
+reboot,SSS,27,send committed,Send/Ack,2,1,0,Done,Unsafe
+expiry,SSS,23,commit reply lost,Send/Timeout,1,1,0,Send,Open
+expiry,SSS,23,record expires,-,1,0,0,Send,Open
+expiry,SSS,23,send committed,Send/Ack,2,1,0,Done,Unsafe
+phantom,QQS,109,send record only,Send/Timeout,0,1,0,Query,Open
+phantom,QQS,109,found,Query/Found,0,1,0,Done,Unsafe
+unlogged,SSS,30,send effect only,Send/Timeout,1,0,0,Send,Open
+unlogged,SSS,30,send committed,Send/Ack,2,1,0,Done,Unsafe
+stale,QQS,79,commit reply lost,Send/Timeout,1,1,0,Query,Open
+stale,QQS,79,stale miss,Query/Missing,1,1,0,Send,Open
+stale,QQS,79,send committed,Send/Ack,2,1,0,Done,Unsafe
+queryTimeout,QSS,111,commit reply lost,Send/Timeout,1,1,0,Query,Open
+queryTimeout,QSS,111,query timeout,Query/Timeout,1,1,0,Send,Open
+queryTimeout,QSS,111,send committed,Send/Ack,2,1,0,Done,Unsafe
