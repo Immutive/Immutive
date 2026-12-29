@@ -1,0 +1,5 @@
+Model.cs(3,7): error CS0246: The type or namespace name 'Immutive' could not be found (are you missing a using directive or an assembly reference?)
+Model.cs(4,7): error CS0246: The type or namespace name 'Immutive' could not be found (are you missing a using directive or an assembly reference?)
+Model.cs(5,7): error CS0246: The type or namespace name 'Immutive' could not be found (are you missing a using directive or an assembly reference?)
+Model.cs(6,7): error CS0246: The type or namespace name 'Immutive' could not be found (are you missing a using directive or an assembly reference?)
+Model.cs(7,7): error CS0246: The type or namespace name 'Immutive' could not be found (are you missing a using directive or an assembly reference?)

@@ -1,0 +1,12 @@
+993fc1ae7cb51ac8238a57b1bd44b2684f59b5137b7e978b95384fa297d1ce14
+IMM001 Broken contains mutable state at Broken.Values (array int[])
+IMM002 Open contains state whose immutability is unknown at Open.Values (unverified type IReadOnlyList<int>)
+PURE001 Maths.Read reads Input.Now. Pass external values as arguments and keep writes outside the calculation.
+PURE002 Maths.Late may throw (checked arithmetic (widen the operands before the operation))
+Same object, same fields, getter 7 -> 9
+Trusted external state mutated through alias
+Wide 2147488281, unchecked -2147479015
+Late widening threw OverflowException
+Equal values and hashes
+Observable representative keys BASE and base
+Distinct-key updates commute, fresh add/remove returns equal value

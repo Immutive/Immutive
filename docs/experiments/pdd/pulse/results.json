@@ -1,0 +1,96 @@
+{
+  "sdk": "10.0.405",
+  "node": "v24.22.3",
+  "fstar": "F* nightly-2026-12-10\nplatform=Linux_x86_64\nsystem=Unix\ncompiler=OCaml 5.3.0\ndate=2026-12-10 07:20:27 +0000\ncommit=c095e34473bef93c632c80b6db7111b3075626c8",
+  "z3": "Z3 version 5.3.0 - 64 bit",
+  "cases": [
+    {
+      "case": "original",
+      "source": "using PalLang;\npublic static class Budget\n{\n    [Ensures(\"Result == !(minimum > capacity)\")]\n    private static bool Ordered(int minimum, int capacity) => minimum <= capacity;\n}\n",
+      "pulse": "Budget_Ordered (var_minimum: I32.t) (var_capacity: I32.t)\n  requires emp\n  returns  var_result: bool\n  ensures  pure ((var_result == (~ ((I32.v var_minimum) > (I32.v var_capacity)))))\n{\n  (I32.lte var_minimum var_capacity)\n}\n",
+      "fstar_exit": {
+        "Func_Budget_Ordered.fst": 0,
+        "TranslationErrors.fst": 0
+      },
+      "messages": "Verified module: Func_Budget_Ordered\nAll verification conditions discharged successfully\n",
+      "trust_exit": 0,
+      "trust": "compared   Ordered.cs  as palcs reads them and as the Release build of Sample.csproj compiles them, with .NET SDK 10.0.405 as the project's own global.json selects\ntrust account: justified\n",
+      "il": "The stock build (PAL undefined, DefineConstants=TRACE) leaves no PalLang callee in a method body outside [Spec] and [Lemma].\n--- DefineConstants of the projects around the files\nSample.csproj (.NET SDK 10.0.405): the SDK its own global.json selects, which evaluates it below\nSample.csproj (Release): DefineConstants = TRACE;RELEASE\nSample.csproj (Debug): DefineConstants = TRACE;DEBUG\n",
+      "release_oracle": "Pal.Annotations reference = True\n(1,1) = True\n(1,64) = True\n(64,1) = False\n",
+      "seconds": {
+        "translate": 1.677,
+        "fstar": 0.987,
+        "trust": 7.617,
+        "il": 8.971,
+        "build": 3.453,
+        "replay": 0.058
+      }
+    },
+    {
+      "case": "strict",
+      "source": "using PalLang;\npublic static class Budget\n{\n    [Ensures(\"Result == !(minimum > capacity)\")]\n    private static bool Ordered(int minimum, int capacity) => minimum < capacity;\n}\n",
+      "pulse": "Budget_Ordered (var_minimum: I32.t) (var_capacity: I32.t)\n  requires emp\n  returns  var_result: bool\n  ensures  pure ((var_result == (~ ((I32.v var_minimum) > (I32.v var_capacity)))))\n{\n  (I32.lt var_minimum var_capacity)\n}\n",
+      "fstar_exit": {
+        "Func_Budget_Ordered.fst": 1,
+        "TranslationErrors.fst": 0
+      },
+      "messages": "{\"msg\":[\"Failed to prove pure property:\\n  ‘I32.lt var_minimum var_capacity ==\\n  t2b (~(I32.v var_minimum > I32.v var_capacity))’\",\"Assertion failed\",\"The SMT solver could not prove the query.\",\"Failed to prove:\\n  FStar.Int32.lt var_minimum var_capacity ==\\n  Prims.t2b (~(FStar.Int32.v var_minimum > FStar.Int32.v var_capacity))\",\"In context:\\n  var_minimum: FStar.Int32.t\\n  var_capacity: FStar.Int32.t\"],\"level\":\"Error\",\"range\":{\"def\":{\"file_name\":\"<RUN>/strict/out/Func_Budget_Ordered.fst\",\"start_pos\":{\"line\":37,\"col\":2},\"end_pos\":{\"line\":37,\"col\":34}},\"use\":{\"file_name\":\"<RUN>/strict/out/Func_Budget_Ordered.fst\",\"start_pos\":{\"line\":37,\"col\":2},\"end_pos\":{\"line\":37,\"col\":34}}},\"number\":19,\"ctx\":[\"@Func_Budget_Ordered.fst(37,2-37,35): check_return\",\"@Func_Budget_Ordered.fst(37,2-37,35): Tm_Return\",\"@Func_Budget_Ordered.fst(37,2-37,35): Tm_ForwardJumpLabel\",\"While running primitive Pulse.Main.check_pulse_after_desugar (plugin)\",\"While normalizing a term\",\"While running splice with a tactic\",\"While typechecking the top-level declaration ‘%splice_t[Func_Budget_Ordered.func_Budget_Ordered] (...)’\"]}\n1 error was reported (see above)\n",
+      "trust_exit": 1,
+      "trust": "F*         ERROR 19 Func_Budget_Ordered.fst:37: Failed to prove pure property:\\u{a}  ‘I32.lt var_minimum var_capacity ==\\u{a}  t2b (~(I32.v var_minimum > I32.v var_capacity))’ Assertion failed The SMT solver could not prove the query. Failed to prove:\\u{a}  FStar.Int32.lt var_minimum var_capacity ==\\u{a}  Prims.t2b (~(FStar.Int32.v var_minimum > FStar.Int32.v va\ncompared   Ordered.cs  as palcs reads them and as the Release build of Sample.csproj compiles them, with .NET SDK 10.0.405 as the project's own global.json selects\nUNPROVEN   Ordered.cs:5 Budget.Ordered(int, int)  verified Ordered.cs:4:24: the tools' output holds no evidence for it\ntrust account: 2 problem(s): read the lines above\n",
+      "il": "The stock build (PAL undefined, DefineConstants=TRACE) leaves no PalLang callee in a method body outside [Spec] and [Lemma].\n--- DefineConstants of the projects around the files\nSample.csproj (.NET SDK 10.0.405): the SDK its own global.json selects, which evaluates it below\nSample.csproj (Release): DefineConstants = TRACE;RELEASE\nSample.csproj (Debug): DefineConstants = TRACE;DEBUG\n",
+      "release_oracle": "Pal.Annotations reference = True\n(1,1) = False\n(1,64) = True\n(64,1) = False\n",
+      "seconds": {
+        "translate": 1.511,
+        "fstar": 0.828,
+        "trust": 8.293,
+        "il": 6.673,
+        "build": 3.326,
+        "replay": 0.042
+      }
+    },
+    {
+      "case": "both_wrong",
+      "source": "using PalLang;\npublic static class Budget\n{\n    [Ensures(\"Result == !(minimum >= capacity)\")]\n    private static bool Ordered(int minimum, int capacity) => minimum < capacity;\n}\n",
+      "pulse": "Budget_Ordered (var_minimum: I32.t) (var_capacity: I32.t)\n  requires emp\n  returns  var_result: bool\n  ensures  pure ((var_result == (~ ((I32.v var_minimum) >= (I32.v var_capacity)))))\n{\n  (I32.lt var_minimum var_capacity)\n}\n",
+      "fstar_exit": {
+        "Func_Budget_Ordered.fst": 0,
+        "TranslationErrors.fst": 0
+      },
+      "messages": "Verified module: Func_Budget_Ordered\nAll verification conditions discharged successfully\n",
+      "trust_exit": 0,
+      "trust": "compared   Ordered.cs  as palcs reads them and as the Release build of Sample.csproj compiles them, with .NET SDK 10.0.405 as the project's own global.json selects\ntrust account: justified\n",
+      "il": "The stock build (PAL undefined, DefineConstants=TRACE) leaves no PalLang callee in a method body outside [Spec] and [Lemma].\n--- DefineConstants of the projects around the files\nSample.csproj (.NET SDK 10.0.405): the SDK its own global.json selects, which evaluates it below\nSample.csproj (Release): DefineConstants = TRACE;RELEASE\nSample.csproj (Debug): DefineConstants = TRACE;DEBUG\n",
+      "release_oracle": "Pal.Annotations reference = True\n(1,1) = False\n(1,64) = True\n(64,1) = False\n",
+      "seconds": {
+        "translate": 1.412,
+        "fstar": 0.846,
+        "trust": 8.338,
+        "il": 6.919,
+        "build": 3.413,
+        "replay": 0.062
+      }
+    },
+    {
+      "case": "release_drift",
+      "source": "using PalLang;\npublic static class Budget\n{\n    [Ensures(\"Result == !(minimum > capacity)\")]\n#if PAL\n    private static bool Ordered(int minimum, int capacity) => minimum <= capacity;\n#else\n    private static bool Ordered(int minimum, int capacity) => minimum < capacity;\n#endif\n}\n",
+      "pulse": "Budget_Ordered (var_minimum: I32.t) (var_capacity: I32.t)\n  requires emp\n  returns  var_result: bool\n  ensures  pure ((var_result == (~ ((I32.v var_minimum) > (I32.v var_capacity)))))\n{\n  (I32.lte var_minimum var_capacity)\n}\n",
+      "fstar_exit": {
+        "Func_Budget_Ordered.fst": 0,
+        "TranslationErrors.fst": 0
+      },
+      "messages": "Verified module: Func_Budget_Ordered\nAll verification conditions discharged successfully\n",
+      "trust_exit": 1,
+      "trust": "compared   Ordered.cs  as palcs reads them and as the Release build of Sample.csproj compiles them, with .NET SDK 10.0.405 as the project's own global.json selects\nDRIFT      Ordered.cs:4  Budget.Ordered(int, int): palcs reads `[ Ensures ( \"Result == !(minimum > capacity)\" ) ] private static bool Ordered ( int minimum , int capacity …` where the Release build of Sample.csproj compiles `[ Ensures ( \"Result == !(minimum > capacity)\" ) ] private static bool Ordered ( int minimum , int capacity …`\ntrust account: 1 problem(s): read the lines above\n",
+      "il": "The stock build (PAL undefined, DefineConstants=TRACE) leaves no PalLang callee in a method body outside [Spec] and [Lemma].\n--- DefineConstants of the projects around the files\nSample.csproj (.NET SDK 10.0.405): the SDK its own global.json selects, which evaluates it below\nSample.csproj (Release): DefineConstants = TRACE;RELEASE\nSample.csproj (Debug): DefineConstants = TRACE;DEBUG\n",
+      "release_oracle": "Pal.Annotations reference = True\n(1,1) = False\n(1,64) = True\n(64,1) = False\n",
+      "seconds": {
+        "translate": 1.586,
+        "fstar": 0.77,
+        "trust": 7.924,
+        "il": 6.181,
+        "build": 3.291,
+        "replay": 0.048
+      }
+    }
+  ]
+}

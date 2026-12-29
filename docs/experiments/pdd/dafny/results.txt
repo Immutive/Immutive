@@ -1,0 +1,133 @@
+4.11.0+fcb2042d6d043a2634f0854338c08feeaaaf4ae2
+Z3 version 4.12.1 - 64 bit
+--- original.dfy exit 0 ---
+function Ordered(minimum: int, capacity: int): bool
+  ensures Ordered(minimum, capacity) == !(minimum > capacity)
+{
+  minimum <= capacity
+}
+
+Dafny program verifier finished with 1 verified, 0 errors
+
+--- strict.dfy exit 4 ---
+function Ordered(minimum: int, capacity: int): bool
+  ensures Ordered(minimum, capacity) == !(minimum > capacity)
+{
+  minimum < capacity
+}
+strict.dfy(4,10): Error: a postcondition could not be proved on this return path
+ Related counterexample:
+ WARNING: the following counterexample may be inconsistent or invalid. See dafny.org/dafny/DafnyRef/DafnyRef#sec-counterexamples
+ strict.dfy(1,9): initial state:
+ assume 7719 == minimum && 7719 == capacity;
+
+  |
+4 |   minimum < capacity
+  |           ^
+
+strict.dfy(2,37): Related location: this is the postcondition that could not be proved
+  |
+2 |   ensures Ordered(minimum, capacity) == !(minimum > capacity)
+  |                                      ^^
+
+
+Dafny program verifier finished with 0 verified, 1 error
+
+--- both_wrong.dfy exit 0 ---
+function Ordered(minimum: int, capacity: int): bool
+  ensures Ordered(minimum, capacity) == !(minimum >= capacity)
+{
+  minimum < capacity
+}
+
+Dafny program verifier finished with 1 verified, 0 errors
+
+--- weak.dfy exit 0 ---
+function Ordered(minimum: int, capacity: int): bool
+  ensures Ordered(minimum, capacity) ==> !(minimum > capacity)
+{
+  minimum < capacity
+}
+
+Dafny program verifier finished with 1 verified, 0 errors
+
+--- original_example.dfy exit 0 ---
+function Ordered(minimum: int, capacity: int): bool
+  ensures Ordered(minimum, capacity) == !(minimum > capacity)
+{
+  minimum <= capacity
+}
+
+lemma EqualLimitsAreValid()
+{
+  assert Ordered(64, 64);
+}
+
+Dafny program verifier finished with 2 verified, 0 errors
+
+--- both_wrong_example.dfy exit 4 ---
+function Ordered(minimum: int, capacity: int): bool
+  ensures Ordered(minimum, capacity) == !(minimum >= capacity)
+{
+  minimum < capacity
+}
+
+lemma EqualLimitsAreValid()
+{
+  assert Ordered(64, 64);
+}
+both_wrong_example.dfy(9,16): Error: assertion might not hold
+ Related counterexample:
+ WARNING: the following counterexample may be inconsistent or invalid. See dafny.org/dafny/DafnyRef/DafnyRef#sec-counterexamples
+ both_wrong_example.dfy(8,0): initial state:
+ assume true;
+
+  |
+9 |   assert Ordered(64, 64);
+  |                 ^
+
+both_wrong_example.dfy(4,10): Related location: this proposition could not be proved
+  |
+4 |   minimum < capacity
+  |           ^
+
+
+Dafny program verifier finished with 1 verified, 1 error
+
+--- weak_example.dfy exit 4 ---
+function Ordered(minimum: int, capacity: int): bool
+  ensures Ordered(minimum, capacity) ==> !(minimum > capacity)
+{
+  minimum < capacity
+}
+
+lemma EqualLimitsAreValid()
+{
+  assert Ordered(64, 64);
+}
+weak_example.dfy(9,16): Error: assertion might not hold
+ Related counterexample:
+ WARNING: the following counterexample may be inconsistent or invalid. See dafny.org/dafny/DafnyRef/DafnyRef#sec-counterexamples
+ weak_example.dfy(8,0): initial state:
+ assume true;
+
+  |
+9 |   assert Ordered(64, 64);
+  |                 ^
+
+weak_example.dfy(4,10): Related location: this proposition could not be proved
+  |
+4 |   minimum < capacity
+  |           ^
+
+
+Dafny program verifier finished with 1 verified, 1 error
+
+case wall_ms_1 wall_ms_2 wall_ms_3 median_ms
+original 1310.6 1302.7 1330.9 1310.6
+strict 1277.9 1330.1 1406.9 1330.1
+both_wrong 1133.0 1178.9 1373.7 1178.9
+weak 1184.1 1141.5 1405.9 1184.1
+original_example 1224.5 1352.6 1578.5 1352.6
+both_wrong_example 1269.0 1307.6 1490.3 1307.6
+weak_example 1393.1 1373.7 1466.9 1393.1

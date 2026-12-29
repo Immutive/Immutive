@@ -1,0 +1,103 @@
+[
+  {
+    "edit": "rename",
+    "before": "int value) => value",
+    "after": "int count) => count",
+    "build_ms": 5699.64,
+    "boundary": [],
+    "boundary_ms": 124.08,
+    "query": {
+      "result": "UNSAT",
+      "contract": [
+        1,
+        3,
+        0
+      ]
+    },
+    "query_ms": 736.53
+  },
+  {
+    "edit": "equivalent",
+    "before": "value > 0",
+    "after": "value >= 1",
+    "build_ms": 4458.67,
+    "query": {
+      "result": "UNSUPPORTED"
+    },
+    "query_ms": 709.47,
+    "boundary": [],
+    "boundary_ms": 114.91
+  },
+  {
+    "edit": "tighten",
+    "before": "value > 0",
+    "after": "value > 1",
+    "build_ms": 4789.73,
+    "boundary": [
+      1
+    ],
+    "boundary_ms": 111.31,
+    "query": {
+      "result": "SAT",
+      "contract": [
+        1,
+        3,
+        1
+      ],
+      "witness": 1
+    },
+    "query_ms": 780.88
+  },
+  {
+    "edit": "expand",
+    "before": "Range(1, 3)",
+    "after": "Range(1, 4)",
+    "build_ms": 4324.03,
+    "query": {
+      "result": "SAT",
+      "contract": [
+        1,
+        4,
+        0
+      ],
+      "witness": 4
+    },
+    "query_ms": 784.12,
+    "boundary": [
+      -2147483648,
+      -1,
+      0,
+      4,
+      2147483647
+    ],
+    "boundary_ms": 108.74
+  },
+  {
+    "edit": "hole",
+    "before": "value > 0",
+    "after": "value > 0 && value != 2",
+    "build_ms": 4334.59,
+    "boundary": [
+      2
+    ],
+    "boundary_ms": 116.1,
+    "query": {
+      "result": "UNSUPPORTED"
+    },
+    "query_ms": 639.9
+  },
+  {
+    "edit": "reason",
+    "before": "value > 0",
+    "after": "value >= 0",
+    "build_ms": 4372.18,
+    "query": {
+      "result": "UNSUPPORTED"
+    },
+    "query_ms": 638.65,
+    "boundary": [
+      0
+    ],
+    "boundary_ms": 113.36
+  }
+]

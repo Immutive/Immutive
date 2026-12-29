@@ -1,0 +1,6 @@
+threshold acceptance XOR unsat predicate XOR at 0 sat
+main observed violations 2 translated violations 1
+release observed violations 2 translated violations 1
+unsigned acceptance XOR unsat predicate XOR at -1 sat
+main observed violations 2 translated violations 1
+release observed violations 2 translated violations 1

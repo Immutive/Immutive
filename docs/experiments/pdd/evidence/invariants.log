@@ -1,0 +1,12 @@
++ dotnet run --project tests/InvariantsContracts -c Release -f net10.0
+Localized 10.0.16 ja median (ns/op, B/op) standard=(355.35, 48) violation=(428.44, 48)
+Localized 10.0.16 ja-JP median (ns/op, B/op) standard=(378.44, 48) violation=(440.83, 48)
+Localized 10.0.16 en-US median (ns/op, B/op) standard=(477.86, 96) violation=(538.29, 96)
+Single invariant failure: 0 B for 1024 checks
+Invariants contracts passed (64 windows, 36 ranges, updates, localized violations, nullable inputs, pickups, dispatch options)
++ dotnet run --project tests/InvariantsContracts -c Release -f net11.0
+Localized 11.0.1 ja median (ns/op, B/op) standard=(376.02, 48) violation=(445.92, 48)
+Localized 11.0.1 ja-JP median (ns/op, B/op) standard=(431.11, 48) violation=(437.98, 48)
+Localized 11.0.1 en-US median (ns/op, B/op) standard=(496.28, 96) violation=(598.42, 96)
+Single invariant failure: 0 B for 1024 checks
+Invariants contracts passed (64 windows, 36 ranges, updates, localized violations, nullable inputs, pickups, dispatch options)

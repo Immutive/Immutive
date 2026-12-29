@@ -1,0 +1,36 @@
+Z3 4.15.4 Budget acceptance XOR: UNSAT (handwritten Int32 model)
+Diagnostic witness (slots41,slots7): SAT 36 39
+HEAD 993fc1ae7cb51ac8238a57b1bd44b2684f59b5137b7e978b95384fa297d1ce14
+SDK 11.0.101
+--- original ---
+
+
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:30.66
+pairs=12288 accepted=3969 acceptance mismatches=0 Allocated range/AB=6240
+Rejected C=64 A=33 B=32 RangeAttribute/Allocated/AB,Total/Allocated+Capacity/CAB
+Rejected C=64 A=36 B=39 RangeAttribute/Allocated/AB,Total/Allocated+Capacity/CAB
+Rejected C=65 A=33 B=32 RangeAttribute/Capacity/C,RangeAttribute/Allocated/AB
+Rejected C=63 A=32 B=32 Total/Allocated+Capacity/CAB
+Draft target count=2 message=合計 65 枠です。合計を 64 枠以下に減らしてください。
+Invalid commit refused, callback calls=0, original retained
+Revert 32+32 and corrected commit 33+31: passed
+Passed 117 document, history, diagnostic and commit checks.
+--- relaxed ---
+
+
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:05.93
+pairs=12288 accepted=3969 acceptance mismatches=0 Allocated range/AB=0
+Rejected C=64 A=33 B=32 Total/Allocated+Capacity/CAB
+Rejected C=64 A=36 B=39 Total/Allocated+Capacity/CAB
+Rejected C=65 A=33 B=32 RangeAttribute/Capacity/C
+Rejected C=63 A=32 B=32 Total/Allocated+Capacity/CAB
+Draft target count=0 message=-
+Invalid commit refused, callback calls=1, original retained
+Revert 32+32 and corrected commit 33+31: passed
+Existing checks caught the mutation: Distinct paths for two range errors at 65

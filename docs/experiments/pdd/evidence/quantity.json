@@ -1,0 +1,2171 @@
+{
+  "z3": "4.15.4",
+  "sdk": "11.0.101",
+  "main": {
+    "package": "31ba2074dc95026f9644e1881e5baa2aaa07dfd1cd23c26cf9b88b0d5141d18c",
+    "commit": "993fc1ae7cb51ac8238a57b1bd44b2684f59b5137b7e978b95384fa297d1ce14",
+    "files": {
+      "analyzers/dotnet/cs/Immutive.Invariants.Generator.dll": "5ef141f1b59462d2f27c174d18d5d411623c316d45e6c9eb2e8d7bf82d574265",
+      "lib/net10.0/Immutive.Invariants.dll": "f1acf269781230fbcb4d9d4770a6a64decefa7db5c355066784974dc823bbeed"
+    },
+    "consumer": "ef2e0f2e3787a6bd9538543099bae2df621a9194834a777ddcad83d6fec78c75",
+    "model": "a6209cfd02b660114797fdba2ea3440bac5d08f1050adb75f5173530fdd72864",
+    "generated": "3e909a38e2905e748fa462e3988222e2a50ca3ca1485c8cc189c2eff995684d0",
+    "generated_lines": 50,
+    "build_ms": 5614.65,
+    "extract": [
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 720.677,
+        "unsupported": 3
+      },
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 733.9117,
+        "unsupported": 3
+      },
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 744.9447,
+        "unsupported": 3
+      },
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 718.6823,
+        "unsupported": 3
+      },
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 706.4092,
+        "unsupported": 3
+      }
+    ],
+    "solver": [
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 9.90569200007485,
+            "x": 1
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.12495900000430993
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.31827800000883144
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.6090839999615127
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.9965439999177761,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 5.520756999999321,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 5.07568699993044,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.35097800002859003
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 0.4829209999570594,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.48210599993581127
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.6591379999463243,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 3.995283999984167,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 3.219184000045061
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 192.5551550000364
+          }
+        },
+        "formula_ms": 14.81947799993577,
+        "total_ms": 247.60735399991063
+      },
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 3.0800620000945855,
+            "x": 1
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.06421099999442959
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.2568069999142608
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.4365240000652193
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.6022469999606983,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 2.9818879999083947,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 2.631866000001537,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.41376299998319155
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 0.45996899996225693,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.4864669999733451
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.5636600000116232,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 2.6595929999757573,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 2.813525999954436
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 99.38238500001262
+          }
+        },
+        "formula_ms": 1.391634000015074,
+        "total_ms": 124.51006200001302
+      },
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 2.8400780000765735,
+            "x": 2
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.054932000011831406
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.29281800004810066
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.41559299995697074
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.7893400000966722,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 2.94869699996525,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 2.9357229999504852,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.32668799997281894
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 0.48623400004998985,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.46029699990413064
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.7375680000905049,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 2.5787960000798194,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 2.6667810000162717
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 139.9328190000233
+          }
+        },
+        "formula_ms": 1.1801079999713693,
+        "total_ms": 164.25804200002858
+      },
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 2.9618139999456616,
+            "x": 1
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.05812899996726628
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.42244799999480165
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.49312400005874224
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.4957259999400776,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 3.0147270000497883,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 2.720797000051789,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.3409089999877324
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 0.4802859999699649,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.5024020000519158
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.5588220000163346,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 2.400668999939626,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 2.4088740000252074
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 82.08260800006428
+          }
+        },
+        "formula_ms": 1.330930999984048,
+        "total_ms": 106.24948099996345
+      },
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 2.5680369999463437,
+            "x": 2
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.06689000008464063
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.2625900000339243
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.41404000000966334
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.729003000060402,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 2.5835510000433715,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 2.4723379999613826,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.39902299999994284
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 2.091737999990073,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.49777599997469224
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.561765000043124,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 2.1003509999673042,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 2.221779000024071
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 91.1667939999461
+          }
+        },
+        "formula_ms": 1.1714629999914905,
+        "total_ms": 115.834077000045
+      }
+    ],
+    "observations": {
+      "-2147483648": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        }
+      ],
+      "-1": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        }
+      ],
+      "0": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        }
+      ],
+      "1": [
+        {
+          "ok": true,
+          "value": 1,
+          "errors": []
+        },
+        {
+          "value": 1
+        }
+      ],
+      "2": [
+        {
+          "ok": true,
+          "value": 2,
+          "errors": []
+        },
+        {
+          "value": 2
+        }
+      ],
+      "3": [
+        {
+          "ok": true,
+          "value": 3,
+          "errors": []
+        },
+        {
+          "value": 3
+        }
+      ],
+      "4": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        }
+      ],
+      "1073741825": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        }
+      ],
+      "2147483647": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        }
+      ]
+    },
+    "mutant_build_ms": 4251.07,
+    "replay_process_ms": {
+      "edge": [
+        152.6192930000434,
+        149.93666400005168,
+        146.0611909999443,
+        146.37597800003732,
+        150.30105800008187
+      ],
+      "solver_plus_edge": [
+        151.95687300001737,
+        141.9154370000797,
+        188.21361599998454,
+        157.86251600002288,
+        159.31022699999176
+      ]
+    },
+    "holdout": {
+      "boundary": {
+        "accept": [],
+        "shape": [
+          "lower"
+        ],
+        "full": [
+          "lower",
+          "label"
+        ]
+      },
+      "frozen": {
+        "accept": [],
+        "shape": [
+          "lower"
+        ],
+        "full": [
+          "lower",
+          "label"
+        ]
+      },
+      "review": {
+        "accept": [
+          "product"
+        ],
+        "shape": [
+          "lower",
+          "product"
+        ],
+        "full": [
+          "lower",
+          "label",
+          "product"
+        ]
+      }
+    },
+    "scores": {
+      "two_examples": {
+        "accept": [],
+        "shape": [
+          "drop",
+          "wrong_member"
+        ],
+        "full": [
+          "drop",
+          "reverse",
+          "wrong_member"
+        ]
+      },
+      "boundary": {
+        "accept": [
+          "strict",
+          "checked"
+        ],
+        "shape": [
+          "drop",
+          "wrong_member",
+          "strict",
+          "checked"
+        ],
+        "full": [
+          "drop",
+          "reverse",
+          "wrong_member",
+          "strict",
+          "checked"
+        ]
+      },
+      "with_solver": {
+        "accept": [
+          "strict",
+          "checked",
+          "masked"
+        ],
+        "shape": [
+          "drop",
+          "wrong_member",
+          "strict",
+          "checked",
+          "masked"
+        ],
+        "full": [
+          "drop",
+          "reverse",
+          "wrong_member",
+          "strict",
+          "checked",
+          "masked"
+        ]
+      }
+    },
+    "replayed": {
+      "nonempty": 1,
+      "drop_diagnostic_diff": 0,
+      "reversed_labels_diff": 0,
+      "strict_diff": 3,
+      "unprotected_increment": 3,
+      "checked_sub_overflow": -2147483648,
+      "masked_range_acceptance": 1073741825
+    },
+    "changes": {
+      "drop": {
+        "-2147483648": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          }
+        ],
+        "-1": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          }
+        ],
+        "0": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          }
+        ]
+      },
+      "reverse": {
+        "-2147483648": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}.",
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}.",
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          }
+        ],
+        "-1": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}.",
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}.",
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          }
+        ],
+        "0": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}.",
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}.",
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          }
+        ]
+      },
+      "wrong_member": {
+        "-2147483648": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+              "RangeAttribute|Other|単位は {個} です。|Units {pcs}."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+              "RangeAttribute|Other|単位は {個} です。|Units {pcs}."
+            ]
+          }
+        ],
+        "-1": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+              "RangeAttribute|Other|単位は {個} です。|Units {pcs}."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+              "RangeAttribute|Other|単位は {個} です。|Units {pcs}."
+            ]
+          }
+        ],
+        "0": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+              "RangeAttribute|Other|単位は {個} です。|Units {pcs}."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+              "RangeAttribute|Other|単位は {個} です。|Units {pcs}."
+            ]
+          }
+        ]
+      },
+      "strict": {
+        "3": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+            ]
+          }
+        ]
+      },
+      "checked": {
+        "-2147483648": [
+          {
+            "exception": "OverflowException"
+          },
+          {
+            "exception": "OverflowException"
+          }
+        ]
+      },
+      "masked": {
+        "1073741825": [
+          {
+            "ok": true,
+            "value": 1073741825,
+            "errors": []
+          },
+          {
+            "value": 1073741825
+          }
+        ]
+      },
+      "unsigned": {},
+      "lower": {
+        "0": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+            ]
+          }
+        ]
+      },
+      "label": {
+        "-2147483648": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2.",
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2.",
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+            ]
+          }
+        ],
+        "-1": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2.",
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2.",
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+            ]
+          }
+        ],
+        "0": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2.",
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2.",
+              "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+            ]
+          }
+        ],
+        "4": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          }
+        ],
+        "5": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          }
+        ],
+        "65536": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          }
+        ],
+        "1073741825": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          }
+        ],
+        "2147483647": [
+          {
+            "ok": false,
+            "value": null,
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          },
+          {
+            "exception": "InvariantException",
+            "errors": [
+              "RangeAttribute|Value|個数は1～2です。|Count must be between 1 and 2."
+            ]
+          }
+        ]
+      },
+      "product": {
+        "65536": [
+          {
+            "ok": true,
+            "value": 65536,
+            "errors": []
+          },
+          {
+            "value": 65536
+          }
+        ]
+      },
+      "pattern": {},
+      "normal": {}
+    },
+    "bench": [
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 0,
+        "Name": "original",
+        "ns": 24.480833333333333,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 0,
+        "Name": "unsigned",
+        "ns": 27.194166666666668,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 1,
+        "Name": "unsigned",
+        "ns": 24.154166666666665,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 1,
+        "Name": "original",
+        "ns": 22.3875,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 2,
+        "Name": "original",
+        "ns": 25.245,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 2,
+        "Name": "unsigned",
+        "ns": 25.791666666666668,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 3,
+        "Name": "unsigned",
+        "ns": 27.956666666666667,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 3,
+        "Name": "original",
+        "ns": 25.8775,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 4,
+        "Name": "original",
+        "ns": 23.261666666666667,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 4,
+        "Name": "unsigned",
+        "ns": 22.986666666666668,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 5,
+        "Name": "unsigned",
+        "ns": 23.666666666666668,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 5,
+        "Name": "original",
+        "ns": 21.626666666666665,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 6,
+        "Name": "original",
+        "ns": 21.566666666666666,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 6,
+        "Name": "unsigned",
+        "ns": 22.156666666666666,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 7,
+        "Name": "unsigned",
+        "ns": 21.9275,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 7,
+        "Name": "original",
+        "ns": 21.58,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 8,
+        "Name": "original",
+        "ns": 21.576666666666668,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 8,
+        "Name": "unsigned",
+        "ns": 21.650833333333335,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 9,
+        "Name": "unsigned",
+        "ns": 23.149166666666666,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 9,
+        "Name": "original",
+        "ns": 24.535,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 10,
+        "Name": "original",
+        "ns": 20.995,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 10,
+        "Name": "unsigned",
+        "ns": 23.784166666666668,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 11,
+        "Name": "unsigned",
+        "ns": 22.383333333333333,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "iteration": 11,
+        "Name": "original",
+        "ns": 24.195833333333333,
+        "bytes": 24,
+        "total": 240000
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 0,
+        "Name": "original",
+        "ns": 304.2225,
+        "bytes": 460,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 0,
+        "Name": "unsigned",
+        "ns": 310.92,
+        "bytes": 460.00533333333334,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 1,
+        "Name": "unsigned",
+        "ns": 290.82166666666666,
+        "bytes": 460,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 1,
+        "Name": "original",
+        "ns": 310.30833333333334,
+        "bytes": 460.00173333333333,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 2,
+        "Name": "original",
+        "ns": 302.5258333333333,
+        "bytes": 460.0036,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 2,
+        "Name": "unsigned",
+        "ns": 299.3625,
+        "bytes": 460.00173333333333,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 3,
+        "Name": "unsigned",
+        "ns": 308.2916666666667,
+        "bytes": 460.0036,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 3,
+        "Name": "original",
+        "ns": 305.69666666666666,
+        "bytes": 460.00173333333333,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 4,
+        "Name": "original",
+        "ns": 298.95166666666665,
+        "bytes": 460,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 4,
+        "Name": "unsigned",
+        "ns": 298.01666666666665,
+        "bytes": 460.0036,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 5,
+        "Name": "unsigned",
+        "ns": 299.76916666666665,
+        "bytes": 460,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 5,
+        "Name": "original",
+        "ns": 300.51,
+        "bytes": 460.00533333333334,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 6,
+        "Name": "original",
+        "ns": 308.7525,
+        "bytes": 460,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 6,
+        "Name": "unsigned",
+        "ns": 292.19666666666666,
+        "bytes": 460.00173333333333,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 7,
+        "Name": "unsigned",
+        "ns": 303.2366666666667,
+        "bytes": 460.0036,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 7,
+        "Name": "original",
+        "ns": 293.3408333333333,
+        "bytes": 460.00173333333333,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 8,
+        "Name": "original",
+        "ns": 302.11,
+        "bytes": 460.0036,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 8,
+        "Name": "unsigned",
+        "ns": 309.14166666666665,
+        "bytes": 460.00173333333333,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 9,
+        "Name": "unsigned",
+        "ns": 309.41583333333335,
+        "bytes": 460,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 9,
+        "Name": "original",
+        "ns": 316.0341666666667,
+        "bytes": 460.0036,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 10,
+        "Name": "original",
+        "ns": 299.6166666666667,
+        "bytes": 460,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 10,
+        "Name": "unsigned",
+        "ns": 306.4508333333333,
+        "bytes": 460.00533333333334,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 11,
+        "Name": "unsigned",
+        "ns": 304.19916666666666,
+        "bytes": 460,
+        "total": 0
+      },
+      {
+        "inputs": [
+          1,
+          4,
+          2,
+          0
+        ],
+        "iteration": 11,
+        "Name": "original",
+        "ns": 525.7658333333334,
+        "bytes": 460.00173333333333,
+        "total": 0
+      }
+    ]
+  },
+  "release": {
+    "package": "af53fd73c530ba2e5295454cf2cfee72e8179c63c3399ccd9127f3edb7703a0b",
+    "commit": "bac3e691cc9423b15b4e4f2b981867ef9391237081d8fb17e917e9a6c19990b0",
+    "files": {
+      "analyzers/dotnet/cs/Immutive.Invariants.Generator.dll": "d0baf1248a3fffb391dd1ffff6bf60ba8f7b1834d0e9bdb2816ce253a5842dcd",
+      "lib/net10.0/Immutive.Invariants.dll": "37441a9731fb096ad64ec9bef8398c92ced854643a6a402fe21996929135a8fb"
+    },
+    "consumer": "f51b66832337199d462eb16784852442bc63320685f5b4f8dff3fd957a97a4b3",
+    "model": "a6209cfd02b660114797fdba2ea3440bac5d08f1050adb75f5173530fdd72864",
+    "generated": "e5fc78dd9e00fd20c1e8a8ef48f896603dbb75cc513b63caa975360e78b6be87",
+    "generated_lines": 52,
+    "build_ms": 4458.96,
+    "extract": [
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 617.1501,
+        "unsupported": 3
+      },
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 637.7455,
+        "unsupported": 3
+      },
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 613.1104,
+        "unsupported": 3
+      },
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 676.2664,
+        "unsupported": 3
+      },
+      {
+        "contract": [
+          1,
+          3,
+          0
+        ],
+        "elapsed": 759.4415,
+        "unsupported": 3
+      }
+    ],
+    "solver": [
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 4.4608030000290455,
+            "x": 1
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.0664749999259584
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.3077189999203256
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.42747800000597636
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.5869029999985287,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 3.002542999979596,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 2.999011999918366,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.44557400008216064
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 0.7258540000520952,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.4864649999944959
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.6100540000488763,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 3.1539410000505086,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 3.2345219999569963
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 99.07468800008701
+          }
+        },
+        "formula_ms": 1.635096000086378,
+        "total_ms": 127.5754450000477
+      },
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 2.6900090000481214,
+            "x": 1
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.0607769999305674
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.4124069999988933
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.4619259999572023
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.4893380000794423,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 2.540734000035627,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 2.598962999968535,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.32538599998588325
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 0.6370449999621997,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.5560419999710575
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.5800879999924291,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 2.58624899993265,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 2.7478010000550057
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 76.99357400008466
+          }
+        },
+        "formula_ms": 1.2990379999564539,
+        "total_ms": 101.01391099999546
+      },
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 2.841073000013239,
+            "x": 2
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.05385999997997715
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.3034210000123494
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.568439999938164
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.5725230000734882,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 2.6774969999223686,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 2.521775999980491,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.34043599998767604
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 0.5784560000847705,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.5613120000589333
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.7924020000018572,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 2.7592170000616534,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 2.6216859999976805
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 137.7505079999537
+          }
+        },
+        "formula_ms": 1.1850209999693107,
+        "total_ms": 162.2443229999817
+      },
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 3.273996999951123,
+            "x": 1
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.06306300008418475
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.2703239999846119
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.45055099997171055
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.5932479999728457,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 2.7060779999601436,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 2.8028640000457017,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.3058979999650546
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 2.304283999933432,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.6140389999700346
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.6749610000724715,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 2.8416060000608923,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 2.893116999985068
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 156.95567099999153
+          }
+        },
+        "formula_ms": 1.2618729999758216,
+        "total_ms": 185.12653899995257
+      },
+      {
+        "queries": {
+          "nonempty": {
+            "result": "sat",
+            "solve_ms": 3.070290999971803,
+            "x": 1
+          },
+          "contradiction": {
+            "result": "unsat",
+            "solve_ms": 0.05918199997267948
+          },
+          "range_does_not_imply_positive": {
+            "result": "unsat",
+            "solve_ms": 0.26391599999442406
+          },
+          "drop_acceptance_diff": {
+            "result": "unsat",
+            "solve_ms": 0.4918070000030639
+          },
+          "drop_diagnostic_diff": {
+            "result": "sat",
+            "solve_ms": 0.5098819999602711,
+            "x": 0
+          },
+          "reversed_labels_diff": {
+            "result": "sat",
+            "solve_ms": 2.7534830001059163,
+            "x": 0
+          },
+          "strict_diff": {
+            "result": "sat",
+            "solve_ms": 2.5631480000356532,
+            "x": 3
+          },
+          "strict_admits_new": {
+            "result": "unsat",
+            "solve_ms": 0.33100300004207384
+          },
+          "unprotected_increment": {
+            "result": "sat",
+            "solve_ms": 0.4817230000071504,
+            "x": 3
+          },
+          "protected_increment": {
+            "result": "unsat",
+            "solve_ms": 0.47503099995083176
+          },
+          "checked_sub_overflow": {
+            "result": "sat",
+            "solve_ms": 0.658477000001767,
+            "x": -2147483648
+          },
+          "masked_range_acceptance": {
+            "result": "sat",
+            "solve_ms": 2.727767000010317,
+            "x": 1073741825
+          },
+          "literal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 2.919418000033147
+          },
+          "universal_unsigned_diff": {
+            "result": "unsat",
+            "solve_ms": 107.84726800000044
+          }
+        },
+        "formula_ms": 1.4922910000905176,
+        "total_ms": 133.02098600001955
+      }
+    ],
+    "observations": {
+      "-2147483648": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        }
+      ],
+      "-1": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        }
+      ],
+      "0": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3.",
+            "RangeAttribute|Value|単位は {個} です。|Units {pcs}."
+          ]
+        }
+      ],
+      "1": [
+        {
+          "ok": true,
+          "value": 1,
+          "errors": []
+        },
+        {
+          "value": 1
+        }
+      ],
+      "2": [
+        {
+          "ok": true,
+          "value": 2,
+          "errors": []
+        },
+        {
+          "value": 2
+        }
+      ],
+      "3": [
+        {
+          "ok": true,
+          "value": 3,
+          "errors": []
+        },
+        {
+          "value": 3
+        }
+      ],
+      "4": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        }
+      ],
+      "1073741825": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        }
+      ],
+      "2147483647": [
+        {
+          "ok": false,
+          "value": null,
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        },
+        {
+          "exception": "InvariantException",
+          "errors": [
+            "RangeAttribute|Value|個数は1～3です。|Count must be between 1 and 3."
+          ]
+        }
+      ]
+    }
+  }
+}
