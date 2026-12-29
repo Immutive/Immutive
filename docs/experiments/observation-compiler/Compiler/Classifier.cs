@@ -83,7 +83,12 @@ public sealed class Classifier : IIncrementalGenerator
                     throw new Unsupported(loc, "Mark each bool predicate [Pure] and pass the same row type.");
                 // Analyze even when the consumer suppresses a warning. Absence of a finding is insufficient:
                 // below we *also* require a closed, total grammar with no user code in getters/operators.
-                var finding = new Inspection(compilation, token).Check(method, loc);
+                var marker = compilation.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute") ??
+                    throw new Unsupported(loc, "Missing Purity marker.");
+                var contracts = new Contracts(compilation.Assembly, marker);
+                var assumptions = Assumptions.Read(compilation, contracts, token);
+                var finding = new Inspection(compilation, token, contracts, assumptions,
+                    d => throw new Unsupported(d.Location, d.Id + " " + d.GetMessage())).Check(method, loc);
                 if (finding != null) throw new Unsupported(finding.Location, finding.Id + " " + finding.GetMessage());
             }
             var observers = methods.Select(Parse).ToArray();

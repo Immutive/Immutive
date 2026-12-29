@@ -1,0 +1,347 @@
+using Immutive.Purity;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Operations;
+using static Microsoft.CodeAnalysis.Operations.BinaryOperatorKind;
+using static Microsoft.CodeAnalysis.SpecialType;
+
+public sealed partial class DeriveGenerator
+{
+    private static readonly DiagnosticDescriptor NoPlan = new("DRV001", "Unverified query shape",
+        "Cannot derive an exact update: {0}", "Derive", DiagnosticSeverity.Error, true);
+    private static readonly DiagnosticDescriptor Impure = new("DRV002", "Unverified calculation",
+        "Cannot reuse the calculation: {0}", "Derive", DiagnosticSeverity.Error, true);
+    private sealed class Reject(Location site, string message, bool purity = false) : Exception(message)
+    {
+        public Diagnostic Error => Diagnostic.Create(purity ? Impure : NoPlan, site, Message);
+    }
+
+    // Use the aggregate extension point in the unmodified #290 scalar generator.
+    static partial void TryAggregate(SourceProductionContext context, GeneratorAttributeSyntaxContext target, ref bool handled)
+    {
+        var type = (INamedTypeSymbol)target.TargetSymbol;
+        var compilation = target.SemanticModel.Compilation;
+        var array = compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableArray`1");
+        bool aggregate = type.GetMembers().OfType<IMethodSymbol>().Any(m =>
+            m.Parameters.Any(p => p.Type is INamedTypeSymbol t && Equal(t.OriginalDefinition, array)));
+        try
+        {
+            Emit(type, compilation, context, aggregate);
+            handled = aggregate;
+        }
+        catch (Reject failure)
+        {
+            handled = true;
+            context.ReportDiagnostic(failure.Error);
+        }
+    }
+
+    private static void Emit(INamedTypeSymbol type, Compilation compilation, SourceProductionContext ctx, bool aggregate)
+    {
+        var site = type.Locations[0];
+        if (!type.IsStatic || type.IsGenericType || type.IsFileLocal || type.ContainingType != null ||
+            !type.ContainingNamespace.IsGlobalNamespace || type.DeclaringSyntaxReferences.Length != 1)
+            throw new Reject(site, "Use one top-level static class in the global namespace.");
+        if (compilation.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute") is not { } marker)
+            throw new Reject(site, "Missing Purity markers.", true);
+        var token = ctx.CancellationToken;
+        var contracts = new Contracts(compilation.Assembly, marker);
+        var assumptions = Assumptions.Read(compilation, contracts, token);
+        var queries = new List<string>();
+        var names = new HashSet<string>();
+        foreach (var method in type.GetMembers().OfType<IMethodSymbol>())
+        {
+            if (method.MethodKind != MethodKind.Ordinary || (aggregate && method.DeclaredAccessibility == Accessibility.Private))
+                continue;
+            var loc = method.Locations[0];
+            if (!names.Add(method.Name) || method.Name == type.Name + "Derived")
+                throw new Reject(loc, "Use unique query names.");
+            if (contracts.Boundary(method)) throw new Reject(loc, "[Impure] boundary.", true);
+            // Do not rely on a warning-free build. Fail closed on unverified calls, possible
+            // exceptions and trust declarations, even when diagnostics have been suppressed.
+            Diagnostic? assumption = null;
+            var analysis = new Inspection(compilation, token, contracts, assumptions, d => assumption = d);
+            if ((analysis.Check(method, loc) ?? assumption) is { } failure)
+                throw new Reject(failure.Location, failure.Id + " " + failure.GetMessage(), true);
+
+            if (!aggregate) continue;
+            if (method.Parameters is not [{ Type: INamedTypeSymbol { TypeArguments: [INamedTypeSymbol row] } array } source] ||
+                !Equal(array.OriginalDefinition, compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableArray`1")) ||
+                !method.IsStatic || method.IsGenericMethod || method.ReturnType.SpecialType is not (System_Boolean or System_Int32) ||
+                method.DeclaringSyntaxReferences is not [var declaration] ||
+                declaration.GetSyntax(token) is not MethodDeclarationSyntax { ExpressionBody.Expression: { } body } ||
+                compilation.GetSemanticModel(body.SyntaxTree).GetOperation(body, token) is not { } op)
+                throw new Reject(loc, "Use an expression-bodied query taking an ImmutableArray<Row>.");
+            queries.Add(new Predicate(compilation, token, row).Query(method, source, op));
+        }
+        if (!aggregate) return;
+        if (queries.Count == 0) throw new Reject(site, "No public or internal query found.");
+        ctx.AddSource(type.Name + ".Derived.g.cs", $$"""
+            // <auto-generated/>
+            internal static class {{type.Name}}Derived
+            {
+            {{string.Join("\n", queries)}}
+            }
+            """);
+    }
+
+    private static bool Equal(ISymbol? a, ISymbol? b) => SymbolEqualityComparer.Default.Equals(a, b);
+    private static bool Input(IOperation? op, IParameterSymbol? parameter) => parameter == null
+        ? op is IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }
+        : op is IParameterReferenceOperation p && Equal(p.Parameter, parameter);
+    private static string Number(int n) => n.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    private static string Quote(string s) => SymbolDisplay.FormatLiteral(s, true);
+
+    // The second, stricter gate proves totality and preserves correlations between cuts
+    // on the same field. No application code runs in the compiler.
+    private sealed class Predicate(Compilation compilation, CancellationToken token, INamedTypeSymbol row)
+    {
+        private readonly HashSet<ISymbol> storage = new(SymbolEqualityComparer.Default);
+        private readonly Dictionary<string, SortedSet<int>> cuts = [];
+        private readonly List<Atom> atoms = [];
+        private int remaining = 512;
+        private sealed record Atom(string Field, string Test, Func<int, bool> Evaluate);
+
+        public string Query(IMethodSymbol method, IParameterSymbol input, IOperation op)
+        {
+            var site = method.Locations[0];
+            if (row.IsFileLocal || !row.IsReadOnly || !row.IsValueType || row.IsGenericType ||
+                row.ContainingType != null || !row.ContainingNamespace.IsGlobalNamespace ||
+                row.DeclaringSyntaxReferences is not [var decl] ||
+                decl.GetSyntax(token) is not RecordDeclarationSyntax { ParameterList: { } args } ||
+                row.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "System.Runtime.InteropServices.StructLayoutAttribute") ||
+                args.Parameters.Count is < 1 or > 16)
+                throw new Reject(site, "Independent positional fields on a top-level readonly record struct required.");
+            foreach (var arg in args.Parameters)
+            {
+                if (arg.AttributeLists.Count != 0 || row.GetMembers(arg.Identifier.ValueText) is not [IPropertySymbol p] ||
+                    p.Type.SpecialType is not (System_Int32 or System_Boolean) ||
+                    p.DeclaringSyntaxReferences is not [var syntax] || syntax.GetSyntax(token) is not ParameterSyntax)
+                    throw new Reject(site, "Only positional int and bool properties are supported as inputs.");
+                storage.Add(p);
+            }
+            bool Guard(IOperation test) => test is IPropertyReferenceOperation { Property.Name: "IsDefault" } flag &&
+                Input(flag.Instance, input);
+            IOperation terminal;
+            int? threshold;
+            string operation;
+            if (op is IBinaryOperation { OperatorKind: ConditionalAnd, OperatorMethod: null,
+                LeftOperand: IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, OperatorMethod: null } negated } joint &&
+                Guard(negated.Operand))
+            {
+                operation = "Any";
+                threshold = 1;
+                terminal = joint.RightOperand;
+                if (terminal is IBinaryOperation { OperatorKind: GreaterThanOrEqual or GreaterThan, OperatorMethod: null,
+                    RightOperand.ConstantValue: { HasValue: true, Value: int k } } comparison)
+                {
+                    operation = "Count";
+                    // A default array and an empty array both produce false. Preserve
+                    // this when converting strict comparisons to inclusive thresholds.
+                    if (comparison.OperatorKind == GreaterThan && k < int.MaxValue) k++;
+                    else if (comparison.OperatorKind == GreaterThan) throw new Reject(site, "Threshold out of range.");
+                    if (k <= 0) throw new Reject(site, "A positive threshold is required.");
+                    threshold = k;
+                    terminal = comparison.LeftOperand;
+                }
+            }
+            else if (op is IConditionalOperation { WhenTrue.ConstantValue: { HasValue: true, Value: 0 },
+                WhenFalse: { } count } guarded && Guard(guarded.Condition))
+            {
+                operation = "Count";
+                threshold = null;
+                terminal = count;
+            }
+            else throw new Reject(site, "Expected !rows.IsDefault && rows.Any(...), Count(...) >= k, or rows.IsDefault ? 0 : rows.Count(...).");
+
+            // Walk terminal -> source, but assign bits in source order. Conjunction
+            // is exact because the post-Purity grammar admits only total row tests.
+            var filters = new Stack<IAnonymousFunctionOperation>();
+            while (terminal is IInvocationOperation call)
+            {
+                if (call.TargetMethod.Name != operation ||
+                    !(Equal(call.TargetMethod.ContainingType, compilation.GetTypeByMetadataName("System.Linq.ImmutableArrayExtensions")) ||
+                      Equal(call.TargetMethod.ContainingType, compilation.GetTypeByMetadataName("System.Linq.Enumerable"))) ||
+                    call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 0)?.Value is not { } source)
+                    throw new Reject(site, "Expected a framework Any or Count after optional Where clauses.");
+                if (call.Arguments.Length != 1)
+                {
+                    if (call.Arguments.Length != 2 ||
+                        call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 1)?.Value is not IDelegateCreationOperation
+                            { Target: IAnonymousFunctionOperation lambda })
+                        throw new Reject(site, "Use an inline lambda.");
+                    filters.Push(lambda);
+                }
+                terminal = source is IConversionOperation { IsImplicit: true, OperatorMethod: null } conversion
+                    ? conversion.Operand : source;
+                operation = "Where";
+            }
+            if (!Input(terminal, input)) throw new Reject(site, "Expected the original array as the source.");
+            var conditions = new List<Func<int, bool>>();
+            foreach (var filter in filters)
+            {
+                if (filter.Symbol.Parameters is not [var item] || !Equal(item.Type, row) ||
+                    filter.Body.Operations is not [IReturnOperation { ReturnedValue: { } predicate }])
+                    throw new Reject(site, "Use an inline predicate with one expression.");
+                conditions.Add(Boolean(predicate, item));
+            }
+            if (atoms.Count == 0) throw new Reject(site, "At least one row predicate is required.");
+            var codes = Signatures(bits => conditions.All(test => test(bits)), site);
+
+            // At most 256 distinct truth vectors. Compute each primitive once, then recover
+            // the result bit from its truth table (including repeated and related fields).
+            int target = 1 << atoms.Count;
+            bool inverse = codes.Count(c => c >= target) > codes.Count / 2;
+            var termsToMatch = codes.Where(c => (c < target) == inverse).Select(c => Number(c & (target - 1)));
+            string pattern = string.Join(" or ", termsToMatch);
+            string hit = (inverse, pattern.Length) switch
+            {
+                (true, 0) => "true",
+                (false, 0) => "false",
+                (true, _) => $"bits is not ({pattern})",
+                _ => $"bits is {pattern}"
+            };
+            var terms = atoms.Select((a, i) => $"(x.@{a.Field}{a.Test} ? {1 << i} : 0)");
+            var labels = atoms.Select(a => Quote(a.Field + a.Test));
+            // Keep the one-dimensional intervals too. This lets two independently
+            // generated questions compare different thresholds on the same field.
+            var dimensions = cuts.Select(pair =>
+            {
+                var (name, starts) = pair;
+                var bits = starts.Select(k => atoms.Select((a, i) =>
+                    a.Field == name && a.Evaluate(k) ? 1 << i : 0).Sum());
+                return $"new Axis({Quote(name)}, [{string.Join(", ", starts.Select(Number))}], [{string.Join(", ", bits.Select(Number))}])";
+            });
+            return $$"""
+                    internal static readonly Query<@{{row.Name}}> @{{method.Name}} = new(
+                        {{Quote(method.Name)}}, {{(threshold.HasValue ? Number(threshold.Value) : "null")}},
+                        [{{string.Join(", ", cuts.Keys.Select(Quote))}}], [{{string.Join(", ", labels)}}],
+                        [{{string.Join(", ", codes.Select(Number))}}],
+                        static x => {
+                            int bits = {{string.Join(" | ", terms)}};
+                            return {{hit}} ? bits | {{target}} : bits;
+                        },
+                        static (a, b) => {{string.Join(" && ", cuts.Keys.Select(f => $"a.@{f} == b.@{f}"))}},
+                        [{{string.Join(", ", dimensions)}}]);
+                """;
+        }
+
+        private SortedSet<int> Signatures(Func<int, bool> test, Location site)
+        {
+            int cells = 1;
+            foreach (var set in cuts.Values)
+            {
+                if (cells > 4096 / set.Count) throw new Reject(site, "More than 4096 interval cells.");
+                cells *= set.Count;
+            }
+            var axes = cuts.ToArray();
+            var result = new SortedSet<int>();
+            void Visit(int axis, int bits)
+            {
+                token.ThrowIfCancellationRequested();
+                if (axis == axes.Length)
+                {
+                    result.Add(test(bits) ? bits | (1 << atoms.Count) : bits);
+                    return;
+                }
+                var (field, starts) = axes[axis];
+                foreach (int value in starts)
+                {
+                    int code = bits;
+                    for (int i = 0; i < atoms.Count; i++)
+                        if (atoms[i].Field == field && atoms[i].Evaluate(value)) code |= 1 << i;
+                    Visit(axis + 1, code);
+                }
+            }
+            Visit(0, 0);
+            return result;
+        }
+
+        private Func<int, bool> Term(IPropertyReferenceOperation field, string suffix, Func<int, bool> evaluate, int? k = null)
+        {
+            string name = field.Property.Name;
+            int index = atoms.FindIndex(a => a.Field == name && a.Test == suffix);
+            if (index < 0)
+            {
+                if (atoms.Count >= 8) throw new Reject(field.Syntax.GetLocation(), "More than eight distinct atoms.");
+                index = atoms.Count;
+                atoms.Add(new(name, suffix, evaluate));
+                if (!cuts.TryGetValue(name, out var starts)) cuts[name] = starts = [];
+                if (k is int value)
+                {
+                    // Split at both sides of a literal, including equality at the Int32 endpoints.
+                    starts.Add(int.MinValue);
+                    starts.Add(value);
+                    if (value != int.MaxValue) starts.Add(value + 1);
+                }
+                else { starts.Add(0); starts.Add(1); }
+            }
+            return bits => (bits & (1 << index)) != 0;
+        }
+
+        private Func<int, bool> Boolean(IOperation op, IParameterSymbol? input, int depth = 0)
+        {
+            if (--remaining < 0 || depth > 64) throw new Reject(op.Syntax.GetLocation(), "Predicate expansion limit.");
+            if (op.ConstantValue is { HasValue: true, Value: bool c }) return _ => c;
+            if (op is IPropertyReferenceOperation p && Input(p.Instance, input) && p.Type?.SpecialType == System_Boolean)
+            {
+                if (storage.Contains(p.Property)) return Term(p, "", n => n != 0);
+                if (p.Property.DeclaringSyntaxReferences is [var getter] &&
+                    getter.GetSyntax(token) is PropertyDeclarationSyntax { ExpressionBody.Expression: { } condition } &&
+                    compilation.GetSemanticModel(condition.SyntaxTree).GetOperation(condition, token) is { } body)
+                    return Boolean(body, null, depth + 1);
+            }
+            if (op is IInvocationOperation { TargetMethod: { IsStatic: true, Parameters: [var arg] } helper,
+                    Arguments: [var passed] } && Input(passed.Value, input) && Equal(arg.Type, row) &&
+                helper.DeclaringSyntaxReferences is [var declaration] &&
+                declaration.GetSyntax(token) is MethodDeclarationSyntax { ExpressionBody.Expression: { } expression } &&
+                compilation.GetSemanticModel(expression.SyntaxTree).GetOperation(expression, token) is { } helperBody)
+                return Boolean(helperBody, arg, depth + 1);
+            if (op is IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, OperatorMethod: null } neg)
+            {
+                var sub = Boolean(neg.Operand, input, depth + 1);
+                return a => !sub(a);
+            }
+            if (op is IBinaryOperation { OperatorMethod: null, IsLifted: false } b)
+            {
+                if (b.LeftOperand.Type?.SpecialType == System_Boolean && b.RightOperand.Type?.SpecialType == System_Boolean)
+                {
+                    var left = Boolean(b.LeftOperand, input, depth + 1);
+                    var right = Boolean(b.RightOperand, input, depth + 1);
+                    return b.OperatorKind switch
+                    {
+                        ConditionalAnd or And => a => left(a) && right(a),
+                        ConditionalOr or Or => a => left(a) || right(a),
+                        BinaryOperatorKind.Equals => a => left(a) == right(a),
+                        NotEquals or ExclusiveOr => a => left(a) != right(a),
+                        _ => throw Unknown(op)
+                    };
+                }
+                bool reverse = b.LeftOperand.ConstantValue.HasValue;
+                var field = reverse ? b.RightOperand : b.LeftOperand;
+                var literal = reverse ? b.LeftOperand : b.RightOperand;
+                if (field is IPropertyReferenceOperation f && Input(f.Instance, input) &&
+                    storage.Contains(f.Property) && f.Type?.SpecialType == System_Int32 &&
+                    literal.ConstantValue is { HasValue: true, Value: int k })
+                {
+                    string number = Number(k);
+                    return (b.OperatorKind, reverse) switch
+                    {
+                        (LessThan, false) or (GreaterThan, true) => Term(f, " < " + number, n => n < k, k),
+                        (LessThanOrEqual, false) or (GreaterThanOrEqual, true) => Term(f, " <= " + number, n => n <= k, k),
+                        (GreaterThan, false) or (LessThan, true) => Term(f, " > " + number, n => n > k, k),
+                        (GreaterThanOrEqual, false) or (LessThanOrEqual, true) => Term(f, " >= " + number, n => n >= k, k),
+                        (BinaryOperatorKind.Equals, _) => Term(f, " == " + number, n => n == k, k),
+                        (NotEquals, _) => Term(f, " != " + number, n => n != k, k),
+                        _ => throw Unknown(op)
+                    };
+                }
+            }
+            throw Unknown(op);
+        }
+
+        private static Reject Unknown(IOperation op) => new(op.Syntax.GetLocation(),
+            $"Unsupported {op.Kind}. Use Boolean combinations of positional fields and int-to-constant comparisons.");
+    }
+}

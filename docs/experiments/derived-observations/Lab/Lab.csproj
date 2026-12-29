@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <CompilerGeneratedFilesOutputPath>$(BaseIntermediateOutputPath)generated</CompilerGeneratedFilesOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Compiler/Compiler.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="../../observation-compiler/Playground/Box.cs;../../observation-compiler/Playground/Evidence.cs" />
+    <None Update="Playground.html" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Rules.cs" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

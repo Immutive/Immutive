@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Immutive ｜ この変更、もう一度確認する？</title>
+<style>
+:root { color-scheme:light; --ink:#142d32; --muted:#52676a; --line:#d7e0de; --sea:#006954; --mint:#dcf2e8; --warm:#923707; --peach:#ffebd8 }
+* { box-sizing:border-box }
+body { margin:0; background:#f5f7f4; color:var(--ink); font:16px/1.65 system-ui,"Noto Sans CJK JP",sans-serif; font-variant-numeric:tabular-nums }
+main { width:min(1050px,94%); margin:24px auto 40px; overflow-wrap:anywhere }
+h1,h2,p,fieldset { margin:0 }
+h1 { font-size:clamp(1.4rem,3.7vw,2rem); line-height:1.4; letter-spacing:.01em; margin:15px 0 6px }
+h2,legend { font-size:1rem; font-weight:700; padding:0 }
+header,.spread { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; justify-content:space-between }
+header { border-bottom:1px solid var(--line); padding-bottom:12px; color:var(--muted); font-size:.85rem }
+header b { font-size:1rem; letter-spacing:.025em; display:flex; gap:9px; align-items:center; color:var(--sea) }
+small,.sub,footer { font-size:.88rem; color:var(--muted) }
+fieldset { min-width:0; border:0; padding:0 }
+#edit { margin:22px 0 14px }
+.choices { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px }
+button,summary { font:inherit; font-size:.9rem; font-weight:600; cursor:pointer; min-height:44px }
+button { border-radius:9px; border:1px solid #c4cfcc; color:inherit; background:#fff; padding:8px 12px }
+button:hover { border-color:var(--sea); color:var(--sea) }
+button[aria-pressed=true] { border-color:var(--ink); background:var(--ink); color:#fff }
+button:focus-visible,summary:focus-visible { outline:3px solid #0073ba; outline-offset:3px }
+.paper { background:white; border:1px solid var(--line); border-radius:16px; overflow:hidden }
+.top { display:grid; grid-template-columns:1.14fr 1fr }
+section,.panel { min-width:0; padding:20px 22px }
+#desc { min-height:2.9em; margin:4px 0 8px; font-size:.93rem }
+table { width:100%; border-collapse:collapse; table-layout:fixed; text-align:center; font-size:.92rem }
+td,th { padding:6px 2px; border-bottom:1px solid #e5eae9; height:44px }
+th { font-weight:500; font-size:.83rem; color:var(--muted) }
+tr:last-child td,tr:last-child th[scope=row] { border-bottom:0 }
+thead th:first-child { width:9% }
+thead th:nth-child(2) { width:32% }
+.change { background:#fff3e4; color:var(--warm); font-weight:700 }
+.pair { display:flex; gap:2px 5px; justify-content:center; align-items:center; flex-wrap:wrap }
+.old { color:#715847; font-weight:400; font-size:.85em; text-decoration:line-through }
+.tableNote { font-size:.84rem; color:var(--muted); margin-top:8px }
+.panel { border-left:1px solid var(--line); display:flex; flex-direction:column; gap:14px }
+#claims button { flex:1 1 auto; padding:7px 8px }
+#verdict { padding:16px; background:var(--mint); border-radius:12px; color:#104737; flex:1 }
+#verdict.ask { background:var(--peach); color:#7e310c }
+#answer { display:flex; align-items:center; gap:8px; font-size:1.23rem; font-weight:750 }
+#icon { display:grid; place-items:center; width:26px; height:26px; color:white; background:var(--sea); border-radius:50%; font-size:1rem; flex-shrink:0 }
+.ask #icon { background:var(--warm) }
+#comparison { display:flex; gap:8px; align-items:center; margin:9px 0 5px; font-size:1.2rem; font-weight:700 }
+#why,#reason,#proof { font-size:.91rem }
+#reason { padding-top:8px }
+.lower { border-top:1px solid var(--line); padding-top:16px }
+#route { font-size:.88rem; color:var(--sea); font-weight:600 }
+.metrics { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:12px 0 }
+.metric { background:#f2f6f5; padding:9px 12px; border-radius:9px }
+.metric span { display:block; color:var(--muted); font-size:.84rem }
+.metric b { font-size:1.22rem; line-height:1.5 }
+details { border-bottom:1px solid var(--line); margin-top:8px }
+summary { padding:10px 2px; color:var(--sea) }
+pre { overflow-x:auto; margin:0 0 12px; background:var(--ink); color:#f4f7f6; padding:16px; border-radius:12px; font:14px/1.65 ui-monospace,monospace; tab-size:4 }
+footer { padding-top:10px }
+[hidden] { display:none!important }
+@media(max-width:885px){
+ main { width:min(94%,620px); margin-top:14px }
+ .top { grid-template-columns:1fr }
+ .panel { border-left:none; border-top:1px solid var(--line) }
+ #desc { min-height:0 }
+ section,.panel { padding:15px }
+ .panel { gap:10px }
+ #edit { margin-top:14px }
+}
+@media(max-width:490px) {
+ body { font-size:15px }
+ h1 { font-size:clamp(1.13rem,5.6vw,1.5rem) }
+ #scenarios { display:grid; grid-template-columns:1fr 1fr }
+ #scenarios button:last-child:nth-child(odd) { grid-column:1/-1 }
+ button,#claims button { padding:6px 5px; font-size:.83rem }
+ .choices { gap:5px }
+ section,.panel { padding:12px }
+ table { font-size:.85rem }
+ th { font-size:.77rem }
+ .pair { flex-direction:column; gap:0; line-height:1.4 }
+ .arrow { display:none }
+ .metric { padding:6px }
+ .metric span { font-size:.77rem }
+ .metric b { font-size:1.05rem }
+ .metrics { gap:4px }
+ #verdict { padding:12px }
+}
+</style>
+<main>
+<header><b><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M2 4h18M2 11h18M2 18h18"/><path stroke="#f5f7f4" stroke-width="4" d="M8 4h4M14 11h4M4 18h4"/></svg>Immutive</b><span>研究 #380　観測と再確認</span></header>
+<h1>この変更、もう一度確認する？</h1>
+<p>請求書が <b>1万円以上</b> で、<b>期限を過ぎ</b>、<b>フラグが付いた</b> ときに審査対象になります。変更と、担当者が確認した内容を切り替えてみてください。</p>
+<p id="empty" hidden>このファイルは表示用のひな型です。実行結果を含む HTML を開いてください。</p>
+<div id="app">
+<fieldset id="edit"><legend>①　変更を選ぶ</legend><div class="choices" id="scenarios"></div></fieldset>
+<div class="paper">
+<div class="top">
+<section>
+<div class="spread"><h2>請求書 4 件</h2><small>変更箇所は <span class="change">旧値 → 新値</span></small></div>
+<p id="desc"></p>
+<table aria-label="請求書の変更前と変更後">
+<thead><tr><th scope="col">行</th><th scope="col">金額（円）</th><th scope="col">超過日数</th><th scope="col">フラグ</th><th scope="col">メモ</th></tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<div class="tableNote" id="totals"></div>
+</section>
+<div class="panel">
+<fieldset><legend>②　何を確認していた？</legend><div class="choices" id="claims"></div></fieldset>
+<div id="verdict" role="status" aria-live="polite" aria-atomic="true">
+<div id="answer"><span id="icon" aria-hidden="true"></span><span id="status"></span></div>
+<div id="comparison"></div>
+<p id="why"></p>
+</div>
+</div>
+</div>
+<section class="lower">
+<div class="spread"><h2>対象の有無を調べた手順</h2><span id="route"></span></div>
+<p id="reason"></p>
+<div class="metrics">
+<div class="metric"><span>新旧の行を分類</span><b id="classified"></b></div>
+<div class="metric"><span>他の行を再読</span><b id="reads"></b></div>
+<div class="metric"><span>対象件数の範囲</span><b id="range"></b></div>
+</div>
+<p id="proof"></p>
+</section>
+</div>
+<section class="paper" style="margin-top:16px">
+<div class="spread"><h2>この変更は、通知画面まで届く？</h2><div class="choices" id="pause"></div></div>
+<p class="sub">上で選んだ変更を、件数と有無の両方を使う画面に反映します。2件以上でチーム対応が必要になります。</p>
+<div class="metrics" aria-live="polite" id="graph"></div>
+<p class="sub">各項目の最終値を確認していた場合です。ここでの再計算は、集計を受け取った後の画面の処理を指します。</p>
+</section>
+<section class="paper" style="margin-top:16px">
+<h2>明細はそのまま、審査の条件を変えたら？</h2>
+<p class="sub">以前の答えや集計を使って、新しい質問に答えられるかを調べます。</p>
+<div class="choices" id="rules"></div>
+<div aria-live="polite" style="margin-top:12px">
+<b id="question"></b>
+<p id="ruleWhy"></p>
+<div id="ruleResult" style="font-weight:700;color:var(--sea)"></div>
+<div class="tableNote" id="ruleRaw"></div>
+</div>
+<p class="sub">ここで引き継ぐのは計算の根拠です。新しい審査条件への同意は別に扱います。</p>
+</section>
+<details><summary>元の C# を読む</summary><pre><code id="source"></code></pre></details>
+<footer>各例は C# の実行結果を収録しています。表の件数は全件計算との照合用です。担当者に何を確認するかはアプリで選びます。</footer>
+</div>
+</main>
+<script>
+'use strict';
+const data = /*DATA*/null;
+const byId = id => document.getElementById(id);
+if (!data?.scenarios?.length) {
+  byId("app").hidden = true;
+  byId("empty").hidden = false;
+} else {
+  let selected = 0, claim = 0, paused = 0;
+  const put = (id, text) => { byId(id).textContent = text; };
+  const create = (tag, text, css) => {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    if (css) element.className = css;
+    return element;
+  };
+  function choices(id, labels, choose) {
+    labels.forEach((label, i) => {
+      const button = create("button", label);
+      button.type = "button";
+      button.addEventListener("click", () => { choose(i); render(); });
+      byId(id).append(button);
+    });
+  }
+  const mark = (id, active) => Array.from(byId(id).children).forEach((button, i) =>
+    button.setAttribute("aria-pressed", String(i === active)));
+  const exists = n => n > 0 ? "対象あり" : "対象なし";
+  const count = n => n + "件";
+  const yen = new Intl.NumberFormat("ja-JP");
+  const format = {
+    yen:n => yen.format(n), days:n => n + "日", flag:f => f ? "あり" : "なし", memo:String
+  };
+  function render() {
+    const s = data.scenarios[selected];
+    mark("scenarios", selected);
+    mark("claims", claim);
+    put("desc", s.description);
+    const rows = byId("rows");
+    rows.replaceChildren();
+    s.before.forEach((row, i) => {
+      const tr = document.createElement("tr");
+      const th = create("th", i + 1);
+      th.scope = "row";
+      tr.append(th);
+      for (const [key, show] of Object.entries(format)) {
+        const td = document.createElement("td");
+        const old = show(row[key]), next = show(s.after[i][key]);
+        if (old === next) td.textContent = next;
+        else {
+          td.className = "change";
+          td.setAttribute("aria-label", old + " から " + next + " に変更");
+          const pair = create("div", "", "pair");
+          pair.append(create("span", old, "old"), create("span", "→", "arrow"), create("span", next));
+          td.append(pair);
+        }
+        tr.append(td);
+      }
+      rows.append(tr);
+    });
+    const before = s.beforeCount, after = s.afterCount;
+    put("totals", "全件計算で確かめた対象件数　" + count(before) + " → " + count(after));
+    const kept = [s.kept, s.countKept ?? (before === after), s.historyKept ?? (s.kept && !s.everChanged)][claim];
+    byId("verdict").classList.toggle("ask", !kept);
+    put("status", kept ? "再確認は不要" : "もう一度確認");
+    put("icon", kept ? "✓" : "!");
+    const value = claim === 1 ? count : exists;
+    put("comparison", value(before) + " → " + value(after));
+    put("why", [
+      kept ? "確認したのは、最後に対象があるかどうかです。答えは同じです。" : "対象があるかどうかの答えが変わりました。",
+      kept ? "確認した件数は変わっていません。" : "確認したのは件数です。正確な数が変わりました。",
+      kept ? "途中も含め、対象の有無は一度も変わっていません。" :
+        s.kept ? "最後の答えは同じでも、途中で対象の有無が変わったため確認は失効しました。" :
+        "対象の有無が変わった時点で確認は失効しました。"
+    ][claim]);
+    if(s.graphs) {
+      mark("pause",paused);
+      const g = s.graphs[paused];
+      const panel=byId("graph");
+      panel.replaceChildren();
+      s.nodes.forEach((node,j)=>{
+        const elem=create("div","","metric");
+        const v=[g.show ? "表示" : "非表示",count(g.badge),g.team ? "必要" : "不要"][j];
+        const pending=(g.pending & node.id)!==0;
+        const tag = create("span",pending?"再確認が必要":"再確認は不要");
+        tag.style.color=pending?"var(--warm)":"var(--sea)";
+        elem.append(create("span",node.label),create("b",v),create("span",g.ran & node.id ? "再計算した":"再計算なし"),tag);
+        panel.append(elem);
+      });
+    }
+    put("route", s.route);
+    put("classified", s.classified + "回");
+    put("reads", s.reads + "行");
+    put("range", s.min === s.max ? count(s.min) : s.min + "〜" + count(s.max));
+    put("reason", s.reason);
+    put("proof", s.proof);
+  }
+  choices("scenarios", data.scenarios.map(s => s.name), i => { selected = i; });
+  choices("claims", ["最後の有無", "最後の件数", "途中も有無を維持"], i => { claim = i; });
+  choices("pause", ["通知オン","一時停止"], i => { paused = i; render(); });
+  if (data.rules?.length) {
+    const selectRule = i => {
+      const r = data.rules[i];
+      mark("rules", i);
+      put("question", r.was + "（" + exists(+r.previous) + "） → " + r.now + "（" + exists(+r.answer) + "）");
+      put("ruleWhy",r.explanation);
+      put("ruleResult",r.route + "　再読 " + r.reads + "行　対象 " + (r.min === r.max ? r.min : r.min + "〜" + r.max) + "件");
+      put("ruleRaw","照合用の金額　" + r.raw.map(value => yen.format(value) + "円").join("　"));
+    };
+    choices("rules", data.rules.map(r => r.label), selectRule);
+    selectRule(0);
+  }
+  put("source", data.source);
+  render();
+}
+</script>
+</html>
