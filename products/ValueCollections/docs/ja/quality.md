@@ -2,7 +2,11 @@
 
 [English](../en/quality.md) · [対応環境](compatibility.md) · [性能比較](benchmarks.md)
 
-1.0.2 は非推奨の旧版です。以下の記録は当時の検証範囲を示します。新しい配布では [製品別の記録](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)で原本と品質記録を照合します。
+[1.1.1 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.1)でパッケージの内容と検査範囲を確認できます。[同じリリース](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1)からパッケージ、`Immutive.ValueCollections.json`、`release.json` を取得し、パッケージと品質 JSON のハッシュを `release.json` の `sha256` と `quality` にそれぞれ照合してください。品質 JSON は公開前の候補を検査した記録です。公開後のファイルの照合方法は[製品別の公開手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を参照してください。
+
+## 過去の記録
+
+1.0.2 は非推奨の旧版です。以下の記録と手順は旧版と従来の品質アーカイブ形式を対象とします。
 
 - [1.0.2 の公開時の検証記録](../quality/1.0.2.md)に、対象ごとのテスト結果、行と分岐、公開後の検証先をまとめました。1.0.2 以前の配布物には品質報告書の ZIP はありません。
 - `quality.zip` がある版では、展開して `index.html` を開いてください。検査・測定値・適用範囲と比較元を確認できます。`quality.json` は配布前の検証時点を表すため、公開後も `candidate` のままです。GitHub Release の manifest とチェックサムで実際の配布物に対応付けます。PR の成果物だけでは公開実績を示しません。

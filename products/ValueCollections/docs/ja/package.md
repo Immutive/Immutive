@@ -6,7 +6,7 @@
 
 PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollections` です。`netstandard2.0`と`net10.0`のアセット、ランタイムのXMLドキュメント、VC001・VC002・VC003 Analyzer、英日ドキュメント、エージェントスキルを含みます。実行環境とコンパイラーの組み合わせは[対応環境](compatibility.md)を参照してください。
 
-[GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0) から `.nupkg` をダウンロードし、同じ版の `release.json` にある SHA-256 と照合します。[導入例](../../README.ja.md#クイックスタート)と[品質報告](https://immutive.github.io/Immutive/ValueCollections/v/1.1.0/ja/#quality)を参照してください。
+[GitHub Release 1.1.1](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1) から `.nupkg` をダウンロードし、同じ版の `release.json` にある SHA-256 と照合します。[導入例](../../README.ja.md#クイックスタート)と[1.1.1 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.1)を参照してください。
 
 旧版 1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。[配布手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を参照してください。
 
@@ -32,7 +32,7 @@ VC002はライブラリの値コレクション型とライブラリ自身の更
 
 VC003は、ライブラリのスナップショット構築・変換（`Build`、`ToValue*`、`SelectToValueArray`、コレクションファクトリー）と `ToBuilder` の戻り値の直接破棄を検出します。`ToValueLookup`、`ToValueMultiSet`、両方の Builder の `Build()`、`ValueMultiSet` のファクトリーも対象です。戻り値を保持するか意図的な破棄を明示します。直接のコンストラクター式、`MoveToImmutable`、`UnsafeMoveFrom`、ref/out引数のあるメソッド、外部メソッドはVC003の対象外です。Analyzerは所有権の独占や要素の深い不変性を証明しません。移行時には.editorconfigで `dotnet_diagnostic.VC001.severity = warning` などの設定もできますが、明示的に正しい操作を記述することを推奨します。
 
-1.1.0 では、条件付きアクセスが続く式でも最後の戻り値を破棄すると VC002 または VC003 が出ます。たとえば `ValueLookup<int, int>?[]? groups` が null または要素数 1 以上のとき、`groups?[0]?.RemoveKey(1);` は元のグループを変更しません。更新結果を使うには `var updated = groups?[0]?.RemoveKey(1);` とし、意図して破棄するときは `_ = groups?[0]?.RemoveKey(1);` と明示します。
+1.1.0 以降では、条件付きアクセスが続く式でも最後の戻り値を破棄すると VC002 または VC003 が出ます。たとえば `ValueLookup<int, int>?[]? groups` が null または要素数 1 以上のとき、`groups?[0]?.RemoveKey(1);` は元のグループを変更しません。更新結果を使うには `var updated = groups?[0]?.RemoveKey(1);` とし、意図して破棄するときは `_ = groups?[0]?.RemoveKey(1);` と明示します。
 
 ## 同梱スキル
 

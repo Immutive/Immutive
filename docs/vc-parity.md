@@ -12,6 +12,12 @@
 
 [性能資料の検査](../products/ValueCollections/eng/check_publication_evidence.py)は、対象コミットの入力ファイル名、モード、内容の SHA-256 を、確認済みのモノレポの入力と照合する。`Directory.Build.props` の版番号だけを正規化する。記録済みの実行番号・原本コミット・測定値と日英の表を維持し、旧リポジトリの取得や旧履歴の走査を行わない。測定条件を変更した場合は再測定の根拠と入力の指紋を合わせてレビューする。カバレッジは測定と報告を行い、過去版からの増減を自動で合否判定しない。
 
+### 1.1.1 候補の測定
+
+[27fd8eb](https://github.com/Immutive/Immutive/commit/27fd8eb4a6cef21af92fc280d1e9c7e83dfdd5a3543d2f43b82fa0edf40e5fca) で[比較125件と辞書の保持量](../products/ValueCollections/docs/ja/benchmarks.md)を再測定した。測定入力のうち候補との差は版番号だけで、照合範囲は変えていない。共有環境で三つの比較を順に実行し、125件中99件で99.9%信頼区間の半幅が平均を超えた。実行時間の順位は判断しない。旧版の CSV と保持量の記録も残した。
+
+今回の変更は `ValueLookupBuilder` の初回構築に限られる。上記の辞書検索とは別に、[受注データでの比較](https://github.com/Immutive/Immutive/blob/c1f56f66eff3ea0b92ea96b8fa78eadda20a4b67aa48e443778a4a902952bf4a/examples/BusinessDataManagement/equivalent/README.md)で初回の割当減と、最初の追記に移る容量確保を確認した。
+
 ### 1.1.0 候補の測定
 
 [bf5b819](https://github.com/Immutive/Immutive/commit/bf5b819b26eab92ff19ff07c4c7292fe88e8c0a49b09df7ff73151f944d26e41) で [競合125件と辞書の保持量](../products/ValueCollections/docs/ja/benchmarks.md)を再測定した。測定した入力との差分は版番号のみ。測定済みソースの SHA-256 を更新し、版番号を除く入力が違う場合は従来どおり拒否する。旧版の実測と混ぜない。ベンチマークを並列実行するときは生成先の競合を避けるため、別の作業ディレクトリを使う。

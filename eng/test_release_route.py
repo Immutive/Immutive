@@ -377,12 +377,14 @@ class Transfer(unittest.TestCase):
                 self.check(sha256(manifest.read_bytes()).hexdigest(), route.IMM, version)
 
     def test_mismatched_request_or_identity(self):
+        prefix, number = self.version.partition("-")[0].rsplit(".", 1)
+        other_version = f"{prefix}.{int(number) + 1}"
         with self.assertRaises(ValueError):
-            self.prepare(version="99.10.11")
+            self.prepare(version=other_version)
         digest = self.prepare()
-        for args in ({"key": route.IMM}, {"version": "1.1.1"}, {"destination": "github-release"},
+        for args in ({"key": route.IMM}, {"version": other_version}, {"destination": "github-release"},
                      {"commit": "b"*64}):
-            with self.assertRaises(ValueError):
+            with self.subTest(args=args), self.assertRaises(ValueError):
                 self.check(digest, **args)
         with self.assertRaises(ValueError):
             self.check("0"*64)

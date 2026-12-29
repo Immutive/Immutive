@@ -8,10 +8,10 @@ Two lists can be equal even if they use different storage. They need the same el
 
 ## Quick start
 
-In a new .NET 10 console project, save the `.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0) in `./packages`. Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
+In a new .NET 10 console project, save the `.nupkg` from [GitHub Release 1.1.1](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1) in `./packages`. See the [1.1.1 quality report](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.1) for the matching package and checks.
 
 ```sh
-dotnet package add Immutive.ValueCollections --version 1.1.0 --source ./packages
+dotnet package add Immutive.ValueCollections --version 1.1.1 --source ./packages
 ```
 
 Replace `Program.cs` with the example below. Run `dotnet run` and look for `Immutive.ValueCollections quick start passed.`
@@ -62,6 +62,7 @@ Additional executable examples: [sorted traversal, builder transfer, external ow
 | Insertion order is part of the value | `IValueOrderedDictionary<TKey,TValue>` | `ValueOrderedDictionary<TKey,TValue>` |
 | LIFO / FIFO | `IValueStack<T>` / `IValueQueue<T>` | `ValueStack<T>` / `ValueQueue<T>` |
 | Access at both ends | `IValueDeque<T>` | `ValueDeque<T>` |
+| Keep order and duplicates within each group | `IValueLookup<TKey,T>` | `ValueLookup<TKey,T>` |
 | Distinct values grouped by key | `IValueMultiMap<TKey,TValue>` | `ValueMultiMap<TKey,TValue>` |
 | Priority ordering with FIFO ties | `IValuePriorityQueue<TElement,TPriority>` | `ValuePriorityQueue<TElement,TPriority>` |
 
@@ -99,5 +100,7 @@ The NuGet package includes `skills/immutive-valuecollections/SKILL.md` and its r
 Run `python3 eng/validate.py`. See [development commands](docs/en/development.md) for focused checks and package verification. Repository policy is in [AGENTS.md](AGENTS.md); decisions and outstanding work are tracked in [Issue #17](https://github.com/Immutive/Immutive/issues/17).
 
 ## License and distribution
+
+Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
 
 Licensed under [Apache-2.0](LICENSE); attribution is in [NOTICE](NOTICE). See [package and installation details](docs/en/package.md).
