@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <PackageId>Immutive.Optimize</PackageId>
+    <Version>0.1.0-alpha.1</Version>
+    <Authors>Immutive</Authors>
+    <Description>Opt-in call-site specialization for verified text operations on .NET 10. Local evaluation build.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Generator/Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../Generator/bin/$(Configuration)/net10.0/Immutive.Optimize.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/cs" />
+    <None Update="build/Immutive.Optimize.targets" Pack="true" PackagePath="build/Immutive.Optimize.targets" />
+    <None Include="../README.md;../README.ja.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

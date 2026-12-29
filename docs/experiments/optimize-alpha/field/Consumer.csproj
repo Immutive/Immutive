@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <OutputType>Exe</OutputType>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Reference Include="NLedger" HintPath="../NLedger/bin/Release/net10.0/NLedger.dll" />
+    <Reference Include="QuantConnect.Common" HintPath="../QuantConnect.Common/bin/Release/net10.0/QuantConnect.Common.dll" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(WithOptimizer)' == 'true'">
+    <DefineConstants>$(DefineConstants);FIELD_OPT</DefineConstants>
+    <ImmutiveOptimize>NLedger.Utility.StringExtensions.GetFirstLine,QuantConnect.Parse.Decimal</ImmutiveOptimize>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(WithOptimizer)' == 'true'">
+    <PackageReference Include="Immutive.Optimize" Version="0.1.0-alpha.1" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

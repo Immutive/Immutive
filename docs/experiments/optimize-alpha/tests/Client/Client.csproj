@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>14.0</LangVersion>
+    <ImmutiveOptimize>Vendor.Reader.Line,Vendor.Reader.Amount,Vendor.Reader.Number,Vendor.Reader.Large,Vendor.Reader.Ratio,Vendor.Reader.Counter,Vendor.Blocked.Read,Vendor.Recursive.Read</ImmutiveOptimize>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.Optimize" Version="0.1.0-alpha.1" PrivateAssets="all" />
+    <Reference Include="Vendor" HintPath="../original/Vendor.dll" Private="true" />
+  </ItemGroup>
+</Project>

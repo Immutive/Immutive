@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>$(Library)</AssemblyName>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Library)' == 'NLedger'">
+    <Compile Include="$(Prepared)/Ledger/**/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Library)' == 'QuantConnect.Common'">
+    <Compile Include="$(Prepared)/Lean/Common/Parse.cs" />
+    <Compile Include="EnumStub.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);Immutive.Optimize.Generated</InterceptorsNamespaces>
+    <_ImmutiveOptimizeTargets Condition="'$(PublishAot)' != 'true' and '$(PublishTrimmed)' != 'true' and '$(IsTrimmable)' != 'true'">$(ImmutiveOptimize)</_ImmutiveOptimizeTargets>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="_ImmutiveOptimizeTargets" />
+  </ItemGroup>
+  <Target Name="ImmutiveOptimizeUnsupportedPublish" BeforeTargets="CoreCompile"
+          Condition="'$(ImmutiveOptimize)' != '' and '$(_ImmutiveOptimizeTargets)' == ''">
+    <Message Importance="high" Text="Immutive.Optimize: interception disabled for trimmed or AOT builds." />
+  </Target>
+</Project>

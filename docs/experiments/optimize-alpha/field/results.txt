@@ -1,0 +1,34 @@
+Using official QuantConnect.Common 2.5.18356 net10.0 DLL
+plain: Rebuild ms=[7570.0, 5504.5, 5799.9] median=5799.9 generated=0 B Consumer.dll=11264 B
+Line first 266.8 us 2192 B
+Decimal first 3546.9 us 0 B
+DLL oracle: values, decimal bits, exception type and parameter OK
+Line same consumer 805.4 ns/op [656.3, 891.0] 2192.0 B/op
+Line same hand 26.3 ns/op [16.3, 33.3] 40.0 B/op
+Line same original delegate 780.5 ns/op [758.4, 997.5] 2192.0 B/op
+Line vary consumer 735.3 ns/op [669.5, 804.3] 2192.0 B/op
+Line vary hand 22.8 ns/op [16.5, 27.1] 40.0 B/op
+Line vary original delegate 751.0 ns/op [632.0, 867.6] 2192.0 B/op
+Decimal same consumer 98.7 ns/op [86.2, 107.0] 0.0 B/op
+Decimal same hand 10.3 ns/op [10.3, 11.5] 0.0 B/op
+Decimal same original delegate 83.1 ns/op [70.1, 113.5] 0.0 B/op
+Decimal vary consumer 80.9 ns/op [76.2, 91.7] 0.0 B/op
+Decimal vary hand 89.9 ns/op [82.5, 104.2] 0.0 B/op
+Decimal vary original delegate 81.1 ns/op [75.8, 90.7] 0.0 B/op
+package: Rebuild ms=[5783.0, 5826.0, 5383.6] median=5783.0 generated=1280 B Consumer.dll=12288 B
+Line first 18137.7 us 13040 B
+Decimal first 3972.1 us 7248 B
+active: FirstSegment, InvariantNumber
+DLL oracle: values, decimal bits, exception type and parameter OK
+Line same consumer 39.8 ns/op [17.5, 47.0] 40.0 B/op
+Line same hand 51.3 ns/op [26.3, 75.8] 40.0 B/op
+Line same original delegate 1725.2 ns/op [1145.2, 3313.7] 2192.0 B/op
+Line vary consumer 18.8 ns/op [18.2, 19.5] 40.0 B/op
+Line vary hand 16.2 ns/op [15.6, 21.2] 40.0 B/op
+Line vary original delegate 719.1 ns/op [649.1, 747.0] 2192.0 B/op
+Decimal same consumer 18.6 ns/op [14.1, 30.2] 0.0 B/op
+Decimal same hand 21.5 ns/op [10.4, 29.5] 0.0 B/op
+Decimal same original delegate 102.0 ns/op [93.6, 116.0] 0.0 B/op
+Decimal vary consumer 108.2 ns/op [97.3, 121.5] 0.0 B/op
+Decimal vary hand 131.4 ns/op [113.3, 135.7] 0.0 B/op
+Decimal vary original delegate 90.3 ns/op [79.8, 117.9] 0.0 B/op
