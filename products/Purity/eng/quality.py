@@ -87,6 +87,11 @@ def contracts(package, out, collector):
     return dict(component="Analyzer + generator + code fix (.NET 10)", lines=count("lines"), branches=count("branches"))
 
 
+def population(census):
+    return [(r["Project"], r["File"], r["Line"], r["Column"], r["Method"], r["Result"])
+            for r in census["Methods"]]
+
+
 def measure(package, out, collector, pairs, baseline=None):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     run("git", "diff", "--exit-code", "--quiet", commit, "--", ".")
@@ -100,14 +105,18 @@ def measure(package, out, collector, pairs, baseline=None):
     value_collections.verify(package)
     coverage = contracts(package, out, collector)
     result = field(run("dotnet", "run", "--project", "tests/Field", "-c", "Release", "--",
-                       "--package", package, log=out / "field.log"))
+                       "--census", out / "census.json", "--package", package, log=out / "field.log"))
+    census = json.loads((out / "census.json").read_bytes())
     require(result["transfers"]["DisplaySource"]["clean"] == 2 and
             result["transfers"]["DisplayDll"]["unknown"] == 2, "Unexpected project or DLL verification")
     arguments = ["--package", package, "--out", out / "performance.json"]
     if baseline:
         previous = sha256(baseline.read_bytes()).hexdigest()
         prior = field(run("dotnet", "run", "--project", "tests/Field", "-c", "Release", "--no-build", "--",
-                          "--package", baseline, log=out / "baseline.log"))
+                          "--census", out / "baseline-census.json", "--package", baseline, log=out / "baseline.log"))
+        old = json.loads((out / "baseline-census.json").read_bytes())
+        require(old["SourceTextSha256"] == census["SourceTextSha256"] and
+                population(old) == population(census), "Different product census inputs")
         run(sys.executable, "-B", "eng/compare.py", *arguments, "--baseline", baseline, "--rounds", str(pairs))
     else:
         run(sys.executable, "-B", "eng/performance.py", *arguments, "--pairs", str(pairs))
@@ -170,6 +179,8 @@ def measure(package, out, collector, pairs, baseline=None):
         f"選定した静的な計算で副作用を検証できたのは {result['verified']}/{result['total']} 件。"
         f"診断なし {result['clean']}、例外の可能性 {result['risk']}、副作用 {result['effect']}、未確認 {result['unknown']}。",
         "4製品と業務例3件の選定分。全メソッドの適用率や誤診断率は示しません。仮定による判断は含みません。",
+        f"同じソースで調べた4製品の通常メソッド {census['Total']} 件のうち、未確認は {census['Unknown']} 件。"
+        "検査対象外の署名などを含みます。1件ごとの主な理由は census.json を参照してください。",
         result["syntax_facts"],
         *[f"{key} で副作用を検証できたのは {x['verified']}/{x['total']} 件。既存17件とは別に集計。"
           for key, x in result["transfers"].items()],
@@ -180,7 +191,8 @@ def measure(package, out, collector, pairs, baseline=None):
         "Roslyn の1文書と続く全体の診断は、予熱3回の初回と予熱後の6編集の中央値を別に記録。"
         "コンパイルの準備は除外。割当はプロセス全体。IDE の操作時間、実行中の取消応答、一般のプロジェクトでの上限は未確認。"]
     if baseline:
-        data["limitations"].append(f"beta.2 の選定分は {prior['verified']}/{prior['total']} 件。"
+        data["limitations"].append(f"beta.3 の選定分は {prior['verified']}/{prior['total']} 件。"
+            f"同じ4製品の未確認は {old['Unknown']} 件。"
             "受注例は全条件で Immutability を使用。両版で既定の重大度と例外の診断位置を確認。")
     common.check_results(data)
     return data
@@ -197,7 +209,11 @@ def write(data, out):
     body += '<h2>検証記録</h2><ul>' + "".join(
         f'<li><a href="{path}">{label}</a></li>' for path, label in (
             ("quality.md", "カバレッジと実測値"), ("quality.json", "パッケージの照合情報"),
-            ("field.log", "製品・業務例ごとの診断"), ("performance.json", "実行順と個別計測"))) + "</ul>"
+            ("field.log", "製品・業務例ごとの診断"), ("performance.json", "実行順と個別計測"),
+            ("census.json", "4製品の通常メソッドと未確認の理由")))
+    if "baseline" in data:
+        body += '<li><a href="baseline-census.json">比較元の同じメソッドの診断</a></li>'
+    body += "</ul>"
     (out / "index.html").write_bytes(report.html(ci.PACKAGE + " " + ci.VERSION, body,
                                                  brand.stylesheet() + brand.css("reports.css")))
     print(*targets, sep="\n")
@@ -208,7 +224,7 @@ if __name__ == "__main__":
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--collector", default="dotnet-coverage")
-    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local beta.2 and LegacyOrders")
+    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local beta.3 and LegacyOrders")
     parser.add_argument("--pairs", type=int)
     args = parser.parse_args()
     block = 6 if args.baseline else 2

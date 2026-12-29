@@ -56,6 +56,7 @@ internal static class Editing
             throw new Exception("Fresh diagnostics failed after cancellation");
         Console.WriteLine("PASS Purity cancellation and retry");
         await SelectionEdits(framework, analyzers);
+        await SharedCalls(framework, analyzers);
 
         async Task Edit(string expression, string? id = null, string? cause = null, bool incomplete = false)
         {
@@ -139,6 +140,45 @@ internal static class Editing
                 ? ["State.Input", "System.Environment.TickCount"] : ["System.Environment.TickCount"];
             if (results.Any(d => d.Id != "PURE001") || !sites.SequenceEqual(expected))
                 throw new Exception($"Unexpected selection {selected}/{mutable}: {string.Join(", ", results)}");
+        }
+    }
+
+    // Encounter a completed helper on both edges of a diamond, then the
+    // still-active root. A subsequent effect must supersede recursion.
+    private static async Task SharedCalls(PortableExecutableReference[] framework,
+        ImmutableArray<DiagnosticAnalyzer> analyzers)
+    {
+        var caller = CSharpSyntaxTree.ParseText("""
+            static partial class Pricing
+            {
+                [Immutive.Purity.Pure] static int Total(int n) => First(n) + Second(n);
+                static int First(int n) => Common(n);
+                static int Second(int n) => Common(n) + Extra(n);
+                static int Common(int n) => n + 1;
+            }
+            """, path: "Prices.cs");
+        var input = CSharpCompilation.Create("Prices", [caller], framework,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
+            input, out var template, out _);
+        await Task.WhenAll(Check("n"), Check("Total(n)", "PURE003", "Total(n)"),
+            Check("Total(n) + System.Environment.TickCount", "PURE001", "System.Environment.TickCount"),
+            Check("Common(n)"));
+        Console.WriteLine("PASS Purity shared helpers and recursion across concurrent snapshots");
+
+        async Task Check(string body, string? id = null, string? site = null)
+        {
+            var extra = CSharpSyntaxTree.ParseText(
+                $"static partial class Pricing {{ static int Extra(int n) => {body}; }}", path: "Extra.cs");
+            var output = template.AddSyntaxTrees(extra);
+            if (output.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+                throw new Exception("Invalid shared helper fixture");
+            var results = await output.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+            if (id == null ? !results.IsEmpty :
+                results.Length != 1 || results[0].Id != id || results[0].Severity != DiagnosticSeverity.Warning ||
+                results[0].Location.SourceTree != extra || extra.GetText().ToString(results[0].Location.SourceSpan) != site ||
+                !results[0].AdditionalLocations.Any(l => l.SourceTree == caller && caller.GetText().ToString(l.SourceSpan) == "Total"))
+                throw new Exception($"Unexpected result for {body}: {string.Join(", ", results)}");
         }
     }
 }

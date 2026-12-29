@@ -117,28 +117,13 @@ internal sealed partial class Inspection
         return StringMessage(operation);
     }
 
-    // Only text holes can use the built-in interpolation path here. Keep
-    // walking through a thrown message so that hidden state still wins.
+    // Only text holes can use the built-in interpolation path here.
     private bool StringMessage(IOperation operation)
     {
         if (operation is IInterpolatedStringOperation { Type.SpecialType: SpecialType.System_String } interpolated)
             return interpolated.Parts.Length <= remaining && interpolated.Parts.All(part => part is
                 IInterpolatedStringTextOperation or IInterpolationOperation { Alignment: null, FormatString: null,
                     Expression.Type.SpecialType: SpecialType.System_String });
-        if (operation is IInterpolatedStringTextOperation or IInterpolationOperation) return true;
-        var fault = operation switch
-        {
-            IThrowOperation direct => direct,
-            IConversionOperation { Parent: IThrowOperation parent } => parent,
-            IObjectCreationOperation { Parent: IConversionOperation { Parent: IThrowOperation parent } } => parent,
-            _ => null
-        };
-        if (fault?.Exception is not IConversionOperation { IsImplicit: true, OperatorMethod: null,
-                Operand: IObjectCreationOperation { Constructor: { } ctor, Initializer: null, Arguments.Length: 1 } creation } ||
-            !FrameworkType(ctor.ContainingType, "System.ArgumentException") ||
-            creation.Arguments[0].Value is not IInterpolatedStringOperation { Type.SpecialType: SpecialType.System_String })
-            return false;
-        if (operation == fault) Report(PurityAnalyzer.MayThrow, fault.Syntax.GetLocation(), "explicit throw");
-        return true;
+        return operation is IInterpolatedStringTextOperation or IInterpolationOperation;
     }
 }

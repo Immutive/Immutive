@@ -14,6 +14,122 @@ internal static class Validation
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         int passed = 0;
 
+        const string nullGuard = """
+            static void Required(object value, string name)
+            {
+                if (value is null) throw new ArgumentNullException(name);
+            }
+            """;
+        await Check("opaque null test", "[Pure] " + nullGuard, risk, "throw new ArgumentNullException(name);");
+        await Check("opaque helper and text", nullGuard + """
+            [Pure] static string Name(string text) { Required(text, nameof(text)); return text; }
+            """, risk, "throw new ArgumentNullException(name);");
+        await Check("no object dispatch", "[Pure] " + nullGuard.Replace("if (value is null)",
+            "value.ToString(); if (value is null)"), unknown);
+        await Check("no object equality", "[Pure] " + nullGuard.Replace("value is null", "value == null"), unknown);
+        await Check("no object pattern variable", "[Pure] " + nullGuard.Replace("value is null", "value is string s"), unknown);
+        await Check("null check reads state", "[Pure] " + nullGuard.Replace("value is null",
+            "value is null && State.Rate < 1"), effect, "State.Rate");
+        await Check("unsupported object result", "[Pure] static object Id(object value) => value;", unknown);
+        await Check("not a value conversion", nullGuard + """
+            [Pure] static void Check(int value) => Required(value, "n");
+            """, unknown);
+        await Check("intercepted text check", """
+            [Pure] static void Check(string value) => ArgumentException.ThrowIfNullOrEmpty(value);
+            """, unknown, "ArgumentException.ThrowIfNullOrEmpty(value)", intercept: true);
+        foreach (var test in new[] { "ThrowIfNegative(n)", "ThrowIfLessThan(n, 1L)", "ThrowIfGreaterThanOrEqual(n, 2L)" })
+        {
+            var call = "ArgumentOutOfRangeException." + test;
+            await Check(test, "[Pure] static void Check(long n) => " + call + ";", risk, call);
+        }
+        await Check("state in range bound", """
+            [Pure] static void Check(int n) => ArgumentOutOfRangeException.ThrowIfLessThan(n, State.Rate);
+            """, effect, "State.Rate");
+        await Check("range with a user comparison", """
+            [Pure] static void Check(Item item) => ArgumentOutOfRangeException.ThrowIfLessThan(item, item);
+            """, unknown, extra: """
+            readonly struct Item : IComparable<Item> { public int CompareTo(Item other) => State.Rate; }
+            """);
+        await Check("no result", "[Pure] static void Check(int n) { if (n == 0) return; }");
+        await Check("range check", """
+            [Pure] static void NotGreaterThan(int value, int maximum, string name)
+            {
+                if (value > maximum) throw new ArgumentOutOfRangeException(name, value, null);
+            }
+            """, risk, "throw new ArgumentOutOfRangeException(name, value, null);");
+        await Check("forward to a validator", """
+            static void NotNegative(int n, string name)
+            {
+                if (n < 0) throw new ArgumentOutOfRangeException(message: null, actualValue: n, paramName: name);
+            }
+            [Pure] static int Quantity(int n) { NotNegative(n, nameof(n)); return n; }
+            """, risk, "throw new ArgumentOutOfRangeException(message: null, actualValue: n, paramName: name);");
+        await Check("caller expression", """
+            static void Validate(string value) { if (value is not null) ArgumentException.ThrowIfNullOrWhiteSpace(value); }
+            """, risk, "ArgumentException.ThrowIfNullOrWhiteSpace(value)", byDefault: true);
+        await Check("text guard", """
+            [Pure] static void Validate(string value) => ArgumentException.ThrowIfNullOrEmpty(value);
+            """, risk, "ArgumentException.ThrowIfNullOrEmpty(value)");
+        await Check("custom guard", """
+            [Pure] static void Validate(string value) => ArgumentException.ThrowIfNullOrEmpty(value);
+            """, effect, "State.Rate", extra: """
+            static class ArgumentException { public static void ThrowIfNullOrEmpty(string value) { State.Rate = 1; } }
+            """);
+        await Check("read while validating", """
+            [Pure] static void Validate(string value) =>
+                ArgumentException.ThrowIfNullOrEmpty(value, State.Rate == 0 ? "x" : "y");
+            """, effect, "State.Rate");
+        await Check("argument after guard", """
+            [Pure] static int Read(string value)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(value);
+                return State.Rate;
+            }
+            """, effect, "State.Rate");
+        await Check("indirect void write", """
+            static void Save(int n) { State.Rate = n; }
+            [Pure] static int Price(int n) { Save(n); return n; }
+            """, effect, "State.Rate");
+        await Check("unknown is stronger than throw", """
+            [Pure] static void Parse(string text) { ArgumentException.ThrowIfNullOrEmpty(text); int.Parse(text); }
+            """, unknown, "int.Parse(text)");
+        await Check("by reference", "[Pure] static void Change(ref int n) { n = 1; }", unknown, "Change");
+        await Check("asynchronous", "[Pure] static async void Later() { }", unknown, "Later");
+        await Check("custom exception argument", """
+            [Pure] static void Bad(string name, int n) => throw new Custom(name, n, null);
+            """, unknown, extra: "sealed class Custom(string name, object value, string text) : Exception(text);");
+        await Check("no throwing conversion", """
+            [Pure] static void Bad(string name) => throw new ArgumentOutOfRangeException(name, new Item(), null);
+            """, unknown, extra: "readonly struct Item { }");
+        await Check("exception initializer", """
+            [Pure] static void Bad(string name) => throw new ArgumentException(name) { Source = name };
+            """, unknown);
+        await Check("range exception is returned", """
+            [Pure] static ArgumentOutOfRangeException Make(string name, int n) =>
+                new ArgumentOutOfRangeException(name, n, null);
+            """, unknown);
+        foreach (var arguments in new[] { "State.Rate == 0 ? name : null, n, null",
+                    "name, State.Rate, null", "name, n, State.Rate == 0 ? name : null" })
+            await Check("range argument " + arguments, """
+                [Pure] static void Fail(string name, int n) => throw new ArgumentOutOfRangeException(
+                """ + arguments + ");", effect, "State.Rate");
+        await Check("type equality", """
+            [Pure] static bool Numeric<T>() => typeof(T) == typeof(int) || typeof(T) == typeof(double);
+            """);
+        await Check("type inequality", "[Pure] static bool Different<T>() => typeof(string) != typeof(T);");
+        await Check("type metadata remains unknown", "[Pure] static string Name<T>() => typeof(T).Name;", unknown);
+        await Check("type lookup remains unknown", """
+            [Pure] static bool Check<T>() => typeof(T) == Type.GetType("System.Int32");
+            """, unknown);
+        await Check("type test and state", """
+            [Pure] static bool Check<T>() => typeof(T) == typeof(int) && State.Rate != 0;
+            """, effect, "State.Rate");
+        await Check("bad input", "[Pure] static int Get(int[] entries) => entries.Length;", unknown, "Get",
+            reason: "parameter 'entries'");
+        await Check("bad return", "[Pure] static int[] Get() => new int[0];", unknown, "Get", reason: "result");
+        await Check("unsupported generic", """
+            [Pure] static T Copy<T>(T value) where T : class => value;
+            """, unknown, "Copy", reason: "generic method");
         await Check("enum membership", "[Pure] static bool Known(Kind kind) => Enum.IsDefined(kind);");
         await Check("enum membership with rejection", """
             [Pure] static Kind Known(Kind kind) =>
@@ -147,7 +263,7 @@ internal static class Validation
         Console.WriteLine($"PASS Purity validator contracts ({passed} cases)");
 
         async Task Check(string name, string source, string? expected = null, string? site = null,
-            string extra = "", bool byDefault = false, bool intercept = false)
+            string extra = "", bool byDefault = false, bool intercept = false, string? reason = null)
         {
             var options = new CSharpParseOptions();
             if (intercept) options = options.WithFeatures([new("InterceptorsNamespaces", "Replaced")]);
@@ -172,6 +288,7 @@ internal static class Validation
                 byDefault ? DiagnosticSeverity.Error : DiagnosticSeverity.Warning;
             if (expected == null ? diagnostics.Length != 0 :
                 diagnostics.Length != 1 || diagnostics[0].Id != expected || diagnostics[0].Severity != severity ||
+                reason != null && !diagnostics[0].GetMessage().Contains(reason, StringComparison.Ordinal) ||
                 site != null && tree.GetText().ToString(diagnostics[0].Location.SourceSpan) != site)
                 throw new Exception($"{name}: expected {expected} {site}, got {string.Join(", ", diagnostics)}");
             passed++;
