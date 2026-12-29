@@ -33,21 +33,23 @@ internal sealed partial class Inspection
         // both ends of each transitive edge, even if the source text matches.
         if (consumer != null && (consumer.GetMetadataReference(method.ContainingAssembly) is not CompilationReference direct ||
                                  !ReferenceEquals(direct.Compilation, source))) return false;
-        var policy = new Contracts(source.Assembly, marker);
-        if (!policy.Check(method, generated: false)) return false;
+        var binding = contracts.Project(source, marker);
+        if (!binding.Policy.Check(method, generated: false)) return false;
         // Do not inherit assumptions or suppressions. Each edge consumes
         // the same caller's remaining operation and input budgets.
-        var nested = new Inspection(source, token, policy, Assumptions.None(policy), _ => { })
+        var nested = new Inspection(source, token, binding.Policy, binding.NoAssumptions, _ => { })
         {
             consumer = consumer ?? compilation,
             referenceDepth = referenceDepth + 1,
             remaining = remaining,
-            inputBudget = inputBudget
+            inputBudget = inputBudget,
+            useBudget = useBudget
         };
         var site = call.Syntax.GetLocation();
         var result = nested.Check(method, method.DeclaringSyntaxReferences[0].GetSyntax(token).GetLocation());
         remaining = nested.remaining;
         inputBudget = nested.inputBudget;
+        useBudget = nested.useBudget;
         // Preserve the chain as data. Inserting a formatted diagnostic into
         // another one would repeat its advice at every project boundary.
         if (result != null)

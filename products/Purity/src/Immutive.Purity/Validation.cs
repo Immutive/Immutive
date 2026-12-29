@@ -31,10 +31,10 @@ internal sealed partial class Inspection
                 if (InterceptedQuery(call))
                     Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "intercepted validation call");
                 return true;
-            case IIsPatternOperation test when NullPattern(test, owner):
             case IConversionOperation { Parent: IArgumentOperation { Parameter: { Ordinal: 0 } parameter,
-                Parent: IInvocationOperation guard } } convert when TextToObject(convert) &&
-                (NullGuard(guard) || GuardParameter(parameter, guard.TargetMethod)):
+                Parent: IInvocationOperation guard } } convert when GuardConversion(convert) &&
+                (NullGuard(guard) || convert.Operand.Type?.SpecialType == SpecialType.System_String &&
+                    GuardParameter(parameter, guard.TargetMethod)):
                 return true;
             case IPropertyReferenceOperation { Instance: { } text, Property: { IsIndexer: true,
                     ContainingType.SpecialType: SpecialType.System_String }, Arguments.Length: 1 } read:
@@ -157,11 +157,6 @@ internal sealed partial class Inspection
             Parameters.Length: 2 } && method.Parameters[1].Type.SpecialType == SpecialType.System_String &&
         SymbolEqualityComparer.Default.Equals(p.ContainingSymbol, method);
 
-    private static bool NullPattern(IIsPatternOperation test, IMethodSymbol owner) =>
-        test is { Value: IParameterReferenceOperation reference,
-            Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } } &&
-        GuardParameter(reference.Parameter, owner);
-
     // These generic BCL guards can dispatch to the comparison or numeric
     // implementation of T. Restrict T and every bound to built-in integers.
     private bool IntegerGuard(IMethodSymbol method)
@@ -192,9 +187,9 @@ internal sealed partial class Inspection
         method.Parameters[1].Type.SpecialType == SpecialType.System_String &&
         FrameworkType(method.ContainingType, "System.ArgumentNullException");
 
-    private static bool TextToObject(IConversionOperation cast) =>
+    private static bool GuardConversion(IConversionOperation cast) =>
         cast is { IsImplicit: true, OperatorMethod: null, Conversion.IsReference: true,
-            Type.SpecialType: SpecialType.System_Object, Operand.Type.SpecialType: SpecialType.System_String };
+            Type.SpecialType: SpecialType.System_Object, Operand.Type.IsReferenceType: true };
 
     private bool ValidationCall(IInvocationOperation call)
     {
@@ -228,9 +223,11 @@ internal sealed partial class Inspection
             Report(PurityAnalyzer.MayThrow, call.Syntax.GetLocation(), method.ContainingType.Name + "." + method.Name);
             return true;
         }
-        if (!NullGuard(call) || call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 0)?.Value is not
-            IConversionOperation cast || !TextToObject(cast)) return false;
-        if (!CoreLibrary.NonNullString(cast.Operand))
+        if (!NullGuard(call)) return false;
+        var value = call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 0)?.Value;
+        if (value is IConversionOperation cast && GuardConversion(cast)) value = cast.Operand;
+        else if (value is not IParameterReferenceOperation { Type.SpecialType: SpecialType.System_Object }) return false;
+        if (!CoreLibrary.NonNullString(value))
             Report(PurityAnalyzer.MayThrow, call.Syntax.GetLocation(), "ArgumentNullException.ThrowIfNull");
         return true;
     }

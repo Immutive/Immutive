@@ -57,6 +57,7 @@ internal static class Editing
         Console.WriteLine("PASS Purity cancellation and retry");
         await SelectionEdits(framework, analyzers);
         await SharedCalls(framework, analyzers);
+        await MixedDocument(framework, analyzers);
 
         async Task Edit(string expression, string? id = null, string? cause = null, bool incomplete = false)
         {
@@ -180,5 +181,45 @@ internal static class Editing
                 !results[0].AdditionalLocations.Any(l => l.SourceTree == caller && caller.GetText().ToString(l.SourceSpan) == "Total"))
                 throw new Exception($"Unexpected result for {body}: {string.Join(", ", results)}");
         }
+    }
+
+    // A document-level generated flag would also select the hidden method.
+    // A request for only Live must not return the explicit opt-in next door.
+    private static async Task MixedDocument(PortableExecutableReference[] framework,
+        ImmutableArray<DiagnosticAnalyzer> analyzers)
+    {
+        const string source = """
+            using Immutive.Purity;
+            [assembly: PureByDefault]
+            [System.CodeDom.Compiler.GeneratedCode("tool", "1")]
+            static class Generated
+            {
+                public static int Hidden() => System.Environment.TickCount;
+                [Pure] public static long Explicit() => System.Environment.TickCount64;
+            }
+            static class User
+            {
+                public static int Live() => System.Environment.TickCount;
+            }
+            """;
+        var tree = CSharpSyntaxTree.ParseText(source, path: "Mixed.cs");
+        var input = CSharpCompilation.Create("Mixed", [tree], framework,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
+            input, out var output, out var errors);
+        if (!errors.IsEmpty || output.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+            throw new Exception("Invalid mixed document fixture");
+        var analysis = output.WithAnalyzers(analyzers);
+        var model = output.GetSemanticModel(tree);
+        var live = source.LastIndexOf("System.Environment.TickCount", StringComparison.Ordinal);
+        var span = new Microsoft.CodeAnalysis.Text.TextSpan(live, 6);
+        var selected = await analysis.GetAnalyzerSemanticDiagnosticsAsync(model, span, CancellationToken.None);
+        var all = await analysis.GetAnalyzerDiagnosticsAsync();
+        if (selected is not [{ Id: "PURE001" } diagnostic] || diagnostic.Location.SourceSpan.Start != live ||
+            all.Length != 2 || all.Any(d => d.Id != "PURE001" || d.Location.SourceTree != tree) ||
+            !all.Select(d => d.Location.SourceSpan.Start).Order().SequenceEqual(
+                [source.IndexOf("System.Environment.TickCount64", StringComparison.Ordinal), live]))
+            throw new Exception($"Unexpected partial/full results: {string.Join(", ", selected)} / {string.Join(", ", all)}");
+        Console.WriteLine("PASS Purity partial diagnostic request in a mixed document");
     }
 }

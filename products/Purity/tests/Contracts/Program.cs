@@ -368,7 +368,8 @@ await Check("resume after helper", """
     """, effect, "State.Rate", ["Compute", "reads", "State.Rate"]);
 await Check("type initializer", "static Rules() { State.Rate = 3; } [Pure] static int Id(int x) => x;",
     unknown);
-await Check("instance", "[Pure] int Id(int x) => x;", unknown);
+await Check("unused receiver", "[Pure] int Id(int x) => x;");
+await Check("observed receiver", "int rate; [Pure] int Id(int x) => x + rate;", unknown);
 await Check("local function", "static int Run() { [Pure] static int F() => 1; return F(); }", unknown);
 await Check("unsupported parameter", "[Pure] static int Length(int[] xs) => xs.Length;", unknown);
 await Check("unknown outranks partial", "[Pure] static int Price(int p, int q) => p / q + Math.Sign(p);",

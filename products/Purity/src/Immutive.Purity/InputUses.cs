@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Operations;
+
+namespace Immutive.Purity;
+
+internal sealed partial class Inspection
+{
+    // A reference can be tested without trusting its contents. Bind the exact
+    // use, never its type. An admissible read cannot authorize another read,
+    // forwarding to another method, returning the object, or passing by ref.
+    private HashSet<IOperation>? limitedReads;
+    private int useBudget = 4096;
+
+    private bool CanLimit(IMethodSymbol method, IParameterSymbol? input) =>
+        useBudget > 0 && method.MethodKind == MethodKind.Ordinary &&
+        (method.ReturnsVoid || Scalar(method.ReturnType)) &&
+        (input == null || input.Type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array);
+
+    private bool LimitedBody(IOperation? body, IParameterSymbol? input)
+    {
+        if (body == null) return false;
+
+        // The ordinary walk still checks every operation, including arguments
+        // at the call site. Bound the extra proof for unsupported signatures.
+        foreach (var node in body.DescendantsAndSelf())
+        {
+            token.ThrowIfCancellationRequested();
+            if (--useBudget < 0) return false;
+            if (input == null)
+            {
+                if (node is IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance })
+                    return false;
+            }
+            else if (node is IParameterReferenceOperation read &&
+                     SymbolEqualityComparer.Default.Equals(read.Parameter, input))
+            {
+                if (!LimitedUse(read)) return false;
+                (limitedReads ??= []).Add(read);
+            }
+        }
+        return true;
+    }
+
+    private bool LimitedUse(IParameterReferenceOperation read)
+    {
+        var parent = read.Parent;
+        if (parent is IIsTypeOperation test) return ConcreteTest(test.TypeOperand);
+        if (parent is IIsPatternOperation pattern)
+        {
+            foreach (var part in pattern.Pattern.DescendantsAndSelf())
+            {
+                token.ThrowIfCancellationRequested();
+                if (--useBudget < 0) return false;
+                if (part is INegatedPatternOperation or IBinaryPatternOperation or
+                    IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } or
+                    IConversionOperation { IsImplicit: true, OperatorMethod: null, ConstantValue: { HasValue: true, Value: null } } or
+                    ILiteralOperation { ConstantValue: { HasValue: true, Value: null } }) continue;
+                if (part is not ITypePatternOperation type || !ConcreteTest(type.MatchedType)) return false;
+            }
+            return true;
+        }
+        if (parent is IConversionOperation cast && GuardConversion(cast)) parent = cast.Parent;
+        if (parent is IArgumentOperation { Parameter.Ordinal: 0, Parent: IInvocationOperation call } && NullGuard(call))
+            return true;
+        if (parent is IPropertyReferenceOperation)
+        {
+            IOperation current = read;
+            while (current.Parent is IPropertyReferenceOperation access && access.Instance == current &&
+                   ProjectedStorage(access.Property))
+            {
+                (limitedReads ??= []).Add(access);
+                if (Scalar(access.Type)) return true;
+                current = access;
+            }
+        }
+        // The operand of nameof is never evaluated.
+        while (parent is IMemberReferenceOperation)
+        {
+            token.ThrowIfCancellationRequested();
+            if (--useBudget < 0) return false;
+            parent = parent.Parent;
+        }
+        return parent is INameOfOperation;
+    }
+
+    // A get-only scalar path on a source record needs no permission to copy
+    // or return the record. For closed generic models require Immutability
+    // opt-in and check the substituted storage, including unrelated fields.
+    private bool ProjectedStorage(IPropertySymbol property)
+    {
+        var type = property.ContainingType;
+        if (type is not { IsSealed: true, TypeKind: TypeKind.Class, BaseType.SpecialType: SpecialType.System_Object,
+                StaticConstructors.IsEmpty: true } || !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly)
+            || contracts.Mutable(type) || !AutomaticProperty(property)) return false;
+        bool optedIn = contracts.Immutable(type);
+        if (optedIn ? property.SetMethod is { IsInitOnly: false } :
+            type.IsGenericType || !type.IsRecord || property.SetMethod != null) return false;
+
+        // Explicit layout could alias a readonly backing field with a writable one.
+        // Don't infer independent storage from accessor syntax in that case.
+        foreach (var attribute in type.GetAttributes())
+            if (attribute.AttributeClass?.Name == "StructLayoutAttribute") return false;
+
+        bool stored = false;
+        foreach (var member in type.GetMembers())
+        {
+            token.ThrowIfCancellationRequested();
+            if (--useBudget < 0) return false;
+            if (member.IsStatic) continue;
+            if (member is IFieldSymbol field)
+            {
+                if (field.IsReadOnly && SymbolEqualityComparer.Default.Equals(field.AssociatedSymbol, property))
+                    stored = true;
+                if (optedIn && (!field.IsReadOnly || field.RefKind != RefKind.None ||
+                    field.IsFixedSizeBuffer || !Input(field.Type))) return false;
+            }
+            else if (optedIn && member is IEventSymbol or IPropertySymbol { ReturnsByRef: true } or
+                IMethodSymbol { ReturnsByRef: true } or IMethodSymbol { MethodKind: MethodKind.Destructor })
+                return false;
+        }
+        return stored;
+    }
+
+    // A CLR test for a concrete sealed class does not run an implementation
+    // of IDynamicInterfaceCastable. Never extend this to interface tests.
+    private bool ConcreteTest(ITypeSymbol? type) =>
+        type is INamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true, IsComImport: false } &&
+        SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly);
+}

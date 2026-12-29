@@ -39,6 +39,34 @@ internal sealed class Contracts
         return model;
     }
 
+    // Keep at most the last referenced snapshot at each of the three allowed
+    // edges. A racing miss can bind the same source twice, never another
+    // project's policy or model. Inspection state stays local to each call.
+    private ProjectBinding? lastProject;
+
+    internal ProjectBinding Project(Compilation source, INamedTypeSymbol marker)
+    {
+        var cached = Volatile.Read(ref lastProject);
+        if (cached != null && ReferenceEquals(cached.Source, source)) return cached;
+        var binding = new ProjectBinding(source, marker);
+        Volatile.Write(ref lastProject, binding);
+        return binding;
+    }
+
+    internal sealed class ProjectBinding
+    {
+        internal Compilation Source { get; }
+        internal Contracts Policy { get; }
+        internal Assumptions NoAssumptions { get; }
+
+        internal ProjectBinding(Compilation source, INamedTypeSymbol marker)
+        {
+            Source = source;
+            Policy = new Contracts(source.Assembly, marker);
+            NoAssumptions = Assumptions.None(Policy);
+        }
+    }
+
     public Contracts(IAssemblySymbol assembly, INamedTypeSymbol pure)
     {
         this.assembly = assembly;
