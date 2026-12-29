@@ -43,7 +43,8 @@ internal static class ValueListContracts
 
         second.Set(6);
         Require(edit.TryBuild(out var changed, out _) && changed.Scores is [5, 6] &&
-            ReferenceEquals(changed.Notes, original.Notes) && original.Scores is [5, 5] &&
+            ReferenceEquals(changed.Notes, original.Notes) && changed.Parents == original.Parents &&
+            original.Scores is [5, 5] &&
             schema.Select(ValueDraft.StructureFields.Scores.ByIndex(1)).Compare(original, changed).Changes.Count() == 1,
             "only second duplicate changed");
         var positions = scores.Rows.Keys();

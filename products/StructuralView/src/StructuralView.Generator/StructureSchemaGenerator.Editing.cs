@@ -167,9 +167,9 @@ public sealed partial class StructureSchemaGenerator
                         Reject(m.Symbol, "Editing a list requires scalar values or keyed rows");
                         return;
                     }
-                    var changed = path + ".Build()";
-                    changed = $"global::System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray({changed})";
-                    args[m] = $"{path}.HasChanges ? {changed} : {read}";
+                    // Bind once, in constructor argument order. Each access creates a new row cursor.
+                    var changed = $"global::System.Runtime.InteropServices.ImmutableCollectionsMarshal.AsImmutableArray(rows{j}.Build())";
+                    args[m] = $"{path} is {{ HasChanges: true }} rows{j} ? {changed} : {read}";
                 }
                 else
                 {
