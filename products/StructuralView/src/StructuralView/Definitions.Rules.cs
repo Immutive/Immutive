@@ -165,8 +165,10 @@ internal sealed partial class DefinitionContext
         if (comparisonId is not null) ArgumentException.ThrowIfNullOrWhiteSpace(comparisonId);
         var previous = Rule<TValue>(path);
         var contract = previous.Contract ?? declared;
-        if (contract is not null || comparisonId is not null)
-            contract = (contract ?? new()).WithComparison(comparisonId);
+        if (contract is not null)
+            contract = contract.WithComparison(comparisonId);
+        else if (comparisonId is not null)
+            contract = new(comparisonId: comparisonId);
         fieldRules[RuleKey(path)] = previous with { Comparer = comparer, ApplyComparer = true, Contract = contract };
     }
 
@@ -189,14 +191,14 @@ internal sealed partial class DefinitionContext
     internal E.FieldCatalog<T> ConfigureCatalog<T>(E.FieldCatalog<T> catalog, DefinitionContext? previous = null)
     {
         Attach(catalog);
-        foreach (var rule in fieldRules.Values)
+        foreach (var (key, rule) in fieldRules)
         {
             var field = Find(rule.Path);
             if (field.Kind != E.FieldKind.Scalar || field.ValueType != rule.ValueType)
                 throw new ArgumentException("The configured field type does not match the schema.");
             if (rule.Variant is { } variant && !ReferenceEquals(field.Variant, variant))
                 catalog = catalog.WithVariant(field.Reference, variant);
-            if (!rule.HasSameComparer(previous?.fieldRules.GetValueOrDefault(RuleKey(rule.Path))))
+            if (!rule.HasSameComparer(previous?.fieldRules.GetValueOrDefault(key)))
                 catalog = rule.Configure(catalog, field.Reference);
         }
         return catalog;
