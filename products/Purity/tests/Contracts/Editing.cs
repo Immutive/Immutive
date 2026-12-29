@@ -43,6 +43,18 @@ internal static class Editing
         await Edit("n +", incomplete: true);
         await Edit("n + delta");
         Console.WriteLine("PASS Purity live edits (6 revisions, 16 unchanged callers)");
+        using var canceled = new CancellationTokenSource();
+        canceled.Cancel();
+        var analysis = output.WithAnalyzers(analyzers);
+        try
+        {
+            await analysis.GetAnalyzerDiagnosticsAsync(canceled.Token);
+            throw new Exception("Expected canceled analyzer request");
+        }
+        catch (OperationCanceledException) when (canceled.IsCancellationRequested) { }
+        if (!(await analysis.GetAnalyzerDiagnosticsAsync()).IsEmpty)
+            throw new Exception("Fresh diagnostics failed after cancellation");
+        Console.WriteLine("PASS Purity cancellation and retry");
 
         async Task Edit(string expression, string? id = null, string? cause = null, bool incomplete = false)
         {

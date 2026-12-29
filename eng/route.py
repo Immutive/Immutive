@@ -217,6 +217,10 @@ def audit(products, root=ROOT):
             require(xml.findtext("PropertyGroup/IsPackable") != "false", f"Disabled package {package}")
             require(package not in found, f"Duplicate package project {project}")
             found.add(package)
+        elif key == PURITY:
+            # IDE-only Workspaces references must stay outside the compiler extension.
+            require(project.stem == "Immutive.Purity.CodeFixes" and
+                    xml.findtext("PropertyGroup/IsPackable") == "false", f"Unregistered project {project}")
         else:
             require(project.stem in {"StructuralView.Generator", "Immutive.Invariants.Generator",
                                      "Immutive.ValueCollections.Analyzers"}

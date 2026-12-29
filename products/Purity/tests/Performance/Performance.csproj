@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <!-- Benchmark the compiler and analyzer binaries used for the paired builds. -->
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildBinPath)/Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+    <Reference Include="Immutive.Purity.Analyzers" HintPath="$(CandidateAnalyzer)" Condition="'$(CandidateAnalyzer)' != ''" />
+    <ProjectReference Include="../../src/Immutive.Purity/Immutive.Purity.csproj" Condition="'$(CandidateAnalyzer)' == ''" />
+  </ItemGroup>
+</Project>

@@ -29,6 +29,11 @@ class ProductChecks(unittest.TestCase):
     def test_immutability_counts_remain_strict_in_the_product(self):
         api = runpy.run_path(str(ci.directory("immutability") / "eng/ci.py"))
         output = "\n".join(f"PASS 10.0.0 types={n} diagnostics={d}" for n, d in api["CONTRACT_GROUPS"])
+        defaults = "PASS immutable defaults (9 compilations)"
+        for invalid in (output, output + "\n" + defaults + "\n" + defaults):
+            with self.assertRaises(RuntimeError):
+                api["verify_output"](invalid)
+        output += "\n" + defaults
         self.assertEqual(api["verify_output"](output), "10.0.0")
         lines = output.splitlines()
         for changed in (lines[1:], lines + lines[:1], lines[::-1], ["PASS 10.0.0 types=999 diagnostics=0"] + lines[1:]):

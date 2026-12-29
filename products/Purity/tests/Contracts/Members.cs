@@ -125,6 +125,10 @@ internal static class Members
         await Check("lambda", """
             static class Rules { public static Func<int, int> F = [Pure] static (int x) => x + 1; }
             """);
+        await Check("synchronized standalone lambda", """
+            static class Rules { public static Func<int, int> F = [Pure, System.Runtime.CompilerServices.MethodImpl(
+                System.Runtime.CompilerServices.MethodImplOptions.Synchronized)] static (int x) => x; }
+            """, (unknown, "=>"));
         await Check("lambda state", """
             static class Rules { public static Func<int, int> F = [Pure] (int x) => x + State.Value; }
             """, (effect, "State.Value"));

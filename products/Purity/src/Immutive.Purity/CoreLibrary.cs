@@ -51,8 +51,9 @@ internal static class CoreLibrary
     {
         const SpecialType text = SpecialType.System_String;
         var method = call.TargetMethod;
-        if (method.ContainingType.Name == "Math" && SymbolEqualityComparer.Default.Equals(method.ContainingType,
-            compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly.GetTypeByMetadataName("System.Math")))
+        if (method.ContainingType.Name is "Math" or "MathF" && SymbolEqualityComparer.Default.Equals(method.ContainingType,
+            compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly
+                .GetTypeByMetadataName("System." + method.ContainingType.Name)))
             return MathContract(call, stable);
         if (method.ContainingType.SpecialType != text) return default;
         if (IsNullTest(method) || IsConcat(method) ||
@@ -60,14 +61,14 @@ internal static class CoreLibrary
             method.Name == "Equals" && HasSignature(method, SpecialType.System_Boolean, text, 2))
             return CallContract.AssumePure();
 
-        if (method.Name == "Equals" && method.Parameters.Length == 3 &&
+        if (method.Name is "Equals" or "Compare" && method.Parameters.Length == 3 &&
             method.Parameters[0].Type.SpecialType == text && method.Parameters[1].Type.SpecialType == text &&
             SymbolEqualityComparer.Default.Equals(method.Parameters[2].Type,
                 method.ContainingAssembly.GetTypeByMetadataName("System.StringComparison")))
         {
             var mode = Argument(call, 2);
             return CallContract.AssumePureWhen(mode != null && Guards.IsOrdinal(mode),
-                "string.Equals requires StringComparison.Ordinal or OrdinalIgnoreCase");
+                $"string.{method.Name} requires StringComparison.Ordinal or OrdinalIgnoreCase");
         }
         return default;
     }
@@ -85,36 +86,74 @@ internal static class CoreLibrary
             value is IFieldReferenceOperation field && IsEmptyField(field.Field) ||
             value is IBinaryOperation { OperatorKind: BinaryOperatorKind.Add, OperatorMethod: null,
                 Type.SpecialType: SpecialType.System_String } ||
-            value is IInvocationOperation call && IsConcat(call.TargetMethod) ||
+            value is IInvocationOperation call && (IsConcat(call.TargetMethod) ||
+                call.TargetMethod.Name == "ToString" && call.TargetMethod.ContainingType.Name == "Guid" &&
+                SymbolEqualityComparer.Default.Equals(call.TargetMethod.ContainingType,
+                    call.TargetMethod.ReturnType.ContainingAssembly.GetTypeByMetadataName("System.Guid")) ||
+                call.TargetMethod.ContainingType.SpecialType == SpecialType.System_String &&
+                call.TargetMethod.Name is "Trim" or "TrimStart" or "TrimEnd" or "ToLowerInvariant" or
+                    "ToUpperInvariant" or "Replace" or "Substring") ||
             value is IParameterReferenceOperation parameter && Guards.IsNonNull(value, parameter.Parameter);
     }
 
-    // Called only for System.Math in the compilation's core assembly.
+    internal static bool Numeric(SpecialType type) => type is SpecialType.System_Byte or SpecialType.System_SByte or
+        SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Int32 or SpecialType.System_UInt32 or
+        SpecialType.System_Int64 or SpecialType.System_UInt64 or SpecialType.System_Single or SpecialType.System_Double or
+        SpecialType.System_Decimal;
+
+    // Called only for System.Math or System.MathF in the compilation's core assembly.
     private static CallContract MathContract(IInvocationOperation call, Func<IParameterReferenceOperation, bool> stable)
     {
         var method = call.TargetMethod;
         var type = method.ReturnType.SpecialType;
-        if (type is not (SpecialType.System_Int32 or SpecialType.System_Int64)) return default;
+        if (!Numeric(type)) return default;
+        bool floating = type is SpecialType.System_Single or SpecialType.System_Double;
         switch (method.Name)
         {
             case "Min" or "Max" when HasSignature(method, type, type, 2):
                 return CallContract.AssumePure();
             case "Abs" when HasSignature(method, type, type, 1) && call.Arguments.Length == 1:
                 var value = call.Arguments[0].Value;
-                if (value.ConstantValue.Value is int i && i != int.MinValue ||
+                if (floating || type == SpecialType.System_Decimal ||
+                    value.ConstantValue.Value is sbyte b && b != sbyte.MinValue ||
+                    value.ConstantValue.Value is short s && s != short.MinValue ||
+                    value.ConstantValue.Value is int i && i != int.MinValue ||
                     value.ConstantValue.Value is long l && l != long.MinValue ||
                     type == SpecialType.System_Int64 && Arithmetic.FromInt(value) ||
                     value is IParameterReferenceOperation p && Guards.ExcludesMinimum(call, p.Parameter))
                     return CallContract.AssumePure();
-                return CallContract.AssumePure(type == SpecialType.System_Int32
-                    ? "Math.Abs (exclude int.MinValue or widen to long before calling)"
-                    : "Math.Abs (exclude long.MinValue)");
+                return CallContract.AssumePure(type switch
+                {
+                    SpecialType.System_Int32 => "Math.Abs (exclude int.MinValue or widen to long before calling)",
+                    SpecialType.System_Int64 => "Math.Abs (exclude long.MinValue)",
+                    _ => "Math.Abs (exclude the minimum value or widen to int before calling)"
+                });
             case "Clamp" when HasSignature(method, type, type, 3):
                 bool Stable(IOperation value) => value.ConstantValue.HasValue ||
                     value is IParameterReferenceOperation p && stable(p);
                 bool ordered = Argument(call, 1) is { } min && Argument(call, 2) is { } max &&
-                    Stable(min) && Stable(max) && Guards.IsOrdered(call, min, max);
+                    Stable(min) && Stable(max) &&
+                    (min.ConstantValue.Value is IComparable lower && max.ConstantValue.Value is { } upper &&
+                     lower.GetType() == upper.GetType() && lower.CompareTo(upper) <= 0 || Guards.IsOrdered(call, min, max));
                 return CallContract.AssumePure(ordered ? null : "Math.Clamp (ensure min <= max)");
+            case "Ceiling" or "Floor" or "Truncate" when HasSignature(method, type, type, 1):
+            case "Acos" or "Asin" or "Atan" or "Cos" or "Sin" or "Tan" or "Sqrt" or "Cbrt" or
+                "Exp" or "Log" or "Log2" or "Log10" when floating && HasSignature(method, type, type, 1):
+            case "Atan2" or "Pow" or "Log" when floating && HasSignature(method, type, type, 2):
+                return CallContract.AssumePure();
+            case "Round" when (floating || type == SpecialType.System_Decimal) &&
+                method.Parameters.Length is >= 1 and <= 3 && method.Parameters[0].Type.SpecialType == type:
+                int digits = type == SpecialType.System_Single ? 6 : floating ? 15 : 28;
+                foreach (var option in method.Parameters.Skip(1))
+                {
+                    bool precision = option.Type.SpecialType == SpecialType.System_Int32;
+                    if (!precision && !SymbolEqualityComparer.Default.Equals(option.Type,
+                        method.ContainingAssembly.GetTypeByMetadataName("System.MidpointRounding"))) return default;
+                    if (Argument(call, option.Ordinal)?.ConstantValue.Value is not int n ||
+                        n < 0 || n > (precision ? digits : 4))
+                        return CallContract.AssumePure("rounding precision or mode may be out of range");
+                }
+                return CallContract.AssumePure();
             default:
                 return default;
         }
