@@ -23,6 +23,7 @@ internal static class Assumptions
             public static bool Flag(bool enabled = true) => enabled;
             public static bool Format(string key) => key == "ok";
             public static long Scale(long scale) => scale;
+            public static bool Sign(double x) => double.IsNegative(x);
             public static int Ref(ref int x) => x;
             private static int slot;
             public static ref int Alias() => ref slot;
@@ -56,6 +57,9 @@ internal static class Assumptions
 
         // Reuse the analyzer and DLL, including after a declaration is removed.
         await Check("no trust", [], TaxRule, [Unknown("C.Tax(p, 2)")]);
+        const string floating = "AssumePureWhen(typeof(C), nameof(C.Sign), typeof(double), WhenParameter = \"x\", Is = 0.0)";
+        await Check("signed zero cannot establish trust", [floating], "[Pure] static bool F() => C.Sign(-0.0);",
+            [Invalid(floating), Unknown("C.Sign(-0.0)")]);
         await Check("explicit trust", [Tax], TaxRule, [Used("C.Tax(p, 2)", Tax)]);
         await Check("helper in another document", [Tax], "[Pure] static int Cost(int p) => Helper.Tax(p);",
             [Used("Cost", Tax)], traceFile: "Helper.cs", helper: "static class Helper { public static int Tax(int p) => C.Tax(p, 2); }");

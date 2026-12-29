@@ -197,6 +197,12 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(audit["packages"], 10)
         self.assertEqual(audit["linkedSources"], [])
         self.assertEqual(len(audit["sharedInputs"]), 4)
+        fixes = self.root / r.ROOTS[r.PURITY] / "src/Immutive.Purity.CodeFixes/Immutive.Purity.CodeFixes.csproj"
+        original = fixes.read_text()
+        fixes.write_text(original.replace("<IsPackable>false", "<IsPackable>true"))
+        with self.assertRaises(ValueError):
+            r.audit(products, self.root)
+        fixes.write_text(original)
         src = self.root / r.SV_ROOT / "src"
         for project, effect in (
             ("Immutive.Invariants", ("../Inputs/RuleMessage.cs", "../StructuralView/RuleMessage.cs")),

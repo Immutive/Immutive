@@ -2,7 +2,7 @@
 
 C# の計算結果を変える隠れた入力を見つけます。検査を指定した関数が別の関数を通して可変の税率を読むと、読み取り箇所と呼び出し経路がわかります。
 
-[English](README.md) ・ [実行例](examples/QuickStart/Program.cs) ・ [アセンブリ全体で使う例](examples/DefaultRules/Program.cs) ・ [値を作る例](examples/ConstructionRules/Program.cs) ・ [明細を更新する例](examples/ProjectionRules/Program.cs)
+[English](README.md) ・ [実行例](examples/QuickStart/Program.cs) ・ [アセンブリ全体で使う例](examples/DefaultRules/Program.cs) ・ [値を作る例](examples/ConstructionRules/Program.cs) ・ [明細を更新する例](examples/ProjectionRules/Program.cs) ・ [配送の集計](examples/DeliveryRules/Program.cs)
 
 ## 計算を検査する
 
@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.8" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.1" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -378,7 +378,7 @@ Adjusted: A=5, C=7
 Default input: 0 lines
 ```
 
-### alpha.8 で検査できる範囲
+### 不変コレクションとコピーの検査
 
 | 操作 | 確認すること |
 | --- | --- |
@@ -391,18 +391,91 @@ alpha.7 からの移行時は診断の変化を確認してください。上の
 
 任意の `IEnumerable<T>`、配列や Span の持ち込み、ビルダー、添字付きラムダ、独自の比較、後で列挙する遅延結果は未確認です。PURE003 が出たら、例えば外部データの列挙を呼び出し側に移し、不変コレクションを渡してください。独自の getter は一度だけ読んでローカル変数に保存し、その変数を検査して使います。
 
+## 1.0.0-beta.1 で日付別の配送数を集計する
+
+[DeliveryRules](examples/DeliveryRules/Program.cs) は指定日の箱だけを選び、1箱を2個口として合計します。2月29日の3箱と2箱から10個口を得ます。翌日の4箱を除き、範囲外の添字には missing を返します。Purity 単体で実行できます。
+
+```sh
+dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
+dotnet restore examples/DeliveryRules --source ./bin/feed
+dotnet run --project examples/DeliveryRules --no-restore
+```
+
+```csharp
+using System.Collections.Immutable;
+using Immutive.Purity;
+
+[assembly: PureByDefault]
+
+var day = new DateOnly(2028, 2, 29);
+var jobs = ImmutableArray.Create(new Delivery(day, 3), new Delivery(day.AddDays(1), 4),
+                                 new Delivery(day, 2));
+Console.WriteLine($"Today: {Dispatch.Parcels(jobs, day)} parcels");
+Console.WriteLine($"Label: {Dispatch.Label(jobs, 1)}");
+Console.WriteLine($"Missing: {Dispatch.Label(jobs, 3)}");
+
+public readonly record struct Delivery(DateOnly Day, int Boxes);
+
+public static class Dispatch
+{
+    public static TResult Apply<T, TResult>(T item, Func<T, TResult> transform) => transform(item);
+
+    public static long Parcels(ImmutableArray<Delivery> jobs, DateOnly day) =>
+        jobs.IsDefault ? 0L : jobs.Where(job => job.Day == day)
+            .Select(job => Apply(job.Boxes, static n => (long)n * 2))
+            .Aggregate(0L, (total, count) => total + count);
+
+    public static string Label(ImmutableArray<Delivery> jobs, int index)
+    {
+        if (jobs.IsDefault || index < 0 || index >= jobs.Length) return "missing";
+        return jobs[index].Boxes switch { <= 0 => "empty", 1 => "single", _ => "batch" };
+    }
+}
+```
+
+```text
+Today: 10 parcels
+Label: batch
+Missing: missing
+```
+
+### 検査する条件
+
+- `Apply` は、検査する呼び出し側が対応する値と検査できるラムダを渡すという条件で成立します。ソースがある静的なジェネリック関数で、型引数をそのまま扱い、関数引数を直接呼ぶ例が対象です。呼び出しごとに型とラムダを検査します。上の `2` を `Environment.TickCount` に変えると PURE001 です。検査対象外の呼び出し側からの引数、関数の保存や返却、多相ディスパッチ全般は保証しません。
+- 同じコレクションの長さと同じ添字の両端を調べます。`>=` を `>` に変えると末尾の次を読めるため PURE002 です。分岐、早期終了、整数の switch、限定したループ、再代入のないローカル変数、直接つながる `Where` から `Select` への条件を扱います。終了性は保証しません。
+- `FirstOrDefault`、`Aggregate`、数値の `Sum`、`Min`、`Max` を扱います。整数の合計のあふれ、空かもしれない列への最小値・最大値や初期値なしの集約は PURE002 の対象です。例の集計は long の通常の加算です。業務上あふれを禁止する場合は別途上限を検証します。
+- `ImmutableDictionary` と `ImmutableHashSet` の操作はスカラーを使い、`Empty` または対応する `Create` から既定の比較方法で構築した場合に限定します。外部の辞書や集合に持ち込まれた比較器は信頼しません。外に渡らないローカルの `StringBuilder` には限定した Append と ToString を使えます。
+
+### 標準の値と外部の実装
+
+- 符号付き・符号なしの8～64ビット整数、char、float、double、decimal、Math と MathF の一部、Ordinal 系の検索、固定カルチャーの一部の数値変換、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid の値操作に対応します。Nullable、値タプル、KeyValuePair は要素も調べます。時刻、乱数、現在のカルチャーやローカルタイムゾーンに依存する処理を一括で許可しません。
+- Roslyn が別プロジェクトのコンパイルを直接提供する場合、明示的な `[Pure]` を付けた公開静的メソッドの一部を、外部の信頼宣言を引き継がずソースから1段再検査します。DLL しかないビルドでは同じ検査はできず、PURE003 が残ります。IDE とコマンドラインで使われる参照形式を確認してください。
+- 検討済みの実装 DLL に信頼を限定するには `dotnet run --file eng/ModuleId.cs -- path/to/Library.dll` でモジュール ID を読み、`AssumePure` または各 `AssumePureWhen` の末尾に `ModuleVersionId = "取得したGUID"` を追加します。参照専用 DLL や不一致は PURE004、信頼を使う呼び出しは PURE005 です。ID は実装の証明や署名ではありません。参照した実物と実行時の配布物は利用側でも照合してください。
+
+### 既存コードへの導入
+
+1. 個別の `[Pure]` から開始し、PURE003 で未確認の呼び出しを切り分けます。例外を許す計算では PURE002 を情報のまま残せます。
+2. Roslyn の修正機能が使える環境では、`checked((long)(p * q))` のように int の積・和・差を long に明示変換する箇所で、計算前に long に広げる修正を選べます。従来のあふれ例外を必要とする場合は適用しません。個別にプレビューしてください。
+3. 入出力の境界に `[Impure]` を付け、アセンブリ全体に `[PureByDefault]` を適用します。alpha.8 で未確認だったコードが、対応の拡大に伴い PURE001 や PURE002 に変わることがあります。設定とビルド結果を見直してください。
+
 ## 例外とスタックトレース
 
 どの呼び出しでも、例外で呼び出し元へ制御が移る可能性を残します。PURE002 はコードからわかる原因を知らせます。引数だけに依存する計算で、意図して `throw new ArgumentOutOfRangeException(nameof(n))` と書く場合もあります。診断がなくても正常終了は保証されません。
 
 Analyzer はメソッドをラップせず、例外の捕捉・再送出や結果のキャッシュも行いません。呼び出し側で元の例外とスタックを調べられます。実際に見えるフレームはインライン化などの影響を受けます。パッケージ試験ではメソッド、コンストラクター、getter のインライン化を止め、例外型、引数名、発生元のフレームを照合します。
 
-System.Exception、InvalidOperationException、ArgumentException、ArgumentNullException、ArgumentOutOfRangeException、OverflowException、DivideByZeroException を、引数なしまたは定数文字列で直接生成して投げる場合に対応します。その他の例外コンストラクター、例外処理、再送出は未確認です。メッセージを組み立てる式に外部状態の参照があれば検査します。
+System.Exception、InvalidOperationException、ArgumentException、ArgumentNullException、ArgumentOutOfRangeException、OverflowException、NotSupportedException、DivideByZeroException を、引数なしまたは定数文字列で直接生成して投げる場合に対応します。その他の例外コンストラクター、例外処理、再送出は未確認です。メッセージを組み立てる式に外部状態の参照があれば検査します。
 
 ## 対応範囲と検証
 
 - 通常のメソッド、インスタンスコンストラクター、プロパティ、getter、ラムダ式、クラス、構造体に `Immutive.Purity.PureAttribute` を付けます。同じ短い名前の別属性は対象外です。同じコンパイル内のヘルパーや対応する getter は属性がなくてもたどります。
-- bool、int、long、decimal、string、列挙型、検証したモデルの戻り値、これらの型の値渡し引数と前述の入力に対応します。ジェネリックや循環を含む独自の型、未対応のフィールドは未確認です。入力の検査では型とフィールドを合わせて256件まで調べます。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。
+- bool、前述の数値と標準型、string、列挙型、検証したモデルの戻り値、これらの型の値渡し引数と前述の入力に対応します。ジェネリックや循環を含む独自の型、未対応のフィールドは未確認です。入力の検査では型とフィールドを合わせて256件まで調べます。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。
 - 未対応のシグネチャや外部実装、型初期化、再帰、解析の上限到達は PURE003 です。検査対象のメンバーやラムダ式ごとに演算4,096件、探索の深さ128段を上限とします。個々の事前判定は値渡し引数について、最大256ステップ、論理条件の深さ64まで調べます。条件を確認できない場合は診断が残ります。
 - 診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。
 - このディレクトリで `python3 -B eng/ci.py` を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。
+
+### v1 に向けた互換性と品質の確認
+
+この開発候補では、属性の名前・引数・適用先と PURE001～PURE006 の ID・既定の重大度を互換性の基準として検査します。診断文の表現や解析の精度は変わり得ます。診断を機械処理するときは ID を使ってください。修正機能は Roslyn のワークスペース上で検査しています。各 IDE の画面での動作は未確認です。
+
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.1.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。

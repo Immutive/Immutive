@@ -11,6 +11,14 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
     .Select(p => MetadataReference.CreateFromFile(p)).ToArray();
 var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 var passed = 0;
+Compatibility.Run(references);
+await Fixes.Run(references, analyzers);
+await LocalBuilders.Run(references, analyzers);
+await Validation.Run(references, analyzers, Intercept);
+await References.Run(references, analyzers);
+await FrameworkValues.Run(references, analyzers);
+await Flow.Run(references, analyzers);
+await GenericCalls.Run(references, analyzers, Intercept);
 await Editing.Run(references, analyzers);
 await Defaults.Run(references, analyzers);
 await Members.Run(references, analyzers);
@@ -251,7 +259,7 @@ await Check("integer limits", """
     [Pure] static long Clamp(long x) => Math.Min(10L, Math.Max(0L, x));
     [Pure] static int Fixed(int x) => Math.Clamp(x, 10, 10);
     """);
-await Check("decimal overload", "[Pure] static decimal Limit(decimal x) => Math.Min(x, 0m);", unknown);
+await Check("decimal overload", "[Pure] static decimal Limit(decimal x) => Math.Min(x, 0m);");
 await Check("effect in argument", "[Pure] static int Limit(int x) => Math.Max(x, State.Rate);", effect, "State.Rate");
 await Check("partial argument", "[Pure] static long Limit(long x, long y) => Math.Min(x / y, 0L);", partial, "x / y");
 await Check("safe magnitudes", """
@@ -279,8 +287,8 @@ await Check("wrong minimum check", """
 await Check("wrong minimum width", "[Pure] static long Size(long x) => x != int.MinValue ? Math.Abs(x) : 0;",
     partial, "Math.Abs(x)");
 await Check("unknown bounds", "[Pure] static int Limit(int x, int max) => Math.Clamp(x, 0, max);", partial);
-await Check("decimal abs", "[Pure] static decimal Size(decimal x) => Math.Abs(x);", unknown);
-await Check("decimal clamp", "[Pure] static decimal Limit(decimal x) => Math.Clamp(x, 0m, 1m);", unknown);
+await Check("decimal abs", "[Pure] static decimal Size(decimal x) => Math.Abs(x);");
+await Check("decimal clamp", "[Pure] static decimal Limit(decimal x) => Math.Clamp(x, 0m, 1m);");
 await Check("effect in bound", "[Pure] static int Limit(int x) => Math.Clamp(x, 0, State.Rate);", effect, "State.Rate");
 const string shadow = """
     namespace System

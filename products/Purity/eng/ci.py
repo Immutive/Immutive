@@ -16,6 +16,7 @@ EXTERNAL = ROOT / "examples/ExternalRules"
 PACKAGE = "Immutive.Purity"
 VERSION = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
 ANALYZER = f"analyzers/dotnet/cs/{PACKAGE}.Analyzers.dll"
+CODE_FIX = f"analyzers/dotnet/cs/{PACKAGE}.CodeFixes.dll"
 OUTPUT = ["Tax: 800 cents", "Duration: 480 minutes", "Name: Ada Lovelace", "Code and unit check: True"]
 TARGETS = (("10.0.405", "net10.0"), ("11.0.101", "net11.0"))
 
@@ -197,7 +198,7 @@ def inspect_package(package):
         # Analyzer-only installation. No runtime assets or MSBuild hooks.
         payload = {name for name in names
                    if not re.fullmatch(r"package/services/metadata/core-properties/[^/]+\.psmdcp", name)}
-        expected = {"_rels/.rels", "[Content_Types].xml", PACKAGE + ".nuspec", ANALYZER,
+        expected = {"_rels/.rels", "[Content_Types].xml", PACKAGE + ".nuspec", ANALYZER, CODE_FIX,
                     "README.md", "README.ja.md", "LICENSE"}
         if payload != expected:
             raise ValueError(f"Unexpected or missing package files: {sorted(payload ^ expected)}")
@@ -211,10 +212,10 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    _, check, rule, external, snapshot, defaults, construction, projection = [
+    _, check, rule, external, snapshot, defaults, construction, projection, delivery = [
         code for lang, code in english if lang == "csharp"]
     (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
-     setup["defaults-output"], setup["construction-output"], setup["projection-output"]) = [
+     setup["defaults-output"], setup["construction-output"], setup["projection-output"], setup["delivery-output"]) = [
         code for lang, code in english if lang == "text"]
     for example, snippet in (("QuickStart", check), ("InvariantRules", rule)):
         program = (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8")
@@ -225,7 +226,7 @@ def inspect_package(package):
     if snapshot not in (ROOT / "examples/SnapshotRules/Program.cs").read_text(encoding="utf-8"):
         raise ValueError("The guides differ from the executable SnapshotRules example")
     for example, program in (("DefaultRules", defaults), ("ConstructionRules", construction),
-                             ("ProjectionRules", projection)):
+                             ("ProjectionRules", projection), ("DeliveryRules", delivery)):
         if program != (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8"):
             raise ValueError(f"The guides differ from the executable {example} example")
     return setup
@@ -311,6 +312,26 @@ def check_external(package, root, framework, env, examples):
     if lines != examples["external-output"].splitlines():
         raise ValueError(f"Unexpected ExternalRules output {lines}")
 
+    # Only the implementation reference is pinned. A new build of the
+    # same overload requires a fresh review, even at the same assembly version.
+    shutil.copy(ROOT / "eng/ModuleId.cs", root / "ModuleId.cs")
+    reader = subprocess.run(["dotnet", "run", "--file", "ModuleId.cs",
+                             "-p:NuGetAudit=false", "--", str(output / "Vendor.dll")],
+                            cwd=root, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    if reader.returncode:
+        raise RuntimeError(reader.stdout)
+    module = reader.stdout.strip().splitlines()[-1]
+    if not re.fullmatch(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", module):
+        raise ValueError(f"Missing module identity {module}")
+    pinned = original.replace("typeof(int), typeof(int))]", f'typeof(int), typeof(int), ModuleVersionId = "{module}")]')
+    source.write_text(pinned, encoding="utf-8")
+    build("reviewed", calls, "--no-dependencies")
+    source.write_text(pinned.replace(module, "00000000-0000-0000-0000-000000000001"), encoding="utf-8")
+    build("stale", [calls[1], ("Rules.Tax", "PURE003", "warning"),
+                    ('AssumePure(typeof(Pricing), nameof(Pricing.Tax), typeof(int), typeof(int), '
+                     'ModuleVersionId = "00000000-0000-0000-0000-000000000001")', "PURE004", "warning")],
+          "--no-dependencies")
+
     # An allowed price and an allowed rate can still form an unapproved pair.
     source.write_text(PAIR_PROBE, encoding="utf-8")
     build("pairs", [("Pricing.Tax(rate: r, price: p)", "PURE005", "note"),
@@ -336,6 +357,7 @@ def consume(package, root, sdk, framework, examples):
     check_external(package, root / "ExternalRules", framework, env, examples)
     check_construction(package, root, sdk, framework, examples)
     check_projection(package, root, sdk, framework, examples)
+    check_delivery(package, root, sdk, framework, examples)
     root = root / "QuickStart"
     root.mkdir()
     shutil.copy(EXAMPLE / "QuickStart.csproj", root)
@@ -500,6 +522,14 @@ def check_projection(package, root, sdk, framework, examples):
          sites=[("PURE002", "lines")], output_lines=expected[:2] + ["PASS default array exception and throwing frame"])
 
 
+def check_delivery(package, root, sdk, framework, examples):
+    edit = verify_model(package, root, sdk, framework, examples, "DeliveryRules", "delivery-output")
+    edit("callback", lambda text: text.replace("(long)n * 2", "(long)n * Environment.TickCount"),
+         [("Dispatch.Parcels", "PURE001", "error")], sites=[("PURE001", "Environment.TickCount")])
+    edit("bounds", lambda text: text.replace("index >= jobs.Length", "index > jobs.Length"),
+         [("Dispatch.Label", "PURE002", "note")], sites=[("PURE002", "jobs[index]")])
+
+
 def check_record_projection(edit, examples):
     # Unlike ProjectionRules this consumer uses a sealed reference record
     # selected by the real companion analyzer's ImmutableByDefault marker.
@@ -628,6 +658,10 @@ def main():
                         "--no-restore", "-c", "Release", "-o", feed], cwd=ROOT, check=True)
         package = feed / f"{PACKAGE}.{VERSION}.nupkg"
         examples = inspect_package(package)
+        if (ROOT.parents[1] / ".git").exists():
+            commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            subprocess.run(["dotnet", "run", "--project", "tests/PackageProof", "-c", "Release",
+                            "--", package.resolve(), commit], cwd=ROOT, check=True)
         for sdk, framework in TARGETS:
             consume(package, root / framework, sdk, framework, examples)
         check_snapshots(package, root, examples)

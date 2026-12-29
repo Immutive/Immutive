@@ -14,6 +14,9 @@ internal sealed partial class Inspection
     private static readonly byte[] FrameworkToken = [0xb0, 0x3f, 0x5f, 0x7f, 0x11, 0xd5, 0x0a, 0x3a];
 
     private bool LibraryType(INamedTypeSymbol type, string assembly, string metadataName) =>
+        LibraryType(compilation, type, assembly, metadataName);
+
+    private static bool LibraryType(Compilation compilation, INamedTypeSymbol type, string assembly, string metadataName) =>
         type.ContainingAssembly is { } reference && reference.Identity.Name == assembly &&
         reference.Identity.PublicKeyToken.SequenceEqual(FrameworkToken) &&
         !SymbolEqualityComparer.Default.Equals(reference, compilation.Assembly) &&
@@ -43,11 +46,13 @@ internal sealed partial class Inspection
         source is IConversionOperation { IsImplicit: true, OperatorMethod: null, Conversion.IsReference: true } cast &&
         ListType(cast.Operand.Type);
 
-    private bool LinqOperator(IMethodSymbol method) =>
+    private bool LinqOperator(IMethodSymbol method) => LinqOperator(compilation, method);
+
+    internal static bool LinqOperator(Compilation compilation, IMethodSymbol method) =>
         method is { IsStatic: true, IsExtensionMethod: true, MethodKind: MethodKind.Ordinary,
-                    Parameters.Length: 1 or 2, TypeArguments.Length: 1 or 2 } &&
-        (LibraryType(method.ContainingType, "System.Linq", "System.Linq.Enumerable") ||
-         LibraryType(method.ContainingType, "System.Collections.Immutable", "System.Linq.ImmutableArrayExtensions"));
+                    Parameters.Length: 1 or 2 or 3, TypeArguments.Length: 0 or 1 or 2 } &&
+        (LibraryType(compilation, method.ContainingType, "System.Linq", "System.Linq.Enumerable") ||
+         LibraryType(compilation, method.ContainingType, "System.Collections.Immutable", "System.Linq.ImmutableArrayExtensions"));
 
     private bool Materializer(IMethodSymbol method)
     {
@@ -89,7 +94,7 @@ internal sealed partial class Inspection
                 Visit(argument, owner, depth + 1);
             return true;
         }
-        if (!Materializer(method) &&
+        if (!Materializer(method) && !Reducer(method) &&
             !(method.Name is "Any" or "All" or "Count" or "LongCount" && LinqOperator(method))) return false;
 
         // Walk the chain iteratively, checking each bound call, including
@@ -110,7 +115,8 @@ internal sealed partial class Inspection
                 Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "incomplete query");
                 return true;
             }
-            if (call.Arguments.Length == 2) VisitQueryArgument(call, owner, depth);
+            if (Reducer(call.TargetMethod)) VisitReducer(call, source, owner, depth);
+            else if (call.Arguments.Length == 2) VisitQueryArgument(call, owner, depth);
             if (TryLiteralElements(source, owner, depth)) return true;
             if (source is IConversionOperation { IsImplicit: true, OperatorMethod: null, Conversion.IsUserDefined: false } conversion &&
                 conversion.Type?.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)
@@ -227,7 +233,7 @@ internal sealed partial class Inspection
     // only for scalar parameters or locals that cannot be changed.
     private bool CapturedInput(IParameterReferenceOperation reference, IMethodSymbol owner) =>
         owner.MethodKind == MethodKind.AnonymousFunction && captureOwner?.MethodKind == MethodKind.Ordinary &&
-        reference.Parameter.RefKind == RefKind.None && Scalar(reference.Type) &&
+        reference.Parameter.RefKind == RefKind.None && (Scalar(reference.Type) || CalendarOrId(reference.Type)) &&
         SymbolEqualityComparer.Default.Equals(reference.Parameter.ContainingSymbol, captureOwner) &&
         ParameterFlow(reference) is { Succeeded: true } flow &&
         !flow.WrittenInside.Contains(reference.Parameter, SymbolEqualityComparer.Default);

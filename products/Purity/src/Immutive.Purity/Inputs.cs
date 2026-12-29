@@ -13,8 +13,8 @@ internal sealed partial class Inspection
     private readonly Dictionary<INamedTypeSymbol, bool> rows = new(SymbolEqualityComparer.Default);
     private int inputBudget = 256;
 
-    private bool Value(ITypeSymbol? type) => Scalar(type) || Row(type);
-    private bool Input(ITypeSymbol? type) => Value(type) || Sequence(type);
+    private bool Value(ITypeSymbol? type) => Scalar(type) || FrameworkValue(type) || Row(type);
+    private bool Input(ITypeSymbol? type) => Value(type) || Sequence(type) || HashCollection(type);
 
     // An opt-in never substitutes for a structural check. The two analyzers
     // run independently and diagnostics can be suppressed by a consumer.
@@ -101,6 +101,8 @@ internal sealed partial class Inspection
         root = entry;
         path.Add("lambda");
         var method = lambda.Symbol;
+        if ((method.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0)
+            Report(PurityAnalyzer.Unknown, entry, "implicit synchronization");
         if (method.IsAsync || method.RefKind != RefKind.None || !Input(method.ReturnType) ||
             method.Parameters.Any(p => p.RefKind != RefKind.None || !Input(p.Type)))
             Report(PurityAnalyzer.Unknown, entry, "unsupported lambda signature");

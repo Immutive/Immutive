@@ -36,6 +36,8 @@ public sealed class MarkerGenerator : IIncrementalGenerator
                         /// <summary>Specify the declaring type, method name and every parameter type in order.</summary>
                         public AssumePureAttribute(global::System.Type declaringType, string methodName,
                             params global::System.Type[] parameterTypes) { }
+                        /// <summary>Optionally restrict this trust decision to the referenced module's exact MVID.</summary>
+                        public string ModuleVersionId { get; set; }
                     }
 
                     /// <summary>Trust one external static overload only for a specified argument value.</summary>
@@ -45,6 +47,8 @@ public sealed class MarkerGenerator : IIncrementalGenerator
                         /// <summary>Specify all parameter types, then set WhenParameter and Is. The method may still throw.</summary>
                         public AssumePureWhenAttribute(global::System.Type declaringType, string methodName,
                             params global::System.Type[] parameterTypes) { }
+                        /// <summary>Optionally restrict this alternative to the referenced module's exact MVID.</summary>
+                        public string ModuleVersionId { get; set; }
                         /// <summary>Exact parameter name in the referenced method.</summary>
                         public string WhenParameter { get; set; }
                         /// <summary>Non-null constant of that parameter's type. Repeat the attribute for alternatives.</summary>
