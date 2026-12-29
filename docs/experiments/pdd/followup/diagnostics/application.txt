@@ -1,0 +1,4 @@
+existing build ok []
+Passed 117 document, history, diagnostic and commit checks.
+impossible build ok [('note', "Rule 'Ordered' cannot pass: Minimum [5, 64] <= Capacity [1, 4]. Check the comparison or the declared ranges.")]
+endpoint build ok []

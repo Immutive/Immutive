@@ -8,6 +8,10 @@
 - **Invariants の開発時診断**　[#408](https://github.com/Immutive/Immutive/pull/408) の [b95e2d2](https://github.com/Immutive/Immutive/commit/b95e2d27ab773c08dfb2d3bf3892e272cc2eea1efda60792513df5736ff7ae37) を評価。整数の直接比較が成立しないときに INV004 を情報として示す。通常の Range と Invariant をそのまま使う。生成する実行時検証を変えず、ソルバーを同梱しない。試験には別のチェックアウトでこの版を指定する。
 - **開発用の試作**　他の実験は本ブランチに保持する。条件付きの証明が得られても、訂正先・例外・保存結果を失う例があり、速度が悪化する場合もあった。追加の公開 API や既存検証の削除は見送る。
 
+## 統合後の確認
+
+[main 6bfeeb2](https://github.com/Immutive/Immutive/commit/6bfeeb27d2528e8b82a3813e7e29f846f11c4328a02ec5a5dd1c70b26dd356a4) には開発手順と INV004 が入った。新しいパッケージの公開は行っていない。独立検査を再実行し、1,200規則と別の生成器を含む5例、256入力で元の違反順と一致した。[設定エディター](diagnostics/application.txt)でも既存117検査が通り、矛盾する許容範囲で情報診断が出て、境界を直すと消えた。
+
 ## 得られた結果
 
 | 対象と再現手順 | 何が分かったか | 利用範囲 |
