@@ -1,0 +1,21 @@
+Linux x86_64
+SDK 10.0.405
+measurement=True, cpu=2
+Hand and derived sync IL byte-identical: True
+PASS Hand Sync
+PASS Hand Inline
+PASS Hand Paused
+PASS Shared Sync
+PASS Shared Inline
+PASS Shared Paused
+PASS Derived Sync
+PASS Derived Inline
+PASS Derived Paused
+PASS 732 assertions
+missing named failure: CS8509
+quantity used as ID: CS1503
+duplicate dispatch: SYA001
+lease escape: SYA002
+missing public twin: SYA003
+discarded reply: SYA004
+dishonest async port: compiled, test caught InvalidOperationException: not sent
