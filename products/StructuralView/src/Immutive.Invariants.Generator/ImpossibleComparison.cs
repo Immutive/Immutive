@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
@@ -19,7 +21,10 @@ internal static class ImpossibleComparison
     {
         if (method.DeclaringSyntaxReferences.Length != 1 ||
             method.DeclaringSyntaxReferences[0].GetSyntax(output.CancellationToken) is not
-                MethodDeclarationSyntax { ExpressionBody.Expression: BinaryExpressionSyntax expression } ||
+                MethodDeclarationSyntax { ExpressionBody.Expression: { } body })
+            return;
+        while (body is ParenthesizedExpressionSyntax parentheses) body = parentheses.Expression;
+        if (body is not BinaryExpressionSyntax expression ||
             compilation.GetSemanticModel(expression.SyntaxTree).GetOperation(expression, output.CancellationToken)
                 is not IBinaryOperation { OperatorMethod: null, IsLifted: false } comparison)
             return;
@@ -34,7 +39,12 @@ internal static class ImpossibleComparison
                 if (!ranges.TryGetValue(name, out var range)) range = (int.MinValue, int.MaxValue);
                 return (range.Min, range.Max, FormattableString.Invariant($"{name} [{range.Min}, {range.Max}]"));
             }
-            if (operand.ConstantValue is { HasValue: true, Value: int n })
+            // A sibling generator can introduce a member that shadows a constant
+            // imported with "using static". Only built-in type qualifiers are stable.
+            if (operand.ConstantValue is { HasValue: true, Value: int n } &&
+                operand.Syntax.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().All(name =>
+                    name.Parent is MemberAccessExpressionSyntax { Expression: PredefinedTypeSyntax type } &&
+                    type.Keyword.IsKind(SyntaxKind.IntKeyword) && name.Identifier.ValueText is "MinValue" or "MaxValue"))
                 return (n, n, FormattableString.Invariant($"{n}"));
             return null;
         }
@@ -43,14 +53,18 @@ internal static class ImpossibleComparison
             Bounds(comparison.RightOperand) is not { } right) return;
 
         // Use endpoints directly so strict comparisons work at both Int32 extremes.
+        bool sameInput = comparison.LeftOperand is IParameterReferenceOperation x &&
+            comparison.RightOperand is IParameterReferenceOperation y &&
+            SymbolEqualityComparer.Default.Equals(x.Parameter, y.Parameter);
         bool impossible = comparison.OperatorKind switch
         {
-            BinaryOperatorKind.LessThan => left.Min >= right.Max,
+            BinaryOperatorKind.LessThan => sameInput || left.Min >= right.Max,
             BinaryOperatorKind.LessThanOrEqual => left.Min > right.Max,
-            BinaryOperatorKind.GreaterThan => left.Max <= right.Min,
+            BinaryOperatorKind.GreaterThan => sameInput || left.Max <= right.Min,
             BinaryOperatorKind.GreaterThanOrEqual => left.Max < right.Min,
             BinaryOperatorKind.Equals => left.Max < right.Min || right.Max < left.Min,
-            BinaryOperatorKind.NotEquals => left.Min == left.Max && right.Min == right.Max && left.Min == right.Min,
+            BinaryOperatorKind.NotEquals => sameInput ||
+                (left.Min == left.Max && right.Min == right.Max && left.Min == right.Min),
             _ => false
         };
         if (impossible)

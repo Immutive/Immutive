@@ -89,27 +89,34 @@ def check_diagnostics(app, build, env, *, standalone):
         "DynamicNew": ("INV003", model("public static Sample Bypass(dynamic x) => new Sample(x);")),
     }
     if standalone:
-        # Promote only in these package probes. Valid boundary and unsupported
-        # comparisons share the files so a second diagnostic also fails the test.
+        # Promote only for the package probes. Keep satisfiable controls in
+        # a separate file so a false positive cannot replace a missed error.
         (app / ".editorconfig").write_text(
             "root = true\n[*.cs]\ndotnet_diagnostic.INV004.severity = error\n", encoding="utf-8")
+        controls = model(
+            "[Range(10, 20)] public int Requested { get; }"
+            "[Range(9, 9)] public int Bound { get; }"
+            "[Invariant(nameof(Value))] static bool Boundary(int n) => n >= 9;"
+            "const int Imported = 9;"
+            "[Invariant(nameof(Value))] static bool WithName(int n) => n > Imported;"
+            "[Invariant(nameof(Value))] static bool Arithmetic(int n) => n + 1 > 9;"
+            "[Invariant(nameof(Value), nameof(Requested))] static bool Reverse(int x, int y) => x <= y;"
+            "[Invariant(nameof(Bound))] static bool Same(int n) => n == 9;"
+            "[Invariant(nameof(Bound))] static bool Exact(int n) => 9 == n;")
+        (app / "Allowed.cs").write_text(
+            "using Immutive.Invariants; using System.ComponentModel.DataAnnotations;\n"
+            f"namespace Allowed;\n{controls}\n", encoding="utf-8")
         cases.update({
             "Slots": ("INV004", model(
-                "[Invariant(nameof(Value))] static bool Above(int n) => n > 9;"
-                "[Invariant(nameof(Value))] static bool Boundary(int n) => n >= 9;"
-                "[Invariant(nameof(Value))] static bool Arithmetic(int n) => n + 1 > 9;")),
+                "[Invariant(nameof(Value))] static bool Above(int n) => ((n > 9));")),
             "Shipment": ("INV004", model(
                 "[Range(10, 20)] public int Requested { get; }"
-                "[Invariant(nameof(Requested), nameof(Value))] static bool Fits(int x, int y) => x <= y;"
-                "[Invariant(nameof(Value), nameof(Requested))] static bool Reverse(int x, int y) => x <= y;")),
+                "[Invariant(nameof(Requested), nameof(Value))] static bool Fits(int x, int y) => x <= y;")),
             "SinglePoint": ("INV004", model(
                 "[Range(9, 9)] public int Bound { get; }"
-                "[Invariant(nameof(Bound))] static bool Different(int n) => n != 9;"
-                "[Invariant(nameof(Bound))] static bool Same(int n) => n == 9;")),
+                "[Invariant(nameof(Bound))] static bool Different(int n) => n != 9;")),
             "CheckOrder": ("INV004", model(
-                "[Invariant(nameof(Value))] static bool TooSmall(int n) => 0 > n;"
-                "[Invariant(nameof(Value))] static bool Exact(int n) => 0 == n;")),
-
+                "[Invariant(nameof(Value))] static bool TooSmall(int n) => 0 > n;")),
             "MissingResource": ("INV002", model().replace("Factory]", "Factory(ResourceType = null)]")),
             "OpenResource": ("INV002", model().replace("Factory]", "Factory(ResourceType = typeof(List<>))]")),
             "NewOutside": ("CS0122", model() + " class Use { Sample Make() => new Sample(-1); }"),
