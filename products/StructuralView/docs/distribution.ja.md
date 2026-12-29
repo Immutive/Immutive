@@ -49,7 +49,7 @@ Core では本体とソース生成器のそれぞれにデバッグ情報を埋
 python3 eng/verify_source_link.py packages/Immutive.StructuralView.1.1.0.nupkg --online
 ```
 
-[Source Link の検査](../eng/verify_source_link.py)では、各 PDB にあるソースのパスと SHA-256 を、同じコミットの Git の内容と照合します。`--online` を付けると、GitHub から対象ファイルを取得し、内容も照合します。通常の CI では手元の照合を行い、配布ワークフローではアップロード前に両方を検査します。
+製品の配布ワークフローでは、Git から取り出した配布対象のソースと、各 PDB に記録されたパスと SHA-256 を照合します。GitHub 上のソースを取得できることと各 PDB との一致も確認する場合は、上記のように [Source Link の検査](../eng/verify_source_link.py)に `--online` を付けて実行します。
 
 ## パッケージからガイドを開く
 

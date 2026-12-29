@@ -49,7 +49,7 @@ After publication, check out the tag, place the downloaded file in `products/Str
 python3 eng/verify_source_link.py packages/Immutive.StructuralView.1.1.0.nupkg --online
 ```
 
-The [Source Link check](../eng/verify_source_link.py) compares the document paths and SHA-256 checksums in each PDB with that commit in Git. The `--online` option also retrieves each referenced source from GitHub and checks its bytes. Standard CI runs the local comparison. The release workflow runs both checks before uploading the package.
+The product release workflow checks Source Link paths and SHA-256 checksums against the local Git checkout at the release commit. To check that the source files are also accessible on GitHub and match the PDBs, run the [Source Link check](../eng/verify_source_link.py) with `--online` as shown above.
 
 ## Follow links from the package
 
