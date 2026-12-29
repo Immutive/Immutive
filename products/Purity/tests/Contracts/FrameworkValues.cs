@@ -100,6 +100,12 @@ internal static class FrameworkValues
         await Check("decimal? F(decimal? n, decimal? m) => n + m;", risk);
         await Check("(string Key, int Count) F(string key, int n) => (key, n);");
         await Check("int F((DateOnly Day, int Count) pair) => pair.Day.Year + pair.Count;");
+        await Check("ValueTuple<int,int,int,int,int,int,int,int> F() => new(1,2,3,4,5,6,7,8);", risk, "new(1,2,3,4,5,6,7,8)");
+        await Check("ValueTuple<int,int,int,int,int,int,int,ValueTuple<int>> F() => new(1,2,3,4,5,6,7,new ValueTuple<int>(8));");
+        await Check("ValueTuple<int,int,int,int,int,int,int,(int,int)> F() => new(1,2,3,4,5,6,7,(8,9));");
+        await Check("ValueTuple<int,int,int,int,int,int,int,int> F() => default;");
+        await Check("ValueTuple<int,int,int,int,int,int,int,int> F() => new(1,2,3,4,5,6,7,Environment.TickCount);",
+            effect, "Environment.TickCount");
         await Check("KeyValuePair<Guid, int> F(Guid id, int n) => new(id, n);");
         await Check("int F(KeyValuePair<string, int> p) => p.Value;");
         await Check("int F(KeyValuePair<string, int[]> p) => p.Value[0];", unknown);

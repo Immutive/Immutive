@@ -450,6 +450,7 @@ Missing: missing
 
 - Supported operations include signed and unsigned 8–64 bit integers, char, float, double, decimal, selected Math and MathF overloads, ordinal text searches, selected invariant numeric conversions and value operations on DateOnly, TimeOnly, DateTime, DateTimeOffset, TimeSpan and Guid. Nullable, value tuples and KeyValuePair require supported elements. Clock reads, randomness, ambient culture and local time-zone conversions have no blanket exemption.
 - With a direct Roslyn compilation reference, Purity can recheck one level of explicitly marked public static `[Pure]` source methods without importing external assumptions. A metadata-only build cannot perform that check and can still produce PURE003. Check which reference form the editor and command line use.
+- The inspection covers the selected method and the calls it follows. Review assembly loading, module initializers and code that runs before entry separately. For example, a module initializer can write to a log even when the method itself only doubles a number.
 - To pin a reviewed implementation DLL, run `dotnet run --file eng/ModuleId.cs -- path/to/Library.dll` and add `ModuleVersionId = "returned GUID"` to `AssumePure` or each `AssumePureWhen` alternative. Reference assemblies or mismatches cause PURE004. Trusted uses still produce PURE005. An ID supplies neither authentication nor a proof of purity. Check the implementation you deploy against the one you reviewed.
 
 ### Adopt incrementally

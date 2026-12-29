@@ -76,6 +76,7 @@ def contracts(package, out, collector):
 
 def measure(package, out, collector, pairs):
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    run("git", "diff", "--exit-code", "--quiet", commit, "--", ".")
     digest = sha256(package.read_bytes()).hexdigest()
     assets = inventory.contents(ci.PACKAGE, package)
     examples = ci.inspect_package(package)
@@ -93,6 +94,7 @@ def measure(package, out, collector, pairs):
     require(digest == perf["package_sha256"] == sha256(package.read_bytes()).hexdigest()
             and commit == perf["commit"] and [w["callers"] for w in perf["workloads"]] == [8, 128],
             "Measurement identity or workload mismatch")
+    run("git", "diff", "--exit-code", "--quiet", commit, "--", ".")
     data = dict(package=ci.PACKAGE, version=ci.VERSION, package_sha256=digest, commit=commit,
                 package_bytes=assets["bytes"], inventory=assets, field=result, coverage=[coverage],
                 environment=dict(os=perf["os"], sdk=subprocess.check_output(["dotnet", "--version"], cwd=ROOT,

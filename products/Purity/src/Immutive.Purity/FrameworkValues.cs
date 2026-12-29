@@ -89,7 +89,14 @@ internal sealed partial class Inspection
                     "TotalMicroseconds" or "TotalNanoseconds" or "Version" or "Variant";
             case IObjectCreationOperation { Constructor: { } ctor, Initializer: null } creation
                 when FrameworkValue(ctor.ContainingType):
-                return ctor.ContainingType.IsGenericType || ValueConstructor(creation, ctor);
+                if (!ctor.ContainingType.IsGenericType) return ValueConstructor(creation, ctor);
+                // ValueTuple<T1,...,T7,TRest> only constrains TRest to struct
+                // at compile time. Its constructor checks for a tuple at runtime.
+                if (ctor.Parameters.Length != 8) return true;
+                return ctor.Parameters[7].Type is INamedTypeSymbol { Name: "ValueTuple" } rest &&
+                    FrameworkType(rest.TupleUnderlyingType?.OriginalDefinition ?? rest.OriginalDefinition,
+                        "System." + rest.MetadataName) ||
+                    MayFail(creation, "the eighth ValueTuple argument must be a ValueTuple");
             case IBinaryOperation { OperatorMethod: null, IsLifted: true } binary
                 when Scalar(op.Type) || NullableValue(op.Type) is { } result && Scalar(result):
                 if (Arithmetic.Risk(binary) is { } risk)
