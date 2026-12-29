@@ -1,0 +1,29 @@
+SDK 11.0.101 Z3 4.15.4
+inspected build + metadata: 12.056 s
+inspected AddFirst=PURE002 DivideFirst=PURE002 External=PURE003 Hidden=PURE001 Imported=IMM001 Log=IMM001 Sample=IMM001 VendorSample=IMM001 Window=IMM002
+snapshots {'assumption': False, 'initial': [7, 7, 7, 7, 7, 7, 7], 'reused': [13, 7, 13, 7, 13, 7, 7], 'published': [13, 21, 13, 7, 13, 21, 7], 'wrapperSameObject': False}
+not proved {'Library': 'unsupported IL/stack 0x28', 'Hidden': 'PURE001', 'External': 'PURE003'}
+IL Allowed=0316FE0416FE010302FE0216FE015F0416FE0416FE015F04020359FE0216FE015F2A Conserved=0516FE0416FE01030458055802FE015F2A Remaining=02035904592A Combined=02030458592A OmitHeld=0204592A Reversed=02035904582A AddFirst=0203D61F3C045BD62A DivideFirst=1F3C045B0203D6D62A Separate=0402FE0402035804FE0216FE01602A WrongEdge=0402FE0216FE0102035804FE0216FE01602A
+incorrect disjointness UNSAT
+allowed owner write changes view UNSAT
+WrongEdge changes view SAT (4, 1, 4)
+windows 288 preserved 168 false permissions: Separate=0 WrongEdge=36
+wrong precondition UNSAT
+wrong postcondition on domain UNSAT
+domain inhabited SAT (1476047321, 33206746, 1)
+Remaining violates contract UNSAT
+Combined violates contract UNSAT
+OmitHeld violates contract SAT (2147483647, 1, 0)
+Reversed violates contract SAT (2147483647, 0, 1)
+price order difference with units != 0 UNSAT
+price order difference SAT (1076854784, 1428488192, 0)
+OmitHeld expected 2147483646 actual 2147483647
+Reversed expected 2147483646 actual -2147483648
+order OverflowException vs DivideByZeroException
+replayed 351 rows x 10 methods; model mismatches=0
+projection + queries + slice checks: 0.282 s replay + differential checks: 0.877 s
+trusted build + metadata: 4.470 s
+trusted AddFirst=PURE002 DivideFirst=PURE002 External=PURE003 Hidden=PURE001 Log=IMM001 Sample=IMM001 Window=IMM002
+initialized build + metadata: 4.593 s
+initialized AddFirst=PURE002 Allowed=PURE003 Combined=PURE003 Conserved=PURE003 DivideFirst=PURE002 External=PURE003 Hidden=PURE001 Imported=IMM001 Library=PURE003 Log=IMM001 OmitHeld=PURE003 Remaining=PURE003 Reversed=PURE003 Sample=IMM001 VendorSample=IMM001 Window=IMM002
+Same Remaining IL with type initializer: rejected as unsupported

@@ -1,0 +1,17 @@
+Z3 4.15.4 SAT limit 4 rows [4, 1, 1] UNSAT 3 negated laws
+SDK 11.0.101
+original build incl. restore (s) 38.043
+6 rejected drafts, move/delete, hidden and stale targets, invalid text, 2 successful repairs, replacement rollback and shared refusal text passed
+settings/initial median us full 0.91 resolve 56.67 single-field search 2074.62
+orders/initial median us full 2.05 resolve 33.21 single-field search 4316.65
+reroute build incl. restore (s) 7.994
+6 rejected drafts, move/delete, hidden and stale targets, invalid text, 2 successful repairs, replacement rollback and shared refusal text passed
+settings/initial median us full 1.18 resolve 72.26 single-field search 2277.85
+orders/initial median us full 4.89 resolve 85.45 single-field search 6322.42
+settings/initial Total+Total+Total+Total $.Pool.Capacity $.Queues[41].Slots $.Queues[7].Slots $.Queues[19].Slots -> $.Pool.Minimum $.Queues[41].Slots $.Queues[7].Slots $.Queues[19].Slots single-field fixes: $.Pool.Capacity=6 $.Queues[41].Slots=1
+settings/moved Total+Total+Total+Total $.Pool.Capacity $.Queues[19].Slots $.Queues[41].Slots $.Queues[7].Slots -> $.Pool.Minimum $.Queues[19].Slots $.Queues[41].Slots $.Queues[7].Slots single-field fixes: $.Pool.Capacity=6 $.Queues[41].Slots=1
+settings/removed Total+Total+Total $.Pool.Capacity $.Queues[19].Slots $.Queues[41].Slots -> $.Pool.Minimum $.Queues[19].Slots $.Queues[41].Slots single-field fixes: $.Pool.Capacity=5 $.Queues[41].Slots=1
+orders/initial Stock+Stock+Stock $.Lines[41].Quantity $.Lines[7].Quantity $.Lines[19].Quantity -> $.Lines[41].Product $.Lines[7].Product $.Lines[19].Product single-field fixes: $.Lines[41].Quantity=1
+orders/moved Stock+Stock+Stock $.Lines[19].Quantity $.Lines[41].Quantity $.Lines[7].Quantity -> $.Lines[19].Product $.Lines[41].Product $.Lines[7].Product single-field fixes: $.Lines[41].Quantity=1
+orders/removed Stock+Stock $.Lines[19].Quantity $.Lines[41].Quantity -> $.Lines[19].Product $.Lines[41].Product single-field fixes: $.Lines[41].Quantity=1
+2/2 rerouting mutations detected by paths, 0/2 by verdict + codes + Japanese messages.

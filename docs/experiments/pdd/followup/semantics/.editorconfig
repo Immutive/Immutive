@@ -1,0 +1,4 @@
+root = true
+[*.cs]
+dotnet_diagnostic.PURE002.severity = warning
+dotnet_diagnostic.PURE005.severity = warning

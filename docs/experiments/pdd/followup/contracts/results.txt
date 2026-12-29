@@ -1,0 +1,34 @@
+Z3 4.15.4
+V4.Slots unsupported Math.Abs(n)
+V5.Slots unsupported n + 1
+V5.Counter unsupported n + 1
+V0.Slots nonempty sat 63, 1, true
+V0.Slots rejected sat -2147483648, 0, true
+V1.Slots lost sat 2, 2, false
+V1.Slots gained unsat
+V2.Slots contradiction unsat
+V2.Slots lost sat 63, 1, true
+V2.Slots gained unsat
+V3.Slots lost unsat
+V3.Slots gained sat 1, 2, false
+V6.Slots lost unsat
+V6.Slots gained unsat
+V0.Slots.Increment loses validity sat 32, 1, true
+V0.Slots.Reset loses validity unsat
+V0.Shipment nonempty sat 3, 1
+V0.Shipment rejected sat -2, 0
+V1.Shipment lost sat 8, 8
+V1.Shipment gained unsat
+V0.Counter nonempty sat 0
+V0.Counter rejected sat -1
+V0.Counter.Increment loses validity sat 2147483647
+remove Capacity.min unsat
+remove Capacity.max sat 1048576, 4, false
+remove Used.min sat -2, -2147483520, false
+remove Used.max unsat
+remove Inside sat -2147450882, 32768, false
+remove Idle sat 46, 5, true
+reduced acceptance differs unsat
+guarded increment loses validity unsat
+generated C# assertions 17
+replayed 8712 inputs, acceptance mismatches 0, diagnostic differences 132

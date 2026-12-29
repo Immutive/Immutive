@@ -1,0 +1,17 @@
+maps pairs=1681 equal=273 changedRows=232 spellingOnly=104 orderOnly=32 twoWrites=656 collision=observed
+always totals=1681 displaysAndSavesEach=1681 missedTotal=0 missedDisplay=0 missedReload=0
+value totals=1408 displaysAndSavesEach=1408 missedTotal=0 missedDisplay=232 missedReload=232
+per-output totals=1408 displaysAndSavesEach=1640 missedTotal=0 missedDisplay=0 missedReload=0
+always medianMs=11.842
+value medianMs=10.191
+per-output medianMs=12.796
+trees pairs=1681 reordered=512 deltaEmptyButRawChanged=104 exactReplayMisses=360 normalizedReplayMisses=0 explicitSpellingVerdictMisses=0
+schedules=158 builtPreviewMismatches=0 cleanPreviewThenRejected=63 repaired=63 saved=158 invalidTextBlocked=1
+reuse pairs=24964 changes=71882 fullRows=62568 reevaluated=49500 wrongKeys=0 omittedParentWrongRows=6534 aggregateHits=1910 aggregateWrongKeys=648
+Z3 4.15.4
+distinct-or-equal-write unsat
+same-key-overwrite unsat
+drop-alias-check sat a=0 b=0 k=0 u=1 v=2
+reuse-by-input unsat
+omit-parent sat close=35 close2=32 end=35
+same-summary-different-target sat x=32 y=35 p=35 q=32 close=32
