@@ -1,4 +1,5 @@
 """Optional package test. Run with python3 compare.py /path/to/Immutive.Invariants.<version>.nupkg."""
+import json
 import os
 from pathlib import Path
 import shutil
@@ -16,13 +17,18 @@ def check(package, root):
     shutil.copy(package, feed)
     with ZipFile(package) as archive:
         version = ET.fromstring(archive.read("Immutive.Invariants.nuspec")).findtext(".//{*}version")
+        rsp = archive.extract("tools/CaptureInvariants.rsp", root)
         tool = archive.extract("tools/CompareInvariants.cs.txt", root)
 
     # The application must still build when the NuGet cache is under its source root.
     env = dict(os.environ, NUGET_PACKAGES=str(root / "Contracts" / "packages"), NuGetAudit="false")
 
-    def run(*args, expected=0):
-        result = subprocess.run(["dotnet", *args], cwd=root, env=env, text=True,
+    def run(*args, expected=0, inputs=None):
+        process_env = env.copy()
+        process_env.pop("IMMUTIVE_INPUTS", None)
+        if inputs:
+            process_env["IMMUTIVE_INPUTS"] = str(inputs)
+        result = subprocess.run(["dotnet", *args], cwd=root, env=process_env, text=True,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if result.returncode != expected:
             raise RuntimeError(f"Expected {expected}, got {result.returncode} from {args}\n{result.stdout}")
@@ -54,8 +60,32 @@ def check(package, root):
         return output / "Contracts.dll"
 
     before = build("before", source, "DiagnosticChecks.Run();")
+    inputs = root / "inputs"
+    run(before, inputs=inputs)
+    if inputs.exists():
+        raise ValueError("Ordinary build recorded test inputs")
+    run("build", project, "--artifacts-path", root / "capture", "-c", "Release",
+        f"-p:CompilerResponseFile={rsp}", "--source", feed, "--disable-build-servers")
+    captured, = (root / "capture" / "bin").rglob("Contracts.dll")
+    run(captured, inputs=inputs)
+    trace, = inputs.glob("immutive-*.jsonl")
+    rows = [json.loads(line) for line in trace.read_text().splitlines()]
+    expected = {(0, 1), (3, 2), (0, 0), (5, 0), (2, 2), (0, 2)}
+    if len(rows) != len(expected) or {tuple(row[3]) for row in rows} != expected:
+        raise ValueError("Lost or duplicated calls from DiagnosticChecks")
+
+    # Compare the ordinary builds, never the instrumented one.
+    strict = build("strict", source.replace("left <= right;", "left < right;"), "DiagnosticChecks.Run();")
+    compare_inputs = ("run", "--file", tool, "--", before, strict, "Limits", "--inputs", inputs)
+    report = run(*compare_inputs, "--explore", expected=1)
+    if "Newly rejected: Limits(Left = 2, Right = 2)" not in report or "source: recorded" not in report:
+        raise ValueError(report)
+    trace.write_text(trace.read_text().replace("Left:int,Right:int", "Right:int,Left:int"))
+    if "parameter names" not in run(*compare_inputs, expected=2):
+        raise ValueError("Reordered input names were not rejected")
+    print("Recorded 6 distinct calls from concurrent tests, replayed (2, 2) and rejected swapped parameters.")
+
     after = build("after", changed, "DiagnosticChecks.Run();")
-    run(before)
     run(after)
     test = app / "LimitsRegression.cs"
     compare = ("run", "--file", tool, "--", before, after, "Limits", "--test", test)

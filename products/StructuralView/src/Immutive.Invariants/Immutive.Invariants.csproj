@@ -24,6 +24,7 @@
     <Copy SourceFiles="tools/CompareInvariants.cs" DestinationFiles="$(IntermediateOutputPath)CompareInvariants.cs.txt" />
     <ItemGroup>
       <TfmSpecificPackageFile Include="$(IntermediateOutputPath)CompareInvariants.cs.txt" PackagePath="tools/" />
+      <TfmSpecificPackageFile Include="tools/CaptureInvariants.rsp" PackagePath="tools/" />
       <TfmSpecificPackageFile Include="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'Immutive.Invariants.Generator'">
         <PackagePath>analyzers/dotnet/cs</PackagePath>
       </TfmSpecificPackageFile>
