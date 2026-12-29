@@ -47,6 +47,33 @@ static class Probe
     [Pure] public static long Divisor(int p, int q) => Pricing.Tax(p / q, 8);
 }
 """
+PAIR_PROBE = """using Immutive.Purity;
+using Vendor;
+
+[assembly: AssumePureWhen(typeof(Pricing), nameof(Pricing.Tax), typeof(int), typeof(int),
+    WhenParameter = "price", Is = 100, AndParameter = "rate", AndIs = 8)]
+[assembly: AssumePureWhen(typeof(Pricing), nameof(Pricing.Tax), typeof(int), typeof(int),
+    WhenParameter = "price", Is = 200, AndParameter = "rate", AndIs = 10)]
+
+static class Pairs
+{
+    [Pure] public static long Guarded(int p, int r) =>
+        p == 100 && r == 8 ? Pricing.Tax(rate: r, price: p) : 0;
+    [Pure] public static long Mixed() => Pricing.Tax(100, 10);
+    public static void Main() { }
+}
+"""
+
+SNAPSHOT_PROBE = """
+[Immutable]
+public sealed record Draft(int[] Quantities);
+
+public static class Source
+{
+    [Pure] public static bool Unknown(IEnumerable<int> values) => values.Any(x => x > 0);
+}
+"""
+
 EXCEPTION_PROBE = """using System;
 using System.Runtime.CompilerServices;
 using Immutive.Purity;
@@ -119,30 +146,39 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    _, check, rule, external = [code for lang, code in english if lang == "csharp"]
-    setup["invariants-output"], setup["external-output"] = [code for lang, code in english if lang == "text"]
+    _, check, rule, external, snapshot = [code for lang, code in english if lang == "csharp"]
+    setup["invariants-output"], setup["external-output"], setup["snapshot-output"] = [
+        code for lang, code in english if lang == "text"]
     for example, snippet in (("QuickStart", check), ("InvariantRules", rule)):
         program = (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8")
         if textwrap.indent(snippet, "    ") not in program:
             raise ValueError(f"The guides differ from the executable {example} example")
     if external not in (EXTERNAL / "App/Program.cs").read_text(encoding="utf-8"):
         raise ValueError("The guides differ from the executable ExternalRules example")
+    if snapshot not in (ROOT / "examples/SnapshotRules/Program.cs").read_text(encoding="utf-8"):
+        raise ValueError("The guides differ from the executable SnapshotRules example")
     return setup
 
 
-def restore(package, root, framework, env, examples):
+def restore(package, root, framework, env, examples, companion=None):
     project, = root.glob("*.csproj")
-    reference, = ET.parse(project).findall(".//PackageReference")
-    if (reference.get("Include") != PACKAGE or reference.get("Version") != VERSION
-            or ET.fromstring(examples["xml"]).attrib != reference.attrib):
+    references = ET.parse(project).findall(".//PackageReference")
+    expected = [PACKAGE] if companion is None else sorted([PACKAGE, companion])
+    if sorted(item.attrib["Include"] for item in references) != expected:
+        raise ValueError(f"{project} must reference only {expected}")
+    reference, = [item for item in references if item.get("Include") == PACKAGE]
+    if reference.get("Version") != VERSION or ET.fromstring(examples["xml"]).attrib != reference.attrib:
         raise ValueError(f"{project} and the READMEs must reference the same package under test")
     # Even when a different development build has the same version, use these exact bytes.
     cache = Path(env["NUGET_PACKAGES"])
     target = "-p:TargetFramework=" + framework
     subprocess.run(["dotnet", "restore", target, "--source", str(package.parent), "-p:NuGetAudit=false"],
                    cwd=root, env=env, check=True)
-    if (cache / PACKAGE.lower() / VERSION / package.name.lower()).read_bytes() != package.read_bytes():
-        raise ValueError("The restored analyzer differs from the package under test")
+    for item in references:
+        name, version = item.attrib["Include"], item.attrib["Version"]
+        archive = package.parent / f"{name}.{version}.nupkg"
+        if (cache / name.lower() / version / archive.name.lower()).read_bytes() != archive.read_bytes():
+            raise ValueError(f"The restored {name} differs from the package under test")
 
     def build(stage, expected, *options):
         # SARIF includes informational diagnostics that the console may omit.
@@ -198,6 +234,11 @@ def check_external(package, root, framework, env, examples):
     if lines != examples["external-output"].splitlines():
         raise ValueError(f"Unexpected ExternalRules output {lines}")
 
+    # An allowed price and an allowed rate can still form an unapproved pair.
+    source.write_text(PAIR_PROBE, encoding="utf-8")
+    build("pairs", [("Pricing.Tax(rate: r, price: p)", "PURE005", "note"),
+                    ("Pairs.Mixed", "PURE003", "warning")], "--no-dependencies")
+    source.write_text(original, encoding="utf-8")
     (app / "Probe.cs").write_text(EXTERNAL_PROBE, encoding="utf-8")
     findings = calls + [
         ("AssumePure(typeof(Pricing), nameof(Pricing.Tax), typeof(long))", "PURE004", "warning"),
@@ -254,6 +295,44 @@ def consume(package, root, sdk, framework, examples):
     print(f"PASS {package.name} on {framework} (diagnostics, overrides, QuickStart, exception)", flush=True)
 
 
+def unsafe_snapshot(source):
+    # Distinguish mutable data, ambient state, unsafe bounds and unverified iteration.
+    changed = source.replace("(long)Price", "(long)Environment.TickCount")
+    changed = changed.replace("x > minimum", "x > Environment.TickCount")
+    changed = changed.replace("min <= max ? Math.Clamp(requested, min, max) : 0", "Math.Clamp(requested, min, max)")
+    return changed + SNAPSHOT_PROBE
+
+
+def check_snapshots(package, root, examples):
+    # Keep the package standalone. Only this consumer installs both analyzers.
+    project = ROOT.parent / "Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
+    if not project.exists():
+        return
+    subprocess.run(["dotnet", "pack", project, "-c", "Release", "-o", package.parent,
+                    "--artifacts-path", root / "snapshot-build"], cwd=ROOT, check=True)
+    for sdk, framework in TARGETS:
+        app = root / "SnapshotRules" / framework
+        shutil.copytree(ROOT / "examples/SnapshotRules", app, ignore=shutil.ignore_patterns("bin", "obj"))
+        (app / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
+        env = dict(os.environ, NUGET_PACKAGES=str(app.parent / "packages" / framework))
+        build = restore(package, app, framework, env, examples, companion="Immutive.Immutability")
+        build("snapshot", [])
+        output = app / "bin/Release" / framework
+        dll = output / "SnapshotRules.dll"
+        if list(output.rglob("*.dll")) != [dll]:
+            raise ValueError(f"Unexpected runtime DLLs in {output}")
+        lines = subprocess.check_output(["dotnet", dll], cwd=app, env=env, text=True).splitlines()
+        if lines != examples["snapshot-output"].splitlines():
+            raise ValueError(f"Unexpected SnapshotRules output {lines}")
+
+        source = app / "Program.cs"
+        source.write_text(unsafe_snapshot(source.read_text(encoding="utf-8")), encoding="utf-8")
+        build("unsafe", [("Draft.Quantities", "IMM001", "error"), ("Line.Total", "PURE001", "error"),
+                         ("Orders.HasBulk", "PURE001", "error"), ("Orders.Limit", "PURE002", "error"),
+                         ("Source.Unknown", "PURE003", "error")])
+        print(f"PASS SnapshotRules on {framework} (immutable state, members, LINQ and bounds)", flush=True)
+
+
 def check_invariants(package, root, examples):
     # This optional integration uses both products from a full repository checkout.
     project = ROOT.parent / "StructuralView/src/Immutive.Invariants/Immutive.Invariants.csproj"
@@ -302,6 +381,7 @@ def main():
         examples = inspect_package(package)
         for sdk, framework in TARGETS:
             consume(package, root / framework, sdk, framework, examples)
+        check_snapshots(package, root, examples)
         check_invariants(package, root, examples)
 
 

@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.4" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.5" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -51,7 +51,7 @@ static class Invoice
 | PURE004 | 警告 | 信頼宣言を適用できません。メソッドの引数型と順序、条件の引数名と値の型、宣言の重複を確認します。 |
 | PURE005 | 情報 | この呼び出しは利用者の信頼宣言に依存しています。関連箇所から宣言に戻り、実装が契約を守るか確認します。 |
 
-指定したメソッドごとに PURE001、PURE003、PURE002 の優先順で主な診断を1件報告します。修正後に再ビルドして残る診断を確認します。PURE004 は未使用の宣言にも出ます。PURE005 は検査でたどった該当の呼び出しに別途出ます。情報レベルはコンソールに表示されない場合があります。次の `.editorconfig` で問題をビルドエラーにできます。利用者の仮定に頼る呼び出しも禁止する場合は `dotnet_diagnostic.PURE005.severity = error` を追加します。
+指定したメソッドやラムダ式ごとに PURE001、PURE003、PURE002 の優先順で主な診断を1件報告します。修正後に再ビルドして残る診断を確認します。PURE004 は未使用の宣言にも出ます。PURE005 は検査でたどった該当の呼び出しに別途出ます。情報レベルはコンソールに表示されない場合があります。次の `.editorconfig` で問題をビルドエラーにできます。利用者の仮定に頼る呼び出しも禁止する場合は `dotnet_diagnostic.PURE005.severity = error` を追加します。
 
 ```ini
 [*.cs]
@@ -89,7 +89,7 @@ public static bool MatchesCode(string a, string b, StringComparison mode) =>
 |---|---|
 | 文字列 | 文字列同士の `+`、`==`、`!=`、`??`、`string.Empty`、`Length`、`IsNullOrEmpty`、`IsNullOrWhiteSpace`、文字列2～4個の `Concat` に対応します。数値の暗黙の書式化や `ToUpper()` は未確認です。 |
 | 比較 | 文字列2個の `string.CompareOrdinal` と静的な `string.Equals`、および後者に `Ordinal` または `OrdinalIgnoreCase` を指定する呼び出しが対象です。 |
-| 整数 | 同じ型の int または long に対する `Math.Min`、`Max`、`Abs`、`Clamp` を扱います。`Abs` は最小値を除外できないと PURE002 が出ます。int の場合は `Math.Abs((long)x)` で先に拡張できます。`Clamp` は定数の下限が上限以下と分かる場合に限り、この診断を省きます。 |
+| 整数 | 同じ型の int または long に対する `Math.Min`、`Max`、`Abs`、`Clamp` を扱います。`Abs` は最小値を除外できないと PURE002 が出ます。int の場合は `Math.Abs((long)x)` で先に拡張できます。`Clamp` では定数のほか、比較・短絡評価・早期 return で `min <= max` を確認できます。 |
 
 `dotnet_diagnostic.PURE003.severity = none` で診断を抑制しても、実装は未確認のままです。
 
@@ -159,10 +159,66 @@ ArgumentOutOfRangeException: rate
 
 - `Pricing.Tax(price)` に変えると、宣言と異なるオーバーロードなので PURE003 が出ます。比較方法の確認を外すと `Codes.Match(a, b, mode)` も PURE003 です。呼び出しの直前に値が確定する条件を置くか、許可した定数を渡します。
 - 両属性とも利用側で、宣言型、メソッド名、すべての引数型を宣言順に指定します。引数の型を省けるのは引数なしの場合です。対象は別アセンブリにある公開された非ジェネリック型の、通常の公開静的メソッドです。引数は値渡し、戻り値も含めて下記のスカラー型に限ります。自分のソースや .NET 中核ライブラリの契約は上書きできません。
-- `AssumePureWhen` は `WhenParameter` に実際の引数名、`Is` に同じ型の非 null 定数（bool、int、long、string、列挙型）を指定します。複数の候補は同じ引数名で宣言を繰り返します。条件の異なる引数名、同値の重複、無条件宣言との混在はそのオーバーロードの宣言全体を無効にします。別名の局所変数や任意の式の等価性は推論しません。
+- `AssumePureWhen` は `WhenParameter` に実際の引数名、`Is` に同じ型の非 null 定数（bool、int、long、string、列挙型）を指定します。2つの条件を同時に要求するときは `AndParameter` と `AndIs` を追加します。別の候補は同じ引数名の組み合わせで宣言を繰り返します。たとえば無条件の宣言を外し、`(price, rate)` に `(100, 8)` と `(200, 10)` だけを許すと `Pricing.Tax(100, 10)` は未確認です。最初の組は `WhenParameter = "price", Is = 100, AndParameter = "rate", AndIs = 8` と指定します。引数名の集合の不一致、条件の重複、無条件宣言との混在はそのオーバーロードの宣言全体を無効にします。別名の局所変数や任意の式の等価性は推論しません。
 - `mode is CodeMode.Exact or CodeMode.IgnoreCase` も使えます。省略された引数は呼び出し側で決まる既定値を検査します。メソッド内で対象の引数に代入したり、ラムダ式などが引数をキャプチャしたりすると、事前の条件判定は使いません。
 - ヘルパーを経由する場合、PURE005 は検査対象のメソッド名に表示され、関連箇所に実際の呼び出しと宣言が含まれます。プロジェクト全体の結果はビルドで確認してください。
 - **信頼する実装の確認は利用者の責任です。** 宣言は現在のコンパイルにだけ有効です。呼び出しの引数は検査しますが、外部の本体や初期化は検証しません。同じシグネチャで実装が変わっても検出できないので、依存先の更新時は再確認します。宣言が正しくても例外は伝播します。例では負の税率に対して元の引数名と発生元を確認しています。
+
+## 不変なデータを使って注文を判定する
+
+[注文の実行例](examples/SnapshotRules/Program.cs)では、明細の合計、在庫の確認、大口注文の判定、数量の制限を検査します。明細の `[Immutable]` は Immutive.Immutability にデータの検査を依頼し、`[Pure]` は Purity に計算の検査を依頼します。
+
+```csharp
+[Immutable, Pure]
+public sealed record Line(int Price, int Quantity)
+{
+    public long Total() => (long)Price * Quantity;
+}
+
+public readonly record struct Stock(int Available)
+{
+    [Pure] public bool HasEnough(int quantity) => Available >= quantity;
+}
+
+public static class Orders
+{
+    [Pure]
+    public static bool HasBulk(ImmutableArray<int> quantities, int minimum) =>
+        !quantities.IsDefault && quantities.Any(x => x > minimum);
+
+    [Pure]
+    public static int Limit(int requested, int min, int max) =>
+        min <= max ? Math.Clamp(requested, min, max) : 0;
+}
+```
+
+Purity を先にパッケージ化し、同じディレクトリで実行します。Immutability はこの併用例で使用します。Purity 単独で readonly 構造体、LINQ、引数の関係を検査できます。
+
+```sh
+dotnet pack ../Immutability/src/Immutive.Immutability -c Release -o ./bin/feed
+dotnet restore examples/SnapshotRules --source ./bin/feed
+dotnet run --project examples/SnapshotRules --no-restore
+```
+
+```text
+Total: 1200 cents
+In stock: True
+Bulk order: True
+Limited quantity: 12
+```
+
+### どこに属性を付けるか
+
+- 1つの計算には `[Pure]` を直接付けます。readonly 構造体、または読み取り専用のフィールドを持つ構造体の `readonly` メソッドを検査できます。たとえば `[Pure] public readonly int Age(int start) => Environment.TickCount - start;` では時計を読むため PURE001 が出ます。
+- 計算をまとめたクラスや構造体には `[Pure]` を1つ付けます。partial を含め、その型が直接宣言した通常のメソッドをそれぞれ検査します。メソッドにも同じ属性があっても検査は1回です。コンストラクター、アクセサー、合成されたメソッド、入れ子の型、継承先は一括指定の対象外です。呼び出した getter やヘルパーは引き続きたどります。
+- `[Immutable]` だけでは各メソッドの検査は始まりません。現在のコンパイルで定義した `[Immutable]` の付いた sealed クラスは、基底が object で、Purity が各フィールドの型と読み取り専用であることを確認できた場合に入力として使えます。参照型の引数は `s is not null` などで確認してからメンバーを読みます。検査を抑制したり `[AssumeImmutable]` を付けたりしても Purity の検査を省略できません。
+- 例の `Line.Total` に `Environment.TickCount` を混ぜると PURE001 が出ます。明細に可変の配列を追加すると Immutability は IMM001 を出し、Purity はその明細を使う計算を未確認とします。価格や時刻は引数、複数の数量は `ImmutableArray<int>` で渡せます。
+
+### LINQ とラムダ式
+
+- `ImmutableArray<T>` の値渡し引数、または検査済みの `this` の読み取り専用フィールドや自動プロパティが対象です。初期化を確認したものと同じ配列から `Where` や `Select` をつなぎ、`Any`、`All`、`Count`、`LongCount` で結果を得る式が対象です。初期化前の配列を除く `!quantities.IsDefault` を外すと PURE002 が出ます。空の配列を受け付けないときは `!quantities.IsDefaultOrEmpty` が使えます。
+- その場で実行される1引数のラムダ式では、変更されない外側のスカラー引数を使えます。`minimum` を `Environment.TickCount` に変えると PURE001 が出ます。任意の IEnumerable、捕捉した局所変数、外へ返す遅延クエリ、添字付きのオーバーロードは未確認です。
+- 単独のラムダ式も `Func<int, int> twice = [Pure] static (int x) => x * 2;` のように指定できます。捕捉した値が後で変わり得るため、外側の変数は引数にします。
 
 ## 例外とスタックトレース
 
@@ -174,8 +230,8 @@ System.Exception、InvalidOperationException、ArgumentException、ArgumentNullE
 
 ## 対応範囲と検証
 
-- 通常の静的メソッドに `Immutive.Purity.PureAttribute` を付けます。同じ短い名前の別属性は対象外です。同じコンパイル内のヘルパーや対応する getter は属性がなくてもたどります。
-- bool、int、long、decimal、string、列挙型の戻り値、これらの型の値渡し引数と、フィールドがこれらの型の位置指定 readonly record struct の引数に対応します。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。
-- 未対応のシグネチャや外部実装、型初期化、再帰、解析の上限到達は PURE003 です。指定したメソッドごとに演算4,096件、探索の深さ128段を上限とします。個々の事前判定は同じ値渡し引数について、最大256ステップ、論理条件の深さ64まで調べます。条件を確認できない場合は診断が残ります。
+- 通常のメソッド、ラムダ式、クラス、構造体に `Immutive.Purity.PureAttribute` を付けます。同じ短い名前の別属性は対象外です。同じコンパイル内のヘルパーや対応する getter は属性がなくてもたどります。
+- bool、int、long、decimal、string、列挙型の戻り値、これらの型の値渡し引数と前述の入力に対応します。ジェネリックや循環を含む独自の型、未対応のフィールドは未確認です。入力の検査では型とフィールドを合わせて256件まで調べます。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。
+- 未対応のシグネチャや外部実装、型初期化、再帰、解析の上限到達は PURE003 です。指定したメソッドやラムダ式ごとに演算4,096件、探索の深さ128段を上限とします。個々の事前判定は値渡し引数について、最大256ステップ、論理条件の深さ64まで調べます。条件を確認できない場合は診断が残ります。
 - 診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。
 - このディレクトリで `python3 -B eng/ci.py` を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。
