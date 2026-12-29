@@ -3,7 +3,7 @@ using Immutive.ValueCollections;
 namespace BusinessDataManagement;
 
 // Optional comparison only. The ledger still reserves units, not line occurrences.
-internal static class OrderIndexes
+internal static partial class OrderIndexes
 {
     private readonly record struct Entry(long OrderId, int LineId, int Sku, int Quantity);
 
