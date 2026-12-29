@@ -1,0 +1,7 @@
+case,pairs,hand_ns,alpha_ns,paired_ratio,hand_max_bytes,alpha_max_bytes
+local-accepted,80,2.75,13.10,4.79,0,0
+local-mixed,80,3.25,12.70,3.97,0,0
+rule-accepted,80,2.82,3.16,1.07,0,0
+rule-mixed,80,3.15,3.72,1.15,0,0
+durable-normal,80,85.83,105.77,1.26,0,0
+durable-recovery,80,95.98,133.89,1.40,0,0

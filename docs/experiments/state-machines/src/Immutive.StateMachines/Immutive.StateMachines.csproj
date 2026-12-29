@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>0.1.0-alpha.1</Version>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <DebugType>embedded</DebugType>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../packages</PackageOutputPath>
+    <PackageId>Immutive.StateMachines</PackageId>
+    <Authors>Immutive</Authors>
+    <Description>Typed transitions over immutable values, with optional journaled recovery for a single external effect. Local alpha for .NET 10.</Description>
+    <PackageTags>state-machine;immutable;recovery;csharp</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/Immutive/Immutive</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/spike/414-state-machines-alpha/docs/experiments/state-machines</PackageProjectUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md;../../README.ja.md;../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
