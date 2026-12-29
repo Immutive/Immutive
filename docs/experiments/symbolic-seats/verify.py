@@ -16,8 +16,9 @@ def verify(out, cpu):
     subprocess.run(['dotnet', 'build', '-c', 'Release'], env=env, check=True)
 
     def run(name, *args, status=0):
-        result = subprocess.run([*py, *args], env=env, stdout=subprocess.PIPE, text=True)
-        if result.returncode != status:
+        result = subprocess.run([*py, *args], env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True)
+        if result.returncode != status or not result.stdout.strip():
             print(result.stdout)
             raise RuntimeError(name)
         (out/name).write_text(result.stdout)
