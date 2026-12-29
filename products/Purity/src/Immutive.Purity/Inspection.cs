@@ -38,7 +38,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
 
     // A single actionable finding per entry point. Keep searching after an unsupported
     // expression so it cannot hide a known effect elsewhere in the same calculation.
-    private void Report(DiagnosticDescriptor rule, Location site, string reason)
+    private void Report(DiagnosticDescriptor rule, Location site, string reason, string? referencedPath = null)
     {
         if (result != null && (result.Descriptor == PurityAnalyzer.Effect ||
             result.Descriptor == rule || rule == PurityAnalyzer.MayThrow)) return;
@@ -46,9 +46,12 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         // indirect finding at this caller's edge so live document analysis
         // can show it even when the body is in a different or generated file.
         bool indirect = contracts.PureByDefault && path.Count > 1 && !site.Equals(firstCall);
+        var displayPath = string.Join(" -> ", path);
+        if (referencedPath != null) displayPath += " -> " + referencedPath;
+        if (consumer != null) referenceFinding = (displayPath, reason);
         result = Diagnostic.Create(rule, inRootInitializer ? root : indirect ? firstCall : site, contracts.Severity(rule),
             additionalLocations: inRootInitializer ? [site] : indirect ? [site, root] : path.Count > 1 ? [root] : null,
-            properties: null, messageArgs: [string.Join(" -> ", path), reason]);
+            properties: null, messageArgs: [displayPath, reason]);
     }
 
     internal static bool Scalar(ITypeSymbol? type) => type?.SpecialType is

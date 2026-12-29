@@ -8,6 +8,7 @@ internal sealed partial class Inspection
 {
     private Compilation? consumer;
     private int referenceDepth;
+    private (string Path, string Reason) referenceFinding;
 
     // A workspace can supply a live CompilationReference. Recheck the actual
     // source from that snapshot, including the producer's choice of defaults.
@@ -47,8 +48,10 @@ internal sealed partial class Inspection
         var result = nested.Check(method, method.DeclaringSyntaxReferences[0].GetSyntax(token).GetLocation());
         remaining = nested.remaining;
         inputBudget = nested.inputBudget;
+        // Preserve the chain as data. Inserting a formatted diagnostic into
+        // another one would repeat its advice at every project boundary.
         if (result != null)
-            Report(result.Descriptor, site, "referenced project: " + result.GetMessage(System.Globalization.CultureInfo.InvariantCulture));
+            Report(result.Descriptor, site, nested.referenceFinding.Reason, nested.referenceFinding.Path);
         return true;
     }
 }

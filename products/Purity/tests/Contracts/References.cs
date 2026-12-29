@@ -123,6 +123,12 @@ internal static class References
                 }
                 var diagnostics = await client.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
                 var location = expected == "PURE001" && site.Contains("TickCount") ? "System.Environment.TickCount" : site;
+                if (diagnostics is [{ Id: "PURE001" } effect])
+                {
+                    var message = effect.GetMessage(System.Globalization.CultureInfo.InvariantCulture);
+                    if (message.Split("Pass external values").Length != 2)
+                        throw new Exception($"Expected one suggestion: {message}");
+                }
                 if (expected == null ? !diagnostics.IsEmpty :
                     diagnostics.Length != 1 || diagnostics[0].Id != expected ||
                     diagnostics[0].Severity != (expected == "PURE002" ? DiagnosticSeverity.Info : DiagnosticSeverity.Error) ||
