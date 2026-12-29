@@ -7,14 +7,14 @@ from pathlib import Path
 
 if __package__:
     from . import packages
-    from .route import manifest, INV, IMM, ROOT
+    from .route import check_manifest, INV, IMM, PURITY, ROOT
 else:
     import packages
-    from route import manifest, INV, IMM, ROOT
+    from route import check_manifest, INV, IMM, PURITY, ROOT
 
 
 def directory(key):
-    product = manifest()[key]
+    product = check_manifest()[key]
     # The shipping source for Invariants remains under StructuralView for Source Link.
     return ROOT / ("products/Invariants" if key == INV else product["root"])
 
@@ -27,9 +27,9 @@ def check(key, release_packages=None):
 
 
 def verify_package(key):
-    if key != IMM:  # Immutability already packs and consumes its analyzer in both jobs.
+    if key not in (IMM, PURITY):  # Each analyzer packs and consumes its own package on both OSes.
         with TemporaryDirectory() as directory:
-            packages.pack(Path(directory), only=manifest()[key]["packages"])
+            packages.pack(Path(directory), only=check_manifest()[key]["packages"])
 
 
 if __name__ == "__main__":

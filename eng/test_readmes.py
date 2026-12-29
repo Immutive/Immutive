@@ -28,7 +28,7 @@ class ReadmeTests(unittest.TestCase):
             self.assertLessEqual(len(tags), 1, f"Different installation targets for {name}: {tags}")
 
     def test_language_pairs(self):
-        for directory in (".", "portal", "assurance", "products/Immutability",
+        for directory in (".", "portal", "assurance", "products/Immutability", "products/Purity",
                           "products/Immutability/eng/poc-imm", "products/Invariants", "products/StructuralView",
                           "products/ValueCollections"):
             with self.subTest(directory=directory):

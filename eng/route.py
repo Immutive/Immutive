@@ -17,9 +17,13 @@ else:
     from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, VC_PROJECT_URL
 
 ROOT = Path(__file__).resolve().parents[1]
+# Tag, candidate, assurance and Pages readers share the four release units.
 SV, INV, VC, IMM = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability")
+PURITY = "purity"
+CHECK_PRODUCTS = (*PRODUCTS, PURITY)
 SV_ROOT = "products/StructuralView"
-ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability"}
+ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability",
+         PURITY: "products/Purity"}
 SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 PRERELEASE_NUMBER = r"[1-9][0-9]*"
@@ -59,20 +63,28 @@ def read(path):
 
 
 def manifest(root=ROOT):
+    """Release units only. Adding a development product must not enable a release path."""
+    products = check_manifest(root)
+    return {key: products[key] for key in PRODUCTS}
+
+
+def check_manifest(root=ROOT):
+    """All products covered by build checks and dependency audits."""
     products = read(root / "eng/products.json")
-    require(set(products) == set(PRODUCTS), "Unexpected product set")
+    require(set(products) == set(CHECK_PRODUCTS), "Unexpected product set")
     expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
-                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID]}
+                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], PURITY: ["Immutive.Purity"]}
     for name, product in products.items():
+        prefix = name + "/v" if name in PRODUCTS else None
         require(set(product) == {"tagPrefix", "root", "packages", "dependsOn"}
-                and product["tagPrefix"] == name + "/v" and product["root"] == ROOTS[name]
+                and product["tagPrefix"] == prefix and product["root"] == ROOTS[name]
                 and product["dependsOn"] == ([INV] if name == SV else []), f"Invalid rule for {name}")
         require(product["packages"] == expected[name], f"Unexpected package group for {name}")
     return products
 
 
 def ordered(items):
-    return [name for name in PRODUCTS if name in items]
+    return [name for name in CHECK_PRODUCTS if name in items]
 
 
 def scope(path):
@@ -80,15 +92,17 @@ def scope(path):
     parts = path.split("/")
     if len(parts) < 3 or parts[0] not in ("products", "checks") or any(
             part in ("", ".", "..") or "\\" in part for part in parts):
-        return set(PRODUCTS)
+        return set(CHECK_PRODUCTS)
     if parts[1] == "ValueCollections":
         return {VC}
     if parts[1] == "Immutability":
         return {IMM}
+    if parts[1] == "Purity":
+        return {PURITY}
     if parts[1] == "Invariants":
         return {INV}
     if parts[1] != "StructuralView":
-        return set(PRODUCTS)
+        return set(CHECK_PRODUCTS)
     if parts[2] == "src" and len(parts) >= 5:
         if parts[3] in ("Immutive.Invariants", "Immutive.Invariants.Generator"):
             return {INV}
@@ -132,7 +146,7 @@ def select(paths, products, fallback=None):
         if not documentation(path) and not path.startswith(("design/", "portal/")) and path not in SITE_TOOLS:
             direct.update(scope(path))
     if not paths or fallback:
-        direct = set(PRODUCTS)
+        direct = set(CHECK_PRODUCTS)
         fallback = fallback or "empty"
     affected = direct.copy()
     # Downstream consumers are verified, never automatically re-released.
@@ -165,10 +179,10 @@ def route(base, head, products, root=ROOT):
 
 
 def source_owner(root, relative):
-    """Assign each production csproj to a release unit."""
+    """Assign each production csproj to its product."""
     first = relative.parts[0]
     if root != SV_ROOT:
-        return VC if root == ROOTS[VC] else IMM
+        return next(key for key, path in ROOTS.items() if root == path)
     if first in ("Immutive.Invariants", "Immutive.Invariants.Generator"):
         return INV
     require(first == "StructuralView" or first.startswith("StructuralView."), f"Unexpected project {relative}")
@@ -247,7 +261,7 @@ def audit(products, root=ROOT):
     shared = {name: sorted(users) for name, users in consumers.items()}
     require(shared == SHARED_INPUTS, f"Review shared input ownership {shared}")
     require({p.casefold() for p in found} == set(owners), "Missing package project")
-    return dict(products=list(PRODUCTS), packages=len(found), projects=len(projects),
+    return dict(products=list(CHECK_PRODUCTS), packages=len(found), projects=len(projects),
                 references=refs, linkedSources=sorted(links), sharedInputs=shared)
 
 
@@ -363,7 +377,7 @@ def main():
     parser.add_argument("--feed", type=Path)
     parser.add_argument("--tag")
     args = parser.parse_args()
-    products = manifest()
+    products = check_manifest()
     if args.candidate:
         result = candidate(products, args.candidate, args.version, args.feed, args.head, args.tag)
     elif any(x is not None for x in (args.feed, args.tag, args.version)):

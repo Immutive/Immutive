@@ -7,13 +7,13 @@ import sys
 
 if __package__:
     from .cycle_clock import prose
-    from .route import manifest, SHA
+    from .route import check_manifest, SHA
 else:
     from cycle_clock import prose
-    from route import manifest, SHA
+    from route import check_manifest, SHA
 
 FIELDS = ("AI-Design", "AI-Implementation", "AI-Tests", "Evidence", "Remaining")
-PRODUCTS = ("StructuralView", "Invariants", "ValueCollections", "Immutability")
+PRODUCTS = ("StructuralView", "Invariants", "ValueCollections", "Immutability", "Purity")
 PLACEHOLDER = re.compile(r"TODO|TBD|FIXME|placeholder|プレースホルダー|後で記入|あとで記入|未記入|"
                          r"(?:記入|入力|記載)してください|<!--|\.\.\.|…{2,}|[○〇×□]{2,}", re.I)
 
@@ -23,7 +23,7 @@ def validate(paths, body):
                or p in ("assurance/report.py", "assurance/profiles.py", "assurance/profiles.json",
                         "assurance/inventory.py") for p in paths):
         return False
-    if {name.lower() for name in PRODUCTS} != set(manifest()):
+    if {name.lower() for name in PRODUCTS} != set(check_manifest()):
         raise ValueError("Review the product list")
     lines = prose(body).splitlines()
     for field in (*FIELDS, *("- " + name for name in PRODUCTS)):
