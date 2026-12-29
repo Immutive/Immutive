@@ -2,7 +2,9 @@
 
 From products/Purity run python3 -B eng/performance.py --package FILE --out FILE.
 The timings include compiler startup but exclude restore, result checks and runtime.
-The build RSS on Linux is the largest process high-water mark, not a sum.
+Linux wait4 reports user and system CPU including reaped children, and
+the largest process RSS high-water mark. Record the first clean build
+after restore separately from the paired rebuilds.
 """
 
 import argparse
@@ -27,6 +29,7 @@ SDK = "10.0.405"
 TARGET = "net10.0"
 ARMS = ("control", "package")
 SIZES = (8, 128)
+BUILD_METRICS = ("elapsed_ns", "cpu_ns", "max_rss_kib")
 BUILD = ("build", "-c", "Release", "--no-restore", "--no-incremental", "-m:1", "-tl:off",
          "-p:UseSharedCompilation=false", "-v:q")
 
@@ -70,7 +73,8 @@ def invoke(folder, *args):
         output = log.read()
         if p.returncode:
             raise RuntimeError(output)
-        return output.strip(), {"elapsed_ns": elapsed, "max_rss_kib": usage.ru_maxrss}
+        return output.strip(), {"elapsed_ns": elapsed, "cpu_ns": round((usage.ru_utime + usage.ru_stime) * 1e9),
+                                "max_rss_kib": usage.ru_maxrss}
 
 
 def run(folder, *args):
@@ -126,10 +130,12 @@ def measure(temp, runner, size, pairs):
     root = temp / str(size)
     root.mkdir()
     folders = {arm: prepare(root, arm, size) for arm in ARMS}
-    # Confirm the analyzer actually runs in MSBuild before timing. A missing
+    initial, sizes = {}, {}
+    for arm, folder in folders.items():
+        initial[arm], sizes[arm] = build(folder, size)
+    # Confirm the analyzer actually runs in MSBuild before the pairs. A missing
     # diagnostic or an unrelated compiler failure invalidates the measurement.
     clock_probe(folders["package"] / "Adjuster.cs", "n + delta", "n + System.Environment.TickCount")
-    sizes = {arm: build(folder, size)[1] for arm, folder in folders.items()}
     rows = []
     for i in range(pairs):
         order = ARMS if i % 2 == 0 else ARMS[::-1]
@@ -140,14 +146,14 @@ def measure(temp, runner, size, pairs):
                 raise ValueError("Build output changed between runs")
         rows.append(row)
     summary = {}
-    for key in ("elapsed_ns", "max_rss_kib"):
+    for key in BUILD_METRICS:
         control, package = ([row[arm][key] for row in rows] for arm in ARMS)
         ratios = [tested / baseline for tested, baseline in zip(package, control)]
         summary[key] = {"control": summarize(control), "package": summarize(package),
                         "paired_ratio": summarize(ratios),
                         "paired_delta": summarize([tested - baseline for tested, baseline in zip(package, control)])}
     metrics = json.loads(run(temp, runner, folders["package"]))
-    return {"callers": size, "artifacts": sizes, "samples": rows, "summary": summary,
+    return {"callers": size, "artifacts": sizes, "initial_build": initial, "samples": rows, "summary": summary,
             "within_10_percent": summary["elapsed_ns"]["paired_ratio"]["median"] <= 1.10,
             "roslyn": metrics}
 

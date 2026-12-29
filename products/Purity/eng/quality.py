@@ -46,7 +46,8 @@ def field(output):
             "PASS Controls clock=17 guid=17 mutable=17 indirect=17" in output.splitlines() and
             output.rstrip().endswith(f"PASS Field checked {total} injected clock reads"), "Incomplete field run")
     transfer = {}
-    for name, expected in (("LegacyOrders", 5), ("LegacyOrdersOptIn", 5), ("Playground", 2)):
+    for name, expected in (("LegacyOrders", 5), ("LegacyOrdersOptIn", 5), ("Playground", 2),
+                           ("DisplaySource", 2), ("DisplayDll", 2)):
         row, = re.findall(rf"^Transfer {name} total=(\d+) clean=(\d+) effect=(\d+) risk=(\d+) unknown=(\d+)$",
                           output, re.M)
         n, good, bad, risk_count, unverified = map(int, row)
@@ -100,6 +101,8 @@ def measure(package, out, collector, pairs, baseline=None):
     coverage = contracts(package, out, collector)
     result = field(run("dotnet", "run", "--project", "tests/Field", "-c", "Release", "--",
                        "--package", package, log=out / "field.log"))
+    require(result["transfers"]["DisplaySource"]["clean"] == 2 and
+            result["transfers"]["DisplayDll"]["unknown"] == 2, "Unexpected project or DLL verification")
     arguments = ["--package", package, "--out", out / "performance.json"]
     if baseline:
         previous = sha256(baseline.read_bytes()).hexdigest()
@@ -133,17 +136,29 @@ def measure(package, out, collector, pairs, baseline=None):
         data["baseline"] = dict(**perf["versions"]["baseline"], field=prior)
     for w in perf["workloads"]:
         suffix = {8: "_8", 128: "", None: "_legacy"}[w["callers"]]
-        timing = w["summary"]["elapsed_ns"]
-        edits = (w["roslyn"]["package"] if baseline else w["roslyn"])["edits"]
+        roslyn = w["roslyn"]["package"] if baseline else w["roslyn"]
+        edits = roslyn["edits"]
+        timings = w["summary"]
+        ratio = "package_over_control" if baseline else "paired_ratio"
         if baseline:
             for name in ("package_over_baseline", "baseline_over_control"):
-                data["metrics"].append(dict(name=name + suffix, value=round(timing[name]["median"], 5), unit="x"))
+                for key, prefix in (("elapsed_ns", ""), ("cpu_ns", "cpu_"), ("max_rss_kib", "rss_")):
+                    data["metrics"].append(dict(name=prefix + name + suffix,
+                                                value=round(timings[key][name]["median"], 5), unit="x"))
         artifacts = w["artifacts"]["package"]
         measures = [
                 ("consumer_dll", artifacts["dll_bytes"], "B"),
-                ("paired_build_ratio", timing["package_over_control" if baseline else "paired_ratio"]["median"], "x"),
+                ("paired_build_ratio", timings["elapsed_ns"][ratio]["median"], "x"),
+                ("paired_cpu_ratio", timings["cpu_ns"][ratio]["median"], "x"),
+                ("paired_rss_ratio", timings["max_rss_kib"][ratio]["median"], "x"),
+                ("initial_document", roslyn["initial"]["document_ms"], "ms"),
+                ("initial_document_allocation", roslyn["initial"]["document_allocated_bytes"], "B"),
+                ("initial_full", roslyn["initial"]["subsequent_build_ms"], "ms"),
+                ("initial_full_allocation", roslyn["initial"]["subsequent_build_allocated_bytes"], "B"),
                 ("document_median", median(e["document_ms"] for e in edits), "ms"),
-                ("document_allocation_median", median(e["document_allocated_bytes"] for e in edits), "B")]
+                ("document_allocation_median", median(e["document_allocated_bytes"] for e in edits), "B"),
+                ("full_median", median(e["subsequent_build_ms"] for e in edits), "ms"),
+                ("full_allocation_median", median(e["subsequent_build_allocated_bytes"] for e in edits), "B")]
         if w["callers"]:
             measures.extend([("generated_source", artifacts["generated_source_bytes"], "B"),
                              ("consumer_il", artifacts["il_bytes"], "B")])
@@ -159,11 +174,14 @@ def measure(package, out, collector, pairs, baseline=None):
         *[f"{key} で副作用を検証できたのは {x['verified']}/{x['total']} 件。既存17件とは別に集計。"
           for key, x in result["transfers"].items()],
         f"SDK {perf['sdk']} で復元後に順序を入れ替えて {pairs} 組を再ビルド。末尾 _8 は8呼び出し、_legacy は受注例、他は128呼び出し。"
-        "時間比は各組の導入後÷導入前の中央値。詳細は performance.json を参照。",
-        "文書編集の割当はプロセス全体。実際の IDE での操作時間、実行中の取消応答、一般のプロジェクトでの上限は未確認。"]
+        "比率は各組の比の中央値。復元後の初回ビルドは別途 performance.json の initial_build に記録。",
+        "ビルドの CPU 時間は Linux wait4 のユーザー時間とシステム時間の和。RSS はプロセスごとの最大値。"
+        "10% の目標は経過時間の導入後÷導入前で判定。",
+        "Roslyn の1文書と続く全体の診断は、予熱3回の初回と予熱後の6編集の中央値を別に記録。"
+        "コンパイルの準備は除外。割当はプロセス全体。IDE の操作時間、実行中の取消応答、一般のプロジェクトでの上限は未確認。"]
     if baseline:
-        data["limitations"].append(f"beta.1 の選定分は {prior['verified']}/{prior['total']} 件。"
-            "受注例は全条件で Immutability を使用。比較のため両版の PURE003 を警告として記録。")
+        data["limitations"].append(f"beta.2 の選定分は {prior['verified']}/{prior['total']} 件。"
+            "受注例は全条件で Immutability を使用。両版で既定の重大度と例外の診断位置を確認。")
     common.check_results(data)
     return data
 
@@ -190,7 +208,7 @@ if __name__ == "__main__":
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--collector", default="dotnet-coverage")
-    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local beta.1 and LegacyOrders")
+    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local beta.2 and LegacyOrders")
     parser.add_argument("--pairs", type=int)
     args = parser.parse_args()
     block = 6 if args.baseline else 2

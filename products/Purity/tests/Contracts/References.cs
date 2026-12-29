@@ -37,16 +37,121 @@ internal static class References
             "PURE003", "PURE004", "PURE004");
         await Check(image, pin, "PURE005");
         await Check(source.ToMetadataReference(), "");
+        await Projects();
         Console.WriteLine($"PASS Purity referenced project and DLL contracts ({passed} cases)");
+
+        async Task Projects()
+        {
+            const string ordinary = "public static int Price(int x) => x * 2;";
+            const string defaults = "[assembly: PureByDefault] ";
+            await Call("[Pure]", ordinary);
+            await Call(defaults, ordinary);
+            await Call(defaults, "public static int Price(int x) => System.Environment.TickCount;", "PURE001");
+            await Call(defaults, "[Impure] " + ordinary, "PURE001");
+            await Call("[Impure]", "[Pure] " + ordinary);
+            await Call("[Pure]", "[Impure] " + ordinary, "PURE001");
+            await Call("[Pure]", "static Cost() { } " + ordinary, "PURE003");
+            await Call(defaults, "public static int Price(int x) => 20 / x;", "PURE002");
+            await Call(defaults, ordinary, "PURE001", "Cost.Price(System.Environment.TickCount)");
+            await Call("[Pure]", "public static int Rate => 3;", null, "Cost.Rate");
+            await Call("", "[Pure] public static int Rate { get => 3; }", null, "Cost.Rate");
+            await Call("", "public static int Rate { [Pure] get => 3; }", null, "Cost.Rate");
+            await Call("", "public static int Rate => 3;", "PURE003", "Cost.Rate");
+            await Call(defaults, "public static int Rate => System.Environment.TickCount;", "PURE001", "Cost.Rate");
+            await Call("[Pure]", "public static int Rate { [Impure] get => 3; }", "PURE001", "Cost.Rate");
+            await Call(defaults, "public static int Rate { get; } = 3;", "PURE003", "Cost.Rate");
+            await Call(defaults, "public static int Rate { get; set; }", "PURE001", "Cost.Rate");
+            await Call(defaults, """
+                public static int Rate {
+                    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]
+                    get => 3;
+                }
+                """, "PURE003", "Cost.Rate");
+
+            // A linked tree can mean different things in each project.
+            // In the producer this reads the clock. Binding the same syntax
+            // in Client would turn it into a constant and silently accept it.
+            var shared = CSharpSyntaxTree.ParseText(
+                "public static class Cost { public static int Price(int x) => Rate.Value; }", path: "Shared.cs");
+            var linked = Build("Linked", "static class Rate { public static int Value => System.Environment.TickCount; }", [])
+                .AddSyntaxTrees(shared);
+            await Client([linked.ToMetadataReference(aliases: ["pricing"])], "PURE003", "pricing::Cost.Price(1)", shared);
+
+            var leaf = Project("Rates", "[Pure] public static class Rate { public static int Read(int x) => x; }");
+            var clock = Project("Rates", "[Pure] public static class Rate { public static int Read(int x) => System.Environment.TickCount; }");
+            var price = Middle(leaf);
+            await Client([price, leaf]);
+            await Client([Middle(clock), clock], "PURE001");
+            await Client([price, leaf]);
+            await Client([price, clock], "PURE003"); // Same assembly identity, different compilation.
+            await Client([price], "PURE003");
+            var dll = Emit((CSharpCompilation)leaf.Compilation);
+            await Client([Middle(dll), dll], "PURE003");
+            var assumed = Project("Pricing", """
+                [assembly: AssumePure(typeof(Rate), nameof(Rate.Read), typeof(int))]
+                [Pure] public static class Cost { public static int Price(int x) => Rate.Read(x); }
+                """, dll);
+            await Client([assumed, dll], "PURE003");
+            var middle = Project("Tax", "[Pure] public static class Tax { public static int Read(int x) => Rate.Read(x); }", leaf);
+            await Client([Middle(middle, "Tax", leaf), middle, leaf]);
+            var extra = Project("Fee", "[Pure] public static class Fee { public static int Read(int x) => Tax.Read(x); }", middle, leaf);
+            await Client([Middle(extra, "Fee", middle, leaf), extra, middle, leaf], "PURE003");
+            var large = Project("Budget", "[Pure] public static class Cost { public static int Price(int x) { " +
+                string.Concat(Enumerable.Repeat("x = x + 1;", 800)) + "return x; } }");
+            await Client([large], "PURE003");
+            await Client([price, leaf]);
+
+            CompilationReference Middle(MetadataReference rate, string type = "Rate", params MetadataReference[] others) =>
+                Project("Pricing", defaults + "public static class Cost { public static int Price(int x) => " + type + ".Read(x); }", [rate, ..others]);
+
+            Task Call(string scope, string body, string? expected = null, string site = "Cost.Price(1)") =>
+                Client([Project("Pricing", $"{scope} public static class Cost {{ {body} }}")], expected, site);
+
+            CompilationReference Project(string name, string body, params MetadataReference[] dependencies) =>
+                Build(name, "using Immutive.Purity; " + body, dependencies).ToMetadataReference();
+
+            async Task Client(MetadataReference[] dependencies, string? expected = null, string site = "Cost.Price(1)",
+                SyntaxTree? linkedFile = null)
+            {
+                var alias = linkedFile == null ? "" : "extern alias pricing;";
+                var client = Build("Client", $"{alias} using Immutive.Purity; [assembly: PureByDefault] static class C {{ static int F() => {site}; }}", dependencies);
+                if (linkedFile != null)
+                {
+                    client = client.AddSyntaxTrees(linkedFile, CSharpSyntaxTree.ParseText("static class Rate { public const int Value = 1; }"));
+                    if (client.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+                        throw new Exception("Invalid linked project");
+                }
+                var diagnostics = await client.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+                var location = expected == "PURE001" && site.Contains("TickCount") ? "System.Environment.TickCount" : site;
+                if (diagnostics is [{ Id: "PURE001" } effect])
+                {
+                    var message = effect.GetMessage(System.Globalization.CultureInfo.InvariantCulture);
+                    if (message.Split("Pass external values").Length != 2)
+                        throw new Exception($"Expected one suggestion: {message}");
+                }
+                if (expected == null ? !diagnostics.IsEmpty :
+                    diagnostics.Length != 1 || diagnostics[0].Id != expected ||
+                    diagnostics[0].Severity != (expected == "PURE002" ? DiagnosticSeverity.Info : DiagnosticSeverity.Error) ||
+                    diagnostics[0].Location.SourceTree?.FilePath != "Client.cs" ||
+                    diagnostics[0].Location.SourceTree!.GetText().ToString(diagnostics[0].Location.SourceSpan) != location)
+                    throw new Exception($"Project case {passed + 1}: expected {expected} on {location}, got {string.Join(", ", diagnostics)}");
+                passed++;
+            }
+        }
 
         CSharpCompilation Compile(string name, string expression, string marker = "[Pure]", MetadataReference? reference = null)
         {
             string text = reference == null
                 ? $"using Immutive.Purity; public static class Cost {{ {marker} public static int Price(int x) => {expression}; }}"
                 : $"using Immutive.Purity; {expression}\nstatic class Total {{ [Pure] static int Get() => Cost.Price(1); }}";
+            return Build(name, text, reference == null ? [] : [reference]);
+        }
+
+        CSharpCompilation Build(string name, string text, MetadataReference[] dependencies)
+        {
             var input = CSharpCompilation.Create(name, [CSharpSyntaxTree.ParseText(text, path: name + ".cs")],
                 framework, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, deterministic: true));
-            if (reference != null) input = input.AddReferences(reference);
+            input = input.AddReferences(dependencies);
             CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(input,
                 out var result, out var generated);
             var errors = result.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Concat(generated);
