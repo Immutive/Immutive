@@ -16,6 +16,28 @@ public sealed class MarkerGenerator : IIncrementalGenerator
                     /// <summary>Ask the analyzer to check this method and its callees for hidden state and effects.</summary>
                     [global::System.AttributeUsage(global::System.AttributeTargets.Method, Inherited = false)]
                     internal sealed class PureAttribute : global::System.Attribute { }
+
+                    /// <summary>Trust one external static overload in this compilation. The method may still throw.</summary>
+                    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
+                    internal sealed class AssumePureAttribute : global::System.Attribute
+                    {
+                        /// <summary>Specify the declaring type, method name and every parameter type in order.</summary>
+                        public AssumePureAttribute(global::System.Type declaringType, string methodName,
+                            params global::System.Type[] parameterTypes) { }
+                    }
+
+                    /// <summary>Trust one external static overload only for a specified argument value.</summary>
+                    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
+                    internal sealed class AssumePureWhenAttribute : global::System.Attribute
+                    {
+                        /// <summary>Specify all parameter types, then set WhenParameter and Is. The method may still throw.</summary>
+                        public AssumePureWhenAttribute(global::System.Type declaringType, string methodName,
+                            params global::System.Type[] parameterTypes) { }
+                        /// <summary>Exact parameter name in the referenced method.</summary>
+                        public string WhenParameter { get; set; }
+                        /// <summary>Non-null constant of that parameter's type. Repeat the attribute for alternatives.</summary>
+                        public object Is { get; set; }
+                    }
                 }
                 """, Encoding.UTF8)));
 }

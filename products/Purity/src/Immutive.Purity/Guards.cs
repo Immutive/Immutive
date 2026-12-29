@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Operations;
+using System.Collections.Immutable;
 
 namespace Immutive.Purity;
 
@@ -7,7 +8,10 @@ namespace Immutive.Purity;
 // to parameters, by-ref arguments, intercepted calls and unmodeled control flow.
 internal static class Guards
 {
-    private enum Fact { NonZero, NotMinusOne, NonNull, ExcludesMinimum, Ordinal }
+    private enum Fact { NonZero, NotMinusOne, NonNull, ExcludesMinimum, OneOf }
+
+    private static readonly ImmutableArray<object> OrdinalModes =
+        [(int)System.StringComparison.Ordinal, (int)System.StringComparison.OrdinalIgnoreCase];
 
     internal static bool IsSafeDivisor(IOperation use, IParameterSymbol parameter) =>
         Proves(use, parameter, Fact.NonZero) && Proves(use, parameter, Fact.NotMinusOne);
@@ -19,14 +23,19 @@ internal static class Guards
         Proves(use, parameter, Fact.ExcludesMinimum);
 
     // The caller has already matched the System.StringComparison parameter.
-    internal static bool IsOrdinal(IOperation argument) =>
-        OrdinalValue(argument) ||
-        argument is IParameterReferenceOperation p && Proves(argument, p.Parameter, Fact.Ordinal);
+    internal static bool IsOrdinal(IOperation argument) => IsOneOf(argument, OrdinalModes);
 
-    private static bool OrdinalValue(IOperation value) =>
-        value.ConstantValue.Value is (int)System.StringComparison.Ordinal or (int)System.StringComparison.OrdinalIgnoreCase;
+    // The caller validates the parameter and allowed values against the resolved
+    // signature. Keep Roslyn's boxed types, including unsigned enum constants.
+    internal static bool IsOneOf(IOperation argument, ImmutableArray<object> allowed) =>
+        !allowed.IsDefaultOrEmpty && (AllowedConstant(argument, allowed) ||
+            argument is IParameterReferenceOperation p && Proves(argument, p.Parameter, Fact.OneOf, allowed));
 
-    private static bool Proves(IOperation use, IParameterSymbol parameter, Fact fact)
+    private static bool AllowedConstant(IOperation value, ImmutableArray<object> allowed) =>
+        value.ConstantValue.Value is { } constant && allowed.Contains(constant);
+
+    private static bool Proves(IOperation use, IParameterSymbol parameter, Fact fact,
+        ImmutableArray<object> allowed = default)
     {
         if (parameter.RefKind != RefKind.None) return false;
         // Bound both the enclosing walk and the total cost of inspecting conditions.
@@ -61,6 +70,17 @@ internal static class Guards
             if (condition is IUnaryOperation { OperatorMethod: null, IsLifted: false,
                     OperatorKind: UnaryOperatorKind.Not } negation)
                 return Implies(negation.Operand, !whenTrue, depth + 1);
+            if (fact == Fact.OneOf && condition is IIsPatternOperation match && Same(match.Value, parameter))
+                return Implies(match.Pattern, whenTrue, depth + 1);
+            if (condition is INegatedPatternOperation not)
+                return Implies(not.Pattern, !whenTrue, depth + 1);
+            if (condition is IBinaryPatternOperation binary)
+            {
+                bool left = Implies(binary.LeftPattern, whenTrue, depth + 1);
+                return whenTrue == (binary.OperatorKind == BinaryOperatorKind.And)
+                    ? left || Implies(binary.RightPattern, whenTrue, depth + 1)
+                    : left && Implies(binary.RightPattern, whenTrue, depth + 1);
+            }
             if (condition is IBinaryOperation { OperatorMethod: null, IsLifted: false,
                     OperatorKind: BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr } test)
             {
@@ -74,7 +94,7 @@ internal static class Guards
             return fact switch
             {
                 Fact.NonNull => NonNull(condition, parameter, whenTrue),
-                Fact.Ordinal => Ordinal(condition, parameter, whenTrue),
+                Fact.OneOf => OneOf(condition, parameter, whenTrue, allowed),
                 _ => Excludes(condition, parameter, whenTrue, fact)
             };
         }
@@ -87,13 +107,21 @@ internal static class Guards
         operand is IParameterReferenceOperation reference &&
         SymbolEqualityComparer.Default.Equals(reference.Parameter, parameter);
 
-    private static bool Ordinal(IOperation condition, IParameterSymbol parameter, bool whenTrue)
+    private static bool OneOf(IOperation condition, IParameterSymbol parameter, bool whenTrue,
+        ImmutableArray<object> allowed)
     {
+        if (parameter.Type.SpecialType == SpecialType.System_Boolean && Same(condition, parameter))
+            return allowed.Contains(whenTrue);
+        if (condition is IConstantPatternOperation literal)
+            return whenTrue && Matches(literal.Value);
         if (condition is not IBinaryOperation { OperatorMethod: null, IsLifted: false } comparison ||
             comparison.OperatorKind != (whenTrue ? BinaryOperatorKind.Equals : BinaryOperatorKind.NotEquals))
             return false;
-        return Same(comparison.LeftOperand, parameter) && OrdinalValue(comparison.RightOperand) ||
-               Same(comparison.RightOperand, parameter) && OrdinalValue(comparison.LeftOperand);
+        return Same(comparison.LeftOperand, parameter) && Matches(comparison.RightOperand) ||
+               Same(comparison.RightOperand, parameter) && Matches(comparison.LeftOperand);
+
+        bool Matches(IOperation value) =>
+            SymbolEqualityComparer.Default.Equals(value.Type, parameter.Type) && AllowedConstant(value, allowed);
     }
 
     private static bool NonNull(IOperation condition, IParameterSymbol parameter, bool whenTrue)

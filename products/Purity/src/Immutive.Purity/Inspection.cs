@@ -10,10 +10,12 @@ using System.Threading;
 namespace Immutive.Purity;
 
 // Each marked method has its own search. Neither verdicts nor symbols survive an edit.
-internal sealed class Inspection(Compilation compilation, CancellationToken token)
+internal sealed class Inspection(Compilation compilation, CancellationToken token,
+    Assumptions assumptions, System.Action<Diagnostic> reportUse)
 {
     private readonly HashSet<IMethodSymbol> visiting = new(SymbolEqualityComparer.Default);
     private readonly HashSet<IMethodSymbol> visited = new(SymbolEqualityComparer.Default);
+    private readonly Dictionary<ISymbol, DataFlowAnalysis?> flows = new(SymbolEqualityComparer.Default);
     private readonly List<string> path = [];
     private Diagnostic? result;
     private Location root = Location.None;
@@ -36,10 +38,9 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
             properties: null, messageArgs: [string.Join(" -> ", path), reason]);
     }
 
-    private bool Scalar(ITypeSymbol? type) => type?.SpecialType is
+    internal static bool Scalar(ITypeSymbol? type) => type?.SpecialType is
         SpecialType.System_Boolean or SpecialType.System_Int32 or SpecialType.System_Int64 or
-        SpecialType.System_Decimal or SpecialType.System_String ||
-        type is INamedTypeSymbol { Name: "StringComparison" } mode && FrameworkType(mode, "System.StringComparison");
+        SpecialType.System_Decimal or SpecialType.System_String || type?.TypeKind == TypeKind.Enum;
 
     private bool Row(ITypeSymbol? type) =>
         type is INamedTypeSymbol { IsReadOnly: true, IsValueType: true, IsRecord: true, Arity: 0,
@@ -105,9 +106,9 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
                 Type.SpecialType: SpecialType.System_Int32 or SpecialType.System_Int64 }:
             case IConditionalAccessOperation { Operation.Type.SpecialType: SpecialType.System_String,
                 WhenNotNull: IPropertyReferenceOperation { Property.Name: "Length", Instance: IConditionalAccessInstanceOperation } }:
-            case IIsPatternOperation { Value.Type.SpecialType: SpecialType.System_String }:
-            case INegatedPatternOperation:
-            case IConstantPatternOperation { Value.Type.SpecialType: SpecialType.System_String }:
+            case IIsPatternOperation pattern when Scalar(pattern.Value.Type):
+            case INegatedPatternOperation or IBinaryPatternOperation:
+            case IConstantPatternOperation literal when Scalar(literal.Value.Type):
                 break;
             // nameof does not evaluate its operand. A throw expression has an implicit
             // conversion to its surrounding type, but never supplies a value.
@@ -158,6 +159,12 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
                 else
                 {
                     var contract = CoreLibrary.Resolve(call, compilation);
+                    if (!contract.Recognized && assumptions.For(call.TargetMethod) is { } external)
+                    {
+                        contract = external.Resolve(call, Stable);
+                        if (contract.UnmetCondition == null)
+                            ReportAssumption(call, external);
+                    }
                     if (!contract.Recognized)
                         Inspect(call.TargetMethod, op.Syntax.GetLocation(), depth + 1);
                     else if (contract.UnmetCondition is { } requirement)
@@ -166,6 +173,12 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
                         Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), riskAtCall);
                 }
                 break;
+            // An omitted argument is a value from metadata. Inspect the bound
+            // constant without treating the compiler's enum conversion as user code.
+            case IArgumentOperation { ArgumentKind: ArgumentKind.DefaultValue, IsImplicit: true,
+                Parameter.RefKind: RefKind.None, Value.ConstantValue.HasValue: true } optional
+                when Scalar(optional.Parameter.Type):
+                return;
             case IArgumentOperation { ArgumentKind: ArgumentKind.Explicit, Parameter.RefKind: RefKind.None,
                     InConversion.IsUserDefined: false, OutConversion.IsUserDefined: false }:
                 break;
@@ -185,10 +198,7 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
                 break;
             case IConversionOperation { OperatorMethod: null, Conversion.IsUserDefined: false } cast
                 when Scalar(cast.Operand.Type) && Scalar(op.Type):
-                if (!cast.Conversion.IsIdentity && !op.ConstantValue.HasValue &&
-                    (cast.Operand.Type!.SpecialType == SpecialType.System_Decimal ||
-                     cast.IsChecked && cast.Operand.Type.SpecialType == SpecialType.System_Int64 &&
-                     op.Type!.SpecialType == SpecialType.System_Int32))
+                if (Arithmetic.Risk(cast))
                     Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "numeric conversion");
                 break;
             default:
@@ -200,9 +210,43 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
 
         foreach (var child in op.ChildOperations)
         {
-            if (remaining < 0 || result?.Descriptor == PurityAnalyzer.Effect) break;
+            // Even after the highest-priority finding, audit later assumptions.
+            if (remaining < 0 || assumptions.IsEmpty && result?.Descriptor == PurityAnalyzer.Effect) break;
             Visit(child, owner, depth + 1);
         }
+    }
+
+    // A by-value parameter can still be overwritten or aliased inside a method.
+    // Compute flow only for conditionally trusted calls that depend on a guard.
+    private bool Stable(IParameterReferenceOperation reference)
+    {
+        var parameter = reference.Parameter;
+        if (!flows.TryGetValue(parameter.ContainingSymbol, out var flow))
+        {
+            var method = reference.Syntax.FirstAncestorOrSelf<MethodDeclarationSyntax>();
+            var body = (SyntaxNode?)method?.Body ?? method?.ExpressionBody?.Expression;
+            if (body == null) return false;
+            flow = compilation.GetSemanticModel(body.SyntaxTree).AnalyzeDataFlow(body);
+            flows.Add(parameter.ContainingSymbol, flow);
+        }
+        return flow is { Succeeded: true } &&
+            !flow.WrittenInside.Contains(parameter, SymbolEqualityComparer.Default) &&
+            !flow.Captured.Contains(parameter, SymbolEqualityComparer.Default);
+    }
+
+    private void ReportAssumption(IInvocationOperation call, ExternalContract contract)
+    {
+        var site = call.Syntax.GetLocation();
+        var related = contract.Declarations;
+        // Single-document analysis filters diagnostics outside the marked
+        // method's span. Preserve the helper call as a related location.
+        if (path.Count > 1)
+        {
+            related = related.Insert(0, site);
+            site = root;
+        }
+        reportUse(Diagnostic.Create(PurityAnalyzer.Assumed, site, additionalLocations: related,
+            properties: null, messageArgs: [string.Join(" -> ", path), contract.Description]));
     }
 
     private void State(IOperation op, ISymbol symbol)

@@ -362,6 +362,7 @@ await Check("selective suppression", """
     """, effect, "Environment.TickCount");
 
 Console.WriteLine($"PASS Purity analyzer contracts ({passed} cases)");
+await Assumptions.Run(references, analyzers, Intercept);
 
 async Task Check(string name, string members, string? id = null, string? cause = null,
     string[]? path = null, string helpers = "", string helperPath = "Helpers.cs", bool checkOverflow = false,

@@ -4,6 +4,6 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.3" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.4" PrivateAssets="all" />
   </ItemGroup>
 </Project>
