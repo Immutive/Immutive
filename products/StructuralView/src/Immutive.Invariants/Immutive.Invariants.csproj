@@ -13,12 +13,17 @@
   <ItemGroup>
     <Compile Include="../Inputs/ResourceText.cs" Link="ResourceText.cs" />
     <Compile Include="../Inputs/RuleMessage.cs" Link="RuleMessage.cs" />
+    <!-- A file-based app. Never compile or import it into the library or the consumer. -->
+    <Compile Remove="tools/CompareInvariants.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
     <ProjectReference Include="../Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj"
                       ReferenceOutputAssembly="false" OutputItemType="Analyzer" PrivateAssets="all" />
   </ItemGroup>
   <Target Name="IncludeInvariantGenerator" DependsOnTargets="ResolveReferences">
+    <!-- A project-local NuGet cache can be inside the consumer's **/*.cs glob. -->
+    <Copy SourceFiles="tools/CompareInvariants.cs" DestinationFiles="$(IntermediateOutputPath)CompareInvariants.cs.txt" />
     <ItemGroup>
+      <TfmSpecificPackageFile Include="$(IntermediateOutputPath)CompareInvariants.cs.txt" PackagePath="tools/" />
       <TfmSpecificPackageFile Include="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'Immutive.Invariants.Generator'">
         <PackagePath>analyzers/dotnet/cs</PackagePath>
       </TfmSpecificPackageFile>

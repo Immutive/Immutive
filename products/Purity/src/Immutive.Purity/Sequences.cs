@@ -18,19 +18,33 @@ internal sealed partial class Inspection
 
     private static bool LibraryType(Compilation compilation, INamedTypeSymbol type, string assembly, string metadataName) =>
         type.ContainingAssembly is { } reference && reference.Identity.Name == assembly &&
-        reference.Identity.PublicKeyToken.SequenceEqual(FrameworkToken) &&
+        System.MemoryExtensions.SequenceEqual(reference.Identity.PublicKeyToken.AsSpan(), FrameworkToken) &&
         !SymbolEqualityComparer.Default.Equals(reference, compilation.Assembly) &&
         SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, compilation.GetTypeByMetadataName(metadataName));
 
+    // Repeated checks of the exact same immutable container are common in
+    // query guards, projections and materializers. Reuse its identity only.
+    // Always recheck the element under the current input budget.
+    private INamedTypeSymbol? lastArray;
+    private INamedTypeSymbol? lastList;
+
     private bool ArrayType(ITypeSymbol? type) =>
         type is INamedTypeSymbol { Name: "ImmutableArray", TypeArguments.Length: 1 } array &&
-        LibraryType(array, "System.Collections.Immutable", "System.Collections.Immutable.ImmutableArray`1") &&
-        Value(array.TypeArguments[0]);
+        Container(array, "System.Collections.Immutable.ImmutableArray`1", ref lastArray);
 
     private bool ListType(ITypeSymbol? type) =>
         type is INamedTypeSymbol { Name: "ImmutableList", TypeArguments.Length: 1 } list &&
-        LibraryType(list, "System.Collections.Immutable", "System.Collections.Immutable.ImmutableList`1") &&
-        Value(list.TypeArguments[0]);
+        Container(list, "System.Collections.Immutable.ImmutableList`1", ref lastList);
+
+    private bool Container(INamedTypeSymbol type, string metadataName, ref INamedTypeSymbol? last)
+    {
+        if (!ReferenceEquals(type, last))
+        {
+            if (!LibraryType(type, "System.Collections.Immutable", metadataName)) return false;
+            last = type;
+        }
+        return Value(type.TypeArguments[0]);
+    }
 
     private bool Sequence(ITypeSymbol? type) => ArrayType(type) || ListType(type);
 
@@ -109,7 +123,7 @@ internal sealed partial class Inspection
             }
             if (InterceptedQuery(call))
                 Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "intercepted query");
-            var source = call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 0)?.Value;
+            var source = QueryArgument(call, 0);
             if (source == null || call.Arguments.Length != call.TargetMethod.Parameters.Length)
             {
                 Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "incomplete query");
@@ -138,9 +152,16 @@ internal sealed partial class Inspection
         }
     }
 
+    private static IOperation? QueryArgument(IInvocationOperation call, int ordinal)
+    {
+        foreach (var argument in call.Arguments)
+            if (argument.Parameter?.Ordinal == ordinal) return argument.Value;
+        return null;
+    }
+
     private void VisitQueryArgument(IInvocationOperation call, IMethodSymbol owner, int depth)
     {
-        var argument = call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 1)?.Value;
+        var argument = QueryArgument(call, 1);
         if (call.TargetMethod.Name is "Take" or "Skip" && argument?.Type?.SpecialType == SpecialType.System_Int32)
             Visit(argument, owner, depth);
         else if (argument is IDelegateCreationOperation { Target: IAnonymousFunctionOperation { Symbol.Parameters.Length: 1 } inline })
@@ -206,6 +227,13 @@ internal sealed partial class Inspection
 
     private IMethodSymbol? captureOwner;
 
+    private bool ValueParameters(IMethodSymbol method)
+    {
+        foreach (var p in method.Parameters)
+            if (p.RefKind != RefKind.None || !Value(p.Type)) return false;
+        return true;
+    }
+
     private void VisitLambda(IAnonymousFunctionOperation lambda, IMethodSymbol owner, int depth)
     {
         var method = lambda.Symbol;
@@ -217,7 +245,7 @@ internal sealed partial class Inspection
             return;
         }
         if (method.IsAsync || method.RefKind != RefKind.None || !Input(method.ReturnType) ||
-            method.Parameters.Any(p => p.RefKind != RefKind.None || !Value(p.Type)))
+            !ValueParameters(method))
         {
             Report(PurityAnalyzer.Unknown, lambda.Syntax.GetLocation(), "unsupported lambda signature");
             return;

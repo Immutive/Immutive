@@ -12,12 +12,29 @@ internal sealed partial class Inspection
     {
         switch (operation)
         {
+            case IThrowOperation { Exception: { } exception } when DirectException(exception):
+                Report(PurityAnalyzer.MayThrow, operation.Syntax.GetLocation(), "explicit throw");
+                return true;
+            case IConversionOperation { Parent: IThrowOperation } cast when DirectException(cast):
+            case IObjectCreationOperation { Parent: IThrowOperation or IConversionOperation { Parent: IThrowOperation } }
+                creation when DirectException(creation):
+                return true;
+            // Only the actualValue argument of the exact framework constructor
+            // admits boxing. Its operand stays in the ordinary traversal.
+            case IConversionOperation { Parent: IArgumentOperation { Parameter.Ordinal: 1,
+                    Parent: IObjectCreationOperation range } } box when BoxedScalar(box) && RangeException(range):
+                return true;
+            case IBinaryOperation comparison when TypeComparison(comparison):
+            case ITypeOfOperation { Parent: IBinaryOperation parent } when TypeComparison(parent):
+                return true;
             case IInvocationOperation call when ValidationCall(call):
                 if (InterceptedQuery(call))
                     Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "intercepted validation call");
                 return true;
-            case IConversionOperation { Parent: IArgumentOperation { Parameter.Ordinal: 0,
-                Parent: IInvocationOperation guard } } convert when NullGuard(guard) && TextToObject(convert):
+            case IIsPatternOperation test when NullPattern(test, owner):
+            case IConversionOperation { Parent: IArgumentOperation { Parameter: { Ordinal: 0 } parameter,
+                Parent: IInvocationOperation guard } } convert when TextToObject(convert) &&
+                (NullGuard(guard) || GuardParameter(parameter, guard.TargetMethod)):
                 return true;
             case IPropertyReferenceOperation { Instance: { } text, Property: { IsIndexer: true,
                     ContainingType.SpecialType: SpecialType.System_String }, Arguments.Length: 1 } read:
@@ -94,6 +111,81 @@ internal sealed partial class Inspection
         Report(PurityAnalyzer.MayThrow, access.Syntax.GetLocation(), "null text or index outside the string");
     }
 
+    // Both sides must come straight from typeof. A Type supplied by a
+    // caller could override Equals, and a general reflection call can run code.
+    private bool TypeComparison(IBinaryOperation operation) =>
+        operation is { IsLifted: false, OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals,
+            LeftOperand: ITypeOfOperation, RightOperand: ITypeOfOperation,
+            OperatorMethod: { Name: "op_Equality" or "op_Inequality", IsStatic: true } comparison } &&
+        FrameworkType(comparison.ContainingType, "System.Type");
+
+    // Recognize only directly thrown framework exceptions. Keep walking the
+    // arguments, including name, message and any boxed value, in source order.
+    private bool DirectException(IOperation exception)
+    {
+        if (exception is IConversionOperation { IsImplicit: true, OperatorMethod: null,
+                Conversion.IsReference: true } conversion)
+            exception = conversion.Operand;
+        if (exception is not IObjectCreationOperation { Initializer: null, Constructor: { } ctor } creation)
+            return false;
+        if (RangeException(creation)) return true;
+        var type = ctor.ContainingType;
+        return type.Name is "Exception" or "InvalidOperationException" or "ArgumentException" or
+            "ArgumentNullException" or "ArgumentOutOfRangeException" or "OverflowException" or
+            "NotSupportedException" or "DivideByZeroException" && FrameworkType(type, "System." + type.Name) &&
+            ctor.Parameters.All(p => p.Type.SpecialType == SpecialType.System_String);
+    }
+
+    private static bool BoxedScalar(IConversionOperation cast) =>
+        cast is { IsImplicit: true, OperatorMethod: null, Conversion.IsUserDefined: false,
+            Type.SpecialType: SpecialType.System_Object, Operand.Type.IsValueType: true } && Scalar(cast.Operand.Type);
+
+    private bool RangeException(IObjectCreationOperation creation) =>
+        creation.Constructor is { Parameters.Length: 3 } ctor &&
+        ctor.Parameters[0].Type.SpecialType == SpecialType.System_String &&
+        ctor.Parameters[1].Type.SpecialType == SpecialType.System_Object &&
+        ctor.Parameters[2].Type.SpecialType == SpecialType.System_String &&
+        FrameworkType(ctor.ContainingType, "System.ArgumentOutOfRangeException") &&
+        creation.Arguments.Any(a => a.Parameter?.Ordinal == 1 && a.Value is IConversionOperation box && BoxedScalar(box));
+
+    // A source validator can observe whether its first argument is null.
+    // Do not make object a value type for dispatch, storage or forwarding.
+    // Every use of the parameter is checked again by the operation walker.
+    private static bool GuardParameter(IParameterSymbol p, IMethodSymbol method) =>
+        p is { Ordinal: 0, RefKind: RefKind.None, Type: { SpecialType: SpecialType.System_Object, TypeKind: TypeKind.Class } } &&
+        method is { IsStatic: true, ReturnsVoid: true, IsGenericMethod: false, MethodKind: MethodKind.Ordinary,
+            Parameters.Length: 2 } && method.Parameters[1].Type.SpecialType == SpecialType.System_String &&
+        SymbolEqualityComparer.Default.Equals(p.ContainingSymbol, method);
+
+    private static bool NullPattern(IIsPatternOperation test, IMethodSymbol owner) =>
+        test is { Value: IParameterReferenceOperation reference,
+            Pattern: IConstantPatternOperation { Value.ConstantValue: { HasValue: true, Value: null } } } &&
+        GuardParameter(reference.Parameter, owner);
+
+    // These generic BCL guards can dispatch to the comparison or numeric
+    // implementation of T. Restrict T and every bound to built-in integers.
+    private bool IntegerGuard(IMethodSymbol method)
+    {
+        if (method is not { IsStatic: true, ReturnsVoid: true, TypeArguments.Length: 1,
+                ContainingType.Name: "ArgumentOutOfRangeException" } ||
+            method.TypeArguments[0].SpecialType is not (SpecialType.System_Int32 or SpecialType.System_Int64))
+            return false;
+        int values = method.Name switch
+        {
+            "ThrowIfNegative" or "ThrowIfNegativeOrZero" or "ThrowIfZero" => 1,
+            "ThrowIfLessThan" or "ThrowIfLessThanOrEqual" or
+                "ThrowIfGreaterThan" or "ThrowIfGreaterThanOrEqual" => 2,
+            _ => 0
+        };
+        if (values == 0 || method.Parameters.Length != values + 1 ||
+            method.Parameters[values] is not { Type.SpecialType: SpecialType.System_String, RefKind: RefKind.None } ||
+            !FrameworkType(method.ContainingType, "System.ArgumentOutOfRangeException")) return false;
+        for (int i = 0; i < values; i++)
+            if (method.Parameters[i].RefKind != RefKind.None ||
+                !SymbolEqualityComparer.Default.Equals(method.Parameters[i].Type, method.TypeArguments[0])) return false;
+        return true;
+    }
+
     private bool NullGuard(IInvocationOperation call) =>
         call.TargetMethod is { IsStatic: true, Name: "ThrowIfNull", Parameters.Length: 2 } method &&
         method.Parameters[0].Type.SpecialType == SpecialType.System_Object &&
@@ -125,6 +217,15 @@ internal sealed partial class Inspection
                 call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 0)?.Value is not { } text ||
                 call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 1)?.Value is not { } index) return false;
             CheckTextPosition(call, text, index);
+            return true;
+        }
+        if (IntegerGuard(method) || method is { IsStatic: true, ReturnsVoid: true, IsGenericMethod: false,
+                Name: "ThrowIfNullOrEmpty" or "ThrowIfNullOrWhiteSpace",
+                Parameters.Length: 2 } &&
+            method.Parameters.All(p => p.RefKind == RefKind.None && p.Type.SpecialType == SpecialType.System_String) &&
+            FrameworkType(method.ContainingType, "System.ArgumentException"))
+        {
+            Report(PurityAnalyzer.MayThrow, call.Syntax.GetLocation(), method.ContainingType.Name + "." + method.Name);
             return true;
         }
         if (!NullGuard(call) || call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 0)?.Value is not

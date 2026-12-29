@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.3" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.4" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -391,7 +391,7 @@ alpha.7 からの移行時は診断の変化を確認してください。上の
 
 任意の `IEnumerable<T>`、配列や Span の持ち込み、ビルダー、添字付きラムダ、独自の比較、後で列挙する遅延結果は未確認です。PURE003 が出たら、例えば外部データの列挙を呼び出し側に移し、不変コレクションを渡してください。独自の getter は一度だけ読んでローカル変数に保存し、その変数を検査して使います。
 
-## 1.0.0-beta.3 で日付別の配送数を集計する
+## 1.0.0-beta.4 で日付別の配送数を集計する
 
 [DeliveryRules](examples/DeliveryRules/Program.cs) は指定日の箱だけを選び、1箱を2個口として合計します。2月29日の3箱と2箱から10個口を得ます。翌日の4箱を除き、範囲外の添字には missing を返します。Purity 単体で実行できます。
 
@@ -449,7 +449,7 @@ Missing: missing
 ### 標準の値と外部の実装
 
 - 符号付き・符号なしの8～64ビット整数、char、float、double、decimal、Math と MathF の一部、Ordinal 系の検索、固定カルチャーの一部の数値変換、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid の値操作に対応します。Nullable、値タプル、KeyValuePair は要素も調べます。時刻、乱数、現在のカルチャーやローカルタイムゾーンに依存する処理を一括で許可しません。
-- Roslyn が参照先のコンパイルを直接提供するときは、非ジェネリック型の公開静的メソッドと getter の本体を再検査できます。参照先のメンバーや型に付けた `[Pure]` または参照先の `[assembly: PureByDefault]` で対象を選びます。引数は値渡しで、戻り値とともにスカラー型に限ります。元の解析上限の範囲でプロジェクト参照を最大3段までたどります。各依存先について、呼び出し元も同じコンパイルを直接参照していることが条件です。参照先の信頼宣言や診断の抑制は引き継ぎません。
+- Roslyn が参照先のコンパイルを直接提供するときは、非ジェネリック型の公開静的メソッドと getter の本体を再検査できます。参照先のメンバーや型に付けた `[Pure]` または参照先の `[assembly: PureByDefault]` で対象を選びます。引数は値渡しのスカラー型が対象です。戻り値はスカラー型または同期メソッドの void に限ります。元の解析上限の範囲でプロジェクト参照を最大3段までたどります。各依存先について、呼び出し元も同じコンパイルを直接参照していることが条件です。参照先の信頼宣言や診断の抑制は引き継ぎません。
 - 例えば表示用ライブラリで PureByDefault を有効にし、`public static string Pressed(bool active) => active ? "true" : "false";` を公開すると、ソースを参照できる利用側で呼び出しを検査できます。実装を時計の読み取りに変更すると、利用側の呼び出し位置で PURE001 を報告します。DLL だけを参照するビルドでは PURE003 が残ることがあります。IDE とコマンドラインの参照形式を確認してください。
 - 検査範囲は選んだメソッドとそこからたどる呼び出しです。アセンブリの読み込み、モジュール初期化子、呼び出し前に動くコードは別に確認します。例えば、数値を2倍するだけのメソッドでも、モジュールの初期化時にログが書かれる場合があります。
 - 検討済みの実装 DLL に信頼を限定するには `dotnet run --file eng/ModuleId.cs -- path/to/Library.dll` でモジュール ID を読み、`AssumePure` または各 `AssumePureWhen` の末尾に `ModuleVersionId = "取得したGUID"` を追加します。参照専用 DLL や不一致は PURE004、信頼を使う呼び出しは PURE005 です。ID は実装の証明や署名ではありません。参照した実物と実行時の配布物は利用側でも照合してください。
@@ -466,7 +466,7 @@ Missing: missing
 
 Analyzer はメソッドをラップせず、例外の捕捉・再送出や結果のキャッシュも行いません。呼び出し側で元の例外とスタックを調べられます。実際に見えるフレームはインライン化などの影響を受けます。パッケージ試験ではメソッド、コンストラクター、getter のインライン化を止め、例外型、引数名、発生元のフレームを照合します。
 
-System.Exception、InvalidOperationException、ArgumentException、ArgumentNullException、ArgumentOutOfRangeException、OverflowException、NotSupportedException、DivideByZeroException を、引数なしまたは定数文字列で直接生成して投げる場合に対応します。その他の例外コンストラクター、例外処理、再送出は未確認です。メッセージを組み立てる式に外部状態の参照があれば検査します。
+System.Exception、InvalidOperationException、ArgumentException、ArgumentNullException、ArgumentOutOfRangeException、OverflowException、NotSupportedException、DivideByZeroException を、引数なしまたは文字列引数で直接生成して投げる場合に対応します。引数が3つの ArgumentOutOfRangeException では、実際の値に暗黙にボックス化されるスカラー値を指定できます。すべての引数式の副作用を検査します。その他の例外コンストラクター、例外処理、再送出は未確認です。
 
 ## 対応範囲と検証
 
@@ -476,7 +476,12 @@ System.Exception、InvalidOperationException、ArgumentException、ArgumentNullE
 - 診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。
 - このディレクトリで `python3 -B eng/ci.py` を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。
 
-### beta.3 で検査できる計算
+### beta.4 で検査できる計算
+
+- まずは `[Pure] static void Require(int n, string name) { if (n < 0) throw new ArgumentOutOfRangeException(name, n, null); }` のような同期の入力検証から始めます。例外を投げる位置に PURE002 が付きます。実際の値を `Environment.TickCount` に置き換えると PURE001 になります。呼び出し側は診断を抑制せずに同じ検証を再利用でき、実行時には元の引数名、値、スタックトレースを確認できます。
+- 戻り値が void の通常メソッドでも、入力、インスタンスメソッドの呼び出し対象、本体を検査します。非ジェネリックな静的メソッド `void Required(object? value, string name)` は `value is null` を検査できます。オブジェクトのメンバーを読むと未確認です。void のラムダや外部実装への仮定はこの拡張の対象外です。
+- `ArgumentException.ThrowIfNullOrEmpty`、`ThrowIfNullOrWhiteSpace` や int と long に対する `ArgumentOutOfRangeException` の `ThrowIfNegative`、`ThrowIfLessThan` などの引数を調べ、PURE002 を残します。`typeof(T) == typeof(int)` や `!=` のような直接比較にも対応します。一般のリフレクションは未確認です。
+- PURE003 に引数名 `entries` が出たら、計算に必要な件数や検査できるスナップショットだけを渡せるか確認します。列挙、独自の比較処理や書き込みは計算の外に分けます。呼び出し対象、戻り値、ジェネリック制約、仮想呼び出しが理由になる場合もあります。最初の指摘に対処したら本体を再検査します。
 
 - コンストラクターで `(Id, Price, Quantity) = (id, price, quantity)` と書くと、自分の readonly フィールドや取得専用の自動プロパティに代入する値を検査します。検査できるモデルで、型が一致する2～7要素の平らなタプルを直接代入する場合が対象です。独自の setter、型変換、ユーザー定義の分解は対象外です。
 - 数値の `value.ToString("0.##", CultureInfo.InvariantCulture)` はカルチャーが固定されています。書式の妥当性を確認できない場合は PURE002 が残ります。プロバイダーを省くと現在のカルチャーに依存する場合があります。
@@ -487,6 +492,8 @@ System.Exception、InvalidOperationException、ArgumentException、ArgumentNullE
 
 この開発候補では、属性の名前・引数・適用先と PURE001～PURE006 の ID・既定の重大度を互換性の基準として検査します。診断文の表現や解析の精度は変わり得ます。診断を機械処理するときは ID を使ってください。Roslyn のワークスペースに加え、Linux の VS Code と Microsoft 製 C# 拡張で、未保存の変更、取り消し、あふれの修正を自動検査しました。他の IDE は未確認です。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.3.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.4.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
 
-信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.2.nupkg` で指定すると、未導入・beta.2・beta.3 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
+信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.3.nupkg` で指定すると、未導入・beta.3・beta.4 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
+
+品質記録の `census.json` には4製品の通常メソッドごとの診断が入ります。比較版を指定すると、同じ入力を照合して `baseline-census.json` も作成します。主な理由と重複する署名の特徴は別々に読んでください。意図的に入出力や状態変更を行うメソッドも含まれます。

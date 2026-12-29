@@ -120,6 +120,12 @@ readonly struct Units
 
 static class ExceptionCheck
 {
+    [Pure, MethodImpl(MethodImplOptions.NoInlining)]
+    public static void Require(int n, string name)
+    {
+        if (n < 0) throw new ArgumentOutOfRangeException(name, n, null);
+    }
+
     [Pure] static int Magnitude(int x) => Math.Abs(x);
     [Pure] static int Clamp(int x) => Math.Clamp(x, 1, 100);
     [Pure] static long Clamp(long x) => Math.Clamp(x, 1L, 100L);
@@ -167,6 +173,16 @@ static class ExceptionCheck
         catch (InvalidOperationException error) when (
             error.GetType() == typeof(InvalidOperationException) && error.Message == "No units" &&
             error.StackTrace?.Contains("Units.get_Required(") == true) { }
+
+        Require(1, "quantity");
+        try
+        {
+            Require(-1, "quantity");
+            throw new InvalidOperationException("Missing guard exception");
+        }
+        catch (ArgumentOutOfRangeException error) when (
+            error.GetType() == typeof(ArgumentOutOfRangeException) && error.ParamName == "quantity" &&
+            error.ActualValue is -1 && error.StackTrace?.Contains("ExceptionCheck.Require(") == true) { }
 
         if (Fail(1) != 1) throw new InvalidOperationException("Changed return value");
         try
@@ -388,7 +404,7 @@ def consume(package, root, sdk, framework, examples):
 
     # The compiler reports the throw, and the caller still observes the original exception.
     probe.write_text(EXCEPTION_PROBE, encoding="utf-8")
-    build("exception", [("ExceptionCheck.Fail", "PURE002", "note"), ("ExceptionCheck.Magnitude", "PURE002", "note"),
+    build("exception", [("ExceptionCheck.Require", "PURE002", "note"), ("ExceptionCheck.Fail", "PURE002", "note"), ("ExceptionCheck.Magnitude", "PURE002", "note"),
                         ("Units.Units", "PURE002", "note"), ("Units.Required", "PURE002", "note")],
           "-p:StartupObject=ExceptionCheck")
     checked = subprocess.check_output(["dotnet", app], cwd=root, env=env, text=True).splitlines()

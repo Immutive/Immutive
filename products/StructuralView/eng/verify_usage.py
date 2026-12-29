@@ -101,9 +101,15 @@ def check_links(package, source):
     # Pages の概要ガイドを導入する前の版では、同じコミットのファイルへのリンクだけを許可する。
     online = ONLINE_GUIDES if source == ROOT or (source / "docs/overview.md").is_file() else {}
     if len(readmes) == 2:
+        # A local trial can override the package version. Its report still names the source release.
+        release = ET.parse(source / "Directory.Build.props").findtext("PropertyGroup/Version")
         for text, locale, label, peer in ((readme, "", "日本語", "README.ja.md"),
                                           (readmes[1], ".ja", "English", "README.md")):
-            paths = set(readme_paths(text, prefix, source, online))
+            report = f"https://immutive.github.io/Immutive/{'ja/' if locale else ''}reports/#{PACKAGE}-{release}"
+            template = source / "src/StructuralView" / f"README{locale}.md"
+            if text.count(f"]({report})") != int("/reports/#" in template.read_text(encoding="utf-8")):
+                raise RuntimeError(f"README{locale}.md の品質報告リンクの版・言語・件数を確認してください。")
+            paths = set(readme_paths(text, prefix, source, {**online, "report": report}))
             localized = {p.replace(".md", locale + ".md").replace(".svg", locale + ".svg")
                          if p.startswith(("skills/", "docs/")) else p for p in expected}
             localized.update({f"docs/README{locale}.md", f"src/StructuralView/{peer}"})

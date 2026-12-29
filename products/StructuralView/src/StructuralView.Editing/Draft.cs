@@ -16,9 +16,30 @@ internal sealed class Node
     internal ISequence? Sequence;
     internal bool Empty => Values is not { Count: > 0 } && Invalid is not { Count: > 0 }
         && Children is not { Count: > 0 } && Sequence is null;
-    internal bool Changed => Sequence != null || Values is { Count: > 0 } ||
-        Children?.Values.Any(child => child.Changed) == true;
-    internal bool HasErrors => Invalid is { Count: > 0 } || Children?.Values.Any(child => child.HasErrors) == true;
+    internal bool Changed
+    {
+        get
+        {
+            if (Sequence != null || Values is { Count: > 0 }) return true;
+            if (Children is null) return false;
+            foreach (var child in Children)
+                if (child.Value.Changed) return true;
+            return false;
+        }
+    }
+
+    internal bool HasErrors
+    {
+        get
+        {
+            if (Invalid is { Count: > 0 }) return true;
+            if (Children is null) return false;
+            foreach (var child in Children)
+                if (child.Value.HasErrors) return true;
+            return false;
+        }
+    }
+
     internal Node Copy() => new()
     {
         Values = Values is null ? null : new(Values),

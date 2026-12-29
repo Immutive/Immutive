@@ -2,21 +2,28 @@ using System.Collections.Immutable;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Xml.Linq;
 using Immutive.Purity;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
+using static ProductCensus;
 
 // An opt-in experiment with checkout sources. Do not install anything in
 // those projects or change their compilation inputs in place.
 var repo = new DirectoryInfo(Environment.CurrentDirectory);
 while (repo != null && !File.Exists(Path.Combine(repo.FullName, "eng/products.json"))) repo = repo.Parent;
 if (repo == null) throw new InvalidOperationException("Run in the Immutive checkout.");
+ProductCensus? report = null;
+if (args is ["--census", var path, .. var rest])
+{
+    report = new ProductCensus(path);
+    args = rest;
+}
 var (analyzer, markers) = LoadAnalyzer(args);
 ExternalBody.Check();
+ProjectSources.Check();
 var analyzers = ImmutableArray.Create(analyzer);
 var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
     .Where(file => Path.GetDirectoryName(file) == Path.TrimEndingDirectorySeparator(RuntimeEnvironment.GetRuntimeDirectory()))
@@ -45,15 +52,9 @@ foreach (var project in new[]
 })
 {
     var folder = Path.Combine(repo.FullName, "products", project);
-    var csproj = XDocument.Load(Directory.GetFiles(folder, "*.csproj").Single());
-    var linked = csproj.Descendants("Compile").Select(node =>
-        Path.GetFullPath((string)node.Attribute("Include")!, folder));
-    var files = Directory.EnumerateFiles(folder, "*.cs", SearchOption.AllDirectories)
-        .Where(file => !Path.GetRelativePath(folder, file).Split(Path.DirectorySeparatorChar).Any(s => s is "bin" or "obj"))
-        .Concat(linked).Order(StringComparer.Ordinal);
-    var trees = files.Select(Load).ToArray();
+    var trees = ProjectSources.Read(folder).Select(Load).ToArray();
     await Measure(Path.GetFileName(project), trees,
-        project == "StructuralView/src/StructuralView" ? [markers, JsonGenerator()] : [markers]);
+        project == "StructuralView/src/StructuralView" ? [markers, JsonGenerator()] : [markers], report);
 }
 
 // The separate sample cohort includes all static Boolean model rules,
@@ -71,6 +72,7 @@ foreach (var app in new[] { "BusinessDataManagement", "ConfigurationEditor", "Fa
 if (covered != 17 || hits.Values.Any(n => n != covered))
     throw new InvalidOperationException("The original 17-method sample changed. Review the cohorts before comparing.");
 await Transfer();
+report?.Write(analyzer.GetType().Assembly);
 Console.WriteLine("PASS Controls " + string.Join(" ", controls.Select(c => $"{c.Name}={hits[c.Name]}")));
 Console.WriteLine($"PASS Field checked {covered} injected clock reads");
 
@@ -99,14 +101,18 @@ Compilation Compile(string label, SyntaxTree[] files, ISourceGenerator[] generat
     return clean;
 }
 
-async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generators)
+async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generators, ProductCensus? products = null)
 {
+    products?.RecordSources(label, files);
     var clean = Compile(label, files, generators);
     var models = files.ToDictionary(tree => tree, tree => clean.GetSemanticModel(tree));
     var census = files.SelectMany(Methods).Where(m =>
         models[m.SyntaxTree].GetDeclaredSymbol(m)?.MethodKind == MethodKind.Ordinary).ToArray();
     var eligible = census.Where(m => Eligible(models[m.SyntaxTree].GetDeclaredSymbol(m)!)).ToArray();
     var diagnostics = await Inspect(clean);
+    if (products != null)
+        foreach (var m in census)
+            products.Add(label, m, models[m.SyntaxTree].GetDeclaredSymbol(m)!, diagnostics.GetValueOrDefault(m));
     if (label == "Immutive.Immutability")
         await CheckReview(clean, eligible.Single(m => m.Identifier.ValueText == "Identifier"), diagnostics);
     Console.WriteLine($"{label} methods={census.Length} {Counts(census)} eligible={eligible.Length} {Counts(eligible)}");
@@ -188,12 +194,6 @@ static bool Eligible(IMethodSymbol m) =>
     m is { IsStatic: true, IsGenericMethod: false, IsAsync: false, ContainingType.IsGenericType: false,
         RefKind: RefKind.None } && Scalar(m.ReturnType) &&
     m.Parameters.All(p => p.RefKind == RefKind.None && Scalar(p.Type));
-
-static bool Scalar(ITypeSymbol t) => t.TypeKind == TypeKind.Enum ||
-    t.SpecialType is SpecialType.System_Boolean or SpecialType.System_Char or SpecialType.System_String or
-        SpecialType.System_SByte or SpecialType.System_Byte or SpecialType.System_Int16 or SpecialType.System_UInt16 or
-        SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or SpecialType.System_UInt64 or
-        SpecialType.System_Decimal or SpecialType.System_Double or SpecialType.System_Single or SpecialType.System_DateTime;
 
 static MethodDeclarationSyntax Inject(MethodDeclarationSyntax method, string condition)
 {

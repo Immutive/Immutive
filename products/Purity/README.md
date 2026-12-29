@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.3" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.4" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -391,7 +391,7 @@ Review diagnostic changes when upgrading from alpha.7. Replace `extra` inside th
 
 Arbitrary `IEnumerable<T>` inputs, supplied arrays or spans, builders, indexed lambdas, custom comparers and escaping deferred results remain unverified. For PURE003, try enumerating external data at the caller and passing an immutable collection. Read a custom getter once into a local and check that same local before using it.
 
-## Count deliveries by date with 1.0.0-beta.3
+## Count deliveries by date with 1.0.0-beta.4
 
 [DeliveryRules](examples/DeliveryRules/Program.cs) counts two parcels per box on the requested day. Three and two boxes on February 29 give ten parcels. The four boxes on the next day do not contribute. An invalid index returns missing. The example uses Purity alone.
 
@@ -449,7 +449,7 @@ Missing: missing
 ### Framework values and external implementations
 
 - Supported operations include signed and unsigned 8–64 bit integers, char, float, double, decimal, selected Math and MathF overloads, ordinal text searches, selected invariant numeric conversions and value operations on DateOnly, TimeOnly, DateTime, DateTimeOffset, TimeSpan and Guid. Nullable, value tuples and KeyValuePair require supported elements. Clock reads, randomness, ambient culture and local time-zone conversions have no blanket exemption.
-- With a live Roslyn compilation reference, Purity can recheck public static methods and getter bodies on non-generic types. The producer selects the member with `[Pure]` on the member or type, or with `[assembly: PureByDefault]`. The check requires scalar by-value inputs and a scalar result. It follows up to three project edges within the original analysis budget. The caller must directly reference the same live compilation of each dependency. No external assumptions or suppressions carry over.
+- With a live Roslyn compilation reference, Purity can recheck public static methods and getter bodies on non-generic types. The producer selects the member with `[Pure]` on the member or type, or with `[assembly: PureByDefault]`. The check requires scalar by-value inputs and a scalar result or a synchronous void method. It follows up to three project edges within the original analysis budget. The caller must directly reference the same live compilation of each dependency. No external assumptions or suppressions carry over.
 - For example, a display library can expose `public static string Pressed(bool active) => active ? "true" : "false";` under PureByDefault. A client can verify a call through a source reference. Changing the getter or method to read the clock reports PURE001 at the client call. A build with only DLL references can still report PURE003. Check the reference form used by the IDE and the command line.
 - The inspection covers the selected method and the calls it follows. Review assembly loading, module initializers and code that runs before entry separately. For example, a module initializer can write to a log even when the method itself only doubles a number.
 - To pin a reviewed implementation DLL, run `dotnet run --file eng/ModuleId.cs -- path/to/Library.dll` and add `ModuleVersionId = "returned GUID"` to `AssumePure` or each `AssumePureWhen` alternative. Reference assemblies or mismatches cause PURE004. Trusted uses still produce PURE005. An ID supplies neither authentication nor a proof of purity. Check the implementation you deploy against the one you reviewed.
@@ -466,7 +466,7 @@ Allow for exceptional exits at every call. PURE002 highlights a visible cause. A
 
 The analyzer never wraps a method, catches or rethrows an exception, or caches a result. A caller can inspect the original exception and stack. Inlining and other runtime optimizations still affect which frames are visible. The package test disables inlining on the throwing method, constructor and getter and checks the exception type, parameter name and frame.
 
-The analyzer recognizes direct construction of System.Exception, InvalidOperationException, ArgumentException, ArgumentNullException, ArgumentOutOfRangeException, OverflowException, NotSupportedException and DivideByZeroException with no arguments or constant strings. Other exception constructors, handlers and rethrows are unverified. The analyzer still looks for hidden state in the message.
+The analyzer recognizes direct construction of System.Exception, InvalidOperationException, ArgumentException, ArgumentNullException, ArgumentOutOfRangeException, OverflowException, NotSupportedException and DivideByZeroException with no arguments or string parameters. For the three-argument ArgumentOutOfRangeException constructor, the actual value must be an implicitly boxed scalar. The analyzer checks each argument expression for effects. Other exception constructors, handlers and rethrows remain unverified.
 
 ## Scope and verification
 
@@ -476,7 +476,12 @@ The analyzer recognizes direct construction of System.Exception, InvalidOperatio
 - A clean result depends on running the analyzer without suppressions. It does not establish business correctness, justify caching or allow evaluation order to change. Keep runtime validation and tests.
 - Run `python3 -B eng/ci.py` from this directory to check diagnostics, the package contents and isolated consumers. The package targets Roslyn 4.14 or later. Use a fresh NuGet cache when rebuilding the same development version.
 
-### What the analyzer checks in beta.3
+### What the analyzer checks in beta.4
+
+- Start with a synchronous validator such as `[Pure] static void Require(int n, string name) { if (n < 0) throw new ArgumentOutOfRangeException(name, n, null); }`. PURE002 flags the throw. Substituting `Environment.TickCount` for the actual value triggers PURE001. A caller can reuse the same guard without suppressing diagnostics. The runtime still receives the original parameter name, actual value and stack trace.
+- Ordinary void methods still require supported inputs, a verified receiver for instance methods, and a checked body. A static, non-generic `void Required(object? value, string name)` can test `value is null`. Reading members of that object remains unverified. This rule does not extend to void lambdas or external assumptions.
+- The analyzer checks arguments to `ArgumentException.ThrowIfNullOrEmpty`, `ThrowIfNullOrWhiteSpace` and selected `ArgumentOutOfRangeException` guards on int and long, including `ThrowIfNegative` and `ThrowIfLessThan`. It retains PURE002. A direct `typeof(T) == typeof(int)` or `!=` comparison is supported. Arbitrary reflection remains unverified.
+- When PURE003 identifies a parameter such as `entries`, try passing the scalar count or a verified snapshot needed by the calculation. Keep enumeration, custom comparers and writes outside that calculation. A signature diagnostic can also identify a receiver, result, generic constraint or dispatch issue. Recheck the body after resolving the first finding.
 
 - In a constructor, `(Id, Price, Quantity) = (id, price, quantity)` can initialize the object's own readonly fields or get-only automatic properties. The analyzer checks the values on the right. It requires a verified model, a flat tuple of two to seven matching elements and direct storage. Custom setters, conversions and user-defined deconstruction remain outside this rule.
 - A numeric expression such as `value.ToString("0.##", CultureInfo.InvariantCulture)` has a fixed culture. Unverified format strings can still produce PURE002. Omitting the provider can introduce a culture dependency.
@@ -487,6 +492,8 @@ The analyzer recognizes direct construction of System.Exception, InvalidOperatio
 
 This development candidate tests attribute names, arguments and targets, along with the IDs and default severities of PURE001 through PURE006. Diagnostic wording and analysis precision can change. Use IDs for automation. Tests cover Roslyn workspaces and an automated Linux VS Code session with the Microsoft C# extension, including unsaved edits, undo and the overflow fix. Other IDEs have yet to be tested.
 
-On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.3.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
+On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.4.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
 
-Add `--baseline /path/to/Immutive.Purity.1.0.0-beta.2.nupkg` with a trusted local build to run six balanced rounds with no Purity, beta.2 and beta.3. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
+Add `--baseline /path/to/Immutive.Purity.1.0.0-beta.3.nupkg` with a trusted local build to run six balanced rounds with no Purity, beta.3 and beta.4. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
+
+The quality report includes `census.json` for ordinary methods across four products. With a baseline, it compares the same inputs and writes `baseline-census.json`. Read primary reasons separately from overlapping signature features. These counts include methods that deliberately perform I/O or mutate state.

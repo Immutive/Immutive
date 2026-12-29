@@ -2,7 +2,15 @@
 
 [English](compatibility.md) ・ [ガイド一覧](README.ja.md)
 
-**1.0.1 に更新する場合**　使用中の StructuralView パッケージを 1.0.1 に揃え、モデルと呼び出し側を再ビルドします。Core 単独の比較では Invariants は不要です。Validation、Editing、各 UI では [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) 以上が必要です。alpha.1 を直接参照している場合は、復元前に参照を更新してください。
+**1.0.1 から 1.1.0 に更新する場合**　使用中の StructuralView パッケージを 1.1.0 に揃え、モデルと呼び出し側を再ビルドします。Core 単独の比較では Invariants は不要です。Validation、Editing、各 UI では [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) 以上が必要です。
+
+複数の行に関わる違反には [`EditTargets.Rows`](../src/StructuralView.Editing/README.ja.md) を使い、`ValidateWith` で毎回対象の行キーを求めます。旧版の生成コードでは新しい診断の対象を特定できません。特定できない対象が一つでもあれば、`Problems` は本文を伏せた診断を 1 件返します。本文に値を含める前に表示先の権限を確認してください。
+
+閲覧とコピーを許可した複数の文字列型の列を `EditRowView.Search` で検索できます。いずれかの列に一致し、すべての列フィルターを満たす行が残ります。空文字列を渡すと検索だけを解除できます。権限が変わったら行を再表示してください。検索対象の 1 列でもコピーできなくなると、再表示時に検索全体を解除します。
+
+## 以前の版から更新する場合
+
+Invariants の alpha.1 を直接参照している場合は、復元前に参照を更新してください。
 
 `Validate` と `BeginEdit` には選択前のスキーマを渡します。[選択](selection.ja.md)を直後に誤用すると SVGEN006 が通知します。検証結果の行を照合する場合は、表示用の `Targets` から型付きの `Paths` に切り替えてください。日時キーの文字列表現は精度を保つ形式に変わります。保存済みの選択の形式は変わりません。
 

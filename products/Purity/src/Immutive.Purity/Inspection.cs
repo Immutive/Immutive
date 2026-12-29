@@ -14,9 +14,10 @@ namespace Immutive.Purity;
 internal sealed partial class Inspection(Compilation compilation, CancellationToken token,
     Contracts contracts, Assumptions assumptions, System.Action<Diagnostic> reportUse, SemanticModel? rootModel = null)
 {
-    private readonly HashSet<IMethodSymbol> visiting = new(SymbolEqualityComparer.Default);
-    private readonly HashSet<IMethodSymbol> visited = new(SymbolEqualityComparer.Default);
-    private readonly Dictionary<ISymbol, DataFlowAnalysis?> flows = new(SymbolEqualityComparer.Default);
+    // Unseen, active and complete are mutually exclusive within this search.
+    // Never retain a callee verdict across callers or compiler snapshots.
+    private readonly Dictionary<IMethodSymbol, bool> completed = new(SymbolEqualityComparer.Default);
+    private Dictionary<ISymbol, DataFlowAnalysis?>? flowCache;
     private readonly List<string> path = [];
     private Diagnostic? result;
     private Location root = Location.None;
@@ -79,16 +80,18 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     private void Inspect(IMethodSymbol method, Location site, int depth)
     {
         method = method.PartialImplementationPart ?? method;
-        if (visited.Contains(method)) return;
+        bool seen = completed.TryGetValue(method, out bool done);
+        if (done) return;
         if (path.Count == 1) firstCall = site;
         path.Add(MemberName(method));
-        if (!visiting.Add(method))
+        if (seen)
         {
             Report(PurityAnalyzer.Unknown, site, "recursive call");
             path.RemoveAt(path.Count - 1);
             return;
         }
 
+        completed.Add(method, false);
         if ((method.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0)
             Report(PurityAnalyzer.Unknown, site, "implicit synchronization");
         if (method.ContainingType.StaticConstructors.Length != 0 && Utf8Initializer(method.ContainingType) == null)
@@ -101,8 +104,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         else if (CallableBody(method, site) is { } body)
             Visit(body, method, depth);
 
-        visiting.Remove(method);
-        visited.Add(method);
+        completed[method] = true;
         path.RemoveAt(path.Count - 1);
     }
 
@@ -117,20 +119,38 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 : "cannot recheck this project reference in the current source snapshot");
             return null;
         }
-        if (method.MethodKind is not (MethodKind.Ordinary or MethodKind.PropertyGet) ||
-            method.IsGenericMethod && !GenericHelper(method) || method.IsVirtual || method.IsAbstract || method.IsAsync ||
-            method.IsExtern || method.RefKind != RefKind.None ||
-            method.Parameters.Any(p => p.RefKind != RefKind.None ||
-                !ParameterValue(p.Type, method) && !Callback(p, method)))
+        const string signature = "unsupported signature or dispatch: ";
+        string? reason = method switch
         {
-            Report(PurityAnalyzer.Unknown, site, "unsupported signature or dispatch");
+            { MethodKind: not (MethodKind.Ordinary or MethodKind.PropertyGet) } => "method kind",
+            { IsGenericMethod: true } when !GenericHelper(method) => "generic method constraints or shape",
+            { IsVirtual: true } or { IsAbstract: true } => "virtual or abstract member",
+            { IsAsync: true } => "asynchronous method",
+            { IsExtern: true } => "external method",
+            { RefKind: not RefKind.None } => "by-reference result",
+            _ => null
+        };
+        if (reason != null)
+        {
+            Report(PurityAnalyzer.Unknown, site, signature + reason);
+            return null;
+        }
+        foreach (var p in method.Parameters)
+        {
+            if (p.RefKind == RefKind.None && (ParameterValue(p.Type, method) || Callback(p, method) ||
+                GuardParameter(p, method))) continue;
+            Report(PurityAnalyzer.Unknown, site, p.RefKind != RefKind.None
+                ? signature + $"by-reference parameter '{p.Name}'"
+                : signature + $"parameter '{p.Name}' is not a verified input");
             return null;
         }
 
-        // An unsupported receiver or result still permits a definite finding
-        // in a statically resolved getter or factory.
-        if (!method.IsStatic && !Receiver(method) || !ParameterValue(method.ReturnType, method))
-            Report(PurityAnalyzer.Unknown, site, "unsupported signature or dispatch");
+        // A synchronous validator has no result to verify. Check its receiver,
+        // all inputs and the entire body just as for a value-returning method.
+        if (!method.IsStatic && !Receiver(method))
+            Report(PurityAnalyzer.Unknown, site, signature + "receiver is not a verified read-only input");
+        else if (!method.ReturnsVoid && !ParameterValue(method.ReturnType, method))
+            Report(PurityAnalyzer.Unknown, site, signature + "result is not a verified value");
         if (method.AssociatedSymbol is IPropertySymbol property && StoredProperty(property)) return null;
         if (method.DeclaringSyntaxReferences is { Length: 1 } sources &&
             compilation.ContainsSyntaxTree(sources[0].SyntaxTree) &&
@@ -172,7 +192,8 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             {
                 if (!CapturedInput(p, owner) &&
                     !(p.Parameter.RefKind == RefKind.None && SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) &&
-                      ParameterValue(p.Type, owner)) && !PrimaryInput(p.Parameter, owner))
+                      (ParameterValue(p.Type, owner) || p.Parent is IIsPatternOperation test && NullPattern(test, owner))) &&
+                    !PrimaryInput(p.Parameter, owner))
                     Report(PurityAnalyzer.Unknown, p.Syntax.GetLocation(), $"unsupported {p.Kind}");
             }
             else if (op is IInvocationOperation query && TrySequence(query, owner, level) ||
@@ -263,9 +284,6 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 if (contracts.Boundary(constructor)) ReportBoundary(op, constructor);
                 else target = constructor;
                 break;
-            case IThrowOperation fault when KnownException(fault.Exception):
-                Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "explicit throw");
-                return false;
             case ILiteralOperation or IDefaultValueOperation when Scalar(op.Type):
             case IDefaultValueOperation when Opaque(op.Type, owner) || Row(op.Type) || Sequence(op.Type):
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IDefaultValueOperation zero }
@@ -385,6 +403,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     private DataFlowAnalysis? ParameterFlow(IParameterReferenceOperation reference)
     {
         var parameter = reference.Parameter;
+        var flows = flowCache ??= new(SymbolEqualityComparer.Default);
         if (!flows.TryGetValue(parameter.ContainingSymbol, out var flow))
         {
             SyntaxNode? body = parameter.ContainingSymbol.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax(token) switch
@@ -450,21 +469,6 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         "TickCount" or "TickCount64" => FrameworkType(property.ContainingType, "System.Environment"),
         _ => false
     };
-
-    // Only these framework constructors with constant string arguments are modeled.
-    // Inspect all other throw operands normally: even building a message may read state.
-    private bool KnownException(IOperation? exception)
-    {
-        if (exception is IConversionOperation { IsImplicit: true, OperatorMethod: null } cast)
-            exception = cast.Operand;
-        if (exception is not IObjectCreationOperation { Initializer: null, Constructor: { } ctor } creation ||
-            !creation.Arguments.All(a => a.Parameter?.Type.SpecialType == SpecialType.System_String &&
-                                         a.Value.ConstantValue.HasValue)) return false;
-        var type = ctor.ContainingType;
-        return type.Name is "Exception" or "InvalidOperationException" or "ArgumentException" or
-            "ArgumentNullException" or "ArgumentOutOfRangeException" or "OverflowException" or
-            "NotSupportedException" or "DivideByZeroException" && FrameworkType(type, "System." + type.Name);
-    }
 
     private bool MutableAutoProperty(IPropertySymbol property) =>
         property.IsStatic && property.SetMethod != null &&
