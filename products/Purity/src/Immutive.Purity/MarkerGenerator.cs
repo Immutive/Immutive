@@ -18,6 +18,15 @@ public sealed class MarkerGenerator : IIncrementalGenerator
                         global::System.AttributeTargets.Struct | global::System.AttributeTargets.Class, Inherited = false)]
                     internal sealed class PureAttribute : global::System.Attribute { }
 
+                    /// <summary>Check ordinary source methods in this assembly. Unverified code and effects are errors.</summary>
+                    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly)]
+                    internal sealed class PureByDefaultAttribute : global::System.Attribute { }
+
+                    /// <summary>Allow effects here. Checked methods cannot call this member or unmarked methods of this type.</summary>
+                    [global::System.AttributeUsage(global::System.AttributeTargets.Method |
+                        global::System.AttributeTargets.Struct | global::System.AttributeTargets.Class, Inherited = false)]
+                    internal sealed class ImpureAttribute : global::System.Attribute { }
+
                     /// <summary>Trust one external static overload in this compilation. The method may still throw.</summary>
                     [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, AllowMultiple = true)]
                     internal sealed class AssumePureAttribute : global::System.Attribute

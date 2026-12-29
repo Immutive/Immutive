@@ -16,13 +16,6 @@ internal sealed partial class Inspection
 
     // An opt-in never substitutes for a structural check. The two analyzers
     // run independently and diagnostics can be suppressed by a consumer.
-    private bool Immutable(INamedTypeSymbol type)
-    {
-        var marker = compilation.Assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableAttribute");
-        return marker != null && type.GetAttributes().Any(a =>
-            SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
-    }
-
     private bool Row(ITypeSymbol? type)
     {
         if (type is not INamedTypeSymbol { IsGenericType: false, IsRefLikeType: false,
@@ -31,9 +24,9 @@ internal sealed partial class Inspection
         if (rows.TryGetValue(row, out bool known)) return known;
         if (--inputBudget < 0) return false;
         rows.Add(row, false); // Cyclic models stay unverified.
-        if (row.StaticConstructors.Length != 0 || row.DeclaringSyntaxReferences.IsEmpty ||
+        if (contracts.Mutable(row) || row.StaticConstructors.Length != 0 || row.DeclaringSyntaxReferences.IsEmpty ||
             row.IsReferenceType && (!row.IsSealed || row.BaseType?.SpecialType != SpecialType.System_Object ||
-                                    !Immutable(row))) return false;
+                                    !contracts.Immutable(row))) return false;
         foreach (var member in row.GetMembers())
         {
             token.ThrowIfCancellationRequested();
@@ -49,7 +42,7 @@ internal sealed partial class Inspection
 
     private bool Receiver(IMethodSymbol method) =>
         Row(method.ContainingType) && (method.ContainingType.IsReferenceType || method.IsReadOnly ||
-                                      Immutable(method.ContainingType));
+                                      contracts.Immutable(method.ContainingType));
 
     private void CheckNull(IOperation access, IOperation? receiver)
     {

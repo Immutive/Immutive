@@ -4,7 +4,6 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Operations;
 using System.Collections.Immutable;
-using System.Linq;
 
 namespace Immutive.Purity;
 
@@ -28,8 +27,12 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         "PURE005", "External purity assumed", "{0} relies on an assumption for {1}. The implementation may throw.",
         "Purity", DiagnosticSeverity.Info, true);
 
+    private static readonly DiagnosticDescriptor Conflict = new(
+        "PURE006", "Conflicting purity declarations", "Choose either [Pure] or [Impure] on {0}",
+        "Purity", DiagnosticSeverity.Error, true);
+
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
-        [Effect, MayThrow, Unknown, InvalidAssumption, Assumed];
+        [Effect, MayThrow, Unknown, InvalidAssumption, Assumed, Conflict];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -40,29 +43,40 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         {
             var marker = start.Compilation.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute");
             if (marker is null) return;
-            var assumptions = Assumptions.Read(start.Compilation, start.CancellationToken);
-            start.RegisterSyntaxNodeAction(c => Analyze(c, marker, assumptions),
+            var contracts = new Contracts(start.Compilation.Assembly, marker);
+            var assumptions = Assumptions.Read(start.Compilation, contracts, start.CancellationToken);
+            start.RegisterSyntaxNodeAction(c => Analyze(c, contracts, assumptions),
                 SyntaxKind.MethodDeclaration, SyntaxKind.Attribute, SyntaxKind.ParenthesizedLambdaExpression);
         });
     }
 
-    private static void Analyze(SyntaxNodeAnalysisContext context, INamedTypeSymbol marker, Assumptions assumptions)
+    private static void Analyze(SyntaxNodeAnalysisContext context, Contracts contracts, Assumptions assumptions)
     {
         var model = context.SemanticModel;
         var token = context.CancellationToken;
-        bool Marked(ISymbol symbol) => symbol.GetAttributes().Any(attribute =>
-            SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker));
-
         if (context.Node is AttributeSyntax attribute)
         {
-            if (attribute.Parent?.Parent is MethodDeclarationSyntax or TypeDeclarationSyntax or LambdaExpressionSyntax)
-                return;
             if (assumptions.ErrorAt(attribute) is { } error)
+            {
                 context.ReportDiagnostic(error);
-            else if (model.GetSymbolInfo(attribute, token).Symbol is IMethodSymbol ctor &&
-                     SymbolEqualityComparer.Default.Equals(ctor.ContainingType, marker))
-                context.ReportDiagnostic(Diagnostic.Create(Unknown, attribute.GetLocation(),
-                    "this declaration", "apply [Pure] to a method, lambda, class or struct"));
+                return;
+            }
+            if (model.GetSymbolInfo(attribute, token).Symbol is not IMethodSymbol ctor ||
+                attribute.Parent?.Parent is not { } target) return;
+            if (contracts.IsImpureMarker(ctor.ContainingType))
+            {
+                var symbol = target is LambdaExpressionSyntax lambdaTarget
+                    ? (model.GetOperation(lambdaTarget, token) as IAnonymousFunctionOperation)?.Symbol
+                    : model.GetDeclaredSymbol(target, token);
+                if (symbol != null && contracts.Declared(symbol) == Selection.Conflict)
+                    context.ReportDiagnostic(Diagnostic.Create(Conflict, attribute.GetLocation(),
+                        symbol.Name.Length == 0 ? "this lambda" : symbol.Name));
+            }
+            else if (contracts.IsPureMarker(ctor.ContainingType) &&
+                     target is not (MethodDeclarationSyntax or TypeDeclarationSyntax or LambdaExpressionSyntax))
+                context.ReportDiagnostic(Diagnostic.Create(Unknown, attribute.GetLocation(), contracts.Severity(Unknown),
+                    additionalLocations: null, properties: null, messageArgs:
+                    ["this declaration", "apply [Pure] to a method, lambda, class or struct"]));
             return;
         }
 
@@ -72,8 +86,8 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         {
             if (lambda.AttributeLists.Count == 0 ||
                 model.GetOperation(lambda, token) is not IAnonymousFunctionOperation operation ||
-                !Marked(operation.Symbol)) return;
-            var inspection = new Inspection(context.Compilation, token, assumptions, context.ReportDiagnostic);
+                contracts.Declared(operation.Symbol) != Selection.Pure) return;
+            var inspection = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic);
             if (inspection.CheckLambda(operation, lambda.ArrowToken.GetLocation()) is { } found)
                 context.ReportDiagnostic(found);
             return;
@@ -84,8 +98,8 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         var declaration = (MethodDeclarationSyntax)context.Node;
         if (model.GetDeclaredSymbol(declaration, token) is not IMethodSymbol method ||
             method.PartialImplementationPart != null ||
-            !(Marked(method) || Marked(method.ContainingType))) return;
-        var check = new Inspection(context.Compilation, token, assumptions, context.ReportDiagnostic);
+            !contracts.Check(method, context.IsGeneratedCode)) return;
+        var check = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic);
         if (check.Check(method, declaration.Identifier.GetLocation()) is { } diagnostic)
             context.ReportDiagnostic(diagnostic);
     }

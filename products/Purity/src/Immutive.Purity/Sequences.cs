@@ -120,6 +120,11 @@ internal sealed partial class Inspection
     private void VisitLambda(IAnonymousFunctionOperation lambda, IMethodSymbol owner, int depth)
     {
         var method = lambda.Symbol;
+        if (contracts.Declared(method) is Selection.Impure or Selection.Conflict)
+        {
+            Report(PurityAnalyzer.Effect, lambda.Syntax.GetLocation(), "evaluates an [Impure] lambda");
+            return;
+        }
         if (method.IsAsync || method.RefKind != RefKind.None || !Scalar(method.ReturnType) ||
             method.Parameters.Any(p => p.RefKind != RefKind.None || !(Scalar(p.Type) || Row(p.Type))))
         {

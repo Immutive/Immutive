@@ -7,7 +7,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>Immutive.Immutability.Analyzers</AssemblyName>
     <PackageId>Immutive.Immutability</PackageId>
-    <Description>Enforce immutability at build time. Treat IMM001 and IMM002 as errors to reject mutable or unverified state in C# types marked with [Immutable].</Description>
+    <Description>Enforce immutability at build time. Treat IMM001 and IMM002 as errors to reject mutable or unverified state in C# types selected with [Immutable] or [assembly: ImmutableByDefault].</Description>
     <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/main/products/Immutability</PackageProjectUrl>
     <PackageTags>roslyn;analyzer;immutability;immutable;csharp;source-generator</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

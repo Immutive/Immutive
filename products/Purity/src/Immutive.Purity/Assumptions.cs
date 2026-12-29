@@ -16,7 +16,9 @@ internal sealed class Assumptions
     private readonly Dictionary<IMethodSymbol, ExternalContract> contracts = new(SymbolEqualityComparer.Default);
     private readonly Dictionary<(SyntaxTree, TextSpan), Diagnostic> errors = new();
 
-    private Assumptions() { }
+    private readonly DiagnosticSeverity invalidSeverity;
+
+    private Assumptions(Contracts policy) => invalidSeverity = policy.Severity(PurityAnalyzer.InvalidAssumption);
 
     public bool IsEmpty => contracts.Count == 0;
     public Diagnostic? ErrorAt(SyntaxNode node) =>
@@ -27,11 +29,12 @@ internal sealed class Assumptions
 
     private void Reject(Location site, string target, string reason) =>
         errors[(site.SourceTree!, site.SourceSpan)] =
-            Diagnostic.Create(PurityAnalyzer.InvalidAssumption, site, target, reason);
+            Diagnostic.Create(PurityAnalyzer.InvalidAssumption, site, invalidSeverity,
+                additionalLocations: null, properties: null, messageArgs: [target, reason]);
 
-    public static Assumptions Read(Compilation compilation, CancellationToken token)
+    public static Assumptions Read(Compilation compilation, Contracts policy, CancellationToken token)
     {
-        var result = new Assumptions();
+        var result = new Assumptions(policy);
         var consumer = compilation.Assembly;
         var always = consumer.GetTypeByMetadataName("Immutive.Purity.AssumePureAttribute");
         var conditional = consumer.GetTypeByMetadataName("Immutive.Purity.AssumePureWhenAttribute");
@@ -63,6 +66,11 @@ internal sealed class Assumptions
                 continue;
             }
             var method = matches[0];
+            if (policy.Boundary(method))
+            {
+                result.Reject(site, target, "An explicit [Impure] boundary cannot be assumed pure");
+                continue;
+            }
             if (!groups.TryGetValue(method, out var declarations))
                 groups.Add(method, declarations = new List<Declaration>());
             declarations.Add(new Declaration(attribute, site, when));

@@ -11,7 +11,7 @@ namespace Immutive.Purity;
 
 // Each marked method has its own search. Neither verdicts nor symbols survive an edit.
 internal sealed partial class Inspection(Compilation compilation, CancellationToken token,
-    Assumptions assumptions, System.Action<Diagnostic> reportUse)
+    Contracts contracts, Assumptions assumptions, System.Action<Diagnostic> reportUse)
 {
     private readonly HashSet<IMethodSymbol> visiting = new(SymbolEqualityComparer.Default);
     private readonly HashSet<IMethodSymbol> visited = new(SymbolEqualityComparer.Default);
@@ -19,6 +19,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     private readonly List<string> path = [];
     private Diagnostic? result;
     private Location root = Location.None;
+    private Location firstCall = Location.None;
     private int remaining = 4096;
 
     public Diagnostic? Check(IMethodSymbol method, Location entry)
@@ -34,7 +35,12 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     {
         if (result != null && (result.Descriptor == PurityAnalyzer.Effect ||
             result.Descriptor == rule || rule == PurityAnalyzer.MayThrow)) return;
-        result = Diagnostic.Create(rule, site, additionalLocations: path.Count > 1 ? [root] : null,
+        // In assembly mode each method has its own obligation. Anchor an
+        // indirect finding at this caller's edge so live document analysis
+        // can show it even when the body is in a different or generated file.
+        bool indirect = contracts.PureByDefault && path.Count > 1 && !site.Equals(firstCall);
+        result = Diagnostic.Create(rule, indirect ? firstCall : site, contracts.Severity(rule),
+            additionalLocations: indirect ? [site, root] : path.Count > 1 ? [root] : null,
             properties: null, messageArgs: [string.Join(" -> ", path), reason]);
     }
 
@@ -46,6 +52,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     {
         method = method.PartialImplementationPart ?? method;
         if (visited.Contains(method)) return;
+        if (path.Count == 1) firstCall = site;
         path.Add(method.ContainingType.Name + "." + (method.AssociatedSymbol?.Name ?? method.Name));
         if (!visiting.Add(method))
         {
@@ -136,6 +143,12 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             case IFieldReferenceOperation { Field: { IsStatic: false, IsReadOnly: true } field } read
                 when Row(field.ContainingType) && Input(field.Type):
                 CheckNull(read, read.Instance);
+                break;
+            case IPropertyReferenceOperation { Property.GetMethod: { } get } access when contracts.Boundary(get):
+                ReportBoundary(access, get);
+                break;
+            case IInvocationOperation invocationAtBoundary when contracts.Boundary(invocationAtBoundary.TargetMethod):
+                ReportBoundary(invocationAtBoundary, invocationAtBoundary.TargetMethod);
                 break;
             case IPropertyReferenceOperation flag when SequenceFlag(flag.Property):
                 break;
@@ -259,6 +272,13 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         }
         reportUse(Diagnostic.Create(PurityAnalyzer.Assumed, site, additionalLocations: related,
             properties: null, messageArgs: [string.Join(" -> ", path), contract.Description]));
+    }
+
+    private void ReportBoundary(IOperation operation, IMethodSymbol method)
+    {
+        var name = method.AssociatedSymbol?.Name ?? method.Name;
+        Report(PurityAnalyzer.Effect, operation.Syntax.GetLocation(),
+            $"calls [Impure] {method.ContainingType.Name}.{name}");
     }
 
     private void State(IOperation op, ISymbol symbol)

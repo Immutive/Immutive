@@ -8,14 +8,14 @@
 
 ## 新しいプロジェクトで試す
 
-対象は `1.0.1` です。[この版の検査範囲と互換性](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v101)を確認できます。実行時 DLL や他の Immutive パッケージは不要です。
+公開中の安定版は `1.0.1` です。[この版の検査範囲と互換性](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v101)を確認できます。実行時 DLL や他の Immutive パッケージは不要です。
 
 - [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.1) から添付の `.nupkg` をダウンロードし、リリースノートの SHA-256 と照合します。
-- ローカルでビルドする場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使って `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行し、`bin/feed/` のパッケージを使います。
+- 既定で型を検査する開発版 `1.1.0-alpha.1` を試す場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使い、`dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行します。[開発版の検査範囲](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v110-alpha1)を確認できます。
 
 [公開済みの Alpha 版](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) を利用する場合は、[Alpha 版の手順](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/ja/) を参照してください。
 
-空の作業フォルダーを用意し、その中の `local-feed/` に `Immutive.Immutability.1.0.1.nupkg` を保存します。
+空の作業フォルダーの `local-feed/` に開発版の `Immutive.Immutability.1.1.0-alpha.1.nupkg` をコピーします。安定版を使う場合は `Immutive.Immutability.1.0.1.nupkg` を保存し、下の Version を `1.0.1` にします。
 
 `local-feed/` と同じ階層に次の2ファイルを作ります。SDK 10.0.405 では `net10.0`、SDK 11.0.101 では `net11.0` を指定します。
 
@@ -28,7 +28,7 @@
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.0.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.1.0-alpha.1" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -207,11 +207,34 @@ using Immutive.Immutability;
 
 `Catalog` と `Entry` は無警告です。`BufferEntry` の配列と `Draft` のビルダーは書き換えられるため IMM001 になります。`OpenCatalog` はリスト自体が後から変わらないかを確認できないため IMM002 になります。
 
+## 新しい型を既定で検査する
+
+開発版 `1.1.0-alpha.1` の例です。上の `Models.cs` を次の内容に置き換えてビルドします。モデルを追加するたびに `[Immutable]` を付けなくても、編集用の値を履歴に保存する誤りを検出できます。
+
+```csharp
+using System.Collections.Immutable;
+using Immutive.Immutability;
+
+[assembly: ImmutableByDefault]
+
+sealed record Line(int[] Quantities);                     // IMM001
+[Mutable] sealed record Draft(int[] Quantities);           // skipped
+sealed record History(Draft Editor);                      // IMM001
+sealed record Snapshot(ImmutableArray<int> Quantities);   // OK
+sealed record Saved(Snapshot Value);                      // OK
+```
+
+`Line.Quantities` と `History.Editor` に至る経路が IMM001 で表示されます。`[Mutable]` は編集用の型自体を検査対象から外します。その型を保持すると、`[AssumeImmutable]` を併記しても IMM001 が出ます。`[Immutable, Mutable]` は矛盾するため型に IMM001 が出ます。履歴には編集時点の数量を `ImmutableArray.CreateRange(draft.Quantities)` でコピーして `Snapshot` を保存します。
+
+- 対象はこのコンパイルのクラス・構造体・レコードです。入れ子の型は個別に判定します。partial の各部分を合わせて検査します。静的クラス、インターフェイス、列挙型、デリゲート、自動生成部分だけの型は既定の検査の起点になりません。
+- 対象の型を他の型から参照する場合も中身を検査します。`[AssumeImmutable]` を付けてもこの検査は省略しません。外部アセンブリの型には既定指定を適用しません。別 DLL で `[Mutable]` が付いた型を保持すると、利用側が信頼を宣言しても IMM001 が出ます。別 DLL の `[Immutable]` だけでは利用側の信頼の根拠になりません。
+- アセンブリ属性を外すと、従来どおり `[Immutable]` を付けた型から検査します。警告をエラーにする設定は同じです。計算が時計などを読むかは Immutive.Purity で別に検査します。
+
 ## 導入時の注意
 
 ### 旧属性から移行する
 
-生成器は利用側の `Immutive.Immutability` 名前空間に `ImmutableAttribute` と `AssumeImmutableAttribute` を `internal` で定義します。旧試作のグローバル属性を残すと、`using Immutive.Immutability;` を追加しても `[Immutable]` が旧属性を指し、配列を見逃すことがあります。
+生成器は利用側の `Immutive.Immutability` 名前空間に各属性を `internal` で定義します。旧試作のグローバル属性を残すと、`using Immutive.Immutability;` を追加しても `[Immutable]` が旧属性を指し、配列を見逃すことがあります。
 
 1. 上の `OptedIn` の属性を `[global::Immutive.Immutability.ImmutableAttribute]` と書き、配列に IMM001 が出ることを確認します。
 2. 旧属性の宣言を削除し、短い表記の `[Immutable]` に戻しても同じ診断が出ることを確認します。
@@ -228,6 +251,8 @@ using Immutive.Immutability;
 C# 13 のサンプルを Visual Studio 2022 17.14（Windows、net8.0）と VS Code 1.151.1（Linux、C# 拡張 11.10.7、net10.0）で編集しました。保存前に配列へ変更すると IMM001、`IReadOnlyList<int>` に変更すると IMM002 が表示され、`ImmutableArray<int>` に戻すと消えました。他の IDE や拡張の組み合わせでは結果が異なる場合があります。
 
 ### v1 の契約と移行
+
+安定版 1.0.1 で使える属性は次のとおりです。前述の `[ImmutableByDefault]` と `[Mutable]` は開発版で使えます。
 
 | 生成される属性 | 有効な指定 | 効果 |
 |---|---|---|

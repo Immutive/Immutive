@@ -11,6 +11,7 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
     .Select(p => MetadataReference.CreateFromFile(p)).ToArray();
 var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 var passed = 0;
+await Defaults.Run(references, analyzers);
 await Members.Run(references, analyzers);
 
 // Only the product's marker opts in. Use the same analyzer for every compilation,
