@@ -1,0 +1,7 @@
+Z3 4.13.3
+Ticket reachable 4 width 2 map SAT, smaller impossible
+Ticket capped steps 8 cases 3 {'AAB': '111', 'ABB': '110', 'BB': '00'} lower-bound models 11 miss/shorter/fewer UNSAT 0.144s
+Ticket free steps 6 cases 1 {'BBAABB': '001110'} lower-bound models 11 miss/shorter/fewer UNSAT 0.115s
+Seats reachable 6 width 3 map SAT, smaller impossible
+Seats capped steps 10 cases 2 {'AABBB': '11110', 'BAAAA': '01100'} lower-bound models 41 miss/shorter/fewer UNSAT 1.008s
+Seats free steps 9 cases 1 {'BBAAAABBB': '001100110'} lower-bound models 60 miss/shorter/fewer UNSAT 1.353s
