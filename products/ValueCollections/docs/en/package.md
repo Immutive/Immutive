@@ -6,7 +6,7 @@
 
 The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001, VC002 and VC003 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
 
-Download the `.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0) and verify its SHA-256 against `release.json` from the same release. See the [installation example](../../README.md#quick-start) and [quality report](https://immutive.github.io/Immutive/ValueCollections/v/1.1.0/#quality).
+Download the `.nupkg` from [GitHub Release 1.1.1](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1) and verify its SHA-256 against `release.json` from the same release. See the [installation example](../../README.md#quick-start) and [quality report for 1.1.1](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.1).
 
 Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org. See the [release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md).
 
@@ -32,7 +32,7 @@ VC002 is an error for discarded immutable update calls on library collection typ
 
 VC003 detects directly discarded results of library snapshot creation and conversion (`Build`, `ToValue*`, `SelectToValueArray`, collection factory methods) and `ToBuilder`. This includes `ToValueLookup`, `ToValueMultiSet`, both builders’ `Build()` calls and the `ValueMultiSet` factories. Keep the result or explicitly discard it when intentional. Direct constructor expressions, `MoveToImmutable`, `UnsafeMoveFrom`, ref/out methods and external methods are not diagnosed by VC003. The analyzer does not prove exclusive ownership or deep immutability. Standard .editorconfig diagnostic settings remain available (for example, `dotnet_diagnostic.VC001.severity = warning` for migration); explicit correct usage is preferred.
 
-In 1.1.0, VC002 and VC003 also detect discarded results at the end of a conditional access chain. Given a nullable array `ValueLookup<int, int>?[]? groups` with at least one element when present, `groups?[0]?.RemoveKey(1);` leaves the original lookup unchanged. Keep the result with `var updated = groups?[0]?.RemoveKey(1);` or explicitly discard it with `_ = groups?[0]?.RemoveKey(1);`.
+Since 1.1.0, VC002 and VC003 also detect discarded results at the end of a conditional access chain. Given a nullable array `ValueLookup<int, int>?[]? groups` with at least one element when present, `groups?[0]?.RemoveKey(1);` leaves the original lookup unchanged. Keep the result with `var updated = groups?[0]?.RemoveKey(1);` or explicitly discard it with `_ = groups?[0]?.RemoveKey(1);`.
 
 ## Bundled skill
 

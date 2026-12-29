@@ -2,8 +2,10 @@
 from hashlib import sha256
 import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from verify_source_link import MODULES, RAW, check_documents, check_remote, verify_modules
 
@@ -77,6 +79,72 @@ class SourceLinkTests(unittest.TestCase):
             check_documents(probe, expected, self.commit, {name: modules[name]})
         with self.assertRaisesRegex(RuntimeError, "DLL"):
             check_documents(self.modules, self.expected, self.commit, modules)
+
+    def test_invariants_comparison_source_ships_as_text_only(self):
+        name = "lib/net10.0/Immutive.Invariants.dll"
+        project = "src/Immutive.Invariants/"
+        file = project + "Violation.cs"
+        tool = "tools/CompareInvariants.cs"
+        payload = tool + ".txt"
+        expected = {file: sha256(b"code").hexdigest()}
+        docs = [{"path": "/_/" + file, "hash": expected[file]}]
+        modules = [{"name": name, "map": self.modules[0]["map"], "documents": docs}]
+
+        def inspect(args, **kwargs):
+            args[-1].write_text(json.dumps(modules), encoding="utf-8")
+
+        with TemporaryDirectory() as folder, patch("verify_source_link.git_sources", return_value=expected), \
+                patch("verify_source_link.subprocess.run", side_effect=inspect):
+            package = Path(folder) / "Immutive.Invariants.1.0.0.nupkg"
+
+            def verify(files, *others):
+                with ZipFile(package, "w") as archive:
+                    archive.writestr(name, b"dll")
+                    for path, content in files.items():
+                        archive.writestr(path, content)
+                verify_modules([package, *others], Path(folder), self.commit, {name: project})
+
+            verify({})  # A historical commit without the file-based app.
+            expected[project + tool] = sha256(b"app").hexdigest()
+            verify({payload: b"app"})
+            for invalid in ({}, {payload: b"changed"}, {payload: b"app", tool: b"app"}):
+                with self.subTest(files=invalid), self.assertRaises(RuntimeError):
+                    verify(invalid)
+            other = Path(folder) / "Other.nupkg"
+            with ZipFile(other, "w") as archive:
+                archive.writestr(payload, b"app")
+            with self.assertRaises(RuntimeError):
+                verify({payload: b"app"}, other)
+            docs.append({"path": "/_/" + project + tool, "hash": expected[project + tool]})
+            with self.assertRaises(RuntimeError):
+                verify({payload: b"app"})
+            docs.pop()
+            expected[project + "tools/Other.cs"] = sha256(b"other").hexdigest()
+            with self.assertRaisesRegex(RuntimeError, "Other.cs"):
+                verify({payload: b"app"})
+
+    def test_core_alone_must_not_contain_the_invariants_tool(self):
+        tool = "tools/CompareInvariants.cs"
+        source = "src/Immutive.Invariants/" + tool
+        self.expected[source] = sha256(b"app").hexdigest()
+
+        def inspect(args, **kwargs):
+            args[-1].write_text(json.dumps(self.modules), encoding="utf-8")
+
+        with TemporaryDirectory() as folder, patch("verify_source_link.git_sources", return_value=self.expected), \
+                patch("verify_source_link.subprocess.run", side_effect=inspect):
+            package = Path(folder) / "Core.nupkg"
+            with ZipFile(package, "w") as archive:
+                archive.writestr(self.modules[0]["name"], b"dll")
+            verify_modules([package], Path(folder), self.commit, MODULES)
+            self.modules[0]["documents"].append({"path": "/_/" + source, "hash": self.expected[source]})
+            with self.assertRaisesRegex(RuntimeError, "Git"):
+                verify_modules([package], Path(folder), self.commit, MODULES)
+            self.modules[0]["documents"].pop()
+            with ZipFile(package, "a") as archive:
+                archive.writestr(tool + ".txt", b"app")
+            with self.assertRaisesRegex(RuntimeError, "同梱先"):
+                verify_modules([package], Path(folder), self.commit, MODULES)
 
     def test_isolated_build_only_embeds_generated_csharp_for_its_own_project(self):
         for module in self.modules:

@@ -131,7 +131,7 @@ Deque, MultiMap, and priority queue expose their own immutable operations and re
 
 Equivalent priorities share a FIFO bucket. Its first priority remains the representative until the bucket becomes empty, including after the first element is dequeued. Constructors, immutable updates, bulk updates, and builders use the same rule. `Peek` and enumeration return this representative, which can differ from the original spelling of an equivalent input priority. Enqueuing into a newly created bucket selects a new representative.
 
-## Group order and multiplicity (development version)
+## Group order and multiplicity
 
 Use Lookup to preserve order and duplicates per key, MultiMap for distinct values per key, or MultiSet to compare frequencies without grouping by a separate key.
 
@@ -144,11 +144,12 @@ int copies = bag.CountOf("A1"); // 2
 ```
 
 - `IValueLookup<TKey,T>` implements `ILookup<TKey,T>`. Key order is unspecified and ignored in equality. Null keys are supported. Missing keys return an empty list. Remove drops the first match and removes empty groups. RemoveKey drops the whole group.
-- The concrete `ValueLookup` indexer returns a `ValueArray<T>`. AsSpan views the current snapshot without copying. Elements are not deep-copied. Updates copy the affected group. Use ValueLookupBuilder for repeated appends. Build copies only groups changed since the previous snapshot.
+- The concrete `ValueLookup` indexer returns a `ValueArray<T>`. `AsSpan()` views the current snapshot without copying. Elements are not deep-copied. Updates copy the affected group.
+- For repeated appends, use `ValueLookupBuilder`. The first `Build()` copies all groups. The first subsequent append allocates storage to track changes. Later builds copy only changed groups and share the rest with the previous snapshot.
 - `IValueMultiSet<T>` counts all occurrences in Count and equivalence classes in DistinctCount. Enumeration repeats each first representative by frequency in unspecified order. Remove drops one occurrence. Adding beyond Int32.MaxValue throws OverflowException.
 - Both domains include comparer identity in equality. The first key spelling survives updates. Projection defaults to the target element type's default comparer. External implementations can delegate hashing to a built-in snapshot with matching policies.
 
-## Synchronous and asynchronous access and bulk operations (development version)
+## Synchronous and asynchronous access and bulk operations
 
 ```csharp
 ValueArray<int> samples = [2, 3, 5];
@@ -163,7 +164,7 @@ TryGetSpan succeeds for ValueArray, including empty arrays. For tree lists and e
 
 SelectToValueArray projects once in order with the default or supplied destination comparer. ValueArray inputs allow exact sizing. Lookup and MultiSet builder AddRange calls retain the successfully added prefix if source enumeration fails.
 
-## JSON round trips (.NET 10 development version)
+## JSON round trips (.NET 10)
 
 ```csharp
 var options = new System.Text.Json.JsonSerializerOptions()

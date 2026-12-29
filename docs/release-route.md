@@ -48,10 +48,11 @@ Invariants の最低依存版は製品の版と同じ PR でレビューする�
 
 ### 公開せずに試す
 
-クリーンな作業ツリーのルートで次を実行する。製品別に検査した候補は予行専用で、配布に使わない。
+クリーンな作業ツリーのルートで次を実行する。Source Link のソースパスを公開時と同じ形式にそろえるため、ビルド前に CI の設定を有効にする。製品別に検査した候補は予行専用で、配布に使わない。
 
 ```sh
 work=$(mktemp -d)
+export CI=true ContinuousIntegrationBuild=true
 python3 -B eng/integrate.py --feed "$work/feed"
 python3 -B eng/mixed_trial.py --feed "$work/feed"
 python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed "$work/feed"

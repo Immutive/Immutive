@@ -2,7 +2,11 @@
 
 [日本語](../ja/quality.md) · [Supported environments](compatibility.md) · [Benchmarks](benchmarks.md)
 
-Version 1.0.2 is deprecated. These records describe the checks performed at release time. For new releases, match each package with its evidence using the [product release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md).
+Open the [1.1.1 quality report](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.1) for the package inventory and the checks it covers. Download the package, `Immutive.ValueCollections.json` and `release.json` from the [same release](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1). Check the package and JSON hashes against the `sha256` and `quality` entries in `release.json`, respectively. The JSON describes the candidate that was checked before publication. See the [release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md) for the checks on the published files.
+
+## Earlier records
+
+Version 1.0.2 is deprecated. The following records and instructions apply to older packages and the original quality archive format.
 
 - [Release evidence for 1.0.2](../quality/1.0.2.md) lists test counts, line and branch coverage and the public-feed check. Releases through 1.0.2 have no quality archive.
 - When a release includes `quality.zip`, extract it and open `index.html` for checks, measurements, scope and baseline. The `candidate` stage in `quality.json` records when the package was tested. The release manifest and checksums bind that record to the shipped package. A PR artifact alone cannot establish publication.

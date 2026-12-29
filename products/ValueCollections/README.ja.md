@@ -8,10 +8,10 @@
 
 ## クイックスタート
 
-新しい .NET 10 コンソールプロジェクトを用意し、[GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.0) の `.nupkg` をプロジェクト直下の `./packages` に置きます。旧版 1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。
+新しい .NET 10 コンソールプロジェクトを用意し、[GitHub Release 1.1.1](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1) の `.nupkg` をプロジェクト直下の `./packages` に置きます。[1.1.1 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.1)で対象パッケージと検査内容を確認できます。
 
 ```sh
-dotnet package add Immutive.ValueCollections --version 1.1.0 --source ./packages
+dotnet package add Immutive.ValueCollections --version 1.1.1 --source ./packages
 ```
 
 `Program.cs` を次のコードに置き換え、`dotnet run` を実行します。`Immutive.ValueCollections quick start passed.` と表示されれば成功です。
@@ -62,6 +62,7 @@ Console.WriteLine("Immutive.ValueCollections quick start passed.");
 | 挿入順序も値の一部となる辞書 | `IValueOrderedDictionary<TKey,TValue>` | `ValueOrderedDictionary<TKey,TValue>` |
 | LIFO／FIFO | `IValueStack<T>`／`IValueQueue<T>` | `ValueStack<T>`／`ValueQueue<T>` |
 | 両端への追加・削除 | `IValueDeque<T>` | `ValueDeque<T>` |
+| キーごとに順序と重複を保持 | `IValueLookup<TKey,T>` | `ValueLookup<TKey,T>` |
 | キーごとに重複のない値を保持 | `IValueMultiMap<TKey,TValue>` | `ValueMultiMap<TKey,TValue>` |
 | 優先度順、同じ優先度ではFIFO | `IValuePriorityQueue<TElement,TPriority>` | `ValuePriorityQueue<TElement,TPriority>` |
 
@@ -99,5 +100,7 @@ NuGetパッケージに `skills/immutive-valuecollections/SKILL.md` と参照資
 `python3 eng/validate.py` を実行します。対象を絞った検証とパッケージ検証は[開発手順](docs/ja/development.md)、開発方針は [AGENTS.md](AGENTS.md) に記載しています。判断の経緯と残作業は [Issue #17](https://github.com/Immutive/Immutive/issues/17) で管理します。
 
 ## ライセンスと配布
+
+旧版 1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。
 
 [Apache-2.0](LICENSE)で提供し、著作権表示は[NOTICE](NOTICE)に記載しています。[パッケージと導入の詳細](docs/ja/package.md)を参照してください。
