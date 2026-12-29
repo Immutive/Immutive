@@ -1,0 +1,13 @@
+repaired Sync PASS
+repaired Inline PASS
+repaired Delayed PASS
+detected IgnoreCancel case=2 step=4 input=CancelAck
+detected IgnoreConflict case=1 step=1 input=RaceWrite
+detected ForgetTicket case=2 step=3 input=Lookup
+detected UseDraft case=2 step=3 input=Lookup
+detected DoubleRead case=1 step=1 input=RaceWrite
+shared defect rejected by independent expectations and frozen suite
+held-out RetryWhilePending missed by generated suite, detected by original examples
+reselected suite detected all six defects
+Run IL bytes=225/225 identical=True
+PASS
