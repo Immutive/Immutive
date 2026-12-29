@@ -93,6 +93,7 @@ StructuralView ではモデルの `[StructureDisplayResource(typeof(Text))]` で
 - **INV001** — 最上位にジェネリックでない sealed partial class または位置指定のない sealed partial record を 1 回だけ宣言します。型にだけ `partial` を付け、プロパティは初期値のない public get 専用の自動プロパティにします。生成器が private コンストラクターを作ります。継承、追加のコンストラクター、可変状態、`init`、`set` は使用できません。
 - **INV002** — 名前が重複しない static bool の規則、または `int` か `int?` のプロパティに両端を含む `Range(int, int)` を 1 つ以上指定します。規則の引数は属性に列挙した異なるプロパティの順序・型に合わせます。ほかの検証属性は診断の対象です。
 - **INV003** — 型の内部でもコンストラクターを直接呼び出さず、ファクトリを使います。
+- **INV004**（情報）— 整数の比較が許容範囲と矛盾しています。例えば `[Range(1, 64)]` と `static bool Fits(int n) => n > 64;` を同時に満たす値はありません。診断が示す箇所の範囲、引数順、比較演算子を確認します。対象は式形式で書いた、非 null の `int` 引数や整数定数の直接比較（`<`、`<=`、`>`、`>=`、`==`、`!=`）1つです。リテラルの定数畳み込みと `int.MinValue`、`int.MaxValue` も含みます。他の生成器により参照先が変わりうる名前付き定数は除外します。規則どうしの組合せや入力を使った算術式は解析しません。診断が出なくても有効な入力の存在は保証されません。コマンドラインでも表示するには `.editorconfig` の `[*.cs]` で `dotnet_diagnostic.INV004.severity = warning` を指定します。実行時の検証は変わりません。
 
 bool、char、8・16・32・64 ビットの符号付き・符号なし整数、float、double、decimal、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid、列挙型と、それぞれの null 許容型を使えます。string と string? にも対応します。省略した値の null や列挙型の未定義値もそのまま規則に渡すので、許可する値やフラグの組み合わせを規則で判定します。int? の Range は null を許可します。string に null を渡すと `RequiredAttribute` 違反となり、その値を必要とする規則のみ保留します。Reflection、unsafe、診断の抑止による迂回は保証対象外です。
 

@@ -366,6 +366,8 @@ def generator(lang, packages):
              "静的な bool メソッドの引数型、プロパティ名、検証属性の対応範囲を確認します。ファクトリと表示には同じ参照可能なリソース型を指定します。"),
             ("INV003", "Call Create or TryCreate even from inside the declaring type.",
              "モデルの型の内部からも Create または TryCreate を呼びます。"),
+            ("INV004", "No allowed integers satisfy this direct comparison. Check the ranges, operand order and operator. Other expressions and combinations of rules can still conflict without a diagnostic.",
+             "許容範囲の整数ではこの直接比較を満たせません。範囲、引数順、演算子を確認します。別の式や規則の組合せで生じる矛盾には診断が出ない場合があります。"),
         ]
         for path in (ROOT / "src/Immutive.Invariants.Generator").glob("AnalyzerReleases.*.md"):
             levels.update(re.findall(r"^(INV\d+) \| Invariants \| (\w+)", path.read_text(encoding="utf-8"), re.M))
