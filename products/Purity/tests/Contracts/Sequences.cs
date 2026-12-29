@@ -17,6 +17,49 @@ internal static class Sequences
         int passed = 0;
         const string effect = "PURE001", partial = "PURE002", unknown = "PURE003";
         const string guarded = "[Pure] static bool Any(ImmutableArray<int> a, int min) => !a.IsDefault && ";
+        const string reduce = "[Pure] static int Reduce(ImmutableArray<int> a) => a.IsDefault ? 0 : ";
+        await Check("sum may overflow", reduce + "a.Sum();", partial, "a.Sum()");
+        await Check("sum selector follows effect", reduce + "a.Sum(x => x * State.Rate);", effect, "State.Rate");
+        await Check("double sum", "[Pure] static double Total(ImmutableArray<double> a) => a.IsDefault ? 0 : a.Sum();");
+        await Check("mapped double sum", "[Pure] static double Total(ImmutableArray<int> a) => a.IsDefault ? 0 : a.Sum(x => (double)x);");
+        await Check("min may be empty", reduce + "a.Min();", partial, "a.Min()");
+        await Check("min after guard", reduce.Replace("IsDefault", "IsDefaultOrEmpty") + "a.Min();");
+        await Check("max selector", reduce.Replace("IsDefault", "IsDefaultOrEmpty") + "a.Max(x => x * 2);");
+        await Check("empty after filter", reduce.Replace("IsDefault", "IsDefaultOrEmpty") + "a.Where(x => x > 0).Max();", partial);
+        await Check("custom comparison", reduce + "a.Min(Comparer<int>.Default);", unknown);
+        await Check("string min is culture dependent", "[Pure] static string First(ImmutableArray<string> a) => a.IsDefault ? null : a.Min();", unknown);
+        await Check("first", reduce + "a.FirstOrDefault();");
+        await Check("guid capture", "[Pure] static bool Has(ImmutableArray<Guid> a, Guid id) => !a.IsDefault && a.Any(x => x == id);");
+        await Check("date local", """
+            [Pure] static int Upcoming(ImmutableArray<DateOnly> a) {
+                var date = new DateOnly(2024, 2, 29);
+                return a.IsDefault ? 0 : a.Count(x => x >= date);
+            }
+            """);
+        await Check("first predicate", reduce + "a.FirstOrDefault(x => x > 10);");
+        await Check("fallback", reduce + "Enumerable.FirstOrDefault(a, x => x > 0, -1);");
+        await Check("fallback always evaluated", reduce + "Enumerable.FirstOrDefault(a, State.Rate);", effect, "State.Rate");
+        await Check("fold", reduce + "a.Aggregate(0, (n, x) => n + x);");
+        await Check("fold without seed", reduce + "a.Aggregate((n, x) => n + x);", partial);
+        await Check("fold selector hidden state", reduce + "a.Aggregate(0, (n, x) => n + State.Rate);", effect, "State.Rate");
+        await Check("fold seed hidden state", reduce + "a.Aggregate(State.Rate, (n, x) => n + x);", effect, "State.Rate");
+        await Check("fold opaque", reduce + "a.Aggregate(0, Math.Max);", unknown);
+        await Check("fold separation", reduce + "a.Select(x => x * 2).Aggregate(1, (n, x) => n + x);");
+        await Check("uninitialized first", "[Pure] static int Head(ImmutableArray<int> a) => a.FirstOrDefault();", partial);
+        await Check("intercepted sum", reduce + "Enumerable.Sum(a);", unknown, intercept: true);
+        await Check("set chain", "[Pure] static bool Has(int x) => ImmutableHashSet<int>.Empty.Add(x).Contains(1);");
+        await Check("set literal", "[Pure] static bool Has(int x) => ImmutableHashSet.Create(x).Contains(1);");
+        await Check("dictionary chain", "[Pure] static bool Has(int x) => ImmutableDictionary.Create<int, string>().SetItem(x, \"a\").ContainsKey(1);");
+        await Check("dictionary duplicate", "[Pure] static int Size(int x) => ImmutableDictionary<int,int>.Empty.Add(x, 0).Add(1, 1).Count;", partial);
+        await Check("dictionary key may be null", "[Pure] static bool Has(string key) => ImmutableDictionary<string, int>.Empty.ContainsKey(key);", partial);
+        await Check("dictionary key guarded", "[Pure] static bool Has(string key) => key != null && ImmutableDictionary<string, int>.Empty.ContainsKey(key);");
+        await Check("dictionary clock", "[Pure] static bool Has(int key) => ImmutableDictionary<int, int>.Empty.SetItem(key, State.Rate).IsEmpty;", effect, "State.Rate");
+        await Check("set retained local", "[Pure] static int Size(int key) { var values = ImmutableHashSet<int>.Empty.Add(key); return values.Add(3).Count; }");
+        await Check("unknown comparer on input", "[Pure] static bool Has(ImmutableHashSet<int> s) => s.Contains(1);", unknown);
+        await Check("explicit comparer", "[Pure] static bool Has(int key) => ImmutableHashSet.Create<int>(EqualityComparer<int>.Default).Contains(key);", unknown);
+        await Check("dictionary unknown value equality", "[Pure] static bool Has(int key) => ImmutableDictionary<int, Bad>.Empty.SetItem(key, new Bad()).IsEmpty;",
+            unknown, extra: "readonly struct Bad { public override int GetHashCode() => State.Rate; }");
+        await Check("dictionary output", "[Pure] static ImmutableDictionary<int,int> Index(int key) => ImmutableDictionary<int,int>.Empty.SetItem(key, 3);");
         await Check("any", guarded + "a.Any(static x => x > 2);");
         await Check("predicate omitted", guarded + "a.Any();");
         await Check("capture parameter", guarded + "a.All(x => x >= min);");

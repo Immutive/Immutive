@@ -19,6 +19,7 @@ internal sealed class Assumptions
     private readonly DiagnosticSeverity invalidSeverity;
 
     private Assumptions(Contracts policy) => invalidSeverity = policy.Severity(PurityAnalyzer.InvalidAssumption);
+    internal static Assumptions None(Contracts policy) => new(policy);
 
     public bool IsEmpty => contracts.Count == 0;
     public Diagnostic? ErrorAt(SyntaxNode node) =>
@@ -78,9 +79,39 @@ internal sealed class Assumptions
         foreach (var pair in groups)
         {
             token.ThrowIfCancellationRequested();
-            result.Bind(pair.Key, pair.Value);
+            var declarations = pair.Value;
+            if (declarations.Any(d => d.Has("ModuleVersionId")))
+            {
+                // A stale alternative must not leave the other alternatives
+                // in force. The pin is identity metadata, not authentication.
+                var id = ModuleId(compilation.GetMetadataReference(pair.Key.ContainingAssembly));
+                if (id == System.Guid.Empty || pair.Key.ContainingAssembly.GetAttributes().Any(a =>
+                    a.AttributeClass?.ToDisplayString() == "System.Runtime.CompilerServices.ReferenceAssemblyAttribute") ||
+                    declarations.Any(d =>
+                    d.Named("ModuleVersionId").Value is not string value ||
+                    !System.Guid.TryParseExact(value, "D", out var expected) || expected != id))
+                {
+                    foreach (var d in declarations)
+                        result.Reject(d.Site, pair.Key.ToDisplayString(), "Recheck the referenced DLL and specify its ModuleVersionId on every alternative");
+                    continue;
+                }
+            }
+            result.Bind(pair.Key, declarations);
         }
         return result;
+    }
+
+    private static System.Guid ModuleId(MetadataReference? reference)
+    {
+        if (reference is not PortableExecutableReference binary) return System.Guid.Empty;
+        try
+        {
+            if (binary.GetMetadata() is AssemblyMetadata assembly && assembly.GetModules() is { Length: 1 } modules)
+                return modules[0].GetModuleVersionId();
+        }
+        catch (System.BadImageFormatException) { }
+        catch (System.IO.IOException) { }
+        return System.Guid.Empty;
     }
 
     private static bool Eligible(Compilation compilation, IMethodSymbol m)
@@ -181,7 +212,9 @@ internal sealed class Assumptions
                     return null;
                 }
                 var value = declaration.Named(valueName);
-                if (value.Kind is not (TypedConstantKind.Primitive or TypedConstantKind.Enum) ||
+                // Equality alone cannot distinguish signed zero or NaN payloads.
+                if (parameter.Type.SpecialType is SpecialType.System_Single or SpecialType.System_Double ||
+                    value.Kind is not (TypedConstantKind.Primitive or TypedConstantKind.Enum) ||
                     value.Value == null || !SymbolEqualityComparer.Default.Equals(value.Type, parameter.Type))
                 {
                     RejectGroup($"Set {valueName} to a non-null constant of type '{parameter.Type}' for '{name}'");

@@ -170,7 +170,8 @@ internal sealed partial class Inspection
                 }
             }
         }
-        Report(PurityAnalyzer.MayThrow, access.Syntax.GetLocation(), "collection index may be out of range");
+        if (!BoundedIndex(access, receiver, index))
+            Report(PurityAnalyzer.MayThrow, access.Syntax.GetLocation(), "collection index may be out of range");
     }
 
     private bool ContainsElement(IOperation value, int position) =>

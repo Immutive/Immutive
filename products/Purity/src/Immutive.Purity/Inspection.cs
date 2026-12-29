@@ -47,7 +47,10 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     }
 
     internal static bool Scalar(ITypeSymbol? type) => type?.SpecialType is
-        SpecialType.System_Boolean or SpecialType.System_Int32 or SpecialType.System_Int64 or
+        SpecialType.System_Boolean or SpecialType.System_SByte or SpecialType.System_Byte or
+        SpecialType.System_Int16 or SpecialType.System_UInt16 or SpecialType.System_Char or
+        SpecialType.System_Int32 or SpecialType.System_UInt32 or SpecialType.System_Int64 or
+        SpecialType.System_UInt64 or SpecialType.System_Single or SpecialType.System_Double or
         SpecialType.System_Decimal or SpecialType.System_String || type?.TypeKind == TypeKind.Enum;
 
     // Following a constructor can reenter the visitor via a field initializer
@@ -98,9 +101,10 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     private IOperation? CallableBody(IMethodSymbol method, Location site)
     {
         if (method.MethodKind is not (MethodKind.Ordinary or MethodKind.PropertyGet) ||
-            method.IsGenericMethod || method.IsVirtual || method.IsAbstract || method.IsAsync ||
+            method.IsGenericMethod && !GenericHelper(method) || method.IsVirtual || method.IsAbstract || method.IsAsync ||
             method.IsExtern || method.RefKind != RefKind.None ||
-            method.Parameters.Any(p => p.RefKind != RefKind.None || !Input(p.Type)))
+            method.Parameters.Any(p => p.RefKind != RefKind.None ||
+                !ParameterValue(p.Type, method) && !Callback(p, method)))
         {
             Report(PurityAnalyzer.Unknown, site, "unsupported signature or dispatch");
             return null;
@@ -108,7 +112,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
 
         // An unsupported receiver or result still permits a definite finding
         // in a statically resolved getter or factory.
-        if (!method.IsStatic && !Receiver(method) || !Input(method.ReturnType))
+        if (!method.IsStatic && !Receiver(method) || !ParameterValue(method.ReturnType, method))
             Report(PurityAnalyzer.Unknown, site, "unsupported signature or dispatch");
         if (method.AssociatedSymbol is IPropertySymbol property && StoredProperty(property)) return null;
         if (method.DeclaringSyntaxReferences is { Length: 1 } sources &&
@@ -136,9 +140,13 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             if (--remaining < 0 || level >= 128 || level >= 16 && !HasStack())
                 Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "analysis limit reached");
             else if (op is IInvocationOperation query && TrySequence(query, owner, level) ||
-                     TryCollection(op, owner, level))
+                     TryCollection(op, owner, level) || TryHashCollection(op, owner, level))
             {
                 // These visitors own their arguments and lambda bodies.
+            }
+            else if (op is IInvocationOperation generic && TryGenericCall(generic, owner, level))
+            {
+                // The helper's parameters and this invocation's lambdas have separate obligations.
             }
             else if (op is ISimpleAssignmentOperation { IsRef: false } assignment && Initialize(assignment, owner))
             {
@@ -173,14 +181,17 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         target = null;
         if (op is IParameterReferenceOperation capture && CapturedInput(capture, owner)) return false;
         if (op is ILocalReferenceOperation local && owner.MethodKind == MethodKind.AnonymousFunction &&
-            captureOwner?.MethodKind == MethodKind.Ordinary && Scalar(local.Type) &&
+            captureOwner?.MethodKind == MethodKind.Ordinary && (Scalar(local.Type) || CalendarOrId(local.Type)) &&
             SymbolEqualityComparer.Default.Equals(local.Local.ContainingSymbol, captureOwner) &&
             StableInitializer(local.Local, allowCapture: true) != null) return false;
+        if (LocalBuilder(op, owner)) return true;
+        if (TryValidation(op, owner)) return true;
+        if (TryFrameworkValue(op)) return true;
         switch (op)
         {
             case IMethodBodyOperation or IConstructorBodyOperation or IBlockOperation or IReturnOperation or IExpressionStatementOperation:
             case IVariableDeclarationGroupOperation or IVariableDeclarationOperation or IVariableInitializerOperation:
-            case IVariableDeclaratorOperation { Symbol.RefKind: RefKind.None } decl when Input(decl.Symbol.Type):
+            case IVariableDeclaratorOperation { Symbol.RefKind: RefKind.None } decl when ParameterValue(decl.Symbol.Type, owner):
             case ISimpleAssignmentOperation { IsRef: false, Target: ILocalReferenceOperation }:
             case IConditionalOperation { IsRef: false, Condition.Type.SpecialType: SpecialType.System_Boolean }:
             case ICoalesceOperation { Type.SpecialType: SpecialType.System_String, ValueConversion.IsUserDefined: false }:
@@ -190,6 +201,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 Type.SpecialType: SpecialType.System_Int32 or SpecialType.System_Int64 }:
             case IConditionalAccessOperation { Operation.Type.SpecialType: SpecialType.System_String,
                 WhenNotNull: IPropertyReferenceOperation { Property.Name: "Length", Instance: IConditionalAccessInstanceOperation } }:
+            case IOperation flow when FlowOperation(flow):
             case IIsPatternOperation pattern when Input(pattern.Value.Type):
             case INegatedPatternOperation or IBinaryPatternOperation:
             case IConstantPatternOperation literal when Scalar(literal.Value.Type):
@@ -220,19 +232,19 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "explicit throw");
                 return false;
             case ILiteralOperation or IDefaultValueOperation when Scalar(op.Type):
-            case IDefaultValueOperation when Row(op.Type) || Sequence(op.Type):
+            case IDefaultValueOperation when Opaque(op.Type, owner) || Row(op.Type) || Sequence(op.Type):
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IDefaultValueOperation zero }
-                when Input(op.Type) && SymbolEqualityComparer.Default.Equals(zero.Type, op.Type):
+                when ParameterValue(op.Type, owner) && SymbolEqualityComparer.Default.Equals(zero.Type, op.Type):
             case IConversionOperation { OperatorMethod: null, ConstantValue: { HasValue: true, Value: null } }
                 when ListType(op.Type):
             case IFieldReferenceOperation { Field.IsConst: true } when Scalar(op.Type):
             case IFieldReferenceOperation empty when CoreLibrary.IsEmptyField(empty.Field):
                 return false;
             case IParameterReferenceOperation p when p.Parameter.RefKind == RefKind.None &&
-                SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) && Input(op.Type):
+                SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) && ParameterValue(op.Type, owner):
             case IParameterReferenceOperation primary when PrimaryInput(primary.Parameter, owner):
             case ILocalReferenceOperation l when l.Local.RefKind == RefKind.None &&
-                SymbolEqualityComparer.Default.Equals(l.Local.ContainingSymbol, owner) && Input(op.Type):
+                SymbolEqualityComparer.Default.Equals(l.Local.ContainingSymbol, owner) && ParameterValue(op.Type, owner):
             case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }
                 when !owner.IsStatic && owner.MethodKind != MethodKind.AnonymousFunction && Row(op.Type):
                 return false;
@@ -285,7 +297,9 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                             ReportAssumption(call, external);
                     }
                     if (!contract.Recognized)
-                        target = call.TargetMethod;
+                    {
+                        if (!CheckProjectReference(call)) target = call.TargetMethod;
+                    }
                     else if (contract.UnmetCondition is { } requirement)
                         Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), requirement);
                     else if (contract.ExceptionRisk is { } riskAtCall)
@@ -315,7 +329,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 if (binary.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals &&
                     (Row(binary.LeftOperand.Type) || Row(binary.RightOperand.Type)))
                     Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "reference identity is not a value comparison");
-                else if (Arithmetic.Risk(binary) is { } risk)
+                else if (Arithmetic.Risk(binary, symbol => StableInitializer(symbol) != null) is { } risk)
                     Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), risk);
                 break;
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Conversion.IsReference: true,
@@ -419,7 +433,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         var type = ctor.ContainingType;
         return type.Name is "Exception" or "InvalidOperationException" or "ArgumentException" or
             "ArgumentNullException" or "ArgumentOutOfRangeException" or "OverflowException" or
-            "DivideByZeroException" && FrameworkType(type, "System." + type.Name);
+            "NotSupportedException" or "DivideByZeroException" && FrameworkType(type, "System." + type.Name);
     }
 
     private bool MutableAutoProperty(IPropertySymbol property) =>

@@ -2,7 +2,7 @@
 
 Find the hidden input that changes a C# calculation. When a checked method reads a mutable tax rate through a helper, the diagnostic points to the read and names the call path.
 
-[日本語](README.ja.md) · [QuickStart](examples/QuickStart/Program.cs) · [Assembly defaults](examples/DefaultRules/Program.cs) · [Constructing values](examples/ConstructionRules/Program.cs) · [Updating line items](examples/ProjectionRules/Program.cs)
+[日本語](README.ja.md) · [QuickStart](examples/QuickStart/Program.cs) · [Assembly defaults](examples/DefaultRules/Program.cs) · [Constructing values](examples/ConstructionRules/Program.cs) · [Updating line items](examples/ProjectionRules/Program.cs) · [Delivery totals](examples/DeliveryRules/Program.cs)
 
 ## Check a calculation
 
@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.8" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.1" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -378,7 +378,7 @@ Adjusted: A=5, C=7
 Default input: 0 lines
 ```
 
-### What alpha.8 checks
+### Copying and immutable collections
 
 | Operation | Scope |
 | --- | --- |
@@ -391,18 +391,92 @@ Review diagnostic changes when upgrading from alpha.7. Replace `extra` inside th
 
 Arbitrary `IEnumerable<T>` inputs, supplied arrays or spans, builders, indexed lambdas, custom comparers and escaping deferred results remain unverified. For PURE003, try enumerating external data at the caller and passing an immutable collection. Read a custom getter once into a local and check that same local before using it.
 
+## Count deliveries by date with 1.0.0-beta.1
+
+[DeliveryRules](examples/DeliveryRules/Program.cs) counts two parcels per box on the requested day. Three and two boxes on February 29 give ten parcels. The four boxes on the next day do not contribute. An invalid index returns missing. The example uses Purity alone.
+
+```sh
+dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
+dotnet restore examples/DeliveryRules --source ./bin/feed
+dotnet run --project examples/DeliveryRules --no-restore
+```
+
+```csharp
+using System.Collections.Immutable;
+using Immutive.Purity;
+
+[assembly: PureByDefault]
+
+var day = new DateOnly(2028, 2, 29);
+var jobs = ImmutableArray.Create(new Delivery(day, 3), new Delivery(day.AddDays(1), 4),
+                                 new Delivery(day, 2));
+Console.WriteLine($"Today: {Dispatch.Parcels(jobs, day)} parcels");
+Console.WriteLine($"Label: {Dispatch.Label(jobs, 1)}");
+Console.WriteLine($"Missing: {Dispatch.Label(jobs, 3)}");
+
+public readonly record struct Delivery(DateOnly Day, int Boxes);
+
+public static class Dispatch
+{
+    public static TResult Apply<T, TResult>(T item, Func<T, TResult> transform) => transform(item);
+
+    public static long Parcels(ImmutableArray<Delivery> jobs, DateOnly day) =>
+        jobs.IsDefault ? 0L : jobs.Where(job => job.Day == day)
+            .Select(job => Apply(job.Boxes, static n => (long)n * 2))
+            .Aggregate(0L, (total, count) => total + count);
+
+    public static string Label(ImmutableArray<Delivery> jobs, int index)
+    {
+        if (jobs.IsDefault || index < 0 || index >= jobs.Length) return "missing";
+        return jobs[index].Boxes switch { <= 0 => "empty", 1 => "single", _ => "batch" };
+    }
+}
+```
+
+```text
+Today: 10 parcels
+Label: batch
+Missing: missing
+```
+
+### Conditions checked
+
+- `Apply` requires a checked caller to provide supported values and an inspectable lambda. This works for a source-defined static generic helper that passes opaque values through and invokes a function argument directly. Each checked call verifies the concrete types and lambda. Replacing `2` with `Environment.TickCount` produces PURE001. Unchecked callers, storing or returning callbacks and general polymorphic dispatch have no such guarantee.
+- Test both bounds of the same index against the same collection. Changing `>=` to `>` permits the first position past the end and produces PURE002. Guards include branching, early exits, integer switches, limited loops, stable locals and some conditions flowing directly from `Where` into `Select`. Termination is outside the contract.
+- Use `FirstOrDefault`, `Aggregate`, numeric `Sum`, `Min` and `Max`. Possible integer sum overflow, an unseeded reduction or a minimum or maximum on a possibly empty sequence can cause PURE002. The example uses ordinary long addition. Check application limits explicitly when overflow must be ruled out.
+- Use scalar `ImmutableDictionary` and `ImmutableHashSet` operations built with default comparers from `Empty` or supported `Create` calls. Comparers from arbitrary input dictionaries or sets remain unverified. A fresh local `StringBuilder` that stays inside a calculation can use selected Append and ToString calls.
+
+### Framework values and external implementations
+
+- Supported operations include signed and unsigned 8–64 bit integers, char, float, double, decimal, selected Math and MathF overloads, ordinal text searches, selected invariant numeric conversions and value operations on DateOnly, TimeOnly, DateTime, DateTimeOffset, TimeSpan and Guid. Nullable, value tuples and KeyValuePair require supported elements. Clock reads, randomness, ambient culture and local time-zone conversions have no blanket exemption.
+- With a direct Roslyn compilation reference, Purity can recheck one level of explicitly marked public static `[Pure]` source methods without importing external assumptions. A metadata-only build cannot perform that check and can still produce PURE003. Check which reference form the editor and command line use.
+- The inspection covers the selected method and the calls it follows. Review assembly loading, module initializers and code that runs before entry separately. For example, a module initializer can write to a log even when the method itself only doubles a number.
+- To pin a reviewed implementation DLL, run `dotnet run --file eng/ModuleId.cs -- path/to/Library.dll` and add `ModuleVersionId = "returned GUID"` to `AssumePure` or each `AssumePureWhen` alternative. Reference assemblies or mismatches cause PURE004. Trusted uses still produce PURE005. An ID supplies neither authentication nor a proof of purity. Check the implementation you deploy against the one you reviewed.
+
+### Adopt incrementally
+
+1. Start with individual `[Pure]` members. Investigate PURE003 for unsupported calls. Leave PURE002 as information when your calculation allows exceptions.
+2. In a Roslyn host that supports code fixes, preview widening the operands of a checked int product, sum or difference before an explicit long conversion such as `checked((long)(p * q))`. Skip this fix when the original overflow exception is intentional. Review one change at a time.
+3. Mark I/O boundaries with `[Impure]` and enable `[assembly: PureByDefault]`. Previously unverified expressions in alpha.8 can now produce PURE001 or PURE002. Review editor settings and build results when upgrading.
+
 ## Exceptions and stack traces
 
 Allow for exceptional exits at every call. PURE002 highlights a visible cause. An intentional `throw new ArgumentOutOfRangeException(nameof(n))` can be appropriate even when the calculation depends only on its arguments. No diagnostic guarantees that execution will return normally.
 
 The analyzer never wraps a method, catches or rethrows an exception, or caches a result. A caller can inspect the original exception and stack. Inlining and other runtime optimizations still affect which frames are visible. The package test disables inlining on the throwing method, constructor and getter and checks the exception type, parameter name and frame.
 
-The analyzer recognizes direct construction of System.Exception, InvalidOperationException, ArgumentException, ArgumentNullException, ArgumentOutOfRangeException, OverflowException and DivideByZeroException with no arguments or constant strings. Other exception constructors, handlers and rethrows are unverified. The analyzer still looks for hidden state in the message.
+The analyzer recognizes direct construction of System.Exception, InvalidOperationException, ArgumentException, ArgumentNullException, ArgumentOutOfRangeException, OverflowException, NotSupportedException and DivideByZeroException with no arguments or constant strings. Other exception constructors, handlers and rethrows are unverified. The analyzer still looks for hidden state in the message.
 
 ## Scope and verification
 
 - Apply `Immutive.Purity.PureAttribute` to ordinary methods, instance constructors, properties, getters, lambdas, classes or structs. Other attributes with the same short name are ignored. The analyzer follows source helpers and supported getters in the current compilation even without the attribute.
-- Supported results include bool, int, long, decimal, string, enum types and verified models. The analyzer accepts by-value scalars and the inputs described above. Generic or cyclic models and unsupported field types remain unverified. The input check allows up to 256 model types and fields combined. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.
+- Supported results include bool, the numeric and framework values above, string, enums and verified models. The analyzer accepts by-value scalars and the inputs described above. User-defined generic or cyclic models and unsupported field types remain unverified. The input check allows up to 256 model types and fields combined. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.
 - Unsupported signatures, unrecognized external implementations, type initialization, recursive calls and exhausted analysis budgets produce PURE003. The limit per selected member or lambda is 4,096 visited operations and 128 levels of traversal. Each guard check follows by-value parameters with a budget of 256 traversal steps and 64 levels of logical nesting. An unproved condition can leave a diagnostic.
 - A clean result depends on running the analyzer without suppressions. It does not establish business correctness, justify caching or allow evaluation order to change. Keep runtime validation and tests.
 - Run `python3 -B eng/ci.py` from this directory to check diagnostics, the package contents and isolated consumers. The package targets Roslyn 4.14 or later. Use a fresh NuGet cache when rebuilding the same development version.
+
+### Compatibility and quality checks for v1
+
+This development candidate tests attribute names, arguments and targets, along with the IDs and default severities of PURE001 through PURE006. Diagnostic wording and analysis precision can change. Use IDs for automation. Code actions are tested in a Roslyn workspace. Individual IDE interfaces have yet to be tested.
+
+On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.1.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.

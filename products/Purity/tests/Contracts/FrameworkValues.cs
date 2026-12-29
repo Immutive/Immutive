@@ -1,0 +1,181 @@
+using System.Collections.Immutable;
+using Immutive.Purity;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+internal static class FrameworkValues
+{
+    public static async Task Run(PortableExecutableReference[] framework, ImmutableArray<DiagnosticAnalyzer> analyzers)
+    {
+        const string effect = "PURE001", risk = "PURE002", unknown = "PURE003";
+        int passed = 0;
+        var baseline = CSharpCompilation.Create("Values", references: framework,
+            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        foreach (string type in new[] { "sbyte", "byte", "short", "ushort", "uint", "ulong", "decimal", "float", "double" })
+        {
+            await Check($"{type} F({type} v) => Math.Min(v, {type}.MaxValue);");
+            await Check($"{type} F({type} v) => Math.Clamp(v, ({type})0, ({type})10);");
+            await Check($"{type} F({type} v) => Math.Clamp(v, ({type})2, ({type})1);", risk);
+        }
+        await Check("short F(short v) => Math.Abs(v);", risk);
+        await Check("double F(double x) => Math.Sqrt(x) / 0d;");
+        await Check("float F(float x) => MathF.Abs(x) + MathF.Round(x, 2);");
+        await Check("decimal F(decimal x) => Math.Round(x, 3, MidpointRounding.ToEven);");
+        await Check("float F(float x) => MathF.Round(x, 7);", risk);
+        await Check("double F(double x, int n) => Math.Round(x, n);", risk);
+        await Check("double F(double x) => Math.Round(x, (MidpointRounding)99);", risk);
+        await Check("bool F(double x, float y) => double.IsFinite(x) && !float.IsNaN(y);");
+        await Check("float F(float x) => checked(x * x);");
+        await Check("double F(decimal x) => (double)x;");
+        await Check("decimal F(double x) => (decimal)x;", risk);
+        await Check("byte F(int x) => checked((byte)x);", risk);
+        await Check("int F(char x) => checked((int)x);");
+        await Check("uint F(uint x) => x / 3u;");
+        await Check("ulong F(ulong x, ulong n) => x / n;", risk);
+        await Check("float F(float x) => MathF.Abs(Environment.TickCount + x);", effect, "Environment.TickCount");
+        await Check("float F(float x) => System.MathF.Abs(x);", effect, "Environment.TickCount",
+            "namespace System { static class MathF { public static float Abs(float x) => Environment.TickCount; } }");
+
+        await Check("DateOnly F() => new(2024, 2, 29);");
+        await Check("DateOnly F() => new(2023, 2, 29);", risk);
+        await Check("TimeOnly F() => new(23, 59, 59, 999);");
+        await Check("TimeOnly F() => new(24, 0);", risk);
+        await Check("TimeOnly F(TimeOnly t, TimeSpan duration) => t.Add(duration);");
+        await Check("int F() => DateTime.DaysInMonth(month: 2, year: 2000);");
+        await Check("int F(int n) => DateTime.DaysInMonth(2000, n);", risk);
+        await Check("bool F() => DateTime.IsLeapYear(0);", risk);
+        await Check("int F(Guid id) => id.ToString().Length;");
+        await Check("TimeSpan F(long ticks) => TimeSpan.FromTicks(ticks);");
+        await Check("TimeSpan F(DateTimeOffset end, DateTimeOffset start) => end - start;");
+        await Check("int F(DateOnly start, DateOnly end) => end.DayNumber - start.DayNumber;");
+        await Check("bool F(DateOnly a, DateOnly b) => a <= b && a != DateOnly.MinValue;");
+        await Check("long F(TimeOnly a, TimeOnly b) => (a - b).Ticks;");
+        await Check("DateTime F(DateOnly date, TimeOnly time) => date.ToDateTime(time);");
+        await Check("DateOnly F(DateTimeOffset d) => DateOnly.FromDateTime(d.UtcDateTime);");
+        await Check("long F(DateTimeOffset d) => d.ToUnixTimeSeconds();");
+        await Check("double F(TimeSpan d) => d.TotalHours + d.Minutes;");
+        await Check("DateOnly F(DateOnly d, int n) => d.AddDays(n);", risk);
+        await Check("TimeSpan F(TimeSpan t, TimeSpan u) => t + u;", risk);
+        await Check("TimeSpan F(TimeSpan t) => -t;", risk);
+        await Check("DateTime F(DateTimeOffset d) => d.LocalDateTime;", unknown);
+        await Check("DateTimeOffset F(DateTime d) => new(d);", unknown);
+        await Check("DateTimeOffset F(DateTime d) => d;", unknown);
+        await Check("DateTime F(DateTime d) => d.ToUniversalTime();", unknown);
+        await Check("DateOnly F() => DateOnly.FromDateTime(DateTime.Today);", effect, "DateTime.Today");
+        await Check("DateOnly F(string value) => DateOnly.Parse(value);", unknown);
+        await Check("bool F(Guid x) => x != Guid.Empty && !x.Equals(default(Guid));");
+        await Check("string F(Guid x) => x.ToString(\"D\");");
+        await Check("Guid F(string s) => Guid.Parse(s);", risk);
+        await Check("Guid F() => Guid.NewGuid();", effect, "Guid.NewGuid()");
+        await Check("Guid F() => Guid.CreateVersion7();", effect);
+        await Check("int F() => System.DateOnly.MinValue.Year;", effect, "Environment.TickCount",
+            "namespace System { readonly struct DateOnly { public static DateOnly MinValue => default; public int Year => Environment.TickCount; } }");
+
+        await Check("string F(string s) => (s ?? string.Empty).Trim().ToLowerInvariant();");
+        await Check("bool F(string s) => s != null && s.StartsWith(\"PO\", StringComparison.Ordinal);");
+        await Check("bool F(string s, string t) => s != null && t != null && s.EndsWith(t, StringComparison.OrdinalIgnoreCase);");
+        await Check("bool F(string s, string t) => s != null && s.Contains(t);", risk);
+        await Check("bool F(string s) => s.StartsWith(\"X\", StringComparison.Ordinal);", risk);
+        await Check("bool F(string s) => s != null && s.StartsWith(\"X\");", unknown);
+        await Check("bool F(string s) => s != null && s.Contains(\"X\", StringComparison.CurrentCulture);", unknown);
+        await Check("int F(string s) => s is null ? 0 : s.IndexOf(':');");
+        await Check("int F(string s) => s is null ? 0 : s.IndexOf(\"aa\");", unknown);
+        await Check("char F(char c) => char.ToUpperInvariant(c);");
+        await Check("bool F(char c) => char.IsDigit(c);");
+        await Check("string F(int n) => n.ToString(CultureInfo.InvariantCulture);");
+        await Check("string F(double n) => n.ToString();", unknown);
+        await Check("int F(string s) => int.Parse(s, CultureInfo.InvariantCulture);", risk);
+        await Check("int F(string s) => int.Parse(s);", unknown);
+
+        await Check("int F(int? n) => n ?? 0;");
+        await Check("int? F(int n) => n > 0 ? n : null;");
+        await Check("int F(int? n) => n.GetValueOrDefault(3);");
+        await Check("int F(int? n) => n.HasValue ? n.Value : 0;");
+        await Check("int F(int? n, int? m) => n.HasValue ? m.Value : 0;", risk, "m.Value");
+        await Check("int F(int? n) => (int)n;", risk);
+        await Check("int? F(int? n) => n + 1;");
+        await Check("int? F(int? n) => checked(n + 1);", risk);
+        await Check("int? F(int? n, int? m) => n / m;", risk);
+        await Check("decimal? F(decimal? n, decimal? m) => n + m;", risk);
+        await Check("(string Key, int Count) F(string key, int n) => (key, n);");
+        await Check("int F((DateOnly Day, int Count) pair) => pair.Day.Year + pair.Count;");
+        await Check("ValueTuple<int,int,int,int,int,int,int,int> F() => new(1,2,3,4,5,6,7,8);", risk, "new(1,2,3,4,5,6,7,8)");
+        await Check("ValueTuple<int,int,int,int,int,int,int,ValueTuple<int>> F() => new(1,2,3,4,5,6,7,new ValueTuple<int>(8));");
+        await Check("ValueTuple<int,int,int,int,int,int,int,(int,int)> F() => new(1,2,3,4,5,6,7,(8,9));");
+        await Check("ValueTuple<int,int,int,int,int,int,int,int> F() => default;");
+        await Check("ValueTuple<int,int,int,int,int,int,int,int> F() => new(1,2,3,4,5,6,7,Environment.TickCount);",
+            effect, "Environment.TickCount");
+        await Check("KeyValuePair<Guid, int> F(Guid id, int n) => new(id, n);");
+        await Check("int F(KeyValuePair<string, int> p) => p.Value;");
+        await Check("int F(KeyValuePair<string, int[]> p) => p.Value[0];", unknown);
+        await Check("int F((string Key, int[] Values) pair) => pair.Values[0];", unknown);
+        await Check("int F((string Key, int Val) pair) => (pair.Val, Environment.TickCount).Item2;", effect, "Environment.TickCount");
+        await Check("int? F(Input a) => a;", unknown,
+            extra: "readonly struct Input { public static implicit operator int(Input x) => Environment.TickCount; }");
+        await Check("(int, int) F((Input, int) a) => a;", unknown,
+            extra: "readonly struct Input { public static implicit operator int(Input x) => Environment.TickCount; }");
+        await Check("int F(int? n) => n.GetValueOrDefault(Environment.TickCount);", effect, "Environment.TickCount");
+
+        await Check("bool F() => string.Compare(\"A\", \"B\", StringComparison.Ordinal) <= 0;");
+        await Check("int F(string s, int n) => string.Compare(s, null, StringComparison.InvariantCulture);", unknown);
+        await Check("int F(int? n) => n is null ? 0 : n.Value;");
+        await Check("int F(int? n) => n != null ? n.Value : 0;");
+        await Check("int F(int? n) => null == n ? 0 : n.Value;");
+        await Check("int F(int? n) => n == null ? n.Value : 0;", risk, "n.Value");
+        await Check("DateOnly F(DateOnly? n) => n != null ? n.Value : default;");
+        await Check("DateOnly F(DateOnly? n) => null != n ? default : n.Value;", risk, "n.Value");
+        await Check("int F(int? n, int? m) => n == m ? n.Value : 0;", risk);
+        await Check("int F(int? n, int? m) => n != m ? n.Value : 0;", risk);
+        await Check("int F(int? n) => n != 1 ? n.Value : 0;", risk);
+        await Check("int F(int? n) => n.HasValue || n.Value > 0 ? 1 : 0;", risk);
+        await Check("int F(int? n) => n.HasValue & n.Value > 0 ? 1 : 0;", risk);
+        await Check("int F(int? n) { var x = n; if (x.HasValue) { x = null; return x.Value; } return 0; }", risk);
+        await Check("decimal F(decimal x) => Math.Clamp(max: 0m, value: x, min: 2m);", risk);
+        await Check("double F(double x) => Math.Round(x, mode: MidpointRounding.ToEven, digits: 15);");
+        await Check("string F(string s) => (s ?? string.Empty).Replace('a', 'b');");
+        await Check("Guid F(Guid x) => x == Guid.Empty ? default : x;");
+        await Check("Guid F() => new Guid(\"not a guid\");", risk);
+        await Check("DateTimeOffset F(DateTime day, TimeSpan zone) => new(day, zone);", unknown);
+        await Check("DateOnly F() => new(month: 2, day: 29, year: 2000);");
+        await Check("TimeOnly F() => new(12, 30, 0, 0, 1000);", risk);
+        await Check("DateTime F(DateTime start, TimeSpan duration) => start + duration;", risk);
+        await Check("TimeSpan F(DateTime end, DateTime start) => end - start;");
+        await Check("DateOnly F() => new DateOnly(2020, 1, Environment.TickCount);", effect, "Environment.TickCount");
+        await Check("int F(KeyValuePair<int, int> p) => new KeyValuePair<int, int>(p.Key, Environment.TickCount).Value;",
+            effect, "Environment.TickCount");
+        await Check("int F((int, int[]) p) => p.Item1;", unknown);
+        await Check("int F((int, User) p) => p.Item2.X;", unknown, extra: "struct User { public int X; }");
+        await Check("int F(Day p) => p.Year;", effect, "Environment.TickCount",
+            "readonly struct Day { public int Year => Environment.TickCount; }");
+        await Check("int F() => System.MathF.Abs(0);", unknown, extra:
+            "namespace System { static class MathF { public static int Abs(int x) => Math.Sign(x); } }");
+
+        Console.WriteLine($"PASS Purity framework value contracts ({passed} cases)");
+
+        async Task Check(string code, string? expected = null, string? site = null, string extra = "")
+        {
+            var tree = CSharpSyntaxTree.ParseText($$"""
+                using System;
+                using System.Globalization;
+                using System.Collections.Generic;
+                using Immutive.Purity;
+                static class Rules { [Pure] static {{code}} }
+                {{extra}}
+                """, path: "Rule.cs");
+            var input = baseline.AddSyntaxTrees(tree);
+            CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
+                input, out var output, out var generated);
+            var errors = output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
+            if (errors.Length > 0 || generated.Length > 0)
+                throw new Exception($"{code}: {string.Join(", ", errors.Concat(generated))}");
+            var diagnostics = await output.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+            if (expected == null ? diagnostics.Length != 0 :
+                diagnostics.Length != 1 || diagnostics[0].Id != expected ||
+                diagnostics[0].Severity != (expected == risk ? DiagnosticSeverity.Info : DiagnosticSeverity.Warning) ||
+                site != null && tree.GetText().ToString(diagnostics[0].Location.SourceSpan) != site)
+                throw new Exception($"{code}: expected {expected} {site}, got {string.Join(", ", diagnostics)}");
+            passed++;
+        }
+    }
+}
