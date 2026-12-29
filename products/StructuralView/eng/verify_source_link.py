@@ -11,6 +11,7 @@ import tarfile
 from tempfile import TemporaryDirectory
 import time
 from urllib.request import urlopen
+from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = "https://raw.githubusercontent.com/Immutive/StructuralView/"
@@ -100,13 +101,38 @@ def verify_source_link(package, source, commit, *, online=False):
     verify_modules([package], source, commit, MODULES, online=online)
 
 
+def compiled_sources(packages, projects, expected):
+    # Invariants ships this file-based app as text. Check it against the same
+    # Git revision, then reject it as a source document of any compiled DLL.
+    module = "lib/net10.0/Immutive.Invariants.dll"
+    tool = "tools/CompareInvariants.cs"
+    source = "src/Immutive.Invariants/" + tool
+    if module not in projects or source not in expected:
+        return expected
+    payload = tool + ".txt"
+    found = False
+    for package in packages:
+        with ZipFile(package) as archive:
+            names = archive.namelist()
+            owns_tool = module in names
+            if tool in names or names.count(payload) != int(owns_tool):
+                raise RuntimeError(f"比較ツールの同梱先または件数が異なります。{package}")
+            if owns_tool:
+                if found or sha256(archive.read(payload)).hexdigest() != expected[source]:
+                    raise RuntimeError(f"比較ツールの重複または Git との不一致があります。{package}")
+                found = True
+    if not found:
+        raise RuntimeError("比較ツールを含む Invariants パッケージがありません。")
+    return {path: digest for path, digest in expected.items() if path != source}
+
+
 def verify_modules(packages, source, commit, projects, *, online=False, isolated=False):
     with TemporaryDirectory() as folder:
         report = Path(folder) / "modules.json"
         subprocess.run(["dotnet", "run", "--project", ROOT / "eng/SourceLink", "-c", "Release",
                         "--no-launch-profile", "--", *(p.resolve() for p in packages), report], cwd=ROOT, check=True)
         modules = json.loads(report.read_text(encoding="utf-8"))
-    expected = git_sources(source, commit)
+    expected = compiled_sources(packages, projects, git_sources(source, commit))
     monorepo = is_monorepo(source)
     prefix = "/_/" + (PRODUCT if monorepo else "")
     generated = check_documents(modules, expected, commit, projects, isolated=isolated, monorepo=monorepo)
