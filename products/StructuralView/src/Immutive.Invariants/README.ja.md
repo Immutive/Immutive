@@ -98,3 +98,21 @@ StructuralView ではモデルの `[StructureDisplayResource(typeof(Text))]` で
 bool、char、8・16・32・64 ビットの符号付き・符号なし整数、float、double、decimal、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid、列挙型と、それぞれの null 許容型を使えます。string と string? にも対応します。省略した値の null や列挙型の未定義値もそのまま規則に渡すので、許可する値やフラグの組み合わせを規則で判定します。int? の Range は null を許可します。string に null を渡すと `RequiredAttribute` 違反となり、その値を必要とする規則のみ保留します。Reflection、unsafe、診断の抑止による迂回は保証対象外です。
 
 同じコンパイルで `[GenerateInvariantFactory]` を指定する別のモデルを子として使えます。部分更新では、変更した子と変更しない子を一緒に親のファクトリへ渡します。ファクトリは子を再検証せずに使い、親の規則を判定します。必須の子が null なら `RequiredAttribute` 違反となり、任意の子なら null も規則に渡ります。コレクション、自分自身の型、別アセンブリの子モデルは対象外です。[配送計画の例](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/website/invariants/Program.cs)で試せます。
+
+## 変更前後の規則を比較する
+
+`start <= end` を `start < end` に変えると、開始と終了がともに 0 の時間帯が拒否されます。別の仕様を書かずに、このような例を探して回帰テストに残せます。
+
+開発版のこのディレクトリか、手元で作成したパッケージの `tools/CompareInvariants.cs` を使います。公開済みの 1.0.0 には含まれません。アプリの変更前後を依存ファイルごと別のディレクトリにビルドします。次のパスとモデルの完全名を置き換え、このディレクトリで .NET SDK 10 以降を使って実行してください。**信頼できるビルドだけを指定してください。** アセンブリの読み込み先は分かれますが、両ファクトリは同じプロセスの権限で動きます。
+
+```sh
+dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Window --test before/WindowRegression.cs
+```
+
+`Newly rejected: Window(Start = 0, End = 0)` と、新たな違反 `Order` を確認できます。新しく許可する入力や、両方で拒否する場合に違反コードや対象名の並びが変わる入力も表示します。翻訳文と成功時のインスタンスの内容は比較しません。
+
+`--test` は見つけた種類ごとに代表例を1件選び、**変更前**の挙動を検査するファイルを新規作成します。モデルにアクセスできるテストプロジェクトに移し、テストから `InvariantRegression.Run();` を呼びます。複数ファイルを追加する場合はクラス名を変更します。両版で動かし、意図した仕様変更か確認してから期待値を採用してください。既存ファイルは上書きしません。表示だけなら `--test` は省略できます。
+
+対象は入れ子でない非ジェネリックのモデルで、両版の入力名、順序、型が同じものです。`int`、`bool`、`int?`、`bool?` について、境界やその前後、許容される null、コンパイル後の規則に含まれる整数定数の一部などを試します。別のメソッドで計算した境界などを見逃すことがあります。**差が見つからなくても同値性は保証されません。** 業務上重要なテストや実行時の検査を残してください。
+
+1回の比較で試す入力は既定で最大 4,096 件です。`--limit N` で調整できます。差があれば打ち切った場合も終了値は 1 です。選んだ入力を最後まで試して差がなければ 0、エラー、対象外、または差が見つからないまま打ち切った場合は 2 です。通常ビルドでは実行しません。

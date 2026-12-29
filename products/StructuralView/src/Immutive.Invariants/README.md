@@ -98,3 +98,21 @@ StructuralView users can share these resources with Validation and Editing via `
 Supported values are bool, char, signed and unsigned 8/16/32/64-bit integers, float, double, decimal, DateOnly, TimeOnly, DateTime, DateTimeOffset, TimeSpan, Guid, enums, their nullable forms, string and string?. The factory passes values directly to your rule, including null for optional inputs and unnamed enum values. Check allowed codes or flag combinations in the rule. Range accepts null on int?. A null for string produces `RequiredAttribute` and defers rules that need that input. The checks assume ordinary C# with analyzers enabled. They cannot prevent reflection, unsafe code or suppressed diagnostics.
 
 You can also use another model with `[GenerateInvariantFactory]` in the same compilation as a child. To update a part of the model, pass the replacement child and any unchanged children to the parent factory together. The factory reuses the children and checks the parent rules. A missing required child produces `RequiredAttribute`. An optional child passes null to its rules. Collections, direct self-references and child models from other assemblies are unsupported. [Try the delivery plan example](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/website/invariants/Program.cs).
+
+## Compare two versions of a rule
+
+Changing `start <= end` to `start < end` rejects a window that starts and ends at 0. You can find this example and save a regression test without writing a second specification.
+
+Use `tools/CompareInvariants.cs` from this development checkout or the locally built package (absent from release 1.0.0). Build both versions of your application into separate directories, including their dependencies. From this directory, run the following with .NET SDK 10 or later, substituting your paths and the full model name. **Use trusted builds only.** This executes both factories in the current process. Their assembly loading contexts are separate, with no security isolation.
+
+```sh
+dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Window --test before/WindowRegression.cs
+```
+
+Look for `Newly rejected: Window(Start = 0, End = 0)` and the new `Order` violation. The tool also reports newly accepted inputs and changes to ordered codes and members when both versions reject. It skips localized text and the contents of successful instances.
+
+For each observed category, `--test` saves one example of the **previous** behavior in a new file. Move it into a test project that can access the model and call `InvariantRegression.Run();` from your test. Rename this class if adding another file. Run against each version and review intentional changes before keeping the expectations. Existing files are never overwritten. Omit `--test` for a report only.
+
+Use a top-level, non-generic model with the same input names, order and types in both versions. Inputs can be `int`, `bool`, `int?` or `bool?`. The tool samples boundaries, neighbors, nulls where applicable and some integer constants from compiled rules. It can miss values such as a threshold computed in another method. **No observed change does not establish equivalence.** Keep important domain cases and runtime checks.
+
+The default limit is 4,096 inputs per comparison. Adjust it with `--limit N`. Exit 1 indicates observed differences, even when sampling stopped early. Exit 0 means the selected samples completed without a difference. Exit 2 indicates an error, unsupported input or a limit reached without a witness. Normal builds never run this tool.
