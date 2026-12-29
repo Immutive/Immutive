@@ -1,0 +1,4 @@
+No delivery | unchanged at end=True throughout=True
+Executed, reply lost, restart | unchanged at end=True throughout=False
+Reported history gap | unchanged at end=True throughout=False
+Replace twice | value unchanged=True execution count unchanged=False

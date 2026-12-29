@@ -1,0 +1,4 @@
+.NET SDK 10.0.405, net10.0 reference pack 10.0.16, Purity from source
+Goals.cs passed under PureByDefault
+Clock.cs(3,31): error PURE001: Clock.Clock reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+Clock.cs(5,23): error PURE001: Clock.Now reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.

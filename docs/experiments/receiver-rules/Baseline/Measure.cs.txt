@@ -1,0 +1,30 @@
+using System.Diagnostics;
+
+Console.WriteLine("job,policy,expanded,median_us,median_allocated_bytes,minimal_masks");
+Measure(Cases.Print);
+Measure(Cases.Import);
+Measure(Cases.Replace);
+Measure(Cases.ReplaceOnce);
+
+static void Measure<T>(Goal<T> goal) where T : struct
+{
+    var policy = Policy.Candidates().Single(candidate => candidate.Name == "QQS");
+    var warm = Derive.Explore(goal, policy);
+    const int samples = 11;
+    double[] us = new double[samples];
+    long[] allocated = new long[samples];
+    for (int i = 0; i < samples; i++)
+    {
+        long bytes = GC.GetAllocatedBytesForCurrentThread();
+        long start = Stopwatch.GetTimestamp();
+        var result = Derive.Explore(goal, policy);
+        us[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+        allocated[i] = GC.GetAllocatedBytesForCurrentThread() - bytes;
+        if (result.Examined != warm.Examined || !result.Solutions.SequenceEqual(warm.Solutions))
+            throw new InvalidOperationException($"Unstable result for {goal.Name}");
+    }
+    Array.Sort(us);
+    Array.Sort(allocated);
+    Console.WriteLine(FormattableString.Invariant(
+        $"{goal.Name},{policy.Name},{warm.Examined},{us[samples / 2]:F1},{allocated[samples / 2]},{string.Join('|', warm.Solutions)}"));
+}

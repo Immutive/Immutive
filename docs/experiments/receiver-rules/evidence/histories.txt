@@ -1,0 +1,38 @@
+Print | Full vs QueryOnly | left only via Send.Apply.ReplyLost -> Query.Retry
+Print | Full vs NoAge | left only via Delay -> Query.Retry -> Late.Skip
+Print | QueryOnly vs Full | included
+Print | QueryOnly vs NoAge | left only via Delay -> Query.Retry -> Late.Skip
+Print | NoAge vs Full | included
+Print | NoAge vs QueryOnly | left only via Send.Apply.ReplyLost -> Query.Retry
+Import | Full vs QueryOnly | left only via Send.Apply.ReplyLost -> Query.Retry
+Import | Full vs NoAge | left only via Delay -> Query.Retry -> Late.Skip
+Import | QueryOnly vs Full | included
+Import | QueryOnly vs NoAge | left only via Delay -> Query.Retry -> Late.Skip
+Import | NoAge vs Full | included
+Import | NoAge vs QueryOnly | left only via Send.Apply.ReplyLost -> Query.Retry
+Replace | Full vs QueryOnly | left only via Send.Apply.ReplyLost -> Query.Retry -> Send.Skip
+Replace | Full vs NoAge | left only via Delay -> Query.Retry -> Late.Skip
+Replace | Full vs QueryNoAge | left only via Delay -> Query.Retry -> Late.Skip
+Replace | Full vs Blind | left only via Send.Apply.ReplyLost -> Query.Confirm
+Replace | QueryOnly vs Full | included
+Replace | QueryOnly vs NoAge | left only via Delay -> Query.Retry -> Late.Skip
+Replace | QueryOnly vs QueryNoAge | left only via Delay -> Query.Retry -> Late.Skip
+Replace | QueryOnly vs Blind | left only via Send.Apply.ReplyLost -> Query.Confirm
+Replace | NoAge vs Full | included
+Replace | NoAge vs QueryOnly | left only via Send.Apply.ReplyLost -> Query.Retry -> Send.Skip
+Replace | NoAge vs QueryNoAge | left only via Send.Apply.ReplyLost -> Query.Retry -> Send.Skip
+Replace | NoAge vs Blind | left only via Send.Apply.ReplyLost -> Query.Confirm
+Replace | QueryNoAge vs Full | included
+Replace | QueryNoAge vs QueryOnly | included
+Replace | QueryNoAge vs NoAge | included
+Replace | QueryNoAge vs Blind | left only via Send.Apply.ReplyLost -> Query.Confirm
+Replace | Blind vs Full | included
+Replace | Blind vs QueryOnly | included
+Replace | Blind vs NoAge | included
+Replace | Blind vs QueryNoAge | included
+ReplaceOnce | Full vs QueryOnly | left only via Send.Apply.ReplyLost -> Query.Retry
+ReplaceOnce | Full vs NoAge | left only via Delay -> Query.Retry -> Late.Skip
+ReplaceOnce | QueryOnly vs Full | included
+ReplaceOnce | QueryOnly vs NoAge | left only via Delay -> Query.Retry -> Late.Skip
+ReplaceOnce | NoAge vs Full | included
+ReplaceOnce | NoAge vs QueryOnly | left only via Send.Apply.ReplyLost -> Query.Retry

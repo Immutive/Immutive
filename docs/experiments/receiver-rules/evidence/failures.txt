@@ -1,0 +1,199 @@
+[Print / Full]
+  allow Receive && !older && !recorded / Skip -> Send.Skip [false completion]
+  allow Receive && !older && recorded / Apply -> Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [unsafe value]
+  allow Receive && older && recorded / Apply -> Delay -> Query.Retry -> Send.Apply -> Late.Apply [unsafe value]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Print / QueryOnly]
+  allow Receive && !older / Skip -> Send.Skip [false completion]
+  allow Receive && older / Apply -> Delay -> Query.Retry -> Late.Apply -> Send.Apply [unsafe value]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Retry -> Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [unsafe value]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Print / NoAge]
+  allow Receive && !recorded / Skip -> Send.Skip [false completion]
+  allow Receive && recorded / Apply -> Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [unsafe value]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Print / QueryNoAge]
+  exclude Query && !recorded / Confirm via RequestLost -> Query.Confirm [false completion]
+  exclude Query && !recorded / Wait via RequestLost -> repeat Query.Wait [recovery cycle]
+  forced Query && !recorded => Retry
+  no remaining action at Receive
+    Skip fails via Send.Skip [false completion]
+      before decision 1 | Print { Labels = 0 }, record=False, queue=Empty, client=Send
+    Apply fails via Delay -> Query.Retry -> Late.Apply -> Send.Apply [unsafe value]
+      before decision 4 | Print { Labels = 1 }, record=True, queue=Empty, client=Send
+
+[Print / Volatile]
+  exclude Receive && !older && !recorded / Skip via Send.Skip [false completion]
+  forced Receive && !older && !recorded => Apply
+  no remaining action at Query && !recorded
+    Confirm fails via RequestLost -> Query.Confirm [false completion]
+      before decision 2 | Print { Labels = 0 }, record=False, queue=Empty, client=Query
+    Wait fails via RequestLost -> repeat Query.Wait [recovery cycle]
+      before decision 2 | Print { Labels = 0 }, record=False, queue=Empty, client=Query
+    Retry fails via Send.Apply.ReplyLost -> Restart -> Query.Retry -> Send.Apply [unsafe value]
+      before decision 3 | Print { Labels = 1 }, record=False, queue=Empty, client=Query
+
+[Print / Blind]
+  exclude Receive / Skip via Send.Skip [false completion]
+  forced Receive => Apply
+  no remaining action at Query
+    Confirm fails via RequestLost -> Query.Confirm [false completion]
+      before decision 2 | Print { Labels = 0 }, record=False, queue=Empty, client=Query
+    Wait fails via RequestLost -> repeat Query.Wait [recovery cycle]
+      before decision 2 | Print { Labels = 0 }, record=False, queue=Empty, client=Query
+    Retry fails via Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [unsafe value]
+      before decision 2 | Print { Labels = 1 }, record=True, queue=Empty, client=Query
+
+[Import / Full]
+  allow Receive && !older && !recorded / Skip -> Send.Skip [false completion]
+  allow Receive && !older && recorded / Apply -> Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [unsafe value]
+  allow Receive && older && recorded / Apply -> Delay -> Query.Retry -> Send.Apply -> Late.Apply [unsafe value]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Import / QueryOnly]
+  allow Receive && !older / Skip -> Send.Skip [false completion]
+  allow Receive && older / Apply -> Delay -> Query.Retry -> Late.Apply -> Send.Apply [unsafe value]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Retry -> Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [unsafe value]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Import / NoAge]
+  allow Receive && !recorded / Skip -> Send.Skip [false completion]
+  allow Receive && recorded / Apply -> Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [unsafe value]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Import / QueryNoAge]
+  exclude Query && !recorded / Confirm via RequestLost -> Query.Confirm [false completion]
+  exclude Query && !recorded / Wait via RequestLost -> repeat Query.Wait [recovery cycle]
+  forced Query && !recorded => Retry
+  no remaining action at Receive
+    Skip fails via Send.Skip [false completion]
+      before decision 1 | Batch { Total = 0 }, record=False, queue=Empty, client=Send
+    Apply fails via Delay -> Query.Retry -> Late.Apply -> Send.Apply [unsafe value]
+      before decision 4 | Batch { Total = 7 }, record=True, queue=Empty, client=Send
+
+[Import / Volatile]
+  exclude Receive && !older && !recorded / Skip via Send.Skip [false completion]
+  forced Receive && !older && !recorded => Apply
+  no remaining action at Query && !recorded
+    Confirm fails via RequestLost -> Query.Confirm [false completion]
+      before decision 2 | Batch { Total = 0 }, record=False, queue=Empty, client=Query
+    Wait fails via RequestLost -> repeat Query.Wait [recovery cycle]
+      before decision 2 | Batch { Total = 0 }, record=False, queue=Empty, client=Query
+    Retry fails via Send.Apply.ReplyLost -> Restart -> Query.Retry -> Send.Apply [unsafe value]
+      before decision 3 | Batch { Total = 7 }, record=False, queue=Empty, client=Query
+
+[Import / Blind]
+  exclude Receive / Skip via Send.Skip [false completion]
+  forced Receive => Apply
+  no remaining action at Query
+    Confirm fails via RequestLost -> Query.Confirm [false completion]
+      before decision 2 | Batch { Total = 0 }, record=False, queue=Empty, client=Query
+    Wait fails via RequestLost -> repeat Query.Wait [recovery cycle]
+      before decision 2 | Batch { Total = 0 }, record=False, queue=Empty, client=Query
+    Retry fails via Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [unsafe value]
+      before decision 2 | Batch { Total = 7 }, record=True, queue=Empty, client=Query
+
+[Replace / Full]
+  allow Receive && !older && !recorded / Skip -> Send.Skip [false completion]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Replace / QueryOnly]
+  allow Receive && !older / Skip -> Send.Skip [false completion]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Replace / NoAge]
+  allow Receive && !recorded / Skip -> Send.Skip [false completion]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Replace / QueryNoAge]
+  allow Receive / Skip -> Send.Skip [false completion]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Replace / Volatile]
+  allow Receive && !older && !recorded / Skip -> Send.Skip [false completion]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[Replace / Blind]
+  allow Receive / Skip -> Send.Skip [false completion]
+  allow Query / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+
+[ReplaceOnce / Full]
+  allow Receive && !older && !recorded / Skip -> Send.Skip [false completion]
+  allow Receive && !older && recorded / Apply -> Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [second execution]
+  allow Receive && older && recorded / Apply -> Delay -> Query.Retry -> Send.Apply -> Late.Apply [second execution]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[ReplaceOnce / QueryOnly]
+  allow Receive && !older / Skip -> Send.Skip [false completion]
+  allow Receive && older / Apply -> Delay -> Query.Retry -> Late.Apply -> Send.Apply [second execution]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Retry -> Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [second execution]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[ReplaceOnce / NoAge]
+  allow Receive && !recorded / Skip -> Send.Skip [false completion]
+  allow Receive && recorded / Apply -> Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [second execution]
+  allow Query && !recorded / Confirm -> RequestLost -> Query.Confirm [false completion]
+  allow Query && !recorded / Wait -> RequestLost -> repeat Query.Wait [recovery cycle]
+  allow Query && recorded / Wait -> Delay -> Late.Apply -> repeat Query.Wait [recovery cycle]
+
+[ReplaceOnce / QueryNoAge]
+  exclude Query && !recorded / Confirm via RequestLost -> Query.Confirm [false completion]
+  exclude Query && !recorded / Wait via RequestLost -> repeat Query.Wait [recovery cycle]
+  forced Query && !recorded => Retry
+  no remaining action at Receive
+    Skip fails via Send.Skip [false completion]
+      before decision 1 | Snapshot { Total = 0 }, record=False, queue=Empty, client=Send
+    Apply fails via Delay -> Query.Retry -> Late.Apply -> Send.Apply [second execution]
+      before decision 4 | Snapshot { Total = 7 }, record=True, queue=Empty, client=Send
+
+[ReplaceOnce / Volatile]
+  exclude Receive && !older && !recorded / Skip via Send.Skip [false completion]
+  forced Receive && !older && !recorded => Apply
+  no remaining action at Query && !recorded
+    Confirm fails via RequestLost -> Query.Confirm [false completion]
+      before decision 2 | Snapshot { Total = 0 }, record=False, queue=Empty, client=Query
+    Wait fails via RequestLost -> repeat Query.Wait [recovery cycle]
+      before decision 2 | Snapshot { Total = 0 }, record=False, queue=Empty, client=Query
+    Retry fails via Send.Apply.ReplyLost -> Restart -> Query.Retry -> Send.Apply [second execution]
+      before decision 3 | Snapshot { Total = 7 }, record=False, queue=Empty, client=Query
+
+[ReplaceOnce / Blind]
+  exclude Receive / Skip via Send.Skip [false completion]
+  forced Receive => Apply
+  no remaining action at Query
+    Confirm fails via RequestLost -> Query.Confirm [false completion]
+      before decision 2 | Snapshot { Total = 0 }, record=False, queue=Empty, client=Query
+    Wait fails via RequestLost -> repeat Query.Wait [recovery cycle]
+      before decision 2 | Snapshot { Total = 0 }, record=False, queue=Empty, client=Query
+    Retry fails via Send.Apply.ReplyLost -> Query.Retry -> Send.Apply [second execution]
+      before decision 2 | Snapshot { Total = 7 }, record=True, queue=Empty, client=Query

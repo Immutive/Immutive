@@ -1,0 +1,123 @@
+[Print / Full]
+  Receive && !older && !recorded => Apply
+  Receive && !older && recorded => Skip
+  Receive && older && !recorded => Apply | Skip
+  Receive && older && recorded => Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[Print / QueryOnly]
+  Receive && !older => Apply
+  Receive && older => Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm
+
+[Print / NoAge]
+  Receive && !recorded => Apply
+  Receive && recorded => Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[Print / QueryNoAge]
+  no solution
+
+[Print / Volatile]
+  no solution
+
+[Print / Blind]
+  no solution
+
+[Import / Full]
+  Receive && !older && !recorded => Apply
+  Receive && !older && recorded => Skip
+  Receive && older && !recorded => Apply | Skip
+  Receive && older && recorded => Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[Import / QueryOnly]
+  Receive && !older => Apply
+  Receive && older => Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm
+
+[Import / NoAge]
+  Receive && !recorded => Apply
+  Receive && recorded => Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[Import / QueryNoAge]
+  no solution
+
+[Import / Volatile]
+  no solution
+
+[Import / Blind]
+  no solution
+
+[Replace / Full]
+  Receive && !older && !recorded => Apply
+  Receive && !older && recorded => Apply | Skip
+  Receive && older && !recorded => Apply | Skip
+  Receive && older && recorded => Apply | Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[Replace / QueryOnly]
+  Receive && !older => Apply
+  Receive && older => Apply | Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[Replace / NoAge]
+  Receive && !recorded => Apply
+  Receive && recorded => Apply | Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[Replace / QueryNoAge]
+  Receive => Apply
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[Replace / Volatile]
+  Receive && !older && !recorded => Apply
+  Receive && !older && recorded => Apply | Skip
+  Receive && older && !recorded => Apply | Skip
+  Receive && older && recorded => Apply | Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[Replace / Blind]
+  Receive => Apply
+  Query => Retry
+
+[ReplaceOnce / Full]
+  Receive && !older && !recorded => Apply
+  Receive && !older && recorded => Skip
+  Receive && older && !recorded => Apply | Skip
+  Receive && older && recorded => Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[ReplaceOnce / QueryOnly]
+  Receive && !older => Apply
+  Receive && older => Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm
+
+[ReplaceOnce / NoAge]
+  Receive && !recorded => Apply
+  Receive && recorded => Skip
+  Query && !recorded => Retry
+  Query && recorded => Confirm | Retry
+
+[ReplaceOnce / QueryNoAge]
+  no solution
+
+[ReplaceOnce / Volatile]
+  no solution
+
+[ReplaceOnce / Blind]
+  no solution

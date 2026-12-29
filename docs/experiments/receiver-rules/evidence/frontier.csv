@@ -1,0 +1,16 @@
+job,view,mask,live
+Print,Full,6841,6841
+Print,QueryOnly,2593,2593
+Print,NoAge,6665,6665
+Import,Full,6841,6841
+Import,QueryOnly,2593,2593
+Import,NoAge,6665,6665
+Replace,Full,6909,6909
+Replace,QueryOnly,6705,6705
+Replace,NoAge,6669,6669
+Replace,QueryNoAge,6657,6657
+Replace,Volatile,6909,6909
+Replace,Blind,513,513
+ReplaceOnce,Full,6841,6841
+ReplaceOnce,QueryOnly,2593,2593
+ReplaceOnce,NoAge,6665,6665
