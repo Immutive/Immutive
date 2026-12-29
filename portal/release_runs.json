@@ -47,10 +47,22 @@
     "run": 52005851317,
     "attempt": 1
   },
+  "structuralview/v1.1.0": {
+    "commit": "5c37431a122fba0f3ef36a1fd84262979115e223119a5b356651c14d46ea8f20",
+    "release_sha256": "7934614f732cc47a9de1534dcac35655b2420c888ca8f1b7004528d522d74e45",
+    "run": 52639454837,
+    "attempt": 1
+  },
   "valuecollections/v1.1.0": {
     "commit": "7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc",
     "release_sha256": "5403f2440a3867a7ac50ebe18d951744d8ee2ada1ed32f3c8bd87cf1e6161eba",
     "run": 51953104843,
+    "attempt": 1
+  },
+  "valuecollections/v1.1.1": {
+    "commit": "5c37431a122fba0f3ef36a1fd84262979115e223119a5b356651c14d46ea8f20",
+    "release_sha256": "4231f80415d6c1ccfd8e7e1b6c237acd4724ce1191759a387e0b507dffc0f431",
+    "run": 52639510280,
     "attempt": 1
   }
 }
