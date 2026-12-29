@@ -24,7 +24,7 @@ internal sealed partial class Inspection
             compilation.GetMetadataReference(method.ContainingAssembly) is not CompilationReference project ||
             project.Compilation is not { Language: LanguageNames.CSharp } source ||
             !SymbolEqualityComparer.Default.Equals(source.Assembly, method.ContainingAssembly) ||
-            !Scalar(method.ReturnType) || !method.Parameters.All(p => Scalar(p.Type)) ||
+            (!method.ReturnsVoid && !Scalar(method.ReturnType)) || !method.Parameters.All(p => Scalar(p.Type)) ||
             source.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute") is not { } marker)
             return false;
 

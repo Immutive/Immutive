@@ -45,6 +45,18 @@ internal static class References
             const string ordinary = "public static int Price(int x) => x * 2;";
             const string defaults = "[assembly: PureByDefault] ";
             await Call("[Pure]", ordinary);
+            var guard = Project("Pricing", defaults + """
+                public static class Cost {
+                    public static void Price(int x) {
+                        if (x < 0) throw new System.ArgumentOutOfRangeException(nameof(x), x, null);
+                    }
+                }
+                """);
+            await Client([guard], "PURE002", returnsVoid: true);
+            await Client([Emit((CSharpCompilation)guard.Compilation, metadataOnly: false)], "PURE003", returnsVoid: true);
+            await Client([Project("Pricing", defaults +
+                "public static class Cost { public static void Price(int x) { var time = System.Environment.TickCount; } }")],
+                "PURE001", returnsVoid: true);
             await Call(defaults, ordinary);
             await Call(defaults, "public static int Price(int x) => System.Environment.TickCount;", "PURE001");
             await Call(defaults, "[Impure] " + ordinary, "PURE001");
@@ -111,10 +123,10 @@ internal static class References
                 Build(name, "using Immutive.Purity; " + body, dependencies).ToMetadataReference();
 
             async Task Client(MetadataReference[] dependencies, string? expected = null, string site = "Cost.Price(1)",
-                SyntaxTree? linkedFile = null)
+                SyntaxTree? linkedFile = null, bool returnsVoid = false)
             {
                 var alias = linkedFile == null ? "" : "extern alias pricing;";
-                var client = Build("Client", $"{alias} using Immutive.Purity; [assembly: PureByDefault] static class C {{ static int F() => {site}; }}", dependencies);
+                var client = Build("Client", $"{alias} using Immutive.Purity; [assembly: PureByDefault] static class C {{ static {(returnsVoid ? "void" : "int")} F() => {site}; }}", dependencies);
                 if (linkedFile != null)
                 {
                     client = client.AddSyntaxTrees(linkedFile, CSharpSyntaxTree.ParseText("static class Rate { public const int Value = 1; }"));

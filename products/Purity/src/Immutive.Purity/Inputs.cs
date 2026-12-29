@@ -67,6 +67,7 @@ internal sealed partial class Inspection
                 Initializer: { } initializer,
                 Parent: VariableDeclarationSyntax { Variables.Count: 1, Parent: LocalDeclarationStatementSyntax statement }
             } || statement.Parent is not BlockSyntax block) return null;
+        var flows = flowCache ??= new(SymbolEqualityComparer.Default);
         if (!flows.TryGetValue(local, out var flow))
         {
             var next = block.Statements.IndexOf(statement) + 1;

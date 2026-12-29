@@ -4,7 +4,7 @@ Run from `products/Purity` in a checkout with the .NET 11 SDK and reference pack
 
 ```sh
 dotnet run --project tests/Field -c Release
-dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-beta.2.nupkg
+dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-beta.3.nupkg
 ```
 
 The second form executes the specified package's analyzer and generator. Only use a trusted local build. Compare versions with the same SDK, runtime and checkout. The runner is opt-in because it reads sibling projects and repository samples.
@@ -22,6 +22,61 @@ The focused subset (`eligible`) selects synchronous static methods on non-generi
 - `clean` counts methods without a primary diagnosis under PureByDefault. `effect`, `risk` and `unknown` count PURE001, PURE002 and PURE003 respectively. An exception warning does not imply an effect.
 - For each of the 17 eligible methods, four independent revisions introduce an effect before the existing body. They read `Environment.TickCount`, call `Guid.NewGuid()`, read a mutable static field or call a helper reading that field. PURE001 must be an error at the exact injected span. The indirect probe checks the caller's edge. Compilation errors, unexpected diagnostics, a changed sample count or missed probes fail the run.
 - Keep all 17 in the denominator. The unconditional effect verification count is `clean + risk`. Report the sample separately from the full census. These small cohorts and the 68 inserted effects do not estimate general precision or recall.
+
+## Replaying the 1,956 unverified methods in #409
+
+Build the current runner once. Run it **from the same input checkout** for both packages. The working directory determines the sources, independently of where the runner lives. The following example uses the beta.3 merge for input. Choose fresh output file names. Each run still exercises the separate samples, project references and 68 controls before writing JSON.
+
+```sh
+dotnet build tests/Field -c Release
+runner="$PWD/tests/Field/bin/Release/net11.0/Field.dll"
+git worktree add --detach /path/to/inputs 1482646be0735063bb4ad3cc57b802f80978a01f8b0f97e700a4c0092908dbee
+cd /path/to/inputs/products/Purity
+dotnet "$runner" --census /path/to/baseline.json --package /path/to/Immutive.Purity.1.0.0-beta.3.nupkg
+dotnet "$runner" --census /path/to/candidate.json --package /path/to/Immutive.Purity.1.0.0-beta.4.nupkg
+```
+
+Check `SourceTextSha256` for each project and file first. The digest uses the parsed source text encoded as UTF-8. Match `Methods` by project, repository-relative file and one-based identifier line and column. A linked declaration contributes once in each project that compiles it. Each method contributes at most one primary finding. Purity prefers a detected effect to an unknown and an unknown to an exception risk. For equal priority it retains the first finding. A signature check can stop before the body, so another cause can appear after a fix.
+
+| beta.3 project | Methods | Signature or dispatch | Type initialization | Unsupported binary operation | External implementation | Total PURE003 |
+|---|---:|---:|---:|---:|---:|---:|
+| Invariants | 11 | 6 | 5 | 0 | 0 | 11 |
+| StructuralView | 1,361 | 1,197 | 153 | 1 | 0 | 1,351 |
+| ValueCollections | 576 | 277 | 299 | 0 | 0 | 576 |
+| Immutability | 18 | 7 | 10 | 0 | 1 | 18 |
+| Total | 1,966 | 1,487 | 467 | 1 | 1 | 1,956 |
+
+`Reasons` groups the invariant PURE003 messages. The original message and diagnostic ID remain in every affected row. `SignatureDetails` summarizes the analyzer's explanation within the signature group, combining parameter names under their shared reason. Beta.3 only reports `unspecified` at this level.
+
+`Features` independently describes the entry signature using Roslyn and the focused sample's scalar definition. Of these 1,487 methods, 1,398 have several features. `SignatureShapes` assigns each method to its first matching row below. A feature alone cannot establish why a method failed or whether changing it would suffice.
+
+| Entry signature feature | All matches, overlapping | First match only |
+|---|---:|---:|
+| Virtual or abstract | 18 | 18 |
+| Async | 0 | 0 |
+| By-reference parameter or return | 84 | 80 |
+| Generic method | 463 | 413 |
+| Generic declaring type | 701 | 485 |
+| Instance member | 1,064 | 350 |
+| Non-scalar input | 1,172 | 129 |
+| Void | 222 | 7 |
+| Non-scalar, non-void result | 976 | 5 |
+| Other | 0 | 0 |
+
+### Manual checks and adoption choices
+
+Seven methods in the signature group have only the void feature. Start with validation performed on ordinary values. Review the body and all callees before treating a guard as free of effects.
+
+| Source in the input checkout | What to check |
+|---|---|
+| StructuralView, `StructureFieldContract.Validate` and `StructureDefinitionSnapshot.ValidateText` | Both use the framework's whitespace guard. The latter also checks UTF-16 through a source helper. Keep exception diagnostics and check that helper. |
+| ValueCollections, `Guard.NotNegative` and `Guard.NotGreaterThan` | Each compares integers and can throw with the actual integer value. Keep the check separate from collection updates. `Guard.NotNull(object?, string)` has an additional input constraint. |
+| StructuralView, `CatalogStructure.Text` and `RenderLabelSet.ValidateCount` | Inspect the exception factory and composite formatting separately. A void return gives no guarantee about either dependency. |
+| ValueCollections, `ValueJsonExtensions.Require` | Check the external JSON exception constructor independently of the Boolean condition. |
+| StructuralView, `TypedScalarSequence<T>.IsPureDefaultType` | The binary operations compare `typeof(T)` with built-in types. This differs from comparing arbitrary objects using an overloaded operator. |
+| Invariants and StructuralView, linked `ResourceText.For` | The type initializes a shared table. The method itself queries and populates the cache. Keep the lookup outside the calculation and pass in the resolved string. |
+| ValueCollections, `ValueStack<T>.GetHashCode` | The type initializes `Empty`. The method also calls a supplied comparer and stores a hash. A persistent stack does not by itself guarantee a pure hash calculation. |
+| Immutability, `Finding.Identifier` | Roslyn's keyword lookup is external. Resolve the keyword flag at the boundary and pass it into the formatting step, or keep the dependency visible as described below. |
 
 ## Checking a reviewed external dependency
 
