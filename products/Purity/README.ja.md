@@ -1,0 +1,79 @@
+# Immutive.Purity
+
+C# の計算結果を変える隠れた入力を見つけます。検査を指定した関数が別の関数を通して可変の税率を読むと、読み取り箇所と呼び出し経路がわかります。
+
+[English](README.md) ・ [実行例](examples/QuickStart/Program.cs)
+
+## 計算を検査する
+
+ソースから試せる開発版です。.NET SDK 10.0.405 と 11.0.101 を用意し、`products/Purity` でローカルパッケージを作って実行します。
+
+```sh
+dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
+dotnet restore examples/QuickStart --source ./bin/feed
+dotnet run --project examples/QuickStart --no-restore
+```
+
+`Tax: 800 cents` と `Duration: 480 minutes` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
+
+```xml
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.1" PrivateAssets="all" />
+```
+
+価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
+
+```csharp
+using Immutive.Purity;
+
+static class Settings { public static int Rate = 8; }
+
+static class Invoice
+{
+    [Pure]
+    public static long Tax(int price) => Calculate(price);
+
+    private static long Calculate(int price) => (long)price * Settings.Rate;
+    // PURE001  Invoice.Tax -> Invoice.Calculate reads Settings.Rate
+
+    [Pure]
+    public static long Tax(int price, int rate) => (long)price * rate;
+    // Tax(100, 8) returns 800
+}
+```
+
+## 診断を読んで直す
+
+| ID | 既定 | 意味と対応 |
+|---|---|---|
+| PURE001 | 警告 | 可変の静的フィールド、可変の静的自動プロパティ、時計などを参照しています。必要な時点の値を引数にし、書き込みは呼び出し側に移します。 |
+| PURE002 | 情報 | 明示的な throw や算術例外で計算が中断する場合があります。int 同士の積は `checked((long)p * q)` で乗算前に拡張します。`checked((long)(p * q))` は拡張の前にあふれる可能性があります。 |
+| PURE003 | 警告 | 純粋性を確認できません。表示されたシグネチャ、呼び出し先、演算を確認します。`Math.Max` のように純粋でも外部実装ならこの診断が出ます。 |
+
+指定したメソッドごとに PURE001、PURE003、PURE002 の優先順で1件を報告します。修正後に再ビルドして残る診断を確認します。情報レベルはコンソールに表示されない場合があります。3種類すべてをビルドの合格条件にするには、プロジェクトの `.editorconfig` に次を加えます。
+
+```ini
+[*.cs]
+dotnet_diagnostic.PURE001.severity = error
+dotnet_diagnostic.PURE002.severity = error
+dotnet_diagnostic.PURE003.severity = error
+```
+
+符号付き整数の除算では、ゼロを除外しても `MinValue / -1` が残ります。int 引数を使った `q > 0 ? p / q : 0` は判別できます。ゼロを返す処理は業務規則に合う場合だけ使います。複雑な事前判定では PURE002 が残ることがあります。
+
+`dotnet_diagnostic.PURE003.severity = none` でこの診断を抑制できます。実装は未確認のままです。
+
+## 例外とスタックトレース
+
+どの呼び出しでも、例外で呼び出し元へ制御が移る可能性を残します。PURE002 はコードからわかる原因を知らせます。引数だけに依存する計算で、意図して `throw new ArgumentOutOfRangeException(nameof(n))` と書く場合もあります。診断がなくても正常終了は保証されません。
+
+Analyzer はメソッドをラップせず、例外の捕捉・再送出や結果のキャッシュも行いません。呼び出し側で元の例外とスタックを調べられます。実際に見えるフレームはインライン化などの影響を受けます。パッケージ試験では送出元のインライン化を止め、例外型、引数名、発生元のフレームを照合します。
+
+初版では System.Exception、InvalidOperationException、ArgumentException、ArgumentNullException、ArgumentOutOfRangeException、OverflowException、DivideByZeroException を、引数なしまたは定数文字列で直接生成して投げる場合に対応します。その他のコンストラクター、例外処理、再送出は未確認です。メッセージを組み立てる式に外部状態の参照があれば検査します。
+
+## 対応範囲と検証
+
+- 通常の静的メソッドに `Immutive.Purity.PureAttribute` を付けます。同じ短い名前の別属性は対象外です。同じコンパイル内のヘルパーや対応する getter は属性がなくてもたどります。
+- 初版は bool、int、long、decimal の戻り値、これらの型の値渡し引数と、フィールドがこれらの型の位置指定 readonly record struct の引数に対応します。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。
+- 未対応のシグネチャ、外部実装、型初期化、再帰、解析の上限到達は PURE003 です。指定したメソッドごとに演算4,096件、探索の深さ128段を上限とします。特定の入力では通らない経路も診断される場合があります。
+- 診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。
+- このディレクトリで `python3 -B eng/ci.py` を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。

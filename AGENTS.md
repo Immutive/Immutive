@@ -1,6 +1,6 @@
 # Immutive での開発
 
-[Immutive 共通開発方針](policy/development.md) を適用する。4製品の開発先は Immutive/Immutive。[発想を担当 Issue に記録してから着手する](docs/issue-patterns.md#発想から着手まで)。指名された Issue を優先し、自律選定時は [AI Ready の検索手順](docs/development.md#作業を選ぶ) から始める。対象の受入条件・依存・関連 PR と最新 main を確認する。旧番号にはリポジトリ名を添え、検証記録を維持して追試・訂正は現行 Issue に残す。
+[Immutive 共通開発方針](policy/development.md) を適用する。5製品の開発先は Immutive/Immutive。[発想を担当 Issue に記録してから着手する](docs/issue-patterns.md#発想から着手まで)。指名された Issue を優先し、自律選定時は [AI Ready の検索手順](docs/development.md#作業を選ぶ) から始める。対象の受入条件・依存・関連 PR と最新 main を確認する。旧番号にはリポジトリ名を添え、検証記録を維持して追試・訂正は現行 Issue に残す。
 
 ## 自律開発
 
@@ -9,8 +9,8 @@
 ## 分担
 
 - [共通開発手順](.agents/skills/immutive-development/SKILL.md)、方針、[品質報告の共通実装](assurance/v1/README.md)、製品への振り分けと統合試験をルートに置く。仕様、製品固有の検査と品質判定は各製品で管理する。
-- StructuralView と Invariants は [製品手順](products/StructuralView/AGENTS.md)、ValueCollections は [製品手順](products/ValueCollections/AGENTS.md)、Immutability は [診断の契約](products/Immutability/README.ja.md) に従う。各製品のコマンドは対象ディレクトリで実行する。製品配下の旧ワークフローは履歴上の入力。稼働する CI はルートの .github/workflows を確認する。
-- [製品台帳](eng/products.json)にある4製品の採番は独立。0.x には旧版互換のためだけの API を追加しない。ValueCollections の 1.x は公開契約と配布済みの基準を保つ。依存する製品もテストする。検査対象をリリース対象に読み替えない。
+- StructuralView と Invariants は [製品手順](products/StructuralView/AGENTS.md)、ValueCollections は [製品手順](products/ValueCollections/AGENTS.md)、Immutability は [診断の契約](products/Immutability/README.ja.md)、Purity は [単独での検査手順](products/Purity/README.ja.md) に従う。各製品のコマンドは対象ディレクトリで実行する。製品配下の旧ワークフローは履歴上の入力。稼働する CI はルートの .github/workflows を確認する。
+- [製品台帳](eng/products.json)にある5製品の採番は独立。0.x には旧版互換のためだけの API を追加しない。ValueCollections の 1.x は公開契約と配布済みの基準を保つ。依存する製品もテストする。検査対象をリリース対象に読み替えない。
 
 ## 汎用基盤としての API レビュー
 
@@ -25,7 +25,7 @@
 2. 同じ結論に至る選択肢は AI が処理する。利用者に見える違いがあり既存の要件から決められない場合は [判断の手順](docs/understanding.md) に従う。人向けの通常依頼を1件までに絞り、保留対象だけを止める。重大事故は同時でも即時報告する。判断に必要な例外や未確認事項は省かない。
 3. 失敗や手直しが判明した場合は共通開発手順の [失敗を次の保証に変える](.agents/skills/immutive-development/SKILL.md#失敗を次の保証に変える) を適用する。恒久対策・水平展開の根拠と未解決事項を既存の Issue/PR に残す。
 4. 検査範囲は [変更判定](docs/routing.md) に従う。製品の変更後に `python3 eng/route.py --audit` を実行。共通変更は `python3 -B -m unittest discover -s eng` と関連する統合試験を行い、検証の詳細は PR、残件は対象 Issue に残す。
-5. 共通の方針・手順・品質実装の改訂は[改訂手順](policy/README.md)に従い、4製品の影響、根拠、残件を同じ PR に記す。方針・移管履歴の監査で見つかった例外は #3、継続評価は #13、版別の品質報告は #39 に集約する。
+5. 共通の方針・手順・品質実装の改訂は[改訂手順](policy/README.md)に従い、5製品の影響、根拠、残件を同じ PR に記す。方針・移管履歴の監査で見つかった例外は #3、継続評価は #13、版別の品質報告は #39 に集約する。
 6. 配布・権限変更・削除・本番切替は承認の範囲を個別に照合する。未回答で実行しない。技術的に検証できる作業は継続する。
 
 ## 日英のドキュメント
@@ -39,10 +39,10 @@
 ## GitHub Releases
 
 - [製品別の公開手順](docs/release-route.md)に従い、製品の版と日英の `releases/<タグ名>.md` を同じ PR で確認する。現在の main 先端を対象に、`main` で Product tag release を手動実行（`tag` は製品タグ名、`commit` は完全な SHA）するか、新規の製品タグを push すると、その製品・版の GitHub Release 公開承認になる。検査、下書きへの添付と照合、公開、再取得を CI が行う。
-- 開発や検査のために公開ワークフローを起動したり、公開タグを作ったりしない。[Immutability](docs/immutability-release.md) を含む4製品の alpha.N、beta.N、rc.N は共通の公開手順を使う。NuGet.org と非公開 RC は別承認。製品配下の旧公開ワークフローを起動しない。
+- 開発や検査のために公開ワークフローを起動したり、公開タグを作ったりしない。[Immutability](docs/immutability-release.md) を含む公開対象4製品の alpha.N、beta.N、rc.N は共通の公開手順を使う。NuGet.org と非公開 RC は別承認。製品配下の旧公開ワークフローを起動しない。
 
 ## Web サイトの変更
 
 - [ブランドと部品の一覧](design/README.md)を先に確認し、共通の色・書体・余白・操作を `design/` から生成する。製品別の CSS 複製を作らない。生成物、保管済みの版、配布済みの検証記録は編集しない。
 - `python3 -B -m unittest discover -s portal` と[日英の Chromium 検査](portal/README.ja.md)を実行する。390、768、1280、1920 px で変更前後を並べ、見出し、コード、表、フォーカス、製品の見分けやすさを確認する。製品サイトを変えたら製品側の検査も行う。
-- [配信と復旧](docs/pages-route.ja.md)を保つ。4製品とも公開済み Release はタグのコミット、開発版は main から生成する。main 更新、Release 公開成功後の処理、main の手動実行は検査通過後に Pages を更新する。公開前の確認には PR かローカル生成を使う。品質候補は配信しない。新製品の追加、公開先の変更、パッケージ配布には個別の承認を確認する。
+- [配信と復旧](docs/pages-route.ja.md)を保つ。サイトのある4製品とも公開済み Release はタグのコミット、開発版は main から生成する。main 更新、Release 公開成功後の処理、main の手動実行は検査通過後に Pages を更新する。公開前の確認には PR かローカル生成を使う。品質候補は配信しない。新製品の追加、公開先の変更、パッケージ配布には個別の承認を確認する。

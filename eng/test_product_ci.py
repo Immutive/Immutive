@@ -13,7 +13,7 @@ else:
 
 class ProductChecks(unittest.TestCase):
     def test_dispatches_the_product_command_in_its_own_directory(self):
-        for key in ci.manifest():
+        for key in ci.check_manifest():
             with self.subTest(key=key), patch.object(ci.subprocess, "run") as run:
                 ci.check(key)
                 product = ci.directory(key)
@@ -77,10 +77,10 @@ class StructuralViewChecks(unittest.TestCase):
 
 class ProductPackages(unittest.TestCase):
     def test_only_the_requested_release_unit(self):
-        for key, product in ci.manifest().items():
+        for key, product in ci.check_manifest().items():
             with self.subTest(key=key), patch.object(ci.packages, "pack") as pack:
                 ci.verify_package(key)
-                if key == ci.IMM:
+                if key in (ci.IMM, ci.PURITY):
                     pack.assert_not_called()  # Analyzer already consumes its own package.
                 else:
                     self.assertEqual(pack.call_args.kwargs["only"], product["packages"])

@@ -23,7 +23,7 @@
 
 ## 変更・レビュー・監査
 
-- [第8版](../policy/development.md)と[共通手順](../.agents/skills/immutive-development/SKILL.md)を同一コミットから参照する。共通変更は同一 PR 内で[設計・実装・試験・根拠・残件と4製品への影響](../policy/README.md)を確認する。CI の `eng/impact.py` は評価欄と対象を確認する。書き込み権限や自動マージは不要。
+- [共通方針](../policy/development.md)と[共通手順](../.agents/skills/immutive-development/SKILL.md)を同一コミットから参照する。共通変更は同一 PR 内で[設計・実装・試験・根拠・残件と5製品への影響](../policy/README.md)を確認する。CI の `eng/impact.py` は評価欄と対象を確認する。書き込み権限や自動マージは不要。
 - `eng/provenance.py` は過去の移行コミットと品質原典を引き続き照合し、現在の案内、重複コピー、品質の入口も検査する。旧製品からの履歴、タグ、検証記録は更新しない。製品ごとの品質 CLI とテストは [v1](../assurance/v1/README.md) を参照する。9 ID の候補一覧と実パッケージの証拠は区別する。
 - [開発手順](development.md)、[品質](quality.md)、[仕様レビューの比較](review/README.md)、[計測](cycle.md)、[RC と配布判断](release-route.md)を参照。旧RCの登録・保持は通信・外部コマンドを無効化した模擬試験で再現する。旧許可先を拡大しない。通常の Pages 更新とは別にパッケージの配布、削除、権限変更には個別の判断を要する。
 - [旧監査 #1](https://github.com/Immutive/.github/issues/1) の監査記録は [#3](https://github.com/Immutive/Immutive/issues/3)、[旧開発基盤 #5](https://github.com/Immutive/.github/issues/5) の未解決・保留条件は [#13](https://github.com/Immutive/Immutive/issues/13)、[旧品質計画 #8](https://github.com/Immutive/.github/issues/8) の本文と E0〜E7 は [#39](https://github.com/Immutive/Immutive/issues/39) に引き継ぐ。旧 Issue は引継ぎ後も原本を保持する。旧 [#12](https://github.com/Immutive/.github/issues/12)、[#14](https://github.com/Immutive/.github/issues/14)、[#17](https://github.com/Immutive/.github/issues/17) の採否と検証値も参照できる。

@@ -64,6 +64,7 @@ AI は[発想から着手まで](issue-patterns.md#発想から着手まで)に�
 | 不正な値を確定せず、違反した行を直したい | [Invariants の生成と検証](../products/Invariants/README.ja.md)、[下書きと診断の対応](../products/StructuralView/docs/editing.ja.md) |
 | 辞書の一部分を効率よく更新したい | [ValueCollections の API と一括更新](../products/ValueCollections/docs/ja/api.md) |
 | 共有した値が後から変わるのを防ぎたい | [Immutability の診断と保証範囲](../products/Immutability/README.ja.md) |
+| 計算の隠れた入力を特定したい | [Purity の診断と確認範囲](../products/Purity/README.ja.md) |
 
 不足かどうかで判断が変わるときは、実例の制約を保った最小の操作を、標準機能と公開された設定で試す。表なら行と列の配置も候補になる。同じ前提の検証があれば再利用する。特に、権限を緩める、必要な診断を失う、アプリに共通操作を実装するといった方法でしか動かない場合は、その負担を明示する。
 
@@ -136,6 +137,7 @@ GitHub Connector の Issue 更新とラベルの追加・解除を使う。新�
 - StructuralView と Invariants は [製品手順](../products/StructuralView/AGENTS.md)を確認する。製品内で `python3 eng/dev.py context` を使い、要件・設計・実装・検査を逆引きする。Invariants は単独利用と Validation からの参照の両方を確認する。
 - ValueCollections は [製品手順](../products/ValueCollections/AGENTS.md)を確認する。軽量検査は `python3 eng/validate.py --check`。実パッケージを使う側の検証、Analyzer の診断、1.x と公開 1.0.0 の照合は別途行う。
 - Immutability は [診断の契約](../products/Immutability/README.ja.md) と [初回版の条件](immutability-release.md)を確認する。
+- Purity は [対応範囲](../products/Purity/README.ja.md)を確認し、製品ディレクトリで `python3 -B eng/ci.py` を実行する。単独利用の診断とローカルパッケージを検査する。
 
 ### PR の結果が見つからないとき
 
@@ -152,7 +154,7 @@ python3 eng/evidence.py --workflow integration.yml 38
 
 ## 配置と更新
 
-同じチェックアウトのルートにある [開発スキル](../.agents/skills/immutive-development/SKILL.md) を参照する。自動検出されない場合は明示的にファイルを開く。利用者向けの製品スキルとは別に管理する。製品内のビルドや検証は開発スキルを読み込まなくても動作する。オフラインでは取得済みの版と未確認の進捗を区別する。[改訂と検証](organization-consolidation.md)では4製品への影響を同じ PR に残す。
+同じチェックアウトのルートにある [開発スキル](../.agents/skills/immutive-development/SKILL.md) を参照する。自動検出されない場合は明示的にファイルを開く。利用者向けの製品スキルとは別に管理する。製品内のビルドや検証は開発スキルを読み込まなくても動作する。オフラインでは取得済みの版と未確認の進捗を区別する。[改訂と検証](organization-consolidation.md)では5製品への影響を同じ PR に残す。
 
 ## 改善を採用する根拠
 

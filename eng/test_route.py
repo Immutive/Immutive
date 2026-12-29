@@ -15,11 +15,11 @@ else:
 
 class Selection(unittest.TestCase):
     def setUp(self):
-        self.rules = r.manifest()
+        self.rules = r.check_manifest()
 
     def test_paths(self):
         both = [r.SV, r.INV]
-        all_products = list(r.PRODUCTS)
+        all_products = list(r.CHECK_PRODUCTS)
         for path, expected in (
             ("products/StructuralView/src/StructuralView.Blazor/Editor.cs", [r.SV]),
             ("products/StructuralView/src/StructuralView/Engine/Schema.cs", [r.SV]),
@@ -32,6 +32,10 @@ class Selection(unittest.TestCase):
             ("products/ValueCollections/AGENTS.md", [r.VC]),
             ("products/Immutability/src/Immutive.Immutability/MarkerGenerator.cs", [r.IMM]),
             ("checks/Immutability/consumer.py", [r.IMM]),
+            ("products/Purity/src/Immutive.Purity/PurityAnalyzer.cs", [r.PURITY]),
+            ("products/Purity/tests/Program.cs", [r.PURITY]),
+            ("products/Purity/eng/ci.py", [r.PURITY]),
+            ("checks/Purity/consumer.py", [r.PURITY]),
             ("eng/products.json", all_products),
             ("products/Unknown/src/X.cs", all_products),
             ("products/ValueCollections/../x", all_products),
@@ -67,14 +71,14 @@ class Selection(unittest.TestCase):
                 ".github/workflows/pages-route.yml", ".github/workflows/integration.yml",
                 ".github/workflows/pages-release.yml", "eng/integration_inputs.py", "eng/website_ci.py"]
         for path in (".github/workflows/products.yml", "policy/new.md", ".agents/skills/other/SKILL.md"):
-            self.assertEqual(r.select(docs + [path], self.rules)["direct"], list(r.PRODUCTS), path)
+            self.assertEqual(r.select(docs + [path], self.rules)["direct"], list(r.CHECK_PRODUCTS), path)
         self.assertEqual(r.select(docs, self.rules)["direct"], [])
         self.assertEqual(r.select(docs + ["products/ValueCollections/tests/X.cs"], self.rules)["direct"], [r.VC])
-        self.assertEqual(r.select(docs, self.rules, "deleted")["direct"], list(r.PRODUCTS))
+        self.assertEqual(r.select(docs, self.rules, "deleted")["direct"], list(r.CHECK_PRODUCTS))
 
     def test_unknown_revisions(self):
         for base in ("", "0"*40, "nonsense", "f"*64):
-            self.assertEqual(r.route(base, "a"*40, self.rules)["products"], list(r.PRODUCTS))
+            self.assertEqual(r.route(base, "a"*40, self.rules)["products"], list(r.CHECK_PRODUCTS))
 
     def test_offline_readers_still_run_in_governance(self):
         paths = ["eng/vc_evidence.py", "eng/vc_coverage.py", "eng/test_vc_evidence.py", "eng/test_vc_hashes.py",
@@ -82,7 +86,7 @@ class Selection(unittest.TestCase):
         for path in paths:
             self.assertEqual(r.select([path], self.rules)["direct"], [], path)
         self.assertEqual(r.select(paths + ["docs/quality.md"], self.rules)["direct"], [])
-        self.assertEqual(r.select(paths, self.rules, "diff-unavailable")["direct"], list(r.PRODUCTS))
+        self.assertEqual(r.select(paths, self.rules, "diff-unavailable")["direct"], list(r.CHECK_PRODUCTS))
         for other in ("eng/release_route.py", "eng/release_handoff.py", "eng/report_links_extra.py",
                       "eng/vc_hashes.py", "eng/vc_coverage2.py", "eng/test_vc_other.py", "eng/route.py",
                       "products/ValueCollections/eng/coverage_summary.py", "products/Invariants/src/X.cs"):
@@ -120,13 +124,13 @@ class Selection(unittest.TestCase):
             removed = commit()
             self.assertEqual(r.route(added, moved, self.rules, root)["direct"], [r.VC, r.IMM])
             self.assertEqual(r.route(moved, removed, self.rules, root)["direct"], [r.VC])
-            self.assertEqual(r.route(added, added, self.rules, root)["direct"], list(r.PRODUCTS))
+            self.assertEqual(r.route(added, added, self.rules, root)["direct"], list(r.CHECK_PRODUCTS))
             reader = root / "eng/vc_evidence.py"
             reader.parent.mkdir()
             reader.write_text("test")
             offline = commit()
             self.assertEqual(r.route(removed, offline, self.rules, root)["direct"], [])
-            self.assertEqual(r.route(offline, removed, self.rules, root)["direct"], list(r.PRODUCTS))
+            self.assertEqual(r.route(offline, removed, self.rules, root)["direct"], list(r.CHECK_PRODUCTS))
             links = reader.with_name("report_links.py")
             reader.rename(links)
             renamed = commit()
@@ -157,26 +161,40 @@ class Boundaries(unittest.TestCase):
             json.loads('{"schema":1,"schema":1}', object_pairs_hook=r.unique)
         folder = self.root / "eng"
         folder.mkdir()
-        self.rules[r.IMM]["packages"] = self.rules[r.VC]["packages"]
-        (folder / "products.json").write_text(json.dumps({"schema": 1, "products": self.rules}))
+        products = r.check_manifest()
+        products[r.IMM]["packages"] = products[r.VC]["packages"]
+        (folder / "products.json").write_text(json.dumps({"schema": 1, "products": products}))
         with self.assertRaises(ValueError):
             r.manifest(self.root)
 
+    def test_purity_is_checked_but_not_released(self):
+        products = r.check_manifest()
+        self.assertEqual(products[r.PURITY]["packages"], ["Immutive.Purity"])
+        self.assertEqual(products[r.PURITY]["dependsOn"], [])
+        self.assertNotIn(r.PURITY, self.rules)
+        self.assertFalse(r.tag_version(r.PURITY, "1.0.0"))
+        self.assertFalse(r.candidate_version(r.PURITY, "0.1.0-alpha.1"))
+        # Changing a manifest entry alone cannot enable publication.
+        products[r.PURITY]["tagPrefix"] = "purity/v"
+        with patch.object(r, "read", return_value=products), self.assertRaises(ValueError):
+            r.manifest()
+
     def test_reference_rejected(self):
+        products = r.check_manifest()
         # Mirror project declarations only. Output paths and external tools are not required.
         for name in set(r.ROOTS.values()):
             src = r.ROOT / name
             files = list((src / "src").glob("*/*.csproj"))
             if name == r.SV_ROOT:
                 files.extend(src / "src/Inputs" / file for file in r.SHARED_INPUTS)
-            if name != r.ROOTS[r.IMM]:
+            if name in (r.SV_ROOT, r.ROOTS[r.VC]):
                 files.append(src / "eng/products.json")
             for source in files:
                 file = self.root / source.relative_to(r.ROOT)
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(source.read_bytes())
-        audit = r.audit(self.rules, self.root)
-        self.assertEqual(audit["packages"], 9)
+        audit = r.audit(products, self.root)
+        self.assertEqual(audit["packages"], 10)
         self.assertEqual(audit["linkedSources"], [])
         self.assertEqual(len(audit["sharedInputs"]), 4)
         src = self.root / r.SV_ROOT / "src"
@@ -194,16 +212,18 @@ class Boundaries(unittest.TestCase):
                 self.assertIn(effect[0], original)
                 path.write_text(original.replace(*effect))
                 with self.assertRaises(ValueError):
-                    r.audit(self.rules, self.root)
+                    r.audit(products, self.root)
                 path.write_text(original)
-        target = next((self.root / r.ROOTS[r.IMM] / "src").glob("*/*.csproj"))
-        initial = target.read_text()
-        for edge in ('<PackageReference Include="Immutive.ValueCollections" />',
-                     '<ProjectReference Include="../../../other.csproj" />',
-                     '<Compile Include="../../../Other/secret.cs" />'):
-            target.write_text(initial.replace("</Project>", f"<ItemGroup>{edge}</ItemGroup></Project>"))
-            with self.assertRaises(ValueError):
-                r.audit(self.rules, self.root)
+        for key in (r.IMM, r.PURITY):
+            target = next((self.root / r.ROOTS[key] / "src").glob("*/*.csproj"))
+            initial = target.read_text()
+            for edge in ('<PackageReference Include="Immutive.ValueCollections" />',
+                         '<ProjectReference Include="../../../other.csproj" />',
+                         '<Compile Include="../../../Other/secret.cs" />'):
+                target.write_text(initial.replace("</Project>", f"<ItemGroup>{edge}</ItemGroup></Project>"))
+                with self.subTest(key=key, edge=edge), self.assertRaises(ValueError):
+                    r.audit(products, self.root)
+            target.write_text(initial)
 
     def create_feed(self, key, version, commit, dependency=""):
         feed = self.root / (key + version)

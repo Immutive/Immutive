@@ -41,7 +41,8 @@ class Integration(unittest.TestCase):
                      "validated-updates", "value-sequences"):
             path = f"docs/experiments/{name}/Program.cs"
             self.assertEqual(affected(["M", path]), set())
-            self.assertEqual(set(route.select([path], route.manifest())["direct"]), set(route.PRODUCTS))
+            self.assertEqual(set(route.select([path], route.check_manifest())["direct"]),
+                             set(route.CHECK_PRODUCTS))
             self.assertEqual(affected(["D", "products/StructuralView/examples/A.cs", "A", path]), {SV})
             self.assertEqual(affected(["D", path, "A", "products/ValueCollections/docs/a.md"]), {VC})
         for path in ("docs/experiments/new/Program.cs", "docs/experiments/ownership-copy/x.md",
@@ -137,6 +138,8 @@ sleep() { :; }
         self.assertEqual(affected(["M", "products/Immutability/README.md"]), {IMM})
         self.assertEqual(affected(["M", "products/ValueCollections/eng/test_release.py"]), set())
         self.assertEqual(affected(["M", "checks/Immutability/consumer.py"]), set())
+        self.assertEqual(affected(["M", "products/Purity/src/PurityAnalyzer.cs"]), set())
+        self.assertEqual(affected(["D", "products/Purity/eng/ci.py", "A", "products/Invariants/README.md"]), {INV})
         self.assertEqual(affected(["M", "products/StructuralView/src/Inputs/X.cs"]), {SV, INV})
         self.assertEqual(affected(["M", "products/StructuralView/src/StructuralView/X.cs"]), {SV})
         self.assertEqual(affected(["M", "products/Unknown/src/X.cs"]), ALL)
