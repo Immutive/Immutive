@@ -1,0 +1,10 @@
+PASS regular line=FirstSegment amount=InvariantNumber effects=4
+PASS off line=Disabled amount=Disabled effects=4
+PASS replaced line=Unsupported amount=Unsupported effects=4
+PASS restored line=FirstSegment amount=InvariantNumber effects=4
+PASS no applicable site and IMOPT001
+PASS package auto effects=1100
+PASS package force effects=1100
+PASS package off effects=1100
+PASS package replaced effects=1100
+PASS package unwoven effects=1100

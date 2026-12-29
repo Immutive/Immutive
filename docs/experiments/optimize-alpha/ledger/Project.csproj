@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>0.8.5-beta</Version>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <OutputType Condition="'$(MSBuildProjectName)' == 'NLedger.CLI'">Exe</OutputType>
+    <AssemblyName Condition="'$(MSBuildProjectName)' == 'NLedger.CLI'">NLedger-cli</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../src/$(MSBuildProjectName)/**/*.cs" />
+    <ProjectReference Include="../NLedger/NLedger.csproj" Condition="'$(MSBuildProjectName)' != 'NLedger'" />
+    <ProjectReference Include="../NLedger.Extensibility.Python/NLedger.Extensibility.Python.csproj"
+                      Condition="'$(MSBuildProjectName)' == 'NLedger.CLI'" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'NLedger.Extensibility.Python'">
+    <Reference Include="Python.Runtime" HintPath="../../Python.Runtime.dll" />
+    <EmbeddedResource Include="../../src/__init__.py" Link="__init__.py" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(WithOptimizer)' == 'true' and '$(MSBuildProjectName)' != 'NLedger.Extensibility.Python'">
+    <PackageReference Include="Immutive.Optimize" Version="0.1.0-alpha.2" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

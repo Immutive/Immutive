@@ -1,0 +1,26 @@
+Invoice 0042   1,200.50
+連番 / serial   1 → 4096
+                                          ns/call     B/call
+IMOPT reference:ReceiptTools.Receipt.Title#4 calls=448 wins=6/7 use
+IMOPT reference:ReceiptTools.Receipt.Title#4 calls=33664 wins=7/7 use
+IMOPT reference:ReceiptTools.Receipt.Title#4 calls=66880 wins=7/7 use
+first line     direct        1513.5 ns  2200.0 B/call
+first line     package         48.7 ns    48.0 B/call
+IMOPT reference:ReceiptTools.Receipt.Amount#5 calls=448 wins=6/7 use
+IMOPT reference:ReceiptTools.Receipt.Amount#5 calls=33664 wins=7/7 use
+IMOPT reference:ReceiptTools.Receipt.Amount#5 calls=66880 wins=7/7 use
+repeat         direct         102.7 ns     0.0 B/call
+repeat         package         36.9 ns     0.0 B/call
+IMOPT reference:ReceiptTools.Receipt.Amount#5 calls=90529 wins=0/7 pass
+IMOPT reference:ReceiptTools.Receipt.Amount#5 calls=90977 wins=0/7 pass
+IMOPT reference:ReceiptTools.Receipt.Amount#5 calls=91425 wins=0/7 pass
+cycle 64       direct         100.7 ns     0.0 B/call
+cycle 64       package         97.9 ns     0.0 B/call
+IMOPT reference:ReceiptTools.Receipt.Amount#5 calls=91873 wins=7/7 use
+IMOPT reference:ReceiptTools.Receipt.Amount#5 calls=125089 wins=7/7 use
+IMOPT reference:ReceiptTools.Receipt.Amount#5 calls=158305 wins=7/7 use
+repeat again   direct          82.7 ns     0.0 B/call
+repeat again   package         30.6 ns     0.0 B/call
+IMOPT reference:ReceiptTools.Receipt.Next#3 eligible=0 skip=0 use=0 pass=0 reset=0 mode=auto reason=unsupported-body
+IMOPT reference:ReceiptTools.Receipt.Title#4 eligible=90048 skip=0 use=3 pass=0 reset=0 mode=auto reason=measured
+IMOPT reference:ReceiptTools.Receipt.Amount#5 eligible=171968 skip=0 use=6 pass=3 reset=1 mode=auto reason=measured

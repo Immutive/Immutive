@@ -1,0 +1,20 @@
+plain generated=0 B, Trial.dll=13824 B, QC=b3d790ed8931cb37e1f7748b36684670c14524476ad908f7e8041e538cffc71d
+auto generated=3824 B, Trial.dll=16384 B, QC=b3d790ed8931cb37e1f7748b36684670c14524476ad908f7e8041e538cffc71d
+plain generated=0 B, Statement.dll=7680 B
+auto generated=2631 B, Statement.dll=9728 B
+plain build=44.356s generated(B)={'NLedger': 0, 'NLedger.CLI': 0, 'NLedger.Extensibility.Python': 0}
+package build=57.460s generated(B)={'NLedger': 9695, 'NLedger.CLI': 0, 'NLedger.Extensibility.Python': 0}
+repeat 300000 rows 7 rounds, median plain=1010.36 ms auto=987.25 ms ratio=1.023x report=037a829b82f56a14875094fe42229fdc71430f58305a84dfd4758cc674d4ccbd
+varied 300000 rows 7 rounds, median plain=1100.18 ms auto=1250.50 ms ratio=0.880x report=b77eac9628ad040a4849547d3a7f6a3295c5b0cdd40acb2b11407a2e4f732825
+    // "source:NLedger.Utility.FileSystem.GetExecutablePath#1" in "PagerProvider.cs", line 75
+    // "source:NLedger.Utility.StringExtensions.GetFirstLine#2" in "CommodityPool.cs", line 92
+    // "framework:System.DateTime.TryParseExact#3" in "DateTimeIO.cs", line 28
+    // "framework:decimal.Parse#4" in "BigDecimal.cs", line 104
+    // "framework:System.Numerics.BigInteger.Parse#5" in "BigRational.cs", line 215
+    // "framework:System.Numerics.BigInteger.Parse#6" in "BigRational.cs", line 225
+    // "framework:System.Numerics.BigInteger.Parse#7" in "BigRational.cs", line 231
+    // "framework:System.Numerics.BigInteger.Pow#8" in "BigRational.cs", line 261
+    // "framework:System.Numerics.BigInteger.Pow#9" in "BigRational.cs", line 293
+    // "framework:System.Numerics.BigInteger.Pow#10" in "BigRational.cs", line 459
+    // "framework:System.Numerics.BigInteger.Pow#11" in "BigRational.cs", line 481
+    // "framework:System.DateTime.TryParseExact#12" in "Date.cs", line 43

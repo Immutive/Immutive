@@ -1,0 +1,21 @@
+paired starts ['plain', 'package']
+start balance n=10000
+balance 10000 stdout=242B sha256=947f74aee1f46a6f3b6e90c609af7cf4b37af1ee1092348d04bb93a54f869aff
+plain CPU=3215.20ms samples=[5097.15, 4757.43, 2916.54, 3215.2, 3636.49, 1011.45, 1707.06]
+plain median=2730.07ms peakRSS=174.42MiB pairs(ms,MiB)=[(4374.73, 175.93), (3436.6, 174.42), (2128.68, 174.3), (2730.07, 177.32), (2997.43, 175.28), (885.02, 172.62), (1531.05, 172.39)]
+package CPU=3713.15ms samples=[6645.72, 5495.31, 1843.32, 3713.15, 4326.82, 2238.77, 2565.76]
+package median=2893.97ms peakRSS=174.26MiB pairs(ms,MiB)=[(4735.75, 177.43), (3818.29, 176.53), (1595.82, 172.73), (2893.97, 173.92), (3258.24, 175.48), (1975.7, 174.26), (2215.88, 172.91)]
+IMOPT framework:System.DateTime.TryParseExact#12 eligible=448 skip=0 use=0 pass=1 reset=0 mode=auto reason=measured
+IMOPT framework:System.Numerics.BigInteger.Parse#5 eligible=9942 skip=0 use=1 pass=0 reset=0 mode=auto reason=measured
+IMOPT framework:System.Numerics.BigInteger.Pow#9 eligible=9938 skip=0 use=1 pass=0 reset=0 mode=auto reason=measured
+start register n=10000 --head 512
+register 10000 stdout=119808B sha256=710b6ea85e0041ccd9c554a62e41ac96c4736276d4b9768b2be525c416c36cfa
+plain CPU=5691.28ms samples=[6816.25, 4893.47, 2206.88, 5691.28, 6123.61, 2073.66, 6455.95]
+plain median=4163.54ms peakRSS=196.54MiB pairs(ms,MiB)=[(4828.13, 196.77), (3518.96, 192.03), (1793.47, 190.26), (4163.54, 197.18), (4988.64, 197.17), (1620.93, 190.93), (4375.41, 196.54)]
+package CPU=6180.29ms samples=[6419.44, 7374.12, 6757.07, 3884.54, 6180.29, 5289.2, 3351.48]
+package median=4350.66ms peakRSS=196.41MiB pairs(ms,MiB)=[(5019.46, 197.29), (4971.6, 196.71), (4614.32, 196.41), (2826.21, 191.96), (4350.66, 192.69), (3762.77, 196.98), (2572.26, 192.21)]
+IMOPT framework:System.DateTime.TryParseExact#12 eligible=448 skip=0 use=0 pass=1 reset=0 mode=auto reason=measured
+IMOPT framework:System.Numerics.BigInteger.Parse#5 eligible=9942 skip=0 use=1 pass=0 reset=0 mode=auto reason=measured
+IMOPT framework:System.Numerics.BigInteger.Pow#9 eligible=9938 skip=0 use=1 pass=0 reset=0 mode=auto reason=measured
+IMOPT framework:System.Numerics.BigInteger.Pow#8 eligible=24290 skip=0 use=1 pass=0 reset=0 mode=auto reason=measured
+IMOPT framework:System.Numerics.BigInteger.Pow#10 eligible=2834 skip=0 use=1 pass=0 reset=0 mode=auto reason=measured

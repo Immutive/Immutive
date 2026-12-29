@@ -1,0 +1,9 @@
+repeat 300000 rows 7 rounds, median plain=1463.56 ms auto=1582.64 ms ratio=0.925x report=037a829b82f56a14875094fe42229fdc71430f58305a84dfd4758cc674d4ccbd
+repeat auto IMOPT framework:System.DateTime.TryParseExact#1 eligible=234400 skip=0 use=8 pass=2 reset=0 mode=auto reason=measured
+IMOPT reference:QuantConnect.Parse.Decimal#2 eligible=201632 skip=0 use=7 pass=3 reset=0 mode=auto reason=measured
+IMOPT source:TradeReference.Desk#3 eligible=299936 skip=0 use=10 pass=0 reset=0 mode=auto reason=measured
+
+varied 300000 rows 7 rounds, median plain=1721.59 ms auto=1638.29 ms ratio=1.051x report=b77eac9628ad040a4849547d3a7f6a3295c5b0cdd40acb2b11407a2e4f732825
+varied auto IMOPT framework:System.DateTime.TryParseExact#1 eligible=168320 skip=0 use=5 pass=5 reset=0 mode=auto reason=measured
+IMOPT reference:QuantConnect.Parse.Decimal#2 eligible=4480 skip=0 use=0 pass=10 reset=0 mode=auto reason=measured
+IMOPT source:TradeReference.Desk#3 eligible=267168 skip=0 use=9 pass=1 reset=0 mode=auto reason=measured

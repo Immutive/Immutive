@@ -1,0 +1,5 @@
+IMOPT source:Statement.Amount#1 eligible=3674291 skip=6 use=0 pass=0 reset=0 mode=force reason=forced
+IMOPT reference:Billing.Invoice.Total#2 eligible=3674291 skip=6 use=0 pass=0 reset=0 mode=force reason=forced
+IMOPT reference:QuantConnect.Parse.Decimal#3 eligible=3674291 skip=6 use=0 pass=0 reset=0 mode=force reason=forced
+IMOPT reference:QuantConnect.Parse.Double#4 eligible=3674291 skip=6 use=0 pass=0 reset=0 mode=force reason=forced
+IMOPT source:Statement.FirstLine#5 eligible=3674489 skip=0 use=0 pass=0 reset=0 mode=force reason=forced

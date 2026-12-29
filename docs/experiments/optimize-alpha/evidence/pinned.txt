@@ -1,0 +1,10 @@
+paired starts ['plain', 'package']
+start balance n=10000
+balance 10000 stdout=242B sha256=947f74aee1f46a6f3b6e90c609af7cf4b37af1ee1092348d04bb93a54f869aff
+plain CPU=4104.26ms samples=[3380.54, 4309.41, 4557.86, 7232.4, 4104.26, 2433.11, 2083.46]
+plain median=8049.91ms peakRSS=174.89MiB pairs(ms,MiB)=[(6780.92, 174.89), (8640.48, 174.84), (9360.69, 174.9), (16129.55, 178.09), (8049.91, 175.0), (4680.29, 174.64), (4216.51, 174.6)]
+package CPU=3912.80ms samples=[3324.54, 4259.7, 4507.45, 7129.8, 3912.8, 2210.25, 2207.64]
+package median=8052.80ms peakRSS=174.75MiB pairs(ms,MiB)=[(6788.65, 174.77), (8636.94, 175.05), (9291.64, 174.75), (16085.42, 178.74), (8052.8, 174.73), (4591.22, 174.67), (4322.56, 174.54)]
+IMOPT framework:System.DateTime.TryParseExact#12 eligible=448 skip=0 use=0 pass=1 reset=0 mode=auto reason=measured
+IMOPT framework:System.Numerics.BigInteger.Parse#5 eligible=9942 skip=0 use=1 pass=0 reset=0 mode=auto reason=measured
+IMOPT framework:System.Numerics.BigInteger.Pow#9 eligible=9938 skip=0 use=1 pass=0 reset=0 mode=auto reason=measured

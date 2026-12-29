@@ -1,0 +1,5 @@
+IMOPT source:Statement.Amount#1 eligible=2756787 skip=6 use=83 pass=28 reset=1 mode=auto reason=measured
+IMOPT reference:Billing.Invoice.Total#2 eligible=2756787 skip=6 use=83 pass=28 reset=1 mode=auto reason=measured
+IMOPT reference:QuantConnect.Parse.Decimal#3 eligible=2756787 skip=6 use=83 pass=28 reset=1 mode=auto reason=measured
+IMOPT reference:QuantConnect.Parse.Double#4 eligible=2756787 skip=6 use=83 pass=28 reset=1 mode=auto reason=measured
+IMOPT source:Statement.FirstLine#5 eligible=3674489 skip=0 use=111 pass=0 reset=0 mode=auto reason=measured
