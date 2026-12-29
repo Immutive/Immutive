@@ -26,7 +26,7 @@ python eng/dev.py check packages --output artifacts/packages
 
 スキーマを使った検証には `Immutive.StructuralView.Validation`、編集には `Immutive.StructuralView.Editing` を直接参照します。UI には対応するアダプターを指定します。出力したディレクトリを NuGet の取得元に追加し、コマンドの最後に表示される版に統一してください。Validation は本体と Invariants に依存し、両方の生成器を利用できます。Blazor や Windows 向けの Microsoft 製パッケージは NuGet.org から取得できます。
 
-## 1.0.1 を公開せずに検査する
+## 1.1.0 を公開せずに検査する
 
 モノレポのルートから、変更のない作業ツリーと空きのディレクトリ名を使って次を実行します。CI と同じビルド設定で検査し、タグ作成やパッケージ送信は行いません。
 
@@ -46,10 +46,10 @@ Core では本体とソース生成器のそれぞれにデバッグ情報を埋
 公開後に同じ版のタグをチェックアウトし、取得したファイルを `products/StructuralView/packages` に置いて `products/StructuralView` で実行します。
 
 ```sh
-python3 eng/verify_source_link.py packages/Immutive.StructuralView.1.0.1.nupkg --online
+python3 eng/verify_source_link.py packages/Immutive.StructuralView.1.1.0.nupkg --online
 ```
 
-[Source Link の検査](../eng/verify_source_link.py)では、各 PDB にあるソースのパスと SHA-256 を、同じコミットの Git の内容と照合します。`--online` を付けると、GitHub から対象ファイルを取得し、内容も照合します。通常の CI では手元の照合を行い、配布ワークフローではアップロード前に両方を検査します。
+製品の配布ワークフローでは、Git から取り出した配布対象のソースと、各 PDB に記録されたパスと SHA-256 を照合します。GitHub 上のソースを取得できることと各 PDB との一致も確認する場合は、上記のように [Source Link の検査](../eng/verify_source_link.py)に `--online` を付けて実行します。
 
 ## パッケージからガイドを開く
 
@@ -64,12 +64,12 @@ GitHub Pages の版選択でパッケージと同じ版を開きます。main �
 公開後に [GitHub Releases](https://github.com/Immutive/Immutive/releases) から nupkg を取得し、次のコマンドの結果をリリースノートの同名ファイルのハッシュと照合します。
 
 ```sh
-sha256sum Immutive.StructuralView.1.0.1.nupkg
+sha256sum Immutive.StructuralView.1.1.0.nupkg
 ```
 
 リリースノートの SHA-256 は GitHub から取得したファイルの値です。NuGet.org では公開時にリポジトリ署名が加わるため、ファイル全体のハッシュ値は変わります。NuGet.org で配布された版では[署名を検証して内容を照合](../eng/README.ja.md#github-の配布物を-nugetorg-で公開する)します。`.signature.p7s` 以外の全ファイルが GitHub の配布物と一致することを確認します。
 
-PowerShell では `Get-FileHash Immutive.StructuralView.1.0.1.nupkg -Algorithm SHA256` を使えます。照合先は v1.0.1 のリリースノートです。
+PowerShell では `Get-FileHash Immutive.StructuralView.1.1.0.nupkg -Algorithm SHA256` を使えます。照合先は v1.1.0 のリリースノートです。
 
 ### v0.2.0 の基準を照合する
 
