@@ -19,7 +19,15 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         "PURE003", "Purity could not be verified", "Cannot verify {0} ({1})",
         "Purity", DiagnosticSeverity.Warning, true);
 
-    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } = [Effect, MayThrow, Unknown];
+    internal static readonly DiagnosticDescriptor InvalidAssumption = new(
+        "PURE004", "Invalid purity assumption", "Cannot assume purity for {0}. {1}.",
+        "Purity", DiagnosticSeverity.Warning, true);
+    internal static readonly DiagnosticDescriptor Assumed = new(
+        "PURE005", "External purity assumed", "{0} relies on an assumption for {1}. The implementation may throw.",
+        "Purity", DiagnosticSeverity.Info, true);
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics { get; } =
+        [Effect, MayThrow, Unknown, InvalidAssumption, Assumed];
 
     public override void Initialize(AnalysisContext context)
     {
@@ -30,28 +38,43 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         {
             var marker = start.Compilation.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute");
             if (marker is null) return;
-            start.RegisterSyntaxNodeAction(c => Analyze(c, marker), SyntaxKind.Attribute);
+            var assumptions = Assumptions.Read(start.Compilation, start.CancellationToken);
+            start.RegisterSyntaxNodeAction(c => Analyze(c, marker, assumptions),
+                SyntaxKind.MethodDeclaration, SyntaxKind.Attribute);
         });
     }
 
-    private static void Analyze(SyntaxNodeAnalysisContext context, INamedTypeSymbol marker)
+    private static void Analyze(SyntaxNodeAnalysisContext context, INamedTypeSymbol marker, Assumptions assumptions)
     {
-        var attribute = (AttributeSyntax)context.Node;
         var model = context.SemanticModel;
         var token = context.CancellationToken;
-        if (model.GetSymbolInfo(attribute, token).Symbol is not IMethodSymbol ctor ||
-            !SymbolEqualityComparer.Default.Equals(ctor.ContainingType, marker)) return;
+        bool Marked(AttributeSyntax attribute) =>
+            model.GetSymbolInfo(attribute, token).Symbol is IMethodSymbol ctor &&
+            SymbolEqualityComparer.Default.Equals(ctor.ContainingType, marker);
 
-        if (attribute.Parent?.Parent is not MethodDeclarationSyntax declaration ||
-            model.GetDeclaredSymbol(declaration, token) is not IMethodSymbol method)
+        if (context.Node is AttributeSyntax attribute)
         {
-            context.ReportDiagnostic(Diagnostic.Create(Unknown, attribute.GetLocation(),
-                "this declaration", "apply [Pure] to an ordinary static method"));
+            if (attribute.Parent?.Parent is MethodDeclarationSyntax) return;
+            if (assumptions.ErrorAt(attribute) is { } error)
+                context.ReportDiagnostic(error);
+            else if (Marked(attribute))
+                context.ReportDiagnostic(Diagnostic.Create(Unknown, attribute.GetLocation(),
+                    "this declaration", "apply [Pure] to an ordinary static method"));
             return;
         }
 
-        var inspection = new Inspection(context.Compilation, token);
-        var diagnostic = inspection.Check(method, declaration.Identifier.GetLocation());
-        if (diagnostic != null) context.ReportDiagnostic(diagnostic);
+        // Use the method as the action's span. In live document analysis Roslyn
+        // can filter out diagnostics beyond the narrower attribute span.
+        var declaration = (MethodDeclarationSyntax)context.Node;
+        foreach (var list in declaration.AttributeLists)
+        foreach (var candidate in list.Attributes)
+        {
+            if (!Marked(candidate) || model.GetDeclaredSymbol(declaration, token) is not IMethodSymbol method)
+                continue;
+            var inspection = new Inspection(context.Compilation, token, assumptions, context.ReportDiagnostic);
+            var diagnostic = inspection.Check(method, declaration.Identifier.GetLocation());
+            if (diagnostic != null) context.ReportDiagnostic(diagnostic);
+            return;
+        }
     }
 }
