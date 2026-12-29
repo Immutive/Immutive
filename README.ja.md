@@ -10,6 +10,8 @@ Immutive は、利用者が目的を安全かつ高効率に達成できるソ�
 
 [注文と在庫の管理](examples/BusinessDataManagement/README.ja.md)では、商品10万件の検索と、複数の注文にまたがる在庫引当を SQLite で試せます。引当可能な在庫が40個の商品を2行に分けて13個と28個注文すると、両方の数量欄にエラーが出ます。28個を27個に直すと、全明細をまとめて保存できます。
 
+[Invariants と Purity を併用する注文例](products/Purity/README.ja.md#invariants-の規則を検査する)では、数量0と割引率101%の誤りを一度に返します。単価の規則で `||` を `|` に変えると、数量0でも除算するため、この例では `PURE002` がビルドエラーになります。
+
 | 製品 | できること | 開発と利用 |
 |---|---|---|
 | StructuralView | モデルの変更点がひと目でわかる | [コード](products/StructuralView/) ・ [ガイド](https://immutive.github.io/Immutive/StructuralView/ja/) |

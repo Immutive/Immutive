@@ -28,11 +28,24 @@ C# の型・属性・関数で意味を一度定義し、そこから比較、�
 
 ## 何を定義し、何を導くか
 
-次は、40 個すべてを引き当てられる新規注文で、同じ商品を 13 個と 28 個に分けて入力する。各行の数量は範囲内でも合計は 41 個。両方の数量欄に同じ在庫違反を示し、28 個を 27 個に直すと全明細を保存できる。[モデル](../examples/BusinessDataManagement/Model.cs)と[検査例](../examples/BusinessDataManagement/Checks.cs)で、4 製品の役割を確認できる。
+二つの注文例で、5 製品が「誤りを見つけ、まとめて直せる」という目的にどう役立つかを見てみる。
+
+**在庫を超えた注文を直す。** [在庫管理のモデル](../examples/BusinessDataManagement/Model.cs)と[検査例](../examples/BusinessDataManagement/Checks.cs)では、Immutability、Invariants、StructuralView、ValueCollections を組み合わせる。引当可能な在庫が 40 個の商品を 13 個と 28 個に分けて注文すると、各行の数量は範囲内でも合計は 41 個。両方の数量欄に同じ在庫違反を示し、28 個を 27 個に直すと全明細を保存できる。
+
+**数量が 0 でも、割引率の誤りまで伝える。** 別の[注文例](../products/Purity/examples/InvariantRules/Program.cs)では Invariants と Purity を併用する。数量 0、割引率 101% を渡すと、生成された `Order.TryCreate` は両方の範囲違反を返す。数量の範囲検査に失敗しても、単価を調べる次の規則には 0 が渡る。
+
+```csharp
+[Invariant(nameof(Amount), nameof(Quantity), nameof(Limit)), Pure]
+private static bool Unit(int amount, int quantity, int limit) =>
+    quantity <= 0 || amount / quantity <= Math.Max(0, limit);
+```
+
+数量が 0 以下なら、数量の誤りは `[Range(1, 100)]` に任せ、単価は計算しない。`||` を `|` に変えると右辺も実行され、ゼロ除算で検証が中断し得る。Purity がこの危険を `PURE002` で知らせる。[この例の設定](../products/Purity/examples/InvariantRules/.editorconfig)では、既定で情報レベルのこの診断をビルドエラーにしている。[実行手順と期待する出力](../products/Purity/README.ja.md#invariants-の規則を検査する)で確かめられる。
 
 | 製品 | この操作で頼れること | アプリが決めること |
 |---|---|---|
 | [Immutability](../products/Immutability/README.ja.md) | `[Immutable]` を付けた明細などで、可変な状態や不変性を確認できない箇所への経路をビルド時に診断する。 | 警告をエラーとして扱う範囲、外部の値をいつコピーするか。関数の純粋性は別に確認する。 |
+| [Purity（alpha）](../products/Purity/README.ja.md) | `[Pure]` を付けた静的メソッドで、隠れた入力や副作用、例外の可能性、解析できない箇所をビルド時に診断する。 | どの値を引数で渡すか。単価を計算できないとき、どの規則で何を報告するか。 |
 | [Invariants](../products/StructuralView/src/Immutive.Invariants/README.ja.md) | 引当済み数量と今回の数量の和が在庫以下という規則から、違反時に構築を拒否する `Allocation.TryCreate` を生成する。 | どの行を合計し、差し替える注文の旧引当をどの時点で除くか。 |
 | [StructuralView](../products/StructuralView/README.ja.md) | 行キーで明細を識別し、`EditTargets.Rows` で一つの違反を複数の入力欄に対応付ける。 | 違反に関係した値のうち、誰がどの欄を直せるか。保存を許す条件は何か。 |
 | [ValueCollections](../products/ValueCollections/docs/ja/api.md) | 保存済みの `ValueArray<Line>` を、同じ等価比較器のインスタンスの下で、順序を含めて中身で比べられる。 | 業務上どの違いが重要か。注文の内容が同じでも、保存先の版が同じかは別に確かめる。 |
@@ -47,7 +60,9 @@ C# の型・属性・関数で意味を一度定義し、そこから比較、�
 - **不変性**　変更前の値が保たれれば、前後を比較し、元の入力から候補を作り直せる。読み取り専用の窓口を渡すだけでは、別の参照からの書き換えを防げない。共有する要素と所有権まで確認する。
 - **純粋関数**　同じ入力に同じ結果を返し、外部状態を変えない計算は、単独で試し、条件が整えば結果を再利用できる。時刻や在庫の版など結果を左右する値を明示し、外部への保存や通知は境界で扱う。再計算できることから、保存の再送も安全だとは言えない。
 
-たとえば [`EditSession`](../products/StructuralView/src/StructuralView.Editing/EditSession.cs) で `TryBuild` が成功しても検証や保存の成功は確定しない。候補を作った段階と保存先が受け入れた段階を区別し、拒否後にどの値が残るか、何を訂正・再確認すればよいかを示す。
+たとえば、明細が不変でも税率を変更可能な設定から読むと、同じ明細の税額が変わる。税率も引数にすれば、再計算に必要な入力が見える。[別の DLL の税額計算を信頼する例](../products/Purity/README.ja.md#別の-dll-の処理を条件付きで信頼する)では、税率を渡すオーバーロードだけを指定する。`PURE005` はその仮定に頼る箇所を示す。外部実装や型の初期化が変わったら仮定を再確認する。診断がなくても、正常終了や結果を再利用できる期間までは保証されない。
+
+保存にも段階がある。[`EditSession`](../products/StructuralView/src/StructuralView.Editing/EditSession.cs) で `TryBuild` が成功しても検証や保存の成功は確定しない。候補を作った段階と保存先が受け入れた段階を区別し、拒否後にどの値が残るか、何を訂正・再確認すればよいかを示す。
 
 ## 正しさを保って負担を減らす
 
