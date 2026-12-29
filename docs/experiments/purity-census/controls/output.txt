@@ -1,0 +1,13 @@
+1.0.0-beta.4+aa67eade4874daa3b3b8b9128e197a987f5bb44918c5bc0eb61cdce0ef73850f
+PASS Validate original, four effects and restoration
+PASS ValidateText original, four effects and restoration
+PASS IsPureDefaultType original, four effects and restoration
+PASS NotNull original, four effects and restoration
+PASS NotNegative original, four effects and restoration
+PASS NotGreaterThan original, four effects and restoration
+PASS 24 injected effects at exact spans across the six extracted methods
+PASS WithComparison PURE003 Cannot verify StructureFieldContract.WithComparison (unsupported signature or dispatch: receiver is not a verified read-only input)
+PASS WithComparison PURE002 StructureFieldContract.WithComparison -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS WithComparison PURE001 StructureFieldContract.WithComparison -> StructureFieldContract.StructureFieldContract reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+PASS WithComparison PURE002 StructureFieldContract.WithComparison -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS WithComparison PURE003 Cannot verify StructureFieldContract.WithComparison (unsupported signature or dispatch: receiver is not a verified read-only input)

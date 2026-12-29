@@ -1,0 +1,104 @@
+--- a/products/Purity/src/Immutive.Purity/PurityAnalyzer.cs
++++ b/products/Purity/src/Immutive.Purity/PurityAnalyzer.cs
+@@ -47,19 +47,27 @@
+             if (marker is null) return;
+             var contracts = new Contracts(start.Compilation.Assembly, marker);
+             var assumptions = Assumptions.Read(start.Compilation, contracts, start.CancellationToken);
+-            start.RegisterSyntaxNodeAction(c => Analyze(c, contracts, assumptions),
+-                SyntaxKind.MethodDeclaration, SyntaxKind.Attribute, SyntaxKind.ParenthesizedLambdaExpression,
+-                SyntaxKind.ConstructorDeclaration, SyntaxKind.PropertyDeclaration, SyntaxKind.IndexerDeclaration,
+-                SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration,
+-                SyntaxKind.RecordDeclaration, SyntaxKind.RecordStructDeclaration);
++            start.RegisterSemanticModelAction(c =>
++            {
++                var token = c.CancellationToken;
++                foreach (var node in c.SemanticModel.SyntaxTree.GetRoot(token).DescendantNodes())
++                {
++                    token.ThrowIfCancellationRequested();
++                    if (node.Kind() is SyntaxKind.MethodDeclaration or SyntaxKind.Attribute or SyntaxKind.ParenthesizedLambdaExpression or
++                        SyntaxKind.ConstructorDeclaration or SyntaxKind.PropertyDeclaration or SyntaxKind.IndexerDeclaration or
++                        SyntaxKind.ClassDeclaration or SyntaxKind.StructDeclaration or
++                        SyntaxKind.RecordDeclaration or SyntaxKind.RecordStructDeclaration)
++                        Analyze(c, node, contracts, assumptions);
++                }
++            });
+         });
+     }
+
+-    private static void Analyze(SyntaxNodeAnalysisContext context, Contracts contracts, Assumptions assumptions)
++    private static void Analyze(SemanticModelAnalysisContext context, SyntaxNode node, Contracts contracts, Assumptions assumptions)
+     {
+         var model = context.SemanticModel;
+         var token = context.CancellationToken;
+-        if (context.Node is AttributeSyntax attribute)
++        if (node is AttributeSyntax attribute)
+         {
+             if (assumptions.ErrorAt(attribute) is { } error)
+             {
+@@ -100,12 +108,12 @@
+
+         // Document analysis filters diagnostics outside the registered node.
+         // Use the entire lambda so a diagnostic can point into its body.
+-        if (context.Node is ParenthesizedLambdaExpressionSyntax lambda)
++        if (node is ParenthesizedLambdaExpressionSyntax lambda)
+         {
+             if (lambda.AttributeLists.Count == 0 ||
+                 model.GetOperation(lambda, token) is not IAnonymousFunctionOperation operation ||
+                 contracts.Declared(operation.Symbol) != Selection.Pure) return;
+-            var inspection = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic, model);
++            var inspection = new Inspection(context.SemanticModel.Compilation, token, contracts, assumptions, context.ReportDiagnostic, model);
+             if (inspection.CheckLambda(operation, lambda.ArrowToken.GetLocation()) is { } found)
+                 context.ReportDiagnostic(found);
+             return;
+@@ -114,14 +122,14 @@
+         // In opt-in code a plain member on an unmarked, non-partial type has
+         // no possible selection. Its body is still inspected if called by
+         // checked code. Never guess an attribute's identity from its spelling.
+-        if (!contracts.PureByDefault && context.Node is MemberDeclarationSyntax { AttributeLists.Count: 0 } member &&
++        if (!contracts.PureByDefault && node is MemberDeclarationSyntax { AttributeLists.Count: 0 } member &&
+             member is MethodDeclarationSyntax or ConstructorDeclarationSyntax or BasePropertyDeclarationSyntax &&
+             member.Parent is TypeDeclarationSyntax { AttributeLists.Count: 0 } typeOwner &&
+             !typeOwner.Modifiers.Any(SyntaxKind.PartialKeyword) &&
+             !(member is BasePropertyDeclarationSyntax { AccessorList: { } accessors } &&
+               accessors.Accessors.Any(a => a.AttributeLists.Count != 0))) return;
+
+-        switch (context.Node)
++        switch (node)
+         {
+             case MethodDeclarationSyntax method:
+                 Inspect(model.GetDeclaredSymbol(method, token), method.Identifier);
+@@ -151,7 +159,7 @@
+         {
+             if (method == null || method.PartialImplementationPart != null ||
+                 !contracts.Check(method, context.IsGeneratedCode, storage)) return;
+-            var check = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic, model);
++            var check = new Inspection(context.SemanticModel.Compilation, token, contracts, assumptions, context.ReportDiagnostic, model);
+             if (check.Check(method, identifier.GetLocation()) is { } diagnostic)
+                 context.ReportDiagnostic(diagnostic);
+         }
+@@ -160,14 +168,14 @@
+     private static bool DeclaredBy(ISymbol symbol, SyntaxNode declaration) =>
+         symbol.DeclaringSyntaxReferences.Any(r => r.SyntaxTree == declaration.SyntaxTree && r.Span == declaration.Span);
+
+-    private static IMethodSymbol? PrimaryConstructor(TypeDeclarationSyntax type, SyntaxNodeAnalysisContext context) =>
++    private static IMethodSymbol? PrimaryConstructor(TypeDeclarationSyntax type, SemanticModelAnalysisContext context) =>
+         context.SemanticModel.GetDeclaredSymbol(type, context.CancellationToken)?
+             .InstanceConstructors.FirstOrDefault(c => DeclaredBy(c, type));
+
+     // A handwritten initializer needs one root even when all constructors
+     // are implicit or generated. A selected constructor already checks it.
+     private static IMethodSymbol? InitializerConstructor(TypeDeclarationSyntax type,
+-        SyntaxNodeAnalysisContext context, Contracts contracts)
++        SemanticModelAnalysisContext context, Contracts contracts)
+     {
+         var token = context.CancellationToken;
+         if (context.SemanticModel.GetDeclaredSymbol(type, token) is not INamedTypeSymbol owner) return null;
+@@ -201,7 +209,7 @@
+
+         bool Generated(SyntaxTree tree)
+         {
+-            var generated = context.Compilation.Options.SyntaxTreeOptionsProvider?.IsGenerated(tree, token);
++            var generated = context.SemanticModel.Compilation.Options.SyntaxTreeOptionsProvider?.IsGenerated(tree, token);
+             if (generated == GeneratedKind.MarkedGenerated) return true;
+             if (generated == GeneratedKind.NotGenerated) return false;
+             return tree.FilePath.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) ||

@@ -1,0 +1,219 @@
+{
+  "Roslyn": "5.12.0.0",
+  "Runtime": "11.0.1",
+  "Baseline": {
+    "Analyzer": "1.0.0-beta.3+e799c139dc1867e47aa6430a91146f8e2148127100c461c164fc2a17e7977257",
+    "Total": 1966,
+    "Unknown": 1956,
+    "Reasons": {
+      "unsupported signature or dispatch": 1487,
+      "type initialization may have effects": 467,
+      "unsupported Binary": 1,
+      "external implementation unavailable in this compilation": 1
+    },
+    "SignatureDetails": {
+      "unspecified": 1487
+    },
+    "SignatureShapes": {
+      "instance": 350,
+      "non-scalar-input": 129,
+      "generic-method": 413,
+      "generic-owner": 485,
+      "by-reference": 80,
+      "void": 7,
+      "virtual": 18,
+      "non-scalar-result": 5
+    },
+    "Status": {
+      "PURE003": 1956,
+      "PURE002": 7,
+      "clean": 3
+    },
+    "OverlappingFeatures": {
+      "instance": 1064,
+      "non-scalar-input": 1172,
+      "non-scalar-result": 976,
+      "generic-method": 463,
+      "generic-owner": 701,
+      "by-reference": 84,
+      "void": 222,
+      "virtual": 18
+    },
+    "SeveralFeatures": 1398,
+    "Projects": {
+      "Immutive.Immutability": {
+        "unsupported signature or dispatch": 7,
+        "external implementation unavailable in this compilation": 1,
+        "type initialization may have effects": 10
+      },
+      "Immutive.Invariants": {
+        "unsupported signature or dispatch": 6,
+        "type initialization may have effects": 5
+      },
+      "Immutive.ValueCollections": {
+        "unsupported signature or dispatch": 277,
+        "type initialization may have effects": 299
+      },
+      "StructuralView": {
+        "PURE002": 7,
+        "type initialization may have effects": 153,
+        "unsupported signature or dispatch": 1197,
+        "clean": 3,
+        "unsupported Binary": 1
+      }
+    }
+  },
+  "Candidate": {
+    "Analyzer": "1.0.0-beta.4+aa67eade4874daa3b3b8b9128e197a987f5bb44918c5bc0eb61cdce0ef73850f",
+    "Total": 1966,
+    "Unknown": 1950,
+    "Reasons": {
+      "unsupported signature or dispatch": 1479,
+      "type initialization may have effects": 467,
+      "unsupported Throw": 2,
+      "unsupported VariableDeclarator": 1,
+      "external implementation unavailable in this compilation": 1
+    },
+    "SignatureDetails": {
+      "parameter": 907,
+      "generic method constraints or shape": 256,
+      "receiver is not a verified read-only input": 282,
+      "by-reference parameter": 11,
+      "virtual or abstract member": 13,
+      "result is not a verified value": 10
+    },
+    "SignatureShapes": {
+      "instance": 350,
+      "non-scalar-input": 128,
+      "generic-method": 413,
+      "generic-owner": 485,
+      "by-reference": 80,
+      "virtual": 18,
+      "non-scalar-result": 5
+    },
+    "Status": {
+      "PURE003": 1950,
+      "PURE002": 12,
+      "clean": 4
+    },
+    "OverlappingFeatures": {
+      "instance": 1064,
+      "non-scalar-input": 1171,
+      "non-scalar-result": 976,
+      "generic-method": 463,
+      "generic-owner": 701,
+      "by-reference": 84,
+      "void": 214,
+      "virtual": 18
+    },
+    "SeveralFeatures": 1397,
+    "Projects": {
+      "Immutive.Immutability": {
+        "unsupported signature or dispatch": 7,
+        "external implementation unavailable in this compilation": 1,
+        "type initialization may have effects": 10
+      },
+      "Immutive.Invariants": {
+        "unsupported signature or dispatch": 6,
+        "type initialization may have effects": 5
+      },
+      "Immutive.ValueCollections": {
+        "unsupported signature or dispatch": 273,
+        "PURE002": 3,
+        "type initialization may have effects": 299,
+        "unsupported Throw": 1
+      },
+      "StructuralView": {
+        "PURE002": 9,
+        "type initialization may have effects": 153,
+        "unsupported signature or dispatch": 1193,
+        "unsupported Throw": 1,
+        "clean": 4,
+        "unsupported VariableDeclarator": 1
+      }
+    }
+  },
+  "Changes": [
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Definitions.Metadata.cs",
+      "Line": 54,
+      "Column": 25,
+      "Method": "Immutive.StructuralView.StructureFieldContract.Validate(string?)",
+      "Before": "Cannot verify StructureFieldContract.Validate (unsupported signature or dispatch)",
+      "After": "StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/CatalogStructureValidation.cs",
+      "Line": 7,
+      "Column": 25,
+      "Method": "Immutive.StructuralView.Engine.CatalogStructure.Text(string?)",
+      "Before": "Cannot verify CatalogStructure.Text (unsupported signature or dispatch)",
+      "After": "Cannot verify CatalogStructure.Text (unsupported Throw)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/RenderLabelSet.cs",
+      "Line": 215,
+      "Column": 25,
+      "Method": "Immutive.StructuralView.Engine.RenderLabelSet.ValidateCount(string)",
+      "Before": "Cannot verify RenderLabelSet.ValidateCount (unsupported signature or dispatch)",
+      "After": "Cannot verify RenderLabelSet.ValidateCount (unsupported VariableDeclarator)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/Runtime/TypedScalarSequence.cs",
+      "Line": 48,
+      "Column": 25,
+      "Method": "Immutive.StructuralView.Engine.TypedScalarSequence<T>.IsPureDefaultType()",
+      "Before": "Cannot verify TypedScalarSequence.IsPureDefaultType (unsupported Binary)",
+      "After": null
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/StructureDefinitionSnapshot.cs",
+      "Line": 218,
+      "Column": 25,
+      "Method": "Immutive.StructuralView.StructureDefinitionSnapshot.ValidateText(string?)",
+      "Before": "Cannot verify StructureDefinitionSnapshot.ValidateText (unsupported signature or dispatch)",
+      "After": "StructureDefinitionSnapshot.ValidateText may throw (ArgumentException.ThrowIfNullOrWhiteSpace)"
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/Compatibility.cs",
+      "Line": 10,
+      "Column": 26,
+      "Method": "Immutive.ValueCollections.Guard.NotNull(object?, string)",
+      "Before": "Cannot verify Guard.NotNull (unsupported signature or dispatch)",
+      "After": "Guard.NotNull may throw (explicit throw)"
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/Compatibility.cs",
+      "Line": 15,
+      "Column": 26,
+      "Method": "Immutive.ValueCollections.Guard.NotNegative(int, string)",
+      "Before": "Cannot verify Guard.NotNegative (unsupported signature or dispatch)",
+      "After": "Guard.NotNegative may throw (explicit throw)"
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/Compatibility.cs",
+      "Line": 20,
+      "Column": 26,
+      "Method": "Immutive.ValueCollections.Guard.NotGreaterThan(int, int, string)",
+      "Before": "Cannot verify Guard.NotGreaterThan (unsupported signature or dispatch)",
+      "After": "Guard.NotGreaterThan may throw (explicit throw)"
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/ValueJsonExtensions.cs",
+      "Line": 46,
+      "Column": 25,
+      "Method": "Immutive.ValueCollections.ValueJsonExtensions.Require(bool)",
+      "Before": "Cannot verify ValueJsonExtensions.Require (unsupported signature or dispatch)",
+      "After": "Cannot verify ValueJsonExtensions.Require (unsupported Throw)"
+    }
+  ]
+}
