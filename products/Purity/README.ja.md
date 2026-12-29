@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents` と `Duration: 480 minutes` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.1" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.2" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -47,7 +47,7 @@ static class Invoice
 |---|---|---|
 | PURE001 | 警告 | 可変の静的フィールド、可変の静的自動プロパティ、時計などを参照しています。必要な時点の値を引数にし、書き込みは呼び出し側に移します。 |
 | PURE002 | 情報 | 明示的な throw や算術例外で計算が中断する場合があります。int 同士の積は `checked((long)p * q)` で乗算前に拡張します。`checked((long)(p * q))` は拡張の前にあふれる可能性があります。 |
-| PURE003 | 警告 | 純粋性を確認できません。表示されたシグネチャ、呼び出し先、演算を確認します。`Math.Max` のように純粋でも外部実装ならこの診断が出ます。 |
+| PURE003 | 警告 | 純粋性を確認できません。表示されたシグネチャ、呼び出し先、演算を確認します。`Math.Abs(x)` などの外部呼び出しは未確認です。 |
 
 指定したメソッドごとに PURE001、PURE003、PURE002 の優先順で1件を報告します。修正後に再ビルドして残る診断を確認します。情報レベルはコンソールに表示されない場合があります。3種類すべてをビルドの合格条件にするには、プロジェクトの `.editorconfig` に次を加えます。
 
@@ -58,9 +58,36 @@ dotnet_diagnostic.PURE002.severity = error
 dotnet_diagnostic.PURE003.severity = error
 ```
 
-符号付き整数の除算では、ゼロを除外しても `MinValue / -1` が残ります。int 引数を使った `q > 0 ? p / q : 0` は判別できます。ゼロを返す処理は業務規則に合う場合だけ使います。複雑な事前判定では PURE002 が残ることがあります。
+符号付き整数の除算では、ゼロを除外しても `MinValue / -1` が残ります。除算と剰余では、同じ int または long 引数が正のときだけ計算する `q > 0 && p / q <= limit`、`q > 0 ? p / q : 0` や、最後の return の直前にある `if (q <= 0) return false;` を判別できます。正でないときに何を返すかは業務規則に合わせます。複雑な事前判定では PURE002 が残ることがあります。
+
+.NET の中核ライブラリにある `System.Math.Min` と `System.Math.Max` のうち、int 同士または long 同士の2引数の計算は標準の契約を信頼します。実際の呼び出し先を識別し、引数の式も両方検査します。別の DLL にある同名のメソッドはこれだけでは許可しません。
 
 `dotnet_diagnostic.PURE003.severity = none` でこの診断を抑制できます。実装は未確認のままです。
+
+## Invariants の規則を検査する
+
+任意で Invariants と併用する[注文の例](examples/InvariantRules/Program.cs)では、数量と割引率の誤りを一度に返します。Quantity の `[Range(1, 100)]` が失敗しても、規則には 0 が渡ります。`[Pure]` を併記するとビルド時にこの規則を検査できます。数量が 0 以下なら報告を Range に任せます。正のときだけ単価の整数部分を求め、下限を 0 にした限度額と比較します。
+
+```csharp
+[Invariant(nameof(Amount), nameof(Quantity), nameof(Limit)), Pure]
+private static bool Unit(int amount, int quantity, int limit) =>
+    quantity <= 0 || amount / quantity <= Math.Max(0, limit);
+```
+
+`||` を `|` に変えると、数量が 0 でも除算を実行するため PURE002 が出ます。この例ではビルドエラーに設定しています。先ほどの手順で Purity をパッケージ化した後、リポジトリの同じディレクトリで実行します。
+
+```sh
+dotnet pack ../StructuralView/src/Immutive.Invariants -c Release -o ./bin/feed
+dotnet restore examples/InvariantRules --source ./bin/feed
+dotnet run --project examples/InvariantRules --no-restore
+```
+
+```text
+RangeAttribute:Quantity / RangeAttribute:Discount
+RangeAttribute:Quantity
+Accepted
+Unit:Amount,Quantity,Limit
+```
 
 ## 例外とスタックトレース
 
@@ -74,6 +101,6 @@ Analyzer はメソッドをラップせず、例外の捕捉・再送出や結�
 
 - 通常の静的メソッドに `Immutive.Purity.PureAttribute` を付けます。同じ短い名前の別属性は対象外です。同じコンパイル内のヘルパーや対応する getter は属性がなくてもたどります。
 - 初版は bool、int、long、decimal の戻り値、これらの型の値渡し引数と、フィールドがこれらの型の位置指定 readonly record struct の引数に対応します。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。
-- 未対応のシグネチャ、外部実装、型初期化、再帰、解析の上限到達は PURE003 です。指定したメソッドごとに演算4,096件、探索の深さ128段を上限とします。特定の入力では通らない経路も診断される場合があります。
+- 未対応のシグネチャや外部実装、型初期化、再帰、解析の上限到達は PURE003 です。指定したメソッドごとに演算4,096件、探索の深さ128段を上限とします。特定の入力では通らない経路も診断される場合があります。
 - 診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。
 - このディレクトリで `python3 -B eng/ci.py` を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。

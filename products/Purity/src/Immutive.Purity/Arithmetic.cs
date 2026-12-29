@@ -34,16 +34,64 @@ internal static class Arithmetic
         if (divisor.ConstantValue.Value is int i) return i != 0 && i != -1;
         if (divisor.ConstantValue.Value is long l) return l != 0 && l != -1;
 
-        // Limit the proof to the immediate branch and the identical by-value parameter.
-        // Arbitrary assignments, aliases and calls through ref parameters are unsupported.
-        if (divisor is not IParameterReferenceOperation parameter ||
-            division.Parent is not IConditionalOperation { Condition: IBinaryOperation comparison } branch ||
-            comparison.OperatorMethod != null || comparison.IsLifted ||
-            comparison.LeftOperand is not IParameterReferenceOperation tested ||
-            !SymbolEqualityComparer.Default.Equals(tested.Parameter, parameter.Parameter) ||
-            comparison.RightOperand.ConstantValue.Value is not (0 or 0L)) return false;
+        // Only a by-value parameter can supply this fact. Inspection rejects
+        // assignments to parameters, by-ref arguments and unmodeled control flow.
+        if (divisor is not IParameterReferenceOperation parameter) return false;
+        var symbol = parameter.Parameter;
+        for (IOperation child = division; child.Parent is { } parent; child = parent)
+        {
+            switch (parent)
+            {
+                case IConditionalOperation branch when child != branch.Condition:
+                    if (Positive(branch.Condition, symbol, child == branch.WhenTrue)) return true;
+                    break;
+                case IBinaryOperation { OperatorMethod: null, IsLifted: false } test
+                    when test.RightOperand == child && test.OperatorKind is
+                        BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr:
+                    if (Positive(test.LeftOperand, symbol, test.OperatorKind == BinaryOperatorKind.ConditionalAnd))
+                        return true;
+                    break;
+                case IBlockOperation block when child is IReturnOperation:
+                    var index = block.Operations.IndexOf(child);
+                    if (index > 0 && block.Operations[index - 1] is IConditionalOperation
+                        { WhenFalse: null } guard && Returns(guard.WhenTrue) &&
+                        Positive(guard.Condition, symbol, false)) return true;
+                    break;
+            }
+        }
+        return false;
+    }
 
-        return branch.WhenTrue == division && comparison.OperatorKind == BinaryOperatorKind.GreaterThan ||
-               branch.WhenFalse == division && comparison.OperatorKind == BinaryOperatorKind.LessThanOrEqual;
+    private static bool Returns(IOperation statement) => statement is IReturnOperation ||
+        statement is IBlockOperation { Operations.Length: 1 } block && block.Operations[0] is IReturnOperation;
+
+    // Recognize q > 0, q >= 1 and their reversed or negated forms. A nonzero
+    // divisor alone does not exclude MinValue / -1, even in unchecked code.
+    private static bool Positive(IOperation condition, IParameterSymbol divisor, bool whenTrue)
+    {
+        if (condition is not IBinaryOperation { OperatorMethod: null, IsLifted: false } comparison)
+            return false;
+
+        var (operand, bound, kind) = (comparison.LeftOperand, comparison.RightOperand, comparison.OperatorKind);
+        if (operand.ConstantValue.HasValue)
+        {
+            (operand, bound) = (bound, operand);
+            kind = kind switch
+            {
+                BinaryOperatorKind.LessThan => BinaryOperatorKind.GreaterThan,
+                BinaryOperatorKind.LessThanOrEqual => BinaryOperatorKind.GreaterThanOrEqual,
+                BinaryOperatorKind.GreaterThan => BinaryOperatorKind.LessThan,
+                BinaryOperatorKind.GreaterThanOrEqual => BinaryOperatorKind.LessThanOrEqual,
+                _ => kind
+            };
+        }
+
+        if (operand is not IParameterReferenceOperation reference ||
+            !SymbolEqualityComparer.Default.Equals(reference.Parameter, divisor)) return false;
+        return (kind, whenTrue, bound.ConstantValue.Value) is
+            (BinaryOperatorKind.GreaterThan, true, 0 or 0L) or
+            (BinaryOperatorKind.GreaterThanOrEqual, true, 1 or 1L) or
+            (BinaryOperatorKind.LessThanOrEqual, false, 0 or 0L) or
+            (BinaryOperatorKind.LessThan, false, 1 or 1L);
     }
 }

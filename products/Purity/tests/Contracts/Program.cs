@@ -80,9 +80,55 @@ await Check("wrong branch", "[Pure] static int Unit(int p, int q) => q > 0 ? 0 :
     partial, "p / q");
 await Check("different divisor", "[Pure] static int Unit(int p, int q) => p > 0 ? p / q : 0;",
     partial, "p / q");
+await Check("positive quantity and upper bound", """
+    [Pure] static bool Within(int p, int q) => q <= 0 || p / q <= 100;
+    [Pure] static int Limit(int x) => Math.Max(x, 0);
+    """);
+foreach (var expression in new[] { "q > 0 && p / q <= 10", "q >= 1 && p % q == 0",
+                                   "q < 1 || p / q <= 10", "0 < q && p / q <= 10" })
+    await Check(expression, $"[Pure] static bool Within(long p, long q) => {expression};");
+foreach (var expression in new[] { "q > 0 & p / q <= 10", "q <= 0 | p / q <= 10",
+                                   "q != 0 && p / q <= 10", "q >= 0 && p / q <= 10",
+                                   "q > 0 || p / q <= 10", "p > 0 && p / q <= 10", "p / q <= 10 && q > 0" })
+    await Check(expression, $"[Pure] static bool Within(int p, int q) => {expression};", partial, "p / q");
+await Check("early return", """
+    [Pure] static bool Within(int p, int q) { if (q <= 0) return false; return p / q <= 10; }
+    [Pure] static bool Even(long p, long q) { if (q < 1) { return false; } return p % q == 0; }
+    """);
+foreach (var guard in new[] { "q == 0", "p <= 0", "q > 0", "q <= 0 && p > 0" })
+    await Check(guard, $"[Pure] static bool Within(int p, int q) {{ if ({guard}) return false; return p / q <= 10; }}",
+        partial, "p / q");
+await Check("conditional exit", """
+    [Pure] static bool Within(int p, int q) { if (q <= 0) { if (p > 0) return false; } return p / q <= 10; }
+    """, partial, "p / q");
+await Check("overwritten divisor", """
+    [Pure] static int Unit(int p, int q) { if (q > 0) { q = 0; return p / q; } return 0; }
+    """, unknown);
+await Check("unguarded remainder", "[Pure] static long Rest(long p, long q) => p % q;", partial, "p % q");
+
+await Check("integer limits", """
+    [Pure] static int Clamp(int x) => Math.Max(0, Math.Min(x, 10));
+    [Pure] static long Clamp(long x) => Math.Min(10L, Math.Max(0L, x));
+    """);
+await Check("decimal overload", "[Pure] static decimal Limit(decimal x) => Math.Min(x, 0m);", unknown);
+await Check("effect in argument", "[Pure] static int Limit(int x) => Math.Max(x, State.Rate);", effect, "State.Rate");
+await Check("partial argument", "[Pure] static long Limit(long x, long y) => Math.Min(x / y, 0L);", partial, "x / y");
+const string shadow = """
+    namespace System { public static class Math { public static int Max(int x, int y) => Environment.TickCount; } }
+    """;
+await Check("source namesake", "[Pure] static int Limit(int x) => System.Math.Max(x, 0);",
+    effect, "Environment.TickCount", helpers: shadow);
+using var image = new MemoryStream();
+var emitted = CSharpCompilation.Create("Outside", [CSharpSyntaxTree.ParseText(shadow)], references,
+    new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)).Emit(image);
+if (!emitted.Success) throw new Exception(string.Join(", ", emitted.Diagnostics));
+await Check("metadata namesake", "[Pure] static int Limit(int x) => Outside::System.Math.Max(x, 0);",
+    unknown, external: MetadataReference.CreateFromImage(image.ToArray(), new MetadataReferenceProperties(aliases: ["Outside"])));
 
 await Check("intercepted call", "[Pure] static int Use(int x) => Id(x); static int Id(int x) => x;",
     unknown, "Id(x)", intercept: true);
+await Check("intercepted bound", "[Pure] static int Use(int x) => Math.Max(x, 0);",
+    unknown, "Math.Max(x, 0)", intercept: true);
 
 await Check("throw expression", """
     [Pure] static int Require(int x) => x > 0 ? x : throw new InvalidOperationException("positive only");
@@ -107,7 +153,7 @@ await Check("synchronized", """
     static int Id(int x) => x;
     """, unknown);
 
-await Check("external", "[Pure] static int Limit(int x) => Math.Max(x, 0);", unknown);
+await Check("external", "[Pure] static int Magnitude(int x) => Math.Abs(x);", unknown);
 await Check("recursion", """
     [Pure] static int A(int x) => B(x);
     static int B(int x) => A(x);
@@ -120,9 +166,9 @@ await Check("type initializer", "static Rules() { State.Rate = 3; } [Pure] stati
 await Check("instance", "[Pure] int Id(int x) => x;", unknown);
 await Check("local function", "static int Run() { [Pure] static int F() => 1; return F(); }", unknown);
 await Check("unsupported parameter", "[Pure] static int Length(int[] xs) => xs.Length;", unknown);
-await Check("unknown outranks partial", "[Pure] static int Price(int p, int q) => p / q + Math.Max(p, q);",
+await Check("unknown outranks partial", "[Pure] static int Price(int p, int q) => p / q + Math.Abs(p);",
     unknown);
-await Check("effect outranks unknown", "[Pure] static int Price(int p, int q) => p / q + Math.Max(p, q) + State.Rate;",
+await Check("effect outranks unknown", "[Pure] static int Price(int p, int q) => p / q + Math.Abs(p) + State.Rate;",
     effect, "State.Rate");
 await Check("selective suppression", """
     #pragma warning disable PURE001
@@ -135,7 +181,7 @@ Console.WriteLine($"PASS Purity analyzer contracts ({passed} cases)");
 
 async Task Check(string name, string members, string? id = null, string? cause = null,
     string[]? path = null, string helpers = "", string helperPath = "Helpers.cs", bool checkOverflow = false,
-    bool intercept = false)
+    bool intercept = false, MetadataReference? external = null)
 {
     var rules = $$"""
         using System;
@@ -146,12 +192,14 @@ async Task Check(string name, string members, string? id = null, string? cause =
             {{members}}
         }
         """;
+    if (external != null) rules = "extern alias Outside;\n" + rules;
     var other = "static class State { public static int Rate; }\n" + helpers;
     var options = CSharpParseOptions.Default;
     if (intercept) options = options.WithFeatures([new("InterceptorsNamespaces", "Replaced")]);
     var input = CSharpCompilation.Create("Consumer",
         [CSharpSyntaxTree.ParseText(rules, options, "Rules.cs"), CSharpSyntaxTree.ParseText(other, options, helperPath)],
         references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, checkOverflow: checkOverflow));
+    if (external != null) input = input.AddReferences(external);
     if (intercept) input = Intercept(input, options);
     var driver = CSharpGeneratorDriver.Create([new MarkerGenerator().AsSourceGenerator()], parseOptions: options)
         .RunGeneratorsAndUpdateCompilation(input, out var output, out var generated);
@@ -190,13 +238,14 @@ async Task Check(string name, string members, string? id = null, string? cause =
     passed++;
 }
 
-// The compiler can replace Id with a different implementation after binding.
+// The compiler can replace a method with a different implementation after binding.
 // Compute the location from the actual syntax, including line endings.
 static CSharpCompilation Intercept(CSharpCompilation input, CSharpParseOptions options)
 {
     var rules = input.SyntaxTrees.First();
     var call = rules.GetRoot().DescendantNodes().OfType<InvocationExpressionSyntax>().Single();
     var location = input.GetSemanticModel(rules).GetInterceptableLocation(call)!;
+    var parameters = string.Join(", ", call.ArgumentList.Arguments.Select((_, i) => $"int x{i}"));
     var source = $$"""
         namespace System.Runtime.CompilerServices {
             sealed class InterceptsLocationAttribute(int version, string data) : System.Attribute { }
@@ -204,7 +253,7 @@ static CSharpCompilation Intercept(CSharpCompilation input, CSharpParseOptions o
         namespace Replaced {
             static class Replacement {
                 {{location.GetInterceptsLocationAttributeSyntax()}}
-                public static int Substitute(int x) => System.Environment.TickCount;
+                public static int Substitute({{parameters}}) => System.Environment.TickCount;
             }
         }
         """;
