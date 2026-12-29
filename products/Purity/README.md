@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents` and `Duration: 480 minutes`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for an internal attribute. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.1" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.2" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -47,7 +47,7 @@ static class Invoice
 |---|---|---|
 | PURE001 | Warning | A mutable static field, mutable static auto-property or clock is accessed. Pass a snapshot as input and move writes to the caller. |
 | PURE002 | Info | An explicit throw or arithmetic operation may interrupt the calculation. For two int inputs, use `checked((long)p * q)` to widen before multiplication. Widening the result in `checked((long)(p * q))` is too late. |
-| PURE003 | Warning | The analyzer cannot establish purity. Inspect the indicated signature, call or operation. External implementations such as `Math.Max` can be pure and still trigger this diagnostic. |
+| PURE003 | Warning | The analyzer cannot establish purity. Inspect the indicated signature, call or operation. External calls such as `Math.Abs(x)` remain unverified. |
 
 Each marked method reports one finding, in priority order PURE001, PURE003, PURE002. Rebuild after a repair to uncover the next one. Informational diagnostics can be hidden in console output. To enforce all three during builds, use a project `.editorconfig`.
 
@@ -58,9 +58,36 @@ dotnet_diagnostic.PURE002.severity = error
 dotnet_diagnostic.PURE003.severity = error
 ```
 
-For signed division, excluding zero alone leaves the `MinValue / -1` case. The analyzer recognizes `q > 0 ? p / q : 0` for int parameters. Use this fallback only if it matches your rule. More complex guards may still produce PURE002.
+For signed division, excluding zero alone leaves the `MinValue / -1` case. For division and remainder, the analyzer recognizes a positive divisor when the same int or long parameter is tested in `q > 0 && p / q <= limit`, `q > 0 ? p / q : 0` or an early return such as `if (q <= 0) return false;` immediately before the final return. Choose the fallback that fits your rule. More complex guards may still produce PURE002.
+
+The analyzer trusts the .NET contract for the two-argument int and long overloads of `System.Math.Min` and `System.Math.Max` in the core library. It checks the resolved method and still inspects both arguments. A matching name in another DLL does not establish purity.
 
 Setting `dotnet_diagnostic.PURE003.severity = none` suppresses that finding. The implementation remains unverified.
+
+## Check an Invariants rule
+
+The optional [order example](examples/InvariantRules/Program.cs) reports both bad quantity and bad discount in one call. A failed `[Range(1, 100)]` on Quantity still lets the rule receive zero. Add `[Pure]` to check the rule at build time. For nonpositive quantities, leave the error to Range. For positive quantities, compare the integer quotient with a limit of at least zero.
+
+```csharp
+[Invariant(nameof(Amount), nameof(Quantity), nameof(Limit)), Pure]
+private static bool Unit(int amount, int quantity, int limit) =>
+    quantity <= 0 || amount / quantity <= Math.Max(0, limit);
+```
+
+Changing `||` to `|` evaluates the division even at zero. This triggers PURE002, which the example treats as a build error. After packing Purity as above, run these commands from the same directory in the repository.
+
+```sh
+dotnet pack ../StructuralView/src/Immutive.Invariants -c Release -o ./bin/feed
+dotnet restore examples/InvariantRules --source ./bin/feed
+dotnet run --project examples/InvariantRules --no-restore
+```
+
+```text
+RangeAttribute:Quantity / RangeAttribute:Discount
+RangeAttribute:Quantity
+Accepted
+Unit:Amount,Quantity,Limit
+```
 
 ## Exceptions and stack traces
 
@@ -74,6 +101,6 @@ The initial model recognizes direct construction of System.Exception, InvalidOpe
 
 - Apply `Immutive.Purity.PureAttribute` to ordinary static methods. Other attributes with the same short name are ignored. The analyzer follows source helpers and supported getters in the current compilation even without the attribute.
 - The initial subset covers bool, int, long and decimal results, by-value scalar inputs and positional readonly record structs with scalar fields. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.
-- Unsupported signatures, external implementations, type initialization, recursive calls and exhausted analysis budgets produce PURE003. The limit per marked method is 4,096 visited operations and 128 levels of traversal. A warning can describe a possible path even when a particular call avoids it.
+- Unsupported signatures, unrecognized external implementations, type initialization, recursive calls and exhausted analysis budgets produce PURE003. The limit per marked method is 4,096 visited operations and 128 levels of traversal. A warning can describe a possible path even when a particular call avoids it.
 - A clean result depends on running the analyzer without suppressions. It does not establish business correctness, justify caching or allow evaluation order to change. Keep runtime validation and tests.
 - Run `python3 -B eng/ci.py` from this directory to check diagnostics, the package contents and isolated consumers. The package targets Roslyn 4.14 or later. Use a fresh NuGet cache when rebuilding the same development version.

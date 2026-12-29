@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import textwrap
 from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
@@ -21,7 +22,9 @@ PROBE = """
 static class Rules
 {
     [Pure] public static long Cost(int price, int quantity) => checked((long)(price * quantity));
-    [Pure] public static int Limit(int x) => System.Math.Max(x, 0);
+    [Pure] public static int Magnitude(int x) => System.Math.Abs(x);
+    [Pure] public static bool Fits(int amount, int q, int limit) => q <= 0 || amount / q <= System.Math.Max(0, limit);
+    [Pure] public static long Cap(long n) => System.Math.Min(n, 100L);
 }
 """
 EXCEPTION_PROBE = """using System;
@@ -75,6 +78,9 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
+    rules = (ROOT / "examples/InvariantRules/Program.cs").read_text(encoding="utf-8")
+    if textwrap.indent([code for lang, code in english if lang == "csharp"][1], "    ") not in rules:
+        raise ValueError("The Invariants rule in the guides differs from the executable example")
     return setup
 
 
@@ -138,6 +144,39 @@ def consume(package, root, sdk, framework, examples):
     print(f"PASS {package.name} on {framework} (diagnostics, overrides, QuickStart, exception)", flush=True)
 
 
+def check_invariants(package, root, examples):
+    # This optional integration uses both products from a full repository checkout.
+    project = ROOT.parent / "StructuralView/src/Immutive.Invariants/Immutive.Invariants.csproj"
+    if not project.exists():
+        return
+    subprocess.run(["dotnet", "pack", project, "-c", "Release", "-o", package.parent,
+                    "--artifacts-path", root / "build"], cwd=ROOT, check=True)
+    target = root / "InvariantRules"
+    target.mkdir()
+    for name in ("InvariantRules.csproj", "Program.cs", ".editorconfig"):
+        shutil.copy(ROOT / "examples/InvariantRules" / name, target)
+    shutil.copy(ROOT / "global.json", target)
+    env = dict(os.environ, NUGET_PACKAGES=str(root / "rule-packages"))
+    subprocess.run(["dotnet", "restore", "--source", package.parent, "-p:NuGetAudit=false"],
+                   cwd=target, env=env, check=True)
+    build = ["dotnet", "build", "-c", "Release", "--no-restore", "--no-incremental"]
+    subprocess.run(build, cwd=target, env=env, check=True)
+    output = subprocess.check_output(["dotnet", "bin/Release/net10.0/InvariantRules.dll"],
+                                     cwd=target, env=env, text=True)
+    if output.splitlines() != examples["text"].splitlines():
+        raise ValueError(f"Unexpected InvariantRules output {output}")
+    source = target / "Program.cs"
+    source.write_text(source.read_text(encoding="utf-8").replace("quantity <= 0 ||", "quantity <= 0 |"),
+                      encoding="utf-8")
+    result = subprocess.run(build + ["-p:ErrorLog=rules.sarif"], cwd=target, env=env,
+                            text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    report, = json.loads((target / "rules.sarif").read_text(encoding="utf-8-sig"))["runs"]
+    errors = [item["ruleId"] for item in report["results"] if item["level"] == "error"]
+    if not result.returncode or errors != ["PURE002"]:
+        raise RuntimeError(f"Expected PURE002 after losing short-circuiting\n{result.stdout}")
+    print("PASS InvariantRules (ordered violations and unsafe edit)", flush=True)
+
+
 def main():
     contracts = "tests/Contracts/Contracts.csproj"
     subprocess.run(["dotnet", "restore", contracts], cwd=ROOT, check=True)
@@ -153,6 +192,7 @@ def main():
         examples = inspect_package(package)
         for sdk, framework in TARGETS:
             consume(package, root / framework, sdk, framework, examples)
+        check_invariants(package, root, examples)
 
 
 if __name__ == "__main__":
