@@ -1,0 +1,122 @@
+dotnet 11.0.101
+initial SHA256 453080f395db7814d1eb3fa9d2a3c3266190a75274431c7d2bc553e1a9bd6b45
+current SHA256 2e0a74d30f7b211052b0929009c7b28ef14b5fdf03323060a46085e4a7785d87
+
+ConfigurationEditor.Budget before
+--check Passed 117 document, history, diagnostic and commit checks.
+--verify Comparison.Verify passed 549
+Settings 33+32 issues=RangeAttribute,Total minimum=capacity=17 accepted=True
+Bounded inputs=266240 gained=0 lost=0 diagnosticsOnly=0
+initial Sampled 729 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+current Sampled 729 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+
+ConfigurationEditor.Budget strict
+--check Assertion: Expected errors only on
+--verify Assertion: Acceptance case 248
+Settings 33+32 issues=RangeAttribute,Total minimum=capacity=17 accepted=False
+Bounded inputs=266240 gained=0 lost=2080 diagnosticsOnly=2080
+initial Sampled 729 inputs; 81 differences; 2 representative examples. Sampling does not prove equivalence.
+Different violations: ConfigurationEditor.Budget(Minimum = 0, Capacity = 0, Allocated = 0)
+  before: rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Order","Members":["Minimum","Capacity"]}]
+Newly rejected: ConfigurationEditor.Budget(Minimum = 1, Capacity = 1, Allocated = 1)
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]}]
+current Sampled 729 inputs; 81 differences; 2 representative examples. Sampling does not prove equivalence.
+  regression before pass
+  regression strict Invariant changed: global::@ConfigurationEditor.@Budget(0, 0, 0)
+  regression fixed pass
+
+ConfigurationEditor.Budget diagnostic
+--check Passed 117 document, history, diagnostic and commit checks.
+--verify Comparison.Verify passed 549
+Settings 33+32 issues=RangeAttribute minimum=capacity=17 accepted=True
+Bounded inputs=266240 gained=0 lost=0 diagnosticsOnly=4096
+initial Sampled 729 inputs; 135 differences; 1 representative examples. Sampling does not prove equivalence.
+Different violations: ConfigurationEditor.Budget(Minimum = 0, Capacity = 0, Allocated = 65)
+  before: rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]}]
+current Sampled 729 inputs; 135 differences; 1 representative examples. Sampling does not prove equivalence.
+  regression before pass
+  regression diagnostic Invariant changed: global::@ConfigurationEditor.@Budget(0, 0, 65)
+  regression fixed pass
+
+ConfigurationEditor.Budget interior
+--check Passed 117 document, history, diagnostic and commit checks.
+--verify Comparison.Verify passed 549
+Settings 33+32 issues=RangeAttribute,Total minimum=capacity=17 accepted=False
+Bounded inputs=266240 gained=0 lost=17 diagnosticsOnly=48
+initial Sampled 729 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+Different violations: ConfigurationEditor.Budget(Minimum = 17, Capacity = 17, Allocated = -2147483648)
+  before: rejected [{"Code":"RangeAttribute","Members":["Allocated"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Allocated"]},{"Code":"Order","Members":["Minimum","Capacity"]}]
+Newly rejected: ConfigurationEditor.Budget(Minimum = 17, Capacity = 17, Allocated = 1)
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Minimum","Capacity"]}]
+current Sampled 1296 inputs; 9 differences; 2 representative examples. Sampling does not prove equivalence.
+  regression before pass
+  regression interior Invariant changed: global::@ConfigurationEditor.@Budget(17, 17, -2147483648)
+  regression fixed pass
+
+ConfigurationEditor.Budget sum
+--check Passed 117 document, history, diagnostic and commit checks.
+--verify Comparison.Verify passed 549
+Settings 33+32 issues=RangeAttribute,Total minimum=capacity=17 accepted=False
+Bounded inputs=266240 gained=0 lost=17 diagnosticsOnly=48
+initial Sampled 729 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+current Sampled 1296 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+
+ConfigurationEditor.Budget fixed
+--check Passed 117 document, history, diagnostic and commit checks.
+--verify Comparison.Verify passed 549
+Settings 33+32 issues=RangeAttribute,Total minimum=capacity=17 accepted=True
+Bounded inputs=266240 gained=0 lost=0 diagnosticsOnly=0
+initial Sampled 729 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+current Sampled 729 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+
+BusinessDataManagement.Allocation before
+--check PASS 1510 catalogue, ordering, isolation, history and comparison checks
+--verify Comparison.Verify passed
+Book sku=29 reserved=100 requested=1 first=Stock rules=Stock
+Bounded inputs=1020100 gained=0 lost=0 diagnosticsOnly=0
+initial Sampled 576 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+current Sampled 576 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+
+BusinessDataManagement.Allocation strict
+--check Assertion: Exclude the old order, retain the original on rejection
+--verify Assertion: Stock boundaries
+Book sku=29 rejected reservation of 100
+Bounded inputs=1020100 gained=0 lost=5050 diagnosticsOnly=0
+initial Sampled 576 inputs; 34 differences; 2 representative examples. Sampling does not prove equivalence.
+Different violations: BusinessDataManagement.Allocation(OnHand = 0, Reserved = 0, Quantity = 0)
+  before: rejected [{"Code":"RangeAttribute","Members":["Quantity"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Quantity"]},{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+Newly rejected: BusinessDataManagement.Allocation(OnHand = 1, Reserved = 0, Quantity = 1)
+  before: accepted
+  after:  rejected [{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+current Sampled 576 inputs; 34 differences; 2 representative examples. Sampling does not prove equivalence.
+  regression before pass
+  regression strict Invariant changed: global::@BusinessDataManagement.@Allocation(0, 0, 0)
+  regression fixed pass
+
+BusinessDataManagement.Allocation diagnostic
+--check PASS 1510 catalogue, ordering, isolation, history and comparison checks
+--verify Comparison.Verify passed
+Book sku=29 reserved=100 requested=1 first=RangeAttribute rules=RangeAttribute,Stock
+Bounded inputs=1020100 gained=0 lost=0 diagnosticsOnly=10100
+initial Sampled 648 inputs; 72 differences; 1 representative examples. Sampling does not prove equivalence.
+Different violations: BusinessDataManagement.Allocation(OnHand = 100, Reserved = 100, Quantity = 2)
+  before: rejected [{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Reserved"]},{"Code":"Stock","Members":["Reserved","Quantity","OnHand"]}]
+current Sampled 648 inputs; 72 differences; 1 representative examples. Sampling does not prove equivalence.
+  regression before pass
+  regression diagnostic Invariant changed: global::@BusinessDataManagement.@Allocation(100, 100, 2)
+  regression fixed pass
+
+BusinessDataManagement.Allocation fixed
+--check PASS 1510 catalogue, ordering, isolation, history and comparison checks
+--verify Comparison.Verify passed
+Book sku=29 reserved=100 requested=1 first=Stock rules=Stock
+Bounded inputs=1020100 gained=0 lost=0 diagnosticsOnly=0
+initial Sampled 576 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+current Sampled 576 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.

@@ -1,6 +1,6 @@
 # 契約変更の影響を C# で再現する
 
-[5製品の追試・診断の採否](followup/README.md) ・ [初回の調査報告書](REPORT.md) ・ [再現手順と実測ファイル](README.ja.md) ・ [契約解析 #54](https://github.com/Immutive/Immutive/issues/54) ・ [開発工程 #13](https://github.com/Immutive/Immutive/issues/13) ・ [訂正先 #253](https://github.com/Immutive/Immutive/issues/253)
+[仕様差分と回帰テストの自動生成](diff/README.md) ・ [5製品の追試・診断の採否](followup/README.md) ・ [初回の調査報告書](REPORT.md) ・ [再現手順と実測ファイル](README.ja.md) ・ [契約解析 #54](https://github.com/Immutive/Immutive/issues/54) ・ [開発工程 #13](https://github.com/Immutive/Immutive/issues/13) ・ [訂正先 #253](https://github.com/Immutive/Immutive/issues/253)
 
 2026年12月29日、[Immutive 993fc1a](https://github.com/Immutive/Immutive/commit/993fc1ae7cb51ac8238a57b1bd44b2684f59b5137b7e978b95384fa297d1ce14) で実施した Proof-Driven Development の調査を `spike/54-pdd` に保管した。報告書の main や Issue に関する記述は調査時点のもの。後続の [Purity 更新 #400](https://github.com/Immutive/Immutive/pull/400) は測定対象外。実験で試した規則の変更は製品に適用していない。
 

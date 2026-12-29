@@ -1,0 +1,85 @@
+SDK 11.0.101
+before 17 independent witness checks passed
+after 17 independent witness checks passed
+tool SHA256 453080f395db7814d1eb3fa9d2a3c3266190a75274431c7d2bc553e1a9bd6b45
+Limit 4096 exit 1
+Newly rejected: Probe.Limit(Current = 0, Target = 0)
+  before: accepted
+  after:  rejected [{"Code":"Fit","Members":["Current","Target"]}]
+Different violations: Probe.Limit(Current = -5, Target = -5)
+  before: rejected [{"Code":"RangeAttribute","Members":["Current"]},{"Code":"RangeAttribute","Members":["Target"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Current"]},{"Code":"RangeAttribute","Members":["Target"]},{"Code":"Fit","Members":["Current","Target"]}]
+Sampled 121 inputs; 11 differences; 2 representative examples. Sampling does not prove equivalence.
+Created <temp>/Test-Limit-4096.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+  compiled twice, before 0 after 3 InvalidOperationException: Invariant changed: global::@Probe.@Limit(0, 0)
+Nulls 4096 exit 1
+Newly rejected: Probe.Nulls(Count = null, Approved = null)
+  before: accepted
+  after:  rejected [{"Code":"Set","Members":["Count","Approved"]}]
+Sampled 18 inputs; 1 differences; 1 representative examples. Sampling does not prove equivalence.
+Created <temp>/Test-Nulls-4096.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+  compiled twice, before 0 after 3 InvalidOperationException: Invariant changed: global::@Probe.@Nulls(null, null)
+Edge 4096 exit 1
+Newly accepted: Probe.Edge(Value = -2147483648)
+  before: rejected [{"Code":"Within","Members":["Value"]}]
+  after:  accepted
+Newly rejected: Probe.Edge(Value = 2147483647)
+  before: accepted
+  after:  rejected [{"Code":"Within","Members":["Value"]}]
+Sampled 5 inputs; 2 differences; 2 representative examples. Sampling does not prove equivalence.
+Created <temp>/Test-Edge-4096.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+  compiled twice, before 0 after 3 InvalidOperationException: Invariant changed: global::@Probe.@Edge(-2147483648)
+Members 4096 exit 1
+Different violations: Probe.Members(A = false, B = false)
+  before: rejected [{"Code":"Choose","Members":["A","B"]}]
+  after:  rejected [{"Code":"Choose","Members":["B","A"]}]
+Sampled 4 inputs; 1 differences; 1 representative examples. Sampling does not prove equivalence.
+Created <temp>/Test-Members-4096.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+  compiled twice, before 0 after 3 InvalidOperationException: Invariant changed: global::@Probe.@Members(false, false)
+Order 4096 exit 1
+Different violations: Probe.Order(A = false, B = false)
+  before: rejected [{"Code":"bad","Members":["A"]},{"Code":"bad","Members":["B"]}]
+  after:  rejected [{"Code":"bad","Members":["B"]},{"Code":"bad","Members":["A"]}]
+Sampled 4 inputs; 1 differences; 1 representative examples. Sampling does not prove equivalence.
+Created <temp>/Test-Order-4096.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+  compiled twice, before 0 after 3 InvalidOperationException: Invariant changed: global::@Probe.@Order(false, false)
+Count 4096 exit 1
+Different violations: Probe.Count(Enabled = false)
+  before: rejected [{"Code":"Required","Members":["Enabled"]}]
+  after:  rejected [{"Code":"Required","Members":["Enabled"]},{"Code":"Required","Members":["Enabled"]}]
+Sampled 2 inputs; 1 differences; 1 representative examples. Sampling does not prove equivalence.
+Created <temp>/Test-Count-4096.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+  compiled twice, before 0 after 3 InvalidOperationException: Invariant changed: global::@Probe.@Count(false)
+event 4096 exit 1
+Different violations: Probe.event(class = false)
+  before: rejected [{"Code":"\u65E7\u0022\\\r\n","Members":["class"]}]
+  after:  rejected [{"Code":"New","Members":["class"]}]
+Sampled 2 inputs; 1 differences; 1 representative examples. Sampling does not prove equivalence.
+Created <temp>/Test-event-4096.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+  compiled twice, before 0 after 3 InvalidOperationException: Invariant changed: global::@Probe.@event(false)
+Budget 4096 exit 1
+Newly rejected: Probe.Budget(A = true, B = true)
+  before: accepted
+  after:  rejected [{"Code":"Check","Members":["A","B"]}]
+Sampled 4 inputs; 1 differences; 1 representative examples. Sampling does not prove equivalence.
+Created <temp>/Test-Budget-4096.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+  compiled twice, before 0 after 3 InvalidOperationException: Invariant changed: global::@Probe.@Budget(true, true)
+Refactoring 4096 exit 0
+Sampled 3 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+Throws 4096 exit 2
+Comparison incomplete: No verdict
+Unsupported 4096 exit 2
+Comparison incomplete: Unsupported input type: System.Int64.
+Declaration 4096 exit 2
+Comparison incomplete: Input names, order or types changed. Check positional callers before comparing.
+Sparse 4096 exit 0
+Sampled 5 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+Budget 1 exit 2
+Sampled 1 inputs; 0 differences; 0 representative examples. Sample limit reached. Sampling does not prove equivalence.
+Limit 1 exit 1
+Newly rejected: Probe.Limit(Current = 0, Target = 0)
+  before: accepted
+  after:  rejected [{"Code":"Fit","Members":["Current","Target"]}]
+Sampled 1 inputs; 1 differences; 1 representative examples. Sample limit reached. Sampling does not prove equivalence.
+Created <temp>/Test-Limit-1.cs. Call InvariantRegression.Run() from a test. Review the baseline.
+  compiled twice, before 0 after 3 InvalidOperationException: Invariant changed: global::@Probe.@Limit(0, 0)
