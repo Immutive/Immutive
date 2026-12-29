@@ -1,0 +1,22 @@
+Linux x86_64
+SDK 10.0.405
+measurement=True, cpu=2
+Hand and derived sync IL byte-identical: True
+PASS Hand
+PASS Shared
+PASS Derived
+PASS 11025 scenarios, 235242 assertions
+Demo/Hand.cs: 52 nonblank lines, 1371 nonspace characters
+Demo/Workflow.cs: 28 nonblank lines, 654 nonspace characters
+Demo/Shared.cs: 79 nonblank lines, 2538 nonspace characters
+Demo/Order.cs: 112 nonblank lines, 3734 nonspace characters
+Generator/DeriveAsync.cs: 185 nonblank lines, 8703 nonspace characters
+missing named failure: CS8509
+quantity used as ID: CS1503
+duplicate dispatch: SYA001
+lease escape: SYA002
+missing public twin: SYA003
+discarded snapshot: SYA004
+discarded reply: SYA004
+missing revision check: compiled, test caught Hand mask=-1, Edit at OpenWrite
+async port lost cancellation: compiled, test caught Hand mask=0, Cancel at Ack

@@ -1,0 +1,15 @@
+Hand:Save(Editor,Store,System.Threading.CancellationToken):int (FullOpts)
+  bytes=849 normalized_sha256=9fea73c22e4956f16526672884bfcd700482e8e3bd31d60db6fbb7534bce6df0
+Workflow:Save(Editor,Store,System.Threading.CancellationToken):int (FullOpts)
+  bytes=849 normalized_sha256=9fea73c22e4956f16526672884bfcd700482e8e3bd31d60db6fbb7534bce6df0
+  same diffable listing: True
+Hand:SaveAsync(Editor,Store,System.Threading.CancellationToken):System.Threading.Tasks.ValueTask`1[int] (FullOpts)
+  bytes=184 normalized_sha256=81faa41373fec180a4ed969269affbe388007b98fbfa7ae57a2fa23a64f51e5e
+Workflow:SaveAsync(Editor,Store,System.Threading.CancellationToken):System.Threading.Tasks.ValueTask`1[int] (FullOpts)
+  bytes=184 normalized_sha256=81faa41373fec180a4ed969269affbe388007b98fbfa7ae57a2fa23a64f51e5e
+  same diffable listing: True
+Hand+<SaveAsync>d__1:MoveNext():this (FullOpts)
+  bytes=3945 normalized_sha256=68a86770260a31d8d1b611d4c8669dea4a7eb4a55fce43516b47e5a895f8ebf6
+Workflow+<SaveAsync>d__1:MoveNext():this (FullOpts)
+  bytes=3945 normalized_sha256=68a86770260a31d8d1b611d4c8669dea4a7eb4a55fce43516b47e5a895f8ebf6
+  same diffable listing: True
