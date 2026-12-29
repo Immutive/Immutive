@@ -133,11 +133,12 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         {
             token.ThrowIfCancellationRequested();
             int level = depth + children.Count - start;
-            if (--remaining < 0 || level >= 128)
+            if (--remaining < 0 || level >= 128 || level >= 16 && !HasStack())
                 Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "analysis limit reached");
-            else if (op is IInvocationOperation query && TrySequence(query, owner, level))
+            else if (op is IInvocationOperation query && TrySequence(query, owner, level) ||
+                     TryCollection(op, owner, level))
             {
-                // The query visitor owns its source and lambda bodies.
+                // These visitors own their arguments and lambda bodies.
             }
             else if (op is ISimpleAssignmentOperation { IsRef: false } assignment && Initialize(assignment, owner))
             {
@@ -171,6 +172,10 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     {
         target = null;
         if (op is IParameterReferenceOperation capture && CapturedInput(capture, owner)) return false;
+        if (op is ILocalReferenceOperation local && owner.MethodKind == MethodKind.AnonymousFunction &&
+            captureOwner?.MethodKind == MethodKind.Ordinary && Scalar(local.Type) &&
+            SymbolEqualityComparer.Default.Equals(local.Local.ContainingSymbol, captureOwner) &&
+            StableInitializer(local.Local, allowCapture: true) != null) return false;
         switch (op)
         {
             case IMethodBodyOperation or IConstructorBodyOperation or IBlockOperation or IReturnOperation or IExpressionStatementOperation:
@@ -185,7 +190,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 Type.SpecialType: SpecialType.System_Int32 or SpecialType.System_Int64 }:
             case IConditionalAccessOperation { Operation.Type.SpecialType: SpecialType.System_String,
                 WhenNotNull: IPropertyReferenceOperation { Property.Name: "Length", Instance: IConditionalAccessInstanceOperation } }:
-            case IIsPatternOperation pattern when Value(pattern.Value.Type):
+            case IIsPatternOperation pattern when Input(pattern.Value.Type):
             case INegatedPatternOperation or IBinaryPatternOperation:
             case IConstantPatternOperation literal when Scalar(literal.Value.Type):
                 break;
@@ -200,7 +205,12 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IThrowOperation }:
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IObjectCreationOperation creation }
                 when SymbolEqualityComparer.Default.Equals(creation.Type, op.Type):
-            case IObjectOrCollectionInitializerOperation { Parent: IObjectCreationOperation }:
+            case IConversionOperation { IsImplicit: true, OperatorMethod: null, Conversion.IsUserDefined: false,
+                Operand: IConditionalOperation conditional } when SymbolEqualityComparer.Default.Equals(conditional.Type, op.Type):
+            case IObjectOrCollectionInitializerOperation { Parent: IObjectCreationOperation or IWithOperation }:
+                break;
+            case IWithOperation update:
+                target = CheckWith(update);
                 break;
             case IObjectCreationOperation { Constructor: { } constructor }:
                 if (contracts.Boundary(constructor)) ReportBoundary(op, constructor);
@@ -210,7 +220,11 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "explicit throw");
                 return false;
             case ILiteralOperation or IDefaultValueOperation when Scalar(op.Type):
-            case IDefaultValueOperation when Row(op.Type):
+            case IDefaultValueOperation when Row(op.Type) || Sequence(op.Type):
+            case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IDefaultValueOperation zero }
+                when Input(op.Type) && SymbolEqualityComparer.Default.Equals(zero.Type, op.Type):
+            case IConversionOperation { OperatorMethod: null, ConstantValue: { HasValue: true, Value: null } }
+                when ListType(op.Type):
             case IFieldReferenceOperation { Field.IsConst: true } when Scalar(op.Type):
             case IFieldReferenceOperation empty when CoreLibrary.IsEmptyField(empty.Field):
                 return false;
@@ -304,6 +318,9 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 else if (Arithmetic.Risk(binary) is { } risk)
                     Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), risk);
                 break;
+            case IConversionOperation { IsImplicit: true, OperatorMethod: null, Conversion.IsReference: true,
+                Type.SpecialType: SpecialType.System_Object, Parent: IBinaryOperation test } operand when ListNullCheck(test):
+                return !operand.ConstantValue.HasValue;
             case IConversionOperation { OperatorMethod: null, Conversion.IsUserDefined: false } cast
                 when Scalar(cast.Operand.Type) && Scalar(op.Type):
                 if (Arithmetic.Risk(cast))

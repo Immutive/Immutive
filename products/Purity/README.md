@@ -2,7 +2,7 @@
 
 Find the hidden input that changes a C# calculation. When a checked method reads a mutable tax rate through a helper, the diagnostic points to the read and names the call path.
 
-[日本語](README.ja.md) · [QuickStart](examples/QuickStart/Program.cs) · [Assembly defaults](examples/DefaultRules/Program.cs) · [Constructing values](examples/ConstructionRules/Program.cs)
+[日本語](README.ja.md) · [QuickStart](examples/QuickStart/Program.cs) · [Assembly defaults](examples/DefaultRules/Program.cs) · [Constructing values](examples/ConstructionRules/Program.cs) · [Updating line items](examples/ProjectionRules/Program.cs)
 
 ## Check a calculation
 
@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.7" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.8" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -219,8 +219,8 @@ Limited quantity: 12
 
 ### LINQ and lambdas
 
-- Start with a by-value `ImmutableArray<T>` parameter or a verified readonly field or automatic property on `this`. Check the same source you enumerate. You can chain `Where` and `Select` before `Any`, `All`, `Count` or `LongCount`. Removing `!quantities.IsDefault` produces PURE002 because an uninitialized array may throw. Use `!quantities.IsDefaultOrEmpty` to exclude empty input too.
-- Inline one-parameter lambdas in these immediate queries can capture unchanged scalar parameters of the enclosing method. Replacing `minimum` with `Environment.TickCount` produces PURE001. Arbitrary IEnumerable sources, captured locals, escaping lazy queries and indexed overloads are unverified.
+- Start with a by-value `ImmutableArray<T>` or `ImmutableList<T>` parameter, a local assigned once, or a verified readonly field or automatic property. Check the same source you enumerate. You can chain `Where` and `Select` before `Any`, `All`, `Count` or `LongCount`. Removing `!quantities.IsDefault` in the example produces PURE002.
+- Inline one-parameter lambdas in immediate queries can capture unchanged scalar parameters of the enclosing method and scalar locals initialized at declaration and never reassigned. Replacing `minimum` with `Environment.TickCount` produces PURE001.
 - Check standalone lambdas with `Func<int, int> twice = [Pure] static (int x) => x * 2;`. Pass captured variables as parameters because their values could change before evaluation.
 
 ## Check calculations and data by default
@@ -333,7 +333,63 @@ Eligible: True
 
 - Both `new Membership(...)` and target-typed `new(...)` check arguments, the constructor body, delegation via `this(...)`, and instance field and property initializers across partial declarations. Implicit parameterless class constructors also run initializers. Diagnostics for initializers point to the constructor or type name and link to the cause. Zero-initializing a struct skips them.
 - A constructor can initialize its own readonly fields and automatic properties. An object initializer can assign an automatic `init` property on the fresh instance. The assigned expressions are checked too. Writing an external mutable static field produces PURE001. Custom `init` accessors, collection initializers, unverified base classes and types with finalizers remain unverified (PURE003).
-- Verified models and supported `ImmutableArray<T>` values can be locals and results. A custom getter may return an array, but separate reads cannot be assumed to identify the same array for LINQ guards. Reference types require a sealed class or sealed record in this compilation, the immutability selection above and verified storage. Each allocation has a distinct identity. Comparisons that rely on reference identity remain unverified. Sharing the returned instance may change behavior.
+- Verified models and supported `ImmutableArray<T>` and `ImmutableList<T>` values can be locals and results. A custom getter may return an array, but separate reads cannot be assumed to identify the same array for LINQ guards. Reference types require a sealed class or sealed record in this compilation, the immutability selection above and verified storage. Each allocation has a distinct identity. Comparisons that rely on reference identity remain unverified. Sharing the returned instance may change behavior.
+
+## Return updated line items as an immutable collection
+
+[ProjectionRules](examples/ProjectionRules/Program.cs) keeps lines with positive quantities and adds three to each quantity. The original order stays intact. This example treats an uninitialized input as an empty order. It uses Purity alone.
+
+```csharp
+using System.Collections.Immutable;
+using Immutive.Purity;
+
+[assembly: PureByDefault]
+
+var original = Orders.Sample();
+var adjusted = Orders.Adjust(original, 3);
+Console.WriteLine("Original: " + string.Join(", ", original.Select(x => $"{x.Code}={x.Quantity}")));
+Console.WriteLine("Adjusted: " + string.Join(", ", adjusted.Select(x => $"{x.Code}={x.Quantity}")));
+Console.WriteLine($"Default input: {Orders.Adjust(default, 3).Length} lines");
+
+public readonly record struct Line(string Code, int Quantity);
+
+public static class Orders
+{
+    public static ImmutableArray<Line> Sample() =>
+        ImmutableArray.Create(new Line("A", 2), new Line("B", 0), new Line("C", 4));
+
+    public static ImmutableArray<Line> Adjust(ImmutableArray<Line> lines, int extra) =>
+        lines.IsDefaultOrEmpty ? ImmutableArray<Line>.Empty :
+        lines.Where(line => line.Quantity > 0)
+             .Select(line => line with { Quantity = line.Quantity + extra })
+             .ToImmutableArray();
+}
+```
+
+```sh
+dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
+dotnet restore examples/ProjectionRules --source ./bin/feed
+dotnet run --project examples/ProjectionRules --no-restore
+```
+
+```text
+Original: A=2, B=0, C=4
+Adjusted: A=5, C=7
+Default input: 0 lines
+```
+
+### What alpha.8 checks
+
+| Operation | Scope |
+| --- | --- |
+| `with` | Copy a verified struct and check expressions assigned to automatic `init` properties. Struct copies skip constructors. For a sealed record class, the immutability selection and storage rules above apply. The analyzer follows an explicit copy constructor and skips the original field initializers. A custom `init` remains unverified. |
+| Creation and updates | Use supported scalars or verified models as elements. Supported overloads include `Empty`, `Create`, `CreateRange`, `Add`, `AddRange` and `SetItem` on immutable arrays and lists. With C# 12 or later you can spread a verified immutable collection, as in `ImmutableArray<int> next = [..items, 3];`. |
+| Reads | `default(ImmutableArray<T>)` is uninitialized. Guard with `IsDefault` before enumerating or reading `Length` and with `IsDefaultOrEmpty` before reading the first item. For lists, exclude null and check `IsEmpty` before reading the first item. An unproved index can still produce PURE002. |
+| Materialization | Chain `Where`, `Select`, integer `Skip` and `Take`, `Reverse()` or a simple `from … where … select` directly into `ToImmutableArray()` or `ToImmutableList()`. You can also pass a verified sequence to `CreateRange`. |
+
+Review diagnostic changes when upgrading from alpha.7. Replace `extra` inside the projection with `Environment.TickCount` to see PURE001 at the clock read. Remove the `lines.IsDefaultOrEmpty` branch to see PURE002 at `lines`. With this example's `default` input, the unguarded call throws a `NullReferenceException`. The package test checks the exception type and the `Orders.Adjust` frame.
+
+Arbitrary `IEnumerable<T>` inputs, supplied arrays or spans, builders, indexed lambdas, custom comparers and escaping deferred results remain unverified. For PURE003, try enumerating external data at the caller and passing an immutable collection. Read a custom getter once into a local and check that same local before using it.
 
 ## Exceptions and stack traces
 

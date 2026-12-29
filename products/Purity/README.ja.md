@@ -2,7 +2,7 @@
 
 C# の計算結果を変える隠れた入力を見つけます。検査を指定した関数が別の関数を通して可変の税率を読むと、読み取り箇所と呼び出し経路がわかります。
 
-[English](README.md) ・ [実行例](examples/QuickStart/Program.cs) ・ [アセンブリ全体で使う例](examples/DefaultRules/Program.cs) ・ [値を作る例](examples/ConstructionRules/Program.cs)
+[English](README.md) ・ [実行例](examples/QuickStart/Program.cs) ・ [アセンブリ全体で使う例](examples/DefaultRules/Program.cs) ・ [値を作る例](examples/ConstructionRules/Program.cs) ・ [明細を更新する例](examples/ProjectionRules/Program.cs)
 
 ## 計算を検査する
 
@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.7" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.8" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -219,8 +219,8 @@ Limited quantity: 12
 
 ### LINQ とラムダ式
 
-- `ImmutableArray<T>` の値渡し引数、または検査済みの `this` の読み取り専用フィールドや自動プロパティが対象です。初期化を確認したものと同じ配列から `Where` や `Select` をつなぎ、`Any`、`All`、`Count`、`LongCount` で結果を得る式が対象です。初期化前の配列を除く `!quantities.IsDefault` を外すと PURE002 が出ます。空の配列を受け付けないときは `!quantities.IsDefaultOrEmpty` が使えます。
-- その場で実行される1引数のラムダ式では、変更されない外側のスカラー引数を使えます。`minimum` を `Environment.TickCount` に変えると PURE001 が出ます。任意の IEnumerable、捕捉した局所変数、外へ返す遅延クエリ、添字付きのオーバーロードは未確認です。
+- `ImmutableArray<T>` や `ImmutableList<T>` の値渡し引数、再代入のないローカル変数、検査済みの読み取り専用フィールドや自動プロパティが対象です。同じ入力の初期化を確認し、`Where` や `Select` から `Any`、`All`、`Count`、`LongCount` で結果を得られます。上の例で `!quantities.IsDefault` を外すと PURE002 が出ます。
+- その場で使う1引数のラムダ式では、外側のメソッドの変更されないスカラー引数や、宣言時に初期化して再代入しないスカラー変数を使えます。`minimum` を `Environment.TickCount` に変えると PURE001 が出ます。
 - 単独のラムダ式も `Func<int, int> twice = [Pure] static (int x) => x * 2;` のように指定できます。捕捉した値が後で変わり得るため、外側の変数は引数にします。
 
 ## 計算とデータを既定で検査する
@@ -333,7 +333,63 @@ Eligible: True
 
 - 明示的な `new Membership(...)` と型を省略した `new(...)` のどちらでも、引数、コンストラクター本体、`this(...)` の委譲先、各 partial 宣言にあるインスタンスのフィールドとプロパティの初期化式を検査します。引数のない暗黙のクラスコンストラクターでも初期化式をたどります。初期化式の問題はコンストラクターまたは型の名前に表示し、関連箇所に原因を示します。構造体のゼロ初期化では初期化式は実行されません。
 - readonly フィールドや自動プロパティへの自分自身の初期代入と、生成直後のオブジェクト初期化子による自動 `init` への代入を扱います。代入する式も検査します。外部の可変な静的フィールドへの書き込みは PURE001 です。独自の `init`、コレクション初期化子、未確認の基底型、ファイナライザーを持つ型は PURE003 の対象です。
-- 検証したモデルと対応する `ImmutableArray<T>` はローカル変数や戻り値に使えます。独自の getter が配列を返せても、別々に読み出した配列が同一であることを前提に LINQ の事前判定を省略することはできません。参照型にはこのコンパイルの sealed クラスまたは sealed record と、前述の不変性の指定と格納状態の検査が必要です。生成のたびに参照は異なります。参照同一性に依存する比較は未確認です。結果を共有しても同じ振る舞いになるとは限りません。
+- 検証したモデルと対応する `ImmutableArray<T>`、`ImmutableList<T>` はローカル変数や戻り値に使えます。独自の getter が配列を返せても、別々に読み出した配列が同一であることを前提に LINQ の事前判定を省略することはできません。参照型にはこのコンパイルの sealed クラスまたは sealed record と、前述の不変性の指定と格納状態の検査が必要です。生成のたびに参照は異なります。参照同一性に依存する比較は未確認です。結果を共有しても同じ振る舞いになるとは限りません。
+
+## 明細を更新して不変コレクションを返す
+
+[ProjectionRules](examples/ProjectionRules/Program.cs) では、数量が正の明細だけを選び、各数量に 3 を加えた新しい明細を返します。元の注文は残ります。未初期化の入力を空の注文として扱うのは、この例での取り決めです。Purity 単体で実行できます。
+
+```csharp
+using System.Collections.Immutable;
+using Immutive.Purity;
+
+[assembly: PureByDefault]
+
+var original = Orders.Sample();
+var adjusted = Orders.Adjust(original, 3);
+Console.WriteLine("Original: " + string.Join(", ", original.Select(x => $"{x.Code}={x.Quantity}")));
+Console.WriteLine("Adjusted: " + string.Join(", ", adjusted.Select(x => $"{x.Code}={x.Quantity}")));
+Console.WriteLine($"Default input: {Orders.Adjust(default, 3).Length} lines");
+
+public readonly record struct Line(string Code, int Quantity);
+
+public static class Orders
+{
+    public static ImmutableArray<Line> Sample() =>
+        ImmutableArray.Create(new Line("A", 2), new Line("B", 0), new Line("C", 4));
+
+    public static ImmutableArray<Line> Adjust(ImmutableArray<Line> lines, int extra) =>
+        lines.IsDefaultOrEmpty ? ImmutableArray<Line>.Empty :
+        lines.Where(line => line.Quantity > 0)
+             .Select(line => line with { Quantity = line.Quantity + extra })
+             .ToImmutableArray();
+}
+```
+
+```sh
+dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
+dotnet restore examples/ProjectionRules --source ./bin/feed
+dotnet run --project examples/ProjectionRules --no-restore
+```
+
+```text
+Original: A=2, B=0, C=4
+Adjusted: A=5, C=7
+Default input: 0 lines
+```
+
+### alpha.8 で検査できる範囲
+
+| 操作 | 確認すること |
+| --- | --- |
+| `with` | 検査できる構造体の値をコピーし、自動 `init` への代入式を調べます。構造体のコンストラクターは通りません。参照型では前述の不変性の指定と格納状態を確認できる sealed record が対象です。独自のコピーコンストラクターをたどり、元のフィールド初期化式は再実行しません。独自の `init` は未確認です。 |
+| 生成と更新 | 要素は対応するスカラーまたは検査済みのモデルです。`ImmutableArray` と `ImmutableList` の `Empty`、`Create`、`CreateRange`、`Add`、`AddRange`、`SetItem` の対応するオーバーロードを使えます。C# 12 以降では `ImmutableArray<int> next = [..items, 3];` のように検査できる不変コレクションを展開できます。 |
+| 参照 | `default(ImmutableArray<T>)` は未初期化です。列挙や `Length` の前に `IsDefault`、先頭を読む前に `IsDefaultOrEmpty` で除外します。リストは null を除外し、先頭を読む前には `IsEmpty` も調べます。添字の範囲を確認できないと PURE002 が残ります。 |
+| 実体化 | `Where`、`Select`、整数の `Skip` と `Take`、`Reverse()` や単純な `from … where … select` から `ToImmutableArray()` や `ToImmutableList()` へ直接つなぎます。`CreateRange` も検査できる列挙元を受け取れます。 |
+
+alpha.7 からの移行時は診断の変化を確認してください。上の `extra` を投影の中で `Environment.TickCount` に置き換えると、その読み取りに PURE001 が出ます。`lines.IsDefaultOrEmpty` の分岐を外すと `lines` に PURE002 が出ます。この例の `default` 入力では実行時に `NullReferenceException` が発生します。パッケージ試験では例外の型と `Orders.Adjust` のフレームも確認します。
+
+任意の `IEnumerable<T>`、配列や Span の持ち込み、ビルダー、添字付きラムダ、独自の比較、後で列挙する遅延結果は未確認です。PURE003 が出たら、例えば外部データの列挙を呼び出し側に移し、不変コレクションを渡してください。独自の getter は一度だけ読んでローカル変数に保存し、その変数を検査して使います。
 
 ## 例外とスタックトレース
 
