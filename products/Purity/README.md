@@ -1,8 +1,8 @@
 # Immutive.Purity
 
-Find the hidden input that changes a C# calculation. When a marked method reads a mutable tax rate through a helper, the diagnostic points to the read and names the call path.
+Find the hidden input that changes a C# calculation. When a checked method reads a mutable tax rate through a helper, the diagnostic points to the read and names the call path.
 
-[日本語](README.ja.md) · [QuickStart](examples/QuickStart/Program.cs)
+[日本語](README.ja.md) · [QuickStart](examples/QuickStart/Program.cs) · [Assembly defaults](examples/DefaultRules/Program.cs)
 
 ## Check a calculation
 
@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.5" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.6" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -45,11 +45,14 @@ static class Invoice
 
 | ID | Default | Meaning and next step |
 |---|---|---|
-| PURE001 | Warning | A mutable static field, mutable static auto-property or clock is accessed. Pass a snapshot as input and move writes to the caller. |
+| PURE001 | Warning | The calculation crosses an `[Impure]` boundary or accesses mutable static state or the clock. Pass a snapshot as input and move writes to the caller. |
 | PURE002 | Info | An explicit throw, arithmetic operation or null dereference may interrupt the calculation. For two int inputs, use `checked((long)p * q)` to widen before multiplication. Widening the result in `checked((long)(p * q))` is too late. |
 | PURE003 | Warning | The analyzer cannot establish purity. Inspect the indicated signature, call or operation. External calls such as `Math.Sign(x)` remain unverified. |
 | PURE004 | Warning | An assumption is invalid. Check the exact parameter list, condition name, value type and duplicate declarations. |
 | PURE005 | Info | This call relies on a consumer assumption. Follow the related locations to the declarations and check the implementation. |
+| PURE006 | Error | Both `[Pure]` and `[Impure]` apply to the same declaration. Keep just one. |
+
+Adding `[assembly: PureByDefault]` makes PURE001, PURE003 and PURE004 errors by default. PURE002 and PURE005 stay informational. To start with warnings, configure the individual rules in `.editorconfig`.
 
 Each selected method or lambda reports one primary finding in priority order PURE001, PURE003, PURE002. Rebuild after a repair to uncover the next one. PURE004 also checks unused declarations. PURE005 reports each assumed call reached during inspection separately. Informational diagnostics can be hidden in console output. Use this project `.editorconfig` to fail builds on problems. Add `dotnet_diagnostic.PURE005.severity = error` to reject reliance on user assumptions too.
 
@@ -219,6 +222,67 @@ Limited quantity: 12
 - Start with a by-value `ImmutableArray<T>` parameter or a verified readonly field or automatic property on `this`. Check the same source you enumerate. You can chain `Where` and `Select` before `Any`, `All`, `Count` or `LongCount`. Removing `!quantities.IsDefault` produces PURE002 because an uninitialized array may throw. Use `!quantities.IsDefaultOrEmpty` to exclude empty input too.
 - Inline one-parameter lambdas in these immediate queries can capture unchanged scalar parameters of the enclosing method. Replacing `minimum` with `Environment.TickCount` produces PURE001. Arbitrary IEnumerable sources, captured locals, escaping lazy queries and indexed overloads are unverified.
 - Check standalone lambdas with `Func<int, int> twice = [Pure] static (int x) => x * 2;`. Pass captured variables as parameters because their values could change before evaluation.
+
+## Check calculations and data by default
+
+In the [order editing example](examples/DefaultRules/Program.cs), the order saved with four items still costs 1,200 cents after the draft changes to five. To decide whether the order is current, the caller reads the clock once and passes the year to the calculation.
+
+```csharp
+using Immutive.Immutability;
+using Immutive.Purity;
+
+[assembly: PureByDefault]
+[assembly: ImmutableByDefault]
+
+var draft = new Draft { Quantity = 4 };
+var year = Clock.Year();
+var saved = new Order(300, draft.Quantity, year);
+draft.Quantity = 5;
+
+Console.WriteLine($"Saved total: {saved.Total()} cents");
+Console.WriteLine($"Edited quantity: {draft.Quantity}");
+Console.WriteLine($"Current year: {saved.IsCurrent(year)}");
+
+[Mutable]
+public sealed class Draft
+{
+    public int Quantity { get; set; }
+}
+
+public sealed record Order(int Price, int Quantity, int Year)
+{
+    public long Total() => (long)Price * Quantity;
+    public bool IsCurrent(int year) => Year == year;
+}
+
+public static class Clock
+{
+    [Impure] public static int Year() => DateTime.UtcNow.Year;
+}
+```
+
+With Purity alone, place `[assembly: PureByDefault]` once after the using directives and before types or top-level statements. To enable data checks by default too, add Immutive.Immutability 1.1.0-alpha.1 and `[assembly: ImmutableByDefault]`. Run the combined example from this directory.
+
+```sh
+dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
+dotnet pack ../Immutability/src/Immutive.Immutability -c Release -o ./bin/feed
+dotnet restore examples/DefaultRules --source ./bin/feed
+dotnet run --project examples/DefaultRules --no-restore
+```
+
+```text
+Saved total: 1200 cents
+Edited quantity: 5
+Current year: True
+```
+
+### Scope and exclusions
+
+- The method takes precedence over its declaring type, then the assembly default. Mark an individual calculation `[Pure]` even inside an `[Impure]` type. The two attributes conflict on the same declaration. Nested types have their own settings and use the assembly default.
+- `[PureByDefault]` selects ordinary methods declared in source. Mark a regular Main method that performs I/O with `[Impure]`. Top-level statements, constructors, accessors, local functions, lambdas and generated code are outside this automatic selection. Checks still follow generated helpers, getters and supported inline lambdas. Unsupported operations produce PURE003.
+- `[Impure]` marks a boundary where effects are allowed. Changing Order.IsCurrent to use `Year == Clock.Year()` produces PURE001. Even a call that currently returns a constant is rejected. A type-wide `[Impure]` includes automatic getters. On data models, mark just the methods that perform I/O. With assembly checks enabled, an indirect dependency is reported at the calling expression with a related location pointing to the cause. An explicit boundary preserved in another assembly's metadata also applies and cannot be overridden by `AssumePure`. An external `[Pure]` marker alone does not grant trust.
+- `[Mutable]` excludes the type itself from immutability checks. Models holding that type and calculations using it remain subject to checks. Remove `[Mutable]` from Draft and IMM001 reports the writable Quantity property. Purity applies the same field checks to a sealed class selected by default as to one marked `[Immutable]`.
+- Neither assembly default flows to consumers. To revert a default, remove the corresponding assembly attribute. Individual `[Pure]` and `[Immutable]` checks still run.
 
 ## Exceptions and stack traces
 

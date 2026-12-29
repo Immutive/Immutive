@@ -2,6 +2,13 @@
 
 [日本語](README.ja.md) · [Setup and decision table](../README.md) · [Measurements and release decision in #16](https://github.com/Immutive/Immutive/issues/16)
 
+## v1.1.0-alpha.1
+
+This local development version adds assembly-level `[ImmutableByDefault]` and type-level `[Mutable]` while retaining the [1.0.0 compatibility baseline](#v100). Existing opt-in programs retain their diagnostic IDs, default severities, path semantics and host requirements.
+
+- [Default checks](../tests/Contracts/DefaultContracts.cs) cover nine compilations using the same analyzer, including adding and removing the default, nested types, lookalike attributes, partial types, generated code, a separately compiled DLL, declared mutable inputs and conflicts.
+- The [standalone package check](../eng/verify_package.py) rebuilds the five types in the guide on .NET 10 and 11 after the existing cases. It expects two warnings for storing an array and an editing type. These checks are separate from the existing case totals. Runtime enforcement and IDE latency are outside the guarantee.
+
 ## v1.0.1
 
 The [1.0.0 compatibility baseline](#v100) still applies. Attributes, diagnostic IDs, default warning levels and host requirements are unchanged. See the attached `Immutive.Immutability.json` for standalone checks by SDK.

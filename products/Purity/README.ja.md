@@ -2,7 +2,7 @@
 
 C# の計算結果を変える隠れた入力を見つけます。検査を指定した関数が別の関数を通して可変の税率を読むと、読み取り箇所と呼び出し経路がわかります。
 
-[English](README.md) ・ [実行例](examples/QuickStart/Program.cs)
+[English](README.md) ・ [実行例](examples/QuickStart/Program.cs) ・ [アセンブリ全体で使う例](examples/DefaultRules/Program.cs)
 
 ## 計算を検査する
 
@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.5" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.6" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -45,11 +45,14 @@ static class Invoice
 
 | ID | 既定 | 意味と対応 |
 |---|---|---|
-| PURE001 | 警告 | 可変の静的フィールド、可変の静的自動プロパティ、時計などを参照しています。必要な時点の値を引数にし、書き込みは呼び出し側に移します。 |
+| PURE001 | 警告 | `[Impure]` の呼び出し、可変の静的フィールドや自動プロパティ、時計へのアクセスなどがあります。必要な時点の値を引数にし、書き込みは呼び出し側に移します。 |
 | PURE002 | 情報 | 明示的な throw、算術例外、null 参照などで計算が中断する場合があります。int 同士の積は `checked((long)p * q)` で乗算前に拡張します。`checked((long)(p * q))` は拡張の前にあふれる可能性があります。 |
 | PURE003 | 警告 | 純粋性を確認できません。表示されたシグネチャ、呼び出し先、演算を確認します。`Math.Sign(x)` などの外部呼び出しは未確認です。 |
 | PURE004 | 警告 | 信頼宣言を適用できません。メソッドの引数型と順序、条件の引数名と値の型、宣言の重複を確認します。 |
 | PURE005 | 情報 | この呼び出しは利用者の信頼宣言に依存しています。関連箇所から宣言に戻り、実装が契約を守るか確認します。 |
+| PURE006 | エラー | 同じ宣言に `[Pure]` と `[Impure]` があります。片方を外します。 |
+
+`[assembly: PureByDefault]` を付けると PURE001、PURE003、PURE004 が既定でエラーになり、PURE002 と PURE005 は情報のままです。警告から始める場合は `.editorconfig` でルールごとに指定します。
 
 指定したメソッドやラムダ式ごとに PURE001、PURE003、PURE002 の優先順で主な診断を1件報告します。修正後に再ビルドして残る診断を確認します。PURE004 は未使用の宣言にも出ます。PURE005 は検査でたどった該当の呼び出しに別途出ます。情報レベルはコンソールに表示されない場合があります。次の `.editorconfig` で問題をビルドエラーにできます。利用者の仮定に頼る呼び出しも禁止する場合は `dotnet_diagnostic.PURE005.severity = error` を追加します。
 
@@ -219,6 +222,67 @@ Limited quantity: 12
 - `ImmutableArray<T>` の値渡し引数、または検査済みの `this` の読み取り専用フィールドや自動プロパティが対象です。初期化を確認したものと同じ配列から `Where` や `Select` をつなぎ、`Any`、`All`、`Count`、`LongCount` で結果を得る式が対象です。初期化前の配列を除く `!quantities.IsDefault` を外すと PURE002 が出ます。空の配列を受け付けないときは `!quantities.IsDefaultOrEmpty` が使えます。
 - その場で実行される1引数のラムダ式では、変更されない外側のスカラー引数を使えます。`minimum` を `Environment.TickCount` に変えると PURE001 が出ます。任意の IEnumerable、捕捉した局所変数、外へ返す遅延クエリ、添字付きのオーバーロードは未確認です。
 - 単独のラムダ式も `Func<int, int> twice = [Pure] static (int x) => x * 2;` のように指定できます。捕捉した値が後で変わり得るため、外側の変数は引数にします。
+
+## 計算とデータを既定で検査する
+
+[注文の編集例](examples/DefaultRules/Program.cs)では、数量4個で保存した後に下書きを5個に変更しても、保存した金額は1,200セントのままです。今年の注文かどうかを判定するため、時計は呼び出し側で一度だけ読み、年を引数で渡します。
+
+```csharp
+using Immutive.Immutability;
+using Immutive.Purity;
+
+[assembly: PureByDefault]
+[assembly: ImmutableByDefault]
+
+var draft = new Draft { Quantity = 4 };
+var year = Clock.Year();
+var saved = new Order(300, draft.Quantity, year);
+draft.Quantity = 5;
+
+Console.WriteLine($"Saved total: {saved.Total()} cents");
+Console.WriteLine($"Edited quantity: {draft.Quantity}");
+Console.WriteLine($"Current year: {saved.IsCurrent(year)}");
+
+[Mutable]
+public sealed class Draft
+{
+    public int Quantity { get; set; }
+}
+
+public sealed record Order(int Price, int Quantity, int Year)
+{
+    public long Total() => (long)Price * Quantity;
+    public bool IsCurrent(int year) => Year == year;
+}
+
+public static class Clock
+{
+    [Impure] public static int Year() => DateTime.UtcNow.Year;
+}
+```
+
+Purity だけを使う場合は、using の後、型やトップレベルの文の前に `[assembly: PureByDefault]` を1回書きます。データの検査も既定で有効にするには Immutive.Immutability 1.1.0-alpha.1 と `[assembly: ImmutableByDefault]` を追加します。両方を使う例をこのディレクトリから実行できます。
+
+```sh
+dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
+dotnet pack ../Immutability/src/Immutive.Immutability -c Release -o ./bin/feed
+dotnet restore examples/DefaultRules --source ./bin/feed
+dotnet run --project examples/DefaultRules --no-restore
+```
+
+```text
+Saved total: 1200 cents
+Edited quantity: 5
+Current year: True
+```
+
+### 検査する範囲と例外の指定
+
+- メソッド、直接宣言した型、アセンブリの順に指定を探します。`[Impure]` の型の中でも、計算するメソッドに `[Pure]` を付けて検査できます。同じ宣言の `[Pure]` と `[Impure]` は競合します。入れ子の型には独自の指定とアセンブリの既定値が適用されます。
+- `[PureByDefault]` はソースで直接宣言した通常のメソッドを選びます。通常の Main で入出力を行う場合は `[Impure]` を付けます。トップレベルの文、コンストラクター、アクセサー、ローカル関数、ラムダ式、生成コードは既定の個別検査の対象外です。検査中の呼び出しでは生成されたヘルパーや getter、対応するラムダ式の本体もたどります。未対応の処理には PURE003 が出ます。
+- `[Impure]` は副作用を許す境界です。上の `IsCurrent` で `Year == Clock.Year()` と書くと PURE001 が出ます。呼び出し先が定数を返すだけでも同じです。型全体の `[Impure]` は自動プロパティの getter も含みます。計算が保存済みの値を使う型では、入出力を行うメソッドだけに付けます。既定検査では間接的な依存を呼び出し元の式に表示し、関連箇所に原因を残します。別 DLL のメタデータに残っている明示的な境界も尊重し、`AssumePure` で上書きできません。別 DLL の `[Pure]` だけでは外部実装を信頼しません。
+- `[Mutable]` は型自身の不変性検査を外します。その型を保存するモデルの検査や計算の検査は残ります。下書きから `[Mutable]` を外すと、書き換え可能な Quantity に対して IMM001 が出ます。既定で検査する sealed クラスにも、Purity は明示的な `[Immutable]` と同じフィールド検査を行います。
+- どちらの既定値も参照側のアセンブリには伝わりません。移行を取りやめる場合は該当するアセンブリ属性を外します。個別に付けた `[Pure]` や `[Immutable]` の検査は続きます。
 
 ## 例外とスタックトレース
 

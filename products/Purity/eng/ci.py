@@ -64,6 +64,22 @@ static class Pairs
 }
 """
 
+DEFAULT_MODE_PROBE = """using System;
+using Immutive.Purity;
+
+[assembly: AssumePure(typeof(Math), nameof(Math.Abs), typeof(int))]
+
+Console.WriteLine(Billing.Read());
+
+public static class Billing
+{
+    [Impure] public static int Read() => 5;
+    public static int Fee() => Read();
+    public static int Unit(int quantity) => 100 / quantity;
+    public static int Direction(int amount) => Math.Sign(amount);
+}
+"""
+
 SNAPSHOT_PROBE = """
 [Immutable]
 public sealed record Draft(int[] Quantities);
@@ -146,8 +162,8 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    _, check, rule, external, snapshot = [code for lang, code in english if lang == "csharp"]
-    setup["invariants-output"], setup["external-output"], setup["snapshot-output"] = [
+    _, check, rule, external, snapshot, defaults = [code for lang, code in english if lang == "csharp"]
+    setup["invariants-output"], setup["external-output"], setup["snapshot-output"], setup["defaults-output"] = [
         code for lang, code in english if lang == "text"]
     for example, snippet in (("QuickStart", check), ("InvariantRules", rule)):
         program = (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8")
@@ -157,6 +173,8 @@ def inspect_package(package):
         raise ValueError("The guides differ from the executable ExternalRules example")
     if snapshot not in (ROOT / "examples/SnapshotRules/Program.cs").read_text(encoding="utf-8"):
         raise ValueError("The guides differ from the executable SnapshotRules example")
+    if defaults != (ROOT / "examples/DefaultRules/Program.cs").read_text(encoding="utf-8"):
+        raise ValueError("The guides differ from the executable DefaultRules example")
     return setup
 
 
@@ -292,7 +310,16 @@ def consume(package, root, sdk, framework, examples):
     checked = subprocess.check_output(["dotnet", app], cwd=root, env=env, text=True).splitlines()
     if checked != ["PASS exception type, parameter and throwing frame"]:
         raise ValueError(f"Expected boundary and exception checks, got {checked}")
-    print(f"PASS {package.name} on {framework} (diagnostics, overrides, QuickStart, exception)", flush=True)
+    # Change only the assembly policy on a project with no companion package.
+    probe.unlink()
+    source = root / "Program.cs"
+    source.write_text(DEFAULT_MODE_PROBE, encoding="utf-8")
+    bad = "AssumePure(typeof(Math), nameof(Math.Abs), typeof(int))"
+    build("explicit-only", [(bad, "PURE004", "warning")])
+    probe.write_text("[assembly: Immutive.Purity.PureByDefault]\n", encoding="utf-8")
+    build("opt-in", [(bad, "PURE004", "error"), ("Billing.Fee", "PURE001", "error"),
+                     ("Billing.Unit", "PURE002", "note"), ("Billing.Direction", "PURE003", "error")])
+    print(f"PASS {package.name} on {framework} (diagnostics, overrides, QuickStart, exception, PureByDefault)", flush=True)
 
 
 def unsafe_snapshot(source):
@@ -303,34 +330,54 @@ def unsafe_snapshot(source):
     return changed + SNAPSHOT_PROBE
 
 
+def unsafe_defaults(source):
+    # Remove the editing exception and move a clock read into the calculation.
+    return source.replace("[Mutable]\n", "").replace("Year == year", "Year == Clock.Year()") + """
+
+public static class Fees
+{
+    [Impure] public static int ReadRate() => 8;
+    public static int Rate() => ReadRate();
+    public static int Direction(int amount) => Math.Sign(amount);
+}
+"""
+
+
 def check_snapshots(package, root, examples):
-    # Keep the package standalone. Only this consumer installs both analyzers.
+    # Keep the package standalone. Only these consumers install both analyzers.
     project = ROOT.parent / "Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
     if not project.exists():
         return
     subprocess.run(["dotnet", "pack", project, "-c", "Release", "-o", package.parent,
                     "--artifacts-path", root / "snapshot-build"], cwd=ROOT, check=True)
     for sdk, framework in TARGETS:
-        app = root / "SnapshotRules" / framework
-        shutil.copytree(ROOT / "examples/SnapshotRules", app, ignore=shutil.ignore_patterns("bin", "obj"))
-        (app / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
-        env = dict(os.environ, NUGET_PACKAGES=str(app.parent / "packages" / framework))
-        build = restore(package, app, framework, env, examples, companion="Immutive.Immutability")
-        build("snapshot", [])
-        output = app / "bin/Release" / framework
-        dll = output / "SnapshotRules.dll"
-        if list(output.rglob("*.dll")) != [dll]:
-            raise ValueError(f"Unexpected runtime DLLs in {output}")
-        lines = subprocess.check_output(["dotnet", dll], cwd=app, env=env, text=True).splitlines()
-        if lines != examples["snapshot-output"].splitlines():
-            raise ValueError(f"Unexpected SnapshotRules output {lines}")
+        check_orders(package, root, sdk, framework, examples, "SnapshotRules", "snapshot-output", unsafe_snapshot,
+                     [("Draft.Quantities", "IMM001", "error"), ("Line.Total", "PURE001", "error"),
+                      ("Orders.HasBulk", "PURE001", "error"), ("Orders.Limit", "PURE002", "error"),
+                      ("Source.Unknown", "PURE003", "error")])
+        check_orders(package, root, sdk, framework, examples, "DefaultRules", "defaults-output", unsafe_defaults,
+                     [("Draft.Quantity", "IMM001", "warning"), ("Order.IsCurrent", "PURE001", "error"),
+                      ("Fees.Rate", "PURE001", "error"), ("Fees.Direction", "PURE003", "error")])
 
-        source = app / "Program.cs"
-        source.write_text(unsafe_snapshot(source.read_text(encoding="utf-8")), encoding="utf-8")
-        build("unsafe", [("Draft.Quantities", "IMM001", "error"), ("Line.Total", "PURE001", "error"),
-                         ("Orders.HasBulk", "PURE001", "error"), ("Orders.Limit", "PURE002", "error"),
-                         ("Source.Unknown", "PURE003", "error")])
-        print(f"PASS SnapshotRules on {framework} (immutable state, members, LINQ and bounds)", flush=True)
+
+def check_orders(package, root, sdk, framework, examples, name, output_key, unsafe, expected):
+    app = root / name / framework
+    shutil.copytree(ROOT / "examples" / name, app, ignore=shutil.ignore_patterns("bin", "obj"))
+    (app / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
+    env = dict(os.environ, NUGET_PACKAGES=str(app.parent / "packages" / framework))
+    build = restore(package, app, framework, env, examples, companion="Immutive.Immutability")
+    build("verified", [])
+    output = app / "bin/Release" / framework
+    dll = output / f"{name}.dll"
+    if list(output.rglob("*.dll")) != [dll]:
+        raise ValueError(f"Unexpected runtime DLLs in {output}")
+    lines = subprocess.check_output(["dotnet", dll], cwd=app, env=env, text=True).splitlines()
+    if lines != examples[output_key].splitlines():
+        raise ValueError(f"Unexpected {name} output {lines}")
+    source = app / "Program.cs"
+    source.write_text(unsafe(source.read_text(encoding="utf-8")), encoding="utf-8")
+    build("unsafe", expected)
+    print(f"PASS {name} on {framework} (immutable state, calculations and unsafe edits)", flush=True)
 
 
 def check_invariants(package, root, examples):

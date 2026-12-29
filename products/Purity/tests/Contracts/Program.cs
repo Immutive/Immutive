@@ -11,6 +11,7 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
     .Select(p => MetadataReference.CreateFromFile(p)).ToArray();
 var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 var passed = 0;
+await Defaults.Run(references, analyzers);
 await Members.Run(references, analyzers);
 
 // Only the product's marker opts in. Use the same analyzer for every compilation,
@@ -346,6 +347,14 @@ await Check("recursion", """
 var chain = string.Concat(Enumerable.Range(0, 128).Select(i => $"static int F{i}() => F{i + 1}();"));
 await Check("depth limit", "[Pure] static int Start() => F0();" + chain + "static int F128() => 1;",
     unknown, path: ["Start", "limit"]);
+// A deep expression must reach the analysis limit without exhausting the host stack.
+var nested = string.Concat(Enumerable.Repeat("1 + (", 160)) + "x" + new string(')', 160);
+await Check("expression depth limit", $"[Pure] static int Deep(int x) => {nested};",
+    unknown, path: ["Deep", "limit"]);
+await Check("resume after helper", """
+    [Pure] static int Compute(int x) => Twice(x) + State.Rate;
+    static int Twice(int x) => x * 2;
+    """, effect, "State.Rate", ["Compute", "reads", "State.Rate"]);
 await Check("type initializer", "static Rules() { State.Rate = 3; } [Pure] static int Id(int x) => x;",
     unknown);
 await Check("instance", "[Pure] int Id(int x) => x;", unknown);

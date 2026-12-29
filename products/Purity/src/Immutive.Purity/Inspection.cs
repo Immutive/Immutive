@@ -11,7 +11,7 @@ namespace Immutive.Purity;
 
 // Each marked method has its own search. Neither verdicts nor symbols survive an edit.
 internal sealed partial class Inspection(Compilation compilation, CancellationToken token,
-    Assumptions assumptions, System.Action<Diagnostic> reportUse)
+    Contracts contracts, Assumptions assumptions, System.Action<Diagnostic> reportUse)
 {
     private readonly HashSet<IMethodSymbol> visiting = new(SymbolEqualityComparer.Default);
     private readonly HashSet<IMethodSymbol> visited = new(SymbolEqualityComparer.Default);
@@ -19,6 +19,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     private readonly List<string> path = [];
     private Diagnostic? result;
     private Location root = Location.None;
+    private Location firstCall = Location.None;
     private int remaining = 4096;
 
     public Diagnostic? Check(IMethodSymbol method, Location entry)
@@ -34,7 +35,12 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     {
         if (result != null && (result.Descriptor == PurityAnalyzer.Effect ||
             result.Descriptor == rule || rule == PurityAnalyzer.MayThrow)) return;
-        result = Diagnostic.Create(rule, site, additionalLocations: path.Count > 1 ? [root] : null,
+        // In assembly mode each method has its own obligation. Anchor an
+        // indirect finding at this caller's edge so live document analysis
+        // can show it even when the body is in a different or generated file.
+        bool indirect = contracts.PureByDefault && path.Count > 1 && !site.Equals(firstCall);
+        result = Diagnostic.Create(rule, indirect ? firstCall : site, contracts.Severity(rule),
+            additionalLocations: indirect ? [site, root] : path.Count > 1 ? [root] : null,
             properties: null, messageArgs: [string.Join(" -> ", path), reason]);
     }
 
@@ -46,6 +52,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     {
         method = method.PartialImplementationPart ?? method;
         if (visited.Contains(method)) return;
+        if (path.Count == 1) firstCall = site;
         path.Add(method.ContainingType.Name + "." + (method.AssociatedSymbol?.Name ?? method.Name));
         if (!visiting.Add(method))
         {
@@ -77,17 +84,52 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         path.RemoveAt(path.Count - 1);
     }
 
+    // Walk children in source order with one enumerator per level. Keeping
+    // the large operation switch off the recursive call chain matters on
+    // Windows, where the analyzer worker can have a small native stack.
+    private readonly Stack<IOperation.OperationList.Enumerator> children = new();
+
     private void Visit(IOperation op, IMethodSymbol owner, int depth)
     {
-        token.ThrowIfCancellationRequested();
-        if (--remaining < 0 || depth >= 128)
+        // A helper or an inline lambda may reenter this visitor. Leave all
+        // of its caller's enumerators untouched.
+        int start = children.Count;
+        while (true)
         {
-            Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "analysis limit reached");
-            return;
-        }
+            token.ThrowIfCancellationRequested();
+            int level = depth + children.Count - start;
+            if (--remaining < 0 || level >= 128)
+                Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "analysis limit reached");
+            else if (op is IInvocationOperation query && TrySequence(query, owner, level))
+            {
+                // The query visitor owns its source and lambda bodies.
+            }
+            else if (Examine(op, owner, out var target))
+            {
+                if (target != null) Inspect(target, op.Syntax.GetLocation(), level + 1);
+                if (op.ChildOperations.Count != 0) children.Push(op.ChildOperations.GetEnumerator());
+            }
 
-        if (op is IInvocationOperation query && TrySequence(query, owner, depth)) return;
-        if (op is IParameterReferenceOperation capture && CapturedInput(capture, owner)) return;
+            // Even after the highest-priority finding, audit later assumptions.
+            while (true)
+            {
+                if (children.Count == start) return;
+                var iterator = children.Pop();
+                if (remaining < 0 || assumptions.IsEmpty && result?.Descriptor == PurityAnalyzer.Effect ||
+                    !iterator.MoveNext()) continue;
+                children.Push(iterator);
+                op = iterator.Current;
+                break;
+            }
+        }
+    }
+
+    // Return whether to descend, and defer following a source call until
+    // this frame has returned.
+    private bool Examine(IOperation op, IMethodSymbol owner, out IMethodSymbol? target)
+    {
+        target = null;
+        if (op is IParameterReferenceOperation capture && CapturedInput(capture, owner)) return false;
         switch (op)
         {
             case IMethodBodyOperation or IBlockOperation or IReturnOperation or IExpressionStatementOperation:
@@ -113,29 +155,35 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             case IConditionalAccessInstanceOperation { Type.SpecialType: SpecialType.System_String }:
             case IConversionOperation { OperatorMethod: null, Type.SpecialType: SpecialType.System_String,
                 Operand: ILiteralOperation { Type: null, ConstantValue: { HasValue: true, Value: null } } }:
-                return;
+                return false;
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IThrowOperation }:
                 break;
             case IThrowOperation fault when KnownException(fault.Exception):
                 Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "explicit throw");
-                return;
+                return false;
             case ILiteralOperation or IDefaultValueOperation when Scalar(op.Type):
             case IFieldReferenceOperation { Field.IsConst: true } when Scalar(op.Type):
             case IFieldReferenceOperation empty when CoreLibrary.IsEmptyField(empty.Field):
-                return;
+                return false;
             case IParameterReferenceOperation p when p.Parameter.RefKind == RefKind.None &&
                 SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) && Input(op.Type):
             case ILocalReferenceOperation l when l.Local.RefKind == RefKind.None &&
                 SymbolEqualityComparer.Default.Equals(l.Local.ContainingSymbol, owner) && Scalar(op.Type):
             case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }
                 when !owner.IsStatic && owner.MethodKind != MethodKind.AnonymousFunction && Row(op.Type):
-                return;
+                return false;
             case IFieldReferenceOperation { Field: { IsStatic: true, IsReadOnly: false, IsConst: false } field }:
                 State(op, field);
-                return;
+                return false;
             case IFieldReferenceOperation { Field: { IsStatic: false, IsReadOnly: true } field } read
                 when Row(field.ContainingType) && Input(field.Type):
                 CheckNull(read, read.Instance);
+                break;
+            case IPropertyReferenceOperation { Property.GetMethod: { } get } access when contracts.Boundary(get):
+                ReportBoundary(access, get);
+                break;
+            case IInvocationOperation invocationAtBoundary when contracts.Boundary(invocationAtBoundary.TargetMethod):
+                ReportBoundary(invocationAtBoundary, invocationAtBoundary.TargetMethod);
                 break;
             case IPropertyReferenceOperation flag when SequenceFlag(flag.Property):
                 break;
@@ -149,7 +197,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 if (Ambient(property) || MutableAutoProperty(property))
                     State(op, property);
                 else if (!StoredProperty(property))
-                    Inspect(getter, op.Syntax.GetLocation(), depth + 1);
+                    target = getter;
                 break;
             case IInvocationOperation { IsVirtual: false } call when call.TargetMethod.IsStatic ||
                 call.TargetMethod.MethodKind == MethodKind.Ordinary && Row(call.TargetMethod.ContainingType):
@@ -167,7 +215,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                             ReportAssumption(call, external);
                     }
                     if (!contract.Recognized)
-                        Inspect(call.TargetMethod, op.Syntax.GetLocation(), depth + 1);
+                        target = call.TargetMethod;
                     else if (contract.UnmetCondition is { } requirement)
                         Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), requirement);
                     else if (contract.ExceptionRisk is { } riskAtCall)
@@ -179,7 +227,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             case IArgumentOperation { ArgumentKind: ArgumentKind.DefaultValue, IsImplicit: true,
                 Parameter.RefKind: RefKind.None, Value.ConstantValue.HasValue: true } optional
                 when Scalar(optional.Parameter.Type):
-                return;
+                return false;
             case IArgumentOperation { ArgumentKind: ArgumentKind.Explicit, Parameter.RefKind: RefKind.None,
                     InConversion.IsUserDefined: false, OutConversion.IsUserDefined: false }:
                 break;
@@ -205,16 +253,11 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             default:
                 Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), $"unsupported {op.Kind}");
                 // These bodies are not evaluated by declaring them.
-                if (op is ILocalFunctionOperation or IAnonymousFunctionOperation) return;
+                if (op is ILocalFunctionOperation or IAnonymousFunctionOperation) return false;
                 break;
         }
 
-        foreach (var child in op.ChildOperations)
-        {
-            // Even after the highest-priority finding, audit later assumptions.
-            if (remaining < 0 || assumptions.IsEmpty && result?.Descriptor == PurityAnalyzer.Effect) break;
-            Visit(child, owner, depth + 1);
-        }
+        return true;
     }
 
     // A by-value parameter can still be overwritten or aliased inside a method.
@@ -259,6 +302,13 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         }
         reportUse(Diagnostic.Create(PurityAnalyzer.Assumed, site, additionalLocations: related,
             properties: null, messageArgs: [string.Join(" -> ", path), contract.Description]));
+    }
+
+    private void ReportBoundary(IOperation operation, IMethodSymbol method)
+    {
+        var name = method.AssociatedSymbol?.Name ?? method.Name;
+        Report(PurityAnalyzer.Effect, operation.Syntax.GetLocation(),
+            $"calls [Impure] {method.ContainingType.Name}.{name}");
     }
 
     private void State(IOperation op, ISymbol symbol)

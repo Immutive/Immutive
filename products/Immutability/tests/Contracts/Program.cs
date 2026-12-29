@@ -37,6 +37,7 @@ var cases = new Dictionary<string,int>{
     ["Safe"]=0,["Unsafe"]=2,["Setter"]=2,["Cache"]=2,["Unknown"]=1,
     ["External"]=1,["Link"]=0,["Open"]=1,["Child"]=1,["Transit"]=2};
 await Verify(compilation,cases);
+await DefaultContracts.Check(compilation.RemoveAllSyntaxTrees(), analyzer);
 
 var packets = Generate(compilation.RemoveAllSyntaxTrees().AddSyntaxTrees(CSharpSyntaxTree.ParseText("""
 using System.Collections.Generic;
@@ -170,7 +171,7 @@ static CSharpCompilation Generate(CSharpCompilation input)
     driver.RunGeneratorsAndUpdateCompilation(input, out var output, out var diagnostics);
     if (diagnostics.Length > 0)
         throw new Exception("Marker generation failed: " + string.Join(", ", diagnostics));
-    foreach (var name in new[] { "ImmutableAttribute", "AssumeImmutableAttribute" })
+    foreach (var name in new[] { "ImmutableAttribute", "AssumeImmutableAttribute", "ImmutableByDefaultAttribute", "MutableAttribute" })
         if (output.Assembly.GetTypeByMetadataName("Immutive.Immutability." + name) is not
             { DeclaredAccessibility: Accessibility.Internal, IsSealed: true })
             throw new Exception($"Expected an internal sealed {name} in the consuming assembly");
