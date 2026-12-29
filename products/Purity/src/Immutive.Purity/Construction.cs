@@ -28,7 +28,7 @@ internal sealed partial class Inspection
         var declaration = method.DeclaringSyntaxReferences is { Length: 1 } syntax ? syntax[0].GetSyntax(token) : null;
         if (declaration is ConstructorDeclarationSyntax ctor)
         {
-            var model = compilation.GetSemanticModel(ctor.SyntaxTree);
+            var model = Model(ctor.SyntaxTree);
             if (model.GetOperation(ctor, token) is not IConstructorBodyOperation body ||
                 body.BlockBody == null && body.ExpressionBody == null)
             {
@@ -49,7 +49,7 @@ internal sealed partial class Inspection
         {
             if (primary.BaseList?.Types.OfType<PrimaryConstructorBaseTypeSyntax>().FirstOrDefault() is { } parent)
             {
-                var model = compilation.GetSemanticModel(parent.SyntaxTree);
+                var model = Model(parent.SyntaxTree);
                 if (model.GetOperation(parent, token) is { } call) Visit(call, method, depth);
                 else Report(PurityAnalyzer.Unknown, site, "unverified primary base call");
             }
@@ -132,7 +132,7 @@ internal sealed partial class Inspection
 
         void InspectValue(EqualsValueClauseSyntax syntax)
         {
-            var model = compilation.GetSemanticModel(syntax.SyntaxTree);
+            var model = Model(syntax.SyntaxTree);
             // Roslyn filters diagnostics outside a constructor's span during
             // live analysis. Keep the expression as a related location even
             // when it lives in another file or calls a helper.
@@ -176,7 +176,34 @@ internal sealed partial class Inspection
         return true;
     }
 
-    private static IOperation.OperationList.Enumerator SkipTarget(ISimpleAssignmentOperation assignment)
+    // No user Deconstruct, conversion, setter or receiver may be hidden by
+    // skipping the left side. Visit the entire tuple on the right as usual.
+    private bool InitializeTuple(IDeconstructionAssignmentOperation assignment, IMethodSymbol owner)
+    {
+        // Roslyn inserts an identity conversion to erase inferred tuple
+        // element names. An element conversion or Deconstruct is different.
+        var value = assignment.Value;
+        if (value is IConversionOperation { IsImplicit: true, Conversion.IsIdentity: true, OperatorMethod: null } cast)
+            value = cast.Operand;
+        if (owner.MethodKind != MethodKind.Constructor || !Row(owner.ContainingType) ||
+            assignment.Target is not ITupleOperation { Elements.Length: >= 2 and <= 7 } targets ||
+            value is not ITupleOperation values || targets.Elements.Length != values.Elements.Length)
+            return false;
+
+        for (int i = 0; i < targets.Elements.Length; i++)
+        {
+            if (targets.Elements[i] is not IMemberReferenceOperation
+                    { Instance: IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } } slot ||
+                !SymbolEqualityComparer.Default.Equals(slot.Member.ContainingType, owner.ContainingType) ||
+                !SymbolEqualityComparer.Default.Equals(slot.Type, values.Elements[i].Type) ||
+                slot.Member is not IFieldSymbol { IsStatic: false, IsReadOnly: true, RefKind: RefKind.None } &&
+                !(slot.Member is IPropertySymbol { IsIndexer: false, SetMethod: null } property && StoredProperty(property)))
+                return false;
+        }
+        return true;
+    }
+
+    private static IOperation.OperationList.Enumerator SkipTarget(IAssignmentOperation assignment)
     {
         var children = assignment.ChildOperations.GetEnumerator();
         children.MoveNext(); // Target, then Value (including the bound conversion).

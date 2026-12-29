@@ -14,6 +14,7 @@ var passed = 0;
 Compatibility.Run(references);
 await Fixes.Run(references, analyzers);
 await LocalBuilders.Run(references, analyzers);
+await EncodingContracts.Run(references, analyzers);
 await Validation.Run(references, analyzers, Intercept);
 await References.Run(references, analyzers);
 await FrameworkValues.Run(references, analyzers);

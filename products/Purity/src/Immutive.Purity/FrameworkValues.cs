@@ -163,6 +163,10 @@ internal sealed partial class Inspection
                 return method.Name is "IsNaN" or "IsInfinity" or "IsFinite" or "IsNegativeInfinity" or "IsPositiveInfinity";
             if (method.Name == "ToString" && !method.IsStatic && p.Length == 1 && InvariantProvider(call, 0))
                 return true;
+            if (method.Name == "ToString" && !method.IsStatic && p.Length == 2 &&
+                p[0].Type.SpecialType == SpecialType.System_String && InvariantProvider(call, 1))
+                return Argument(call, 0)?.ConstantValue.Value is string format && NumericFormat(format, type.SpecialType) ||
+                    MayFail(call, "numeric format may be invalid");
             if (method.Name == "Parse" && method.IsStatic && p.Length == 2 &&
                 p[0].Type.SpecialType == SpecialType.System_String && InvariantProvider(call, 1))
                 return MayFail(call, "numeric text may be invalid or outside its range");
@@ -239,6 +243,12 @@ internal sealed partial class Inspection
 
     private static IOperation? Argument(IInvocationOperation call, int ordinal) =>
         call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == ordinal)?.Value;
+
+    // Recognize simple placeholders and byte hex without executing a formatter.
+    // An unchecked format still has a fixed culture but may fail at runtime.
+    private static bool NumericFormat(string format, SpecialType type) =>
+        type == SpecialType.System_Byte && format is "X2" or "x2" ||
+        format.Length <= 64 && format.All(c => c is '0' or '#' or '.') && format.Count(c => c == '.') <= 1;
 
     private bool IsInvariant(IPropertyReferenceOperation read) =>
         read.Property is { IsStatic: true, Name: "InvariantCulture" } property &&
