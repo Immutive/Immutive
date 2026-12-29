@@ -1,4 +1,14 @@
 using static OrdersIndex;
+if (args is ["--decisions", var output]) { DecisionDemo.Write(output); return; }
+if (args.Contains("--evidence"))
+{
+    Box.Check();
+    EvidenceChecks.Run();
+    DecisionCases.Run();
+    TrackChecks.Run();
+    if (args.Contains("--bench")) EvidenceMeasure.Run();
+    return;
+}
 if (args is ["--demo", var file]) { Demo.Write(file); return; }
 var plan = new Plan<Order>(Rules, count: [Large, Late, One], first: [Both]);
 var state = plan.Capture([new(12_000, 2, false), new(5000, 2, false)]);

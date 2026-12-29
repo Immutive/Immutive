@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Immutive ｜ どこまで見れば判断できる？</title>
+<style>
+:root{color-scheme:light dark;--border:color-mix(in srgb,CanvasText 20%,Canvas);--viz-series-1:Highlight;--foreground:CanvasText}
+body{font:16px/1.55 system-ui,sans-serif;max-width:680px;margin:1.5em auto;padding:0 10px}
+button{font:inherit;min-height:44px;padding:4px 6px;background:Canvas;color:CanvasText;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+button[aria-pressed=true]{background:Highlight;color:HighlightText}
+button[disabled]{opacity:.65;cursor:default}
+.viz-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.text-small{font-size:.85em}
+h3{margin:0}
+</style>
+<h2>どこまで見れば判断できる？</h2>
+<p>「3番を変更」と「1番を変更」を比べてみてください。両方とも「緊急なし」から指定を1つ外した例です。各行の値を押して変更すると、その行は既知になります。「見る」を押すと、その行の情報を判定に使えます。</p>
+<!-- inline -->
+<div id="decision-evidence">
+<style>
+#decision-evidence{display:grid;gap:13px;container-type:inline-size;font-variant-numeric:tabular-nums}
+#decision-evidence .entries{display:grid;gap:6px}
+#decision-evidence .entry{display:grid;grid-template-columns:24px repeat(3,minmax(0,1fr)) minmax(64px,.8fr);gap:6px;align-items:center;text-align:center}
+#decision-evidence .marked{background:color-mix(in srgb,var(--viz-series-1) 14%,transparent);border-radius:7px}
+#decision-evidence .report{display:grid;gap:7px;border-top:1px solid var(--border);padding-top:11px}
+#decision-evidence .line{display:flex;gap:5px 12px;align-items:baseline;flex-wrap:wrap;justify-content:space-between}
+#decision-evidence .piece{display:inline-block;white-space:nowrap}
+#decision-evidence .summary{display:flex;flex-wrap:wrap;gap:3px 15px}
+#decision-evidence .result{font-weight:600}
+#decision-evidence .meaning{display:grid;gap:4px}
+#decision-evidence .stepper{display:flex;flex-wrap:wrap;gap:6px}
+@container(max-width:415px){
+  #decision-evidence .entry{grid-template-columns:16px repeat(3,minmax(0,1fr)) minmax(54px,.85fr);gap:4px}
+  #decision-evidence .stepper{display:grid;grid-template-columns:1fr 1fr}
+}
+</style>
+<div class="viz-row">
+  <button class="btn" data-kind="0">受注</button>
+  <button class="btn" data-kind="1">設備</button>
+</div>
+<div class="meaning">
+  <h3 data-title></h3>
+  <span class="text-small" data-key></span>
+</div>
+<div class="stepper" role="group" aria-label="比較する例">
+  <button class="btn" data-case="0">緊急あり</button>
+  <button class="btn" data-case="1">緊急なし</button>
+  <button class="btn" data-case="2">3番を変更</button>
+  <button class="btn" data-case="3">1番を変更</button>
+</div>
+<div class="entries">
+  <div class="entry text-small"><span>№</span><span data-h1></span><span data-h2></span><span data-h3></span><span>明細</span></div>
+</div>
+<div class="report" aria-live="polite">
+  <div class="summary text-small" data-counts></div>
+  <div class="line"><span>集計だけ</span><span class="result" data-raw></span></div>
+  <div class="line"><span data-seen></span><span class="result" data-known></span></div>
+</div>
+<div class="report text-small">
+  <div class="line"><span>集計での最短の根拠</span><strong data-first></strong></div>
+  <div class="line" data-alt-row><span>ほかの根拠</span><strong data-alt></strong></div>
+  <div class="meaning" data-risk-row><span>集計の結論が覆り得る最小の変更</span><strong data-risk></strong></div>
+</div>
+<script>
+(()=>{
+  const trace=__OBSERVATIONS__;
+  const root=document.getElementById("decision-evidence");
+  const el=name=>root.querySelector("[data-"+name+"]");
+  const show=(key,text)=>{el(key).textContent=text};
+  const cases=[[[11,9,7,4],0],[[10,9,7,4],0],[[10,9,1,4],4],[[4,9,7,4],1]];
+  const presets=root.querySelectorAll("[data-case]"), kinds=root.querySelectorAll("[data-kind]");
+  let rows=[...cases[0][0]],seen=0,kind=0;
+  function append(parent,tag,cls){
+    const item=document.createElement(tag);item.className=cls;parent.appendChild(item);return item;
+  }
+  const items=rows.map((_,i)=>{
+    const line=append(root.querySelector(".entries"),"div","entry");
+    append(line,"span","text-small").textContent=i+1;
+    const btns=[0,1,2,3].map(j=>{
+      const btn=append(line,"button","btn");
+      btn.onclick=()=>{
+        const r=rows[i];
+        if(j===0)rows[i]=r-r%3+(r+1)%3;
+        if(j===1)rows[i]=r+(Math.floor(r/3)%2?-3:3);
+        if(j===2)rows[i]=(r+6)%12;
+        seen|=1<<i;
+        draw(true);
+      };
+      return btn;
+    });
+    return {line,btns};
+  });
+  function outcome(low,high){
+    const status=low>0?"あり":high===0?"なし":"未確定";
+    return status+" · "+(low===high?low:low+"〜"+high)+(kind?"台":"件");
+  }
+  const key=(n,c)=>625*n+c[0]+5*c[1]+25*c[2]+125*c[3];
+  function draw(save){
+    const names=kind?["高温","高圧","稼働","危険"]:["高額","延滞","要確認","緊急"];
+    const labels=kind?[["45°C","90°C","110°C"],["低圧","高圧"],["停止","稼働"]]:[["5千円","2万円","12万円"],["期限内","延滞"],["不要","要確認"]];
+    show("title",kind?"高温・高圧で稼働中の設備はある？":"高額・延滞・要確認がそろう注文はある？");
+    show("key",kind?"高温は80°C以上。危険は100°C以上で高圧・稼働中。":"高額は1万円以上。緊急は10万円以上で延滞・要確認。");
+    show("h1",kind?"温度":"金額");show("h2",kind?"圧力":"期限");show("h3",kind?"状態":"指定");
+    presets[0].textContent=names[3]+"あり";presets[1].textContent=names[3]+"なし";
+    presets.forEach((btn,i)=>btn.setAttribute("aria-pressed",String(seen===cases[i][1]&&rows.every((r,j)=>r===cases[i][0][j]))));
+    kinds.forEach((btn,i)=>btn.setAttribute("aria-pressed",String(kind===i)));
+    let counts=[0,0,0,0],remaining=[0,0,0,0],hits=0,used=0;
+    items.forEach(({line,btns},i)=>{
+      const r=rows[i],visible=!!(seen&(1<<i)),values=trace.Contributions[r];
+      const fields=[r%3,Math.floor(r/3)%2,Math.floor(r/6)];
+      line.classList.toggle("marked",visible);
+      for(let j=0;j<4;j++){
+        const b=btns[j];counts[j]+=values[j];if(!visible)remaining[j]+=values[j];
+        b.textContent=j===3?(visible?"既知":"見る"):labels[j][fields[j]];
+        if(j<3)b.setAttribute("aria-pressed",String(!!values[j]));
+        b.setAttribute("aria-label",(i+1)+"番 "+(j===3?"明細":names[j])+" "+b.textContent);
+      }
+      btns[3].disabled=visible;
+      if(visible){used++;hits+=values[4]}
+    });
+    el("counts").replaceChildren();
+    counts.forEach((n,j)=>{append(el("counts"),"span","piece").textContent=names[j]+" "+n+(kind?"台":"件")});
+    const [[lo,hi],why,risk]=trace.Data[key(4,counts)];
+    const [[low,high]]=trace.Data[key(4-used,remaining)];
+    show("raw",outcome(lo,hi));show("known",outcome(low+hits,high+hits));
+    show("seen","集計 ＋ 既知の"+used+"行");
+    const format=mask=>names.filter((_,i)=>mask&(1<<i)).join(" ＋ ");
+    show("first",why.length?format(why[0]):"集計では不足");
+    el("alt-row").style.display=why.length>1?"flex":"none";
+    show("alt",why.slice(1).map(format).join(" または "));
+    el("risk-row").style.display=risk.length?"grid":"none";
+    show("risk",risk.map(format).join(" ／ "));
+    if(save&&window.openai?.setWidgetState)
+      window.openai.setWidgetState({modelContent:{kind,seen,rows:[...rows]},privateContent:null}).catch(()=>{});
+  }
+  presets.forEach((button,i)=>button.onclick=()=>{rows=[...cases[i][0]];seen=cases[i][1];draw(true)});
+  kinds.forEach((button,i)=>button.onclick=()=>{kind=i;draw(true)});
+  function restore(state){
+    const s=state?.modelContent;
+    if(s&&[0,1].includes(s.kind)&&Number.isInteger(s.seen)&&s.seen>=0&&s.seen<16&&Array.isArray(s.rows)&&s.rows.length===4&&
+      s.rows.every(r=>Number.isInteger(r)&&r>=0&&r<12)){kind=s.kind;seen=s.seen;rows=[...s.rows]}
+    draw(false);
+  }
+  restore(window.openai?.widgetState);
+  window.addEventListener("openai:set_globals",e=>restore(e.detail?.globals?.widgetState));
+})();
+</script>
+</div>
+<!-- end inline -->
+<p>「集計だけ」は4つの件数のみを使います。「既知」は編集や追加確認で既に見た行です。変更の組は、ほかの件数が同じままでも結論が覆る可能性がある組です。すべての変更が結論を変えるわけではありません。</p>
+</html>

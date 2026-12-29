@@ -6,7 +6,7 @@ internal static class Measure
 {
     static long checksum;
 
-    static void Time(string label, int n, Func<long> test)
+    internal static void Time(string label, int n, Func<long> test)
     {
         long Batch()
         {

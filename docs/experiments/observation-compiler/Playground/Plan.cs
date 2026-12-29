@@ -5,7 +5,7 @@ internal sealed partial class Plan<T>
     public Schema<T> Schema { get; }
     public Basis Counts { get; }
     public PositionPlan? Positions { get; }
-    private readonly int[] keys;
+    private readonly int[] keys, requested;
     private readonly Formula?[] formulas;
     private readonly int keyMask, firstMask;
 
@@ -13,6 +13,7 @@ internal sealed partial class Plan<T>
     {
         Schema = schema;
         var ids = count.Select(Id).Distinct().ToArray();
+        requested = ids;
         var order = first.Select(Id).Distinct().ToArray();
         Counts = new(schema.Signatures, ids);
         keys = Counts.Keys;
@@ -60,6 +61,9 @@ internal sealed partial class Plan<T>
             threshold.Read(Detach(), data, index, k, trace);
 
         public AnswerData Detach() => new(plan, Length, counts, index);
+        // Keep the user's named facts even if a smaller basis stores their values.
+        public Observation Observe(Condition<T> target, int atLeast) =>
+            new(plan, plan.Id(target), atLeast, Length, plan.requested);
         public int Length => data.Length;
         public T this[int i] => data[i];
         public long Payload => (counts.Length + (totals?.Length ?? 0)) * sizeof(int) + (index?.PayloadBytes ?? 0);

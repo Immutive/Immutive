@@ -1,4 +1,53 @@
-# 高額かつ延滞の注文を数えるには、どの明細を読み直す必要があるか
+# どの条件が変わったら、もう一度明細を確認する必要があるか
+
+## 最短の根拠を失っても、結論が残るとき
+
+このディレクトリで .NET 10 SDK を使う。別のファイル名で再生成できる。
+
+```sh
+dotnet run --project Playground -c Release -- --decisions decisions.html
+dotnet run --project Playground -c Release -- --evidence
+DOTNET_TieredCompilation=0 dotnet run --project Playground -c Release -- --evidence --bench
+```
+
+`decisions.html` を開く。高額・延滞・要確認がそろう注文が1件以上あるかを調べる。「緊急」は10万円以上で延滞・要確認の注文。緊急1件だけで答えは「あり」。緊急が消えても、4件中、高額・延滞・要確認が各3件なら、3条件のうちどれかを外せるのは最大3件。少なくとも1件は残る。
+
+「3番を変更」と「1番を変更」を比べる。いずれも「緊急なし」から要確認を1つ外した例。集計だけだと0〜2件。3番はもともと期限内だったので、変更しても前の該当行が残る。1番は該当していたので、最後の1件を失った可能性がある。2番と3番を「見る」と「なし」に絞れる。
+
+```csharp
+using static BillsIndex;
+
+var plan = new Plan<Bill>(Rules, count: [Large, Late, Flag, Urgent], first: []);
+var rows = plan.Capture(DecisionCases.Initial);
+var question = rows.Observe(Joint, atLeast: 1);
+var proof = question.Explain(rows.Detach());
+// proof.Explanations は Urgent または Large + Late + Flag
+// proof.Risks は Urgent と、残りのうちどれか1つの組
+bool risk = proof.MayChange(Urgent);           // false
+var next = rows.Set(0, rows[0] with { Yen = 20_000 });
+var check = proof.Check(next.Detach());        // Preserved
+
+var watch = question.Track(next);
+var a = watch.Set(2, next[2] with { Review = false }); // Yes == true
+var b = watch.Set(0, next[0] with { Review = false }); // Yes == null
+var after = b.Inspect(1).Inspect(2);                  // Yes == false
+```
+
+[業務コード](Playground/EvidenceModels.cs) は型と述語を定義する。生成器が各行で実現できる真偽の組を導き、[汎用部分](Playground/Observation.cs) がその組から次を求める。呼び出し側が総数、どの件数を使うか、質問と基準を選ぶ。式を追加したら再ビルドする。
+
+- [#350](https://github.com/Immutive/Immutive/issues/350) 総数と質問を固定し、指定した件数のどれを残せば答えが確定するか全ての部分集合を調べる。1つでも外すと不足する根拠を、使う件数の少ない順に返す。最短が複数の場合もある。情報が足りないときは `proof.Example(false)` と `proof.Example(true)` で両端を実現する行を作る。中間の全整数が可能とは限らない。
+- [#353](https://github.com/Immutive/Immutive/issues/353) 変わり得る項目以外を固定しても反対の答えが可能なら、その変更は要注意。これはどの根拠も少なくとも1項目が動き得る場合と一致する。`MayChange` は任意の置換が可能なときの予告。`Check` は同じ計画の新しい集計を比較し、根拠が無傷、値が変わっても同じ項目で証明、別の根拠で証明、反転、指定した集計では不足を区別する。新しい版の根拠は改めて `Explain` で得る。
+- [#354](https://github.com/Immutive/Immutive/issues/354) `Track` 以降に編集・確認した位置だけを覚え、未確認の件数と行数で同じ問いを解く。再編集では既知の寄与だけを更新する。未確認の行は独立で、達成できる上下限に既知の該当数を足す。追加の位置集合は見た行数に応じて増える。最初から質問が決まっていれば `count` に `Joint` を加える方が単純である。
+
+### 適用範囲と限界
+
+1〜8件数に限定。[一般の計算](Playground/Evidence.cs) は行を1つずつ加え、同じ件数の組に到達したときは最小・最大と代表例を残す。各段の到達数を S、行分類数を C、件数の種類を F とすれば、各段で最大 S×C 回、最後に最大 S×2^F 回の更新。64行か計100万回の上限を超えたら `SearchLimit` で打ち切る。これと反例が実在する `Yes == null` は別の結果。
+
+[大規模向けの計算](Playground/Box.cs) は、独立な真偽値の論理積（否定を含む）と、その中の特定の1組を表す任意の補助条件1つに対応する。分類からこの性質を検査できた場合だけ、補助条件で確定した行を引き、残りで各条件の不一致を可能な限り重ねるか分散させる。上下限の計算は O(F)、根拠の列挙は O(F × 2^F)。反例の行への展開は4,096行まで。一般の計算では未確認行数が変わるたびに表を作り直す。
+
+固定長で各行を自由に選べることが前提。人の承認、期限、途中で一度でも違反したか、行間の制約を推定しない。未確定でも、指定外の集計や別の索引を使えば答えが出る場合がある。スナップショットの初回作成では原本を全件読む。
+
+## 前回の例　高額かつ延滞の注文を数える
 
 分野ごとに書くのは [行の型と C# の条件](Playground/Examples.cs)。何を覚えておくか、後から何を知りたいかを [呼び出し側](Playground/Program.cs) で選ぶ。受注と設備の両方で同じ仕組みを試した。
 
