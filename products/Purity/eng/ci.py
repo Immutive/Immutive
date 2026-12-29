@@ -94,6 +94,29 @@ EXCEPTION_PROBE = """using System;
 using System.Runtime.CompilerServices;
 using Immutive.Purity;
 
+readonly struct Units
+{
+    private readonly int count;
+
+    [Pure, MethodImpl(MethodImplOptions.NoInlining)]
+    public Units(int count)
+    {
+        if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+        this.count = count;
+    }
+
+    [Pure]
+    public int Required
+    {
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        get
+        {
+            if (count == 0) throw new InvalidOperationException("No units");
+            return count;
+        }
+    }
+}
+
 static class ExceptionCheck
 {
     [Pure] static int Magnitude(int x) => Math.Abs(x);
@@ -125,6 +148,24 @@ static class ExceptionCheck
             throw new InvalidOperationException("Missing overflow");
         }
         catch (OverflowException) { }
+
+        if (new Units(3).Required != 3) throw new InvalidOperationException("Changed unit count");
+        try
+        {
+            _ = new Units(-1);
+            throw new InvalidOperationException("Missing constructor exception");
+        }
+        catch (ArgumentOutOfRangeException error) when (
+            error.GetType() == typeof(ArgumentOutOfRangeException) && error.ParamName == "count" &&
+            error.StackTrace?.Contains("Units..ctor(") == true) { }
+        try
+        {
+            _ = new Units(0).Required;
+            throw new InvalidOperationException("Missing getter exception");
+        }
+        catch (InvalidOperationException error) when (
+            error.GetType() == typeof(InvalidOperationException) && error.Message == "No units" &&
+            error.StackTrace?.Contains("Units.get_Required(") == true) { }
 
         if (Fail(1) != 1) throw new InvalidOperationException("Changed return value");
         try
@@ -162,9 +203,9 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    _, check, rule, external, snapshot, defaults = [code for lang, code in english if lang == "csharp"]
-    setup["invariants-output"], setup["external-output"], setup["snapshot-output"], setup["defaults-output"] = [
-        code for lang, code in english if lang == "text"]
+    _, check, rule, external, snapshot, defaults, construction = [code for lang, code in english if lang == "csharp"]
+    (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
+     setup["defaults-output"], setup["construction-output"]) = [code for lang, code in english if lang == "text"]
     for example, snippet in (("QuickStart", check), ("InvariantRules", rule)):
         program = (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8")
         if textwrap.indent(snippet, "    ") not in program:
@@ -173,8 +214,9 @@ def inspect_package(package):
         raise ValueError("The guides differ from the executable ExternalRules example")
     if snapshot not in (ROOT / "examples/SnapshotRules/Program.cs").read_text(encoding="utf-8"):
         raise ValueError("The guides differ from the executable SnapshotRules example")
-    if defaults != (ROOT / "examples/DefaultRules/Program.cs").read_text(encoding="utf-8"):
-        raise ValueError("The guides differ from the executable DefaultRules example")
+    for example, program in (("DefaultRules", defaults), ("ConstructionRules", construction)):
+        if program != (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8"):
+            raise ValueError(f"The guides differ from the executable {example} example")
     return setup
 
 
@@ -275,6 +317,7 @@ def consume(package, root, sdk, framework, examples):
     (root / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
     env = dict(os.environ, NUGET_PACKAGES=str(root / "packages"))
     check_external(package, root / "ExternalRules", framework, env, examples)
+    check_construction(package, root, sdk, framework, examples)
     root = root / "QuickStart"
     root.mkdir()
     shutil.copy(EXAMPLE / "QuickStart.csproj", root)
@@ -305,7 +348,8 @@ def consume(package, root, sdk, framework, examples):
 
     # The compiler reports the throw, and the caller still observes the original exception.
     probe.write_text(EXCEPTION_PROBE, encoding="utf-8")
-    build("exception", [("ExceptionCheck.Fail", "PURE002", "note"), ("ExceptionCheck.Magnitude", "PURE002", "note")],
+    build("exception", [("ExceptionCheck.Fail", "PURE002", "note"), ("ExceptionCheck.Magnitude", "PURE002", "note"),
+                        ("Units.Units", "PURE002", "note"), ("Units.Required", "PURE002", "note")],
           "-p:StartupObject=ExceptionCheck")
     checked = subprocess.check_output(["dotnet", app], cwd=root, env=env, text=True).splitlines()
     if checked != ["PASS exception type, parameter and throwing frame"]:
@@ -343,6 +387,22 @@ public static class Fees
 """
 
 
+def unsafe_construction(source):
+    return source.replace("CurrentYear = currentYear;", "CurrentYear = DateTime.UtcNow.Year;").replace(
+        "Years => CurrentYear", "Years => DateTime.UtcNow.Year")
+
+
+def check_construction(package, root, sdk, framework, examples):
+    edit = verify_model(package, root, sdk, framework, examples, "ConstructionRules", "construction-output")
+    # Both the declaration and its caller must be diagnosed for each clock read.
+    edit("clock", unsafe_construction,
+         [("Membership.Membership", "PURE001", "error"), ("Membership.AsOf", "PURE001", "error"),
+          ("Membership.Years", "PURE001", "error"), ("Membership.IsEligible", "PURE001", "error")])
+    # Start again from the safe body. The boundary alone must rule out the factory.
+    edit("impure", lambda source: source.replace("public Membership(", "[Impure] public Membership("),
+         [("Membership.AsOf", "PURE001", "error")])
+
+
 def check_snapshots(package, root, examples):
     # Keep the package standalone. Only these consumers install both analyzers.
     project = ROOT.parent / "Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
@@ -351,21 +411,25 @@ def check_snapshots(package, root, examples):
     subprocess.run(["dotnet", "pack", project, "-c", "Release", "-o", package.parent,
                     "--artifacts-path", root / "snapshot-build"], cwd=ROOT, check=True)
     for sdk, framework in TARGETS:
-        check_orders(package, root, sdk, framework, examples, "SnapshotRules", "snapshot-output", unsafe_snapshot,
-                     [("Draft.Quantities", "IMM001", "error"), ("Line.Total", "PURE001", "error"),
-                      ("Orders.HasBulk", "PURE001", "error"), ("Orders.Limit", "PURE002", "error"),
-                      ("Source.Unknown", "PURE003", "error")])
-        check_orders(package, root, sdk, framework, examples, "DefaultRules", "defaults-output", unsafe_defaults,
-                     [("Draft.Quantity", "IMM001", "warning"), ("Order.IsCurrent", "PURE001", "error"),
-                      ("Fees.Rate", "PURE001", "error"), ("Fees.Direction", "PURE003", "error")])
+        edit = verify_model(package, root, sdk, framework, examples, "SnapshotRules", "snapshot-output",
+                            companion="Immutive.Immutability")
+        edit("unsafe", unsafe_snapshot,
+             [("Draft.Quantities", "IMM001", "error"), ("Line.Total", "PURE001", "error"),
+              ("Orders.HasBulk", "PURE001", "error"), ("Orders.Limit", "PURE002", "error"),
+              ("Source.Unknown", "PURE003", "error")])
+        edit = verify_model(package, root, sdk, framework, examples, "DefaultRules", "defaults-output",
+                            companion="Immutive.Immutability")
+        edit("unsafe", unsafe_defaults,
+             [("Draft.Quantity", "IMM001", "warning"), ("Order.IsCurrent", "PURE001", "error"),
+              ("Fees.Rate", "PURE001", "error"), ("Fees.Direction", "PURE003", "error")])
 
 
-def check_orders(package, root, sdk, framework, examples, name, output_key, unsafe, expected):
+def verify_model(package, root, sdk, framework, examples, name, output_key, companion=None):
     app = root / name / framework
     shutil.copytree(ROOT / "examples" / name, app, ignore=shutil.ignore_patterns("bin", "obj"))
     (app / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
     env = dict(os.environ, NUGET_PACKAGES=str(app.parent / "packages" / framework))
-    build = restore(package, app, framework, env, examples, companion="Immutive.Immutability")
+    build = restore(package, app, framework, env, examples, companion=companion)
     build("verified", [])
     output = app / "bin/Release" / framework
     dll = output / f"{name}.dll"
@@ -375,9 +439,14 @@ def check_orders(package, root, sdk, framework, examples, name, output_key, unsa
     if lines != examples[output_key].splitlines():
         raise ValueError(f"Unexpected {name} output {lines}")
     source = app / "Program.cs"
-    source.write_text(unsafe(source.read_text(encoding="utf-8")), encoding="utf-8")
-    build("unsafe", expected)
-    print(f"PASS {name} on {framework} (immutable state, calculations and unsafe edits)", flush=True)
+    original = source.read_text(encoding="utf-8")
+
+    def edit(stage, transform, expected):
+        source.write_text(transform(original), encoding="utf-8")
+        build(stage, expected)
+        print(f"PASS {name} on {framework} (verified output and {stage} edit)", flush=True)
+
+    return edit
 
 
 def check_invariants(package, root, examples):

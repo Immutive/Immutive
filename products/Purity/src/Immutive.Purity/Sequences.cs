@@ -125,8 +125,8 @@ internal sealed partial class Inspection
             Report(PurityAnalyzer.Effect, lambda.Syntax.GetLocation(), "evaluates an [Impure] lambda");
             return;
         }
-        if (method.IsAsync || method.RefKind != RefKind.None || !Scalar(method.ReturnType) ||
-            method.Parameters.Any(p => p.RefKind != RefKind.None || !(Scalar(p.Type) || Row(p.Type))))
+        if (method.IsAsync || method.RefKind != RefKind.None || !Input(method.ReturnType) ||
+            method.Parameters.Any(p => p.RefKind != RefKind.None || !Value(p.Type)))
         {
             Report(PurityAnalyzer.Unknown, lambda.Syntax.GetLocation(), "unsupported lambda signature");
             return;

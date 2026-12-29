@@ -2,7 +2,7 @@
 
 C# の計算結果を変える隠れた入力を見つけます。検査を指定した関数が別の関数を通して可変の税率を読むと、読み取り箇所と呼び出し経路がわかります。
 
-[English](README.md) ・ [実行例](examples/QuickStart/Program.cs) ・ [アセンブリ全体で使う例](examples/DefaultRules/Program.cs)
+[English](README.md) ・ [実行例](examples/QuickStart/Program.cs) ・ [アセンブリ全体で使う例](examples/DefaultRules/Program.cs) ・ [値を作る例](examples/ConstructionRules/Program.cs)
 
 ## 計算を検査する
 
@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.6" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="0.1.0-alpha.7" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -54,7 +54,7 @@ static class Invoice
 
 `[assembly: PureByDefault]` を付けると PURE001、PURE003、PURE004 が既定でエラーになり、PURE002 と PURE005 は情報のままです。警告から始める場合は `.editorconfig` でルールごとに指定します。
 
-指定したメソッドやラムダ式ごとに PURE001、PURE003、PURE002 の優先順で主な診断を1件報告します。修正後に再ビルドして残る診断を確認します。PURE004 は未使用の宣言にも出ます。PURE005 は検査でたどった該当の呼び出しに別途出ます。情報レベルはコンソールに表示されない場合があります。次の `.editorconfig` で問題をビルドエラーにできます。利用者の仮定に頼る呼び出しも禁止する場合は `dotnet_diagnostic.PURE005.severity = error` を追加します。
+検査対象のメンバーやラムダ式ごとに PURE001、PURE003、PURE002 の優先順で主な診断を1件報告します。修正後に再ビルドして残る診断を確認します。PURE004 は未使用の宣言にも出ます。PURE005 は検査でたどった該当の呼び出しに別途出ます。情報レベルはコンソールに表示されない場合があります。次の `.editorconfig` で問題をビルドエラーにできます。利用者の仮定に頼る呼び出しも禁止する場合は `dotnet_diagnostic.PURE005.severity = error` を追加します。
 
 ```ini
 [*.cs]
@@ -213,7 +213,7 @@ Limited quantity: 12
 ### どこに属性を付けるか
 
 - 1つの計算には `[Pure]` を直接付けます。readonly 構造体、または読み取り専用のフィールドを持つ構造体の `readonly` メソッドを検査できます。たとえば `[Pure] public readonly int Age(int start) => Environment.TickCount - start;` では時計を読むため PURE001 が出ます。
-- 計算をまとめたクラスや構造体には `[Pure]` を1つ付けます。partial を含め、その型が直接宣言した通常のメソッドをそれぞれ検査します。メソッドにも同じ属性があっても検査は1回です。コンストラクター、アクセサー、合成されたメソッド、入れ子の型、継承先は一括指定の対象外です。呼び出した getter やヘルパーは引き続きたどります。
+- クラスや構造体に `[Pure]` を付けると、partial を含め、その型が直接宣言した通常のメソッド、インスタンスコンストラクター、実装を持つ getter を検査します。個別指定があっても同じ宣言は1回だけ検査します。入れ子の型や継承先には引き継ぎません。
 - `[Immutable]` だけでは各メソッドの検査は始まりません。現在のコンパイルで定義した `[Immutable]` の付いた sealed クラスは、基底が object で、Purity が各フィールドの型と読み取り専用であることを確認できた場合に入力として使えます。参照型の引数は `s is not null` などで確認してからメンバーを読みます。検査を抑制したり `[AssumeImmutable]` を付けたりしても Purity の検査を省略できません。
 - 例の `Line.Total` に `Environment.TickCount` を混ぜると PURE001 が出ます。明細に可変の配列を追加すると Immutability は IMM001 を出し、Purity はその明細を使う計算を未確認とします。価格や時刻は引数、複数の数量は `ImmutableArray<int>` で渡せます。
 
@@ -279,23 +279,74 @@ Current year: True
 ### 検査する範囲と例外の指定
 
 - メソッド、直接宣言した型、アセンブリの順に指定を探します。`[Impure]` の型の中でも、計算するメソッドに `[Pure]` を付けて検査できます。同じ宣言の `[Pure]` と `[Impure]` は競合します。入れ子の型には独自の指定とアセンブリの既定値が適用されます。
-- `[PureByDefault]` はソースで直接宣言した通常のメソッドを選びます。通常の Main で入出力を行う場合は `[Impure]` を付けます。トップレベルの文、コンストラクター、アクセサー、ローカル関数、ラムダ式、生成コードは既定の個別検査の対象外です。検査中の呼び出しでは生成されたヘルパーや getter、対応するラムダ式の本体もたどります。未対応の処理には PURE003 が出ます。
+- `[PureByDefault]` はソースで宣言した通常メソッド、主コンストラクターを含むインスタンスコンストラクター、式やブロックで実装した getter を選びます。alpha.6 から更新すると、未使用の宣言でも新たにエラーが出る場合があります。自動 getter は個別に指定した場合に単独で検査し、読み出す側でも格納状態を調べます。入出力を行う Main には `[Impure]` を付けます。トップレベルの文、静的コンストラクター、setter、ローカル関数、ラムダ式、生成コードは既定の個別検査の対象外です。呼び出されたヘルパーや対応するラムダ式はたどります。
 - `[Impure]` は副作用を許す境界です。上の `IsCurrent` で `Year == Clock.Year()` と書くと PURE001 が出ます。呼び出し先が定数を返すだけでも同じです。型全体の `[Impure]` は自動プロパティの getter も含みます。計算が保存済みの値を使う型では、入出力を行うメソッドだけに付けます。既定検査では間接的な依存を呼び出し元の式に表示し、関連箇所に原因を残します。別 DLL のメタデータに残っている明示的な境界も尊重し、`AssumePure` で上書きできません。別 DLL の `[Pure]` だけでは外部実装を信頼しません。
 - `[Mutable]` は型自身の不変性検査を外します。その型を保存するモデルの検査や計算の検査は残ります。下書きから `[Mutable]` を外すと、書き換え可能な Quantity に対して IMM001 が出ます。既定で検査する sealed クラスにも、Purity は明示的な `[Immutable]` と同じフィールド検査を行います。
 - どちらの既定値も参照側のアセンブリには伝わりません。移行を取りやめる場合は該当するアセンブリ属性を外します。個別に付けた `[Pure]` や `[Immutable]` の検査は続きます。
+
+## 値を組み立てて結果を読み出す
+
+入会年と判定年の差が5以上なら対象とします。2018年に入会した人を2024年時点で判定するので、いつ実行しても差は6です。月日は使いません。この例は Purity 単独で動きます。
+
+```csharp
+using Immutive.Purity;
+
+[assembly: PureByDefault]
+
+var member = Membership.AsOf(2018, 2024);
+Console.WriteLine($"Years: {member.Years}");
+Console.WriteLine($"Eligible: {Membership.IsEligible(member)}");
+
+public readonly struct Membership
+{
+    public Membership(int joinedYear, int currentYear)
+    {
+        JoinedYear = joinedYear;
+        CurrentYear = currentYear;
+    }
+
+    public int JoinedYear { get; }
+    public int CurrentYear { get; }
+    public int Years => CurrentYear - JoinedYear;
+
+    public static Membership AsOf(int joinedYear, int currentYear) => new(joinedYear, currentYear);
+    public static bool IsEligible(Membership member) => member.Years >= 5;
+}
+```
+
+```sh
+dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
+dotnet restore examples/ConstructionRules --source ./bin/feed
+dotnet run --project examples/ConstructionRules --no-restore
+```
+
+```text
+Years: 6
+Eligible: True
+```
+
+- コンストラクターの代入を `CurrentYear = DateTime.UtcNow.Year;` に変えると、時計を読む箇所と `AsOf` の `new` に PURE001 が出ます。判定年は呼び出し側から渡します。
+- `Years` を `DateTime.UtcNow.Year - JoinedYear` に変えると、getter と `IsEligible` の読み出しに PURE001 が出ます。保存した `CurrentYear` を使うと同じ時点で判定できます。
+- 検査を個別に選ぶ場合はコンストラクター、プロパティ、または `[Pure] get` のように getter に指定します。主コンストラクターには型宣言の前に `[method: Pure]` を付けます。`[Impure]` も同じ場所で使えます。getter、プロパティ、直接の宣言型、アセンブリの順で指定が優先されます。
+
+### 生成時に確認すること
+
+- 明示的な `new Membership(...)` と型を省略した `new(...)` のどちらでも、引数、コンストラクター本体、`this(...)` の委譲先、各 partial 宣言にあるインスタンスのフィールドとプロパティの初期化式を検査します。引数のない暗黙のクラスコンストラクターでも初期化式をたどります。初期化式の問題はコンストラクターまたは型の名前に表示し、関連箇所に原因を示します。構造体のゼロ初期化では初期化式は実行されません。
+- readonly フィールドや自動プロパティへの自分自身の初期代入と、生成直後のオブジェクト初期化子による自動 `init` への代入を扱います。代入する式も検査します。外部の可変な静的フィールドへの書き込みは PURE001 です。独自の `init`、コレクション初期化子、未確認の基底型、ファイナライザーを持つ型は PURE003 の対象です。
+- 検証したモデルと対応する `ImmutableArray<T>` はローカル変数や戻り値に使えます。独自の getter が配列を返せても、別々に読み出した配列が同一であることを前提に LINQ の事前判定を省略することはできません。参照型にはこのコンパイルの sealed クラスまたは sealed record と、前述の不変性の指定と格納状態の検査が必要です。生成のたびに参照は異なります。参照同一性に依存する比較は未確認です。結果を共有しても同じ振る舞いになるとは限りません。
 
 ## 例外とスタックトレース
 
 どの呼び出しでも、例外で呼び出し元へ制御が移る可能性を残します。PURE002 はコードからわかる原因を知らせます。引数だけに依存する計算で、意図して `throw new ArgumentOutOfRangeException(nameof(n))` と書く場合もあります。診断がなくても正常終了は保証されません。
 
-Analyzer はメソッドをラップせず、例外の捕捉・再送出や結果のキャッシュも行いません。呼び出し側で元の例外とスタックを調べられます。実際に見えるフレームはインライン化などの影響を受けます。パッケージ試験では送出元のインライン化を止め、例外型、引数名、発生元のフレームを照合します。
+Analyzer はメソッドをラップせず、例外の捕捉・再送出や結果のキャッシュも行いません。呼び出し側で元の例外とスタックを調べられます。実際に見えるフレームはインライン化などの影響を受けます。パッケージ試験ではメソッド、コンストラクター、getter のインライン化を止め、例外型、引数名、発生元のフレームを照合します。
 
-System.Exception、InvalidOperationException、ArgumentException、ArgumentNullException、ArgumentOutOfRangeException、OverflowException、DivideByZeroException を、引数なしまたは定数文字列で直接生成して投げる場合に対応します。その他のコンストラクター、例外処理、再送出は未確認です。メッセージを組み立てる式に外部状態の参照があれば検査します。
+System.Exception、InvalidOperationException、ArgumentException、ArgumentNullException、ArgumentOutOfRangeException、OverflowException、DivideByZeroException を、引数なしまたは定数文字列で直接生成して投げる場合に対応します。その他の例外コンストラクター、例外処理、再送出は未確認です。メッセージを組み立てる式に外部状態の参照があれば検査します。
 
 ## 対応範囲と検証
 
-- 通常のメソッド、ラムダ式、クラス、構造体に `Immutive.Purity.PureAttribute` を付けます。同じ短い名前の別属性は対象外です。同じコンパイル内のヘルパーや対応する getter は属性がなくてもたどります。
-- bool、int、long、decimal、string、列挙型の戻り値、これらの型の値渡し引数と前述の入力に対応します。ジェネリックや循環を含む独自の型、未対応のフィールドは未確認です。入力の検査では型とフィールドを合わせて256件まで調べます。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。
-- 未対応のシグネチャや外部実装、型初期化、再帰、解析の上限到達は PURE003 です。指定したメソッドやラムダ式ごとに演算4,096件、探索の深さ128段を上限とします。個々の事前判定は値渡し引数について、最大256ステップ、論理条件の深さ64まで調べます。条件を確認できない場合は診断が残ります。
+- 通常のメソッド、インスタンスコンストラクター、プロパティ、getter、ラムダ式、クラス、構造体に `Immutive.Purity.PureAttribute` を付けます。同じ短い名前の別属性は対象外です。同じコンパイル内のヘルパーや対応する getter は属性がなくてもたどります。
+- bool、int、long、decimal、string、列挙型、検証したモデルの戻り値、これらの型の値渡し引数と前述の入力に対応します。ジェネリックや循環を含む独自の型、未対応のフィールドは未確認です。入力の検査では型とフィールドを合わせて256件まで調べます。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。
+- 未対応のシグネチャや外部実装、型初期化、再帰、解析の上限到達は PURE003 です。検査対象のメンバーやラムダ式ごとに演算4,096件、探索の深さ128段を上限とします。個々の事前判定は値渡し引数について、最大256ステップ、論理条件の深さ64まで調べます。条件を確認できない場合は診断が残ります。
 - 診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。
 - このディレクトリで `python3 -B eng/ci.py` を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。

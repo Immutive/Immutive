@@ -130,7 +130,84 @@ internal static class Defaults
             """, [(Effect, "Data.Load()")], enabled: false);
         await Check("getter reaches boundary", input + """
             class Rules { static int Cost => Data.Load(); static int Compute() => Cost; }
-            """, [(Effect, "Cost")]);
+            """, [(Effect, "Data.Load()"), (Effect, "Cost")]);
+        await Check("unread getters", """
+            class Data
+            {
+                static int Clock => Environment.TickCount;
+                static int Value { get { return State.Value; } }
+                static int Sign { get => Math.Sign(1); }
+                static int Missing => throw new InvalidOperationException();
+            }
+            """, [(Effect, "Environment.TickCount"), (Effect, "State.Value"), (Unknown, "Math.Sign(1)"),
+                (Risk, "throw new InvalidOperationException()")]);
+        await Check("unmarked getter", "class Data { static int Rate => State.Value; }", enabled: false);
+        await Check("getter opt-in", """
+            [Pure] static class Data { public static int Rate => State.Value; }
+            class Rules
+            {
+                [Pure] static int Price => Environment.TickCount;
+                static int Cost { [Pure] get => Data.Rate; }
+            }
+            """, [(Effect, "State.Value"), (Effect, "Environment.TickCount"), (Effect, "State.Value")], enabled: false);
+        await Check("getter and property override outer scopes", """
+            [Impure] static class Data
+            {
+                [Pure] public static int Good => 10;
+                [Impure] public static int Price { [Pure] get => State.Value; }
+                [Pure] public static int Cost { [Impure] get => Environment.TickCount; }
+            }
+            class Rules { static int Read() => Data.Cost + Data.Good; }
+            """, [(Effect, "State.Value"), (Effect, "Data.Cost")]);
+        await Check("immutable storage and calculated properties", """
+            readonly struct Line
+            {
+                [Pure] public int Price { get; }
+                public int Count { [Pure] get; }
+                public long Total => (long)Price * Count;
+                public int Whole { get { return Count; } }
+            }
+            """);
+        await Check("storage alone is not a calculated getter", """
+            class Draft { public int Price { get; set; } }
+            """);
+        await Check("property boundary on storage and expression", """
+            readonly struct Data
+            {
+                [Impure] public int Price { get; }
+                [Impure] public static int Rate => Environment.TickCount;
+                public int Tax => Price;
+                public static int Read() => Rate;
+            }
+            """, [(Effect, "Price"), (Effect, "Rate")]);
+        await Check("getter in another document", """
+            class Rules { static int Compute() => Data.Price; }
+            """, [(Effect, "State.Value"), (Effect, "Data.Price")],
+            other: "static class Data { public static int Price => State.Value; }", trace: "State.Value");
+        await Check("generated getter only followed", """
+            class Rules { static int Compute() => Data.Price; }
+            """, [(Effect, "Data.Price")], generated: true,
+            other: "static class Data { public static int Price => State.Value; }");
+        await Check("partial getter", """
+            partial class Data { public static partial int Price { get; } }
+            """, [(Effect, "State.Value")],
+            other: "partial class Data { public static partial int Price => State.Value; }");
+        await Check("property conflict", "class Data { [Pure, Impure] static int Price => 1; }", conflict: "Price");
+        await Check("getter conflict", "class Data { static int Price { [Pure, Impure] get => 1; } }", conflict: "get_Price");
+        await Check("positional property boundary", """
+            readonly record struct Data([property: Impure] int Price) { public int Read() => Price; }
+            """, [(Effect, "Price")]);
+        await Check("positional property conflict", """
+            readonly record struct Data([property: Pure, Impure] int Price);
+            """, conflict: "Price");
+        await Check("primary constructor conflict", """
+            [method: Pure, Impure] readonly record struct Data(int Price);
+            """, conflict: ".ctor");
+        await Check("unsupported explicit static constructor", """
+            class Data { [Pure] static Data() {} }
+            """, [(Unknown, "Pure")], enabled: false);
+        await Check("unsupported setter", "class Data { int Price { [Pure] set {} } }",
+            [(Unknown, "Pure")], enabled: false);
         await Check("impure getter", """
             static class Data { public static int Price { [Impure] get => 1; } }
             class Rules { static int Compute() => Data.Price; }
@@ -177,6 +254,28 @@ internal static class Defaults
             [(Effect, "Data.Load()")], generated: true,
             other: "static class Data { public static int Load() => Environment.TickCount; }");
         await Check("generated impure helper", consumer, [(Effect, "Data.Load()")], generated: true, other: input);
+        const string initializer = "sealed partial class Stamp { public readonly int Time = State.Value; }";
+        await Check("generated constructor with authored field", initializer,
+            [(Effect, "Stamp")], trace: "State.Value", generated: true,
+            other: "sealed partial class Stamp { public Stamp() {} }");
+        await Check("generated chain and overloads share an authored initializer", """
+            readonly partial struct Stamp { public int Time { get; } = State.Value; }
+            """, [(Effect, "Stamp")], trace: "State.Value", generated: true, other: """
+            readonly partial struct Stamp
+            {
+                public Stamp(int n) : this(n, 0) {}
+                public Stamp(int n, int m) {}
+                public Stamp(string text) {}
+            }
+            """);
+        await Check("generated constructor excluded", initializer, generated: true,
+            other: "sealed partial class Stamp { [Impure] public Stamp() {} }");
+        await Check("type exclusion still applies to generated constructor", "[Impure] " + initializer,
+            generated: true, other: "sealed partial class Stamp { public Stamp() {} }");
+        await Check("authored constructor already checks the initializer", initializer + """
+            sealed partial class Stamp { public Stamp(int n) {} }
+            """, [(Effect, "Stamp")], trace: "State.Value", generated: true,
+            other: "sealed partial class Stamp { public Stamp() {} }");
 
         await Check("method conflict", """
             class Rules { [Pure, Impure] static int Bad() => 42; }
@@ -201,18 +300,18 @@ internal static class Defaults
         await Check("both defaults", models + line);
         await Check("immutability default alone", models + clock, enabled: false);
         await Check("explicit purity with default data", models + "[Pure] " + line, enabled: false);
-        await Check("pure default alone cannot certify a class", line, [(Unknown, "Total")]);
-        await Check("mutable excluded model", models + "[Mutable] " + line, [(Unknown, "Total")]);
+        await Check("pure default alone cannot certify a class", line, [(Unknown, "Line"), (Unknown, "Total")]);
+        await Check("mutable excluded model", models + "[Mutable] " + line, [(Unknown, "Line"), (Unknown, "Total")]);
         await Check("mutable value type exclusion", models + """
             [Mutable] readonly record struct Line(int Price) { public int Total() => Price; }
-            """, [(Unknown, "Total")]);
+            """, [(Unknown, "Line"), (Unknown, "Total")]);
         await Check("implicit immutable model still checked", models + """
             sealed class Line { public int Price { get; set; } public int Total() => Price; }
             """, [(Unknown, "Total")]);
         await Check("excluded model as argument", models + """
             [Mutable] sealed record Line(int Price);
             static class Rules { static int Read(Line line) => line is null ? 0 : line.Price; }
-            """, [(Unknown, "Read")]);
+            """, [(Unknown, "Line"), (Unknown, "Read")]);
 
         // Vendor has its own generated marker types. Preserve its explicit
         // boundaries without importing the vendor's assembly-wide default.
@@ -220,9 +319,15 @@ internal static class Defaults
         var vendor = CSharpCompilation.Create("Vendor", [CSharpSyntaxTree.ParseText("""
             using Immutive.Purity;
             [assembly: PureByDefault]
+            public sealed class Ticket
+            {
+                [Impure] public Ticket() {}
+                [Pure] public Ticket(int id) {}
+            }
             public static class Vendor
             {
                 [Impure] public static int Read() => 42;
+                [Impure] public static int Price => 1;
                 public static int Tax(int x) => x;
             }
             [Impure] public static class Io
@@ -235,6 +340,15 @@ internal static class Defaults
             vendor, out var library, out var failures);
         if (failures.Length != 0 || !library.Emit(image).Success) throw new Exception("Vendor did not compile");
         var dll = MetadataReference.CreateFromImage(image.ToArray());
+        await Check("external constructor boundary", """
+            class Rules { static Ticket Issue() => new Ticket(); }
+            """, [(Effect, "new Ticket()")], external: dll);
+        await Check("external constructor body is not available", """
+            class Rules { static Ticket Issue(int id) => new Ticket(id); }
+            """, [(Unknown, "Issue")], external: dll);
+        await Check("external property boundary", """
+            class Rules { static int Read() => Vendor.Price; }
+            """, [(Effect, "Vendor.Price")], external: dll);
         await Check("consumer assumptions remain visible", """
             [assembly: AssumePure(typeof(Vendor), nameof(Vendor.Tax), typeof(int))]
             static class Rules { static int Cost(int p) => Vendor.Tax(p); }
@@ -296,7 +410,7 @@ internal static class Defaults
                 var live = await output.WithAnalyzers(analyzers).GetAnalyzerSemanticDiagnosticsAsync(
                     output.GetSemanticModel(trees[0]), null, CancellationToken.None);
                 if (!live.Any(d => d.Id == Effect && d.Location.SourceTree == trees[0] &&
-                    d.Location.SourceTree.GetText().ToString(d.Location.SourceSpan).Contains("Relay()") &&
+                    d.Location.SourceTree.GetText().ToString(d.Location.SourceSpan) == expected![^1].Site &&
                     d.AdditionalLocations.Any(l => l.SourceTree?.GetText().ToString(l.SourceSpan) == trace)))
                     throw new Exception($"{name}: missing indirect call and origin in live analysis: {string.Join(", ", live)}");
             }

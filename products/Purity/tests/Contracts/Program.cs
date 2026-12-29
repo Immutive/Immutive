@@ -13,6 +13,7 @@ var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 var passed = 0;
 await Defaults.Run(references, analyzers);
 await Members.Run(references, analyzers);
+await Construction.Run(references, analyzers);
 
 // Only the product's marker opts in. Use the same analyzer for every compilation,
 // including corrections where method names and call sites remain unchanged.

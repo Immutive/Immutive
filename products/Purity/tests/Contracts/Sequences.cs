@@ -131,6 +131,13 @@ internal static class Sequences
                 public bool Has(int floor) => !Other.IsDefault && Levels.Any(x => x > floor);
             }
             """);
+        await Check("read and return a verified array", "", extra: """
+            [Pure] readonly record struct Stock(ImmutableArray<int> Levels)
+            {
+                public ImmutableArray<int> Other => Levels;
+                public ImmutableArray<int> Read() { var values = Other; return values; }
+            }
+            """);
         await Check("custom getter is not storage", "", unknown, extra: """
             [Pure] readonly record struct Stock(ImmutableArray<int> Levels)
             {
