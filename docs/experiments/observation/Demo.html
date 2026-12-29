@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Immutive | 100万席の真ん中で</title>
+<style>
+:root{color-scheme:light dark;--foreground:CanvasText;--background:Canvas;--border:color-mix(in srgb,CanvasText 23%,Canvas);--primary:Highlight;--primary-foreground:HighlightText}
+body{font:16px/1.6 system-ui,sans-serif;margin:3em auto;max-width:720px;padding:0 14px}
+button,select{font:inherit;color:inherit;background:Canvas;min-height:44px;border:1px solid var(--border);border-radius:8px;padding:5px 10px}
+button,summary,select{cursor:pointer}
+button[aria-pressed=true]{color:HighlightText;background:Highlight}
+.viz-row,.viz-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.text-small{font-size:.85em}
+h2,h3{margin:0;font-weight:600}
+hr{border:0;border-top:1px solid var(--border);margin:1em 0}
+.form-label{display:grid;gap:6px}
+</style>
+<h2>100万席の真ん中で</h2>
+<p>○ は空席、× は予約済み。中央の8席を押して変更できます。残りはすべて予約済みです。</p>
+<!-- inline -->
+<div id="meaning-seats">
+<style>
+#meaning-seats{container-type:inline-size;display:grid;gap:14px}
+#meaning-seats .seats{display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#meaning-seats .bank{display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
+#meaning-seats .edge{grid-column:1/-1;text-align:center;color:var(--foreground)}
+#meaning-seats .outcome{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-variant-numeric:tabular-nums}
+#meaning-seats .outcome strong{text-align:end;font-weight:500}
+#meaning-seats .patterns{display:grid;gap:6px;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px}
+#meaning-seats .ask{display:grid;gap:10px}
+@container (max-width:455px){
+  #meaning-seats .seats{grid-template-columns:1fr}
+  #meaning-seats .patterns{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+</style>
+<div class="viz-row"><h3>中央の8席</h3><span class="text-small">○ 空席　× 予約済み</span></div>
+<div class="viz-controls" data-choices>
+  <button class="btn" data-seat-mask="112">左に3席</button>
+  <button class="btn" data-seat-mask="56">境目に3席</button>
+  <button class="btn" data-seat-mask="60">境目に4席</button>
+</div>
+<div class="seats">
+  <div class="bank"><span class="edge text-small">左の50万席の末尾</span></div>
+  <div class="bank"><span class="edge text-small">右の50万席の先頭</span></div>
+</div>
+<h3>3連席の記録で4連席を探す</h3>
+<div class="outcome" aria-live="polite">
+  <span>3連席の空き</span><strong data-three></strong>
+  <span>4連席の空き</span><strong data-four></strong>
+  <span>確認した区間</span><strong data-visits></strong>
+  <span>読み直した座席</span><strong data-read></strong>
+</div>
+<hr>
+<div class="ask">
+  <h3>別の方法で残した2バイトに質問</h3>
+  <div class="viz-controls">
+    <label class="form-label">連続する4席の条件
+      <select class="form-select" data-questions>
+        <option value="65535">どんな並びでも可</option>
+        <option value="32768">4席すべて空き</option>
+        <option value="59520">3席以上が空き</option>
+        <option value="512">両端だけ空き</option>
+        <option value="1024">○ × ○ × の順</option>
+        <option value="0">該当なし</option>
+        <option value="-1" disabled>自分で選んだ条件</option>
+      </select>
+    </label>
+  </div>
+  <div class="viz-row" aria-live="polite"><strong data-hit></strong><span data-example></span><span class="text-small">再読 0席</span></div>
+  <details><summary>対象の並びを選ぶ　<span data-accepted></span></summary>
+    <div class="patterns"></div>
+  </details>
+</div>
+<script>
+(()=>{
+  const root = document.getElementById("meaning-seats");
+  const find = selector => root.querySelector(selector);
+  const rows = __OUTCOMES__;
+  const menu = find("[data-questions]");
+  let seats = 56, accept = 32768;
+  const pattern = i => i.toString(2).padStart(4,"0").replaceAll("0","×").replaceAll("1","○");
+  const label = i => pattern(i).replaceAll("○","空き ").replaceAll("×","予約済み ");
+  const make = (parent, click) => {
+    const b = document.createElement("button");
+    b.type="button"; b.className="btn";
+    b.onclick=()=>{click(); update(true)};
+    parent.append(b); return b;
+  };
+  const banks = root.querySelectorAll(".bank");
+  const places = Array.from({length:8},(_,i)=>make(banks[i>>2],()=>{seats ^= 128>>i}));
+  const tests = Array.from({length:16},(_,i)=>{
+    const b = make(find(".patterns"),()=>{accept ^= 1<<i});
+    b.textContent=pattern(i); b.setAttribute("aria-label",label(i)); return b;
+  });
+  const presets = root.querySelectorAll("[data-seat-mask]");
+  for (const b of presets) b.onclick=()=>{seats=Number(b.dataset.seatMask); update(true)};
+  menu.onchange=()=>{accept=Number(menu.value); update(true)};
+  function update(save){
+    const [three,four,read,visits,mask] = rows[seats];
+    for(const b of presets) b.setAttribute("aria-pressed",String(+b.dataset.seatMask===seats));
+    places.forEach((b,i)=>{
+      const open = (seats & (128>>i))!==0;
+      b.textContent=open?"○":"×";
+      b.setAttribute("aria-label",(499997+i)+"番 "+(open?"空き":"予約済み"));
+      b.setAttribute("aria-pressed",String(open));
+    });
+    find("[data-three]").textContent=three?"あり":"なし";
+    find("[data-four]").textContent=four?"あり":"なし";
+    find("[data-read]").textContent=read+"席 ／ 100万席";
+    find("[data-visits]").textContent=visits+"区間";
+    let count=0;
+    tests.forEach((b,i)=>{
+      const selected=(accept & (1<<i))!==0;
+      b.setAttribute("aria-pressed",String(selected));
+      if(selected)count++;
+    });
+    menu.value=Array.from(menu.options).some(o=>+o.value===accept)?String(accept):"-1";
+    find("[data-accepted]").textContent=count+" / 16";
+    const match=mask & accept;
+    find("[data-hit]").textContent=match?"該当あり":"該当なし";
+    find("[data-example]").textContent=match?"例　"+pattern(31-Math.clz32(match)):"";
+    if(save && window.openai?.setWidgetState)
+      window.openai.setWidgetState({modelContent:{seats,accept},privateContent:null}).catch(()=>{});
+  }
+  function restore(state){
+    const x=state?.modelContent;
+    if(Number.isInteger(x?.seats)&&x.seats>=0&&x.seats<=255&&Number.isInteger(x.accept)&&x.accept>=0&&x.accept<=65535){
+      seats=x.seats; accept=x.accept;
+    }
+    update(false);
+  }
+  restore(window.openai?.widgetState);
+  window.addEventListener("openai:set_globals",e=>restore(e.detail?.globals?.widgetState));
+})();
+</script>
+</div>
+<!-- end inline -->
+<p>上段は3連席用の区間要約から4連席を調べた C# の実行結果です。下段は16種類の並びが出現したかを別に記録しておき、選んだ条件との重なりを調べています。</p>
+</html>
