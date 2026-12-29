@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Order/*.cs;../Frozen/Tests.g.cs" />
+    <Compile Include="../Select/Traces.cs;../Select/Observation.cs" />
+    <Compile Include="../Select/Tiny.cs;../Select/Planner.cs;../Select/Cover.cs" />
+    <None Include="../Frozen/index.tsv" Link="index.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../Generator/Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

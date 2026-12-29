@@ -1,0 +1,19 @@
+bug,manual,known,access,edge,uniform,local,all
+None,-,-,-,-,-,-,-
+CompareValue,-,-,GG,GG,GG,GG,GG
+RefreshByOne,-,-,EEJ,EEJ,EEJ,EEJ,EEJ
+MixedVersions,FJA,-,AA,AA,AA,AA,AA
+LastUnit,unavailable,unavailable,A,A,A,A,A
+OldReceipt,BAI,CHI,A,A,A,A,A
+ParkedToken,-,-,-,-,-,-,-
+IgnoreCancel,B,CHIB,B,B,B,B,B
+IgnoreConflict,F,F,-,F,F,F,F
+ForgetTicket,-,CHI,-,-,ACI,DCI,CI
+UseDraft,-,CHI,-,BHI,BHI,BHI,BHI
+DoubleRead,B,C,A,A,A,A,A
+RetryWhilePending,BA,-,BA,BA,BA,BA,BA
+ExtraMemory,-,-,-,-,-,-,JJJJ
+extra-memory classes=1,8,30,76,1
+parked read: RentR Cancel ReturnR vs RentR Cancel Read(1,10,8) ReturnR (async only)
+both reject exactly 30 available units, independent boundary check fails
+repaired PASS

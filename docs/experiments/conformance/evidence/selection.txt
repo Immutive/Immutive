@@ -1,0 +1,9 @@
+depth=4 enabled=4776 classes=1,7,29,75,1
+access cases=78 steps=232 missing=18590
+edge cases=757 steps=2810 missing=11886
+uniform cases=936 steps=3708 missing=0
+local cases=761 steps=3015 missing=0
+all cases=4116 steps=16464 missing=0
+certificate transitions=868 leaves=757 lowerSteps=3015 lowerCases=761
+tiny subsets=16384 best=18 suite=AAA AAB ABA ABB BAB BBB
+selection including first use and rendering 352.97 ms
