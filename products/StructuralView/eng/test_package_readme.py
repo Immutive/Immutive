@@ -78,6 +78,18 @@ class PackageReadmeTests(unittest.TestCase):
             with self.subTest(path=path), self.assertRaisesRegex(RuntimeError, "言語"):
                 self.verify(self.readme.replace(path, japanese), self.japanese.replace(japanese, path))
 
+    def test_quality_report_matches_package_version_and_language(self):
+        report = f"https://immutive.github.io/Immutive/reports/#{PACKAGE}-{self.version}"
+        self.assertIn(report, self.readme)
+        self.assertIn(report.replace("/reports/", "/ja/reports/"), self.japanese)
+        self.verify(self.readme)
+        for wrong in ("", report.replace(self.version, "0.0.0"), report.replace("/reports/", "/ja/reports/"),
+                      report.replace(PACKAGE, PACKAGE + ".Editing")):
+            with self.subTest(wrong=wrong), self.assertRaisesRegex(RuntimeError, "品質報告リンク"):
+                self.verify(self.readme.replace(report, wrong))
+        with self.assertRaisesRegex(RuntimeError, "品質報告リンク"):
+            self.verify(self.readme + f"\n[Duplicate]({report})")
+
     def test_online_guides(self):
         site = "https://immutive.github.io/Immutive/StructuralView/"
         english, japanese = site + "docs/", site + "ja/docs/"

@@ -17,3 +17,5 @@
 親と複数の行をまとめて変更するときは `Batch` を使います。例外が起きると直前の下書きに戻ります。外部条件が変わったら `Refresh()` を呼んでください。非同期検査を設定している場合は、変更を取り消した後も保存前に `ValidateAsync()` で再検査します。
 
 `[GenerateInvariantFactory]` を指定すると、生成エディターは `Create` で再構築します。下書きの検証を無効にした場合も警告を承認した場合も、不変条件は必須です。構築できない場合は `TryBuild` が返す `InvariantException` を確認します。
+
+[1.1.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.Editing-1.1.0)

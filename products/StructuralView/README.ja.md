@@ -12,11 +12,11 @@
 
 ## 安定版を試す
 
-[GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.0.1) から Core パッケージをダウンロードし、`./packages` に置きます。[Core で注文を比較する](docs/package-usage.ja.md)か、[モデルとアプリを別々に作る](skills/structuralview/SKILL.ja.md)手順に沿って導入できます。更新時は[互換性と移行手順](docs/compatibility.ja.md)を確認してください。
+[GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.1.0) から Core パッケージをダウンロードし、`./packages` に置きます。[Core で注文を比較する](docs/package-usage.ja.md)か、[モデルとアプリを別々に作る](skills/structuralview/SKILL.ja.md)手順に沿って導入できます。更新時は[互換性と移行手順](docs/compatibility.ja.md)を確認してください。
 
 比較には Core だけで十分です。使用する StructuralView パッケージの版を揃えてください。Validation を使う場合は、Core、Validation と依存下限の [Immutive.Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) を同じフォルダーに置きます。[Invariants だけを使う](src/Immutive.Invariants/README.ja.md)こともできます。
 
-[Invariants 品質報告](https://immutive.github.io/Immutive/Invariants/ja/#quality) で、版ごとの生成コードのサイズ、ビルド時間と検査範囲を確認できます。
+配布時の検査は [Core 1.1.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView-1.1.0)で確認できます。[Invariants 品質報告](https://immutive.github.io/Immutive/Invariants/ja/#quality) では、版ごとの生成コードのサイズ、ビルド時間と検査範囲を確認できます。
 
 ## 開発版を試す
 

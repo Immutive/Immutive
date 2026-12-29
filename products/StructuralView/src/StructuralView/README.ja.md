@@ -1,4 +1,4 @@
-# Immutive.StructuralView 1.0.1
+# Immutive.StructuralView 1.1.0
 
 **Define once. View anywhere.**
 
@@ -14,9 +14,11 @@
 
 両方の DLL に Source Link 用のデバッグ情報を埋め込んでいます。v0.3.0 から更新するときは、比較 ID と列挙キーの重複を確認します。個別の列挙キーは読み手をすべて更新してから保存します。v0.2.0 からの更新ではモデルと利用側を一緒に再ビルドしてください。
 
-- [手元で注文を比較する](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/package-usage.ja.md) ・ [モデルとアプリを分ける](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/skills/structuralview/SKILL.ja.md) ・ [旧版 0.4.0 の導入](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/quick-start.ja.md)
+- [手元で注文を比較する](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/package-usage.ja.md) ・ [モデルとアプリを分ける](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/skills/structuralview/SKILL.ja.md) ・ [初めての導入](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/quick-start.ja.md)
 - [図で見る注文の比較](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/order-view.ja.svg) ・ [スキーマとツリーの使い分け](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/views.ja.md)
-- [v0.3.0・v0.2.0 からの更新](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/compatibility.ja.md) ・ [v0.1.0 からの移行](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/upgrade-0.2.ja.md) ・ [保存した選択の復元](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/restart.ja.md)
+- [互換性と更新手順](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/compatibility.ja.md) ・ [v0.1.0 からの移行](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/upgrade-0.2.ja.md) ・ [保存した選択の復元](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/restart.ja.md)
+
+[1.1.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView-1.1.0)
 
 ## 実行例
 
