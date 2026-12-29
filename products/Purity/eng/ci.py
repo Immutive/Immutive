@@ -15,14 +15,19 @@ EXAMPLE = ROOT / "examples/QuickStart"
 PACKAGE = "Immutive.Purity"
 VERSION = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
 ANALYZER = f"analyzers/dotnet/cs/{PACKAGE}.Analyzers.dll"
-OUTPUT = ["Tax: 800 cents", "Duration: 480 minutes"]
+OUTPUT = ["Tax: 800 cents", "Duration: 480 minutes", "Name: Ada Lovelace", "Code and unit check: True"]
 TARGETS = (("10.0.405", "net10.0"), ("11.0.101", "net11.0"))
 
 PROBE = """
 static class Rules
 {
     [Pure] public static long Cost(int price, int quantity) => checked((long)(price * quantity));
-    [Pure] public static int Magnitude(int x) => System.Math.Abs(x);
+    [Pure] public static int Sign(int x) => System.Math.Sign(x);
+    [Pure] public static bool Match(string a, string b) => string.Equals(a, b, System.StringComparison.Ordinal);
+    [Pure] public static bool UncheckedMode(string a, string b, System.StringComparison mode) => string.Equals(a, b, mode);
+    [Pure] public static int Length(string s) => s?.Length ?? 0;
+    [Pure] public static long Magnitude(int x) => System.Math.Abs((long)x);
+    [Pure] public static bool Eager(int amount, int q) => q < 1 | q > 100 | amount / q <= 100;
     [Pure] public static bool Fits(int amount, int q, int limit) => q <= 0 || amount / q <= System.Math.Max(0, limit);
     [Pure] public static long Cap(long n) => System.Math.Min(n, 100L);
 }
@@ -33,6 +38,10 @@ using Immutive.Purity;
 
 static class ExceptionCheck
 {
+    [Pure] static int Magnitude(int x) => Math.Abs(x);
+    [Pure] static int Clamp(int x) => Math.Clamp(x, 1, 100);
+    [Pure] static long Clamp(long x) => Math.Clamp(x, 1L, 100L);
+
     [Pure, MethodImpl(MethodImplOptions.NoInlining)]
     public static int Fail(int n)
     {
@@ -42,6 +51,23 @@ static class ExceptionCheck
 
     public static void Main()
     {
+        if (Calculations.CodeAndUnitFit(null, 1, 1) || Calculations.CodeAndUnitFit("", 1, 1) ||
+            Calculations.CodeAndUnitFit("123456789", 1, 1) || !Calculations.CodeAndUnitFit("12345678", 0, 1) ||
+            Calculations.CodeAndUnitFit("A", 100, 10100) || !Calculations.CodeAndUnitFit("A", 101, 10201))
+            throw new InvalidOperationException("Changed text or quantity guard");
+        if (Clamp(int.MinValue) != 1 || Clamp(long.MaxValue) != 100)
+            throw new InvalidOperationException("Changed clamp bounds");
+        if (!Calculations.MatchesCode("ab", "AB", StringComparison.OrdinalIgnoreCase) ||
+            Calculations.MatchesCode("ab", "AB", StringComparison.Ordinal) ||
+            Calculations.MatchesCode("ab", "ab", StringComparison.CurrentCulture))
+            throw new InvalidOperationException("Changed comparison condition");
+        try
+        {
+            Magnitude(int.MinValue);
+            throw new InvalidOperationException("Missing overflow");
+        }
+        catch (OverflowException) { }
+
         if (Fail(1) != 1) throw new InvalidOperationException("Changed return value");
         try
         {
@@ -78,9 +104,11 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    rules = (ROOT / "examples/InvariantRules/Program.cs").read_text(encoding="utf-8")
-    if textwrap.indent([code for lang, code in english if lang == "csharp"][1], "    ") not in rules:
-        raise ValueError("The Invariants rule in the guides differs from the executable example")
+    _, check, rule = [code for lang, code in english if lang == "csharp"]
+    for example, snippet in (("QuickStart", check), ("InvariantRules", rule)):
+        program = (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8")
+        if textwrap.indent(snippet, "    ") not in program:
+            raise ValueError(f"The guides differ from the executable {example} example")
     return setup
 
 
@@ -102,30 +130,38 @@ def consume(package, root, sdk, framework, examples):
     if (cache / PACKAGE.lower() / VERSION / package.name.lower()).read_bytes() != package.read_bytes():
         raise ValueError("The restored analyzer differs from the package under test")
 
-    def build(stage, expected):
+    def build(stage, expected, *options):
         # SARIF includes informational diagnostics that the console may omit.
         report = root / (stage + ".sarif")
         result = subprocess.run(["dotnet", "build", target, "--no-restore", "--no-incremental",
-                                 "-c", "Release", "-p:UseSharedCompilation=false", "-p:ErrorLog=" + report.name],
+                                 "-c", "Release", "-p:UseSharedCompilation=false", "-p:ErrorLog=" + report.name, *options],
                                 cwd=root, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if not report.exists():
             raise RuntimeError(result.stdout)
         run, = json.loads(report.read_text(encoding="utf-8-sig"))["runs"]
-        actual = sorted((item["ruleId"], item["level"]) for item in run["results"]
-                        if item["ruleId"].startswith("PURE") or item["level"] in ("warning", "error"))
-        should_fail = any(level == "error" for _, level in expected)
-        if actual != expected or bool(result.returncode) != should_fail:
+        # Match the marked method too. Swapped or misplaced IDs must fail the probe.
+        actual = []
+        for item in run["results"]:
+            if item["ruleId"].startswith("PURE") or item["level"] in ("warning", "error"):
+                message = item["message"]
+                method = re.search(r"\b\w+\.\w+", message if isinstance(message, str) else message["text"])
+                actual.append((method[0] if method else "", item["ruleId"], item["level"]))
+        should_fail = any(level == "error" for _, _, level in expected)
+        if sorted(actual) != sorted(expected) or bool(result.returncode) != should_fail:
             raise RuntimeError(f"{stage} expected {expected}, got {actual}\n{result.stdout}")
 
     probe = root / "Probe.cs"
     config = root / ".editorconfig"
     probe.write_text(examples["csharp"] + PROBE, encoding="utf-8")
     config.write_text("root = true\n", encoding="utf-8")
-    build("defaults", [("PURE001", "warning"), ("PURE002", "note"), ("PURE003", "warning")])
+    defaults = [("Invoice.Tax", "PURE001", "warning"), ("Rules.Cost", "PURE002", "note"),
+                ("Rules.Eager", "PURE002", "note"), ("Rules.Sign", "PURE003", "warning"),
+                ("Rules.UncheckedMode", "PURE003", "warning")]
+    build("defaults", defaults)
     config.write_text("root = true\n" + examples["ini"], encoding="utf-8")
-    build("strict", [("PURE001", "error"), ("PURE002", "error"), ("PURE003", "error")])
+    build("strict", [(name, rule, "error") for name, rule, _ in defaults])
     config.write_text("root = true\n[*.cs]\ndotnet_diagnostic.PURE003.severity = none\n", encoding="utf-8")
-    build("suppressed", [("PURE001", "warning"), ("PURE002", "note")])
+    build("suppressed", [entry for entry in defaults if entry[1] != "PURE003"])
     config.write_text("root = true\n", encoding="utf-8")
     probe.unlink()
     build("quickstart", [])
@@ -138,9 +174,12 @@ def consume(package, root, sdk, framework, examples):
         raise ValueError(f"Unexpected QuickStart output {lines}")
 
     # The compiler reports the throw, and the caller still observes the original exception.
-    (root / "Program.cs").write_text(EXCEPTION_PROBE, encoding="utf-8")
-    build("exception", [("PURE002", "note")])
-    subprocess.run(["dotnet", app], cwd=root, env=env, check=True)
+    probe.write_text(EXCEPTION_PROBE, encoding="utf-8")
+    build("exception", [("ExceptionCheck.Fail", "PURE002", "note"), ("ExceptionCheck.Magnitude", "PURE002", "note")],
+          "-p:StartupObject=ExceptionCheck")
+    checked = subprocess.check_output(["dotnet", app], cwd=root, env=env, text=True).splitlines()
+    if checked != ["PASS exception type, parameter and throwing frame"]:
+        raise ValueError(f"Expected boundary and exception checks, got {checked}")
     print(f"PASS {package.name} on {framework} (diagnostics, overrides, QuickStart, exception)", flush=True)
 
 

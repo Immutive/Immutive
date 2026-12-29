@@ -36,8 +36,10 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
             properties: null, messageArgs: [string.Join(" -> ", path), reason]);
     }
 
-    private static bool Scalar(ITypeSymbol? type) => type?.SpecialType is
-        SpecialType.System_Boolean or SpecialType.System_Int32 or SpecialType.System_Int64 or SpecialType.System_Decimal;
+    private bool Scalar(ITypeSymbol? type) => type?.SpecialType is
+        SpecialType.System_Boolean or SpecialType.System_Int32 or SpecialType.System_Int64 or
+        SpecialType.System_Decimal or SpecialType.System_String ||
+        type is INamedTypeSymbol { Name: "StringComparison" } mode && FrameworkType(mode, "System.StringComparison");
 
     private bool Row(ITypeSymbol? type) =>
         type is INamedTypeSymbol { IsReadOnly: true, IsValueType: true, IsRecord: true, Arity: 0,
@@ -96,11 +98,23 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
             case IVariableDeclaratorOperation { Symbol.RefKind: RefKind.None } decl when Scalar(decl.Symbol.Type):
             case ISimpleAssignmentOperation { IsRef: false, Target: ILocalReferenceOperation }:
             case IConditionalOperation { IsRef: false, Condition.Type.SpecialType: SpecialType.System_Boolean }:
+            case ICoalesceOperation { Type.SpecialType: SpecialType.System_String, ValueConversion.IsUserDefined: false }:
+            // For s?.Length ?? fallback, visit both the string expression and the
+            // fallback. Only the conditional access instance is known non-null.
+            case ICoalesceOperation { Value: IConditionalAccessOperation, ValueConversion.IsUserDefined: false,
+                Type.SpecialType: SpecialType.System_Int32 or SpecialType.System_Int64 }:
+            case IConditionalAccessOperation { Operation.Type.SpecialType: SpecialType.System_String,
+                WhenNotNull: IPropertyReferenceOperation { Property.Name: "Length", Instance: IConditionalAccessInstanceOperation } }:
+            case IIsPatternOperation { Value.Type.SpecialType: SpecialType.System_String }:
+            case INegatedPatternOperation:
+            case IConstantPatternOperation { Value.Type.SpecialType: SpecialType.System_String }:
                 break;
             // nameof does not evaluate its operand. A throw expression has an implicit
             // conversion to its surrounding type, but never supplies a value.
             case INameOfOperation:
-            case ILiteralOperation { Type.SpecialType: SpecialType.System_String }:
+            case IConditionalAccessInstanceOperation { Type.SpecialType: SpecialType.System_String }:
+            case IConversionOperation { OperatorMethod: null, Type.SpecialType: SpecialType.System_String,
+                Operand: ILiteralOperation { Type: null, ConstantValue: { HasValue: true, Value: null } } }:
                 return;
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IThrowOperation }:
                 break;
@@ -109,6 +123,7 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
                 return;
             case ILiteralOperation or IDefaultValueOperation when Scalar(op.Type):
             case IFieldReferenceOperation { Field.IsConst: true } when Scalar(op.Type):
+            case IFieldReferenceOperation empty when CoreLibrary.IsEmptyField(empty.Field):
                 return;
             case IParameterReferenceOperation p when p.Parameter.RefKind == RefKind.None &&
                 SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) && (Scalar(op.Type) || Row(op.Type)):
@@ -120,6 +135,11 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
             case IFieldReferenceOperation { Field: { IsStatic: true, IsReadOnly: false, IsConst: false } field }:
                 State(op, field);
                 return;
+            case IPropertyReferenceOperation { Property: { Name: "Length", IsStatic: false,
+                ContainingType.SpecialType: SpecialType.System_String }, Instance: { } text }:
+                if (!CoreLibrary.NonNullString(text))
+                    Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "string.Length (exclude null)");
+                break;
             case IPropertyReferenceOperation { Property: { IsIndexer: false, GetMethod: { } getter } property }:
                 if (Ambient(property) || MutableAutoProperty(property))
                     State(op, property);
@@ -135,8 +155,16 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
                 if (call.Syntax is InvocationExpressionSyntax invocation &&
                     compilation.GetSemanticModel(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null)
                     Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "intercepted call");
-                else if (!CoreComparison(call.TargetMethod))
-                    Inspect(call.TargetMethod, op.Syntax.GetLocation(), depth + 1);
+                else
+                {
+                    var contract = CoreLibrary.Resolve(call, compilation);
+                    if (!contract.Recognized)
+                        Inspect(call.TargetMethod, op.Syntax.GetLocation(), depth + 1);
+                    else if (contract.UnmetCondition is { } requirement)
+                        Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), requirement);
+                    else if (contract.ExceptionRisk is { } riskAtCall)
+                        Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), riskAtCall);
+                }
                 break;
             case IArgumentOperation { ArgumentKind: ArgumentKind.Explicit, Parameter.RefKind: RefKind.None,
                     InConversion.IsUserDefined: false, OutConversion.IsUserDefined: false }:
@@ -144,6 +172,12 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
             case IUnaryOperation { OperatorMethod: null, IsLifted: false } unary when Scalar(op.Type):
                 if (unary.IsChecked && unary.OperatorKind == UnaryOperatorKind.Minus && !op.ConstantValue.HasValue)
                     Report(PurityAnalyzer.MayThrow, op.Syntax.GetLocation(), "checked negation");
+                break;
+            case IBinaryOperation { OperatorMethod: null, OperatorKind: BinaryOperatorKind.Add,
+                Type.SpecialType: SpecialType.System_String } concat:
+                if (concat.LeftOperand.Type?.SpecialType != SpecialType.System_String ||
+                    concat.RightOperand.Type?.SpecialType != SpecialType.System_String)
+                    Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "implicit object formatting");
                 break;
             case IBinaryOperation { OperatorMethod: null, IsLifted: false } binary when Scalar(op.Type):
                 if (Arithmetic.Risk(binary) is { } risk)
@@ -181,15 +215,6 @@ internal sealed class Inspection(Compilation compilation, CancellationToken toke
     private bool FrameworkType(INamedTypeSymbol type, string name) =>
         SymbolEqualityComparer.Default.Equals(type,
             compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly.GetTypeByMetadataName(name));
-
-    // Rely on the .NET core library contract only for these exact overloads.
-    // Interception is checked first. Always descend into the argument expressions.
-    private bool CoreComparison(IMethodSymbol method) =>
-        method.Name is "Min" or "Max" && method.MethodKind == MethodKind.Ordinary &&
-        !method.IsGenericMethod && method.RefKind == RefKind.None && method.Parameters.Length == 2 &&
-        method.ReturnType.SpecialType is SpecialType.System_Int32 or SpecialType.System_Int64 &&
-        method.Parameters.All(p => p.RefKind == RefKind.None && p.Type.SpecialType == method.ReturnType.SpecialType) &&
-        FrameworkType(method.ContainingType, "System.Math");
 
     private bool Ambient(IPropertySymbol property) => property.IsStatic && property.Name switch
     {
