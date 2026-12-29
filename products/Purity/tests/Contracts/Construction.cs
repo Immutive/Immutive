@@ -351,6 +351,128 @@ internal static class Construction
             }
             """, [(unknown, null)]);
 
+        // Both the source value and every assignment are evaluated. The
+        // synthesized copy itself is a field copy only for verified storage.
+        const string line = "readonly record struct Line(int Quantity);";
+        await Check("update copied value", line + """
+            static class Rules { static Line Add(Line item, int n) => item with { Quantity = item.Quantity + n }; }
+            """, byDefault: true);
+        await Check("update reads the clock", line + """
+            static class Rules { static Line Add(Line item) => item with { Quantity = Environment.TickCount }; }
+            """, [(effect, "Environment.TickCount")], byDefault: true);
+        await Check("copy operand evaluated before update", line + """
+            static class Rules
+            {
+                [Impure] static Line Read() => new(1);
+                [Pure] static Line Replace() => Read() with { Quantity = 2 };
+            }
+            """, [(effect, "Read()")]);
+        await Check("pure update can throw", line + """
+            static class Rules { [Pure] static Line Scale(Line item, int d) => item with { Quantity = item.Quantity / d }; }
+            """, [(risk, "item.Quantity / d")]);
+        await Check("nested updates", line + """
+            readonly record struct Order(Line Item, int Id);
+            static class Rules
+            {
+                [Pure] static Order Set(Order order, int quantity) =>
+                    order with { Item = order.Item with { Quantity = quantity }, Id = 0 };
+            }
+            """);
+        await Check("nested update checks every assignment", line + """
+            readonly record struct Order(Line Item, int Id);
+            static class Rules
+            {
+                [Pure] static Order Set(Order order) =>
+                    order with { Id = 0, Item = order.Item with { Quantity = State.Value } };
+            }
+            """, [(effect, "State.Value")]);
+        await Check("struct with does not invoke an explicit constructor", """
+            readonly record struct Point(int X)
+            {
+                [Impure] public Point(Point other) : this(State.Value) {}
+                [Pure] public Point Move() => this with { X = X + 1 };
+            }
+            """);
+        await Check("ordinary readonly struct with", init + """
+            static class Rules { [Pure] static int Move(Point p) => (p with { X = 2 }).X; }
+            """);
+        await Check("setter excluded on update", """
+            readonly struct Point { public int X { get; [Impure] init; } }
+            static class Rules { [Pure] static Point Move(Point p) => p with { X = 2 }; }
+            """, [(effect, "X")]);
+        await Check("assignment does not call an excluded getter", """
+            readonly struct Point { public int X { [Impure] get; init; } }
+            static class Rules { [Pure] static Point Move(Point p) => p with { X = 2 }; }
+            """);
+        await Check("custom init is not a field copy", """
+            readonly struct Point
+            {
+                readonly int x;
+                public int X { get => x; init => x = State.Value; }
+            }
+            static class Rules { [Pure] static Point Move(Point p) => p with { X = 2 }; }
+            """, [(unknown, null)]);
+        await Check("unsupported setter does not read the getter", """
+            readonly struct Point { public int X { get => State.Value; init {} } }
+            static class Rules { [Pure] static Point Move(Point p) => p with { X = 2 }; }
+            """, [(unknown, "X")]);
+        await Check("unknown setter still checks assigned value", """
+            readonly struct Point { public int X { get => 1; init {} } }
+            static class Rules { [Pure] static Point Move(Point p) => p with { X = State.Value }; }
+            """, [(effect, "State.Value")]);
+        await Check("mutable value update", """
+            record struct Point(int X);
+            static class Rules { [Pure] static int Move(Point p) => (p with { X = 2 }).X; }
+            """, [(unknown, null)]);
+
+        const string note = "[Immutable] sealed record Note(int Id);";
+        await Check("record with after null guard", note + """
+            static class Rules { static Note Edit(Note n) => n is null ? new Note(0) : n with { Id = n.Id + 1 }; }
+            """, byDefault: true);
+        await Check("record with may dereference null", note + """
+            static class Rules { [Pure] static Note Edit(Note n) => n with { Id = 1 }; }
+            """, [(risk, "n with { Id = 1 }")]);
+        await Check("successful clone is non-null", note + """
+            static class Rules { [Pure] static int Edit() => ((new Note(1) with {}) with { Id = 3 }).Id; }
+            """);
+        await Check("generated copy skips original constructor and initializers", """
+            [Immutable] [method: Impure] sealed record Note(int Id) { public int Version { get; } = State.Value; }
+            static class Rules { [Pure] static Note Edit(Note n) => n is null ? n : n with { Id = 2 }; }
+            """);
+        await Check("explicit copy constructor skips original initializers", """
+            [Immutable] sealed record Note(int Id)
+            {
+                public int Version { get; } = State.Value;
+                private Note(Note other) { Id = 2; Version = 3; }
+            }
+            static class Rules { [Pure] static Note Edit(Note n) => n is null ? n : n with {}; }
+            """);
+        await Check("explicit copy constructor hidden effect", """
+            [Immutable] sealed record Note(int Id) { private Note(Note other) { Id = State.Value; } }
+            static class Rules { static Note Edit(Note n) => n is null ? n : n with { Id = 0 }; }
+            """, [(effect, "State.Value"), (effect, "n with { Id = 0 }")], byDefault: true,
+            trace: ("n with { Id = 0 }", "State.Value"));
+        await Check("explicit copy constructor boundary", """
+            [Immutable] sealed record Note(int Id) { [Impure] private Note(Note other) { Id = 0; } }
+            static class Rules { [Pure] static Note Edit(Note n) => n is null ? n : n with {}; }
+            """, [(effect, "n with {}")]);
+        await Check("type boundary includes generated clone", """
+            [Immutable, Impure] sealed record Note(int Id);
+            static class Rules { [Pure] static Note Edit(Note n) => n is null ? n : n with {}; }
+            """, [(effect, "n with {}")]);
+        await Check("recursive copy constructor", """
+            [Immutable] sealed record Note(int Id) { private Note(Note other) { var copy = other with {}; } }
+            static class Rules { [Pure] static Note Edit(Note n) => n is null ? n : n with {}; }
+            """, [(unknown, null)], reason: "recursive call");
+        await Check("nonsealed record clone may dispatch", """
+            [Immutable] record Note(int Id);
+            static class Rules { [Pure] static Note Edit(Note n) => n is null ? n : n with { Id = 2 }; }
+            """, [(unknown, null)]);
+        await Check("shallow copy does not freeze mutable data", """
+            [Immutable] sealed record Note(int Id, int[] Values);
+            static class Rules { [Pure] static Note Edit(Note n) => n is null ? n : n with { Id = 2 }; }
+            """, [(unknown, null)]);
+
         Console.WriteLine($"PASS Purity construction contracts ({passed} cases)");
 
         async Task Check(string name, string source, (string Id, string? Site)[]? expected = null,

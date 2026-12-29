@@ -19,7 +19,10 @@ internal static class Guards
         Proves(use, parameter, Fact.NonZero) && Proves(use, parameter, Fact.NotMinusOne);
 
     internal static bool IsNonNull(IOperation use, IParameterSymbol parameter) =>
-        Proves(use, parameter, (condition, truth) => NonNull(condition, parameter, truth));
+        Proves(use, parameter, (condition, truth) => NonNull(condition, item => Same(item, parameter), truth));
+
+    internal static bool IsNonNull(IOperation use, Func<IOperation, bool> same) =>
+        Proves(use, null, (condition, truth) => NonNull(condition, same, truth));
 
     internal static bool IsInitialized(IOperation use, Func<IOperation, bool> same, Func<IPropertySymbol, bool> flag) =>
         Proves(use, null, (condition, truth) => !truth &&
@@ -222,11 +225,11 @@ internal static class Guards
         operand is IParameterReferenceOperation reference &&
         SymbolEqualityComparer.Default.Equals(reference.Parameter, parameter);
 
-    private static bool NonNull(IOperation condition, IParameterSymbol parameter, bool whenTrue)
+    private static bool NonNull(IOperation condition, Func<IOperation, bool> same, bool whenTrue)
     {
         if (condition is IInvocationOperation { Arguments.Length: 1 } call)
-            return !whenTrue && CoreLibrary.IsNullTest(call.TargetMethod) && Same(call.Arguments[0].Value, parameter);
-        if (condition is IIsPatternOperation test && Same(test.Value, parameter))
+            return !whenTrue && CoreLibrary.IsNullTest(call.TargetMethod) && same(call.Arguments[0].Value);
+        if (condition is IIsPatternOperation test && same(test.Value))
         {
             var pattern = test.Pattern;
             if (pattern is INegatedPatternOperation negated)
@@ -243,7 +246,7 @@ internal static class Guards
         // The built-in null comparison may first widen a reference to object.
         if (operand is IConversionOperation { IsImplicit: true, OperatorMethod: null, Conversion.IsReference: true,
                 Type.SpecialType: SpecialType.System_Object } cast) operand = cast.Operand;
-        if (!Same(operand, parameter) || !bound.ConstantValue.HasValue) return false;
+        if (!same(operand) || !bound.ConstantValue.HasValue) return false;
         bool equal = whenTrue == (comparison.OperatorKind == BinaryOperatorKind.Equals);
         return equal ? bound.ConstantValue.Value is string : bound.ConstantValue.Value == null;
     }

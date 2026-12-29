@@ -11,6 +11,7 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
     .Select(p => MetadataReference.CreateFromFile(p)).ToArray();
 var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 var passed = 0;
+await Editing.Run(references, analyzers);
 await Defaults.Run(references, analyzers);
 await Members.Run(references, analyzers);
 await Construction.Run(references, analyzers);
@@ -375,6 +376,7 @@ await Check("selective suppression", """
 Console.WriteLine($"PASS Purity analyzer contracts ({passed} cases)");
 await Assumptions.Run(references, analyzers, Intercept);
 await Sequences.Run(references, analyzers, Intercept);
+await Collections.Run(references, analyzers, Intercept);
 
 async Task Check(string name, string members, string? id = null, string? cause = null,
     string[]? path = null, string helpers = "", string helperPath = "Helpers.cs", bool checkOverflow = false,
@@ -453,7 +455,7 @@ static CSharpCompilation Intercept(CSharpCompilation input, CSharpParseOptions o
         namespace Replaced {
             static class Replacement {
                 {{location.GetInterceptsLocationAttributeSyntax()}}
-                public static int Substitute({{parameters}}) => System.Environment.TickCount;
+                public static {{method.ReturnType}} Substitute({{parameters}}) => throw new System.InvalidOperationException();
             }
         }
         """;

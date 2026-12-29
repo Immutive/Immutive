@@ -145,6 +145,150 @@ internal static class Sequences
                 public bool Has(int floor) => !Other.IsDefault && Other.Any(x => x > floor);
             }
             """);
+        const string map = "[Pure] static ImmutableArray<int> Map(ImmutableArray<int> values, int delta) => " +
+            "values.IsDefault ? values : ";
+        await Check("materialize guarded query", map + "values.Where(x => x > 0).Select(x => x + delta).ToImmutableArray();");
+        await Check("direct array copy", map + "values.ToImmutableArray();");
+        await Check("default array has a value but no storage",
+            "[Pure] static ImmutableArray<int> Input() => default;");
+        await Check("list default guard",
+            "[Pure] static ImmutableList<int> Map(ImmutableList<int> a) => a is null ? [] : a.ToImmutableList();");
+        await Check("reassigned capture", """
+            [Pure] static ImmutableArray<int> Change(ImmutableArray<int> a)
+            {
+                var extra = 1;
+                var b = a.Select(x => x + extra).ToImmutableArray();
+                extra = 2;
+                return b;
+            }
+            """, unknown);
+        await Check("checked list materialization",
+            "[Pure] static ImmutableArray<int> Copy(ImmutableList<int> a) => a is null ? [] : a.Reverse().ToImmutableArray();");
+        await Check("list null guard must match source",
+            "[Pure] static bool Test(ImmutableList<int> a, ImmutableList<int> b) => a != null && b.Any();", partial, "b");
+        await Check("null guard from wrong object",
+            "[Pure] static bool Test(Order a, Order b) => a.Rows is not null && b.Rows.Any();", partial, "b.Rows",
+            "readonly record struct Order(ImmutableList<int> Rows);");
+        await Check("direct array range", map + "ImmutableArray.CreateRange(values);");
+        await Check("direct array range with projection", map + "ImmutableArray.CreateRange(values, x => x * delta);");
+        await Check("list to array", """
+            [Pure] static ImmutableArray<int> Map(ImmutableList<int> a) =>
+                a is null ? ImmutableArray<int>.Empty : a.Select(x => x + 1).ToImmutableArray();
+            """);
+        await Check("array to list", """
+            [Pure] static ImmutableList<int> Map(ImmutableArray<int> a) =>
+                a.IsDefault ? ImmutableList<int>.Empty : a.Select(x => x * 2).ToImmutableList();
+            """);
+        await Check("list to list", """
+            [Pure] static ImmutableList<int> Map(ImmutableList<int> a) =>
+                a == null ? ImmutableList<int>.Empty : ImmutableList.CreateRange(a.Where(x => x >= 0));
+            """);
+        await Check("null list guard", """
+            [Pure] static bool Any(ImmutableList<int> a) => a is not null && a.Any();
+            """);
+        await Check("null comparison reversed", """
+            [Pure] static bool Any(ImmutableList<int> a) => null != a && a.Where(x => x > 0).Any();
+            """);
+        await Check("guaranteed initialized array", """
+            [Pure] static int Read() => ImmutableArray.Create(1, 2, 3).Where(x => x > 0).ToImmutableArray().Count();
+            """);
+        await Check("guaranteed initialized list", """
+            [Pure] static int Read() => ImmutableList.Create(1, 2, 3).Select(x => x + 1).ToImmutableList().Count;
+            """);
+        await Check("take skip reverse", map + "values.Skip(2).Take(delta).Reverse().ToImmutableArray();");
+        await Check("query comprehension", map + "(from x in values where x > 0 select x + delta).ToImmutableArray();");
+        await Check("effect in query comprehension", map + "(from x in values select x + State.Rate).ToImmutableArray();",
+            effect, "State.Rate");
+        await Check("with projection", """
+            [Pure] static ImmutableArray<Line> Adjust(ImmutableArray<Line> source, int amount) =>
+                source.IsDefaultOrEmpty ? ImmutableArray<Line>.Empty :
+                source.Where(row => row.Price > 0).Select(row => row with { Price = row.Price + amount }).ToImmutableArray();
+            """, extra: "readonly record struct Line(int Price);");
+        await Check("new projection", """
+            [Pure] static ImmutableList<Line> Adjust(ImmutableArray<int> a) =>
+                a.IsDefault ? ImmutableList<Line>.Empty : a.Select(price => new Line(price)).ToImmutableList();
+            """, extra: "readonly record struct Line(int Price);");
+        await Check("named query arguments", map +
+            "ImmutableArray.ToImmutableArray(Enumerable.Select(selector: x => x + delta, source: values));");
+        await Check("capture stable local", """
+            [Pure] static ImmutableArray<int> Map(ImmutableArray<int> a, int delta)
+            {
+                var factor = delta + 1;
+                return a.IsDefault ? a : a.Select(x => x * factor).ToImmutableArray();
+            }
+            """);
+        await Check("stable local source", """
+            [Pure] static ImmutableList<int> Map(int n)
+            {
+                var a = ImmutableArray.Create(n, n + 1);
+                return a.Select(x => x + 1).ToImmutableList();
+            }
+            """);
+        await Check("local initialized after projection", """
+            [Pure] static int Count(int n)
+            {
+                var a = ImmutableList.Create(n).Select(x => x * 2).ToImmutableArray();
+                return a.Any() ? 1 : 0;
+            }
+            """);
+        await Check("local reassignment invalidates initialization", """
+            [Pure] static bool Test(int n)
+            {
+                var a = ImmutableArray.Create(n);
+                a = default;
+                return a.Any();
+            }
+            """, partial);
+        await Check("read through stored member", """
+            [Pure] static bool Any(Order a) => !a.Rows.IsDefault && a.Rows.Any();
+            """, extra: "readonly record struct Order(ImmutableArray<int> Rows);");
+        await Check("wrong receiver cannot establish guard", """
+            [Pure] static bool Any(Order a, Order b) => !a.Rows.IsDefault && b.Rows.Any();
+            """, partial, "b.Rows", "readonly record struct Order(ImmutableArray<int> Rows);");
+        await Check("default receiver", """
+            [Pure] static ImmutableArray<int> Map(ImmutableArray<int> values) => values.Select(x => x + 1).ToImmutableArray();
+            """, partial, "values");
+        await Check("nullable list", """
+            [Pure] static ImmutableList<int> Map(ImmutableList<int> a) => a.Where(x => x > 0).ToImmutableList();
+            """, partial, "a");
+        await Check("risk in projection", map + "values.Select(x => 10 / x).ToImmutableArray();", partial, "10 / x");
+        await Check("guarded division", map + "values.Select(x => x > 0 ? 10 / x : 0).ToImmutableArray();");
+        await Check("projection hidden state", map + "values.Select(x => x + State.Rate).ToImmutableArray();", effect, "State.Rate");
+        await Check("clock in filter", map + "values.Where(x => x < Environment.TickCount).ToImmutableArray();", effect, "Environment.TickCount");
+        await Check("effect in skip argument", map + "values.Skip(State.Rate).ToImmutableArray();", effect, "State.Rate");
+        await Check("impure lambda", map + "values.Select([Impure] (int x) => x).ToImmutableArray();", effect);
+        const string synchronized = "[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)] static (int x) => x";
+        await Check("synchronized selector", map + $"values.Select({synchronized}).ToImmutableArray();", unknown, synchronized);
+        await Check("synchronized immediate call", $"[Pure] static int Read() => ((Func<int,int>)({synchronized}))(1);", unknown, synchronized);
+        await Check("impure helper", map + "values.Select(x => Load(x)).ToImmutableArray(); [Impure] static int Load(int x) => x;",
+            effect, "Load(x)");
+        await Check("impure source", """
+            [Pure] static ImmutableArray<int> Map() => Read().ToImmutableArray();
+            [Impure] static ImmutableArray<int> Read() => default;
+            """, effect, "Read()");
+        await Check("intercepted range", map + "ImmutableArray.CreateRange(values);", unknown, "ImmutableArray.CreateRange(values)", intercept: true);
+        await Check("indexed select", map + "values.Select((x, i) => x + i).ToImmutableArray();", unknown);
+        await Check("non-inline selector", map + "values.Select(F).ToImmutableArray(); static int F(int x) => x;", unknown);
+        await Check("arbitrary source", "[Pure] static ImmutableArray<int> Map(IEnumerable<int> a) => a.ToImmutableArray();", unknown);
+        await Check("arbitrary iterator", """
+            [Pure] static ImmutableArray<int> Map() => Data().ToImmutableArray();
+            static IEnumerable<int> Data() { yield return 10; }
+            """, unknown);
+        await Check("mutable source", "[Pure] static ImmutableList<int> Map(List<int> a) => a.ToImmutableList();", unknown);
+        await Check("explicit cast", map + "((IEnumerable<int>)values).ToImmutableArray();", unknown);
+        await Check("unsupported ordering comparer", map + "values.OrderBy(x => x).ToImmutableArray();", unknown);
+        await Check("delegate factory", map + "values.Select(F()).ToImmutableArray(); static Func<int,int> F() => x => x;", unknown);
+        await Check("escaping query", """
+            [Pure] static IEnumerable<int> Map(ImmutableList<int> a) => a.Where(x => x > 0);
+            """, unknown);
+        await Check("mutable projected elements", """
+            [Pure] static ImmutableArray<int[]> Map(ImmutableArray<int> a) => a.Select(x => new int[] { x }).ToImmutableArray();
+            """, unknown);
+        await Check("direct collection literal range", """
+            [Pure] static ImmutableArray<int> Map(int n) => ImmutableArray.CreateRange<int>([n, n + 1]);
+            """);
+        await Check("deep pipeline", map + "values" + string.Concat(Enumerable.Repeat(".Skip(1)", 135)) +
+            ".ToImmutableArray();", unknown);
         Console.WriteLine($"PASS Purity sequence contracts ({passed} cases)");
 
         async Task Check(string name, string rule, string? expected = null, string? site = null, string extra = "", bool intercept = false)
@@ -171,6 +315,7 @@ internal static class Sequences
             var diagnostics = await output.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
             if (expected == null ? diagnostics.Length != 0 :
                 diagnostics.Length != 1 || diagnostics[0].Id != expected ||
+                diagnostics[0].Severity != (expected == partial ? DiagnosticSeverity.Info : DiagnosticSeverity.Warning) ||
                 site != null && tree.GetText().ToString(diagnostics[0].Location.SourceSpan) != site)
                 throw new Exception($"{name}: expected {expected} {site}, got {string.Join(", ", diagnostics)}");
             passed++;

@@ -7,9 +7,9 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>Immutive.Purity.Analyzers</AssemblyName>
     <PackageId>Immutive.Purity</PackageId>
-    <Description>Detect hidden state and side effects in C# methods, constructors and getters with [Pure] or [assembly: PureByDefault]. Report unverified code and operations that may throw.</Description>
+    <Description>Detect hidden state and side effects in C# calculations, including constructors, getters, with expressions and LINQ projections into immutable collections. Select checks with [Pure] or [assembly: PureByDefault].</Description>
     <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/main/products/Purity</PackageProjectUrl>
-    <PackageTags>roslyn;analyzer;purity;pure;csharp;source-generator</PackageTags>
+    <PackageTags>roslyn;analyzer;purity;pure;csharp;source-generator;linq;immutable</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryType>git</RepositoryType>
