@@ -32,7 +32,7 @@ internal static partial class Review
 }
 ```
 
-- [#380 の生成器](../derived-observations/Compiler/Derive.cs)と Purity alpha.8 で、検証できた比較の境界、成立する真偽の組、行の分類関数を `ReviewDerived.Cases` に生成する。環境時刻やソースのない呼出しの例は `dotnet build New -c Release -p:DefineConstants=NEGATIVE` で DRV002（PURE001、PURE003）となる。通常ビルドで戻す。
+- [#380 の生成器](../derived-observations/Compiler/Derive.cs)と Purity（#384 の初回測定は alpha.8、#397 の追試は 1.0.0-beta.1 候補）で、検証できた比較の境界、成立する真偽の組、行の分類関数を `ReviewDerived.Cases` に生成する。環境時刻やソースのない呼出しの例は `dotnet build New -c Release -p:DefineConstants=NEGATIVE` で DRV002（PURE001、PURE003）となる。通常ビルドで戻す。
 - [旧版の実行部](Shared/Record.cs)は保存する粒度を選び、新版を知らずに数える。[新版の実行部](New/Transfer.cs)は両者の比較境界で入力を分割する。各旧区分について、新条件を必ず満たす行数の和が下限、満たし得る行数の和が上限。旧版のコードを読み込まない。
 - 旧区分ごとに新条件が真と偽になる行を1つずつ探す。独立行で旧表が1つなら、両方ある区分の行を1行ずつ置き換えられる。位置が全部分かれば、正確な件数には上限と下限の差だけの再読が必要十分。1行でも未読ならその行だけで答えを変えられる。しきい値判定は途中で止められる。複数の表が同時にある場合は [#397](https://github.com/Immutive/Immutive/issues/397) の別問題。
 - アプリが指定するのは入力の同一性と版、単位と比較の意味、信頼する旧定義、保存粒度、追加の読取先。試作の例は同じスナップショットを信頼して使う。旧定義ファイルは別に保管したものと仮定する。正しそうな偽の件数や版番号の誤用を検出する機能はない。人の同意は移さない。
