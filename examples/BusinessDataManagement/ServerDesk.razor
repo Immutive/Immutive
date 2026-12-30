@@ -1,0 +1,256 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Web
+@inject Store Data
+@inject IntakePolicy Policy
+
+<div hidden="@(flow != null)">
+    <Workspace @ref="workspace" Intake="Start" />
+</div>
+@if (flow is { } current)
+{
+    long token = current.Token;
+    var state = current.State;
+    var active = current.Pending;
+    bool saved = state == FlowState.Saved;
+    bool reviewing = state == FlowState.Review;
+    bool uncertain = state == FlowState.Uncertain;
+    <div id="intake" data-stage="@state">
+        <header>
+            <div class="bar">
+                <span class="brand"><img alt="" src="immutive.png" width="30" height="30" /><strong>Immutive</strong></span>
+                <span>@L("Guided order", "受注ガイド")</span>
+                <span class="local">@L("Revision", "更新番号") @current.Version</span>
+            </div>
+        </header>
+        <main>
+            <ol class="steps" aria-label="@L("Progress", "受付の進行状況")">
+                <li class="complete">@L("Request", "希望数の入力")</li>
+                <li aria-current="@(!saved && !reviewing ? "step" : null)" class="@(saved || reviewing ? "complete" : "")">@L("Availability", "在庫と希望の確認")</li>
+                <li aria-current="@(reviewing ? "step" : null)" class="@(saved ? "complete" : "")">@L("Review", "内容確認")</li>
+                <li aria-current="@(saved ? "step" : null)">@L("Saved", "保存完了")</li>
+            </ol>
+            <h1 tabindex="-1" @ref="heading">@Heading(state)</h1>
+            <div class="intake-grid">
+                <fieldset class="decision" disabled="@switching" @key="token">
+                    @if (state == FlowState.Ask && active != null)
+                    {
+                        bool reduce = current.Question == Permission.Reduce;
+                        <div class="item-id">#@active.Product.Id · @active.Product.Name</div>
+                        <h2 id="prompt">@(reduce ?
+                            L($"Change {active.Requested} units to {active.Offer}?", $"{active.Requested} 個から {active.Offer} 個に変更しますか？") :
+                            L("Leave this product out of the order?", "この商品を注文から外しますか？"))</h2>
+                        <p>@(reduce ?
+                            L($"Only {active.Available} available. The remaining {active.Requested - active.Offer} will not ship later.",
+                              $"現在の在庫は {active.Available} 個です。不足分の {active.Requested - active.Offer} 個は後日発送されません。") :
+                            L("Only the remaining products will be ordered.", "ほかの商品だけで注文を進めます。この商品の取り置きはしません。"))</p>
+                        @if (!reduce && current.Minimum > 1)
+                        {
+                            <p>@L($"The minimum for a reduced order is {current.Minimum} units.",
+                                 $"減数して受け付けられるのは {current.Minimum} 個以上です。")</p>
+                        }
+                        <div class="actions">
+                            <button id="yes" class="primary" @onclick="() => Act(token, () => current.Answer(true))">
+                                @(reduce ? L($"Accept {active.Offer}", $"{active.Offer} 個に変更する") : L("Remove product", "注文から外す"))
+                            </button>
+                            <button id="no" @onclick="() => Act(token, () => current.Answer(false))">
+                                @(reduce ? L("Decline reduction", "減数しない") : L("Keep product", "外さない"))
+                            </button>
+                        </div>
+                    }
+                    else if (reviewing || saved)
+                    {
+                        <div class="item-id">@(saved ? L($"Order #{current.SavedId}", $"注文番号 #{current.SavedId}") : L("Order total", "確定予定の合計"))</div>
+                        <h2 class="quote-total">@Money(Total(current))</h2>
+                        <p>@(saved ? L("The items shown are reserved.", "確定した数量で在庫を引き当てました。") :
+                            L("Check all changes. Saving reserves these units together. Repeated products are combined into one line.",
+                              "同じ商品を1行にまとめています。変更点を確認して保存すると、全明細の在庫をまとめて確保します。"))</p>
+                        @if (saved)
+                        {
+                            <button class="primary" id="return-orders" @onclick="() => Close(current, true)">@L("Open saved order", "保存した注文を開く")</button>
+                        }
+                    }
+                    else if (state == FlowState.Blocked)
+                    {
+                        @if (active != null) { <div class="item-id">#@active.Product.Id · @active.Product.Name</div> }
+                        @if (active is not null && current.Minimum > 1)
+                        {
+                            <p>@L($"Only {active.Available} units are available. A reduced order needs at least {current.Minimum}.",
+                                 $"在庫は {active.Available} 個です。減数して受け付けるには {current.Minimum} 個以上必要です。")</p>
+                        }
+                        <p>@(current.Error != null ? L("The ledger declined this order.", current.Error) :
+                             L("No order can satisfy the current answers. Change an answer or edit the request.",
+                               "現在の希望と回答では注文が成立しません。回答を見直すか、商品や希望数を変更してください。"))</p>
+                    }
+                    else if (state == FlowState.Conflict)
+                    {
+                        <p>@L("Another order changed stock. Your request is intact. Check the updated quantities and answer again.",
+                              "ほかの操作で在庫が変わりました。希望数はそのままです。最新の在庫で確認し直してください。")</p>
+                        @if (current.Error != null) { <p role="alert">@L("Could not reload. Try again.", current.Error)</p> }
+                        <button id="reload-plan" class="primary" @onclick="() => Reload(current)">@L("Reload stock", "最新の在庫で再確認")</button>
+                    }
+                    else if (uncertain)
+                    {
+                        <p role="alert">@L("Saving may already have succeeded. Check orders before entering it again.", current.Error!)</p>
+                        <a href="/?lang=@(workspace.Japanese ? "ja" : "en")" target="_blank" rel="noopener">@L("Check orders in a new tab", "別のタブで注文を確認する")</a>
+                    }
+                    @if (state is FlowState.Ask or FlowState.Review or FlowState.Blocked)
+                    {
+                        <div class="secondary">
+                            @if (current.AnswerCount > 0)
+                            {
+                                <button id="back-answer" @onclick="() => Act(token, current.Back)">@L("Previous answer", "前の回答を見直す")</button>
+                            }
+                            <button id="return-edit" @onclick="() => Close(current, false)">@L("Edit request", "入力に戻る")</button>
+                        </div>
+                    }
+                    @if (!saved && !uncertain && state != FlowState.Saving)
+                    {
+                        <small class="pending">@L("Not saved. No inventory reserved.", "未保存です。在庫はまだ確保していません。")</small>
+                    }
+                </fieldset>
+                <section id="quote" aria-label="@L("Order lines", "受付内容")">
+                    <h2>@customer</h2>
+                    <table>
+                        <thead><tr>
+                            <th>@L("Product", "商品")</th><th>@L("Request", "希望数")</th>
+                            <th>@(saved ? L("Left", "残り") : L("Free", "在庫"))</th>
+                            <th>@(saved ? L("Saved", "確定数") : L("Proposed", "予定数"))</th>
+                        </tr></thead>
+                        <tbody>
+                            @foreach (var x in current.Items)
+                            {
+                                int sku = x.Product.Id;
+                                int? units = current.Chosen(sku);
+                                <tr data-sku="@sku" data-units="@units" class="@(x == active ? "active" : "")">
+                                    <th scope="row"><small>#@sku</small>@x.Product.Name</th>
+                                    <td>@x.Requested</td>
+                                    <td>@(state is FlowState.Conflict or FlowState.Uncertain ? "—" : current.Available(x.Product).ToString())</td>
+                                    <td class="@(units != null && units != x.Requested ? "changed" : "")">
+                                        @(units == 0 ? L("Removed", "除外") : units?.ToString() ?? (x == active && state == FlowState.Ask ? L("Check", "確認中") : "—"))
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    @if (state == FlowState.Ask && !current.ReductionBatch.IsEmpty)
+                    {
+                        <details class="batch" @key="token">
+                            <summary>@L($"Review {current.ReductionBatch.Length} reductions together",
+                                     $"減数案 {current.ReductionBatch.Length} 件をまとめて確認")</summary>
+                            <p>@L("Only the changes below will be accepted. No item will be removed. No later shipments.",
+                                  "下の数量変更だけに同意します。商品の除外や不足分の後日発送はありません。")</p>
+                            <ul>
+                                @foreach (var item in current.ReductionBatch)
+                                {
+                                    <li><span>#@item.Product.Id · @item.Product.Name</span>
+                                        <strong>@item.Requested → @item.Offer @L("units", "個")</strong></li>
+                                }
+                            </ul>
+                            <button id="accept-batch" disabled="@switching"
+                                    @onclick="() => Act(token, () => current.AcceptReductions(token))">
+                                @L($"Accept these {current.ReductionBatch.Length} reductions",
+                                    $"この {current.ReductionBatch.Length} 件の減数を承諾")
+                            </button>
+                        </details>
+                    }
+                    @if (current.AnswerCount > 0)
+                    {
+                        <small>@L($"Answers given: {current.AnswerCount}", $"ここまでの回答は {current.AnswerCount} 件です。")</small>
+                    }
+                    @if (reviewing)
+                    {
+                        <div class="confirm-order">
+                            <button class="primary" id="confirm" disabled="@switching"
+                                    @onclick="(MouseEventArgs e) => Confirm(current, token, e.Detail)">@L("Confirm and reserve", "この内容で注文を保存")</button>
+                        </div>
+                    }
+                </section>
+            </div>
+        </main>
+    </div>
+}
+
+@code {
+    private Workspace workspace = null!;
+    private OrderFlow? flow;
+    private ElementReference heading;
+    private string customer = "";
+    private bool focus, switching;
+    private void Changed() => focus = switching = true;
+    private string L(string en, string ja) => workspace.Japanese ? ja : en;
+    private string Heading(FlowState state) => state switch
+    {
+        FlowState.Ask => L("Check with the customer", "お客様の希望を確認"),
+        FlowState.Blocked => L("Cannot reserve this order", "このままでは注文できません"),
+        FlowState.Review => L("Check the order", "注文内容を確認"),
+        FlowState.Conflict => L("Stock has changed", "在庫が更新されました"),
+        FlowState.Saved => L("Order saved", "注文を保存しました"),
+        FlowState.Uncertain => L("Check the saved orders", "保存結果の確認が必要です"),
+        _ => L("Updating…", "処理中です…")
+    };
+    private static string Money(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-US"));
+    private static long Total(OrderFlow f) => f.Items.Sum(x => (long)x.Product.Price * (f.Chosen(x.Product.Id) ?? 0));
+
+    private void Start(Draft draft)
+    {
+        if (flow != null) return;
+        flow = new OrderFlow(Data, workspace.ActiveLedger, Policy.MinimumReplacement);
+        customer = draft.Customer;
+        flow.Begin(draft);
+        if (flow.State == FlowState.Edit)
+        {
+            flow = null;
+            workspace.ReturnFromIntake(false);
+            return;
+        }
+        Changed();
+    }
+
+    private void Act(long token, Action operation)
+    {
+        if (flow == null || switching || flow.Token != token) return;
+        operation();
+        Changed();
+    }
+
+    private async Task Confirm(OrderFlow current, long token, long clicks)
+    {
+        if (current != flow || switching || clicks > 1) return;
+        await current.ConfirmAsync(token);
+        Changed();
+    }
+
+    private async Task Reload(OrderFlow current)
+    {
+        if (current != flow) return;
+        await current.ReloadAsync();
+        Changed();
+    }
+
+    private void Close(OrderFlow current, bool saved)
+    {
+        if (current != flow || saved != (current.State == FlowState.Saved) ||
+            current.State is FlowState.Saving or FlowState.Conflict or FlowState.Uncertain) return;
+        flow = null;
+        workspace.ReturnFromIntake(saved);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focus && flow != null)
+        {
+            focus = false;
+            // A rapid second tap must not answer a different question or commit
+            // an order. Start the guard after the new controls reach the browser.
+            var shown = flow;
+            long token = shown.Token;
+            await heading.FocusAsync();
+            await Task.Delay(450);
+            if (flow == shown && shown.Token == token)
+            {
+                switching = false;
+                StateHasChanged();
+            }
+        }
+    }
+}

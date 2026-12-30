@@ -142,6 +142,7 @@ internal sealed partial class Ledger
     internal const string VerifyCreation = "The new order might already be saved. Copy your edits and refresh the browser. Check saved orders before entering it again.";
     internal const string CreateUnavailable = "Storage unavailable. The new order is unconfirmed. Try Save again. If the revision changed, the app will stop the retry.";
     private bool unconfirmedCreate;
+    internal bool UnconfirmedCreation => unconfirmedCreate;
     private const string Exhausted = "Revision limit reached. The database is read-only.";
     private const string Unavailable = "Storage unavailable. Check the database and retry.";
     private readonly Store store;
