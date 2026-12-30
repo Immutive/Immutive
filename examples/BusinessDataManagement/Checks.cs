@@ -174,14 +174,28 @@ internal static class Checks
     {
         Require(Book.Empty.Add(products, 1, For(5, 3), out var one) == null, "Existing allocation");
         Require(one.Add(products, 2, For(10), out var old) == null, "Independent allocation");
+        var replace = Book.Replacements(products);
+        // The other order holds 10 of 40. Replacement may use 30, regardless of its old 8.
+        for (int units = 1; units <= 40; units++)
+        {
+            var result = replace.Step(old, (1, For(units)));
+            var state = result.State;
+            var error = result.Error;
+            Require(units <= 30
+                ? error is null && state.Reserved[1] == units + 10 && state.Orders[1].Lines.Single().Quantity == units &&
+                    ReferenceEquals(old.Orders[2], state.Orders[2])
+                : error != null && ReferenceEquals(old, state) && state.Reserved[1] == 18,
+                $"Replacement of order 1 by {units} units");
+        }
+
         Draft Change(int units) => new("North", [new(41, 1, 20), new(5, 2, 1), new(7, 1, units)]);
         foreach (var draft in new[] { Change(11), Change(10) with { Lines = [new(5, 2, 1), new(7, 1, 31)] },
                  new Draft("North", [new(41, 1, 1), new(5, 100001, 1)]),
                  new Draft("North", [new(7, 1, 1), new(7, 2, 1)]), For(0), new Draft("North", default) })
-            Require(old.WithOrder(products, 1, draft, out var rejected) != null &&
+            Require(replace.Step(old, (1, draft)) is { Accepted: false, State: var rejected } &&
                 ReferenceEquals(old, rejected) && rejected.Reserved[1] == 18 && !rejected.Reserved.ContainsKey(2) &&
                 rejected.Orders[1].Lines.SequenceEqual(For(5, 3).Lines), "Reject without releasing or partly reserving");
-        Require(old.WithOrder(products, 1, Change(10), out var next) == null &&
+        Require(replace.Step(old, (1, Change(10))) is { Accepted: true, State: var next } &&
             next.Reserved[1] == 40 && next.Reserved[2] == 1 &&
             next.Orders[1].Lines.SequenceEqual(Change(10).Lines) &&
             ReferenceEquals(old.Orders[2], next.Orders[2]) && old.Reserved[1] == 18, "Replace all lines once");

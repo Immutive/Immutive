@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Immutive.StateMachines;
 using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 
@@ -23,14 +24,13 @@ internal sealed record Book(ImmutableSortedDictionary<long, Order> Orders, Immut
     }
 
     internal const int Limit = 100;
-    // Without may return a book in which the old order has already disappeared.
-    // A rejected replacement must give the caller the original snapshot instead.
-    internal string? WithOrder(Catalog products, long id, Draft draft, out Book result)
-    {
-        var error = Without(id).Add(products, id, draft, out var candidate);
-        result = error == null ? candidate : this;
-        return error;
-    }
+    // Products are fixed for this ledger. Only the final replacement may become visible.
+    internal static StateMachine<Book, (long Id, Draft Draft)> Replacements(Catalog products) =>
+        new(Empty, (before, input) =>
+        {
+            var error = before.Without(input.Id).Add(products, input.Id, input.Draft, out var candidate);
+            return error is null ? Decision<Book>.Accept(candidate) : Decision<Book>.Reject(error);
+        });
 
     internal static bool ValidCustomer(string? name) => name is { Length: > 0 and <= 60 } &&
         name == name.Trim() && !name.Any(char.IsControl) && System.Text.Encoding.UTF8.GetString(System.Text.Encoding.UTF8.GetBytes(name)) == name;
@@ -145,6 +145,7 @@ internal sealed partial class Ledger
     private const string Exhausted = "Revision limit reached. The database is read-only.";
     private const string Unavailable = "Storage unavailable. Check the database and retry.";
     private readonly Store store;
+    private readonly StateMachine<Book, (long Id, Draft Draft)> replace;
     private readonly List<Change> changes = [];
     private int cursor;
     internal Book Current { get; private set; }
@@ -156,6 +157,7 @@ internal sealed partial class Ledger
     internal Ledger(Store store)
     {
         this.store = store;
+        replace = Book.Replacements(store.Catalog);
         (Current, Version) = store.Initial();
     }
 
@@ -188,8 +190,9 @@ internal sealed partial class Ledger
         if (id != 0 && !Current.Orders.ContainsKey(id)) return "Order not found.";
         if (id == 0 && Version == long.MaxValue) return Exhausted;
         if (id == 0) id = checked(Version + 1);
-        var error = Current.WithOrder(store.Catalog, id, draft, out var next);
-        if (error != null) return error;
+        var change = replace.Step(Current, (id, draft));
+        if (!change.Accepted) return change.Error;
+        var next = change.State;
         if (Current.Orders.GetValueOrDefault(id) == next.Orders[id])
         {
             try { if (!await store.IsCurrentAsync(Version)) return Stale(); }
