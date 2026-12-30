@@ -26,29 +26,26 @@ internal static class RowIndexContracts
     {
         const string model = """
             using Immutive.StructuralView;
-            using Immutive.Immutability;
             using System.Collections.Immutable;
-            [Immutable, GenerateStructureSchema("order"), GenerateStructureEdits]
+            [GenerateStructureSchema("order"), GenerateStructureEdits]
             public sealed record Order(ImmutableArray<Line> Lines);
             """;
         const string rows = """
             using Immutive.StructuralView;
-            using Immutive.Immutability;
-            [Immutable] public sealed record Line([property: StructureSchemaKey] int Id, int Units);
-            namespace Immutive.Immutability { internal sealed class ImmutableAttribute : System.Attribute { } }
+            public sealed record Line([property: StructureSchemaKey] int Id, int Units);
             """;
-        var plain = Generate(null);
+        var plain = Generate("off");
         Require(plain.Contains("scope.Rows<") && !plain.Contains("IndexedRows"), plain);
-        Require(Generate("off") == plain && Generate("auto", "OfF") == plain &&
+        Require(Generate("") == plain && Generate("unknown") == plain, "unsupported build mode must disable indexing");
+        Require(Generate(null, "off") == plain && Generate("auto", "OfF") == plain &&
             Generate("explain", "off") == plain, "disabled model changed");
-        var automatic = Generate("auto");
+        var automatic = Generate(null);
         Require(automatic.Contains("scope.IndexedRows<") && !automatic.Contains("// Optimize"), automatic);
+        Require(Generate("auto") == automatic, "standalone editing must select the same binding as auto");
         Require(Generate("auto", "on") == automatic, "only off should exclude this model");
         var explained = Generate("explain");
         Require(explained.Contains("scope.IndexedRows<") && explained.Contains("// Optimize Lines: selected"), explained);
 
-        Skipped("model requires [Immutable]", root: model.Replace("Immutable, Generate", "Generate"));
-        Skipped("row requires [Immutable]", items: rows.Replace("[Immutable]", ""));
         Skipped("requires ImmutableArray", root: model.Replace("ImmutableArray<", "System.Collections.Generic.IReadOnlyList<"));
         Skipped("requires a table directly on the model", root: model.Replace("Order(ImmutableArray",
             "Order(Batch Data); public sealed record Batch(ImmutableArray"));
@@ -62,29 +59,45 @@ internal static class RowIndexContracts
         Skipped(positional, items: rows.Replace("sealed record", "sealed partial record"));
         Skipped(positional, items: rows.Replace("[property: StructureSchemaKey] int Id, int Units);",
             "int Units) { [StructureSchemaKey] public int Id => System.Environment.TickCount; }"));
-        Skipped(positional, items: rows.Replace("[Immutable] public sealed record Line([property: StructureSchemaKey] int Id, int Units);", """
+        Skipped(positional, items: """
+            using Immutive.StructuralView;
+            public sealed record Line(int Id, int Units)
+            {
+                [StructureSchemaKey] public int Id { get => System.Environment.TickCount; init { } }
+            }
+            """);
+        Skipped(positional, items: """
+            using Immutive.StructuralView;
             public record Parent { public virtual int Id => 1; }
-            [Immutable] public sealed record Line(int Units) : Parent
+            public sealed record Line(int Units) : Parent
             {
                 [StructureSchemaKey] public override int Id => Units;
                 [StructureFactory] public static Line Make(Line original, int units) => original with { Units = units };
             }
-            """));
+            """);
+        // A project reference can expose a declaration tree even though it belongs to another compilation.
+        var library = CSharpCompilation.Create("OrderLines", [CSharpSyntaxTree.ParseText(rows, options, "Rows.cs")],
+            references, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        Skipped(positional, external: library.ToMetadataReference());
+        using var image = new MemoryStream();
+        var emitted = library.Emit(image);
+        Require(emitted.Success, string.Join("\n", emitted.Diagnostics));
+        Skipped(positional, external: MetadataReference.CreateFromImage(image.ToArray()));
         // A real member selects the non-extension schema entry point, which compiles under C# 13.
         Skipped("requires C# 14", root: model.Replace("Lines);", "Lines) { private static int StructureFields => 1; }"),
             language: LanguageVersion.CSharp13);
         Skipped("Editing does not provide IndexedRows", legacy: true);
 
         void Skipped(string reason, string root = model, string items = rows,
-            LanguageVersion language = LanguageVersion.CSharp14, bool legacy = false)
+            LanguageVersion language = LanguageVersion.CSharp14, bool legacy = false, MetadataReference? external = null)
         {
-            var generated = Generate("explain", root: root, items: items, language: language, legacy: legacy);
+            var generated = Generate("explain", root: root, items: items, language: language, legacy: legacy, external: external);
             Require(generated.Contains("scope.Rows<") && !generated.Contains("scope.IndexedRows<") &&
                 generated.Contains("// Optimize Lines: skipped - " + reason), reason + "\n" + generated);
         }
 
         string Generate(string? mode, string? choice = null, string root = model, string items = rows,
-            LanguageVersion language = LanguageVersion.CSharp14, bool legacy = false)
+            LanguageVersion language = LanguageVersion.CSharp14, bool legacy = false, MetadataReference? external = null)
         {
             var parse = options.WithLanguageVersion(language);
             var libraries = references;
@@ -100,9 +113,11 @@ internal static class RowIndexContracts
                     """, parse)], core, settings);
                 libraries = [.. core, earlier.ToMetadataReference()];
             }
-            var compilation = CSharpCompilation.Create("Orders",
-                [CSharpSyntaxTree.ParseText(root, parse, "Model.cs"), CSharpSyntaxTree.ParseText(items, parse, "Rows.cs")],
+            var compilation = CSharpCompilation.Create("Orders", [CSharpSyntaxTree.ParseText(root, parse, "Model.cs")],
                 libraries, settings);
+            compilation = external == null
+                ? compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText(items, parse, "Rows.cs"))
+                : compilation.AddReferences(external);
             GeneratorDriver driver = CSharpGeneratorDriver.Create([new StructureSchemaGenerator().AsSourceGenerator()],
                 parseOptions: parse, optionsProvider: new Configuration(mode, choice));
             driver = driver.RunGeneratorsAndUpdateCompilation(compilation, out var updated, out var diagnostics);

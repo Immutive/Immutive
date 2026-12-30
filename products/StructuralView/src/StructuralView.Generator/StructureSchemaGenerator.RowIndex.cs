@@ -17,9 +17,10 @@ public sealed partial class StructureSchemaGenerator
     // The editor belongs to the file that declares the schema, even when a row is declared elsewhere.
     private static IndexMode EditingMode(GeneratorAttributeSyntaxContext target, AnalyzerConfigOptionsProvider options)
     {
-        if (!options.GlobalOptions.TryGetValue("build_property.ImmutiveOptimizeEditingV1", out var mode) ||
-            mode is not ("auto" or "explain") ||
-            options.GetOptions(target.TargetNode.SyntaxTree).TryGetValue("immutive_optimize", out var choice) &&
+        // StructuralView can select the binding alone. An installed Optimize may disable or explain it.
+        if (options.GlobalOptions.TryGetValue("build_property.ImmutiveOptimizeEditingV1", out var mode) &&
+            mode is not ("auto" or "explain")) return IndexMode.Off;
+        if (options.GetOptions(target.TargetNode.SyntaxTree).TryGetValue("immutive_optimize", out var choice) &&
             string.Equals(choice, "off", StringComparison.OrdinalIgnoreCase)) return IndexMode.Off;
         return mode == "explain" ? IndexMode.Explain : IndexMode.Auto;
     }
@@ -28,21 +29,19 @@ public sealed partial class StructureSchemaGenerator
     {
         private readonly bool explain;
         private readonly string? unavailable;
-        private readonly INamedTypeSymbol? marker;
+        private readonly IAssemblySymbol assembly;
         private readonly INamedTypeSymbol? array;
 
         internal RowIndexPlan(GeneratorAttributeSyntaxContext target, IndexMode mode, Node root, List<Node> nodes)
         {
             explain = mode == IndexMode.Explain;
             var compilation = target.SemanticModel.Compilation;
-            marker = compilation.Assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableAttribute");
+            assembly = compilation.Assembly;
             array = compilation.GetTypeByMetadataName("System.Collections.Immutable.ImmutableArray`1");
             // The generator also loads in Roslyn versions that predate C# 14.
             if (!LanguageVersionFacts.TryParse("14.0", out var minimum) ||
                 ((CSharpParseOptions)target.TargetNode.SyntaxTree.Options).LanguageVersion < minimum)
                 unavailable = "requires C# 14 or later";
-            else if (!HasMarker(target.TargetSymbol))
-                unavailable = "model requires [Immutable]";
             else if (!SupportsIndex(compilation))
                 unavailable = "Editing does not provide IndexedRows";
             // A recursive model also binds Fields0 below the root.
@@ -59,9 +58,6 @@ public sealed partial class StructureSchemaGenerator
                     m is { DeclaredAccessibility: Accessibility.Public, IsStatic: false, Arity: 2, Parameters.Length: 7 });
         }
 
-        private bool HasMarker(ISymbol type) => marker != null &&
-            type.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
-
         internal bool Select(StringBuilder output, bool root, Member table, INamedTypeSymbol row,
             ISymbol key, int slot, CancellationToken token)
         {
@@ -72,7 +68,6 @@ public sealed partial class StructureSchemaGenerator
                 else if (array?.ContainingAssembly.Name != "System.Collections.Immutable" ||
                     !SymbolEqualityComparer.Default.Equals(table.Type.OriginalDefinition, array))
                     reason = "requires ImmutableArray";
-                else if (!HasMarker(row)) reason = "row requires [Immutable]";
                 else if (slot < 0) reason = "missing key member slot";
                 else if (!PositionalKey(row, key, token)) reason = "requires a positional int key on a sealed record class";
             }
@@ -88,8 +83,10 @@ public sealed partial class StructureSchemaGenerator
             else output.Append("skipped - ").AppendLine(reason);
         }
 
-        // [Immutable] expresses intent. The key read itself must be a compiler-synthesized getter.
-        private static bool PositionalKey(INamedTypeSymbol row, ISymbol key, CancellationToken token) =>
+        // The draft already requires immutable inputs. Also prove that reading a key is just a
+        // synthesized getter in this compilation, even when another project exposes its source.
+        private bool PositionalKey(INamedTypeSymbol row, ISymbol key, CancellationToken token) =>
+            SymbolEqualityComparer.Default.Equals(row.ContainingAssembly, assembly) &&
             row is { TypeKind: TypeKind.Class, IsSealed: true, IsRecord: true,
                 BaseType.SpecialType: SpecialType.System_Object, DeclaringSyntaxReferences.Length: 1 } &&
             row.DeclaringSyntaxReferences[0].GetSyntax(token) is RecordDeclarationSyntax { ParameterList: not null } declaration &&

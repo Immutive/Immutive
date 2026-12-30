@@ -20,12 +20,18 @@
 
 [1.1.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.Editing-1.1.0)
 
-## 開発版で元の行位置を再利用する場合
+## 開発版で元の行位置を再利用する
 
-Editing は単独で使えます。次の連携は開発版限定で、利用は任意です。モデルのプロジェクト（.NET 10、C# 14）からローカルの `Immutive.Optimize` 0.2.0-beta.2 パッケージを直接参照します。利用側は引き続き `edit.Fields.Items.ByKey(7)` を呼びます。
+利用側は引き続き `edit.Fields.Items.ByKey(7)` を呼びます。Core と Editing を対応する開発版にそろえ、C# 14 でビルドすると、生成器が対象の表に自動で `EditScope.IndexedRows` を選びます。Immutive.Optimize の導入も Immutive.Immutability の `[Immutable]` 属性も不要です。配布済みの StructuralView 1.1.0 では通常の検索を使います。
 
-生成器が `EditScope.IndexedRows` を選べるのは、ルートモデル直下の `ImmutableArray<T>` です。モデルと行を同じプロジェクトに宣言し、両方に Immutive.Immutability の `[Immutable]` を付けます。行は `partial` や基底レコードを使わない位置指定の `sealed record class` で、キーは `[property: StructureSchemaKey]` を付けた位置指定の `int` の自動プロパティに限ります。ほかの一覧には `EditScope.Rows` を使います。
+生成器は、再帰しないルートモデル直下の `ImmutableArray<T>` について、行の型とキーを確認します。元のスナップショットは変更しないでください。行はモデルと同じアセンブリに宣言し、基底レコードや `partial` を使わない位置指定の `sealed record class` にします。キーは `[property: StructureSchemaKey]` を付けた位置指定の `int` で、コンパイラーが生成した getter を使います。ほかの一覧には `EditScope.Rows` を使います。
 
-同じ下書きで繰り返し検索すると、一度に1表の元の行位置を再利用できる場合があります。未確定の編集と行の追加・削除は別に確認します。現在の対象は16～8,192行で、キーがまばらな場合や実行環境でホットリロードが利用できる場合は見送ります。索引にはメモリが必要で、検索回数が少ない場合や表を頻繁に切り替える場合は構築の負担でかえって遅くなることがあります。
+元の表が16～8,192行の場合、初回の検索でキーを走査します。キーが一定の間隔で増加または減少していれば、次回から先頭のキーと間隔を基に行位置を計算し、位置配列を確保しません。それ以外では、次の検索で最大32 KiBの位置データを持つ `short[]` を作る場合があります。不規則なキーで幅（最大値 − 最小値 + 1）が16,384または行数の8倍を超える場合は通常の検索を使います。ホットリロードが利用できる環境では、どのキーでも通常の検索を使います。
 
-モデルのプロジェクトで `dotnet build -p:ImmutiveOptimize=explain -p:EmitCompilerGeneratedFiles=true` を実行します。`obj` 配下の `*.Editing.g.cs` で `// Optimize` のコメントと呼び出し先を確認します。`IndexedRows` は再利用の候補、`Rows` は通常の経路です。除外するときはルートモデルの宣言ファイルに対応する `.editorconfig` の節に `immutive_optimize = off` を指定し、再ビルドします。
+下書きごとに保持するのは直近の1表分です。元の配列とキー取得関数がどちらも同じ場合に行位置を再利用します。準備は O(n)、その後の元行の検索は O(1) です。追加行は毎回走査し、削除、保留中の入力、検証は従来どおり確認します。検索回数が少ない場合や表を頻繁に切り替える場合は、かえって遅くなることがあります。
+
+モデルのプロジェクトで `dotnet build -c Release --no-incremental -p:EmitCompilerGeneratedFiles=true` を実行し、今回生成した `obj` 配下の `*.Editing.g.cs` を確認します。`scope.IndexedRows` は再利用の候補、`scope.Rows` は通常の検索です。
+
+対象から外すには、ルートスキーマの宣言ファイルに対応する `.editorconfig` の節に `immutive_optimize = off` を指定し、再ビルドします。この設定は Optimize がなくても使えます。除外後も、同じ表オブジェクトを繰り返し使うときの従来の辞書は利用されます。
+
+モデルのプロジェクトが Immutive.Optimize のローカルβ版を参照している場合は、`dotnet build -p:ImmutiveOptimize=explain -p:EmitCompilerGeneratedFiles=true` を実行すると、`obj` 配下の `*.Editing.g.cs` にある `// Optimize` のコメントで選択理由を確認できます。`-p:ImmutiveOptimize=off` を指定すると、プロジェクト全体でこの行位置の共有を無効にできます。

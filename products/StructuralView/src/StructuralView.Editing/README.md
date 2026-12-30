@@ -20,12 +20,18 @@ With `[GenerateInvariantFactory]`, the generated editor rebuilds through `Create
 
 [Quality report for 1.1.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Editing-1.1.0)
 
-## Optional reuse of row positions in development builds
+## Reuse row positions in development builds
 
-Editing works on its own. The optional integration is available only in development builds. With a direct reference to the local `Immutive.Optimize` 0.2.0-beta.2 package in the model project (.NET 10, C# 14), keep calling `edit.Fields.Items.ByKey(7)`.
+Keep calling `edit.Fields.Items.ByKey(7)`. With matching development builds of Core and Editing and C# 14, the generator selects `EditScope.IndexedRows` automatically for eligible tables. You need neither Immutive.Optimize nor the Immutive.Immutability `[Immutable]` attribute. StructuralView 1.1.0 uses ordinary lookups.
 
-The generator can choose `EditScope.IndexedRows` for an `ImmutableArray<T>` directly on the root model. Declare the model and row in the same project and mark both with `[Immutable]` from Immutive.Immutability. Use a positional `sealed record class` for the row, without `partial` or a base record. Mark the positional `int` key with `[property: StructureSchemaKey]` and keep its compiler-generated getter. Other lists use `EditScope.Rows`.
+For an `ImmutableArray<T>` directly on a nonrecursive root model, the generator checks the row type and key. Keep the original snapshot immutable. Declare the row in the same assembly as the model. Use a positional `sealed record class` with no base record or `partial` modifier. Mark the positional `int` key with `[property: StructureSchemaKey]` and keep its compiler-generated getter. Other lists use `EditScope.Rows`.
 
-Repeated lookups in one draft may reuse original positions for one table at a time. Pending edits, additions and removals are checked separately. The current build considers 16–8,192 rows and skips sparse keys or a runtime with hot reload support. Building an index takes memory and may slow down occasional lookups or frequent switches between tables.
+For 16–8,192 original rows, the first lookup scans the keys. If they increase or decrease by a constant step, later lookups compute the position from the first key and the step without a position array. Otherwise, the next lookup can build a `short[]` with up to 32 KiB of position data. For irregular keys, a range (maximum − minimum + 1) over 16,384 or over eight times the row count falls back to ordinary lookups. Runtimes with Hot Reload support always use ordinary lookups.
 
-Run `dotnet build -p:ImmutiveOptimize=explain -p:EmitCompilerGeneratedFiles=true` in the model project. In `*.Editing.g.cs` under `obj`, look for `// Optimize` comments and check for `IndexedRows` (eligible for reuse) or `Rows` (ordinary binding). To exclude a model, set `immutive_optimize = off` in the `.editorconfig` section matching the file that declares the root model and rebuild.
+Each draft reuses positions for one table at a time, only with the same backing array and key selector. Setup takes O(n), then locating an original row takes O(1). Added rows still require a scan. Removals, pending input and validation are checked as usual. Occasional lookups or frequent switches between tables may cost more.
+
+Run `dotnet build -c Release --no-incremental -p:EmitCompilerGeneratedFiles=true` in the model project. Inspect the freshly generated `*.Editing.g.cs` under `obj`. Look for `scope.IndexedRows` for an eligible table or `scope.Rows` for ordinary lookups.
+
+To exclude a model, set `immutive_optimize = off` in the `.editorconfig` section matching the file that declares the root schema and rebuild. This works without Optimize. The existing dictionary for repeated calls on a single table object remains available.
+
+If the model project references the local Immutive.Optimize beta, run `dotnet build -p:ImmutiveOptimize=explain -p:EmitCompilerGeneratedFiles=true`. Check the `// Optimize` comments in `*.Editing.g.cs` under `obj` for the selection reason. Use `-p:ImmutiveOptimize=off` to disable this sharing of row positions across the project.
