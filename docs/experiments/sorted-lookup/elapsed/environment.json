@@ -1,0 +1,12 @@
+{
+  "sdk": "10.0.405",
+  "runtime": "runtime=10.0.16 cpu=1",
+  "cpu": 1,
+  "os": "Linux",
+  "arch": "x86_64",
+  "tiered": false,
+  "package_sha256": "41ec56c71152fee4616507d0e3c9e9470a183ed8a09ddb1811457379e5dec50e",
+  "released_sha256": "780045aec2c3f4af036c67e87519129079bbde1deefdaa36fc83fd17ebe7c53e",
+  "candidate_sha256": "bd5f7b34b2587456b16a1a37d5ce946a092c391ec2ad219f7f93a2b2d8d79a20",
+  "elapsed_seconds": 164.93
+}
