@@ -51,6 +51,8 @@ Set algebra (`Union`, `Intersect`, `Except`, `SymmetricExcept`) consumes the sup
 
 `ValueSortedSet` relation methods such as `IsSubsetOf` and `SetEquals(IEnumerable<T>)` first build a temporary `HashSet<T>` with the stored equality comparer. They therefore use expected `O(n + m)` time and up to `O(n + m)` temporary space, even though ordinary membership uses the sorted tree. Its bulk builder also buffers input or existing elements for some operations. These are different algorithms from value `Equals(IValueSet<T>)` below.
 
+For sufficiently large sets with default comparison policies for types such as integers and strings, `ValueSortedSet.Overlaps` checks a bounded prefix of the input against the tree. If the input ends or a match occurs within that prefix, the operation takes `O(k log n)` time for the `k` probes consumed and avoids copying the set. Longer searches and custom policies use a temporary hash table with expected `O(n + m)` time and `O(n)` extra space. The operation enumerates the input at most once and stops at the first match.
+
 `ValueSet.IsProperSupersetOf` and the `PersistentHash` builder operation stream distinct input elements under `ElementComparer`. Let `r` be the number of distinct elements consumed from the `m` input items. With well-distributed hashes, the cost is expected `O(m + r log n)` time and `O(r)` temporary space; a conservative collision bound is `O(mr + rn)`. They enumerate the input at most once and do not copy the receiver's `n` elements. An element outside the receiver can end the comparison early. Other set representations retain the relation algorithms described above.
 
 ## Dictionaries
