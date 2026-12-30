@@ -72,7 +72,7 @@ Count each entry in the current result. For `Order`, `errors[0].Members` lists `
 
 Arguments follow property declaration order. Use named arguments when a mix-up would be costly. A failed `TryCreate` returns false, a null model and all applicable violations. Each violation has a code and property names. `Create` throws `InvariantException` with the same violations. To change one value, pass all values through the factory again. Rules must be pure, deterministic and safe for all inputs, including values outside individual ranges.
 
-In the **1.1.0 build**, a factory without language resources can reuse an immutable `Violation` and a single-item list for each declaration. It checks the applicable rules on every call and caches no inputs or decisions. First use and multiple failures can still allocate. Models with language resources still create diagnostics on failure.
+In the **1.1.0 build**, a factory without language resources can reuse an immutable `Violation` and a single-item list for each declaration. It checks the applicable rules on every call and caches no inputs or decisions. For two or three failures it returns a separate collection for that call without building an intermediate list. First use and multiple failures can still allocate. Models with language resources still create diagnostics on failure.
 
 ## Translate a violation
 
@@ -146,7 +146,7 @@ The result is `Offer 39`. The search checks 41, 40, 42 and 39 in that order. Thi
 
 `Integers` includes both endpoints and defaults to ascending order. With `nearestTo`, it tries shorter distances first, choosing the smaller number on a tie. The target can lie outside the range. Reversed bounds throw `ArgumentOutOfRangeException` immediately.
 
-`Scan` accepts any input sequence and a factory returning a reference type. Set `maxChecks` to zero or more and `maxMatches` to at least one (default `int.MaxValue`). Each checked input costs one factory call. At either limit, the scanner may advance the iterator once more to determine whether the sequence ended. It never calls the factory on that extra input. Use a side-effect-free sequence, avoid consuming a live queue and set a small match limit to bound retained results. Cancellation via `cancellationToken` throws `OperationCanceledException`.
+`Scan` accepts any input sequence and a factory returning a reference type. Set `maxChecks` to zero or more and `maxMatches` to at least one (default `int.MaxValue`). Each checked input costs one factory call. At either limit, the scanner may advance the iterator once more to determine whether the sequence ended. It never calls the factory on that extra input. Use a side-effect-free sequence, avoid consuming a live queue and set a small match limit to bound retained results. A scan with no matches or a match limit of one avoids building an intermediate list. Cancellation via `cancellationToken` throws `OperationCanceledException`.
 
 A complete scan covers only the supplied inputs. The application chooses which fields may change and the range to try. Ask the customer before changing the order and recheck stock and budget when saving.
 
