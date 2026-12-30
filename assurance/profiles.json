@@ -7,5 +7,6 @@
   "Immutive.StructuralView.Wpf": ["StructuralView/examples/DesktopPlayground", "WPF 表示 / WPF rendering", "Windows 実機・操作・速度 / Windows device, interaction, latency"],
   "Immutive.Invariants": ["StructuralView/tests/InvariantsContracts", "不変条件・生成 / Contracts and generation", "診断・増分処理 / Diagnostics, incremental builds"],
   "Immutive.ValueCollections": ["ValueCollections/tests/Immutive.ValueCollections.Tests", "等価性・コレクション / Equality and collections", ".NET Framework・互換性・速度 / .NET Framework, compatibility, timing"],
-  "Immutive.Immutability": ["Immutability/tests/Contracts", "IMM001・IMM002 / Analyzer diagnostics", "IDE・増分処理 / IDE, incremental builds"]
+  "Immutive.Immutability": ["Immutability/tests/Contracts", "IMM001・IMM002 / Analyzer diagnostics", "IDE・増分処理 / IDE, incremental builds"],
+  "Immutive.RollingStatistics": ["RollingStatistics/tests/Contracts", "移動平均・標本分散・極値 / Rolling mean, sample variance and extrema", "数値精度・環境間の再現性・速度 / Numerical accuracy, reproducibility across environments, timing"]
 }

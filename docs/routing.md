@@ -8,11 +8,14 @@
 | invariants | Invariants、StructuralView/src/Immutive.Invariants と同 Generator | Invariants | 1 | invariants/v |
 | valuecollections | ValueCollections | ValueCollections | 1 | valuecollections/v |
 | immutability | Immutability とルートの checks/Immutability | Immutability | 1 | immutability/v |
+| rollingstatistics | RollingStatistics | RollingStatistics | 1 | rollingstatistics/v |
 | purity | Purity | Purity | 開発版1件 | なし |
 | optimize | Optimize | Optimize | 開発版1件 | なし |
 | statemachines | StateMachines | StateMachines | 開発版1件 | なし |
 
-[Purity](../products/Purity/eng/ci.py)、[Optimize](../products/Optimize/eng/ci.py)、[StateMachines](../products/StateMachines/eng/ci.py) は開発版のみ。StateMachines の SQLite 保存試験は Linux で実行する。製品定義の `tagPrefix` は `null` で、それぞれの製品検査がローカルで作ったパッケージを単独で検証する。公開用の製品一覧、9パッケージの統合検査、タグとサイトの対象は従来の4製品。
+[Purity](../products/Purity/eng/ci.py)、[Optimize](../products/Optimize/eng/ci.py)、[StateMachines](../products/StateMachines/eng/ci.py) は開発版のみ。StateMachines の SQLite 保存試験は Linux で実行する。製品定義の `tagPrefix` は `null` で、それぞれの製品検査がローカルで作ったパッケージを単独で検証する。
+
+統合検査はタグ接頭辞を定義した5製品の10パッケージを対象とする。[RollingStatistics](../products/RollingStatistics/README.ja.md) は初回の `1.0.0-alpha.1` だけを GitHub Release の対象とし、既存4製品の Pages と非公開 RC の予行には加えない。
 
 StructuralView.Validation が Invariants を参照する。開発時の ProjectReference とパッケージ検証時の PackageReference の両方を許可する。Validation が取り込む `RuleMessage.cs`、Invariants.Generator が取り込む `DisplayResourcePattern.cs`、両製品の共通設定と共通テストは両製品で検証する。Invariants に変更があっても StructuralView の版は自動更新しない。
 
@@ -22,16 +25,17 @@ StructuralView.Validation が Invariants を参照する。開発時の ProjectR
 |---|---|
 | 共通の開発方針・手順 | `policy/development.md` と `.agents/skills/immutive-development/SKILL.md` は共通テスト、正本・参照、依存境界、PR の影響記録を検査する。この2ファイルは製品ビルドやサイト生成の対象を増やさない。他の変更と main の未配信分は通常どおり判定する |
 | オフライン照合 | [対象一覧](../eng/route.py)の保存済み証拠の検算、模擬配布のリンク照合とそのテストの追加・更新は、PR と main の共通検査で扱う。削除・移動、実配布で使う処理の変更は全体で検査する。製品・サイトとの混在や main の未配信分は別に判定する |
-| 製品の PR | Linux と Windows で変更した製品の `python eng/ci.py`。同製品の NuGet を Linux で検査。Immutability、Purity、Optimize、StateMachines は両 OS で自身のパッケージを利用して検査する |
+| 製品の PR | Linux と Windows で変更した製品の `python eng/ci.py`。同製品の NuGet を Linux で検査。Immutability、RollingStatistics、Purity、Optimize、StateMachines は両 OS で自身のパッケージを利用して検査する |
 | サイトの変更 | [配信用サイト](pages-route.ja.md)の変更対象と共通の索引を検査。共通デザインの変更、初回、信頼できる前回の出力がない場合は全体を生成する |
 | main | 更新が必要なサイトを公開する。製品の全ビルドを繰り返さない |
-| リリース前 | [製品別の公開条件](release-route.md)と9パッケージの組み合わせを確認する |
+| リリース前 | [製品別の公開条件](release-route.md)と10パッケージの組み合わせを確認する |
 | 週次 | 全製品の通常検査、パッケージ統合、依存下限・異版、利用側、性能、品質候補、復元を検査する。配布しない |
 
 各製品のフォルダーで `python eng/ci.py` を実行する。Invariants は[独立した開発ディレクトリ](../products/Invariants/README.ja.md)へ展開できる。パッケージの検査を含める場合は、ルートで製品キーを指定する。
 
 ```sh
 PRODUCT=valuecollections python3 eng/product_ci.py
+PRODUCT=rollingstatistics python3 eng/product_ci.py
 PRODUCT=purity python3 eng/product_ci.py
 PRODUCT=optimize python3 eng/product_ci.py
 PRODUCT=statemachines python3 eng/product_ci.py
@@ -51,7 +55,7 @@ python3 eng/test_route.py
 
 - `--base` と `--head` は比較するコミットの完全な SHA。PR の差分を調べる場合は分岐点と PR 先端、マージ結果を調べる場合は統合先とマージコミットを渡す。結果の `direct` は変更対象、`dependents` は依存関係から追加した製品、`products` は両方の和集合。PR は direct だけを使う。共通入力や相互利用のテストを変更した場合は両製品が direct に入る。サイトの生成・配信ワークフローだけを変更した場合、サイトのプレビューとブラウザー検査を行い、製品ビルドは省略する。
 - 削除は元のパス、移動は新旧の両パスで製品を選ぶ。ルートの共通設定、分類できない製品名や旧パス、ファイル種別変更、空の差分、履歴の取得失敗は全製品を選ぶ。製品定義が不正な場合は処理を失敗させる。
-- `--audit` は旧リポジトリから取り込んだ製品定義と、各製品の src 配下の csproj に明記した参照とリンクを照合する。現状は 17 プロジェクト、12 パッケージ、ProjectReference 12 件、他製品の内部ソースへの直接リンク0件、共有入力4件（9参照）。MSBuild が動的に追加する依存や実際の復元結果は製品ビルドと統合試験で確認する。
+- `--audit` は旧リポジトリから取り込んだ製品定義と、各製品の src 配下の csproj に明記した参照とリンクを照合する。現状は 18 プロジェクト、13 パッケージ、ProjectReference 12 件、他製品の内部ソースへの直接リンク0件、共有入力4件（9参照）。MSBuild が動的に追加する依存や実際の復元結果は製品ビルドと統合試験で確認する。
 - `--replay` は[過去の変更一覧](../evidence/changes.json)の 40 PR、延べ 515 パスを製品配下へ読み替える。ValueCollections の 20 PR は同製品、StructuralView の20 PR のうち2件は同製品だけを、18件は Invariants も選ぶ。旧履歴にファイルの削除区分は含まれない。削除や移動、単独製品の変更は自己テストで補う。この標本から CI の時間短縮率は推計しない。
 
 ## StructuralView の製品検証
@@ -75,7 +79,7 @@ python3 eng/route.py --candidate immutability --version 1.0.0 \
 
 ## 最小依存版と併用試験
 
-`eng/integrate.py` は Invariants 作成後に、検証専用のキャッシュで StructuralView.Validation を `VerifiedInvariantsVersion` に対して pack する。復元したファイルの SHA-256 を最低版の入力と照合する。[公開済みの最低版](../eng/floor.py)は同じ版番号でも GitHub Release のファイルを使用する。開発版の Invariants は9パッケージの統合検査用に別に残す。環境変数 `IMMUTIVE_INVARIANTS_MINIMUM_SHA256` が指定されている場合も確認値の一致を求める。[公開前・混合版の扱い](release-route.md#プレリリースの採番)も参照。
+`eng/integrate.py` は Invariants 作成後に、検証専用のキャッシュで StructuralView.Validation を `VerifiedInvariantsVersion` に対して pack する。復元したファイルの SHA-256 を最低版の入力と照合する。[公開済みの最低版](../eng/floor.py)は同じ版番号でも GitHub Release のファイルを使用する。開発版の Invariants は10パッケージの統合検査用に別に残す。環境変数 `IMMUTIVE_INVARIANTS_MINIMUM_SHA256` が指定されている場合も確認値の一致を求める。[公開前・混合版の扱い](release-route.md#プレリリースの採番)も参照。
 
 オフラインで試すには、検証済みの最低版を `--minimum-file`、確認済み SHA-256 を `--minimum-sha256` で指定する。未公開の版にはこの方法を使う。版別の確認値がある場合は手動の指定にも同じ値を要求する。
 

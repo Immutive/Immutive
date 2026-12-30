@@ -34,9 +34,9 @@ def affected(pairs):
         if path.startswith(("products/StateMachines/src/", "products/StateMachines/samples/Workflows/",
                             "products/StateMachines/Directory.Build.")):
             return ALL
-        # Development products have their own checks and no published site.
+        # These products have their own checks and no published site.
         if documentation(path) or path.startswith(RESEARCH) or path.startswith(
-                ("checks/Immutability/", "checks/Purity/", "products/Purity/",
+                ("checks/Immutability/", "products/RollingStatistics/", "checks/Purity/", "products/Purity/",
                  "checks/Optimize/", "products/Optimize/", "products/StateMachines/")):
             continue
         root, _, sub = path.partition("/")

@@ -6,13 +6,13 @@
 from datetime import datetime
 import re
 
-# パッケージ台帳と同じ4製品を使う。これは一覧を計算するだけで、配布権限を与えない。
+# GitHub Release の対象を追加しても、非公開 RC の予行範囲を拡大しない。
 if __package__:
-    from .route import manifest
+    from .route import IMM, INV, SV, VC, manifest
 else:
-    from route import manifest
+    from route import IMM, INV, SV, VC, manifest
 
-GROUPS = {name: tuple(item["packages"]) for name, item in manifest().items()}
+GROUPS = {name: tuple(item["packages"]) for name, item in manifest().items() if name in (SV, INV, VC, IMM)}
 _KEEP = 10
 RC = re.compile(r"[1-9][0-9]*(?:\.(?:0|[1-9][0-9]*)){2}-rc\.[1-9][0-9]*")
 _TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"

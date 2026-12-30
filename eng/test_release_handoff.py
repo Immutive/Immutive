@@ -117,8 +117,11 @@ class TagRelease(unittest.TestCase):
         self.rules = route.manifest()
         catalog = rr.profiles.load(self.rules, SHA)
         for key, spec in self.rules.items():
-            for stage in ("alpha", "beta", "rc"):
-                version = ("0.5.0-" if key in (route.SV, route.INV) else "2.0.0-") + stage + ".1"
+            base = "0.5.0" if key in (route.SV, route.INV) else "2.0.0"
+            versions = [f"{base}-{stage}.1" for stage in ("alpha", "beta", "rc")]
+            if key == route.ROLLING:
+                versions = ["1.0.0-alpha.1"]
+            for version in versions:
                 tag = spec["tagPrefix"] + version
                 api = GitHub()
                 api.refs[0]["ref"] = "refs/tags/" + tag
@@ -130,7 +133,7 @@ class TagRelease(unittest.TestCase):
                              **rr.report.candidate_locations(name, version, SHA),
                              **inventory.contents(name, feed / f"{name}.{version}.nupkg"))
                         for name in spec["packages"]]
-                runner = self.root / (key + "-" + stage)
+                runner = self.root / (key + "-" + version)
                 with patch.object(rr, "package_diagnostics", side_effect=lambda *_: passed_diagnostics(rows[0])):
                     digest = rr.prepare(feed, runner / "release", rows, key, version, "github-release", SHA, [])
                 notes = f"## English\n{version}\n## 日本語\n{version}"
@@ -150,6 +153,13 @@ class TagRelease(unittest.TestCase):
                                                 for i in range(1, expected + 1)])
                     h.main()
                     self.assertEqual(len(api.writes), 2)
+
+    def test_first_rolling_statistics_alpha_uses_reviewed_notes_and_has_no_comparison(self):
+        body = h.notes("rollingstatistics/v1.0.0-alpha.1", SHA, 42, {}, [])
+        for language in body.split("## 日本語", 1):
+            for phrase in ("Immutive.RollingStatistics", SHA, "/actions/runs/42"):
+                self.assertIn(phrase, language)
+        self.assertNotIn("compare/", body)
 
     def test_first_immutability_stable_uses_reviewed_notes_and_skips_alpha_comparison(self):
         tag = "immutability/v1.0.0"

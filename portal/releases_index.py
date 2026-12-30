@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from eng import provenance, route
+from eng.integration_inputs import SITES
 from eng.provenance import git
 from eng.route import require
 
@@ -47,9 +48,9 @@ def published(main: str) -> dict[str, dict[str, str]]:
     require(re.fullmatch(route.SHA, main) and git("rev-parse", "--verify", main + "^{commit}") == main,
             "Expected full main commit ID")
     require(git("rev-parse", "--is-shallow-repository") == "false", "Fetch the full history and tags")
-    # Use the primary package name. Invariants shares its source root with StructuralView.
+    # A product can publish a package without adding a versioned Pages tree.
     products = route.manifest()
-    names = {key: product["packages"][0].split(".")[1] for key, product in products.items()}
+    names = {name.lower(): name for name in SITES}
     result = {name: {} for name in names.values()}
     refs = git("for-each-ref", "--format=%(refname:strip=2) %(objectname)", "refs/tags/")
     tags = dict(line.split() for line in refs.splitlines())
@@ -62,7 +63,7 @@ def published(main: str) -> dict[str, dict[str, str]]:
         tag = release.get("tag_name")
         require(isinstance(tag, str) and tag, "Missing release tag")
         key = tag.partition("/")[0].casefold()
-        if key not in products:
+        if key not in names:
             continue
         prefix = products[key]["tagPrefix"]
         require(tag.startswith(prefix), f"Invalid product tag: {tag}")

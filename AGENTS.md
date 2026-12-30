@@ -11,7 +11,7 @@
 ## 分担
 
 - [共通開発手順](.agents/skills/immutive-development/SKILL.md)、方針、[品質報告の共通実装](assurance/v1/README.md)、製品への振り分けと統合試験をルートに置く。仕様、製品固有の検査と品質判定は各製品で管理する。
-- StructuralView と Invariants は [製品手順](products/StructuralView/AGENTS.md)、ValueCollections は [製品手順](products/ValueCollections/AGENTS.md)、Immutability は [診断の契約](products/Immutability/README.ja.md)、Purity は [単独での検査手順](products/Purity/README.ja.md) に従う。StateMachines は[パッケージ検証](products/StateMachines/README.ja.md#検証と性能)を使う。各製品のコマンドは対象ディレクトリで実行する。製品配下の旧ワークフローは履歴上の入力。稼働する CI はルートの .github/workflows を確認する。
+- StructuralView と Invariants は [製品手順](products/StructuralView/AGENTS.md)、ValueCollections は [製品手順](products/ValueCollections/AGENTS.md)、Immutability は [診断の契約](products/Immutability/README.ja.md)、Purity は [単独での検査手順](products/Purity/README.ja.md) に従う。StateMachines は[パッケージ検証](products/StateMachines/README.ja.md#検証と性能)を使う。RollingStatistics は[パッケージと数値の検証](products/RollingStatistics/README.ja.md#検証)を使う。各製品のコマンドは対象ディレクトリで実行する。製品配下の旧ワークフローは履歴上の入力。稼働する CI はルートの .github/workflows を確認する。
 - [製品台帳](eng/products.json)にある各製品の採番は独立。0.x には旧版互換のためだけの API を追加しない。ValueCollections の 1.x は公開契約と配布済みの基準を保つ。依存する製品もテストする。検査対象をリリース対象に読み替えない。
 
 ## 汎用基盤としての API レビュー
@@ -41,7 +41,7 @@
 ## GitHub Releases
 
 - [製品別の公開手順](docs/release-route.md)に従い、製品の版と日英の `releases/<タグ名>.md` を同じ PR で確認する。現在の main 先端を対象に、`main` で Product tag release を手動実行（`tag` は製品タグ名、`commit` は完全な SHA）するか、新規の製品タグを push すると、その製品・版の GitHub Release 公開承認になる。検査、下書きへの添付と照合、公開、再取得を CI が行う。
-- 開発や検査のために公開ワークフローを起動したり、公開タグを作ったりしない。[Immutability](docs/immutability-release.md) を含む公開対象4製品の alpha.N、beta.N、rc.N は共通の公開手順を使う。NuGet.org と非公開 RC は別承認。製品配下の旧公開ワークフローを起動しない。
+- 開発や検査のために公開ワークフローを起動したり、公開タグを作ったりしない。[Immutability](docs/immutability-release.md) を含む公開対象4製品の alpha.N、beta.N、rc.N は共通の公開手順を使う。RollingStatistics は初回 1.0.0-alpha.1 の GitHub Release のみが対象。NuGet.org と非公開 RC は別承認。製品配下の旧公開ワークフローを起動しない。
 
 ## Web サイトの変更
 
