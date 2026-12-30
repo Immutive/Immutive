@@ -7,7 +7,7 @@ up = Path(os.environ["MATHNET"]).resolve()
 assert sp.check_output(["git", "rev-parse", "HEAD"], cwd=up, text=True).strip() == "84e9432bc1e8a6b2ae7acd32cda4175abeaeaed1"
 key = sys.argv[1] # R0, A1, B2, C3 ...
 arm, stage = key[0], int(key[1])
-sources = here / "submissions" / key
+sources = here / "submissions" / ("C0" if key == "X0" else key)
 out = Path.cwd() / key
 out.mkdir()
 app = out / "src/Numerics"
@@ -27,7 +27,13 @@ if arm == 'R':
 else:
     original.write_text(text[:text.index("using System;")])
 for f in sources.glob("*.cs"):
-    shutil.copy(f, app / ("Study_" + f.name))
+    target = app / ("Study_" + f.name)
+    if key == "X0":
+        # Keep the slot algorithm and interface dispatch. Substitute only the stack family.
+        target.write_text(f.read_text().replace("using Immutive.ValueCollections;", "using System.Collections.Immutable;")
+                          .replace("ValueStack<", "ImmutableStack<"))
+    else:
+        shutil.copy(f, target)
 product = ""
 proj = app / "Numerics.csproj"
 if arm == 'C':
@@ -48,7 +54,7 @@ def build(folder, name):
 build(app,"Numerics")
 driver = out / "checks"
 driver.mkdir()
-for f in ("Checks.cs","Runner.cs","Bench.cs"):
+for f in ("Checks.cs","Runner.cs"):
     if (here / f).exists():
         shutil.copy(here / f, driver)
 upstream = up / "src/Numerics.Tests/StatisticsTests/MovingStatisticsTests.cs"

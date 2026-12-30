@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <NuGetAudit>false</NuGetAudit>
+    <DefineConstants Condition="'$(Final)'=='true'">S3</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="MathNet.Numerics"><HintPath>../checks/bin/Release/net8.0/MathNet.Numerics.dll</HintPath></Reference>
+    <PackageReference Condition="'$(UseVC)'=='true'" Include="Immutive.ValueCollections" Version="1.1.1"/>
+  </ItemGroup>
+</Project>
