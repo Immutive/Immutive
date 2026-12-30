@@ -30,11 +30,8 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
         ReceiverContract Receiver);
 
     internal readonly record struct Closed(long Version, TState Before, TInput Input, TState After,
-        Policy Policy, ExecutionStatus Status, string? Reference)
+        Policy Policy, ExecutionStatus Status, ResolutionEvidence? Evidence)
     {
-        internal ResolutionEvidence? Evidence => Reference is null ? null :
-            new ResolutionEvidence(Status == ExecutionStatus.Completed ? Resolution.Applied :
-                Resolution.NotAppliedAndFenced, Reference);
         internal Execution<TState> Receipt =>
             new(Status, Status == ExecutionStatus.Completed ? After : Before);
     }
@@ -189,7 +186,7 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
             index.LastPolicy = policy = new(entry.Definition, entry.Assumptions, entry.Guarantee, entry.Receiver);
 
         index.Add(entry.Key.RequestId, new(entry.Version, entry.Before, entry.Input, entry.After,
-            policy, entry.Status, entry.Evidence?.Reference));
+            policy, entry.Status, entry.Evidence));
         index.Pending = default;
         current = new(entry.Version + 1, entry.Status == ExecutionStatus.Completed ? entry.After : entry.Before, null);
     }
@@ -214,7 +211,7 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
             if (saved.Status == ExecutionStatus.Uncertain && entry.Evidence == null &&
                 entry.Status is ExecutionStatus.Completed or ExecutionStatus.NeedsReview) return;
             if (saved.Status == ExecutionStatus.NeedsReview && entry.Evidence is { IsValid: true } evidence &&
-                entry.Status == evidence.Status) return;
+                entry.Key == evidence.Key && entry.Version == evidence.Version && entry.Status == evidence.Status) return;
         }
         throw new InvalidDataException("Unexpected journal sequence or changed plan.");
     }

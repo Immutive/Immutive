@@ -47,5 +47,6 @@ if (args.Length != 0)
 Console.WriteLine("Replay boundaries passed.");
 await Faults.Run();
 Review.Test();
+ReviewFaults.Test();
 Serialization.Test();
 Search.Run(args.Length > 1 ? args[1] : null);

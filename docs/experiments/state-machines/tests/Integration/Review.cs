@@ -11,8 +11,8 @@ internal static class Review
             var expected = outcome == Resolution.Applied ? Completed : NotApplied;
             int value = outcome == Resolution.Applied ? 5 : 8;
             List<Entry> saved = [];
-            var evidence = new ResolutionEvidence(outcome, "service ticket 42");
             var key = new RequestKey("device", "A");
+            var evidence = new ResolutionEvidence(key, 0, outcome, "service ticket 42");
             var endpoint = new Port();
             var operation = new Operation<int, int, int>(
                 new(8, (s, i) => Decision<int, int>.Accept(s - i, i), s => s >= 0),
@@ -21,7 +21,7 @@ internal static class Review
             {
                 var owner = operation.Bind(journal, endpoint);
                 Check(owner.Execute("A", 0, 3).Status == Uncertain);
-                Check(owner.Resolve(key, 0, evidence).Status == Conflict);
+                Check(owner.Resolve(evidence).Status == Conflict);
                 Check(owner.RequestReview(key, 1).Status == Conflict);
                 Check(owner.RequestReview(key, 0).Status == NeedsReview);
                 Check(owner.RequestReview(key, 0).Status == NeedsReview);
@@ -30,20 +30,20 @@ internal static class Review
             using var reopened = new OperationJournal<int, int, int>("device", 8, saved.Add, saved);
             var app = operation.Bind(reopened, endpoint);
             Check(app.Resume("A").Status == NeedsReview && endpoint.Calls == 1);
-            Check(app.Resolve(new("other", "A"), 0, evidence).Status == Conflict);
-            Check(app.Resolve(key, 99, evidence).Status == Conflict);
+            Check(app.Resolve(evidence with { Key = new("other", "A") }).Status == Conflict);
+            Check(app.Resolve(evidence with { Version = 99 }).Status == Conflict);
             Check(app.Execute("B", 0, 3).Status == Busy && saved.Count == 2);
-            Throws<ArgumentException>(() => app.Resolve(key, 0, default));
-            Throws<ArgumentException>(() => app.Resolve(key, 0, new(outcome, " ")));
-            var answer = app.Resolve(key, 0, evidence);
+            Throws<ArgumentNullException>(() => app.Resolve(null!));
+            Throws<ArgumentException>(() => app.Resolve(evidence with { Reference = " " }));
+            var answer = app.Resolve(evidence);
             Check(answer.Status == expected && answer.State == value && endpoint.Calls == 1);
             Check(saved.Count == 3 && saved[2].Evidence == evidence);
             Check(app.Current == new ResourceSnapshot<int>(1, value, null));
             Check(app.Execute("B", 0, 1).Status == Conflict);
             Check(app.Execute("B", 1, 1).Status == Completed);
             Check(app.Resume("A").Status == expected && app.Execute("A", 0, 3).State == value);
-            Check(app.Resolve(key, 0, evidence).Status == expected);
-            Check(app.Resolve(key, 0, new(outcome, "other")).Status == Conflict);
+            Check(app.Resolve(evidence).Status == expected);
+            Check(app.Resolve(evidence with { Reference = "other" }).Status == Conflict);
             Check(app.Current == new ResourceSnapshot<int>(2, value - 1, null));
             Check(endpoint.Calls == 2 && saved.Count == 5 && reopened.Pending == null);
             using var replay = new OperationJournal<int, int, int>("device", 8, saved.Add, saved);
@@ -52,7 +52,9 @@ internal static class Review
             Throws<InvalidDataException>(() => new OperationJournal<int, int, int>("device", 8, saved.Add,
                 [saved[0], saved[1], saved[2] with { Evidence = null }]));
             Throws<InvalidDataException>(() => new OperationJournal<int, int, int>("device", 8, saved.Add,
-                [saved[0], saved[1], saved[2] with { Evidence = new(outcome, "") }]));
+                [saved[0], saved[1], saved[2] with { Evidence = evidence with { Reference = "" } }]));
+            Throws<InvalidDataException>(() => new OperationJournal<int, int, int>("device", 8, saved.Add,
+                [saved[0], saved[1], saved[2] with { Evidence = evidence with { Key = new("device", "B") } }]));
             Throws<InvalidDataException>(() => new OperationJournal<int, int, int>("device", 8, saved.Add,
                 [saved[0], saved[2]]));
             Throws<InvalidDataException>(() => new OperationJournal<int, int, int>("device", 8, saved.Add,

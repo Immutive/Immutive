@@ -143,7 +143,7 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
                     !EqualityComparer<TInput>.Default.Equals(input, entry.Input)))) return false;
             if (entry.Status == ExecutionStatus.Uncertain)
             {
-                if (Analysis.CanReplay(clock.GetUtcNow() - entry.Started)) return true;
+                if (Analysis.CanReplay(clock.GetUtcNow() - entry.Started)) return contract == receiver.Contract;
                 journal.Save(entry with { Status = ExecutionStatus.NeedsReview });
             }
             result = new(ExecutionStatus.NeedsReview, entry.Before, "Automatic replay is unsafe or expired.");
@@ -177,7 +177,9 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
             input, plan.State, plan.Effect, operation.Assumptions, operation.Guarantee, contract,
             clock.GetUtcNow(), ExecutionStatus.Uncertain);
         journal.Save(entry);
-        return true;
+        // User callbacks (clock, rule, append) run between admission and dispatch.
+        // A visible change leaves the recorded plan pending for reconciliation.
+        return contract == receiver.Contract;
     }
 
     private Execution<TState> Finish(in JournalEntry<TState, TInput, TEffect> entry, EffectOutcome outcome)

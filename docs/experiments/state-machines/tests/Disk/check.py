@@ -56,10 +56,16 @@ def run(dll, after):
         status, stock = ("Completed", 5) if after else ("NotApplied", 8)
         check("resolve", f"{status} {stock} 1 {stock} -")
         device("A", applied)
+        # Retain a complete old prefix separately. Even a valid checksum on every
+        # frame cannot establish freshness after B. Never use this copy to send.
+        stale = folder / "stale.log"
+        stale.write_bytes(path.read_bytes())
         check("next", f"Completed {stock-3} 2 {stock-3} -")
         device("AB", applied + "B")
         check("history", f"{status} {stock} 2 {stock-3} -", unchanged=True)
         device("AB" if after else "ABA", applied + "B")
+        if not path.read_bytes().startswith(stale.read_bytes()) or path.stat().st_size <= stale.stat().st_size:
+            raise ValueError("Expected a strict historical prefix")
         check("identity", unchanged=True)
         if (folder / "absent.log").exists():
             raise ValueError("OpenFile created a missing journal")
@@ -81,4 +87,4 @@ if __name__ == "__main__":
         raise SystemExit("usage: python3 -B tests/Disk/check.py <path-to-Disk.dll>")
     for after in (False, True):
         run(Path(sys.argv[1]).resolve(strict=True), after)
-    print("Two forced kills. Exclusive ownership, review, fencing, history and damaged logs checked.")
+    print("Two forced kills. Exclusive ownership, review, fencing, history and damaged logs checked. Complete old prefix accepted as expected.")

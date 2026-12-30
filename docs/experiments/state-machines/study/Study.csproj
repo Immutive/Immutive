@@ -2,6 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <StateMachinesVersion Condition="'$(StateMachinesVersion)' == ''">0.1.0-alpha.3</StateMachinesVersion>
+    <DefineConstants Condition="'$(CompactHand)' == 'true'">$(DefineConstants);COMPACT_HAND</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Immutive.StateMachines" Version="[$(StateMachinesVersion)]" />

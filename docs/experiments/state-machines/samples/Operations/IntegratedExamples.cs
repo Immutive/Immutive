@@ -74,6 +74,53 @@ internal static class IntegratedExamples
         }
     }
 
+    // Exercise the same reconciliation procedure with each business rule and its actual value types.
+    public static void ReconcileFromFile<S, I, E>(string resource, Operation<S, I, E> operation,
+        I input, S expected, E effect)
+        where S : notnull where I : notnull where E : notnull
+    {
+        const string id = "job";
+        var folder = Directory.CreateTempSubdirectory();
+        var path = Path.Combine(folder.FullName, "journal");
+        var initial = operation.Machine.Initial;
+        var endpoint = new SimulatedEndpoint<E>(ReplaySafety.None, loseFirstReply: true);
+        var receiver = new Receiver<E>(resource, endpoint);
+        try
+        {
+            using (var journal = OperationJournal<S, I, E>.CreateFile(path, resource, initial))
+            {
+                if (operation.Bind(journal, receiver).Execute(id, 0, input).Status != ExecutionStatus.Uncertain)
+                    throw new InvalidOperationException("Expected a lost reply.");
+            }
+
+            ResolutionEvidence proof;
+            using (var restored = OperationJournal<S, I, E>.OpenFile(path, resource, initial))
+            {
+                var app = operation.Bind(restored, receiver);
+                if (restored.Pending is not { } plan || !Equals(plan.Input, input) ||
+                    app.RequestReview(plan.Key, plan.Version).Status != ExecutionStatus.NeedsReview)
+                    throw new InvalidOperationException("Could not freeze the original request.");
+
+                // This synchronous simulator has no delayed messages. An actual receiver must also
+                // establish that no harmful effect can follow the observed one.
+                if (endpoint.Writes != 1 || !Equals(endpoint.Read(plan.Key.RequestId), plan.Effect) ||
+                    !Equals(plan.Effect, effect)) throw new InvalidOperationException("Receipt mismatch.");
+                proof = new(plan.Key, plan.Version, Resolution.Applied, resource + "/receipt/" + id);
+                if (app.Resolve(proof).Status != ExecutionStatus.Completed)
+                    throw new InvalidOperationException("Resolution failed.");
+            }
+
+            using var final = OperationJournal<S, I, E>.OpenFile(path, resource, initial);
+            var runner = operation.Bind(final, receiver);
+            if (final.Pending != null || final.FindResolution(id) != proof ||
+                runner.Current != new ResourceSnapshot<S>(1, expected, null) ||
+                runner.Resume(id).Status != ExecutionStatus.Completed || endpoint.Calls != 1)
+                throw new InvalidOperationException("Resolution did not survive reopening.");
+            Console.WriteLine($"{resource} file review confirmed with one dispatch.");
+        }
+        finally { folder.Delete(recursive: true); }
+    }
+
     // A separate endpoint per resource lets this adapter reuse the original per-ID simulation.
     private sealed class Receiver<E>(string resource, SimulatedEndpoint<E> endpoint) : IReceiver<E>
         where E : notnull

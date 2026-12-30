@@ -98,7 +98,7 @@ public readonly record struct RequestKey(string ResourceId, string RequestId);
 
 /// <summary>Attempt one effect. Each invocation must account for at most one application.
 /// Hidden retries or network duplication must be covered by the receiver's own guarantees.
-/// The endpoint identity and contract must stay stable throughout each call.</summary>
+/// The endpoint identity and contract must stay stable for the lifetime of each request.</summary>
 public interface IReceiver<in TEffect> where TEffect : notnull
 {
     /// <summary>What this endpoint guarantees across process restarts.</summary>

@@ -24,6 +24,10 @@ switch (command)
         Reject<IOException>(() => Journal.OpenFile(path, resource, stock));
         return;
     case "identity":
+        // Counterexample to deriving the latest version from a single file.
+        using (var stale = Journal.OpenFile("stale.log", resource, stock))
+            if (stale.Current.Version != 1 || stale.Current.PendingRequestId != null)
+                throw new InvalidOperationException("Expected an internally consistent, stale version.");
         Reject<FileNotFoundException>(() => Journal.OpenFile("absent.log", resource, stock));
         Reject<IOException>(() => Journal.CreateFile(path, resource, stock));
         Reject<InvalidDataException>(() => Journal.OpenFile(path, "other", stock));
@@ -62,15 +66,15 @@ switch (command)
     case "history":
         // External evidence is held by the receiver. No host inference from an absent reply.
         var proof = File.Exists("blocked-A")
-            ? new ResolutionEvidence(Resolution.NotAppliedAndFenced, "receiver-fence-A")
+            ? new ResolutionEvidence(key, 0, Resolution.NotAppliedAndFenced, "receiver-fence-A")
             : File.ReadAllText("effects").StartsWith('A')
-                ? new ResolutionEvidence(Resolution.Applied, "receiver-receipt-A")
+                ? new ResolutionEvidence(key, 0, Resolution.Applied, "receiver-receipt-A")
                 : throw new InvalidOperationException("No evidence");
-        if (host.Resolve(key, 1, proof).Status != Conflict ||
-            host.Resolve(new("other", "A"), 0, proof).Status != Conflict)
+        if (host.Resolve(proof with { Version = 1 }).Status != Conflict ||
+            host.Resolve(proof with { Key = new("other", "A") }).Status != Conflict)
             throw new InvalidOperationException("Mismatched review target");
-        receipt = host.Resolve(key, 0, proof);
-        if (host.Resolve(key, 0, new(Resolution.Applied, "other-reference")).Status != Conflict ||
+        receipt = host.Resolve(proof);
+        if (host.Resolve(proof with { Reference = "other-reference" }).Status != Conflict ||
             host.Execute("A", 0, 3).Status != receipt.Status || host.Resume("A").Status != receipt.Status)
             throw new InvalidOperationException("Repeated receipt");
         if (command == "history" && File.Exists("blocked-A"))

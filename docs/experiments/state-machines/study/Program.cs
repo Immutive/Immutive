@@ -70,7 +70,14 @@ internal static class Program
     // No recovery is timed here. Reopened histories below contain confirmed increments only.
     private sealed class Hand
     {
+#if COMPACT_HAND
+        // The operation, receiver and policy are fixed for this counter. Completed
+        // duplicates need only enough information to compare and return a receipt.
+        private readonly Dictionary<string, (long Version, int Input, int After)> index;
+        private Entry pending;
+#else
         private readonly Dictionary<string, Entry> index = new(StringComparer.Ordinal);
+#endif
         private readonly Lock gate = new();
         private readonly string resource;
         private readonly Port port;
@@ -84,6 +91,9 @@ internal static class Program
             this.resource = resource;
             this.port = port;
             this.append = append;
+#if COMPACT_HAND
+            index = new((log?.Length ?? 0) / 2, StringComparer.Ordinal);
+#endif
             if (log is null) return;
 
             foreach (var row in log)
@@ -98,8 +108,12 @@ internal static class Program
                         throw new InvalidDataException();
                 }
                 else if (row.Status != Completed || row.Key.RequestId != current.PendingRequestId ||
+#if COMPACT_HAND
+                         pending with { Status = Completed } != row)
+#else
                          !index.TryGetValue(row.Key.RequestId, out var prior) || prior.Status != Uncertain ||
                          prior with { Status = Completed } != row)
+#endif
                     throw new InvalidDataException();
                 Publish(row);
             }
@@ -109,7 +123,16 @@ internal static class Program
 
         private void Publish(in Entry row)
         {
+#if COMPACT_HAND
+            if (row.Status == Completed)
+            {
+                index.Add(row.Key.RequestId, (row.Version, row.Input, row.After));
+                pending = default;
+            }
+            else pending = row;
+#else
             index[row.Key.RequestId] = row;
+#endif
             current = row.Status == Completed
                 ? new(row.Version + 1, row.After, null)
                 : new(row.Version, row.Before, row.Key.RequestId);
@@ -127,12 +150,22 @@ internal static class Program
             result = (Conflict, 0);
             entry = default;
             if (port.Contract != Policy) return false;
+#if COMPACT_HAND
+            if (index.TryGetValue(id, out var receipt))
+            {
+                if (receipt.Version == version && receipt.Input == input)
+                    result = (Completed, receipt.After);
+                return false;
+            }
+            if (current.PendingRequestId == id) return false;
+#else
             if (index.TryGetValue(id, out entry))
             {
                 if (entry.Version == version && entry.Input == input && entry.Status == Completed)
                     result = (Completed, entry.After);
                 return false;
             }
+#endif
             var snapshot = Current;
             if (snapshot.PendingRequestId != null) { result = (Busy, 0); return false; }
             if (snapshot.Version != version || version == long.MaxValue) return false;

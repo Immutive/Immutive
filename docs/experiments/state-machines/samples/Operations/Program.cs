@@ -48,6 +48,7 @@ static async Task Run<S, I, E>(string name, StateMachine<S, I, E> machine, I inp
 {
     // The original per-ID API is a reference for the same business rule and simulated effects.
     var operation = new Operation<S, I, E>(machine, name + "/v1", IntegratedExamples.Bounds, goal);
+    IntegratedExamples.ReconcileFromFile(name, operation, input, expected, effect);
     foreach (bool loseReply in new[] { false, true })
     {
         var store = new MemoryStore<S, I, E>();

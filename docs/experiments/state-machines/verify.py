@@ -62,11 +62,13 @@ def check_readmes(path, package, binary):
     check(blocks[0] == blocks[1], "README code or output differs by language")
     examples = [body for lang, body in blocks[0] if lang == "csharp"]
     outputs = [body for lang, body in blocks[0] if lang == "text"]
-    check(len(examples) == len(outputs) == 3, "Expected three documented programs")
+    check(len(examples) == len(outputs) == 4, "Expected four documented programs")
     check(examples[0] == (ROOT / "samples/Counter/Program.cs").read_text(encoding="utf-8").strip(),
           "Counter source and README disagree")
     check(examples[1] == (ROOT / "samples/Recovery/Program.cs").read_text(encoding="utf-8").strip(),
           "Recovery source and README disagree")
+    check(examples[2] == (ROOT / "samples/Local/Program.cs").read_text(encoding="utf-8").strip(),
+          "Local source and README disagree")
     project = f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -101,7 +103,7 @@ Decision<int, string>.Accept(1, 42);
     for line in (3, 4):
         check(failure.returncode and re.search(rf"Program.cs\({line},\d+\): error CS1503", failure.stdout),
               failure.stdout + failure.stderr)
-    print("Both READMEs matched. Three independent apps passed. Wrong command and effect rejected.")
+    print("Both READMEs matched. Four independent apps passed. Wrong command and effect rejected.")
 
 
 def measure(folder, dll):
@@ -162,13 +164,17 @@ def main():
             shutil.copyfile(options.package, package)
         binary = inspect_package(package)
         check_readmes(work.parent / "standalone", package, binary)
-        for app in ("samples/Counter", "samples/Operations", "samples/Recovery", "tests/Contracts", "tests/Recovery"):
+        for app in ("samples/Counter", "samples/Operations", "samples/Recovery", "samples/Local",
+                    "tests/Contracts", "tests/Recovery"):
             dll = build(work / app, next((work / app).glob("*.csproj")).stem, binary)
             subprocess.run(["dotnet", dll], cwd=work, check=True, timeout=60)
         subprocess.run([sys.executable, "-B", "tests/Recovery/restart.py", dll], cwd=work,
                        check=True, timeout=180)
         v2 = build(work / "tests/RestartV2", "RestartV2", binary)
         subprocess.run([sys.executable, "-B", "tests/RestartV2/restart.py", v2], cwd=work,
+                       check=True, timeout=240)
+        disk = build(work / "tests/Disk", "Disk", binary)
+        subprocess.run([sys.executable, "-B", "tests/Disk/check.py", disk], cwd=work,
                        check=True, timeout=240)
         integration = build(work / "tests/Integration", "Integration", binary)
         csv_path = work / "window.csv"
@@ -188,7 +194,10 @@ def main():
                             "--package", package], check=True, timeout=240)
         benchmark = build(work / "benchmarks", "Benchmarks", binary)
         if options.measure:
+            disk_cost = build(work / "tests/DiskCost", "DiskCost", binary)
+            samples = run(work, "dotnet", disk_cost, env=dict(os.environ, DOTNET_TieredCompilation="0"))
             measure(options.measure, benchmark)
+            (options.measure / "disk-cost.csv").write_text(samples + "\n", encoding="utf-8")
         else:
             run(work, "dotnet", benchmark, env=dict(os.environ, DOTNET_TieredCompilation="0"))
         if options.output:

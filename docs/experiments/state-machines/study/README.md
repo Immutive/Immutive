@@ -19,6 +19,14 @@ python3 -B study/measure.py \
 
 The driver builds the same [C# consumer](Program.cs) for each version in a fresh temporary directory with a local feed and empty package cache. It verifies that the DLL matches the supplied package byte for byte.
 
+## Comparing with a smaller handwritten index
+
+```sh
+python3 -B study/measure.py --compact-hand --output artifacts/study-compact
+```
+
+This option changes only the handwritten control at compile time. With the rule, receiver and policy fixed, each completed ID needs just the source version, input and resulting value. The control keeps a full plan for the pending request and preallocates the index for half the record count when reopening a known history. Admission, validation, writes and suspension follow the same path. This gives a practical estimate of the low end of the cost for this specific counter. Keep the output separate because both modes use the same CSV columns.
+
 ## Reading summary.csv
 
 | Case | Work included | Unit |
@@ -30,7 +38,7 @@ The driver builds the same [C# consumer](Program.cs) for each version in a fresh
 
 Each increment batch has 4,096 calls with prebuilt IDs. The receiver counts dispatches. It returns an incomplete `ValueTask` in the async case. The caller checks suspension, then signals completion on the same thread. This measures the cost of suspending and resuming without scheduler delays. The runs exclude real receiver deduplication, network and disk. Rebuild starts with the records already in memory.
 
-The handwritten control specializes the same successful path for a fixed counter. Both sides check admission, version and state, publish the pending and confirmed values and index requests by ID. Before timing, probes check rejection, conflict, overlapping requests, duplicates, receiver failure, call counts and write order. The control stores the full public `JournalEntry` for each ID, so its sizes can also change across versions. It only reopens confirmed histories and does not implement general recovery.
+The handwritten control specializes the same successful path for a fixed counter. Both sides check admission, version and state, publish the pending and confirmed values and index requests by ID. Before timing, probes check rejection, conflict, overlapping requests, duplicates, receiver failure, call counts and write order. By default the control stores the full public `JournalEntry` for each ID, so its sizes can also change across versions. It only reopens confirmed histories and does not implement general recovery.
 
 Each package runs in four Release processes, alternating package order, with tiered compilation disabled and one CPU where supported. Each case gets three warmup pairs and ten measured pairs per process, alternating which side goes first. Time in ns and current-thread allocations in bytes are medians. `paired_ratio` is the median of the 40 API / hand time ratios. Timing varies with host load.
 

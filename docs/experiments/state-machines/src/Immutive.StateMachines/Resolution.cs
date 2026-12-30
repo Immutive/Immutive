@@ -11,10 +11,11 @@ public enum Resolution
 
 /// <summary>The caller supplies an independently verified conclusion and the reference to its evidence.
 /// An empty result or a timeout is insufficient. Do not store credentials or sensitive evidence here.</summary>
-public readonly record struct ResolutionEvidence(Resolution Outcome, string Reference)
+public sealed record ResolutionEvidence(RequestKey Key, long Version, Resolution Outcome, string Reference)
 {
     internal bool IsValid => Outcome is Resolution.Applied or Resolution.NotAppliedAndFenced &&
-        !string.IsNullOrWhiteSpace(Reference);
+        !string.IsNullOrWhiteSpace(Key.ResourceId) && !string.IsNullOrWhiteSpace(Key.RequestId) &&
+        Version >= 0 && !string.IsNullOrWhiteSpace(Reference);
 
     internal ExecutionStatus Status => Outcome == Resolution.Applied
         ? ExecutionStatus.Completed : ExecutionStatus.NotApplied;
@@ -29,10 +30,11 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
 
     /// <summary>Finalize a previously reviewed request. The caller must authenticate the evidence and
     /// establish its meaning. Both outcomes consume the version and permanently close this ID.</summary>
-    public Execution<TState> Resolve(RequestKey key, long expectedVersion, ResolutionEvidence evidence)
+    public Execution<TState> Resolve(ResolutionEvidence evidence)
     {
-        if (!evidence.IsValid) throw new ArgumentException("Supply a conclusion and evidence reference.", nameof(evidence));
-        return Reconcile(key, expectedVersion, evidence);
+        ArgumentNullException.ThrowIfNull(evidence);
+        if (!evidence.IsValid) throw new ArgumentException("Supply a target, conclusion and evidence reference.", nameof(evidence));
+        return Reconcile(evidence.Key, evidence.Version, evidence);
     }
 
     private bool Matches(in JournalEntry<TState, TInput, TEffect> entry) =>
@@ -55,7 +57,7 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
                 return new(ExecutionStatus.Conflict, default!, "Resource or receiver changed.");
             if (journal.Source.PendingRequestId != key.RequestId)
             {
-                if (evidence.HasValue && journal.FindClosed(key.RequestId, out var closed) &&
+                if (evidence != null && journal.FindClosed(key.RequestId, out var closed) &&
                     closed.Version == version && closed.Evidence == evidence && Matches(closed))
                     return closed.Receipt;
                 return new(ExecutionStatus.Conflict, default!, "No matching review.");

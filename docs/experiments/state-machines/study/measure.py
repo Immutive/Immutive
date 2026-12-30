@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 NAME = "Immutive.StateMachines"
 
 
-def build(package, temp):
+def build(package, temp, compact):
     with ZipFile(package) as archive:
         manifest = ET.fromstring(archive.read(NAME + ".nuspec")).find("{*}metadata")
         if manifest.findtext("{*}id") != NAME:
@@ -27,7 +27,8 @@ def build(package, temp):
     for source in (HERE / "Study.csproj", HERE / "Program.cs",
                    HERE.parent / "Directory.Build.props", HERE.parent / "NuGet.Config"):
         shutil.copyfile(source, temp / source.name)
-    subprocess.run(["dotnet", "build", "-c", "Release", "-p:StateMachinesVersion=" + version, "-v", "quiet"],
+    subprocess.run(["dotnet", "build", "-c", "Release", "-p:StateMachinesVersion=" + version,
+                    f"-p:CompactHand={str(compact).lower()}", "-v", "quiet"],
                    check=True, cwd=temp, timeout=120)
     app = temp / "bin/Release/net10.0"
     if (app / f"{NAME}.dll").read_bytes() != binary:
@@ -79,6 +80,7 @@ def collect(apps, output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, help="Optional alpha 2 .nupkg")
+    parser.add_argument("--compact-hand", action="store_true", help="Specialize the handwritten index to counter receipts")
     parser.add_argument("--candidate", type=Path, default=HERE.parent / "packages" / f"{NAME}.0.1.0-alpha.3.nupkg")
     parser.add_argument("--output", type=Path, default=HERE.parent / "artifacts/study")
     args = parser.parse_args()
@@ -86,7 +88,7 @@ def main():
     os.environ.pop("NUGET_PACKAGES", None)
     with TemporaryDirectory() as temp:
         inputs = [args.candidate] if not args.baseline else [args.baseline, args.candidate]
-        apps = [build(package, Path(temp) / str(i)) for i, package in enumerate(inputs)]
+        apps = [build(package, Path(temp) / str(i), args.compact_hand) for i, package in enumerate(inputs)]
         if len({version for version, _ in apps}) != len(apps):
             raise ValueError("Choose different baseline and candidate versions")
         collect(apps, args.output)

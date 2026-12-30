@@ -1,7 +1,10 @@
 Replay boundaries passed.
 Admission, cancellation, lease cleanup, ambiguous writes, version and restart checks passed.
+Applied and fenced non-application preserved across restart, no resend or rollback.
+Eight review write failures recovered. Contract changes blocked both dispatch paths.
+Nested order recovered, existing files preserved and lossy JSON rejected before dispatch.
 24h truthful: 111 traces, 17 complete, 60 review.
 72h truthful: 147 traces, 49 complete, 0 review.
 72h claimed, 24h actual: duplicate application in 2 calls.
 One trace budget: BudgetExceeded. Invalid decision: RejectedInput.
-Search: 434.10 us, 390050 B per 111 traces.
+Search: 309.80 us, 279786 B per 111 traces.
