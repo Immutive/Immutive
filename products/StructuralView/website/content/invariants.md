@@ -20,6 +20,8 @@ The sample uses `Text` to [translate violations](#messages). If you only need co
 
 The static method receives values in the order specified by [`Invariant`](../api/invariants-invariantattribute/). Keep it free of side effects and safe to call even when an input falls outside its range. Both properties are reported together if the check fails.
 
+With Invariants 1.2.0, add `GenerateRules = true` to the factory attribute. Select the entries of `DeliveryWindow.Rules` whose `Members` include `Start`. Pass `new DeliveryWindow.Input(30, 20)` to each `IsSatisfied`. The range passes and the ordering check fails. Call `Evaluate()` on that input to check the whole model before accepting it.
+
 ## Choose a factory {#create}
 
 In this excerpt from `Main`, keep the end at 20 minutes and change only the start from 10 to 30 minutes.

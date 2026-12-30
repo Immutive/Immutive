@@ -4,9 +4,11 @@
 
 Invariants creates models only when their values satisfy your rules. For example, reject a delivery window that ends before it starts.
 
-Download the `.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.1.0). Follow the [installation and example](../StructuralView/src/Immutive.Invariants/README.md) to try the generated `Create` and `TryCreate` methods without StructuralView.
+Download the `.nupkg` from [GitHub Release 1.2.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.2.0). Follow the [installation and example](../StructuralView/src/Immutive.Invariants/README.md) to try the generated `Create` and `TryCreate` methods without StructuralView.
 
 [Find the nearest acceptable order quantity](../StructuralView/src/Immutive.Invariants/README.md#find-the-nearest-order-quantity) with the same `TryCreate` rules. The example checks four quantities and suggests 39 for a request of 41. With a limit of three checks the answer is still unknown. This build also lets you compare two versions of a rule on synthetic test inputs.
+
+[Check rules for one changed field](../StructuralView/src/Immutive.Invariants/README.md#check-rules-for-one-changed-field) with the optional 1.2.0 generator. Run the full factory before accepting a model.
 
 ## Run the contracts
 

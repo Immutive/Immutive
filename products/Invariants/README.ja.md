@@ -4,9 +4,11 @@
 
 Invariants は条件を満たすデータだけでモデルを作ります。たとえば、終了時刻が開始時刻より前の配達時間帯を拒否できます。
 
-[GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.1.0) から `.nupkg` をダウンロードします。[導入手順と使用例](../StructuralView/src/Immutive.Invariants/README.ja.md)に沿って、生成された `Create` と `TryCreate` を試せます。StructuralView は不要です。
+[GitHub Release 1.2.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.2.0) から `.nupkg` をダウンロードします。[導入手順と使用例](../StructuralView/src/Immutive.Invariants/README.ja.md)に沿って、生成された `Create` と `TryCreate` を試せます。StructuralView は不要です。
 
 1.1.0 では、同じ `TryCreate` の規則で[希望に最も近い受注可能な数量を探せます](../StructuralView/src/Immutive.Invariants/README.ja.md#希望に最も近い受注可能な数量を探す)。希望が 41 個なら、4 件の判定で 39 個を提案できます。上限を 3 件にすると、受注できる数量があるかはまだ分かりません。テスト用に作った入力で変更前後の規則を比較する機能も試せます。
+
+1.2.0 では[変更した項目に関係する規則を調べる](../StructuralView/src/Immutive.Invariants/README.ja.md#変更した項目に関係する規則を調べる)ことができます。確定時は全規則を検査してモデルと違反一覧を取得します。
 
 ## 契約テストを実行する
 

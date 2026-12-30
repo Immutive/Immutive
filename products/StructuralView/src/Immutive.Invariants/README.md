@@ -12,15 +12,15 @@ The .NET 10 package includes a C# source generator and analyzer. It works withou
 
 ## Install in the model project
 
-Download `Immutive.Invariants.1.1.0.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.1.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
+Download `Immutive.Invariants.1.2.0.nupkg` from [GitHub Release 1.2.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.2.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
 
-**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.1.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
+**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.2.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
 
 **Existing project or multiple sources.** Keep your existing sources and mappings. A single `--source` overrides the configured sources for that restore and can prevent other packages from resolving.
 
 1. Use a trusted folder containing only this package, here `./packages` next to the repository's `NuGet.Config`. Add `<add key="invariants" value="./packages" />` inside its `packageSources`. If this section contains `<clear />`, add the source after it. The directive removes earlier sources.
 2. If Package Source Mapping is enabled, add `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` inside `packageSourceMapping`. Here too, place the entry after any `<clear />` in this section. Use the same unique key in both places. Map only this ID and keep existing dependencies on their approved sources. With central management and multiple sources, missing mappings can cause `NU1507`. In that case, configure mappings too, including approved sources for existing direct and transitive dependencies. If another source explicitly maps the same ID, resolve which source to use first.
-3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.1.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.1.0" />` to the model project.
+3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.2.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.2.0" />` to the model project.
 4. Run `dotnet restore` in the model project without `--source`. Keep the folder available for future restores, including on build agents. If `NU1100` mentions Package Source Mapping, check the listed package ID, source key and folder before changing the target framework. Correct the mapping and retry.
 
 ## Try the generated factory
@@ -103,7 +103,7 @@ StructuralView users can share these resources with Validation and Editing via `
 
 ## Find the nearest order quantity
 
-**Requires 1.1.0.** Use the downloaded `Immutive.Invariants.1.1.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.1.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.1.0`. Replace the console project's `Program.cs` with the example below.
+**Available since 1.1.0.** Use the downloaded `Immutive.Invariants.1.2.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.2.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.2.0`. Replace the console project's `Program.cs` with the example below.
 
 A customer wants 41 units. There are 40 in stock, each unit costs ¥395, the budget is ¥15,548 and packs contain three units. The sales screen can offer the closest valid quantity using the same rule that checks an order at submission.
 
@@ -149,6 +149,46 @@ The result is `Offer 39`. The search checks 41, 40, 42 and 39 in that order. Thi
 `Scan` accepts any input sequence and a factory returning a reference type. Set `maxChecks` to zero or more and `maxMatches` to at least one (default `int.MaxValue`). Each checked input costs one factory call. At either limit, the scanner may advance the iterator once more to determine whether the sequence ended. It never calls the factory on that extra input. Use a side-effect-free sequence, avoid consuming a live queue and set a small match limit to bound retained results. A scan with no matches or a match limit of one avoids building an intermediate list. Cancellation via `cancellationToken` throws `OperationCanceledException`.
 
 A complete scan covers only the supplied inputs. The application chooses which fields may change and the range to try. Ask the customer before changing the order and recheck stock and budget when saving.
+
+## Check rules for one changed field
+
+In Invariants 1.2.0, changing the start time can trigger just the start range and ordering checks. Enable `GenerateRules = true` on the model. Run this example in a fresh console project as `Program.cs`.
+
+```csharp
+using System;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using Immutive.Invariants;
+
+var input = new Window.Input(Start: 30, End: 20);
+foreach (var rule in Window.Rules.Where(r => r.Members.Contains(nameof(Window.Start))))
+    Console.WriteLine($"{rule.Code} {rule.IsSatisfied(input)}");
+
+var (model, violations) = input.Evaluate();
+Console.WriteLine(model is null ? violations[0].Code : "OK");
+
+[GenerateInvariantFactory(GenerateRules = true)]
+public sealed partial class Window
+{
+    [Range(0, 60)] public int Start { get; }
+    [Range(0, 60)] public int End { get; }
+
+    [Invariant(nameof(Start), nameof(End), Code = "Order")]
+    private static bool Ordered(int start, int end) => start <= end;
+}
+```
+
+```text
+RangeAttribute True
+Order False
+Order
+```
+
+The start is in range but later than the end. Each entry in `Rules` represents one declaration. Required and range checks follow property order, then custom rules follow declaration order. Two entries can share a `Code` and argument-ordered `Members`. Check all matching entries. Do not persist their positions or infer edit permissions.
+
+`Input` holds unchecked values. `IsSatisfied` returns true on success, false on failure and null when a missing required reference prevents a custom check. The required check itself returns false. Exceptions propagate. A subset cannot establish full validity. At submission, `Evaluate()` calls `TryCreate` once, including rules already checked individually. Keep its model and violations for later use. Evaluate again when inputs change.
+
+Generation is off by default. Enabling it adds code and reserves `Input` and `Rules` as model and member names and `Evaluate` as a property name. Qualify external types with conflicting names.
 
 ## Supported models
 

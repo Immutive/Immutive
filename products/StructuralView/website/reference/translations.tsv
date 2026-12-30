@@ -953,3 +953,9 @@ Accepted inputs in scan order with the corresponding models. Input and model obj
 Number of factory calls, including rejected inputs.	失敗を含むファクトリの呼び出し回数です。
 Whether every input in the supplied sequence was tested.	指定した入力列の全件を検証したかどうかを示します。
 True if any input succeeded, false if all inputs were ruled out, or null if the scan stopped without a match.	成功した入力があれば true、すべての入力が不成立なら false、成功した入力がないまま探索を打ち切った場合は null です。
+Also generate the typed Input and the Rules list for individual checks.	個別に判定するための型 Input と一覧 Rules も生成します。
+One declaration in a generated model's Rules list. A single check never validates the whole model.	生成されたモデルの Rules に含まれる宣言 1 件です。単独の成功ではモデル全体の成立を保証できません。
+For generated code. Copies the member names in argument order.	生成コードで使います。引数の順で項目名をコピーします。
+Diagnostic code. Multiple declarations can have the same code and members.	診断のコードです。複数の宣言が同じコードと対象項目を持つことがあります。
+Declared inputs in argument order, not a list of fields the caller can edit.	宣言した入力項目を引数の順で返します。編集権限はアプリで確認します。
+True for success, false for failure, null when a required reference prevents this rule from running.	成立は true、違反は false、必須の参照が null でこの規則を実行できないときは null を返します。
