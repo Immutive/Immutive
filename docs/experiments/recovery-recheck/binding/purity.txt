@@ -1,0 +1,17 @@
+SDK 11.0.101
+build seconds 31.124
+first within-subset
+first within-subset
+new digest-mismatch
+new within-subset
+unknown digest-mismatch
+unknown body
+The two application DLLs have identical bytes. If you expected a change, rebuild and check both paths. Dependencies may differ.
+Different violations: Limits(Left = 0, Right = 0)
+  before: rejected [{"Code":"RangeAttribute","Members":["Left"]},{"Code":"RangeAttribute","Members":["Right"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Left"]},{"Code":"RangeAttribute","Members":["Right"]},{"Code":"Order","Members":["Left","Right"]}]
+  Other samples in this category have different violations. Review those differences too.
+Newly rejected: Limits(Left = 1, Right = 1)
+  before: accepted
+  after:  rejected [{"Code":"Order","Members":["Left","Right"]}]
+Sampled 81 inputs; 16 differences; 2 representative examples. Sampling does not prove equivalence.

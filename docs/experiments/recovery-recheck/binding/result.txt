@@ -1,0 +1,22 @@
+revision 4d4df3a94ef6065d312bbe28e2fd49e9b24a27acf5a02a90a4619a3828c864ba
+10.0.405
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:06.32
+base Pair { A = Observation { Local = True, Safe = True, Applied = 1 }, B = Observation { Local = True, Safe = True, Applied = 1 } }
+unchanged Pair { A = Observation { Local = True, Safe = True, Applied = 1 }, B = Observation { Local = True, Safe = True, Applied = 1 } }
+new-target Pair { A = Observation { Local = True, Safe = False, Applied = 2 }, B = Observation { Local = True, Safe = True, Applied = 1 } }
+different-device Pair { A = Observation { Local = True, Safe = False, Applied = 0 }, B = Observation { Local = True, Safe = True, Applied = 1 } }
+shared-dedup Pair { A = Observation { Local = True, Safe = False, Applied = 0 }, B = Observation { Local = True, Safe = False, Applied = 0 } }
+new-command Pair { A = Observation { Local = True, Safe = False, Applied = 0 }, B = Observation { Local = True, Safe = False, Applied = 0 } }
+no-loss Pair { A = Observation { Local = True, Safe = False, Applied = 0 }, B = Observation { Local = True, Safe = False, Applied = 0 } }
+opaque Pair { A = Observation { Local = True, Safe = False, Applied = 0 }, B = Observation { Local = True, Safe = False, Applied = 0 } }
+back Pair { A = Observation { Local = True, Safe = True, Applied = 1 }, B = Observation { Local = True, Safe = True, Applied = 1 } }
+full vs scoped: 2304 transitions matched
+full runs=18 mismatch=0 falseSafe=0 us=11.64 B=18792
+manual runs=14 mismatch=0 falseSafe=0 us=10.92 B=14880
+declared runs=8 mismatch=3 falseSafe=3 us=5.34 B=8672
+scoped runs=14 mismatch=0 falseSafe=0 us=9.27 B=14880

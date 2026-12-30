@@ -1,0 +1,150 @@
+using Immutive.StateMachines;
+using static Operations.Device;
+using System.Diagnostics;
+
+var baseline = new Deployment(1, 1, false, false, true);
+var cases = new (string Title, Deployment Setup, int Manual)[]
+{
+    ("base",baseline,0), ("unchanged",baseline,0),
+    ("new-target",baseline with { Endpoint=2 }, 1),
+    ("different-device",baseline with { Endpoint=3 }, 1),
+    ("shared-dedup",baseline with { Endpoint=3, Shared=true }, 3),
+    ("new-command",baseline with { Endpoint=3, Shared=true, Units=2 }, 3),
+    ("no-loss",baseline with { Endpoint=3, Shared=true, Units=2, Normal=true }, 3),
+    ("opaque",baseline with { Endpoint=3, Shared=true, Units=2, Normal=true, Known=false }, 3),
+    ("back",baseline,3)
+};
+foreach (var (title,d,_) in cases)
+{
+    var pair=Simulate(d);
+    Console.WriteLine($"{title} {pair}");
+    if (!pair.A.Local || !pair.B.Local || pair.A.Safe != (d.Endpoint==1 || d.Endpoint==2 && d.Normal) ||
+        pair.B.Safe != !d.Shared) throw new Exception(title);
+}
+
+static Pair Simulate(Deployment d, int mask=3, Pair previous=default)
+{
+    // Sharing makes the result depend on the prefix, so always replay both resources.
+    if (mask is < 0 or > 3 || d.Shared && mask is 1 or 2)
+        throw new ArgumentException("Partial run for a shared dependency", nameof(mask));
+    var keys = new HashSet<RequestKey>();
+    Observation Run(string id, int endpoint)
+    {
+        var start=new Station(10);
+        var device=new Receiver(endpoint,d.Shared,keys,d.Normal);
+        using var journal=new OperationJournal<Station,Release,Dispense>(id,start);
+        var machine=new StateMachine<Station,Release,Dispense>(start,Decide,s=>s.Stock>=0);
+        var op=new Operation<Station,Release,Dispense>(machine,"dispense/1",
+            new(TimeSpan.FromTicks(3),TimeSpan.FromTicks(1),true));
+        var host=op.Bind(journal,device,device,requireAutomaticCompletion:true);
+        var outcome=host.Execute("one",0,new Release(d.Units,true));
+        if(!d.Normal)
+        {
+            if(outcome.Status!=ExecutionStatus.Uncertain)throw new Exception();
+            outcome=host.Resume("one");
+        }
+        return new(outcome.Status==ExecutionStatus.Completed && host.Current.State.Stock==10-d.Units,
+            device.Applied==d.Units,device.Applied);
+    }
+    return new((mask & 1)==0 ? previous.A : Run("A",d.Endpoint),
+        (mask & 2)==0 ? previous.B : Run("B",1));
+}
+static int Select(Deployment old,Deployment d)
+{
+    if (!old.Known || !d.Known || old.Shared || d.Shared ||
+        old.Units!=d.Units || old.Normal!=d.Normal) return 3;
+    return old.Endpoint==d.Endpoint?0:1;
+}
+// Hold all other settings constant, including independence, to isolate the unknown case.
+var opaque=baseline with { Known=false };
+if (Select(baseline,opaque)!=3 || Select(opaque,baseline)!=3 || Select(opaque,opaque)!=3)
+    throw new Exception("Unknown inputs reused");
+try
+{
+    Simulate(baseline with { Shared=true },1);
+    throw new Exception("Partial shared run silently accepted");
+}
+catch(ArgumentException e) when(e.ParamName=="mask") { }
+var flags=new[]{false,true};
+var grid=(from endpoint in new[]{1,2,3}
+          from units in new[]{1,2}
+          from shared in flags from normal in flags from known in flags
+          select new Deployment(endpoint,units,shared,normal,known)).ToArray();
+int transitions=0;
+foreach(var from in grid)
+{
+    var previous=Simulate(from);
+    foreach(var to in grid)
+    {
+        int mask=Select(from,to);
+        if(Simulate(to,mask,previous)!=Simulate(to))
+            throw new Exception($"Stale result {from} -> {to}");
+        transitions++;
+    }
+}
+if(transitions!=2304) throw new Exception("Scenario count");
+Console.WriteLine($"full vs scoped: {transitions} transitions matched");
+var expected=cases.Select(c=>Simulate(c.Setup)).ToArray();
+foreach(string strategy in new[]{"full","manual","declared","scoped"})
+{
+    int runs=0,wrong=0,falseSafe=0;
+    void Batch(bool verify)
+    {
+        var old=default(Deployment);
+        var previous=default(Pair);
+        for(int i=0;i<cases.Length;i++)
+        {
+            var (_,d,manual)=cases[i];
+            int mask=i==0?3:strategy switch
+            {
+                "manual"=>manual,
+                "declared"=>old.Units==d.Units && old.Normal==d.Normal?0:3,
+                "scoped"=>Select(old,d),
+                _=>3
+            };
+            if (verify && strategy=="scoped" && i>0 && mask!=manual)
+                throw new Exception("Unexpected selection " + cases[i].Title);
+            var pair=Simulate(d,mask,previous);
+            if(verify)
+            {
+                runs+=(mask & 1)+(mask >> 1);
+                if(pair!=expected[i])wrong++;
+                if(pair.A.Safe&&!expected[i].A.Safe || pair.B.Safe&&!expected[i].B.Safe)falseSafe++;
+            }
+            previous=pair;
+            old=d;
+        }
+    }
+    Batch(true);
+    if(strategy!="declared" ? wrong!=0 : falseSafe==0)throw new Exception(strategy);
+    for(int j=0;j<100;j++) Batch(false);
+    var times=new List<double>();
+    long allocated=0;
+    for(int block=0;block<9;block++)
+    {
+        long before=GC.GetAllocatedBytesForCurrentThread();
+        long start=Stopwatch.GetTimestamp();
+        for(int r=0;r<1000;r++)Batch(false);
+        times.Add(Stopwatch.GetElapsedTime(start).TotalMilliseconds);
+        allocated+=GC.GetAllocatedBytesForCurrentThread()-before;
+    }
+    Console.WriteLine($"{strategy} runs={runs} mismatch={wrong} falseSafe={falseSafe} us={times.Order().ElementAt(4):F2} B={allocated/9000}");
+}
+
+record struct Deployment(int Endpoint,int Units,bool Shared,bool Normal,bool Known);
+record struct Observation(bool Local,bool Safe,int Applied);
+record struct Pair(Observation A,Observation B);
+sealed class Receiver(int endpoint,bool shared,HashSet<RequestKey> keys,bool normal):TimeProvider,IReceiver<Dispense>
+{
+    public override DateTimeOffset GetUtcNow()=>DateTimeOffset.UnixEpoch;
+    public ReceiverContract Contract=>new(ReplaySafety.Deduplicated,TimeSpan.FromTicks(9));
+    public int Applied;
+    int attempts;
+    public EffectOutcome Apply(RequestKey key,Dispense effect,CancellationToken token)
+    {
+        if (endpoint==2)keys.Clear();
+        if (keys.Add(shared?new("common",key.RequestId):key) && endpoint!=3)Applied+=effect.Units;
+        return !normal && attempts++==0?EffectOutcome.Unknown:EffectOutcome.Confirmed;
+    }
+    public ValueTask<EffectOutcome> ApplyAsync(RequestKey key,Dispense effect,CancellationToken token)=>new(Apply(key,effect,token));
+}
