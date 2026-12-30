@@ -30,6 +30,12 @@ def consumer(work):
     # The same business code must compile and run before, during and after the reference.
     app = work / "consumer"
     dotnet("new", "console", "-f", "net10.0", "--no-restore", "-o", app)
+    # No generated file alone cannot distinguish disabled output from a running generator.
+    (app / "Directory.Build.targets").write_text("""<Project>
+  <Target Name="RecordCompilerInputs" AfterTargets="CoreCompile">
+    <WriteLinesToFile File="analyzers.txt" Lines="@(Analyzer->'%(Filename)')" Overwrite="true" />
+  </Target>
+</Project>""", encoding="utf-8")
     (app / "Program.cs").write_text("""using System.Collections.Immutable;
 var rows = Enumerable.Range(1, 200).ToImmutableList();
 Console.WriteLine(Total(rows));
@@ -39,6 +45,8 @@ static long Total(ImmutableList<int> values) => values.Sum(x => (long)x);
 
     def run(label, generated, *flags):
         output = work / label
+        inputs = app / "analyzers.txt"
+        inputs.unlink(missing_ok=True)
         # The trim case checks generation only, using the restored app without downloading ILLink.
         restore = ["--no-restore"] if label == "trim" else ["--source", FEED]
         dotnet("build", "-c", "Release", "--no-incremental", *restore,
@@ -46,13 +54,19 @@ static long Total(ImmutableList<int> values) => values.Sum(x => (long)x);
                "-p:TreatWarningsAsErrors=true", *flags, cwd=app)
         files = list(output.rglob("Immutive.Optimize.g.cs"))
         require(len(files) == int(generated), f"Unexpected generated files for {label}")
+        analyzers = set(inputs.read_text(encoding="utf-8-sig").splitlines())
+        generator = "Immutive.Optimize.Generator"
+        require((generator in analyzers) == (generated or label == "legacy"),
+                f"Unexpected Optimize generator input for {label}")
         result = dotnet(app / "bin/Release/net10.0/consumer.dll", cwd=app)
         require(result.splitlines() == ["20100", "20103"], f"Wrong result for {label}")
+        return analyzers - {generator}
 
-    run("original", False)
+    baseline = run("original", False)
     dotnet("add", "package", "Immutive.Optimize", "--version", VERSION, "--source", FEED, cwd=app)
     run("auto", True)
-    run("disabled", False, "-p:ImmutiveOptimize=off")
+    require(run("disabled", False, "-p:ImmutiveOptimize=off") == baseline,
+            "Disabling Optimize changed other compiler inputs")
     run("legacy", False, "-p:LangVersion=13")
     run("trim", False, "-p:IsTrimmable=true", "-p:EnableTrimAnalyzer=false")
     dotnet("remove", "package", "Immutive.Optimize", cwd=app)
