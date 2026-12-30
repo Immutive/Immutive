@@ -111,6 +111,8 @@ dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Win
 
 Look for `Newly rejected: Window(Start = 0, End = 0)` and the new `Order` violation. The tool also reports newly accepted inputs and changes to ordered codes and members when both versions reject. It skips localized text and the contents of successful instances.
 
+The report shows the first example in each category. If another sample in that category differs from the example in violation codes, members or their order in either version, a note appears below the example. Review those differences too. The note alone does not tell you how many rules changed.
+
 For each observed category, `--test` saves one example of the **previous** behavior in a new file. Move it into a test project that can access the model and call `InvariantRegression.Run();` from your test. Rename the generated class if its name conflicts with another type. Run against each version and review intentional changes before keeping the expectations. Existing files are never overwritten. Omit `--test` for a report only.
 
 Use a top-level, non-generic model with the same input names, order and types in both versions. Inputs can be `int`, `bool`, `int?` or `bool?`. The tool samples boundaries, neighbors, nulls where applicable and some integer constants from compiled rules. It can miss values such as a threshold computed in another method. **No observed change does not establish equivalence.** Keep important domain cases and runtime checks.
