@@ -1,0 +1,22 @@
+{
+  "beta5": {
+    "source": "49f6a1c533f4600c7e895b221100e78f3165016cec841ef965f4df482355e026",
+    "inputs": "b3fb0f07067fcab38c53f7c05f046336431dfc92586cc835d1743040b3db955f"
+  },
+  "selection": {
+    "source": "8a0b40e87859211e89933a1ef0222587a4055354680fd9e3ed06c90cdf3b8745",
+    "inputs": "b3fb0f07067fcab38c53f7c05f046336431dfc92586cc835d1743040b3db955f"
+  },
+  "generic": {
+    "source": "2676c5b78e5eede67f30ab7f3b2e6358777a74b50cea0b08bcae3a29944f70d2",
+    "inputs": "b3fb0f07067fcab38c53f7c05f046336431dfc92586cc835d1743040b3db955f"
+  },
+  "beta6": {
+    "source": "df524e607a97cd2644b5e91abb6a0c95d08599ea60583d5ff1e36e1de99f6741",
+    "inputs": "b3fb0f07067fcab38c53f7c05f046336431dfc92586cc835d1743040b3db955f"
+  },
+  "candidate": {
+    "source": "b2f885c640e4d3c0d5e55aac815355f30982f2b35d91d32a2a044beaef68bf2a",
+    "inputs": "b3fb0f07067fcab38c53f7c05f046336431dfc92586cc835d1743040b3db955f"
+  }
+}

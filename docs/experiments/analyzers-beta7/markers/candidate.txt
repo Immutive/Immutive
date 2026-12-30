@@ -1,0 +1,10 @@
+Immutive.Immutability.1.1.0-beta.1.nupkg 308227469f97c7aa5a954063684b4dbed8a0e74fe80655a98688b5908168b863 7e30336e5983458da2b5f8bc520efbe9466de949e77723baf6a27ac34eb42094
+10.0.405 using unchanged ['warning IMM001 line 7'] ['OldApp.ImmutableByDefaultAttribute', 'OldApp.MutableAttribute']
+10.0.405 global unchanged ['warning IMM001 line 7'] ['ImmutableByDefaultAttribute', 'MutableAttribute']
+11.0.101 using unchanged ['warning IMM001 line 7'] ['OldApp.ImmutableByDefaultAttribute', 'OldApp.MutableAttribute']
+11.0.101 global unchanged ['warning IMM001 line 7'] ['ImmutableByDefaultAttribute', 'MutableAttribute']
+Immutive.Immutability.1.1.0-beta.1.nupkg 308227469f97c7aa5a954063684b4dbed8a0e74fe80655a98688b5908168b863 7e30336e5983458da2b5f8bc520efbe9466de949e77723baf6a27ac34eb42094
+10.0.405 alias ['warning IMM001 line 11', 'warning IMM001 line 13'] ['Immutive.Immutability.ModelContracts.ByDefaultAttribute', 'Immutive.Immutability.ModelContracts.MutableAttribute', '3']
+10.0.405 qualified ['warning IMM001 line 11', 'warning IMM001 line 13'] ['Immutive.Immutability.ModelContracts.ByDefaultAttribute', 'Immutive.Immutability.ModelContracts.MutableAttribute', '3']
+11.0.101 alias ['warning IMM001 line 11', 'warning IMM001 line 13'] ['Immutive.Immutability.ModelContracts.ByDefaultAttribute', 'Immutive.Immutability.ModelContracts.MutableAttribute', '3']
+11.0.101 qualified ['warning IMM001 line 11', 'warning IMM001 line 13'] ['Immutive.Immutability.ModelContracts.ByDefaultAttribute', 'Immutive.Immutability.ModelContracts.MutableAttribute', '3']

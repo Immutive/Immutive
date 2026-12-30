@@ -1,0 +1,25 @@
+{
+  "runtime": "10.0.16",
+  "roslyn": "5.9.0.0",
+  "processors": 2,
+  "precancelled": true,
+  "concurrent_projects": 4,
+  "proof": {
+    "single/clock": "48AD97AE6BB680214F2797688912CBE837E16AE9A32993BE83480CFC5EEB7EBD",
+    "single/restore": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855",
+    "projects/clock": "58EA54851B16837ABA675B1A31A6B30E0CC6BAB71EFC91FE30FDFC0C58D618A5",
+    "projects/restore": "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"
+  },
+  "edges": {
+    "root-cycle": "PURE003 Warning [174..181) Cannot verify Test.Call -> Test.Call (recursive call) [159..163)",
+    "helper-cycle": "PURE003 Warning [232..236) Cannot verify Test.Call -> Test.A -> Test.B -> Test.A (recursive call) [159..163)",
+    "effect-after-cycle": "PURE001 Warning [258..279) Test.Call -> Test.Clock reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation. [159..163)",
+    "cyclic-storage": "PURE003 Warning [231..235) Cannot verify Test.Call (unsupported signature or dispatch: parameter 'n' is not a verified input)",
+    "different-members": "PURE001 Warning [235..256) Test.Call -> Right.N reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation. [278..282)",
+    "two-storage-types": "",
+    "generic-substitution": "PURE003 Warning [198..202) Cannot verify Test.Call (unsupported signature or dispatch: parameter 'b' is not a verified input)",
+    "tuple-owner": "",
+    "budget-255": "",
+    "budget-256": "PURE003 Warning [6729..6733) Cannot verify Test.Call (unsupported signature or dispatch: parameter 'x' is not a verified input)"
+  }
+}

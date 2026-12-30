@@ -1,0 +1,12 @@
+Immutive.Immutability.1.0.1.nupkg b7cd01280642c4a7e91a919cf672c6b0dca865d29863626eccbc6fcc8643a1d2 1c888273c1f481a3188894da8c3d171d4844d48c56f134396f66e35da54a693c
+10.0.405 using unchanged ['warning IMM001 line 7'] ['OldApp.ImmutableByDefaultAttribute', 'OldApp.MutableAttribute']
+10.0.405 global unchanged ['warning IMM001 line 7'] ['ImmutableByDefaultAttribute', 'MutableAttribute']
+11.0.101 using unchanged ['warning IMM001 line 7'] ['OldApp.ImmutableByDefaultAttribute', 'OldApp.MutableAttribute']
+11.0.101 global unchanged ['warning IMM001 line 7'] ['ImmutableByDefaultAttribute', 'MutableAttribute']
+Immutive.Immutability.1.1.0-alpha.1.nupkg e772abbc8078a98c6362660b95b7407229a2029dab6bbee0fa962d88d699b8ca 10115b8ab9565f45a8464a64d2ce9d3867c6478ef3db8b9db9756cb3d982a9cf
+10.0.405 using conflict ['error CS0104 line 3', 'error CS0104 line 6'] None
+10.0.405 using repair ['warning IMM001 line 7'] ['OldApp.ImmutableByDefaultAttribute', 'OldApp.MutableAttribute']
+10.0.405 global unchanged ['warning IMM001 line 7'] ['ImmutableByDefaultAttribute', 'MutableAttribute']
+11.0.101 using conflict ['error CS0104 line 3', 'error CS0104 line 6'] None
+11.0.101 using repair ['warning IMM001 line 7'] ['OldApp.ImmutableByDefaultAttribute', 'OldApp.MutableAttribute']
+11.0.101 global unchanged ['warning IMM001 line 7'] ['ImmutableByDefaultAttribute', 'MutableAttribute']

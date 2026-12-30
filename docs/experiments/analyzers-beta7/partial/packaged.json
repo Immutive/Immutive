@@ -1,0 +1,3936 @@
+{
+  "analyzerSha256": {
+    "beta.5": "3590d3224e5ec018eb0d8257ddec9c3505b7311eb136346b8c9115f18764c865",
+    "beta.6": "79e173ca70ced2798757059abc02e8354117f5cec40bcdb5ae3c056a9c9e000a",
+    "candidate": "302a5f992388c9aa1c5deab11ee40ab21109812a67397d7cc5dab6e5377b90d8"
+  },
+  "hosts": [
+    {
+      "sdk": "10.0.405",
+      "roslyn": "4.14.0.0",
+      "runtime": "10.0.16",
+      "runs": {
+        "beta.5": [
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          }
+        ],
+        "beta.6": [
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          }
+        ],
+        "candidate": [
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sdk": "10.0.405",
+      "roslyn": "5.9.0.0",
+      "runtime": "10.0.16",
+      "runs": {
+        "beta.5": [
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          }
+        ],
+        "beta.6": [
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          }
+        ],
+        "candidate": [
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sdk": "11.0.101",
+      "roslyn": "5.12.0.0",
+      "runtime": "11.0.1",
+      "runs": {
+        "beta.5": [
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          }
+        ],
+        "beta.6": [
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "AB",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "",
+            "declaration": "",
+            "build": "ABC",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          }
+        ],
+        "candidate": [
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "AB",
+            "declaration": "",
+            "build": "AB",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": true,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": true,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": true,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "initial",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "clock",
+            "live": "ABC",
+            "declaration": "",
+            "build": "ABC",
+            "span": "B",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          },
+          {
+            "generated": false,
+            "definitionGenerated": false,
+            "implementationFirst": false,
+            "edit": "restore",
+            "live": "",
+            "declaration": "",
+            "build": "",
+            "span": "",
+            "callbacks": [
+              1,
+              0
+            ],
+            "complete": [
+              1,
+              4
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

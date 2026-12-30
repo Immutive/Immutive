@@ -1,0 +1,16 @@
+Immutive.Immutability.1.0.1.nupkg b7cd01280642c4a7e91a919cf672c6b0dca865d29863626eccbc6fcc8643a1d2 1c888273c1f481a3188894da8c3d171d4844d48c56f134396f66e35da54a693c
+10.0.405 static imports unchanged [] ['OldApp.MutableAttribute', 'OldApp.MutableAttribute']
+11.0.101 static imports unchanged [] ['OldApp.MutableAttribute', 'OldApp.MutableAttribute']
+Immutive.Immutability.1.1.0-beta.1.nupkg 88ee00e705f906dad700296680b1047cdb68e3e9b22f18a7c77417022168d1aa c708e0e6abc4820ae434fae2c8305ed5c0670f538edac3cfe6b9925513ba56f5
+10.0.405 same scope ['error CS0104 line 6'] None
+10.0.405 closer static import [] ['OldApp.MutableAttribute', 'Immutive.Immutability.ImmutableAttribute+MutableAttribute']
+11.0.101 same scope ['error CS0104 line 6'] None
+11.0.101 closer static import [] ['OldApp.MutableAttribute', 'Immutive.Immutability.ImmutableAttribute+MutableAttribute']
+Reduced nested declaration, no analyzer
+10.0.405 same scope ['error CS0104 line 6'] None
+10.0.405 closer static import [] ['OldApp.MutableAttribute', 'Immutive.Immutability.ImmutableAttribute+MutableAttribute']
+11.0.101 same scope ['error CS0104 line 6'] None
+11.0.101 closer static import [] ['OldApp.MutableAttribute', 'Immutive.Immutability.ImmutableAttribute+MutableAttribute']
+Immutive.Immutability.1.1.0-beta.1.nupkg 308227469f97c7aa5a954063684b4dbed8a0e74fe80655a98688b5908168b863 7e30336e5983458da2b5f8bc520efbe9466de949e77723baf6a27ac34eb42094
+10.0.405 static imports unchanged [] ['OldApp.MutableAttribute', 'OldApp.MutableAttribute']
+11.0.101 static imports unchanged [] ['OldApp.MutableAttribute', 'OldApp.MutableAttribute']
