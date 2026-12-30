@@ -2,10 +2,35 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from analyzer_consumer import verify_rejected_misuses, write_valid_cases
+from analyzer_consumer import verify_rejected_misuses, write_misuses, write_valid_cases
 
 
 class AnalyzerConsumerTests(unittest.TestCase):
+    def test_only_1_0_2_uses_its_original_analyzer_probes(self):
+        original = {
+            "IgnoredCreationBuilder.cs", "IgnoredCreationConversion.cs", "IgnoredCreationToBuilder.cs",
+            "IgnoredCreationFactory.cs", "IgnoredCreationConditional.cs", "IgnoredUpdateExtension.cs",
+            "IgnoredUpdateConditional.cs", "IgnoredUpdate.cs", "InterfaceComparison.cs", "BoxedComparison.cs",
+            "TupleComparison.cs", "NullableBoxingComparison.cs", "TupleConversionComparison.cs",
+        }
+        later = {
+            "IgnoredCreationLookup.cs", "IgnoredCreationMultiSet.cs", "IgnoredCreationProjection.cs",
+            "IgnoredCreationMultiSetFactory.cs", "IgnoredCreationLookupBuilder.cs", "IgnoredCreationMultiSetBuilder.cs",
+            "IgnoredUpdateChained.cs", "IgnoredCreationChained.cs",
+            "IgnoredUpdateInitializer.cs", "IgnoredUpdateMemberInitializer.cs",
+        }
+        for version in ("1.0.2", "1.0.20", "1.1.2", None):
+            with self.subTest(version=version), tempfile.TemporaryDirectory() as directory:
+                work = Path(directory)
+                write_valid_cases(work, version=version)
+                valid = (work / "AnalyzerValidCases.cs").read_text(encoding="utf-8")
+                self.assertIn("ValidInitializers", valid)
+                for name in ("ValueLookupBuilder", "ValueMultiSetBuilder"):
+                    self.assertEqual(name in valid, version != "1.0.2")
+                expected = original if version == "1.0.2" else original | later
+                self.assertEqual(expected, write_misuses(work, version=version))
+                self.assertEqual(expected | {"AnalyzerValidCases.cs"}, {file.name for file in work.glob("*.cs")})
+
     def test_windows_and_unix_paths_and_repeated_build_summary_are_accepted(self):
         lines = (
             "C:\\work\\InterfaceComparison.cs(4,80): error VC001: reference equality [Consumer.csproj]\n"
