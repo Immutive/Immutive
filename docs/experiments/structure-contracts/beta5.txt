@@ -1,0 +1,26 @@
+1.0.0-beta.5+903f3e5529286c4ccb6ac16f1e0ba128e994d1a3cadff8f13ea1599cec6f1d14
+PASS original, WithComparison, PURE003, Cannot verify StructureFieldContract.WithComparison (unsupported signature or dispatch: receiver is not a verified read-only input)
+PASS original, Before, PURE003, Cannot verify Probe.Before (unsupported signature or dispatch: result is not a verified value)
+PASS original, After, PURE003, Cannot verify Probe.After (unsupported signature or dispatch: result is not a verified value)
+PASS opt-in, WithComparison, PURE002, StructureFieldContract.WithComparison -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS opt-in, Before, PURE002, Probe.Before -> StructureFieldContract.WithComparison -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS opt-in, After, PURE002, Probe.After -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS clock in constructor, WithComparison, PURE001, StructureFieldContract.WithComparison -> StructureFieldContract.StructureFieldContract reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+PASS clock in constructor, Before, PURE001, Probe.Before -> StructureFieldContract.WithComparison -> StructureFieldContract.StructureFieldContract reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+PASS clock in constructor, After, PURE001, Probe.After -> StructureFieldContract.StructureFieldContract reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+PASS clock in getter, WithComparison, PURE001, StructureFieldContract.WithComparison -> StructureFieldContract.UnitId reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+PASS clock in getter, Before, PURE001, Probe.Before -> StructureFieldContract.WithComparison -> StructureFieldContract.UnitId reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+PASS clock in getter, After, PURE002, Probe.After -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS effect in copy, WithComparison, PURE001, StructureFieldContract.WithComparison reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+PASS effect in copy, Before, PURE001, Probe.Before -> StructureFieldContract.WithComparison reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+PASS effect in copy, After, PURE002, Probe.After -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS opaque call in copy, WithComparison, PURE003, Cannot verify StructureFieldContract.WithComparison -> Path.GetFileName (external implementation unavailable in this compilation)
+PASS opaque call in copy, Before, PURE003, Cannot verify Probe.Before -> StructureFieldContract.WithComparison -> Path.GetFileName (external implementation unavailable in this compilation)
+PASS opaque call in copy, After, PURE002, Probe.After -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS restored, WithComparison, PURE002, StructureFieldContract.WithComparison -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS restored, Before, PURE002, Probe.Before -> StructureFieldContract.WithComparison -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS restored, After, PURE002, Probe.After -> StructureFieldContract.StructureFieldContract -> StructureFieldContract.Validate may throw (ArgumentException.ThrowIfNullOrWhiteSpace)
+PASS path, RuleKey, PURE003, Cannot verify Probe.RuleKey (unsupported signature or dispatch: parameter 'path' is not a verified input)
+PASS step, Encode, no diagnostic
+PASS clock in step, Encode, PURE001, Probe.Encode reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.
+PASS restored, Encode, no diagnostic
