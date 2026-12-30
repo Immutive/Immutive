@@ -32,6 +32,9 @@ def consumer(work):
     dotnet("new", "console", "-f", "net10.0", "--no-restore", "-o", app)
     # No generated file alone cannot distinguish disabled output from a running generator.
     (app / "Directory.Build.targets").write_text("""<Project>
+  <PropertyGroup Condition="'$(DisableFromDirectory)' == 'true'">
+    <ImmutiveOptimize>off</ImmutiveOptimize>
+  </PropertyGroup>
   <Target Name="RecordCompilerInputs" AfterTargets="CoreCompile">
     <WriteLinesToFile File="analyzers.txt" Lines="@(Analyzer->'%(Filename)')" Overwrite="true" />
   </Target>
@@ -52,6 +55,12 @@ static long Total(ImmutableList<int> values) => values.Sum(x => (long)x);
         dotnet("build", "-c", "Release", "--no-incremental", *restore,
                "-p:EmitCompilerGeneratedFiles=true", f"-p:CompilerGeneratedFilesOutputPath={output}",
                "-p:TreatWarningsAsErrors=true", *flags, cwd=app)
+        config, = (app / "obj/Release/net10.0").glob("*.GeneratedMSBuildEditorConfig.editorconfig")
+        editing = [line.partition("=")[2].strip() for line in config.read_text(encoding="utf-8-sig").splitlines()
+                   if line.startswith("build_property.ImmutiveOptimizeEditingV1 ")]
+        # The partner generator checks the actual C# language version.
+        expected = {"auto": ["auto"], "legacy": ["auto"], "disabled": ["off"], "directory": ["off"], "trim": [""], "explain": ["explain"]}
+        require(editing == expected.get(label, []), f"Unexpected editing mode: {label} {editing}")
         files = list(output.rglob("Immutive.Optimize.g.cs"))
         require(len(files) == int(generated), f"Unexpected generated files for {label}")
         analyzers = set(inputs.read_text(encoding="utf-8-sig").splitlines())
@@ -65,8 +74,11 @@ static long Total(ImmutableList<int> values) => values.Sum(x => (long)x);
     baseline = run("original", False)
     dotnet("add", "package", "Immutive.Optimize", "--version", VERSION, "--source", FEED, cwd=app)
     run("auto", True)
+    run("explain", True, "-p:ImmutiveOptimize=explain")
     require(run("disabled", False, "-p:ImmutiveOptimize=off") == baseline,
             "Disabling Optimize changed other compiler inputs")
+    require(run("directory", False, "-p:DisableFromDirectory=true") == baseline,
+            "Directory.Build.targets did not disable Optimize")
     run("legacy", False, "-p:LangVersion=13")
     run("trim", False, "-p:IsTrimmable=true", "-p:EnableTrimAnalyzer=false")
     dotnet("remove", "package", "Immutive.Optimize", cwd=app)
