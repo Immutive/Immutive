@@ -1,0 +1,58 @@
+using System;
+using System.Collections.Generic;
+
+namespace MathNet.Numerics.Statistics
+{
+    public partial class MovingStatistics
+    {
+        /// <summary>
+        /// Pushes the entire sequence if every value is finite.
+        /// The first non-finite value stops enumeration and returns false.
+        /// </summary>
+        public bool TryPushFiniteRange(IEnumerable<double> values)
+        {
+            ArgumentNullException.ThrowIfNull(values);
+
+            // Stage one window, even for a sequence of unbounded length.
+            MovingStatistics pending = null;
+            foreach (var value in values)
+            {
+                if (!double.IsFinite(value))
+                {
+                    return false;
+                }
+
+                if (pending is null)
+                {
+                    pending = new MovingStatistics(_windowSize);
+                    pending.CopyStateFrom(this);
+                }
+
+                pending.Push(value);
+            }
+
+            // The enumerator must have disposed successfully before we commit.
+            if (pending is not null)
+            {
+                CopyStateFrom(pending);
+            }
+
+            return true;
+        }
+
+        private void CopyStateFrom(MovingStatistics source)
+        {
+            Array.Copy(source._oldValues, _oldValues, source._count);
+            _count = source._count;
+            _totalCountOffset = source._totalCountOffset;
+            _lastIndex = source._lastIndex;
+            _lastNaNTimeToLive = source._lastNaNTimeToLive;
+            _lastPosInfTimeToLive = source._lastPosInfTimeToLive;
+            _lastNegInfTimeToLive = source._lastNegInfTimeToLive;
+            _m1 = source._m1;
+            _m2 = source._m2;
+            _max = source._max;
+            _min = source._min;
+        }
+    }
+}
