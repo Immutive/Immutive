@@ -1,0 +1,1136 @@
+{
+  "dll_sha256": [
+    "0f13ec48a260684f2d459050ae5c4060857d487901c2ca3b933b072b13b56f6f",
+    "60df08c4beb1e3bc0b2d7dfe57b48d96da5bc4bc631976ced058b2a116259f69"
+  ],
+  "runs": [
+    {
+      "k": 0,
+      "process_ms": 26877.258396998513,
+      "runtime": "10.0.16",
+      "roslyn": "5.9.0.0",
+      "rows": [
+        {
+          "first": true,
+          "phase": "compiler",
+          "n": 1,
+          "ms": 730.3703,
+          "cpu_ms": 531.931,
+          "bytes": 4402112
+        },
+        {
+          "first": true,
+          "phase": "generate",
+          "n": 1,
+          "ms": 383.3617,
+          "cpu_ms": 297.283,
+          "bytes": 93144
+        },
+        {
+          "first": true,
+          "phase": "initial_bind",
+          "n": 1,
+          "ms": 10485.1627,
+          "cpu_ms": 4056.572,
+          "bytes": 4613776
+        },
+        {
+          "first": true,
+          "phase": "initial_policy",
+          "n": 1,
+          "ms": 172.4249,
+          "cpu_ms": 65.112,
+          "bytes": 3200
+        },
+        {
+          "first": true,
+          "phase": "initial_selection",
+          "n": 1,
+          "ms": 154.1953,
+          "cpu_ms": 61.849,
+          "bytes": 1968
+        },
+        {
+          "first": true,
+          "phase": "initial_first_root",
+          "n": 1,
+          "ms": 1451.1565,
+          "cpu_ms": 537.198,
+          "bytes": 22024
+        },
+        {
+          "first": true,
+          "phase": "clock_bind",
+          "n": 1,
+          "ms": 613.5207,
+          "cpu_ms": 147.399,
+          "bytes": 266840
+        },
+        {
+          "first": true,
+          "phase": "clock_policy",
+          "n": 1,
+          "ms": 0.1065,
+          "cpu_ms": 0.111,
+          "bytes": 1840
+        },
+        {
+          "first": true,
+          "phase": "clock_selection",
+          "n": 1,
+          "ms": 0.068,
+          "cpu_ms": 0.069,
+          "bytes": 1776
+        },
+        {
+          "first": true,
+          "phase": "clock_first_root",
+          "n": 1,
+          "ms": 111.6378,
+          "cpu_ms": 24.757,
+          "bytes": 12640
+        },
+        {
+          "first": true,
+          "phase": "restore_bind",
+          "n": 1,
+          "ms": 213.3508,
+          "cpu_ms": 61.065,
+          "bytes": 234264
+        },
+        {
+          "first": true,
+          "phase": "restore_policy",
+          "n": 1,
+          "ms": 0.0906,
+          "cpu_ms": 0.095,
+          "bytes": 1848
+        },
+        {
+          "first": true,
+          "phase": "restore_selection",
+          "n": 1,
+          "ms": 0.0598,
+          "cpu_ms": 0.061,
+          "bytes": 1776
+        },
+        {
+          "first": true,
+          "phase": "restore_first_root",
+          "n": 1,
+          "ms": 13.6719,
+          "cpu_ms": 9.54,
+          "bytes": 8728
+        },
+        {
+          "first": false,
+          "phase": "compiler",
+          "n": 1,
+          "ms": 118.1483,
+          "cpu_ms": 118.133,
+          "bytes": 66984
+        },
+        {
+          "first": false,
+          "phase": "generate",
+          "n": 1,
+          "ms": 1.743,
+          "cpu_ms": 1.748,
+          "bytes": 7208
+        },
+        {
+          "first": false,
+          "phase": "initial_bind",
+          "n": 1,
+          "ms": 185.1611,
+          "cpu_ms": 145.173,
+          "bytes": 3931240
+        },
+        {
+          "first": false,
+          "phase": "initial_policy",
+          "n": 1,
+          "ms": 0.065,
+          "cpu_ms": 0.067,
+          "bytes": 1848
+        },
+        {
+          "first": false,
+          "phase": "initial_selection",
+          "n": 1,
+          "ms": 5.5609,
+          "cpu_ms": 2.348,
+          "bytes": 1776
+        },
+        {
+          "first": false,
+          "phase": "initial_first_root",
+          "n": 1,
+          "ms": 0.9873,
+          "cpu_ms": 0.992,
+          "bytes": 8776
+        },
+        {
+          "first": false,
+          "phase": "initial_policy",
+          "n": 2048,
+          "ms": 160.2525,
+          "cpu_ms": 71.017,
+          "bytes": 1982520
+        },
+        {
+          "first": false,
+          "phase": "initial_selection",
+          "n": 2048,
+          "ms": 723.392,
+          "cpu_ms": 216.135,
+          "bytes": 2080824
+        },
+        {
+          "first": false,
+          "phase": "initial_root",
+          "n": 2048,
+          "ms": 509.0695,
+          "cpu_ms": 220.594,
+          "bytes": 3194928
+        },
+        {
+          "first": false,
+          "phase": "clock_bind",
+          "n": 1,
+          "ms": 155.8977,
+          "cpu_ms": 45.812,
+          "bytes": 263480
+        },
+        {
+          "first": false,
+          "phase": "clock_policy",
+          "n": 1,
+          "ms": 0.102,
+          "cpu_ms": 0.12,
+          "bytes": 1840
+        },
+        {
+          "first": false,
+          "phase": "clock_selection",
+          "n": 1,
+          "ms": 1.095,
+          "cpu_ms": 1.101,
+          "bytes": 1776
+        },
+        {
+          "first": false,
+          "phase": "clock_first_root",
+          "n": 1,
+          "ms": 34.0066,
+          "cpu_ms": 7.06,
+          "bytes": 12536
+        },
+        {
+          "first": false,
+          "phase": "clock_policy",
+          "n": 2048,
+          "ms": 497.7952,
+          "cpu_ms": 111.377,
+          "bytes": 1982512
+        },
+        {
+          "first": false,
+          "phase": "clock_selection",
+          "n": 2048,
+          "ms": 1931.0179,
+          "cpu_ms": 511.126,
+          "bytes": 2080824
+        },
+        {
+          "first": false,
+          "phase": "clock_root",
+          "n": 2048,
+          "ms": 2382.8896,
+          "cpu_ms": 994.719,
+          "bytes": 4341808
+        },
+        {
+          "first": false,
+          "phase": "restore_bind",
+          "n": 1,
+          "ms": 284.9075,
+          "cpu_ms": 125.576,
+          "bytes": 239688
+        },
+        {
+          "first": false,
+          "phase": "restore_policy",
+          "n": 1,
+          "ms": 0.0987,
+          "cpu_ms": 0.106,
+          "bytes": 1848
+        },
+        {
+          "first": false,
+          "phase": "restore_selection",
+          "n": 1,
+          "ms": 0.1193,
+          "cpu_ms": 0.121,
+          "bytes": 1776
+        },
+        {
+          "first": false,
+          "phase": "restore_first_root",
+          "n": 1,
+          "ms": 0.8107,
+          "cpu_ms": 0.815,
+          "bytes": 8728
+        }
+      ],
+      "retained_delta_bytes": 36872,
+      "snapshots_alive": 0
+    },
+    {
+      "k": 1,
+      "process_ms": 32023.41646900095,
+      "runtime": "10.0.16",
+      "roslyn": "5.9.0.0",
+      "rows": [
+        {
+          "first": true,
+          "phase": "compiler",
+          "n": 1,
+          "ms": 1555.9537,
+          "cpu_ms": 510.061,
+          "bytes": 4408304
+        },
+        {
+          "first": true,
+          "phase": "generate",
+          "n": 1,
+          "ms": 1117.7692,
+          "cpu_ms": 283.331,
+          "bytes": 80832
+        },
+        {
+          "first": true,
+          "phase": "initial_bind",
+          "n": 1,
+          "ms": 20657.1307,
+          "cpu_ms": 4212.106,
+          "bytes": 4613720
+        },
+        {
+          "first": true,
+          "phase": "initial_policy",
+          "n": 1,
+          "ms": 285.0608,
+          "cpu_ms": 68.629,
+          "bytes": 3088
+        },
+        {
+          "first": true,
+          "phase": "initial_selection",
+          "n": 1,
+          "ms": 266.599,
+          "cpu_ms": 82.25,
+          "bytes": 96
+        },
+        {
+          "first": true,
+          "phase": "initial_first_root",
+          "n": 1,
+          "ms": 2814.5987,
+          "cpu_ms": 535.397,
+          "bytes": 21944
+        },
+        {
+          "first": true,
+          "phase": "clock_bind",
+          "n": 1,
+          "ms": 689.597,
+          "cpu_ms": 129.468,
+          "bytes": 266784
+        },
+        {
+          "first": true,
+          "phase": "clock_policy",
+          "n": 1,
+          "ms": 0.1474,
+          "cpu_ms": 0.151,
+          "bytes": 1728
+        },
+        {
+          "first": true,
+          "phase": "clock_selection",
+          "n": 1,
+          "ms": 0.0158,
+          "cpu_ms": 0.016,
+          "bytes": 56
+        },
+        {
+          "first": true,
+          "phase": "clock_first_root",
+          "n": 1,
+          "ms": 120.7807,
+          "cpu_ms": 30.019,
+          "bytes": 12472
+        },
+        {
+          "first": true,
+          "phase": "restore_bind",
+          "n": 1,
+          "ms": 174.6749,
+          "cpu_ms": 38.091,
+          "bytes": 234208
+        },
+        {
+          "first": true,
+          "phase": "restore_policy",
+          "n": 1,
+          "ms": 0.0661,
+          "cpu_ms": 0.067,
+          "bytes": 1736
+        },
+        {
+          "first": true,
+          "phase": "restore_selection",
+          "n": 1,
+          "ms": 0.0106,
+          "cpu_ms": 0.011,
+          "bytes": 56
+        },
+        {
+          "first": true,
+          "phase": "restore_first_root",
+          "n": 1,
+          "ms": 1.9797,
+          "cpu_ms": 1.985,
+          "bytes": 8560
+        },
+        {
+          "first": false,
+          "phase": "compiler",
+          "n": 1,
+          "ms": 204.5056,
+          "cpu_ms": 118.186,
+          "bytes": 66984
+        },
+        {
+          "first": false,
+          "phase": "generate",
+          "n": 1,
+          "ms": 0.6192,
+          "cpu_ms": 0.621,
+          "bytes": 7232
+        },
+        {
+          "first": false,
+          "phase": "initial_bind",
+          "n": 1,
+          "ms": 246.4435,
+          "cpu_ms": 80.558,
+          "bytes": 3881984
+        },
+        {
+          "first": false,
+          "phase": "initial_policy",
+          "n": 1,
+          "ms": 0.0527,
+          "cpu_ms": 0.054,
+          "bytes": 1736
+        },
+        {
+          "first": false,
+          "phase": "initial_selection",
+          "n": 1,
+          "ms": 0.0094,
+          "cpu_ms": 0.011,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "initial_first_root",
+          "n": 1,
+          "ms": 2.8643,
+          "cpu_ms": 2.913,
+          "bytes": 8608
+        },
+        {
+          "first": false,
+          "phase": "initial_policy",
+          "n": 2048,
+          "ms": 63.3351,
+          "cpu_ms": 23.951,
+          "bytes": 1753144
+        },
+        {
+          "first": false,
+          "phase": "initial_selection",
+          "n": 2048,
+          "ms": 54.6904,
+          "cpu_ms": 24.194,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "initial_root",
+          "n": 2048,
+          "ms": 169.4839,
+          "cpu_ms": 66.759,
+          "bytes": 2850864
+        },
+        {
+          "first": false,
+          "phase": "clock_bind",
+          "n": 1,
+          "ms": 40.3738,
+          "cpu_ms": 21.315,
+          "bytes": 263424
+        },
+        {
+          "first": false,
+          "phase": "clock_policy",
+          "n": 1,
+          "ms": 0.0798,
+          "cpu_ms": 0.111,
+          "bytes": 1728
+        },
+        {
+          "first": false,
+          "phase": "clock_selection",
+          "n": 1,
+          "ms": 0.013,
+          "cpu_ms": 0.014,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "clock_first_root",
+          "n": 1,
+          "ms": 3.4721,
+          "cpu_ms": 3.478,
+          "bytes": 12368
+        },
+        {
+          "first": false,
+          "phase": "clock_policy",
+          "n": 2048,
+          "ms": 104.5571,
+          "cpu_ms": 30.177,
+          "bytes": 1753136
+        },
+        {
+          "first": false,
+          "phase": "clock_selection",
+          "n": 2048,
+          "ms": 33.4406,
+          "cpu_ms": 25.523,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "clock_root",
+          "n": 2048,
+          "ms": 131.8951,
+          "cpu_ms": 112.558,
+          "bytes": 3997744
+        },
+        {
+          "first": false,
+          "phase": "restore_bind",
+          "n": 1,
+          "ms": 36.9781,
+          "cpu_ms": 16.69,
+          "bytes": 239632
+        },
+        {
+          "first": false,
+          "phase": "restore_policy",
+          "n": 1,
+          "ms": 0.0678,
+          "cpu_ms": 0.071,
+          "bytes": 1736
+        },
+        {
+          "first": false,
+          "phase": "restore_selection",
+          "n": 1,
+          "ms": 0.011,
+          "cpu_ms": 0.012,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "restore_first_root",
+          "n": 1,
+          "ms": 0.5587,
+          "cpu_ms": 0.561,
+          "bytes": 8560
+        }
+      ],
+      "retained_delta_bytes": 12296,
+      "snapshots_alive": 0
+    },
+    {
+      "k": 1,
+      "process_ms": 19448.793575997115,
+      "runtime": "10.0.16",
+      "roslyn": "5.9.0.0",
+      "rows": [
+        {
+          "first": true,
+          "phase": "compiler",
+          "n": 1,
+          "ms": 1296.6903,
+          "cpu_ms": 406.406,
+          "bytes": 4402112
+        },
+        {
+          "first": true,
+          "phase": "generate",
+          "n": 1,
+          "ms": 887.4069,
+          "cpu_ms": 228.952,
+          "bytes": 93168
+        },
+        {
+          "first": true,
+          "phase": "initial_bind",
+          "n": 1,
+          "ms": 8696.6121,
+          "cpu_ms": 2702.224,
+          "bytes": 4614248
+        },
+        {
+          "first": true,
+          "phase": "initial_policy",
+          "n": 1,
+          "ms": 73.8303,
+          "cpu_ms": 55.615,
+          "bytes": 3088
+        },
+        {
+          "first": true,
+          "phase": "initial_selection",
+          "n": 1,
+          "ms": 337.5486,
+          "cpu_ms": 125.142,
+          "bytes": 96
+        },
+        {
+          "first": true,
+          "phase": "initial_first_root",
+          "n": 1,
+          "ms": 1969.7814,
+          "cpu_ms": 532.105,
+          "bytes": 21944
+        },
+        {
+          "first": true,
+          "phase": "clock_bind",
+          "n": 1,
+          "ms": 373.7702,
+          "cpu_ms": 113.818,
+          "bytes": 267312
+        },
+        {
+          "first": true,
+          "phase": "clock_policy",
+          "n": 1,
+          "ms": 0.0852,
+          "cpu_ms": 0.087,
+          "bytes": 1728
+        },
+        {
+          "first": true,
+          "phase": "clock_selection",
+          "n": 1,
+          "ms": 0.0139,
+          "cpu_ms": 0.015,
+          "bytes": 56
+        },
+        {
+          "first": true,
+          "phase": "clock_first_root",
+          "n": 1,
+          "ms": 86.4393,
+          "cpu_ms": 32.632,
+          "bytes": 12472
+        },
+        {
+          "first": true,
+          "phase": "restore_bind",
+          "n": 1,
+          "ms": 119.1213,
+          "cpu_ms": 36.95,
+          "bytes": 234736
+        },
+        {
+          "first": true,
+          "phase": "restore_policy",
+          "n": 1,
+          "ms": 0.1495,
+          "cpu_ms": 0.153,
+          "bytes": 1736
+        },
+        {
+          "first": true,
+          "phase": "restore_selection",
+          "n": 1,
+          "ms": 0.0141,
+          "cpu_ms": 0.015,
+          "bytes": 56
+        },
+        {
+          "first": true,
+          "phase": "restore_first_root",
+          "n": 1,
+          "ms": 14.7837,
+          "cpu_ms": 3.772,
+          "bytes": 8560
+        },
+        {
+          "first": false,
+          "phase": "compiler",
+          "n": 1,
+          "ms": 220.4196,
+          "cpu_ms": 137.707,
+          "bytes": 66984
+        },
+        {
+          "first": false,
+          "phase": "generate",
+          "n": 1,
+          "ms": 4.078,
+          "cpu_ms": 3.62,
+          "bytes": 7232
+        },
+        {
+          "first": false,
+          "phase": "initial_bind",
+          "n": 1,
+          "ms": 322.3887,
+          "cpu_ms": 143.118,
+          "bytes": 3882512
+        },
+        {
+          "first": false,
+          "phase": "initial_policy",
+          "n": 1,
+          "ms": 0.0653,
+          "cpu_ms": 0.071,
+          "bytes": 1736
+        },
+        {
+          "first": false,
+          "phase": "initial_selection",
+          "n": 1,
+          "ms": 0.0118,
+          "cpu_ms": 0.013,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "initial_first_root",
+          "n": 1,
+          "ms": 1.2278,
+          "cpu_ms": 1.233,
+          "bytes": 8608
+        },
+        {
+          "first": false,
+          "phase": "initial_policy",
+          "n": 2048,
+          "ms": 73.9519,
+          "cpu_ms": 28.082,
+          "bytes": 1753144
+        },
+        {
+          "first": false,
+          "phase": "initial_selection",
+          "n": 2048,
+          "ms": 81.2446,
+          "cpu_ms": 33.008,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "initial_root",
+          "n": 2048,
+          "ms": 438.0024,
+          "cpu_ms": 181.629,
+          "bytes": 2850864
+        },
+        {
+          "first": false,
+          "phase": "clock_bind",
+          "n": 1,
+          "ms": 96.5797,
+          "cpu_ms": 32.653,
+          "bytes": 263952
+        },
+        {
+          "first": false,
+          "phase": "clock_policy",
+          "n": 1,
+          "ms": 0.0745,
+          "cpu_ms": 0.079,
+          "bytes": 1728
+        },
+        {
+          "first": false,
+          "phase": "clock_selection",
+          "n": 1,
+          "ms": 0.0149,
+          "cpu_ms": 0.015,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "clock_first_root",
+          "n": 1,
+          "ms": 13.4171,
+          "cpu_ms": 7.869,
+          "bytes": 12368
+        },
+        {
+          "first": false,
+          "phase": "clock_policy",
+          "n": 2048,
+          "ms": 105.8416,
+          "cpu_ms": 36.915,
+          "bytes": 1753136
+        },
+        {
+          "first": false,
+          "phase": "clock_selection",
+          "n": 2048,
+          "ms": 139.2092,
+          "cpu_ms": 32.752,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "clock_root",
+          "n": 2048,
+          "ms": 491.7706,
+          "cpu_ms": 176.21,
+          "bytes": 3997744
+        },
+        {
+          "first": false,
+          "phase": "restore_bind",
+          "n": 1,
+          "ms": 119.3927,
+          "cpu_ms": 35.128,
+          "bytes": 240160
+        },
+        {
+          "first": false,
+          "phase": "restore_policy",
+          "n": 1,
+          "ms": 0.1031,
+          "cpu_ms": 0.122,
+          "bytes": 1736
+        },
+        {
+          "first": false,
+          "phase": "restore_selection",
+          "n": 1,
+          "ms": 0.0199,
+          "cpu_ms": 0.021,
+          "bytes": 56
+        },
+        {
+          "first": false,
+          "phase": "restore_first_root",
+          "n": 1,
+          "ms": 5.4853,
+          "cpu_ms": 3.043,
+          "bytes": 8560
+        }
+      ],
+      "retained_delta_bytes": 12296,
+      "snapshots_alive": 0
+    },
+    {
+      "k": 0,
+      "process_ms": 25124.79777399858,
+      "runtime": "10.0.16",
+      "roslyn": "5.9.0.0",
+      "rows": [
+        {
+          "first": true,
+          "phase": "compiler",
+          "n": 1,
+          "ms": 1052.7803,
+          "cpu_ms": 275.025,
+          "bytes": 4402112
+        },
+        {
+          "first": true,
+          "phase": "generate",
+          "n": 1,
+          "ms": 792.668,
+          "cpu_ms": 216.823,
+          "bytes": 93144
+        },
+        {
+          "first": true,
+          "phase": "initial_bind",
+          "n": 1,
+          "ms": 12615.1724,
+          "cpu_ms": 2945.32,
+          "bytes": 4614248
+        },
+        {
+          "first": true,
+          "phase": "initial_policy",
+          "n": 1,
+          "ms": 194.4966,
+          "cpu_ms": 51.957,
+          "bytes": 3200
+        },
+        {
+          "first": true,
+          "phase": "initial_selection",
+          "n": 1,
+          "ms": 166.4006,
+          "cpu_ms": 65.619,
+          "bytes": 1968
+        },
+        {
+          "first": true,
+          "phase": "initial_first_root",
+          "n": 1,
+          "ms": 2298.0322,
+          "cpu_ms": 527.247,
+          "bytes": 22024
+        },
+        {
+          "first": true,
+          "phase": "clock_bind",
+          "n": 1,
+          "ms": 428.3679,
+          "cpu_ms": 131.677,
+          "bytes": 267312
+        },
+        {
+          "first": true,
+          "phase": "clock_policy",
+          "n": 1,
+          "ms": 0.0819,
+          "cpu_ms": 0.085,
+          "bytes": 1840
+        },
+        {
+          "first": true,
+          "phase": "clock_selection",
+          "n": 1,
+          "ms": 0.0633,
+          "cpu_ms": 0.063,
+          "bytes": 1776
+        },
+        {
+          "first": true,
+          "phase": "clock_first_root",
+          "n": 1,
+          "ms": 76.0496,
+          "cpu_ms": 23.508,
+          "bytes": 12640
+        },
+        {
+          "first": true,
+          "phase": "restore_bind",
+          "n": 1,
+          "ms": 292.3677,
+          "cpu_ms": 72.046,
+          "bytes": 234736
+        },
+        {
+          "first": true,
+          "phase": "restore_policy",
+          "n": 1,
+          "ms": 0.1217,
+          "cpu_ms": 0.124,
+          "bytes": 1848
+        },
+        {
+          "first": true,
+          "phase": "restore_selection",
+          "n": 1,
+          "ms": 0.0575,
+          "cpu_ms": 0.059,
+          "bytes": 1776
+        },
+        {
+          "first": true,
+          "phase": "restore_first_root",
+          "n": 1,
+          "ms": 7.2052,
+          "cpu_ms": 3.319,
+          "bytes": 8728
+        },
+        {
+          "first": false,
+          "phase": "compiler",
+          "n": 1,
+          "ms": 187.8433,
+          "cpu_ms": 124.729,
+          "bytes": 66984
+        },
+        {
+          "first": false,
+          "phase": "generate",
+          "n": 1,
+          "ms": 2.2176,
+          "cpu_ms": 2.223,
+          "bytes": 7208
+        },
+        {
+          "first": false,
+          "phase": "initial_bind",
+          "n": 1,
+          "ms": 230.7871,
+          "cpu_ms": 133.095,
+          "bytes": 3882512
+        },
+        {
+          "first": false,
+          "phase": "initial_policy",
+          "n": 1,
+          "ms": 0.0612,
+          "cpu_ms": 0.063,
+          "bytes": 1848
+        },
+        {
+          "first": false,
+          "phase": "initial_selection",
+          "n": 1,
+          "ms": 0.1833,
+          "cpu_ms": 0.186,
+          "bytes": 1776
+        },
+        {
+          "first": false,
+          "phase": "initial_first_root",
+          "n": 1,
+          "ms": 2.1425,
+          "cpu_ms": 2.148,
+          "bytes": 8776
+        },
+        {
+          "first": false,
+          "phase": "initial_policy",
+          "n": 2048,
+          "ms": 70.0182,
+          "cpu_ms": 48.878,
+          "bytes": 1982520
+        },
+        {
+          "first": false,
+          "phase": "initial_selection",
+          "n": 2048,
+          "ms": 211.9947,
+          "cpu_ms": 165.311,
+          "bytes": 2080824
+        },
+        {
+          "first": false,
+          "phase": "initial_root",
+          "n": 2048,
+          "ms": 183.6228,
+          "cpu_ms": 148.039,
+          "bytes": 3194928
+        },
+        {
+          "first": false,
+          "phase": "clock_bind",
+          "n": 1,
+          "ms": 38.387,
+          "cpu_ms": 37.611,
+          "bytes": 263952
+        },
+        {
+          "first": false,
+          "phase": "clock_policy",
+          "n": 1,
+          "ms": 0.3816,
+          "cpu_ms": 0.386,
+          "bytes": 1840
+        },
+        {
+          "first": false,
+          "phase": "clock_selection",
+          "n": 1,
+          "ms": 0.0736,
+          "cpu_ms": 0.074,
+          "bytes": 1776
+        },
+        {
+          "first": false,
+          "phase": "clock_first_root",
+          "n": 1,
+          "ms": 2.12,
+          "cpu_ms": 2.126,
+          "bytes": 12536
+        },
+        {
+          "first": false,
+          "phase": "clock_policy",
+          "n": 2048,
+          "ms": 39.4929,
+          "cpu_ms": 34.65,
+          "bytes": 1982512
+        },
+        {
+          "first": false,
+          "phase": "clock_selection",
+          "n": 2048,
+          "ms": 309.2054,
+          "cpu_ms": 147.279,
+          "bytes": 2080824
+        },
+        {
+          "first": false,
+          "phase": "clock_root",
+          "n": 2048,
+          "ms": 887.2543,
+          "cpu_ms": 344.839,
+          "bytes": 4341808
+        },
+        {
+          "first": false,
+          "phase": "restore_bind",
+          "n": 1,
+          "ms": 99.7828,
+          "cpu_ms": 42.263,
+          "bytes": 240160
+        },
+        {
+          "first": false,
+          "phase": "restore_policy",
+          "n": 1,
+          "ms": 0.0713,
+          "cpu_ms": 0.078,
+          "bytes": 1848
+        },
+        {
+          "first": false,
+          "phase": "restore_selection",
+          "n": 1,
+          "ms": 0.1218,
+          "cpu_ms": 0.123,
+          "bytes": 1776
+        },
+        {
+          "first": false,
+          "phase": "restore_first_root",
+          "n": 1,
+          "ms": 11.5459,
+          "cpu_ms": 5.283,
+          "bytes": 8728
+        }
+      ],
+      "retained_delta_bytes": 12296,
+      "snapshots_alive": 0
+    }
+  ]
+}

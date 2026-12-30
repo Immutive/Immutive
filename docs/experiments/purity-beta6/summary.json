@@ -1,0 +1,161 @@
+{
+  "Roslyn": "5.12.0.0",
+  "Runtime": "11.0.1",
+  "Baseline": {
+    "Analyzer": "1.0.0-beta.5+903f3e5529286c4ccb6ac16f1e0ba128e994d1a3cadff8f13ea1599cec6f1d14",
+    "Total": 1966,
+    "Unknown": 1942,
+    "Reasons": {
+      "unsupported signature or dispatch": 1463,
+      "type initialization may have effects": 467,
+      "unsupported Throw": 2,
+      "unsupported VariableDeclarator": 1,
+      "unsupported Invocation": 6,
+      "no source constructor in this compilation": 1,
+      "external implementation unavailable in this compilation": 1,
+      "unsupported IsPattern": 1
+    },
+    "SignatureDetails": {
+      "parameter": 900,
+      "generic method constraints or shape": 256,
+      "receiver is not a verified read-only input": 273,
+      "by-reference parameter": 11,
+      "virtual or abstract member": 13,
+      "result is not a verified value": 10
+    },
+    "SignatureShapes": {
+      "instance": 339,
+      "non-scalar-input": 127,
+      "generic-method": 412,
+      "generic-owner": 482,
+      "by-reference": 80,
+      "virtual": 18,
+      "non-scalar-result": 5
+    },
+    "Status": {
+      "PURE003": 1942,
+      "PURE002": 15,
+      "clean": 9
+    },
+    "OverlappingFeatures": {
+      "instance": 1051,
+      "non-scalar-input": 1168,
+      "non-scalar-result": 976,
+      "generic-method": 462,
+      "generic-owner": 698,
+      "by-reference": 84,
+      "void": 211,
+      "virtual": 18
+    },
+    "SeveralFeatures": 1392,
+    "Projects": {
+      "Immutive.Immutability": {
+        "unsupported signature or dispatch": 6,
+        "external implementation unavailable in this compilation": 1,
+        "unsupported IsPattern": 1,
+        "type initialization may have effects": 10
+      },
+      "Immutive.Invariants": {
+        "unsupported signature or dispatch": 6,
+        "type initialization may have effects": 5
+      },
+      "Immutive.ValueCollections": {
+        "unsupported signature or dispatch": 266,
+        "PURE002": 3,
+        "unsupported Invocation": 4,
+        "clean": 3,
+        "type initialization may have effects": 299,
+        "unsupported Throw": 1
+      },
+      "StructuralView": {
+        "PURE002": 12,
+        "type initialization may have effects": 153,
+        "unsupported signature or dispatch": 1185,
+        "unsupported Throw": 1,
+        "clean": 6,
+        "unsupported VariableDeclarator": 1,
+        "unsupported Invocation": 2,
+        "no source constructor in this compilation": 1
+      }
+    }
+  },
+  "Candidate": {
+    "Analyzer": "1.0.0-beta.6+c3feb1b6030b9968b5c1870c2428cc2eedd0efed3be0ea317700b3cf5734e090",
+    "Total": 1966,
+    "Unknown": 1942,
+    "Reasons": {
+      "unsupported signature or dispatch": 1463,
+      "type initialization may have effects": 467,
+      "unsupported Throw": 2,
+      "unsupported VariableDeclarator": 1,
+      "unsupported Invocation": 6,
+      "no source constructor in this compilation": 1,
+      "external implementation unavailable in this compilation": 1,
+      "unsupported IsPattern": 1
+    },
+    "SignatureDetails": {
+      "parameter": 900,
+      "generic method constraints or shape": 256,
+      "receiver is not a verified read-only input": 273,
+      "by-reference parameter": 11,
+      "virtual or abstract member": 13,
+      "result is not a verified value": 10
+    },
+    "SignatureShapes": {
+      "instance": 339,
+      "non-scalar-input": 127,
+      "generic-method": 412,
+      "generic-owner": 482,
+      "by-reference": 80,
+      "virtual": 18,
+      "non-scalar-result": 5
+    },
+    "Status": {
+      "PURE003": 1942,
+      "PURE002": 15,
+      "clean": 9
+    },
+    "OverlappingFeatures": {
+      "instance": 1051,
+      "non-scalar-input": 1168,
+      "non-scalar-result": 976,
+      "generic-method": 462,
+      "generic-owner": 698,
+      "by-reference": 84,
+      "void": 211,
+      "virtual": 18
+    },
+    "SeveralFeatures": 1392,
+    "Projects": {
+      "Immutive.Immutability": {
+        "unsupported signature or dispatch": 6,
+        "external implementation unavailable in this compilation": 1,
+        "unsupported IsPattern": 1,
+        "type initialization may have effects": 10
+      },
+      "Immutive.Invariants": {
+        "unsupported signature or dispatch": 6,
+        "type initialization may have effects": 5
+      },
+      "Immutive.ValueCollections": {
+        "unsupported signature or dispatch": 266,
+        "PURE002": 3,
+        "unsupported Invocation": 4,
+        "clean": 3,
+        "type initialization may have effects": 299,
+        "unsupported Throw": 1
+      },
+      "StructuralView": {
+        "PURE002": 12,
+        "type initialization may have effects": 153,
+        "unsupported signature or dispatch": 1185,
+        "unsupported Throw": 1,
+        "clean": 6,
+        "unsupported VariableDeclarator": 1,
+        "unsupported Invocation": 2,
+        "no source constructor in this compilation": 1
+      }
+    }
+  },
+  "Changes": []
+}
