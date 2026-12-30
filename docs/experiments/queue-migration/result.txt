@@ -1,0 +1,29 @@
+ConfigurationEditor.dll 0.78s exit=0
+Passed 117 document, history, diagnostic and commit checks.
+ConfigurationEditor.dll 0.53s exit=0
+Passed 124 document, history, diagnostic and commit checks.
+build 16.37s exit=0
+ConfigurationEditor.dll 1.47s exit=0
+Passed 117 document, history, diagnostic and commit checks.
+run 10.04s exit=0
+Sampled 729 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+run 0.51s exit=0
+Captured 32 distinct test inputs for ConfigurationEditor.Budget.
+Sampled 759 inputs; 0 differences; 0 representative examples. Sampling does not prove equivalence.
+run 0.39s exit=2
+Captured 32 distinct test inputs for ConfigurationEditor.Budget.
+Sampled 4096 inputs; 0 differences; 0 representative examples. Sample limit reached. Sampling does not prove equivalence.
+build 24.30s exit=0
+ConfigurationEditor.dll 0.46s exit=1
+v1 reverse=False: QueueName@$.Queues[7].Name Slots@$.Queues[7].Slots QueueId@$.Queues Slots@$.Queues[9].Slots
+v1 reverse=True: QueueId@$.Queues Slots@$.Queues[9].Slots
+v2 reverse=False: QueueName@$.Queues[7].Name Slots@$.Queues[7].Slots QueueId@$.Queues Slots@$.Queues[9].Slots
+v2 reverse=True: QueueId@$.Queues Slots@$.Queues[9].Slots
+cases=384 rejected=376 migrated=8 type-rejected=8 ambiguous=72 missing=68 bad=140 time=406.87ms
+build 12.49s exit=0
+ConfigurationEditor.dll 0.27s exit=0
+v1 reverse=False: QueueName@$.Queues Slots@$.Queues QueueId@$.Queues Slots@$.Queues[9].Slots
+v1 reverse=True: QueueId@$.Queues QueueName@$.Queues Slots@$.Queues Slots@$.Queues[9].Slots
+v2 reverse=False: QueueName@$.Queues Slots@$.Queues QueueId@$.Queues Slots@$.Queues[9].Slots
+v2 reverse=True: QueueId@$.Queues QueueName@$.Queues Slots@$.Queues Slots@$.Queues[9].Slots
+cases=384 rejected=376 migrated=8 type-rejected=8 ambiguous=0 missing=0 bad=0 time=217.93ms
