@@ -1,0 +1,125 @@
+{
+  "Commit": "15a604db1313cf9eb01b7252069ca1c417c5c9f87576cb3779da937ae7ed73d7",
+  "Results": [
+    {
+      "Analyzer": "1.0.0-beta.4+aa67eade4874daa3b3b8b9128e197a987f5bb44918c5bc0eb61cdce0ef73850f",
+      "Total": 1966,
+      "Sources": 175,
+      "File": "StructuralView/products/StructuralView/src/StructuralView/Definitions.Rules.cs",
+      "Before": "8766244A5079A2FDD87DF25F425E4AE1462854A7CF891C73A7F108351044021E",
+      "After": "2D3A565C432F1DB2555F8549740E386388EF30086DDEB6D4A605D07DF52A442F",
+      "Moved": [
+        [
+          173,
+          175,
+          "Immutive.StructuralView.DefinitionContext.SetVariant<TValue>(Immutive.StructuralView.DefinitionPath, Immutive.StructuralView.Engine.CatalogVariantDescriptor)"
+        ],
+        [
+          176,
+          178,
+          "Immutive.StructuralView.DefinitionContext.SetFormat<TValue>(Immutive.StructuralView.DefinitionPath, System.Func<TValue, System.Globalization.CultureInfo, string?>)"
+        ],
+        [
+          179,
+          181,
+          "Immutive.StructuralView.DefinitionContext.SetContract<TValue>(Immutive.StructuralView.DefinitionPath, Immutive.StructuralView.StructureFieldContract)"
+        ],
+        [
+          182,
+          184,
+          "Immutive.StructuralView.DefinitionContext.Rule<TValue>(Immutive.StructuralView.DefinitionPath)"
+        ],
+        [
+          189,
+          191,
+          "Immutive.StructuralView.DefinitionContext.ConfigureCatalog<T>(Immutive.StructuralView.Engine.FieldCatalog<T>, Immutive.StructuralView.DefinitionContext?)"
+        ],
+        [
+          205,
+          207,
+          "Immutive.StructuralView.DefinitionContext.CreatePresentation<T>(Immutive.StructuralView.Engine.FieldCatalog<T>, Immutive.StructuralView.Engine.PresentationConfiguration?)"
+        ],
+        [
+          216,
+          218,
+          "Immutive.StructuralView.DefinitionContext.ContractAt(Immutive.StructuralView.DefinitionPath, Immutive.StructuralView.Engine.FieldDefinition)"
+        ],
+        [
+          220,
+          222,
+          "Immutive.StructuralView.DefinitionContext.ContractFor(Immutive.StructuralView.Engine.FieldDefinition)"
+        ],
+        [
+          228,
+          230,
+          "Immutive.StructuralView.DefinitionContext.Contracts()"
+        ],
+        [
+          245,
+          247,
+          "Immutive.StructuralView.DefinitionContext.RuleKey(Immutive.StructuralView.DefinitionPath)"
+        ]
+      ]
+    },
+    {
+      "Analyzer": "1.0.0-beta.5+903f3e5529286c4ccb6ac16f1e0ba128e994d1a3cadff8f13ea1599cec6f1d14",
+      "Total": 1966,
+      "Sources": 175,
+      "File": "StructuralView/products/StructuralView/src/StructuralView/Definitions.Rules.cs",
+      "Before": "8766244A5079A2FDD87DF25F425E4AE1462854A7CF891C73A7F108351044021E",
+      "After": "2D3A565C432F1DB2555F8549740E386388EF30086DDEB6D4A605D07DF52A442F",
+      "Moved": [
+        [
+          173,
+          175,
+          "Immutive.StructuralView.DefinitionContext.SetVariant<TValue>(Immutive.StructuralView.DefinitionPath, Immutive.StructuralView.Engine.CatalogVariantDescriptor)"
+        ],
+        [
+          176,
+          178,
+          "Immutive.StructuralView.DefinitionContext.SetFormat<TValue>(Immutive.StructuralView.DefinitionPath, System.Func<TValue, System.Globalization.CultureInfo, string?>)"
+        ],
+        [
+          179,
+          181,
+          "Immutive.StructuralView.DefinitionContext.SetContract<TValue>(Immutive.StructuralView.DefinitionPath, Immutive.StructuralView.StructureFieldContract)"
+        ],
+        [
+          182,
+          184,
+          "Immutive.StructuralView.DefinitionContext.Rule<TValue>(Immutive.StructuralView.DefinitionPath)"
+        ],
+        [
+          189,
+          191,
+          "Immutive.StructuralView.DefinitionContext.ConfigureCatalog<T>(Immutive.StructuralView.Engine.FieldCatalog<T>, Immutive.StructuralView.DefinitionContext?)"
+        ],
+        [
+          205,
+          207,
+          "Immutive.StructuralView.DefinitionContext.CreatePresentation<T>(Immutive.StructuralView.Engine.FieldCatalog<T>, Immutive.StructuralView.Engine.PresentationConfiguration?)"
+        ],
+        [
+          216,
+          218,
+          "Immutive.StructuralView.DefinitionContext.ContractAt(Immutive.StructuralView.DefinitionPath, Immutive.StructuralView.Engine.FieldDefinition)"
+        ],
+        [
+          220,
+          222,
+          "Immutive.StructuralView.DefinitionContext.ContractFor(Immutive.StructuralView.Engine.FieldDefinition)"
+        ],
+        [
+          228,
+          230,
+          "Immutive.StructuralView.DefinitionContext.Contracts()"
+        ],
+        [
+          245,
+          247,
+          "Immutive.StructuralView.DefinitionContext.RuleKey(Immutive.StructuralView.DefinitionPath)"
+        ]
+      ]
+    }
+  ]
+}
