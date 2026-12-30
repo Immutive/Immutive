@@ -2,7 +2,7 @@
 
 # Immutive.Optimize
 
-Edit one row of an immutable list and reuse an integer total without writing a cache or an update formula. This local beta recognizes a limited set of LINQ calls in C# 14 on .NET 10. With a development build of StructuralView it can also reduce row searches during editing.
+Edit one row of an immutable list and reuse an integer total without writing a cache or an update formula. This local beta recognizes a limited set of LINQ calls in C# 14 on .NET 10.
 
 ```csharp
 using System.Collections.Immutable;
@@ -49,19 +49,17 @@ dotnet build -c Release
 - A sum keeps bounds on every intermediate total. When a prefix might overflow, checked addition runs in the original order. Even a final total in range can throw. A count stores one number. Any and All track the first decisive row. Losing that row or an extremum can require another search. Empty inputs retain LINQ behavior.
 - Reference-type rows, captured state, custom getters, method calls, decimal and floating-point arithmetic, unknown overloads and expression trees keep the original behavior. No result objects are shared. The generator does not infer arbitrary purity from attributes or intercept calls inside third-party DLLs.
 
-## Find rows repeatedly during editing
+## Inspect row lookups in StructuralView
 
-Repeated key lookups in one draft can avoid rescanning the original array. Reference this beta, Immutive.Immutability and matching development builds of Immutive.StructuralView.Editing and Core in the model project. StructuralView 1.1.0 continues to use ordinary lookups.
+StructuralView can reuse row positions automatically. Use matching development builds of Core and Editing with C# 14. This works without Optimize or the Immutive.Immutability `[Immutable]` attribute. StructuralView 1.1.0 uses ordinary lookups.
 
 ```csharp
 using System.Collections.Immutable;
-using Immutive.Immutability;
 using Immutive.StructuralView;
 
-[Immutable]
 public sealed record Item([property: StructureSchemaKey] int Id, int Units);
 
-[Immutable, GenerateStructureSchema("cart"), GenerateStructureEdits]
+[GenerateStructureSchema("cart"), GenerateStructureEdits]
 public sealed record Cart(ImmutableArray<Item> Items);
 
 public static class CartExample
@@ -76,11 +74,13 @@ public static class CartExample
 }
 ```
 
-The schema generator checks [Immutable] on both types and the key access itself. It considers root ImmutableArray members with a sealed positional record class in the same project and a compiler-synthesized int key. Derived records, partial rows and custom getters use ordinary lookups. The declarations do not establish validity of pending input.
+For an `ImmutableArray<T>` directly on a nonrecursive root model, the generator checks the row type and key. Keep the original snapshot immutable. Declare the row in the same assembly as the model. Use a positional `sealed record class` with no base record or `partial` modifier. Mark the positional `int` key with `[property: StructureSchemaKey]` and keep its compiler-generated getter. Other lists use `EditScope.Rows`.
 
-The first search is ordinary. Once all keys were read successfully, a second lookup with the same backing array and selector can index the original positions for 16–8,192 rows. A span of keys (maximum − minimum + 1) exceeding eight times the count or 16,384 falls back. One draft keeps one table with at most 64 KiB of position data. Building takes O(n), then finding an original row takes O(1). Added rows are still scanned. Deletion, pending input and validation follow the usual rules. Occasional lookups and alternating tables may cost more. A runtime with hot reload enabled uses ordinary lookups.
+For 16–8,192 original rows, the first lookup scans the keys. If they increase by one at every step, later lookups compute the position from the first key without a position array. Otherwise, the next lookup can build a `short[]` with up to 32 KiB of position data. The key range (maximum − minimum + 1) must be at most 16,384 and at most eight times the row count. Wider ranges and runtimes with Hot Reload support use ordinary lookups.
 
-In explain mode, look for `// Optimize` in the generated `*.Editing.g.cs`. An `IndexedRows` binding is a runtime candidate. LINQ counters exclude these lookups. Apply file exclusions to the file declaring the root schema. [Application comparison](https://github.com/Immutive/Immutive/issues/482)
+Each draft reuses positions for one table at a time, only with the same backing array and key selector. Setup takes O(n), then locating an original row takes O(1). Added rows still require a scan. Removals, pending input and validation are checked as usual. Occasional lookups or frequent switches between tables may cost more.
+
+With this beta installed, `explain` adds selection reasons as `// Optimize` comments in `*.Editing.g.cs`. An `IndexedRows` binding indicates eligibility. LINQ counters exclude row lookups. Set `-p:ImmutiveOptimize=off` to disable this sharing of row positions across the project. Removing Optimize restores StructuralView defaults. File exclusions still work without Optimize and apply to the file declaring the root schema. [Earlier application measurements](https://github.com/Immutive/Immutive/issues/482)
 
 ## Inspect or disable
 

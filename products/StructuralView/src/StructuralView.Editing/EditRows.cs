@@ -257,10 +257,12 @@ namespace Immutive.StructuralView.Editing
             }
             else if (!resolved)
             {
-                for (var i = 0; i < original.Count; i++) Match(i, original[i]);
-                searched = true;
                 if (SharePositions && index == null && !cursor.Draft.Expired)
-                    cursor.Draft.OriginalIndex = new OriginalKeyIndex<T>((ImmutableArray<T>)original, (Func<T,int>)(object)key);
+                    cursor.Draft.OriginalIndex = new OriginalKeyIndex<T>((ImmutableArray<T>)original,
+                        (Func<T,int>)(object)key, (int)(object)value, out match);
+                else
+                    for (var i = 0; i < original.Count; i++) Match(i, original[i]);
+                searched = true;
             }
             if (State is { } state)
                 foreach (var row in state.Added) Match(row.Key, row.Value);

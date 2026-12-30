@@ -100,15 +100,46 @@ internal static class KeyIdentity
                 throw new Exception("Unexpected row index boundary");
         }
 
+        // Consecutive IDs need no second key pass, even when the first or last ID is an int limit.
+        foreach (var (start, size, absent) in new[] { (0, 15, -1), (-8, 16, 8),
+            (int.MinValue, 16, int.MaxValue), (int.MaxValue - 15, 16, int.MinValue), (1, 8192, 0) })
+        {
+            var table = Enumerable.Range(0, size).Select(i => new SampleTime(start + i, i)).ToImmutableArray();
+            int Read(int id) => Bind(edit.Fields, table, byId).ByKey(id).Value;
+            reads = 0;
+            if (Read(start) != 0 || reads != size)
+                throw new Exception("Consecutive keys must be verified exactly once on first lookup");
+            reads = 0;
+            if (Read(table[^1].Id) != size - 1 || reads != (size < 16 || MetadataUpdater.IsSupported ? size : 0))
+                throw new Exception("Unexpected second scan for consecutive keys");
+            Reject<KeyNotFoundException>(() => Read(absent));
+        }
+
+        // The endpoints and span are identical for all three arrays. Only the interior differs.
+        var ordered = Enumerable.Range(0, 16).Select(i => new SampleTime(int.MinValue + i, i)).ToImmutableArray();
+        var swapped = ordered.SetItem(3, new(ordered[9].Id, 3)).SetItem(9, new(ordered[3].Id, 9));
+        var gap = ordered.SetItem(3, new(ordered[9].Id, 3));
+        int Lookup(ImmutableArray<SampleTime> table, int id) => Bind(edit.Fields, table, byId).ByKey(id).Value;
+        _ = Lookup(ordered, int.MinValue);
+        _ = Lookup(swapped, int.MinValue);
+        if (Lookup(swapped, ordered[3].Id) != 9 || Lookup(swapped, ordered[9].Id) != 3)
+            throw new Exception("Interior permutation mistaken for consecutive keys");
+        _ = Lookup(gap, int.MinValue);
+        Reject<KeyNotFoundException>(() => Lookup(gap, ordered[3].Id));
+        Reject<InvalidOperationException>(() => Lookup(gap, ordered[9].Id));
+
         var parallel = Start();
         Func<SampleTime, int> key = s => s.Id;
-        _ = Bind(parallel.Fields, samples, key).ByKey(-15);
-        Parallel.For(0, 256, i =>
+        foreach (var table in new[] { samples, swapped })
         {
-            int position = i % samples.Length;
-            if (Bind(parallel.Fields, samples, key).ByKey(samples[position].Id).Value != position)
-                throw new Exception("Partially published original positions");
-        });
+            _ = Bind(parallel.Fields, table, key).ByKey(table[0].Id);
+            Parallel.For(0, 256, i =>
+            {
+                int position = i % table.Length;
+                if (Bind(parallel.Fields, table, key).ByKey(table[position].Id).Value != position)
+                    throw new Exception("Partially published original positions");
+            });
+        }
 
         var duplicate = samples.SetItem(1, samples[0]);
         var malformed = Bind(edit.Fields, duplicate.SetItem(15, null!), byId);
