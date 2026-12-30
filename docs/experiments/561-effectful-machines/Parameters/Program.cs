@@ -32,29 +32,42 @@ try
             (await run.ExecuteAsync("publish", 2, publish)).Status != Uncertain)
             throw new Exception("Unexpected admission.");
     }
-    using var reopened = Journal.OpenFile(path, "report", report.Initial);
-    var runner = report.Bind("report/v2", reopened, endpoint);
-    if (runner.Execute("publish", 2, new Publish("別の宛先")).Status != Conflict ||
-        runner.Resume("publish").Status != NeedsReview ||
-        reopened.Pending is not { } pending || pending.Input != publish || pending.Effect.Value != expected ||
-        runner.Current.State.Phase != Phase.Approved || !endpoint.Ledger.SequenceEqual([expected]))
-        throw new Exception("Input, plan or outcome changed during restart.");
-    var receipt = runner.Resolve(new(pending.Key, pending.Version, Resolution.Applied, "simulated-ledger-1"));
-    if (receipt.Status != Completed || receipt.State.Content != expected.Content ||
-        runner.Execute("publish", 2, publish).Status != Completed || endpoint.Ledger.Count != 1)
-        throw new Exception("Invalid resolution.");
+    ResolutionEvidence proof;
+    using (var reopened = Journal.OpenFile(path, "report", report.Initial))
+    {
+        var runner = report.Bind("report/v2", reopened, endpoint);
+        if (runner.Execute("publish", 2, new Publish("別の宛先")).Status != Conflict ||
+            runner.Resume("publish").Status != NeedsReview ||
+            reopened.Pending is not { } pending || pending.Input != publish || pending.Effect.Value != expected ||
+            runner.Current.State.Phase != Phase.Approved || pending.Key != new RequestKey("report", "publish") ||
+            !endpoint.Ledger.SequenceEqual([(pending.Key, expected)]))
+            throw new Exception("Input, plan or outcome changed during restart.");
+        // This test's only receiver applied this exact key. No requests are still in flight.
+        proof = new(pending.Key, pending.Version, Resolution.Applied, "simulated-ledger-1");
+        if (runner.Resolve(proof).Status != Completed)
+            throw new Exception("Invalid resolution.");
+    }
+    using var last = Journal.OpenFile(path, "report", report.Initial);
+    var recovered = report.Bind("report/v2", last, endpoint);
+    if (last.FindResolution("publish") != proof || last.Pending != null || recovered.Current.Version != 3 ||
+        recovered.Current.State != new Report(Phase.Published, expected.Content) ||
+        recovered.Execute("publish", 2, publish).Status != Completed ||
+        recovered.Execute("publish", 2, new Publish("別の宛先")).Status != Conflict ||
+        endpoint.Ledger.Count != 1)
+        throw new Exception("Receipt or key lost.");
     Console.WriteLine("Typed input, plan and receipt survived restart; changed destination conflicted.");
 }
 finally { File.Delete(path); folder.Delete(); }
 Checks.Run();
+DeviceRecovery.Run();
 
 sealed class Endpoint : IReceiver<Publication>
 {
     public ReceiverContract Contract => default;
-    public List<Publication> Ledger { get; } = [];
+    public List<(RequestKey, Publication)> Ledger { get; } = [];
     public EffectOutcome Apply(RequestKey key, Publication effect, CancellationToken token)
     {
-        Ledger.Add(effect);
+        Ledger.Add((key, effect));
         return EffectOutcome.Unknown;
     }
 }

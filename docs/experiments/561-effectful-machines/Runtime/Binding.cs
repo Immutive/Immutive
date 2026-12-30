@@ -4,21 +4,21 @@ namespace Trial;
 
 public static class Binding
 {
-    public static Runner<S,I,E> Bind<S,I,E>(this Spec<S,I,E> spec, string definition,
+    public static Runner<S,I,E> Bind<S,I,E>(this Definition<S,I,E> spec, string definition,
         OperationJournal<S,I,Intent<E>> journal, IReceiver<E> receiver,
         Assumptions assumptions = default, Guarantee guarantee = Guarantee.AtMostOnce, TimeProvider? clock = null)
-        where S:notnull where I:struct,Enum where E:notnull =>
+        where S:notnull where I:notnull where E:notnull =>
         new(spec, definition, journal, receiver, assumptions, guarantee, clock);
 }
 
 // Both policies share ownership, request IDs, versions and outstanding work.
 // The key restriction here is one intent kind per input, fixed by the definition.
-public sealed class Runner<S,I,E> where S:notnull where I:struct,Enum where E:notnull
+public sealed class Runner<S,I,E> where S:notnull where I:notnull where E:notnull
 {
-    private readonly Spec<S,I,E> spec;
+    private readonly Definition<S,I,E> spec;
     private readonly BoundOperation<S,I,Intent<E>> local, remote;
 
-    internal Runner(Spec<S,I,E> spec, string definition, OperationJournal<S,I,Intent<E>> journal,
+    internal Runner(Definition<S,I,E> spec, string definition, OperationJournal<S,I,Intent<E>> journal,
         IReceiver<E> receiver, Assumptions assumptions, Guarantee guarantee, TimeProvider? clock)
     {
         ArgumentNullException.ThrowIfNull(spec);

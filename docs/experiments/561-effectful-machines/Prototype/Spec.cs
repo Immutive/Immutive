@@ -33,33 +33,30 @@ public readonly record struct Intent<E> where E : notnull
 
 public static class Machine
 {
+    public static Commands<S,I,E> Commands<S,I,E>(S initial, Func<S,bool>? isValid = null)
+        where S : notnull where I : class where E : notnull => new(initial, ImmutableDictionary<Type,Commands<S,I,E>.Case>.Empty, isValid);
+
     public static Spec<S,I,E> Define<S,I,E>(S initial, Func<S,bool>? isValid = null)
         where S : notnull where I : struct, Enum where E : notnull => new(initial, [], isValid);
 }
 
 // One rule per named input, optionally guarded. No mutation after publication.
 // We can inspect the command and intent kind, not the body of a C# delegate.
-public sealed class Spec<S,I,E> where S : notnull where I : struct, Enum where E : notnull
+public sealed class Spec<S,I,E> : Definition<S,I,E> where S : notnull where I : struct, Enum where E : notnull
 {
     internal sealed record Rule(I Input, IntentKind Kind, Func<S,Decision<S,Intent<E>>> Apply);
     private readonly ImmutableArray<Rule> rules;
-    private readonly Func<S,bool>? isValid;
-    private readonly StateMachine<S,I,Intent<E>> machine;
     private static readonly ImmutableArray<I> alphabet = [.. Enum.GetValues<I>()];
 
-    internal Spec(S initial, ImmutableArray<Rule> rules, Func<S,bool>? isValid)
+    internal Spec(S initial, ImmutableArray<Rule> rules, Func<S,bool>? isValid) : base(initial, isValid)
     {
         if (alphabet.IsEmpty || typeof(I).IsDefined(typeof(FlagsAttribute), false) ||
             alphabet.Distinct().Count() != alphabet.Length)
             throw new ArgumentException("Declare a nonempty enum without aliases or flags.");
         this.rules = rules;
-        this.isValid = isValid;
-        machine = new(initial, Decide, isValid);
     }
 
-    public S Initial => machine.Initial;
     public IReadOnlyList<I> Inputs => alphabet;
-    public StateMachine<S,I,Intent<E>> Compile() => machine;
 
     public Spec<S,I,E> On(I input, Func<S,bool> when, Func<S,S> next) =>
         Guarded(input, when, next, null);
@@ -71,8 +68,9 @@ public sealed class Spec<S,I,E> where S : notnull where I : struct, Enum where E
     {
         ArgumentNullException.ThrowIfNull(when);
         ArgumentNullException.ThrowIfNull(next);
+        Func<S,I,E>? projection = effect is null ? null : (s, _) => effect(s);
         return Add(new(input, Kind(effect), s => when(s)
-            ? Accept(next(s), effect) : Decision<S,Intent<E>>.Reject("Unavailable")));
+            ? Accept(next(s), input, projection) : Decision<S,Intent<E>>.Reject("Unavailable")));
     }
 
     // For decisions that must construct a valid value just once (e.g. Invariants).
@@ -85,26 +83,16 @@ public sealed class Spec<S,I,E> where S : notnull where I : struct, Enum where E
     {
         ArgumentNullException.ThrowIfNull(change);
         var local = new StateMachine<S,I>(Initial, (s, _) => change(s));
+        Func<S,I,E>? projection = effect is null ? null : (s, _) => effect(s);
         return Add(new(input, Kind(effect), before =>
         {
             var result = local.Step(before, input);
-            return result.Accepted ? Accept(result.State, effect) :
+            return result.Accepted ? Accept(result.State, input, projection) :
                 Decision<S,Intent<E>>.Reject(result.Error!);
         }));
     }
 
     private static IntentKind Kind(Func<S,E>? effect) => effect is null ? IntentKind.Local : IntentKind.Send;
-
-    // Bind the effect to the checked candidate, not a second calculation of the target.
-    private Decision<S,Intent<E>> Accept(S after, Func<S,E>? effect)
-    {
-        // rc.3 checks the target again in Step. Guard the projection before it runs.
-        ArgumentNullException.ThrowIfNull(after);
-        if (effect != null && isValid != null && !isValid(after))
-            return Decision<S,Intent<E>>.Reject("Invalid target state.");
-        return Decision<S,Intent<E>>.Accept(after,
-            effect is null ? Intent<E>.Local : Intent<E>.Send(effect(after)));
-    }
 
     private Spec<S,I,E> Add(Rule rule)
     {
@@ -121,13 +109,12 @@ public sealed class Spec<S,I,E> where S : notnull where I : struct, Enum where E
     }
 
     // A missing rule must be distinguishable from a locally accepted input.
-    public IntentKind KindOf(I input) => Find(input)?.Kind ?? IntentKind.Invalid;
+    public override IntentKind KindOf(I input) => Find(input)?.Kind ?? IntentKind.Invalid;
 
-    private Decision<S,Intent<E>> Decide(S before, I input) =>
+    private protected override Decision<S,Intent<E>> Decide(S before, I input) =>
         Find(input)?.Apply(before) ?? Decision<S,Intent<E>>.Reject("Unavailable");
 
-    public StepResult<S,Intent<E>> Step(S state, I input) => machine.Step(state, input);
     public IEnumerable<I> Enabled(S state) => Inputs.Where(i => Step(state, i).Accepted);
     public StateSpace<S,I,StepResult<S,Intent<E>>> Explore(int maxStates, int maxTransitions = 100_000) =>
-        machine.Explore(Inputs, maxStates, maxTransitions);
+        Compile().Explore(Inputs, maxStates, maxTransitions);
 }
