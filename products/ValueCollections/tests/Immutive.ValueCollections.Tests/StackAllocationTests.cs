@@ -21,6 +21,86 @@ public sealed class StackAllocationTests
         Assert.Same(a, copy.Pop());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Copy_of_hashed_stack_preserves_count_comparer_and_shared_tail(bool empty)
+    {
+        string?[] items = empty ? [] : ["top", null];
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        var source = new ValueStack<string?>(items, comparer);
+        int expected = ValueEquality.OrderedHash(source);
+        Assert.Equal(expected, source.GetHashCode());
+
+        var copy = new ValueStack<string?>(source);
+        Assert.Equal(source, copy);
+        if (!empty) Assert.Same(source.Pop(), copy.Pop());
+        foreach (var stack in new[] { source, copy })
+        {
+            Assert.Same(comparer, stack.ElementComparer);
+            Assert.Equal(expected, stack.GetHashCode());
+            Assert.Equal(items.Length, stack.Count);
+            Assert.Equal(empty, stack.IsEmpty);
+            var pushed = stack.Push("new");
+            Assert.Equal(items.Length + 1, pushed.Count);
+            Assert.Equal(ValueEquality.OrderedHash(pushed), pushed.GetHashCode());
+            Assert.Same(stack, pushed.Pop());
+        }
+    }
+
+    [Fact]
+    public void Failed_first_hash_can_be_retried_and_only_success_is_cached()
+    {
+        int calls = 0;
+        var comparer = new HashProbe(value => ++calls == 1 ? throw new InvalidOperationException() : value);
+        var stack = new ValueStack<int>([7], comparer);
+
+        Assert.Throws<InvalidOperationException>(() => stack.GetHashCode());
+        Assert.Equal(7, stack.Peek());
+        int hash = stack.GetHashCode();
+        Assert.Equal(2, calls);
+        Assert.Equal(hash, stack.GetHashCode());
+        Assert.Equal(2, calls);
+        Assert.Equal(ValueEquality.OrderedHash(stack), hash);
+    }
+
+    [Fact]
+    public async Task Copy_during_first_hash_has_complete_contents_and_an_independent_hash()
+    {
+        var started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var resume = new ManualResetEventSlim();
+        var timeout = TimeSpan.FromSeconds(10);
+        var comparer = new HashProbe(value =>
+        {
+            if (started.TrySetResult(true) && !resume.Wait(timeout)) throw new TimeoutException();
+            return value;
+        });
+        var source = new ValueStack<int>([3, 4], comparer);
+        var hashing = Task.Run(source.GetHashCode);
+        int expected, actual;
+        try
+        {
+            Assert.Same(started.Task, await Task.WhenAny(started.Task, Task.Delay(timeout)));
+            var copy = new ValueStack<int>(source);
+            Assert.Equal(2, copy.Count);
+            Assert.Same(source.Pop(), copy.Pop());
+            expected = ValueEquality.OrderedHash(source);
+            Assert.Equal(expected, copy.GetHashCode());
+        }
+        finally
+        {
+            resume.Set();
+            actual = await hashing;
+        }
+        Assert.Equal(expected, actual);
+    }
+
+    private sealed class HashProbe(Func<int, int> getHash) : IEqualityComparer<int>
+    {
+        public bool Equals(int x, int y) => x == y;
+        public int GetHashCode(int value) => getHash(value);
+    }
+
     [Fact]
     public void Enumerator_is_independent_and_checks_position()
     {
