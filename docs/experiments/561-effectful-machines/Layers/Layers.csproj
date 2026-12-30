@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Prototype/Prototype.csproj" />
+    <Compile Include="../Parameters/Workflows.cs" Link="Workflows.cs" />
+    <Compile Include="../Runtime/Binding.cs" Link="Binding.cs" />
+  </ItemGroup>
+</Project>

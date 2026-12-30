@@ -1,0 +1,6 @@
+Plan: Published, Publication { Destination = 社内, Content = B }. Calls: 0.
+Confirmed: Published, version 3. Calls: 1.
+Model: 6 states, 18 steps. Safety: Satisfied. Publication path: Satisfied.
+Reply lost: Uncertain, Busy, NeedsReview. Still Approved, one call.
+Stale approval: Violated. Approve { } -> Edit { Content = B } -> Publish { Destination = 社内 }
+Reject all: publication path Violated. One-state budget: Inconclusive.
