@@ -4,6 +4,7 @@ if (args is ["--compare", "orders", var path]) { Comparison.Readers(path); retur
 if (args is ["--compare", "collections"]) { OrderIndexes.Run(); return; }
 if (args is ["--compare", "snapshots"]) { Comparison.Snapshots(); return; }
 if (args is ["--compare"]) { Comparison.Run(); return; }
+if (args is ["--check-flow"]) { ConsentTests.Run(); await WorkflowTests.Run(); return; }
 if (args is ["--check"]) { await Checks.Run(); return; }
 
 if (args is ["--seed-browser"])
@@ -17,6 +18,9 @@ if (args is ["--seed-browser"])
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseStaticWebAssets();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+int minimum = builder.Configuration.GetValue("Intake:MinimumReplacement", 1);
+if (minimum is < 1 or > 100) throw new InvalidOperationException("Intake:MinimumReplacement must be 1..100");
+builder.Services.AddSingleton(new IntakePolicy(minimum));
 builder.Services.AddSingleton(new Store(builder.Configuration["InventoryPath"] ?? "inventory.db"));
 var app = builder.Build();
 app.UseAntiforgery();
@@ -30,3 +34,5 @@ app.Run();
 
 static IResult Asset(string name, string type) =>
     Results.Stream(typeof(App).Assembly.GetManifestResourceStream(name)!, type);
+
+internal sealed record IntakePolicy(int MinimumReplacement);

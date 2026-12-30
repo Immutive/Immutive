@@ -1,0 +1,31 @@
+Linux x64 / .NET SDK 11.0.101 / ASP.NET Core 10.0.16 / Python 3.12.14 / Playwright 1.66.1 / Chromium 156.0.8078.79
+dotnet build --no-restore --disable-build-servers -c Release -m:1
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:16.88
+
+dotnet bin/Release/net10.0/BusinessDataManagement.dll --check-flow
+Consent: 8976 trees matched hand oracle, 35904 answer combinations. 0/1/2 questions = 22800/10292/2812, total 15916 vs 71808 always asking both.
+Available 2 of 5: ask reduce, then omit only if refused. Minimum lot 3: ask omit only.
+Consent construction, 2000 trees, median of 5: hand 0.09 ms / 138112 B, generated 5.56 ms / 2107992 B
+PASS 3 products, 27 stock layouts, 2 policies, 64 answer vectors: 1150/3456 feasible
+PASS 100 SKUs: plan and 99 positive answers, median of 5: 3.31 ms / 696256 B
+PASS 100 SKUs: one omission and 98 reductions in two decisions, undo and individual replay
+PASS order flow: grouped demand, consent, correction, stale and duplicate confirmation, SQLite conflict, reapproval and failed insert
+
+dotnet bin/Release/net10.0/BusinessDataManagement.dll --check
+PASS 1510 catalogue, ordering, isolation, history and comparison checks
+
+python -B verify_flow.py --screenshots <directory>
+PASS two reductions, group acceptance, undo and separate approval
+PASS double-click cannot consent to a second change or save, 1400px
+PASS guided orders, correction, conflict and reapproval, SQLite, 390px
+PASS changed minimum, no unusable offer, authorized removal only, 1200px
+
+python -B verify.py (pass lines)
+PASS Japanese launch, mobile jump, stock error, language switch with draft and history
+PASS draft stock uses current quantities and SKUs, independent errors, undo/redo, deletion, English and Japanese
+PASS Server conflict, draft history through stock reload, successful retry
+PASS catalogue, summary, editing, rejected save, undo, redo, reopen, delete, four widths
