@@ -60,7 +60,44 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
     /// <summary>Tests whether this set contains all supplied elements under its equality policy.</summary>
     public bool IsSupersetOf(IEnumerable<T> other) => HashSet().IsSupersetOf(other);
     /// <summary>Tests whether the sets have at least one element in common under this set's equality policy.</summary>
-    public bool Overlaps(IEnumerable<T> other) => HashSet().Overlaps(other);
+    public bool Overlaps(IEnumerable<T> other)
+    {
+        // The hash-based implementation never orders a probe. Do not start calling
+        // application code through CompareTo, or omit calls to a custom hash policy.
+        if (!UseTreeForProbes || !ReferenceEquals(OrderingComparer, Sorting<T>.Default)
+            || !ReferenceEquals(ElementComparer, EqualityComparer<T>.Default) || Count < 8)
+            return HashSet().Overlaps(other);
+
+        Guard.NotNull(other, nameof(other));
+        // Read the input once, without asking it for a count. Bound the extra tree
+        // work on long streams (including many repetitions of a missing value).
+        int remaining = Math.Min(Count / 8, 32);
+        using var probes = other.GetEnumerator();
+        while (remaining-- > 0)
+        {
+            if (!probes.MoveNext()) return false;
+            if (items.Contains(probes.Current)) return true;
+        }
+        if (!probes.MoveNext()) return false;
+        var index = HashSet();
+        do
+        {
+            if (index.Contains(probes.Current)) return true;
+        } while (probes.MoveNext());
+        return false;
+    }
+
+    // Some legacy runtimes hash equal NaNs differently. Keep floating-point
+    // membership on one path regardless of where a match occurs in the input.
+    private static readonly bool UseTreeForProbes =
+        (typeof(T).IsPrimitive && typeof(T) != typeof(float) && typeof(T) != typeof(double))
+        || typeof(T).IsEnum
+        || typeof(T) == typeof(string) || typeof(T) == typeof(decimal) || typeof(T) == typeof(Guid)
+        || typeof(T) == typeof(TimeSpan) || typeof(T) == typeof(DateTime)
+#if NET6_0_OR_GREATER
+        || typeof(T) == typeof(DateOnly) || typeof(T) == typeof(TimeOnly)
+#endif
+        || typeof(T) == typeof(DateTimeOffset);
     /// <summary>Tests membership equivalence to the supplied elements under this set's equality policy.</summary>
     public bool SetEquals(IEnumerable<T> other) => HashSet().SetEquals(other);
     /// <summary>Returns a snapshot containing the union of this set and the supplied elements.</summary>
