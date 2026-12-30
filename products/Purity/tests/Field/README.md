@@ -4,7 +4,7 @@ Run from `products/Purity` in a checkout with the .NET 11 SDK and reference pack
 
 ```sh
 dotnet run --project tests/Field -c Release
-dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-rc.1.nupkg
+dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-rc.2.nupkg
 ```
 
 The second form executes the specified package's analyzer and generator. Only use a trusted local build. Compare versions with the same SDK, runtime and checkout. The runner is opt-in because it reads sibling projects and repository samples.
@@ -16,6 +16,18 @@ The product census takes every ordinary authored method with a body in the four 
 A separate business sample takes all static `bool` methods from the three applications' `Model.cs` files. It places the original declarations in a static class without model attributes so they run independently of the surrounding application. The original inputs and bodies remain intact.
 
 The focused subset (`eligible`) selects synchronous static methods on non-generic types without method type parameters. Each parameter and return value must be a by-value primitive number, enum, boolean, character, string or DateTime. Selection uses Roslyn signatures before running Purity. All eligible results appear individually, including unsupported calls and methods that may throw. Groups with no eligible methods remain visible.
+
+## Comparing code with and without direct third-party calls
+
+For these 17 methods only, the runner inspects explicit Roslyn invocation operations before requesting Purity diagnostics. Each `Scope` line records the project and Roslyn declaration ID, then `local` if all such calls target this compilation or the assembly defining `System.Object`. Otherwise it lists the other assemblies and target declaration IDs. The final token is the observed primary result. This grouping does not track indirect dependencies, operators, property access or runtime dispatch. Framework calls can still cause effects, exceptions or unknowns.
+
+[The fixed list](cohorts.txt) has 16 methods in the first group, including those with no calls, and one in the second. That one calls Roslyn's `SyntaxFacts.GetKeywordKind(string)`. The quality command rejects a change in membership or those direct external calls, even if the count is still 17. Review such changes against both versions before updating the list. The standalone runner still supports replaying older inputs.
+
+- The 95% target uses all 17. The breakdown is descriptive. It cannot turn a miss into a pass.
+- `quality.json` records `field.cohorts.local` and `field.cohorts.external`. Their counts must reconcile with `field`. The baseline uses the same list. The report separates clean results from exception risks.
+- `field.trust` records the separate Roslyn experiment. `offline` describes only the implementation image. `valid_pin` records reliance on an assumption (PURE005). `stale_pin` records invalidation (PURE004) and the unverified call (PURE003). A null result means the corresponding experiment did not run. None changes the automatic result.
+
+Run `python3 -B -m unittest discover -s tests/Field` from the product root for the report checks.
 
 ## Interpreting results
 
@@ -32,8 +44,8 @@ dotnet build tests/Field -c Release
 runner="$PWD/tests/Field/bin/Release/net11.0/Field.dll"
 git worktree add --detach /path/to/inputs 1482646be0735063bb4ad3cc57b802f80978a01f8b0f97e700a4c0092908dbee
 cd /path/to/inputs/products/Purity
-dotnet "$runner" --census /path/to/baseline.json --package /path/to/Immutive.Purity.1.0.0-beta.9.nupkg
-dotnet "$runner" --census /path/to/candidate.json --package /path/to/Immutive.Purity.1.0.0-rc.1.nupkg
+dotnet "$runner" --census /path/to/baseline.json --package /path/to/Immutive.Purity.1.0.0-rc.1.nupkg
+dotnet "$runner" --census /path/to/candidate.json --package /path/to/Immutive.Purity.1.0.0-rc.2.nupkg
 ```
 
 Check `SourceTextSha256` for each project and file first. The digest uses the parsed source text encoded as UTF-8. Match `Methods` by project, repository-relative file and one-based identifier line and column. A linked declaration contributes once in each project that compiles it. Each method contributes at most one primary finding. Purity prefers a detected effect to an unknown and an unknown to an exception risk. For equal priority it retains the first finding. A signature check can stop before the body, so another cause can appear after a fix.
@@ -107,7 +119,7 @@ The following groups were chosen by source and declaration kind before running P
 
 For a separate project-reference check, expose those same two Playground methods as public static methods on a public class. Two client methods forward their input unchanged. `DisplaySource` uses the live C# compilation, including the producer's PureByDefault policy. `DisplayDll` references its emitted binary instead. Both bodies must be rechecked in the first case and remain unverified in the second. These two reference forms use the same inputs and are not independent additions to the 17 methods. Offline inspection of those exact bytes with [CheckBody](../../tools/CheckBody/README.md) places only Pressed within its small IL subset. Number takes a decimal. Neither observation changes the client diagnostics.
 
-The original order classes lack an immutability declaration. `LegacyOrdersOptIn` recompiles the same source with `ModelContracts.ByDefault` in a separate tree using the sibling marker generator. Only beta.7 and later recognize this spelling. Compare beta.8 and beta.9 timings with the same Immutability 1.1.0 DLL and this opt-in using `eng/compare.py`. This checks Purity's own structural inspection and does not run the Immutability analyzer. Count the five methods only once within each configuration. A missing opt-in, unsupported API or unsupported constructor expression can yield PURE003 even for a calculation reviewed as free of effects.
+The original order classes lack an immutability declaration. `LegacyOrdersOptIn` recompiles the same source with `ModelContracts.ByDefault` in a separate tree using the sibling marker generator. Only beta.7 and later recognize this spelling. Compare beta.8 and rc.1 timings with the same Immutability 1.1.0 DLL and this opt-in using `eng/compare.py`. This checks Purity's own structural inspection and does not run the Immutability analyzer. Count the five methods only once within each configuration. A missing opt-in, unsupported API or unsupported constructor expression can yield PURE003 even for a calculation reviewed as free of effects.
 
 ## Comparing beta.4 and beta.5
 

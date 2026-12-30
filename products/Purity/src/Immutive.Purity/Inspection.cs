@@ -209,6 +209,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             return null;
         }
         IOperation? body = null;
+        if (NullFallback(method) is { } empty) return empty;
         foreach (var p in method.Parameters)
         {
             if (SatisfiesParameter(method, p, ref body)) continue;
@@ -527,6 +528,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     {
         switch (op)
         {
+            case IConversionOperation when limitedReads?.Contains(op) == true && NullLiteral(op):
             case IConversionOperation { OperatorMethod: null, Type.SpecialType: SpecialType.System_String,
                 Operand: ILiteralOperation { Type: null, ConstantValue: { HasValue: true, Value: null } } }:
                 return false;

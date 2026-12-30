@@ -52,6 +52,19 @@ internal sealed partial class Inspection
              parent is IPropertyReferenceOperation && read.Type is INamedTypeSymbol { IsRecord: false }) &&
             ReceiverUse(read)) return true;
         if (parent is IIsTypeOperation test) return ConcreteTest(test.TypeOperand);
+        if (parent is ISwitchExpressionOperation choice && choice.Value == read)
+        {
+            // Only type tags and a fallback. Property tests, deconstruction,
+            // interface casts and bindings may expose or execute user code.
+            foreach (var arm in choice.Arms)
+            {
+                token.ThrowIfCancellationRequested();
+                if (--useBudget < 0 || arm.Pattern is not IDiscardPatternOperation &&
+                    !(arm.Pattern is ITypePatternOperation testPattern && ConcreteTest(testPattern.MatchedType)))
+                    return false;
+            }
+            return true;
+        }
         if (parent is IIsPatternOperation pattern)
         {
             foreach (var part in pattern.Pattern.DescendantsAndSelf())

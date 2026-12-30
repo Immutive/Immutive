@@ -1,5 +1,6 @@
 """Measure a local Purity candidate. No upload, stable attestation or release operation."""
 import argparse
+from collections import Counter
 from hashlib import sha256
 from html import escape
 import json
@@ -35,6 +36,29 @@ def run(*args, log=None):
     return log.read_text(encoding="utf-8")
 
 
+def cohorts(output, counts):
+    # This list is also checked for the baseline. No diagnostic selects a group.
+    expected = (ROOT / "tests/Field/cohorts.txt").read_text(encoding="utf-8").splitlines()
+    rows = [line.removeprefix("Scope ").rsplit(" ", 1) for line in output.splitlines()
+            if line.startswith("Scope ")]
+    require(len(expected) == len(set(expected)) == 17 and sorted(key for key, _ in rows) == sorted(expected),
+            "Review changed field signatures or direct dependencies")
+    groups = {"local": Counter(), "external": Counter()}
+    for key, outcome in rows:
+        groups["local" if key.endswith(" local") else "external"][outcome] += 1
+    result = {}
+    for group, size in (("local", 16), ("external", 1)):
+        ids = groups[group]
+        require(sum(ids.values()) == size and ids.keys() <= {"clean", "PURE001", "PURE002", "PURE003"},
+                f"Unexpected {group} result")
+        result[group] = dict(total=size, clean=ids["clean"], risk=ids["PURE002"], effect=ids["PURE001"],
+                             unknown=ids["PURE003"], verified=ids["clean"] + ids["PURE002"])
+    require(counts == [sum(row[key] for row in result.values())
+                       for key in ("total", "clean", "effect", "risk", "unknown")],
+            "Cohorts do not reconcile with the 17 methods")
+    return result
+
+
 def field(output):
     # Select before examining the diagnostic. Unknown and effectful bodies both stay
     # in the denominator. Count each method once, including any injected failures.
@@ -56,8 +80,15 @@ def field(output):
                               verified=good + risk_count)
     review, = re.findall(r"^(?:PASS SyntaxFacts reviewed=1 stale=1 assumed=1 mvid=[0-9a-f-]+|SKIP SyntaxFacts .+)$",
                          output, re.M)
+    groups = cohorts(output, counts)
+    reviewed = review.startswith("PASS ")
+    offline = "PASS External IL keywordBody=within-subset keywordType=within-subset" in output.splitlines()
+    require(not reviewed or (offline and groups["external"]["unknown"] == 1),
+            "Expected the original Roslyn call to remain unverified after the separate policy test")
+    trust = dict(offline="within-subset" if offline else None, valid_pin="PURE005" if reviewed else None,
+                 stale_pin=["PURE004", "PURE003"] if reviewed else None)
     return dict(total=total, clean=clean, effect=effect, risk=risk, unknown=unknown, verified=clean + risk,
-                transfers=transfer, syntax_facts=review, controls=total * 4)
+                transfers=transfer, syntax_facts=review, controls=total * 4, cohorts=groups, trust=trust)
 
 
 def contracts(package, out, collector, baseline):
@@ -108,6 +139,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
             ci.check_delivery(package, Path(directory), sdk, framework, examples)
             ci.check_shipping(package, Path(directory), sdk, framework, examples)
             ci.check_invoice(package, Path(directory), sdk, framework, examples)
+            ci.check_replay(package, Path(directory), sdk, framework, examples)
     value_collections.verify(package)
     coverage = contracts(package, out, collector, baseline)
     result = field(run("dotnet", "run", "--project", "tests/Field", "-c", "Release", "--",
@@ -144,7 +176,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
                                  text=True).strip(), target="net10.0 / net11.0"), checks=[], metrics=[], limitations=[])
     for name, evidence in (
             ("source-link", "PackageProof / embedded PDB / both DLLs"),
-            ("consumer", "DeliveryRules + ShippingRules + InvoiceRules + ValueCollections / .NET 10, 11"),
+            ("consumer", "DeliveryRules + ShippingRules + InvoiceRules + ReplayRules + ValueCollections / .NET 10, 11"),
             ("tests", "net10.0.log + net11.0.log / package DLLs"),
             ("effects", f"field.log / {result['controls']} injected effects at exact source locations")):
         data["checks"].append(dict(id=name, status="pass", evidence=evidence))
@@ -188,6 +220,10 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
         "4製品と業務例3件の選定分。全メソッドの適用率や誤診断率は示しません。仮定による判断は含みません。",
         f"同じソースで調べた4製品の通常メソッド {census['Total']} 件のうち、未確認は {census['Unknown']} 件。"
         "検査対象外の署名などを含みます。1件ごとの主な理由は census.json を参照してください。",
+        ("キーワード検索は実装 DLL の本体と型初期化を別途確認。" if result["trust"]["offline"] else
+         "キーワード検索の個別の DLL 検査は未実施。") +
+        ("明示した仮定に PURE005、古い宣言に PURE004、呼び出しに PURE003 を確認。"
+         if result["trust"]["valid_pin"] else "仮定と失効の照合は未実施。"),
         result["syntax_facts"],
         *[f"{key} で副作用を検証できたのは {x['verified']}/{x['total']} 件。既存17件とは別に集計。"
           for key, x in result["transfers"].items()],
@@ -198,21 +234,47 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
         "Roslyn の1文書と続く全体の診断は、予熱3回の初回と予熱後の6編集の中央値を別に記録。"
         "コンパイルの準備は除外。割当はプロセス全体。IDE の操作時間、実行中の取消応答、一般のプロジェクトでの上限は未確認。"]
     if baseline:
-        data["limitations"].append(f"beta.9 の選定分は {prior['verified']}/{prior['total']} 件。"
+        data["limitations"].append(f"rc.1 の選定分は {prior['verified']}/{prior['total']} 件。"
             f"同じ4製品の未確認は {old['Unknown']} 件。"
             "受注例は全条件で Immutability を使用。両版で既定の重大度と例外の診断位置を確認。")
     common.check_results(data)
     return data
 
 
+def scope_table(data):
+    rows = []
+    for run in ([data["baseline"], data] if "baseline" in data else [data]):
+        field = run["field"]
+        for label, group in (("全体", field), ("自プロジェクト・コア", field["cohorts"]["local"]),
+                             ("外部への直接呼び出しあり", field["cohorts"]["external"])):
+            rows.append((run["version"], label, f"{group['verified']}/{group['total']}",
+                         *(str(group[key]) for key in ("clean", "risk", "effect", "unknown"))))
+    title = "選定した17件の内訳"
+    note = ("95% の判定には全体を使います。検証数は診断なしと例外の可能性の合計です。"
+            "直接のメソッド呼び出しが自プロジェクトか .NET のコアライブラリに限られる16件と、"
+            "Roslyn のキーワード検索を呼ぶ1件を事前に分けました。"
+            "仮定や個別の DLL 検査は加算しません。")
+    headers = ("版", "範囲", "検証数", "診断なし", "例外の可能性", "副作用", "未確認")
+    md = [f"## {title}", "", " | ".join(headers), " | ".join("---" for _ in headers)]
+    md.extend(" | ".join(row) for row in rows)
+    html = f'<h2>{title}</h2><div class="table-scroll" role="region" tabindex="0" aria-label="{title}">'
+    html += "<table><thead><tr>"
+    html += "".join(f'<th scope="col">{h}</th>' for h in headers) + "</tr></thead><tbody>"
+    for row in rows:
+        html += "<tr>" + "".join(f"<td>{escape(cell)}</td>" for cell in row) + "</tr>"
+    return "\n".join([*md, "", note, ""]), html + f"</tbody></table></div><p>{note}</p>"
+
+
 def write(data, out):
     targets = [label + ("達成" if data["targets"][key] else "未達")
                for key, label in (("field_95", "選定例の検証率95%以上　"), ("build_10", "ビルド時間の増加10%以内　"))]
     markdown = common.render(data) + "\n## 開発目標の判定\n\n" + "".join("- " + s + "\n" for s in targets)
+    detail, table = scope_table(data)
+    markdown += "\n" + detail
     (out / "quality.json").write_bytes(report.encode(data))
     (out / "quality.md").write_text(markdown, encoding="utf-8")
-    lines = [*targets, *data["limitations"]]
-    body = "<h2>開発目標と測定条件</h2>" + "".join("<p>" + escape(line) + "</p>" for line in lines)
+    body = "<h2>開発目標と測定条件</h2>" + "".join("<p>" + escape(line) + "</p>" for line in targets)
+    body += table + "".join("<p>" + escape(line) + "</p>" for line in data["limitations"])
     body += '<h2>検証記録</h2><ul>' + "".join(
         f'<li><a href="{path}">{label}</a></li>' for path, label in (
             ("quality.md", "カバレッジと実測値"), ("quality.json", "パッケージの照合情報"),
@@ -231,7 +293,7 @@ if __name__ == "__main__":
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--collector", default="dotnet-coverage")
-    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local beta.9 and LegacyOrders")
+    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local rc.1 and LegacyOrders")
     parser.add_argument("--companion", type=Path, help="Immutive.Immutability.Analyzers.dll from 1.1.0 for --baseline")
     parser.add_argument("--pairs", type=int)
     args = parser.parse_args()

@@ -229,11 +229,11 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    _, check, rule, external, snapshot, defaults, construction, projection, delivery, shipping, invoice, setup["inputs"] = [
+    _, check, rule, external, snapshot, defaults, construction, projection, delivery, shipping, invoice, replay, setup["inputs"] = [
         code for lang, code in english if lang == "csharp"]
     (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
      setup["defaults-output"], setup["construction-output"], setup["projection-output"], setup["delivery-output"], setup["shipping-output"],
-     setup["invoice-output"]) = [
+     setup["invoice-output"], setup["replay-output"]) = [
         code for lang, code in english if lang == "text"]
     for example, snippet in (("QuickStart", check), ("InvariantRules", rule)):
         program = (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8")
@@ -245,7 +245,7 @@ def inspect_package(package):
         raise ValueError("The guides differ from the executable SnapshotRules example")
     for example, program in (("DefaultRules", defaults), ("ConstructionRules", construction),
                              ("ProjectionRules", projection), ("DeliveryRules", delivery), ("ShippingRules", shipping),
-                             ("InvoiceRules", invoice)):
+                             ("InvoiceRules", invoice), ("ReplayRules", replay)):
         if program != (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8"):
             raise ValueError(f"The guides differ from the executable {example} example")
     return setup
@@ -379,6 +379,7 @@ def consume(package, root, sdk, framework, examples):
     check_delivery(package, root, sdk, framework, examples)
     check_shipping(package, root, sdk, framework, examples)
     check_invoice(package, root, sdk, framework, examples)
+    check_replay(package, root, sdk, framework, examples)
     root = root / "QuickStart"
     root.mkdir()
     shutil.copy(EXAMPLE / "QuickStart.csproj", root)
@@ -653,6 +654,13 @@ def check_invoice(package, root, sdk, framework, examples):
          [("Totals.Invoice", "PURE001", "warning")], sites=[("PURE001", "Environment.TickCount")])
     edit("missing guard", lambda s: s.replace("items.IsDefault ? ImmutableArray<R>.Empty : ", ""),
          [("Totals.Invoice", "PURE002", "note")])
+
+
+def check_replay(package, root, sdk, framework, examples):
+    edit = verify_model(package, root, sdk, framework, examples, "ReplayRules", "replay-output")
+    for stage, flag in (("live", "false"), ("runtime", "saved > 0")):
+        edit(stage, lambda s: s.replace("Pick(true,", f"Pick({flag},"),
+             [("Sampling.Replay", "PURE001", "warning")], sites=[("PURE001", "Environment.TickCount")])
 
 
 def check_invariants(package, root, examples):

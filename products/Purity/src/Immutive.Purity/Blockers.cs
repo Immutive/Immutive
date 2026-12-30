@@ -25,6 +25,7 @@ internal sealed partial class Inspection
         if (method.IsExtern) codes.Add("extern");
         if (method.RefKind != RefKind.None) codes.Add("ref-result");
         IOperation? body = null;
+        if (NullFallback(method) != null) return BlockerProperties(codes);
         foreach (var parameter in method.Parameters)
         {
             token.ThrowIfCancellationRequested();
@@ -40,6 +41,9 @@ internal sealed partial class Inspection
         if (!SatisfiesReceiver(method, ref body)) codes.Add("receiver");
         if (!method.ReturnsVoid && !ParameterValue(method.ReturnType, method)) codes.Add("result");
         if (remaining < 0 || inputBudget < 0 || useBudget < 0) codes.Add("limit");
-        return ImmutableDictionary<string, string?>.Empty.Add("Immutive.Purity.Blockers", string.Join(";", codes));
+        return BlockerProperties(codes);
     }
+
+    private static ImmutableDictionary<string, string?> BlockerProperties(List<string> codes) =>
+        ImmutableDictionary<string, string?>.Empty.Add("Immutive.Purity.Blockers", string.Join(";", codes));
 }

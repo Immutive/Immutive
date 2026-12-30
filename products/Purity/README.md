@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-rc.1" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-rc.2" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -511,6 +511,12 @@ The package retains the same five generated attributes and six diagnostic IDs. S
 
 Purity can follow a stored value through a small static helper that takes a sealed record. On some sealed generic types it checks which members the method reads. It also recognizes the string overload of `Equals` on `StringComparer.Ordinal` and `StringComparer.OrdinalIgnoreCase`. For static initialization it can check certain immutable `Empty` values and constructors that only store their arguments. Storing `EqualityComparer<T>.Default` does not establish that invoking it is pure.
 
+### Upgrading from rc.1
+
+Purity can recognize an ordinary method whose only statement returns a literal `null` for an explicitly nullable class or interface, even if the unused by-value inputs or receiver are opaque. It still checks type initialization and argument evaluation. Some switch expressions that only test sealed types and have a fallback are also supported. Each arm and guard still requires inspection.
+
+Conditional callback analysis tracks constants passed to unchanged Boolean parameters and follows one forwarding step. Beyond 32 arguments or a 1,024-step condition search, Purity falls back to inspecting all callbacks.
+
 ### Project values through a generic helper
 
 [InvoiceRules](examples/InvoiceRules/Program.cs) checks a filter and projection for a particular call. Run `dotnet run --project examples/InvoiceRules -c Release` with the local package feed configured.
@@ -547,6 +553,35 @@ Both callbacks are obligations of the caller. The helper checks for a default ar
 
 A method such as `Project` is conditional on the actual types and functions supplied by checked callers. A helper can forward opaque values and pass its callback unchanged to another checked helper. Supported LINQ operators accept inline lambdas and exact static method groups from the same compilation. Instance method groups, arbitrary delegate storage and functions created outside this scope are not covered.
 
+### Switch between recorded and live values
+
+[ReplayRules](examples/ReplayRules/Program.cs) passes two functions to a generic helper. One returns a recorded value and the other reads the clock. Run `dotnet run --project examples/ReplayRules -c Release` to check the recorded value.
+
+```csharp
+using System;
+using Immutive.Purity;
+
+Console.WriteLine(Sampling.Replay(120));
+
+static class Sampling
+{
+    [Pure]
+    public static int Replay(int saved) =>
+        Pick(true, saved, value => value, _ => Environment.TickCount);
+
+    static T Pick<T>(bool recorded, T input, Func<T, T> stored, Func<T, T> live) =>
+        recorded ? stored(input) : live(input);
+}
+```
+
+```text
+120
+```
+
+With `true`, the helper cannot invoke `live`. Replacing `true` with `false` or `saved > 0` makes the clock reachable and produces PURE001. In rc.1 both lambdas were always checked.
+
+Purity can omit the body of an inline lambda only when all uses are excluded. It still checks argument evaluation, the helper body and the actual type arguments. Replacing the `saved` argument with `Environment.TickCount` produces PURE001 even with `true`. If the condition or the uses cannot be established, all callbacks must pass inspection. These obligations apply to checked callers only.
+
 ### Framework values and external implementations
 
 - Supported operations include signed and unsigned 8–64 bit integers, char, float, double, decimal, selected Math and MathF overloads, ordinal text searches, selected invariant numeric conversions and value operations on DateOnly, TimeOnly, DateTime, DateTimeOffset, TimeSpan and Guid. Nullable, value tuples and KeyValuePair require supported elements. Clock reads, randomness, ambient culture and local time-zone conversions have no blanket exemption.
@@ -558,6 +593,17 @@ A method such as `Project` is conditional on the actual types and functions supp
 - CheckBody can also inspect a limited set of static helpers on the same type and restricted static initialization. Offline results do not automatically change compiler diagnostics.
 - Even a ProjectReference can yield only a DLL during a build. The optional [CheckBody tool](tools/CheckBody/README.md) inspects a trusted implementation DLL. For a method within its small IL subset, pass a reviewed SHA-256 and `--assume` to print a declaration for that exact signature and module ID. Review it before adding it to the consumer. You still get PURE005 on use. A stale module ID or reference assembly causes PURE004. Check the bytes you deploy separately.
 - To pin a reviewed implementation DLL, run `dotnet run --file eng/ModuleId.cs -- path/to/Library.dll` and add `ModuleVersionId = "returned GUID"` to `AssumePure` or each `AssumePureWhen` alternative. Reference assemblies or mismatches cause PURE004. Trusted uses still produce PURE005. An ID supplies neither authentication nor a proof of purity. Check the implementation you deploy against the one you reviewed.
+
+### Deciding how to use an external calculation
+
+| Evidence in the consumer | Diagnosis and next step |
+|---|---|
+| Source body or a framework contract supported by Purity | Purity checks the call and its inputs. PURE002 indicates a possible exception. An effect has its own diagnostic. |
+| Only a DLL reference with no supported contract | PURE003 remains. Consider running the external operation outside the checked calculation and passing in its result. |
+| A valid assumption about a reviewed implementation | PURE005 identifies reliance on that assumption. Review the implementation again when upgrading. |
+| A reference with a different module ID from the one pinned | PURE004 invalidates the declaration. Without other evidence the call returns to PURE003. |
+
+For example, a caller can evaluate `SyntaxFacts.GetKeywordKind(name)` and pass a `bool isKeyword` into a calculation. Purity can check the calculation on that input. The lookup and the identity of the DLL loaded at runtime remain outside this guarantee. The [field study](tests/Field/README.md) retains all 17 original methods and also separates them by direct external calls. Assumptions and offline checks do not add automatic successes.
 
 ### Adopt incrementally
 
@@ -625,8 +671,8 @@ This development candidate tests attribute names, arguments and targets, along w
 
 The [field census](tests/Field/README.md) records overlapping declaration requirements behind a single PURE003. For tool authors, the optional global Roslyn setting `immutive_purity_include_blockers = true` enables an additional declaration pass and puts details in `Diagnostic.Properties["Immutive.Purity.Blockers"]` where available. This is off by default. It keeps the original message, severity and location.
 
-On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-rc.1.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
+On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-rc.2.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
 
-Add `--baseline /path/to/Immutive.Purity.1.0.0-beta.9.nupkg` with a trusted local build to run six balanced rounds with no Purity, beta.9 and rc.1. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions use the same ModelContracts.ByDefault marker. Also supply `--companion /path/to/Immutive.Immutability.Analyzers.dll` from a trusted Immutability 1.1.0 build. Check `legacy.immutability_sha256` in both performance reports. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
+Add `--baseline /path/to/Immutive.Purity.1.0.0-rc.1.nupkg` with a trusted local build to run six balanced rounds with no Purity, rc.1 and rc.2. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions use the same ModelContracts.ByDefault marker. Also supply `--companion /path/to/Immutive.Immutability.Analyzers.dll` from a trusted Immutability 1.1.0 build. Check `legacy.immutability_sha256` in both performance reports. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
 
 The quality report includes `census.json` for ordinary methods across four products. With a baseline, it compares the same inputs and writes `baseline-census.json`. Read primary reasons separately from overlapping signature features. These counts include methods that deliberately perform I/O or mutate state.

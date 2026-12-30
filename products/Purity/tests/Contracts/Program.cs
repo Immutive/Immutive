@@ -17,6 +17,8 @@ BinaryBodies.Run(references);
 await ReviewedCalls.Run(references, analyzers);
 await Obligations.Run(references, analyzers);
 await Conditional.Run(references, analyzers, Intercept);
+await InferredConditions.Run(references, analyzers, Intercept);
+await UseObligations.Run(references, analyzers);
 await ProjectionExpansion.Run(references, analyzers);
 await ExternalExpansion.Run(references, analyzers);
 await Receivers.Run(references, analyzers);

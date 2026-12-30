@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-rc.1" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-rc.2" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -511,6 +511,12 @@ static class Packing
 
 sealed レコードを受け取る小さな静的メソッドを経由して、読み取った値を追跡できます。一部の sealed ジェネリック型でも実際に読むメンバーを検査します。`StringComparer.Ordinal` と `StringComparer.OrdinalIgnoreCase` の文字列用 `Equals` にも対応します。静的初期化では一部の不変コレクションの `Empty` と引数を格納するだけのコンストラクターを検査できます。`EqualityComparer<T>.Default` を格納できても、その呼び出しの純粋性は別途検査が必要です。
 
+### rc.1 からの更新
+
+入力型全体を検査できない場合でも、通常のメソッドが値渡しの引数やインスタンスを使わず、明示的に null を許容するクラスまたはインターフェイスに対して `null` だけを返すことを確認できます。型初期化や引数の評価は検査します。sealed 型の判定と既定の分岐だけを使う一部の switch 式にも対応します。各分岐やガード内の処理は引き続き検査対象です。
+
+コールバックの条件は、変更されない bool 引数に渡した定数と、そのまま転送する1段先までを対象にします。32引数を超える場合や、条件の探索が1,024ステップを超える場合は省略せずに検査します。
+
 ### ジェネリックメソッドを通して値を抽出する
 
 [InvoiceRules](examples/InvoiceRules/Program.cs) は絞り込みと金額の計算を呼び出しごとに検査します。ローカルのパッケージ取得元を設定し、`dotnet run --project examples/InvoiceRules -c Release` で実行します。
@@ -547,6 +553,35 @@ static class Totals
 
 `Project` のようなメソッドには、検証する呼び出し元から具体的な型引数と関数を渡すという条件があります。型引数に対応する値をそのまま転送することや、受け取った関数を変更せずに別の検査済みヘルパーで使うことができます。対応する LINQ では、インラインのラムダに加えて、同一コンパイルで署名が一致する静的メソッドグループも対象です。インスタンスメソッドのグループ、任意のデリゲートの保存、外部で作った関数の挙動は保証しません。
 
+### 記録済みの値と時計を切り替える
+
+[ReplayRules](examples/ReplayRules/Program.cs) では同じ汎用関数に記録値を返す処理と時計を読む処理を渡します。`dotnet run --project examples/ReplayRules -c Release` で記録値を確認できます。
+
+```csharp
+using System;
+using Immutive.Purity;
+
+Console.WriteLine(Sampling.Replay(120));
+
+static class Sampling
+{
+    [Pure]
+    public static int Replay(int saved) =>
+        Pick(true, saved, value => value, _ => Environment.TickCount);
+
+    static T Pick<T>(bool recorded, T input, Func<T, T> stored, Func<T, T> live) =>
+        recorded ? stored(input) : live(input);
+}
+```
+
+```text
+120
+```
+
+`true` の呼び出しでは `live` が実行されないことを確認できます。`false` または `saved > 0` に変更すると、時計に到達し得るため PURE001 が出ます。rc.1 では両方のラムダを常に検査していました。
+
+省けるのは、使用されないと確認できたインラインラムダの本体だけです。引数の評価、ヘルパー本体、呼び出し時の型はそれぞれ検査します。例えば引数の `saved` を `Environment.TickCount` に変えると、`true` のままでも PURE001 が出ます。条件や関数の利用箇所を追い切れない場合は、すべての関数が必要なものとして検査します。検査対象外の呼び出し元にはこの保証は及びません。
+
 ### 標準の値と外部の実装
 
 - 符号付き・符号なしの8～64ビット整数、char、float、double、decimal、Math と MathF の一部、Ordinal 系の検索、固定カルチャーの一部の数値変換、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid の値操作に対応します。Nullable、値タプル、KeyValuePair は要素も調べます。時刻、乱数、現在のカルチャーやローカルタイムゾーンに依存する処理を一括で許可しません。
@@ -558,6 +593,17 @@ static class Totals
 - 通常のビルドでは ProjectReference でも DLL しか見えない場合があります。信頼できる実装 DLL を [CheckBody](tools/CheckBody/README.ja.md) で検査できます。対応する命令だけを使うメソッドに限り、確認した SHA-256 と `--assume` を渡すと署名とモジュール ID を固定した宣言を出力します。内容を確認して利用側に追加してください。使用時に PURE005、モジュール ID の不一致や参照専用 DLL では PURE004 が出ます。配布時のファイルは別途照合してください。
 - CheckBody では同じ型で完結する静的ヘルパーや限定された静的初期化も調べます。別途 DLL を確認した結果が、通常のビルドで自動的に使われることはありません。
 - 検討済みの実装 DLL に信頼を限定するには `dotnet run --file eng/ModuleId.cs -- path/to/Library.dll` でモジュール ID を読み、`AssumePure` または各 `AssumePureWhen` の末尾に `ModuleVersionId = "取得したGUID"` を追加します。参照専用 DLL や不一致は PURE004、信頼を使う呼び出しは PURE005 です。ID は実装の証明や署名ではありません。参照した実物と実行時の配布物は利用側でも照合してください。
+
+### 外部の計算を使うときの判断
+
+| 利用側から見えるもの | 診断と次の作業 |
+|---|---|
+| ソース本体、または Purity が扱う標準 API の契約 | 呼び出しと引数を検査します。PURE002 は例外の可能性を示し、副作用の検出とは別です。 |
+| 未対応の DLL 参照だけ | PURE003 が残ります。外部の計算を検査対象の外で実行し、その結果を値として渡す方法があります。 |
+| 確認した実装に対する有効な信頼宣言 | その仮定を使うと PURE005 が出ます。実装の更新時には再確認します。 |
+| 固定したモジュール ID と異なる参照 | 宣言に PURE004 が出ます。他の根拠がなければ呼び出しは PURE003 に戻ります。 |
+
+例えば `SyntaxFacts.GetKeywordKind(name)` の結果を判定に使うなら、呼び出し元で取得して `bool isKeyword` を渡せます。この場合、検査できるのは渡された値からの計算です。キーワード検索や実行時に読み込まれる DLL の同一性は保証しません。[実コードの測定](tests/Field/README.md)では、元の17件を維持し、外部への直接呼び出しの有無も分けて表示します。仮定と個別の DLL 検査は自動検証の成功件数に含めません。
 
 ### 既存コードへの導入
 
@@ -626,8 +672,8 @@ public static class Shipping
 
 [実コードの集計](tests/Field/README.md)では、1つの PURE003 の背景にある複数の宣言上の条件を記録します。通常は無効です。Roslyn のグローバル設定で `immutive_purity_include_blockers = true` を設定すると、診断を受け取るツールが `Diagnostic.Properties["Immutive.Purity.Blockers"]` から追加情報を読めます。調査のためにメソッドの宣言を再検査します。メッセージ、重大度、位置は変えません。詳細情報のない診断もあります。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-rc.1.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-rc.2.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
 
-信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.9.nupkg` で指定すると、未導入・beta.9・rc.1 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
+信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-rc.1.nupkg` で指定すると、未導入・rc.1・rc.2 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
 
 品質記録の `census.json` には4製品の通常メソッドごとの診断が入ります。比較版を指定すると、同じ入力を照合して `baseline-census.json` も作成します。主な理由と重複する署名の特徴は別々に読んでください。意図的に入出力や状態変更を行うメソッドも含まれます。

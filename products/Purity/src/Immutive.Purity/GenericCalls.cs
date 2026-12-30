@@ -40,15 +40,14 @@ internal sealed partial class Inspection
         SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, definition.ContainingAssembly) &&
         type.TypeArguments.Any(t => Opaque(t, definition));
 
-    // A generic helper may depend on an immediate Func with a parameterized
-    // signature. A callback is not a value input. Its only uses are direct
-    // invocation and forwarding to another verified immediate consumer.
+    // A helper may take an immediate Func even if its signature is fixed
+    // (e.g. a Func<bool> choosing between two values of T). Only direct
+    // calls and forwarding to another checked consumer are supported.
     private bool Callback(IParameterSymbol parameter, IMethodSymbol owner) =>
         owner.IsGenericMethod && parameter.RefKind == RefKind.None && !parameter.IsOptional &&
         SymbolEqualityComparer.Default.Equals(parameter.OriginalDefinition.ContainingSymbol, owner.OriginalDefinition) &&
         parameter.OriginalDefinition.Type is INamedTypeSymbol { TypeKind: TypeKind.Delegate, Name: "Func", Arity: >= 1 and <= 4 } func &&
         FrameworkType(func.OriginalDefinition, "System." + func.MetadataName) &&
-        func.TypeArguments.Any(t => Opaque(t, owner.OriginalDefinition)) &&
         func.TypeArguments.All(t => ParameterValue(t, owner.OriginalDefinition));
 
     private bool TryGenericCall(IInvocationOperation call, IMethodSymbol owner, int depth)
@@ -72,6 +71,7 @@ internal sealed partial class Inspection
             Visit(call.Instance, owner, depth + 1);
         }
         var site = call.Syntax.GetLocation();
+        uint inactive = 0;
         if (InterceptedQuery(call))
             Report(PurityAnalyzer.Unknown, site, "intercepted generic call");
         else if (method.TypeArguments.Any(t => !ParameterValue(t, owner)))
@@ -79,7 +79,11 @@ internal sealed partial class Inspection
         else if (call.Arguments.Length != definition.Parameters.Length)
             Report(PurityAnalyzer.Unknown, site, "incomplete generic call");
         else
+        {
             Inspect(TypedFactory(definition) ? method : definition, site, depth + 1);
+            if (result == null || result.Descriptor == PurityAnalyzer.MayThrow)
+                inactive = InactiveCallbacks(call, definition);
+        }
 
         // Do not cache callbacks as part of a helper's verdict. The same
         // overload can be called with different lambdas in a single method.
@@ -89,7 +93,8 @@ internal sealed partial class Inspection
             if (argument.Parameter is { Ordinal: >= 0 } parameter && parameter.Ordinal < definition.Parameters.Length &&
                 Callback(definition.Parameters[parameter.Ordinal], definition))
             {
-                if (VisitCallback(argument.Value, owner, depth + 1)) continue;
+                if ((inactive & (1u << parameter.Ordinal)) != 0 ||
+                    VisitCallback(argument.Value, owner, depth + 1)) continue;
                 Report(PurityAnalyzer.Unknown, argument.Syntax.GetLocation(),
                     "use an inline lambda or a verifiable static method for this callback");
             }

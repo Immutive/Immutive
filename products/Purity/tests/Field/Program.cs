@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 using static ProductCensus;
 
@@ -109,6 +110,8 @@ async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generato
     var census = files.SelectMany(Methods).Where(m =>
         models[m.SyntaxTree].GetDeclaredSymbol(m)?.MethodKind == MethodKind.Ordinary).ToArray();
     var eligible = census.Where(m => Eligible(models[m.SyntaxTree].GetDeclaredSymbol(m)!)).ToArray();
+    // Record the call boundary from the compilation before observing Purity.
+    var scopes = eligible.ToDictionary(m => m, m => DirectCalls(models[m.SyntaxTree], m));
     var diagnostics = await Inspect(clean, explain: products != null);
     if (products != null)
         foreach (var m in census)
@@ -119,6 +122,7 @@ async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generato
     foreach (var m in eligible)
     {
         var diagnostic = diagnostics.GetValueOrDefault(m);
+        Console.WriteLine($"Scope {label} {scopes[m]} {diagnostic?.Id ?? "clean"}");
         Console.WriteLine($"  {m.SyntaxTree.FilePath} {(m.Parent is TypeDeclarationSyntax t ? t.Identifier.Text : "")}.{m.Identifier}" +
             $" {diagnostic?.Id ?? "clean"} {diagnostic?.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}");
     }
@@ -197,6 +201,21 @@ static bool Eligible(IMethodSymbol m) =>
     m is { IsStatic: true, IsGenericMethod: false, IsAsync: false, ContainingType.IsGenericType: false,
         RefKind: RefKind.None } && Scalar(m.ReturnType) &&
     m.Parameters.All(p => p.RefKind == RefKind.None && Scalar(p.Type));
+
+// This is a fixed study of direct calls, not a proof about transitive dependencies.
+static string DirectCalls(SemanticModel model, MethodDeclarationSyntax method)
+{
+    var core = model.Compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly;
+    var id = model.GetDeclaredSymbol(method)!.GetDocumentationCommentId();
+    var body = model.GetOperation(method) ?? throw new InvalidOperationException($"Cannot bind {id}");
+    var external = body.DescendantsAndSelf().OfType<IInvocationOperation>()
+        .Where(call => !call.IsImplicit).Select(call => call.TargetMethod.OriginalDefinition)
+        .Where(target => !SymbolEqualityComparer.Default.Equals(target.ContainingAssembly, model.Compilation.Assembly)
+            && !SymbolEqualityComparer.Default.Equals(target.ContainingAssembly, core))
+        .Select(target => $"{target.ContainingAssembly.Name}/{target.GetDocumentationCommentId()}")
+        .Order(StringComparer.Ordinal).ToArray();
+    return id + " " + (external.Length == 0 ? "local" : string.Join(";", external));
+}
 
 static MethodDeclarationSyntax Inject(MethodDeclarationSyntax method, string condition)
 {
