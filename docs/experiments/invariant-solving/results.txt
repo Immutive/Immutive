@@ -1,0 +1,25 @@
+Z3 4.15.4
+extract incl. Roslyn + process: 3731.4 ms
+Allocation: any=30, all=1..30, max quantity=30, min stock=35, max reserved=15
+Allocation: 10 reserved of 10 unsat, enumeration cap=limit, zero budget=timeout
+Opaque: unsupported. Wrapped: Counter=2147483647 accepted for Limit=0 via Int32 overflow
+Ambiguous input discovered: {'Stock': 99, 'Requested': 97, 'Granted': 97} vs {'Stock': 99, 'Requested': 97, 'Granted': 30}. Dispatch: no distinct pair in extracted rules
+Grant: 0..5. Dispatch: {'Stock': 8, 'Requested': 5, 'Granted': 5, 'Remaining': 3}. Slot: [20, 35, 36, 37, 38, 39, 40, 41]
+Z3 examples incl. enumeration: 194.7 ms
+Grant max Z3: 123.7 ms / 20 fresh queries
+tables incl. Roslyn + process: 3752.6 ms
+Projection incl. post-state: 1.10 ms
+Projection refused possible Int32 overflow
+Grant: 1030301 TryCreate calls in 63.68 ms, fit 10201 rows in 16.99 ms
+Opaque: 223260 TryCreate calls in 14.89 ms, fit 3660 rows in 5.12 ms
+Replayed 75 solver results through TryCreate
+Allocation: 30401 input/direction checks, max(40,10)=30, min stock(10,25)=35, max reserved(40,25)=15
+Grant/Dispatch: 10201 input pairs, 10000 with multiple valid grants, Ship(8,5)=(5, 3)
+Window/Opaque: 3660 input pairs, 1830 with no start
+Slot(20,46,5): any=35, earliest=20, latest=41
+Slot: 223260 inputs, 13618860 factory calls during enumeration, 200185 empty, 5525 disconnected, 1782.3 ms incl. references
+out-of-domain guards: 9 passed
+Grant max handwritten: median 4.092 ms / 510050 calls, checksum 16917500
+Grant max projected: median 3.365 ms / 510050 calls, checksum 16917500
+Grant max learned: median 3.426 ms / 510050 calls, checksum 16917500
+Replay incl. process, compilation, validation and benchmarks: 5.15 s
