@@ -6,12 +6,20 @@ If a device applied a command but lost the reply, keep its request ID. A new ID 
 
 | Need | API | What the application supplies |
 | --- | --- | --- |
+| Undo or redo edits | `History<T>` | Immutable values, maximum undo depth and when to adopt a proposal. |
 | Edit immutable values | `StateMachine<S,I>.Step` | A pure decision returning `Decision<S>.Accept(value)` or `Reject(reason)`, optionally a state predicate. Keep `result.State` even on rejection. |
 | Plan a change before sending | `StateMachine<S,I,E>.Step` | An immutable effect description in addition to the proposed state. Read `Effect` only if `Accepted`. |
 | Run an effect | `Operation<S,I,E>.Bind` | Stable definition, one journal per logical resource and an `IReceiver<E>`. The initial journal value must be valid. The default policy stops after a lost reply. |
 | Require progress under assumptions | `Analyze`, then `Bind(..., requireAutomaticCompletion: true)` | Evidence for the receiver contract and the clock, delay, recovery and scheduling bounds. A failed bind reports the missing condition. The host schedules retries. |
 | Resume after process death | `OpenFile` or `OpenIndexed`, then `Pending`, `Resume` | Original definition, authority, start state, model types and storage. Keep ownership until all calls have finished. Dispose the journal or group. |
 | Reduce writes or isolate delays | `IndependentGroup.Execute` or separate journals | Proof of independence, including shared limits, destinations and effects. A whole group shares one writer, even through `For(id).ExecuteAsync`. |
+
+## Edit history
+
+- `new History<T>(initial, capacity)` shares immutable values without cloning or validating them. A history holds `Current` and at most `capacity` changes. Zero keeps only the current value. Negative capacities and null values are rejected. Older histories you hold keep their own entries alive.
+- `Record(next)` records even equal values and drops redo in the new history. Skip it if an equal save should preserve redo. When using `Step`, record only if `Accepted`. Recording `result.State` on rejection would lose redo.
+- Check `CanUndo` and `CanRedo` for availability. `Move(-1)` and `Move(1)` return a history one step back or forward. Unavailable moves and other arguments return null. Both moving and recording leave the original intact.
+- `Revision` starts at zero and increases with each record or move. It detects stale reads even after returning to the same value. Forks and reloads can reuse numbers. Serialize publication in the application and check the store's version for conflicts. Reconcile lost replies with the store. Recovery across restarts requires separate persistence.
 
 ## What a result means
 
@@ -32,7 +40,7 @@ Both built-in stores limit individual JSON records to 16 MiB. Before admission t
 
 ## Before upgrading
 
-`0.1.0-rc.1` is a local candidate for evaluation before distribution. It targets .NET 10 on Linux and Windows with one owner and at most one unresolved effect per resource. Indexed journals and groups require Linux and SQLite 3.37+ (`libsqlite3.so.0`).
+`0.1.0-rc.2` is a local candidate for evaluation before distribution. It targets .NET 10 on Linux and Windows with one owner and at most one unresolved effect per resource. Indexed journals and groups require Linux and SQLite 3.37+ (`libsqlite3.so.0`).
 
 - **Public API.** Use the public types documented in the package XML. Branch on `Accepted` and `ExecutionStatus`. Error messages are for people. During 0.x, pin the package. A successful upgrade of one application does not establish source, binary or storage compatibility for others.
 - **Stored data.** Both built-in stores check the resource, initial value and assembly-qualified identities of the state, input and effect types. Even an assembly version change can prevent reopening. Existing requests require the same definition, assumptions, guarantee and receiver contract. A mismatch can yield `Conflict` even after a successful open. Use the public journal API to read records. Editing JSON or SQLite directly can invalidate recovery.

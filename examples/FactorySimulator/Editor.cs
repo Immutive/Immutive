@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using Immutive.StateMachines;
 using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 
@@ -11,23 +12,23 @@ internal readonly record struct Cell(string Table, int Id, string Field);
 // which replace the session baseline. A checkpoint covers all tabs, including a pending error.
 internal sealed partial class Editor
 {
-    private sealed record State(Draft Working, Draft Committed, Draft Baseline, Draft Valid,
+    private sealed record State(Draft Working, Draft Committed, Draft Baseline, Draft Fallback,
         ImmutableDictionary<Cell, string> Text, ImmutableHashSet<Cell> Invalid);
-    private State state;
+    private History<State> history;
+    private State state => history.Current;
     private DraftEditSession session;
-    private readonly List<State> undo = [], redo = [];
     private int next;
     private readonly HashSet<int> allocated = [];
     public Draft Working => state.Working;
     public Draft Committed => state.Committed;
     public Draft Baseline => state.Baseline;
-    public Draft Valid => state.Valid;
+    public Draft Valid => Held ? state.Fallback : Working;
     public Result Preview { get; private set; }
     public bool Held => Problems.Count != 0;
     public bool Dirty => Pending.Count != 0;
-    public long Revision { get; private set; }
-    public bool CanUndo => undo.Count != 0;
-    public bool CanRedo => redo.Count != 0;
+    public long Revision => history.Revision;
+    public bool CanUndo => history.CanUndo;
+    public bool CanRedo => history.CanRedo;
     public IReadOnlyList<Problem> Problems { get; private set; } = [];
     public IReadOnlyList<Problem> Conflicts { get; private set; } = [];
     public StructureComparison Comparison => Draft.StructureSchema.Compare(Baseline, Valid);
@@ -35,7 +36,7 @@ internal sealed partial class Editor
     public Editor(Draft initial)
     {
         var model = Factory.Build(initial).Edit();
-        state = Clean(model, model);
+        history = new(Clean(model, model), capacity: 80);
         session = Draft.StructureSchema.BeginEdit(model);
         Preview = Factory.Calculate(model);
         Reserve(model);
@@ -48,37 +49,25 @@ internal sealed partial class Editor
         .Concat(d.Machines.Select(r => r.Id)).Concat(d.Rates.Select(r => r.Id)).Concat(d.Products.Select(r => r.Id))
         .Concat(d.Shifts.Select(r => r.Id)).Concat(d.Breaks.Select(r => r.Id)));
 
-    private void Restore(State value, bool rebuild = true)
+    // An invalid edit needs the preview that was valid just before it.
+    private void Update(State value, bool rebuild = true) =>
+        Publish(history.Record(value with { Fallback = Valid }), rebuild);
+
+    private bool Publish(History<State>? next, bool rebuild = true)
     {
-        state = value;
+        if (next is null) return false;
+        history = next;
         pending = null;
         if (rebuild) session = Draft.StructureSchema.BeginEdit(Working);
         Problems = [.. state.Invalid.Select(c => new Problem(c.Table, c.Id, c.Field,
             "数値を入力してください。", "Enter a number.")), .. Factory.Validate(Working)];
-        if (!Held) state = state with { Valid = Working };
         Preview = Factory.Calculate(Valid);
         Conflicts = [];
-        Revision++;
-    }
-
-    private void Update(State value, bool rebuild = true)
-    {
-        undo.Add(state);
-        if (undo.Count > 80) undo.RemoveAt(0);
-        redo.Clear();
-        Restore(value, rebuild);
-    }
-
-    private bool Transfer(List<State> from, List<State> to)
-    {
-        if (from.Count == 0) return false;
-        to.Add(state);
-        Restore(from[^1]);
-        from.RemoveAt(from.Count - 1);
         return true;
     }
-    public bool Undo() => Transfer(undo, redo);
-    public bool Redo() => Transfer(redo, undo);
+
+    public bool Undo() => Publish(history.Move(-1));
+    public bool Redo() => Publish(history.Move(1));
     public void Cancel() => Update(Clean(Committed, Baseline));
     public void Reset()
     {

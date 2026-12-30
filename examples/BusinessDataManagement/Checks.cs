@@ -121,10 +121,16 @@ internal static class Checks
         Require(book.Save(id, For(2, 1)) != null && ReferenceEquals(book.Current, beforeReplacement) &&
             book.Version == beforeReplacementVersion, "Failed replacement preserves all orders, stock and revision");
         Require(book.Delete(id) == null && book.Current.Reserved[1] == stock - 2, "Delete releases only its lines");
-        Require(book.Move(-1) == null && book.Current.Reserved[1] == stock, "Undo delete");
+        // The preceding save touched a different order. Check the row on disk through another store.
+        var observer = new Ledger(new Store(file.Path));
+        Require(book.Move(-1) == null && book.Selected == id && book.Current.Reserved[1] == stock &&
+            observer.Reload(0) == null && observer.Current.Orders.SequenceEqual(book.Current.Orders),
+            "Undo restores the deleted key");
         var before = book.Version;
         Require(book.Save(id, For(1, 1)) == null && book.Version == before && book.CanRedo, "Equal lines preserve redo");
-        Require(book.Move(1) == null && !book.Current.Orders.ContainsKey(id), "Redo delete");
+        Require(book.Move(1) == null && book.Selected == 0 && !book.Current.Orders.ContainsKey(id) &&
+            observer.Reload(0) == null && observer.Current.Orders.SequenceEqual(book.Current.Orders),
+            "Redo removes the same key");
         Require(book.Move(-1) == null && book.Save(id, For(1)) == null && !book.CanRedo, "Fork history");
         var restored = new Ledger(new Store(file.Path));
         Require(restored.Current.Orders.SequenceEqual(book.Current.Orders) &&
@@ -155,13 +161,19 @@ internal static class Checks
             command.CommandText = "CREATE TRIGGER reject BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT,'test'); END";
             command.ExecuteNonQuery();
             long old = exact.Version;
+            var start = exact.Current;
+            long selected = exact.Selected;
             Require(exact.Save(exact.Selected, For(10)) != null && exact.Version == old && exact.CanRedo,
                 "Rollback leaves cursor intact");
+            Require(exact.Move(1) != null && exact.Version == old && exact.Selected == selected &&
+                ReferenceEquals(exact.Current, start) && !exact.CanUndo && exact.CanRedo,
+                "Failed redo leaves the first retained snapshot selected");
             var after = new Ledger(new Store(file2.Path));
             Require(after.Version == old && after.Current.Orders.SequenceEqual(exact.Current.Orders), "Rollback on disk");
             command.CommandText = "DROP TRIGGER reject";
             command.ExecuteNonQuery();
-            Require(exact.Move(1) == null, "Retry after I/O failure");
+            Require(exact.Move(1) == null && exact.Current.Orders[selected].Lines.Single().Quantity == 3,
+                "Retry advances exactly one change after I/O failure");
         }
 
         CheckOrderPages();
@@ -174,6 +186,17 @@ internal static class Checks
     {
         Require(Book.Empty.Add(products, 1, For(5, 3), out var one) == null, "Existing allocation");
         Require(one.Add(products, 2, For(10), out var old) == null, "Independent allocation");
+        // The other order holds 10 of 40. Replacement may use 30, regardless of its old 8.
+        for (int units = 1; units <= 40; units++)
+        {
+            var error = old.WithOrder(products, 1, For(units), out var state);
+            Require(units <= 30
+                ? error is null && state.Reserved[1] == units + 10 && state.Orders[1].Lines.Single().Quantity == units &&
+                    ReferenceEquals(old.Orders[2], state.Orders[2])
+                : error != null && ReferenceEquals(old, state) && state.Reserved[1] == 18,
+                $"Replacement of order 1 by {units} units");
+        }
+
         Draft Change(int units) => new("North", [new(41, 1, 20), new(5, 2, 1), new(7, 1, units)]);
         foreach (var draft in new[] { Change(11), Change(10) with { Lines = [new(5, 2, 1), new(7, 1, 31)] },
                  new Draft("North", [new(41, 1, 1), new(5, 100001, 1)]),

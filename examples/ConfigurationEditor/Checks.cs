@@ -41,8 +41,7 @@ internal static class Checks
             Require(Documents.Import(Encoding.UTF8.GetBytes(invalid)) is null, "Invalid JSON accepted");
 
         long revision = book.Revision;
-        book.Move(-1);
-        Require(book.Revision == revision, "No history movement");
+        Require(!book.Move(-1) && book.Revision == revision && book.PlanRuns == 1, "No history movement");
         Require(book.Apply(migrated) && book.PlanRuns == 2 && book.DispatchOrder.SequenceEqual([7, 7, 7, 7]),
             "Recalculate the dispatch order");
         book.Move(-1);
@@ -51,18 +50,22 @@ internal static class Checks
         Require(!book.Apply(Documents.Import(Documents.Export(original))!) && book.CanRedo && book.PlanRuns == 3,
             "No-op preserves redo");
         Require(book.Revision == revision, "Equal import keeps revision");
+        Require(book.Move(1) && ReferenceEquals(book.Current, migrated) && book.Revision == revision + 1 &&
+            book.PlanRuns == 4 && book.DispatchOrder.SequenceEqual([7, 7, 7, 7]), "Redo restores the imported plan");
+        Require(!book.Move(1) && book.Revision == revision + 1 && book.PlanRuns == 4, "No later save");
+        Require(book.Move(-1) && book.PlanRuns == 5, "Return to the original plan");
         var renamed = Settings.Accept(original.Edit() with
         {
             Queues = [original.Queues[0] with { Name = "同期" }, original.Queues[1]]
         })!;
-        Require(book.Apply(renamed) && !book.CanRedo && book.PlanRuns == 3, "Rename preserves the plan only");
+        Require(book.Apply(renamed) && !book.CanRedo && book.PlanRuns == 5, "Rename preserves the plan only");
         for (int i = 0; i < 25; i++) book.Apply(i % 2 == 0 ? original : renamed);
         for (int i = 0; i < 20; i++)
         {
             Require(book.CanUndo, "Last 20 changes available");
             book.Move(-1);
         }
-        Require(!book.CanUndo && book.PlanRuns == 3, "History capacity");
+        Require(!book.CanUndo && book.PlanRuns == 5, "History capacity");
 
         QueueReasons(Require);
         DuplicateQueueKeys(Require);
@@ -119,6 +122,9 @@ internal static class Checks
         require(rejected is null && issues is [{ Code: "Total", Value: 8, Capacity: 7 } issue] &&
             issue.Rule?.Members is ["Allocated", "Capacity"] && issue.Paths.SequenceEqual([limit, slotsA, slotsB]),
             "One rejection relates the capacity to both queue keys");
+        require(DraftRules.Describe(issues[0], false) == "Capacity is 7. The queues need at least 8 slots." &&
+            DraftRules.Describe(issues[0], true) == "上限は 7 枠です。8 枠以上にしてください。",
+            "Keep the localized diagnostic for the rejected settings");
         require(Documents.Import(Documents.Serialize(draft.Pool, draft.Queues), out var imported) is null &&
             imported is [{ Code: "Total", Value: 8, Capacity: 7 }] && imported[0].Paths.SequenceEqual(issues[0].Paths),
             "Import reports the same cause without publishing settings");

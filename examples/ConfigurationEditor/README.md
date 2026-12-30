@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Product guides](https://immutive.github.io/Immutive/)
 
-**Change worker limits and queue allocations together, then save only a valid configuration.** The Blazor Server and standalone WebAssembly hosts share the same editor and use the public APIs of all four libraries.
+**Change worker limits and queue allocations together, then save only a valid configuration.** The Blazor Server and standalone WebAssembly hosts share the same editor.
 
 [Orders & inventory](../BusinessDataManagement/) covers large catalogues and cross-order reservations. Import checks the saved revision even when undo restores the original settings.
 
@@ -63,7 +63,7 @@ If two queues share an ID and one requests 65 slots, `Settings.Evaluate` reports
 - [Model.cs](Model.cs) separates incomplete edits in `Draft` from accepted `Settings`. Immutability warnings fail the build. Invariants generates `Budget.TryCreate` for the limits and total. ValueCollections supplies ordered equality through `ValueArray`.
 - [Workspace.razor](Workspace.razor) connects a StructuralView session generated from the C# types to a form and grid. The standard Capacity input uses `Hint` for “/ 64” and `InputMode` for the numeric keyboard. The application maps violations to cells, translates labels, manages IDs and calculates the total. It converts between `ImmutableArray` in the editor and `ValueArray` in the saved settings.
 - [DraftRules.cs](DraftRules.cs) shows one violation on three cells when queues request 5 and 3 slots against a capacity of 7. The rule declares both `Allocated` and `Capacity` in `Members`, so the app includes the capacity path alongside the contributing queue IDs. When the sum exceeds 64, raising Capacity cannot fix it. Only the contributing Slots cells show that total error. Select an error to return to its cell, even after moving the row. Unparseable slot counts defer the total check while the minimum and capacity check remains active. Save and import rerun the same rules on the whole draft. `Settings.Evaluate` returns either accepted settings or the reasons and affected paths in one pass.
-- [Documents.cs](Documents.cs) uses System.Text.Json for import, migration and export. Explicit dependencies on IDs, order and slots determine when to rebuild the dispatch cycle. The example does not infer dependencies or prove contracts.
+- [Documents.cs](Documents.cs) uses System.Text.Json for import, migration and export. StateMachines’ `History<Settings>` tracks the last 20 saved changes and advances the revision on save, undo and redo. The editor skips equal settings before calling `Record`, preserving redo. It rebuilds the dispatch cycle only when queue IDs, order or slots change.
 
 ## Verify
 
