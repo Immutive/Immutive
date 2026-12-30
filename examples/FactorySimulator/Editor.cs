@@ -200,17 +200,40 @@ internal sealed partial class Editor
         _ => null
     };
 
+    // Follow the same containment edges as Parent, from the root down. Keys are
+    // unique within a table, not across tables. A product reference is not ownership.
+    private static HashSet<Cell> Subtree(Draft d, Cell root)
+    {
+        var rows = new HashSet<Cell> { root };
+        void Include(string parent, int parentId, string child, int id)
+        {
+            if (rows.Contains(new(parent, parentId, ""))) rows.Add(new(child, id, ""));
+        }
+        if (root.Table == "Lines")
+            foreach (var s in d.Steps) Include("Lines", s.LineId, "Steps", s.Id);
+        if (root.Table is "Lines" or "Steps")
+            foreach (var m in d.Machines) Include("Steps", m.StepId, "Machines", m.Id);
+        if (root.Table is "Lines" or "Steps" or "Machines")
+            foreach (var r in d.Rates) Include("Machines", r.MachineId, "Rates", r.Id);
+        if (root.Table == "Shifts")
+            foreach (var b in d.Breaks) Include("Shifts", b.ShiftId, "Breaks", b.Id);
+        return rows;
+    }
+
     private static Draft Overlay(Draft before, Draft after, Cell root)
     {
+        // A deleted child exists only in the original and an added one only in the draft.
+        var previous = Subtree(before, root);
+        var current = Subtree(after, root);
         ImmutableArray<T> Merge<T>(string table, ImmutableArray<T> original, ImmutableArray<T> edited, Func<T,int> key)
         {
-            bool Selected(Draft d, T r) => Includes(d, root, new(table, key(r), ""));
+            bool Selected(HashSet<Cell> scope, T r) => scope.Contains(new(table, key(r), ""));
             // A parent may reorder its own children while also removing or adding
             // some. Preserve that interleaving only when the other keys still match.
             if (table != root.Table)
             {
-                var outside = original.Where(r => !Selected(before, r)).ToArray();
-                if (outside.Select(key).SequenceEqual(edited.Where(r => !Selected(after, r)).Select(key)))
+                var outside = original.Where(r => !Selected(previous, r)).ToArray();
+                if (outside.Select(key).SequenceEqual(edited.Where(r => !Selected(current, r)).Select(key)))
                 {
                     var saved = outside.ToDictionary(key);
                     return [.. edited.Select(r => saved.GetValueOrDefault(key(r), r))];
@@ -219,11 +242,11 @@ internal sealed partial class Editor
             // A step's position belongs to its line. Fill only the selected slots in
             // committed order, then append additions. Never infer a position from a
             // neighbouring row that might itself be pending deletion or movement.
-            var selected = new Queue<T>(edited.Where(r => Selected(after, r)));
+            var selected = new Queue<T>(edited.Where(r => Selected(current, r)));
             var rows = ImmutableArray.CreateBuilder<T>();
             foreach (var row in original)
             {
-                if (!Selected(before, row)) rows.Add(row);
+                if (!Selected(previous, row)) rows.Add(row);
                 else if (selected.TryDequeue(out var replacement)) rows.Add(replacement);
             }
             rows.AddRange(selected);
