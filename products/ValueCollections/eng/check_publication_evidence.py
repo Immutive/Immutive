@@ -124,13 +124,22 @@ def normalize_props(data):
 
 
 # Measured at e38b863 on Linux. Only the release version is normalized.
-REVIEWED_INPUTS = {
+ANALYZER = "src/Immutive.ValueCollections.Analyzers"
+MEASURED_INPUTS = {
     ".config": "d7cfe65f8ca3d848ea9c8b58f98219946657b4dcb6b7bbef74fdee0540c74c42",
     "Directory.Build.props": "70a04822828d3df3ef418b75a0293ab4ffa0934f46f43e30d250cfb7fa4a7d74",
     "Directory.Build.targets": "a7eeccea5074684e557ffdddd2c241b5aabdc69d92e1ff25bb6665bafa2f4a3a",
     "benchmarks": "90522c6b48c79db53c7b46a89d84502b23b7158ddb1a117484feb5becee5019f",
     "global.json": "56e13cab5fc8bfcb4b5622bd54cbe1be3c0ec095b4b6e562ee0b4ae66f0f1056",
-    "src": "0d79085bb1e2e6e81fc74598601ca8405ee3b718d7f5bc7eea8c96a7eecf57da"
+    "src": "721d0c2367b97f7818ac58d01fc80baacd0840483d050f5ddcf557b0b32724f7",
+    ANALYZER: "51eb2156892de9a80cd4a91452c529a7fa0d10920b2ee0487eedef7b82ca30fe",
+}
+
+# #547 changes only build diagnostics. The published runtime measurements
+# still refer to e38b863. Pin the reviewed analyzer separately from that run.
+REVIEWED_INPUTS = {
+    **MEASURED_INPUTS,
+    ANALYZER: "307ef4db783f8f1d451be07be9d100631abd141342a7b80d008395ba4ee154c0",
 }
 
 
@@ -147,7 +156,7 @@ def committed_inputs(root, head="HEAD"):
         data = git(root, "cat-file", "blob", oid.decode())
         if path == b"Directory.Build.props":
             data = normalize_props(data)
-        group = path.split(b"/", 1)[0].decode()
+        group = ANALYZER if path.startswith(ANALYZER.encode() + b"/") else path.split(b"/", 1)[0].decode()
         digest = hashes.setdefault(group, hashlib.sha256())
         digest.update(mode + b" " + path + b"\0" + hashlib.sha256(data).digest())
     return {group: digest.hexdigest() for group, digest in hashes.items()}
