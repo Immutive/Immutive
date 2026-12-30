@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.8" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.9" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -456,6 +456,55 @@ Missing: missing
 - `FirstOrDefault`、`Aggregate`、数値の `Sum`、`Min`、`Max` を扱います。整数の合計のあふれ、空かもしれない列への最小値・最大値や初期値なしの集約は PURE002 の対象です。例の集計は long の通常の加算です。業務上あふれを禁止する場合は別途上限を検証します。
 - `ImmutableDictionary` と `ImmutableHashSet` の操作はスカラーを使い、`Empty` または対応する `Create` から既定の比較方法で構築した場合に限定します。外部の辞書や集合に持ち込まれた比較器は信頼しません。外に渡らないローカルの `StringBuilder` には限定した Append と ToString を使えます。
 
+### beta.9 で送料を含む金額を検査する
+
+[ShippingRules](examples/ShippingRules/Program.cs) は下書きの数量を変更しても、確定済みの数量で計算します。ローカルフィードから復元した後に `dotnet run --project examples/ShippingRules -c Release` を実行します。
+
+```csharp
+using Immutive.Purity;
+
+var invoice = new Invoice(200, 3);
+Console.WriteLine(invoice.Total(new Shipping(true)));
+invoice.DraftUnits = 5;
+Console.WriteLine(invoice.Total(new Shipping(false)));
+
+sealed class Invoice(int price, int units)
+{
+    public int Price { get; } = price;
+    public int Units { get; } = units;
+    public int DraftUnits { get; set; }
+
+    [Pure]
+    public int Total(Shipping shipping) => Price * Units + shipping.Pick(Fees.Flat, 0);
+}
+
+readonly record struct Shipping(bool Required)
+{
+    public T Pick<T>(T charge, T none) => Required ? charge : none;
+}
+
+static class Fees
+{
+    public static readonly int Flat = Packing.Cost + 1;
+}
+
+static class Packing
+{
+    public static int Cost { get; } = 7;
+}
+```
+
+1回目は送料8を加えます。2回目は元の3個を使い、送料を加えません。
+
+```text
+608
+600
+```
+
+- `Invoice.Total` は同じコンパイルの非ジェネリックな sealed クラスで保存値を直接読みます。引数に対する一部の非仮想メソッドや getter にも対応します。実際の読み取り、null の可能性、呼び出した本体を検査します。他のフィールドは可変でも構いません。オブジェクト全体を返したりキャッシュしたりできる保証はありません。`Units` を `DraftUnits` に置き換えると可変状態を読み、PURE003 が出ます。
+- `Shipping.Pick<T>` では検証済みの受信者と具体的な型引数を呼び出しごとに調べます。型引数をそのまま渡して対応する readonly struct を返す汎用ヘルパーもたどれます。自分自身の readonly struct を返す静的ファクトリでは、未確定の型引数を受け渡し、格納、null 検査に使えます。任意の型引数の不変性は保証しません。検査する呼び出し側では具体的な値の型を確認します。検査していない呼び出し元や一般の仮想呼び出しは保証外です。
+- `Fees.Flat` は `Packing.Cost` に依存します。partial の別の宣言も含め、参照先のソース型ごとに暗黙の静的初期化を検査します。readonly フィールドや get 専用の自動プロパティを使う一部のスカラー式に対応します。同じ型の中では同じ部分宣言内で先に初期化した値だけを参照できます。明示的な静的コンストラクター、循環、未対応の呼び出し、例外の可能性がある初期化は未確認です。`7` を `Environment.TickCount` に変えると PURE003 が出ます。
+
 ### 標準の値と外部の実装
 
 - 符号付き・符号なしの8～64ビット整数、char、float、double、decimal、Math と MathF の一部、Ordinal 系の検索、固定カルチャーの一部の数値変換、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid の値操作に対応します。Nullable、値タプル、KeyValuePair は要素も調べます。時刻、乱数、現在のカルチャーやローカルタイムゾーンに依存する処理を一括で許可しません。
@@ -463,7 +512,7 @@ Missing: missing
 - Roslyn が参照先のコンパイルを直接提供するときは、非ジェネリック型の公開静的メソッドと getter の本体を再検査できます。beta.8 では Purity 未導入の C# プロジェクトも、呼び出しごとに実装を検査します。導入済みの参照先ではメンバーや型に付けた `[Pure]` または参照先の `[assembly: PureByDefault]` で対象を選びます。引数は値渡しのスカラー型が対象です。戻り値はスカラー型または同期メソッドの void に限ります。元の解析上限の範囲でプロジェクト参照を最大3段までたどります。各依存先について、呼び出し元も同じコンパイルを直接参照していることが条件です。参照先の信頼宣言や診断の抑制は引き継ぎません。
 - 例えば表示用ライブラリで PureByDefault を有効にし、`public static string Pressed(bool active) => active ? "true" : "false";` を公開すると、ソースを参照できる利用側で呼び出しを検査できます。実装を時計の読み取りに変更すると、利用側の呼び出し位置で PURE001 を報告します。DLL だけを参照するビルドでは PURE003 が残ることがあります。IDE とコマンドラインの参照形式を確認してください。ソース参照で従来の PURE003 が PURE001 に変わることがあります。PURE003 だけを抑制していた場合、検出された副作用が新たに報告されます。
 - 検査範囲は選んだメソッドとそこからたどる呼び出しです。アセンブリの読み込み、モジュール初期化子、呼び出し前に動くコードは別に確認します。例えば、数値を2倍するだけのメソッドでも、モジュールの初期化時にログが書かれる場合があります。
-- 通常のビルドでは ProjectReference でも DLL しか見えないことがあります。信頼できる実装 DLL はソース一式の [CheckBody](tools/CheckBody/README.ja.md) で個別に調べられます。単純な計算などに限り、本体と SHA-256 を確認できます。検査結果から信頼宣言は生成せず、ビルドの PURE003 は残ります。
+- 通常のビルドでは ProjectReference でも DLL しか見えない場合があります。信頼できる実装 DLL を [CheckBody](tools/CheckBody/README.ja.md) で検査できます。対応する命令だけを使うメソッドに限り、確認した SHA-256 と `--assume` を渡すと署名とモジュール ID を固定した宣言を出力します。内容を確認して利用側に追加してください。使用時に PURE005、モジュール ID の不一致や参照専用 DLL では PURE004 が出ます。配布時のファイルは別途照合してください。
 - 検討済みの実装 DLL に信頼を限定するには `dotnet run --file eng/ModuleId.cs -- path/to/Library.dll` でモジュール ID を読み、`AssumePure` または各 `AssumePureWhen` の末尾に `ModuleVersionId = "取得したGUID"` を追加します。参照専用 DLL や不一致は PURE004、信頼を使う呼び出しは PURE005 です。ID は実装の証明や署名ではありません。参照した実物と実行時の配布物は利用側でも照合してください。
 
 ### 既存コードへの導入
@@ -484,7 +533,7 @@ System.Exception、InvalidOperationException、ArgumentException、ArgumentNullE
 
 - 通常のメソッド、インスタンスコンストラクター、プロパティ、getter、ラムダ式、クラス、構造体に `Immutive.Purity.PureAttribute` を付けます。同じ短い名前の別属性は対象外です。同じコンパイル内のヘルパーや対応する getter は属性がなくてもたどります。
 - bool、前述の数値と標準型、string、列挙型、検証したモデルの戻り値、これらの型の値渡し引数と前述の入力に対応します。上記の範囲外のジェネリック型、循環を含むモデル、未対応のフィールドは未確認です。入力の検査では型、型引数とフィールドを合わせて256件まで調べます。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。
-- 未対応のシグネチャや外部実装、型初期化、再帰、解析の上限到達は PURE003 です。検査対象のメンバーやラムダ式ごとに演算4,096件、探索の深さ128段を上限とします。個々の事前判定は値渡し引数について、最大256ステップ、論理条件の深さ64まで調べます。条件を確認できない場合は診断が残ります。
+- 未対応のシグネチャや外部実装、未対応の型初期化、再帰、解析の上限到達は PURE003 です。検査対象のメンバーやラムダ式ごとに演算4,096件、探索の深さ128段を上限とします。個々の事前判定は値渡し引数について、最大256ステップ、論理条件の深さ64まで調べます。条件を確認できない場合は診断が残ります。
 - 診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。
 - このディレクトリで `python3 -B eng/ci.py` を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。
 
@@ -531,8 +580,8 @@ public static class Shipping
 
 この開発候補では、属性の名前・引数・適用先と PURE001～PURE006 の ID・既定の重大度を互換性の基準として検査します。診断文の表現や解析の精度は変わり得ます。診断を機械処理するときは ID を使ってください。Roslyn のワークスペースに加え、Linux の VS Code と Microsoft 製 C# 拡張で、未保存の変更、取り消し、あふれの修正を自動検査しました。他の IDE は未確認です。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.8.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.9.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
 
-信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.7.nupkg` で指定すると、未導入・beta.7・beta.8 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
+信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.8.nupkg` で指定すると、未導入・beta.8・beta.9 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
 
 品質記録の `census.json` には4製品の通常メソッドごとの診断が入ります。比較版を指定すると、同じ入力を照合して `baseline-census.json` も作成します。主な理由と重複する署名の特徴は別々に読んでください。意図的に入出力や状態変更を行うメソッドも含まれます。

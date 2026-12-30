@@ -19,7 +19,7 @@ internal sealed partial class Inspection
             return;
         }
 
-        if (!Row(type) || method.Parameters.Any(p => p.RefKind != RefKind.None || !Input(p.Type)))
+        if (!Row(type) || method.Parameters.Any(p => p.RefKind != RefKind.None || !StorageInput(p.Type)))
             Report(PurityAnalyzer.Unknown, site, "unverified storage or constructor parameter");
 
         // A zero-initialized struct has no executable initializers. For a

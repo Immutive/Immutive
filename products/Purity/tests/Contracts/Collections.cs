@@ -60,8 +60,10 @@ internal static class Collections
             await Check($"{shape} spread missing precondition", $"[Pure] static {shape}<int> Build({shape}<int> a) => [..a];", risk);
             await Check($"{shape} mutable enumeration", build + $"{shape}<int>.Empty.AddRange(State.Buffer);", unknown);
             await Check($"{shape} interception", build + $"{shape}.Create(x);", unknown, $"{shape}.Create(x)", intercept: true);
-            await Check($"{shape} lookalike static factory", build + $"{shape}.Create(x);", unknown,
+            await Check($"{shape} lookalike static factory", build + $"{shape}.Create(x);", risk,
                 extra: $"static class {shape} {{ public static System.Collections.Immutable.{shape}<T> Create<T>(T x) => throw new Exception(); }}");
+            await Check($"{shape} lookalike factory with effect", build + $"{shape}.Create(x);", effect, "Environment.TickCount",
+                extra: $"static class {shape} {{ public static System.Collections.Immutable.{shape}<T> Create<T>(T x) {{ _ = Environment.TickCount; return default!; }} }}");
         }
         await Check("fixed arguments inspected", "[Pure] static ImmutableArray<int> Copy() => ImmutableArray.Create(1, State.Value);",
             effect, "State.Value");

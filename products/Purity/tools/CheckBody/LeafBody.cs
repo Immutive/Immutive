@@ -5,11 +5,18 @@ using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
 
 // Offline observation of trusted, valid C# compiler output only. Never loaded
-// into the analyzer, never used to create a contract or suppress a diagnostic.
+// into the analyzer. The optional declaration still reports a trust boundary.
 internal static class LeafBody
 {
-    public static string Inspect(ImmutableArray<byte> image, string type, string method)
+    public static string Inspect(ImmutableArray<byte> image, string type, string method) =>
+        Inspect(image, type, method, false, out _);
+
+    public static string Review(ImmutableArray<byte> image, string type, string method, out string? declaration) =>
+        Inspect(image, type, method, true, out declaration);
+
+    private static string Inspect(ImmutableArray<byte> image, string type, string method, bool review, out string? declaration)
     {
+        declaration = null;
         using var pe = new PEReader(image);
         if (pe.PEHeaders.CorHeader is not { Flags: var flags, ManagedNativeHeaderDirectory.Size: 0 } ||
             (flags & CorFlags.ILOnly) == 0 || !pe.HasMetadata) return "image";
@@ -55,14 +62,44 @@ internal static class LeafBody
         int count = signature.ReadCompressedInteger();
         if (count > 16 || signature.RemainingBytes != count + 1) return "signature";
         var result = Scalar(signature.ReadSignatureTypeCode());
-        var args = new char[count];
-        for (int i = 0; i < count; i++) args[i] = Scalar(signature.ReadSignatureTypeCode());
+        var parameters = new SignatureTypeCode[count];
+        for (int i = 0; i < count; i++) parameters[i] = signature.ReadSignatureTypeCode();
+        var args = Array.ConvertAll(parameters, Scalar);
         if (result == '?' || args.Contains('?')) return "signature";
         var body = pe.GetMethodBody(target.RelativeVirtualAddress);
         if (!body.LocalSignature.IsNil || !body.ExceptionRegions.IsEmpty ||
             body.MaxStack > 32 || body.Size > 4096) return "body";
-        return Check(reader, body.GetILReader(), args, result, body.MaxStack) ? "within-subset" : "operation";
+        if (!Check(reader, body.GetILReader(), args, result, body.MaxStack)) return "operation";
+        if (review)
+        {
+            // Use the same snapshot for the code, signature and pin. Restrict
+            // spellings before writing C# and escape even reserved keywords.
+            var parts = type.Split('.');
+            if (!Identifier(method) || !parts.All(Identifier)) return "identifier";
+            var id = reader.GetGuid(reader.GetModuleDefinition().Mvid);
+            if (id == Guid.Empty) return "module";
+            var owner = "global::@" + string.Join(".@", parts);
+            var parameterList = string.Concat(parameters.Select(t => $", typeof({Keyword(t)})"));
+            declaration = $"[assembly: global::Immutive.Purity.AssumePureAttribute(typeof({owner}), " +
+                          $"\"{method}\"{parameterList}, ModuleVersionId = \"{id:D}\")]";
+        }
+        return "within-subset";
     }
+
+    private static bool Identifier(string value) =>
+        value.Length > 0 && !char.IsAsciiDigit(value[0]) && value.All(c => c == '_' || char.IsAsciiLetterOrDigit(c));
+
+    // Stack categories alone lose the difference between bool, int and uint.
+    private static string Keyword(SignatureTypeCode code) => code switch
+    {
+        SignatureTypeCode.Boolean => "bool",
+        SignatureTypeCode.Int32 => "int",
+        SignatureTypeCode.UInt32 => "uint",
+        SignatureTypeCode.Int64 => "long",
+        SignatureTypeCode.UInt64 => "ulong",
+        SignatureTypeCode.String => "string",
+        _ => throw new InvalidOperationException("Unsupported parameter type.")
+    };
 
     private static char Scalar(SignatureTypeCode code) => code switch
     {

@@ -1,4 +1,4 @@
-"""Compare clean builds with no Purity, beta.7 and the current candidate."""
+"""Compare clean builds with no Purity, beta.8 and the current candidate."""
 import argparse
 from hashlib import sha256
 from itertools import permutations
@@ -135,7 +135,7 @@ def measure(temp, runners, size, rounds):
 def compare(temp, package, baseline, rounds, companion):
     perf.setup(temp)
     runners, versions = {}, {}
-    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.7")
+    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.8")
     runners["package"], versions["package"] = perf.install(temp, package)
     sibling = immutable(temp, companion)
     fixed = digest(sibling)

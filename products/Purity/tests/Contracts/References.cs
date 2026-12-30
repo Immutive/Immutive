@@ -71,7 +71,7 @@ internal static class References
             await Call("", "public static int Rate => 3;", "PURE003", "Cost.Rate");
             await Call(defaults, "public static int Rate => System.Environment.TickCount;", "PURE001", "Cost.Rate");
             await Call("[Pure]", "public static int Rate { [Impure] get => 3; }", "PURE001", "Cost.Rate");
-            await Call(defaults, "public static int Rate { get; } = 3;", "PURE003", "Cost.Rate");
+            await Call(defaults, "public static int Rate { get; } = 3;", null, "Cost.Rate");
             await Call(defaults, "public static int Rate { get; set; }", "PURE001", "Cost.Rate");
             await Call(defaults, """
                 public static int Rate {

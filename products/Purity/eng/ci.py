@@ -229,10 +229,10 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    _, check, rule, external, snapshot, defaults, construction, projection, delivery, setup["inputs"] = [
+    _, check, rule, external, snapshot, defaults, construction, projection, delivery, shipping, setup["inputs"] = [
         code for lang, code in english if lang == "csharp"]
     (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
-     setup["defaults-output"], setup["construction-output"], setup["projection-output"], setup["delivery-output"]) = [
+     setup["defaults-output"], setup["construction-output"], setup["projection-output"], setup["delivery-output"], setup["shipping-output"]) = [
         code for lang, code in english if lang == "text"]
     for example, snippet in (("QuickStart", check), ("InvariantRules", rule)):
         program = (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8")
@@ -243,7 +243,7 @@ def inspect_package(package):
     if snapshot not in (ROOT / "examples/SnapshotRules/Program.cs").read_text(encoding="utf-8"):
         raise ValueError("The guides differ from the executable SnapshotRules example")
     for example, program in (("DefaultRules", defaults), ("ConstructionRules", construction),
-                             ("ProjectionRules", projection), ("DeliveryRules", delivery)):
+                             ("ProjectionRules", projection), ("DeliveryRules", delivery), ("ShippingRules", shipping)):
         if program != (ROOT / "examples" / example / "Program.cs").read_text(encoding="utf-8"):
             raise ValueError(f"The guides differ from the executable {example} example")
     return setup
@@ -375,6 +375,7 @@ def consume(package, root, sdk, framework, examples):
     check_construction(package, root, sdk, framework, examples)
     check_projection(package, root, sdk, framework, examples)
     check_delivery(package, root, sdk, framework, examples)
+    check_shipping(package, root, sdk, framework, examples)
     root = root / "QuickStart"
     root.mkdir()
     shutil.copy(EXAMPLE / "QuickStart.csproj", root)
@@ -635,6 +636,14 @@ def verify_model(package, root, sdk, framework, examples, name, output_key, comp
     return edit
 
 
+def check_shipping(package, root, sdk, framework, examples):
+    edit = verify_model(package, root, sdk, framework, examples, "ShippingRules", "shipping-output")
+    edit("mutable read", lambda s: s.replace("Price * Units", "Price * DraftUnits"),
+         [("Invoice.Total", "PURE003", "warning")])
+    edit("initializer", lambda s: s.replace("= 7;", "= Environment.TickCount;"),
+         [("Invoice.Total", "PURE003", "warning")])
+
+
 def check_invariants(package, root, examples):
     # This optional integration uses both products from a full repository checkout.
     project = ROOT.parent / "StructuralView/src/Immutive.Invariants/Immutive.Invariants.csproj"
@@ -680,6 +689,16 @@ def check_body():
         if run.returncode != int(expected != "within-subset") or json.loads(run.stdout) != dict(
                 sha256=digest, type="DisplayFixture", method=method, result=expected):
             raise ValueError(f"Unexpected offline inspection of {method}: {run.stdout}")
+    # Never print a C# declaration for an unpinned or unsupported input.
+    for method, pin, status in (("Pressed", [], 2), ("Pressed", ["0" * 64], 1),
+                                ("ReadClock", [digest], 1), ("Pressed", [digest.lower()], 0)):
+        run = subprocess.run(["dotnet", reader, dll, "DisplayFixture", method, *pin, "--assume"],
+                             cwd=ROOT, text=True, capture_output=True)
+        if run.returncode != status or (status and run.stdout):
+            raise ValueError(f"Unexpected declaration for {method}: {run.stdout} {run.stderr}")
+        if not status and (not run.stdout.startswith(f"// Reviewed implementation SHA-256 {digest}\n")
+                           or 'typeof(global::@DisplayFixture), "Pressed", typeof(bool), ModuleVersionId = "' not in run.stdout):
+            raise ValueError(f"Missing module-bound declaration: {run.stdout}")
 
 
 def main():

@@ -57,7 +57,7 @@ internal static class EncodingContracts
             extra: $"internal static class Other {{ {field} static int X = Environment.TickCount; }}");
         await Check("public slot", field.Replace("internal", "public"), count, unknown);
         await Check("ordinary field", "internal static readonly string Prefix = \"safe\";",
-            "[Pure] static int Read() => 1;", unknown);
+            "[Pure] static int Read() => 1;", null);
         await Check("unchecked byte format", field, encode.Replace("X2", "Q"), risk);
         await Check("ambient format", field, encode.Replace("CultureInfo.InvariantCulture", "CultureInfo.CurrentCulture"), unknown);
         await Check("effect in loop", field, encode.Replace("(char)b", "(char)Environment.TickCount"), effect, "Environment.TickCount");

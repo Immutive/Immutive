@@ -184,7 +184,8 @@ internal sealed partial class Inspection
         if (source is ILocalReferenceOperation local && StableInitializer(local.Local) is { } syntax &&
             Model(syntax.SyntaxTree).GetOperation(syntax, token) is IVariableInitializerOperation initializer &&
             InitializedResult(initializer.Value)) return;
-        if (source is IPropertyReferenceOperation property && !StoredProperty(property.Property))
+        if (source is IPropertyReferenceOperation property &&
+            limitedReads?.Contains(property) != true && !StoredProperty(property.Property))
         {
             Report(PurityAnalyzer.Unknown, source.Syntax.GetLocation(), "store the computed collection in a local before checking it");
             return;
@@ -201,13 +202,15 @@ internal sealed partial class Inspection
     }
 
     // Two reads of a stored member must refer to the same owner. A check
-    // against orderA.Lines says nothing about orderB.Lines.
+    // against orderA.Lines says nothing about orderB.Lines. Both projections
+    // must identify actual storage. Computed getters are never recorded.
     private bool SameSource(IOperation source, IOperation other)
     {
         if (source is IMemberReferenceOperation { Instance: { } left } a &&
             other is IMemberReferenceOperation { Instance: { } right } b &&
             SymbolEqualityComparer.Default.Equals(a.Member, b.Member) &&
-            (a.Member is IPropertySymbol p && StoredProperty(p) ||
+            (limitedReads?.Contains(a) == true && limitedReads.Contains(b) ||
+             a.Member is IPropertySymbol p && StoredProperty(p) ||
              a.Member is IFieldSymbol { IsReadOnly: true } field && Row(field.ContainingType)))
             return SameReceiver(left, right);
         return SameReceiver(source, other);
