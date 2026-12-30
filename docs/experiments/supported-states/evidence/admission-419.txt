@@ -1,0 +1,15 @@
+Business boundaries, admission and crash graphs passed.
+Independent checks passed: 380 transitions, 20 verdicts, 15 graph sizes.
+Parallel: 32768 states, 196608 labelled transitions
+Serial: 512 states, 1152 labelled transitions
+Ordered: 36 states, 76 labelled transitions
+Matched 221442 labelled transitions across 15 cases.
+Shared stock 5: 2276 states with receipt order, 512 projected
+Shared stock 1: 36 states with receipt order, 36 projected
+A phase | ordered | shared 5 | shared 1 | independent
+Idle0 | A | ABCDE | ABCDE | ABCDE
+Sending0 | - | - | - | BCDE
+Uncertain0 | - | - | - | BCDE
+Uncertain1 | - | - | - | BCDE
+Done1 | B | BCDE | - | BCDE
+False independence: A applied, reboot, B applied. Two effects for one unit.

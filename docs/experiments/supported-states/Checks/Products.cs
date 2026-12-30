@@ -29,7 +29,7 @@ internal static class Products
         }
         var rank = Enumerable.Range(0, nodes.Length).Select(Rank).ToArray();
 
-        Count? Explore(int jobs, Admission policy, int budget)
+        Count? Explore(int jobs, Admission policy, int budget, TextWriter? observed = null)
         {
             // 3 bits per slot encode the eight nodes, including hidden external facts.
             var pending = new Queue<int>();
@@ -38,8 +38,14 @@ internal static class Products
             pending.Enqueue(0);
             var phases = new Phase[jobs];
             int At(int value, int slot) => (value >> (slot * 3)) & 7;
-            void Add(int next)
+            string Describe(int value) => string.Join('|', Enumerable.Range(0, jobs).Select(i =>
             {
+                var node = nodes[At(value, i)];
+                return $"{node.Phase}{node.Writes}";
+            }));
+            void Add(int source, int slot, string action, int next)
+            {
+                observed?.WriteLine($"{jobs},{policy},{Describe(source)},{slot},{action},{Describe(next)}");
                 transitions++;
                 if (seen.Add(next)) pending.Enqueue(next);
             }
@@ -55,7 +61,7 @@ internal static class Products
                     unfinished |= phases[i] != Phase.Done;
                     restarted |= reboot[id] << (3 * i);
                 }
-                Add(restarted);
+                Add(value, -1, "PowerLoss", restarted);
                 for (int i = 0; i < jobs; i++)
                 {
                     int id = At(value, i);
@@ -67,7 +73,7 @@ internal static class Products
                             recoveryEnabled = true;
                             if (rank[to] >= rank[id]) throw new InvalidOperationException("Nondecreasing rank");
                         }
-                        Add(value ^ ((id ^ to) << (3 * i)));
+                        Add(value, i, action, value ^ ((id ^ to) << (3 * i)));
                     }
                 }
                 if (unfinished != recoveryEnabled) throw new InvalidOperationException("Deadlock");
@@ -77,11 +83,13 @@ internal static class Products
         }
 
         using var output = File.CreateText(Path.Combine(folder, "counts.csv"));
+        using var observed = File.CreateText(Path.Combine(folder, "admission.csv"));
+        observed.WriteLine("jobs,policy,source,slot,action,target");
         output.WriteLine("jobs,policy,states,edges");
         for (int n = 1; n <= 5; n++)
         foreach (Admission policy in Enum.GetValues<Admission>())
         {
-            var count = Explore(n, policy, 40_000) ?? throw new InvalidOperationException("Inconclusive");
+            var count = Explore(n, policy, 40_000, observed) ?? throw new InvalidOperationException("Inconclusive");
             output.WriteLine($"{n},{policy},{count.States},{count.Edges}");
         }
         if (Explore(5, Admission.Parallel, 1000) != null ||
