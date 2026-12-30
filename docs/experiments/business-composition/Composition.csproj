@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <ProductsDir>../../../products</ProductsDir>
+    <SV>$(ProductsDir)/StructuralView/src</SV>
+    <Orders>../../../examples/BusinessDataManagement</Orders>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="obj/prior/*.cs" />
+    <Compile Include="$(Orders)/Catalog.cs;$(Orders)/Ledger.cs;$(Orders)/Model.cs;$(Orders)/Store.cs;$(Orders)/Wire.cs" />
+    <ProjectReference Include="$(SV)/StructuralView.Editing/StructuralView.Editing.csproj" />
+    <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj;$(ProductsDir)/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(ProductsDir)/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+</Project>

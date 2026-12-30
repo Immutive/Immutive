@@ -1,0 +1,82 @@
+Device: generate 60 in 79.576 ms/5976 B, check 16.434 ms/168 B (single run).
+Device: 640 profiles, 30720 histories, 5 sufficient, false guarantees ignoring scope=5, mismatches=0. Surviving rules: Logged, Sound, Durable, Scoped, ApplyNew, SkipSeen.
+Import: generate 60 in 0.035 ms/1272 B, check 1.885 ms/168 B (single run).
+Import: 640 profiles, 30720 histories, 5 sufficient, false guarantees ignoring scope=5, mismatches=0. Surviving rules: Logged, Sound, Durable, Scoped, ApplyNew, SkipSeen.
+Declared 4 ticks: age at effect 0 -> 1 write, age 1 -> 2 writes; restart without record -> 2 writes, unscoped B/job -> 0 writes for A/job.
+Report: same revision and counts; reversed keys match, changed or duplicate keys contradict, missing / cycle / empty carry no evidence.
+operation,round,method,count,ns/op,allocated B/op
+receiver-analysis,0,manual,100000,4.1,0.0
+receiver-analysis,0,composed,100000,35.4,0.0
+receiver-analysis,1,composed,100000,37.7,0.0
+receiver-analysis,1,manual,100000,3.1,0.0
+receiver-analysis,2,manual,100000,3.0,0.0
+receiver-analysis,2,composed,100000,89.2,0.0
+receiver-analysis,3,composed,100000,48.7,0.0
+receiver-analysis,3,manual,100000,4.0,0.0
+receiver-analysis,4,manual,100000,21.5,0.0
+receiver-analysis,4,composed,100000,55.1,0.0
+receiver-analysis,5,composed,100000,62.3,0.0
+receiver-analysis,5,manual,100000,4.0,0.0
+SQLite: (3,2) -> reject A4 -> B1 -> stale no-op -> reload -> ABORT -> B2 -> conflict -> reload -> reject A4 -> correct A2 -> reopen (2,2) v5. Draft commits attempted=5.
+plan-A2,0,manual,10000,1588.3,1432.0
+plan-A2,0,composed,10000,6671.3,1432.0
+plan-A2,1,composed,10000,3829.3,1432.0
+plan-A2,1,manual,10000,1867.6,1432.0
+plan-A2,2,manual,10000,1898.6,1432.0
+plan-A2,2,composed,10000,2317.6,1432.0
+plan-A2,3,composed,10000,1888.7,1432.0
+plan-A2,3,manual,10000,1238.8,1432.0
+plan-A2,4,manual,10000,1455.0,1432.0
+plan-A2,4,composed,10000,2395.7,1432.0
+plan-A2,5,composed,10000,1773.9,1432.0
+plan-A2,5,manual,10000,1385.3,1432.0
+plan-A4,0,manual,10000,2406.6,1352.0
+plan-A4,0,composed,10000,2713.4,1352.0
+plan-A4,1,composed,10000,4127.8,1352.0
+plan-A4,1,manual,10000,6364.4,1352.0
+plan-A4,2,manual,10000,3321.2,1352.0
+plan-A4,2,composed,10000,1839.6,1352.0
+plan-A4,3,composed,10000,1372.1,1352.0
+plan-A4,3,manual,10000,1323.7,1352.0
+plan-A4,4,manual,10000,2327.8,1352.0
+plan-A4,4,composed,10000,1784.0,1352.0
+plan-A4,5,composed,10000,1495.8,1352.0
+plan-A4,5,manual,10000,1526.2,1352.0
+sqlite-write,0,manual,20,59395725.0,11200.0
+sqlite-write,0,composed,20,24475275.0,11240.0
+sqlite-write,1,composed,20,22132745.0,11240.0
+sqlite-write,1,manual,20,19704265.0,11200.0
+sqlite-write,2,manual,20,10883705.0,11200.0
+sqlite-write,2,composed,20,16685970.0,11240.0
+sqlite-write,3,composed,20,18133920.0,11240.0
+sqlite-write,3,manual,20,7901545.0,11200.0
+sqlite-write,4,manual,20,9795250.0,11200.0
+sqlite-write,4,composed,20,9449810.0,11240.0
+sqlite-write,5,composed,20,18834830.0,11240.0
+sqlite-write,5,manual,20,4153225.0,11200.0
+sqlite-stale,0,manual,20,190215.0,4424.0
+sqlite-stale,0,composed,20,222310.0,4424.0
+sqlite-stale,1,composed,20,169880.0,4424.0
+sqlite-stale,1,manual,20,167145.0,4424.0
+sqlite-stale,2,manual,20,173660.0,4424.0
+sqlite-stale,2,composed,20,149230.0,4424.0
+sqlite-stale,3,composed,20,151535.0,4424.0
+sqlite-stale,3,manual,20,136315.0,4424.0
+sqlite-stale,4,manual,20,140705.0,4424.0
+sqlite-stale,4,composed,20,147615.0,4424.0
+sqlite-stale,5,composed,20,177960.0,4424.0
+sqlite-stale,5,manual,20,210640.0,4424.0
+sqlite-recovery,0,manual,20,29791750.0,15624.0
+sqlite-recovery,0,composed,20,39402255.0,15664.0
+sqlite-recovery,1,composed,20,8123920.0,15664.0
+sqlite-recovery,1,manual,20,9375180.0,15624.0
+sqlite-recovery,2,manual,20,23143355.0,15624.0
+sqlite-recovery,2,composed,20,20546135.0,15664.0
+sqlite-recovery,3,composed,20,4382350.0,15664.0
+sqlite-recovery,3,manual,20,6326585.0,15624.0
+sqlite-recovery,4,manual,20,5311030.0,15624.0
+sqlite-recovery,4,composed,20,10179850.0,15664.0
+sqlite-recovery,5,composed,20,14885270.0,15664.0
+sqlite-recovery,5,manual,20,5207715.0,15624.0
+Orders: 210 cases, 85 valid proposals, mismatches=0; no rollback loses A=125, no revision check admits stale=55, oversells=15.
+Mutant: fresh version + stale proposal passes CAS. Warm cache A4/B1, disk A4/B2 (6 > 5), independent read rejects order 2.
