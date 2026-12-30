@@ -22,6 +22,8 @@ The static method receives values in the order specified by [`Invariant`](../api
 
 With Invariants 1.2.0, add `GenerateRules = true` to the factory attribute. Select the entries of `DeliveryWindow.Rules` whose `Members` include `Start`. Pass `new DeliveryWindow.Input(30, 20)` to each `IsSatisfied`. The range passes and the ordering check fails. Call `Evaluate()` on that input to check the whole model before accepting it.
 
+With Invariants 1.3.0, enable `GeneratePartial = true` to check `new DeliveryWindow.Partial { Start = 61 }.Evaluate()`. `Missing` contains End. The range violation has `DeclaredRange` from 0 through 60. Other rules can narrow the options. Supplying 0 or null counts as input. Accept only a non-null model after all inputs are supplied.
+
 ## Choose a factory {#create}
 
 In this excerpt from `Main`, keep the end at 20 minutes and change only the start from 10 to 30 minutes.

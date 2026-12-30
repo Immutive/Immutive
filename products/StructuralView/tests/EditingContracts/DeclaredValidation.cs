@@ -78,6 +78,50 @@ internal static class DeclaredValidation
         Console.WriteLine($"Incremental validation: {comparisons} full comparisons");
     }
 
+    private static async Task DecimalInputs()
+    {
+        var edit = Quote.StructureSchema.BeginEdit(new(Price: null));
+        edit.EnableValidation();
+        var price = edit.Fields.Price;
+
+        // A null and a present price exercise the same preview. Only the latter needs a box.
+        long PreviewBytes()
+        {
+            for (int i = 0; i < 32; i++) Require(edit.Validation!.IsValid, "Warm preview");
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 128; i++) Require(edit.Validation!.IsValid, "Cached preview");
+            return (GC.GetAllocatedBytesForCurrentThread() - before) / 128;
+        }
+
+        long empty = PreviewBytes();
+        price.Set(0m);
+        long present = PreviewBytes();
+        Console.WriteLine($"Cached price preview: {present} B, null {empty} B");
+        Require(present <= empty + 64, $"Decimal comparison allocated arrays: {present} vs {empty} B");
+
+        // Clear the draft between inputs so the default edit comparer cannot discard an equal number.
+        void Check(decimal value, bool valid)
+        {
+            price.Revert();
+            price.Set(value);
+            Quote.Checks = 0;
+            Require(edit.Validation!.IsValid == valid && edit.Validation!.IsValid == valid && Quote.Checks == 1,
+                "Recheck a new decimal representation once");
+        }
+
+        Check(new decimal(0, 0, 0, true, 0), false);
+        Check(0m, true);
+        Check(0.0m, false);
+        Check(0m, true);
+        Check(1m, true);
+        Check(new decimal(1, 1, 0, false, 0), true);
+        Check(new decimal(1, 1, 1, false, 0), true);
+        Check(1.0m, false);
+        Check(1m, true);
+        Require(!await edit.CommitAsync((_, _) => throw new Exception("Factory changed the scale")) &&
+            edit.Validation!.Issues is [{ Code: "Whole" }], "Recheck the factory's decimal representation");
+    }
+
     public static void Measure(bool annotations)
     {
         static void Sample(string label, Action<int> operation)
@@ -343,6 +387,7 @@ internal static class DeclaredValidation
             "One column definition, two distinct row addresses");
         await CleanRows();
         await RuleParity();
+        await DecimalInputs();
         var original = new Shipment(new(10, 20), [new(7, 1m, 1), new(8, 2m, 1)], 0, null);
         var edit = Shipment.StructureSchema.BeginEdit(original);
         Require(edit.Validation!.IsValid, "Validation by default");
@@ -489,6 +534,22 @@ internal sealed partial record BatchRow(
     internal static int Checks;
     [StructureRule(nameof(Value))]
     private static bool Valid(int value) { Checks++; return value >= 0; }
+}
+
+[GenerateStructureSchema("quote"), GenerateStructureEdits]
+internal sealed record Quote(decimal? Price)
+{
+    internal static int Checks;
+
+    [StructureRule(nameof(Price))]
+    private static bool Whole(decimal? price)
+    {
+        Checks++;
+        return price is null || (!decimal.IsNegative(price.Value) && price.Value.Scale == 0);
+    }
+
+    [StructureFactory]
+    public static Quote Build(Quote original, decimal? price) => new(price == 1m ? 1.0m : price);
 }
 
 [GenerateStructureSchema("limits"), GenerateStructureEdits, GenerateStructureValidation]

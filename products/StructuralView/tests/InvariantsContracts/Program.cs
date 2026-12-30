@@ -246,6 +246,7 @@ ApplicationUpdates.Check();
 #if !INVARIANTS_1_0
 QueryContracts.Run();
 RuleContracts.Run();
+PartialContracts.Run();
 #endif
 DiagnosticChecks.Run();
 MultipleFailures.Run();
@@ -303,7 +304,11 @@ internal sealed partial class Route
     private static bool Ready(Schedule schedule, int departure) => schedule.First.Start >= departure;
 }
 
+#if INVARIANTS_1_0
 [GenerateInvariantFactory(ResourceType = typeof(Text))]
+#else
+[GenerateInvariantFactory(ResourceType = typeof(Text), GeneratePartial = true)]
+#endif
 public sealed partial record MeasurementRange
 {
     [Range(0, 1000)]

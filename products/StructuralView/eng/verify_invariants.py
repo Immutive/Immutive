@@ -111,6 +111,10 @@ def check_diagnostics(app, build, env, *, standalone, floor=False):
             "using Immutive.Invariants; using System.ComponentModel.DataAnnotations;\n"
             f"namespace Allowed;\n{controls}\n", encoding="utf-8")
         cases.update({
+            "PartialName": ("INV001", model("public int Partial { get; }").replace(
+                "Factory]", "Factory(GeneratePartial = true)]")),
+            "PartialEvaluate": ("INV001", model("public int Evaluate { get; }").replace(
+                "Factory]", "Factory(GeneratePartial = true)]")),
             "RuleNames": ("INV001", model("public int Input { get; }").replace(
                 "Factory]", "Factory(GenerateRules = true)]")),
             "Slots": ("INV004", model(
