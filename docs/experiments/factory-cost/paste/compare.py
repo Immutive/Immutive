@@ -5,7 +5,9 @@ from statistics import median
 import sys
 
 data = Path("rows.csv")
-if len(sys.argv) == 2:
+if len(sys.argv) == 2 and Path(sys.argv[1]).is_file():
+    data = Path(sys.argv[1])
+elif len(sys.argv) == 2:
     folder = Path(sys.argv[1])
     data = folder / "rows.csv"
     with data.open("w") as output:
