@@ -45,7 +45,9 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         {
             var marker = start.Compilation.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute");
             if (marker is null) return;
-            var contracts = new Contracts(start.Compilation.Assembly, marker);
+            var explain = start.Options.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(
+                "immutive_purity_include_blockers", out var enabled) && bool.TryParse(enabled, out var value) && value;
+            var contracts = new Contracts(start.Compilation.Assembly, marker, explain);
             var assumptions = Assumptions.Read(start.Compilation, contracts, start.CancellationToken);
             start.RegisterSyntaxNodeAction(c => Analyze(c, contracts, assumptions),
                 SyntaxKind.MethodDeclaration, SyntaxKind.Attribute, SyntaxKind.ParenthesizedLambdaExpression,

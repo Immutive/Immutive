@@ -147,7 +147,7 @@ internal static class Sequences
         await Check("indexed overload", guarded + "Enumerable.Where(a, (x, i) => x > i).Any();", unknown);
         await Check("shadowed method", guarded + "Lookalike.Any(a, x => x > 0);", unknown,
             extra: "static class Lookalike { public static bool Any(ImmutableArray<int> a, Func<int, bool> test) => false; }");
-        await Check("shadowed Enumerable", guarded + "Enumerable.Any(a);", unknown,
+        await Check("shadowed Enumerable", guarded + "Enumerable.Any(a);", effect, "Environment.TickCount",
             extra: """
                 namespace System.Linq {
                     public static class Enumerable {
@@ -331,7 +331,7 @@ internal static class Sequences
             """, effect, "Read()");
         await Check("intercepted range", map + "ImmutableArray.CreateRange(values);", unknown, "ImmutableArray.CreateRange(values)", intercept: true);
         await Check("indexed select", map + "values.Select((x, i) => x + i).ToImmutableArray();", unknown);
-        await Check("non-inline selector", map + "values.Select(F).ToImmutableArray(); static int F(int x) => x;", unknown);
+        await Check("static method selector", map + "values.Select(F).ToImmutableArray(); static int F(int x) => x;");
         await Check("arbitrary source", "[Pure] static ImmutableArray<int> Map(IEnumerable<int> a) => a.ToImmutableArray();", unknown);
         await Check("arbitrary iterator", """
             [Pure] static ImmutableArray<int> Map() => Data().ToImmutableArray();

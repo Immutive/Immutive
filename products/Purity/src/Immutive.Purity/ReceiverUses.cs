@@ -10,25 +10,30 @@ internal sealed partial class Inspection
     // every call body, argument, possible null, and Impure boundary.
     private bool ReceiverUse(IOperation receiver)
     {
-        if (receiver.Type is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true, IsGenericType: false } type ||
+        if (receiver.Type is not INamedTypeSymbol { TypeKind: TypeKind.Class, IsSealed: true } type ||
             !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly)) return false;
         var access = receiver.Parent;
+        // For a nested or generic owner the selected slot must already have a
+        // supported type on the open definition. Never specialize a T slot by
+        // using a single caller's type. Keep computed dispatch non-generic.
         bool stored = false;
         switch (access)
         {
             case IFieldReferenceOperation { Field: { IsStatic: false, IsReadOnly: true, RefKind: RefKind.None,
                     IsFixedSizeBuffer: false } field } read
                 when read.Instance == receiver && SymbolEqualityComparer.Default.Equals(field.ContainingType, type) &&
-                     (Scalar(field.Type) || Sequence(field.Type)):
+                     (Scalar(field.OriginalDefinition.Type) || Sequence(field.OriginalDefinition.Type)):
                 stored = true;
                 break;
             case IPropertyReferenceOperation { Property: { IsOverride: false, SetMethod: null,
                     GetMethod: { IsVirtual: false, IsAbstract: false, IsExtern: false } } property } get
                 when get.Instance == receiver && SymbolEqualityComparer.Default.Equals(property.ContainingType, type) &&
-                     (Scalar(property.Type) || Sequence(property.Type)):
+                     (Scalar(property.OriginalDefinition.Type) || Sequence(property.OriginalDefinition.Type)):
                 // A computed getter must go through Inspect, including its own
                 // receiver check. Only a compiler-backed property can skip it.
-                if (AutomaticProperty(property))
+                bool automatic = AutomaticProperty(property);
+                if (type.IsGenericType && !automatic) return false;
+                if (automatic)
                 {
                     foreach (var member in type.GetMembers())
                     {
@@ -46,7 +51,7 @@ internal sealed partial class Inspection
                 break;
             case IInvocationOperation { IsVirtual: false, TargetMethod: { MethodKind: MethodKind.Ordinary,
                     IsStatic: false, IsGenericMethod: false, IsVirtual: false, IsAbstract: false, IsOverride: false } method } call
-                when call.Instance == receiver && SymbolEqualityComparer.Default.Equals(method.ContainingType, type) &&
+                when !type.IsGenericType && call.Instance == receiver && SymbolEqualityComparer.Default.Equals(method.ContainingType, type) &&
                      (method.ReturnsVoid || Scalar(method.ReturnType)):
                 break;
             default:
@@ -66,7 +71,7 @@ internal sealed partial class Inspection
         {
             token.ThrowIfCancellationRequested();
             if (--useBudget < 0 || owner == null || owner.DeclaringSyntaxReferences.IsEmpty ||
-                owner.IsGenericType || !owner.StaticConstructors.IsEmpty || contracts.Mutable(owner) || contracts.Immutable(owner) ||
+                !SafeTypeInitialization(owner) || contracts.Mutable(owner) || contracts.Immutable(owner) ||
                 !SymbolEqualityComparer.Default.Equals(owner.ContainingAssembly, compilation.Assembly)) return false;
             foreach (var attribute in owner.GetAttributes())
             {
@@ -74,6 +79,25 @@ internal sealed partial class Inspection
                 if (--useBudget < 0 || attribute.AttributeClass?.Name == "StructLayoutAttribute") return false;
             }
         }
+        return true;
+    }
+
+    // Framework StringComparer.Ordinal and OrdinalIgnoreCase have no
+    // culture input. Require the actual singleton getter at this call;
+    // do not extend to another comparer, object.Equals or GetHashCode.
+    private bool TryOrdinalEquality(IInvocationOperation call, IMethodSymbol owner, int depth)
+    {
+        if (call.TargetMethod is not { Name: "Equals", IsStatic: false, IsGenericMethod: false,
+                ReturnType.SpecialType: SpecialType.System_Boolean, Parameters.Length: 2 } method ||
+            method.Parameters[0].Type.SpecialType != SpecialType.System_String ||
+            method.Parameters[1].Type.SpecialType != SpecialType.System_String ||
+            call.Instance is not IPropertyReferenceOperation { Instance: null, Property:
+                { IsStatic: true, Name: "Ordinal" or "OrdinalIgnoreCase" } property } ||
+            !SymbolEqualityComparer.Default.Equals(property.ContainingType, method.ContainingType) ||
+            !FrameworkType(method.ContainingType, "System.StringComparer") || InterceptedQuery(call))
+            return false;
+        foreach (var argument in call.Arguments)
+            Visit(argument, owner, depth + 1);
         return true;
     }
 }

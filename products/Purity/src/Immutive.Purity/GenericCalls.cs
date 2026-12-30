@@ -12,7 +12,15 @@ internal sealed partial class Inspection
         type is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } p &&
         SymbolEqualityComparer.Default.Equals(p.ContainingSymbol, owner);
 
-    private bool ParameterValue(ITypeSymbol? type, IMethodSymbol owner) => Opaque(type, owner) || StorageInput(BoundArgument(type, owner) ?? type);
+    // The element of an immutable snapshot may be an opaque parameter of
+    // this very helper. Do not infer anything about a T of another owner.
+    private bool OpenElement(ITypeSymbol? type) =>
+        type is ITypeParameterSymbol && path.Count != 0 &&
+        path[path.Count - 1] is { IsGenericMethod: true } helper && Opaque(type, helper.OriginalDefinition);
+
+    private bool ParameterValue(ITypeSymbol? type, IMethodSymbol owner) =>
+        Opaque(type, owner) || owner.MethodKind == MethodKind.AnonymousFunction && OpenElement(type) ||
+        StorageInput(BoundArgument(type, owner) ?? type);
 
     private bool GenericHelper(IMethodSymbol method) =>
         method is { MethodKind: MethodKind.Ordinary, IsGenericMethod: true,
@@ -29,12 +37,12 @@ internal sealed partial class Inspection
     // Use a separate method symbol (and cache entry) for each closed factory.
     private static bool TypedFactory(IMethodSymbol definition) =>
         definition.ReturnType is INamedTypeSymbol type && GenericStorage(type) &&
+        SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, definition.ContainingAssembly) &&
         type.TypeArguments.Any(t => Opaque(t, definition));
 
     // A generic helper may depend on an immediate Func with a parameterized
-    // signature. Its only permitted use in the body is as the actual receiver
-    // of Invoke. No delegate is included in Input, so storing, returning or
-    // otherwise passing a function on still fails the ordinary checks.
+    // signature. A callback is not a value input. Its only uses are direct
+    // invocation and forwarding to another verified immediate consumer.
     private bool Callback(IParameterSymbol parameter, IMethodSymbol owner) =>
         owner.IsGenericMethod && parameter.RefKind == RefKind.None && !parameter.IsOptional &&
         SymbolEqualityComparer.Default.Equals(parameter.OriginalDefinition.ContainingSymbol, owner.OriginalDefinition) &&
@@ -47,7 +55,7 @@ internal sealed partial class Inspection
     {
         var method = call.TargetMethod;
         if (method.MethodKind == MethodKind.DelegateInvoke &&
-            call.Instance is IParameterReferenceOperation reference && Callback(reference.Parameter, owner))
+            call.Instance is IParameterReferenceOperation reference && CallbackUse(reference, owner))
         {
             if (InterceptedQuery(call)) return false;
             foreach (var argument in call.Arguments) Visit(argument, owner, depth + 1);
@@ -81,15 +89,9 @@ internal sealed partial class Inspection
             if (argument.Parameter is { Ordinal: >= 0 } parameter && parameter.Ordinal < definition.Parameters.Length &&
                 Callback(definition.Parameters[parameter.Ordinal], definition))
             {
-                if (argument is { ArgumentKind: ArgumentKind.Explicit, InConversion.IsUserDefined: false,
-                        OutConversion.IsUserDefined: false, Value: IDelegateCreationOperation
-                            { Target: IAnonymousFunctionOperation lambda } } &&
-                    SymbolEqualityComparer.Default.Equals(argument.Value.Type, parameter.Type))
-                {
-                    VisitLambda(lambda, owner, depth + 1);
-                    continue;
-                }
-                Report(PurityAnalyzer.Unknown, argument.Syntax.GetLocation(), "use an inline lambda for this callback");
+                if (VisitCallback(argument.Value, owner, depth + 1)) continue;
+                Report(PurityAnalyzer.Unknown, argument.Syntax.GetLocation(),
+                    "use an inline lambda or a verifiable static method for this callback");
             }
             Visit(argument, owner, depth + 1);
         }

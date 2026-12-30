@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.9" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-rc.1" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -451,7 +451,7 @@ Missing: missing
 
 ### 検査する条件
 
-- `Apply` は、検査する呼び出し側が対応する値と検査できるラムダを渡すという条件で成立します。ソースがある静的なジェネリック関数で、型引数をそのまま扱い、関数引数を直接呼ぶ例が対象です。呼び出しごとに型とラムダを検査します。上の `2` を `Environment.TickCount` に変えると PURE001 です。検査対象外の呼び出し側からの引数、関数の保存や返却、多相ディスパッチ全般は保証しません。
+- `Apply` は、検査する呼び出し側が対応する値と検査できる関数を渡すという条件で成立します。ソースがある静的なジェネリック関数で、型引数をそのまま扱い、関数引数を直接呼ぶ例が対象です。呼び出しごとに型と関数を検査します。上の `2` を `Environment.TickCount` に変えると PURE001 です。検査対象外の呼び出し側からの引数、関数の保存や返却、多相ディスパッチ全般は保証しません。
 - 同じコレクションの長さと同じ添字の両端を調べます。`>=` を `>` に変えると末尾の次を読めるため PURE002 です。分岐、早期終了、整数の switch、限定したループ、再代入のないローカル変数、直接つながる `Where` から `Select` への条件を扱います。終了性は保証しません。
 - `FirstOrDefault`、`Aggregate`、数値の `Sum`、`Min`、`Max` を扱います。整数の合計のあふれ、空かもしれない列への最小値・最大値や初期値なしの集約は PURE002 の対象です。例の集計は long の通常の加算です。業務上あふれを禁止する場合は別途上限を検証します。
 - `ImmutableDictionary` と `ImmutableHashSet` の操作はスカラーを使い、`Empty` または対応する `Create` から既定の比較方法で構築した場合に限定します。外部の辞書や集合に持ち込まれた比較器は信頼しません。外に渡らないローカルの `StringBuilder` には限定した Append と ToString を使えます。
@@ -505,14 +505,58 @@ static class Packing
 - `Shipping.Pick<T>` では検証済みの受信者と具体的な型引数を呼び出しごとに調べます。型引数をそのまま渡して対応する readonly struct を返す汎用ヘルパーもたどれます。自分自身の readonly struct を返す静的ファクトリでは、未確定の型引数を受け渡し、格納、null 検査に使えます。任意の型引数の不変性は保証しません。検査する呼び出し側では具体的な値の型を確認します。検査していない呼び出し元や一般の仮想呼び出しは保証外です。
 - `Fees.Flat` は `Packing.Cost` に依存します。partial の別の宣言も含め、参照先のソース型ごとに暗黙の静的初期化を検査します。readonly フィールドや get 専用の自動プロパティを使う一部のスカラー式に対応します。同じ型の中では同じ部分宣言内で先に初期化した値だけを参照できます。明示的な静的コンストラクター、循環、未対応の呼び出し、例外の可能性がある初期化は未確認です。`7` を `Environment.TickCount` に変えると PURE003 が出ます。
 
+### beta.9 からの更新
+
+生成する属性5種と診断 ID 6種を維持しています。標準ライブラリと同名の自作関数などで、呼び出し先の本体まで検査できる場合があります。従来の PURE003 が副作用の PURE001、または例外の可能性を示す PURE002 に変わることがあります。PURE003 だけを抑制していたプロジェクトでは新たな診断が出ます。抑制設定を変更する前に対象の呼び出しを確認してください。PureByDefault では副作用はエラーです。
+
+sealed レコードを受け取る小さな静的メソッドを経由して、読み取った値を追跡できます。一部の sealed ジェネリック型でも実際に読むメンバーを検査します。`StringComparer.Ordinal` と `StringComparer.OrdinalIgnoreCase` の文字列用 `Equals` にも対応します。静的初期化では一部の不変コレクションの `Empty` と引数を格納するだけのコンストラクターを検査できます。`EqualityComparer<T>.Default` を格納できても、その呼び出しの純粋性は別途検査が必要です。
+
+### ジェネリックメソッドを通して値を抽出する
+
+[InvoiceRules](examples/InvoiceRules/Program.cs) は絞り込みと金額の計算を呼び出しごとに検査します。ローカルのパッケージ取得元を設定し、`dotnet run --project examples/InvoiceRules -c Release` で実行します。
+
+```csharp
+using System;
+using System.Collections.Immutable;
+using System.Linq;
+using Immutive.Purity;
+
+ImmutableArray<Line> order = [new(3, 60), new(1, 40), new(2, 50)];
+Console.WriteLine(string.Join(", ", Totals.Invoice(order, 1)));
+Console.WriteLine(Totals.Invoice(default, 1).Length);
+
+readonly record struct Line(int Count, int Price);
+
+static class Totals
+{
+    [Pure]
+    public static ImmutableArray<int> Invoice(ImmutableArray<Line> items, int minimum) =>
+        Project(items, line => line.Count > minimum, line => line.Count * line.Price);
+
+    static ImmutableArray<R> Project<T, R>(ImmutableArray<T> items, Func<T, bool> keep, Func<T, R> select) =>
+        items.IsDefault ? ImmutableArray<R>.Empty : items.Where(keep).Select(select).ToImmutableArray();
+}
+```
+
+```text
+180, 100
+0
+```
+
+呼び出し側で2つの関数を検査します。ヘルパーは配列が既定値かどうかを確認して、結果を実体化してから返します。`line.Price` を `Environment.TickCount` に変更すると PURE001、既定値の検査を外すと PURE002 が出ます。他の呼び出しでも関数を個別に検査します。検査対象外の呼び出し元が副作用のある関数を渡す可能性は残ります。
+
+`Project` のようなメソッドには、検証する呼び出し元から具体的な型引数と関数を渡すという条件があります。型引数に対応する値をそのまま転送することや、受け取った関数を変更せずに別の検査済みヘルパーで使うことができます。対応する LINQ では、インラインのラムダに加えて、同一コンパイルで署名が一致する静的メソッドグループも対象です。インスタンスメソッドのグループ、任意のデリゲートの保存、外部で作った関数の挙動は保証しません。
+
 ### 標準の値と外部の実装
 
 - 符号付き・符号なしの8～64ビット整数、char、float、double、decimal、Math と MathF の一部、Ordinal 系の検索、固定カルチャーの一部の数値変換、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid の値操作に対応します。Nullable、値タプル、KeyValuePair は要素も調べます。時刻、乱数、現在のカルチャーやローカルタイムゾーンに依存する処理を一括で許可しません。
 - beta.8 では float と double の同じ型同士の `Equals` と引数なしの `GetHashCode()` を扱います。object、Nullable、インターフェイスを経由する呼び出しには適用しません。ハッシュ値の衝突はあり、プロセスをまたいだ安定性は保証しません。`new string(char, int)` の長さが 0～0x3FFFFFDF のコンパイル時定数でない場合、例外の可能性を PURE002 で知らせます。
 - Roslyn が参照先のコンパイルを直接提供するときは、非ジェネリック型の公開静的メソッドと getter の本体を再検査できます。beta.8 では Purity 未導入の C# プロジェクトも、呼び出しごとに実装を検査します。導入済みの参照先ではメンバーや型に付けた `[Pure]` または参照先の `[assembly: PureByDefault]` で対象を選びます。引数は値渡しのスカラー型が対象です。戻り値はスカラー型または同期メソッドの void に限ります。元の解析上限の範囲でプロジェクト参照を最大3段までたどります。各依存先について、呼び出し元も同じコンパイルを直接参照していることが条件です。参照先の信頼宣言や診断の抑制は引き継ぎません。
+- 参照先の非ジェネリック型で公開されている静的ジェネリックメソッドも、対応するスカラーの型引数と入出力なら、参照先のコンパイルで検査できます。型の制約や呼び出す実装を確定できない場合は未確認です。
 - 例えば表示用ライブラリで PureByDefault を有効にし、`public static string Pressed(bool active) => active ? "true" : "false";` を公開すると、ソースを参照できる利用側で呼び出しを検査できます。実装を時計の読み取りに変更すると、利用側の呼び出し位置で PURE001 を報告します。DLL だけを参照するビルドでは PURE003 が残ることがあります。IDE とコマンドラインの参照形式を確認してください。ソース参照で従来の PURE003 が PURE001 に変わることがあります。PURE003 だけを抑制していた場合、検出された副作用が新たに報告されます。
 - 検査範囲は選んだメソッドとそこからたどる呼び出しです。アセンブリの読み込み、モジュール初期化子、呼び出し前に動くコードは別に確認します。例えば、数値を2倍するだけのメソッドでも、モジュールの初期化時にログが書かれる場合があります。
 - 通常のビルドでは ProjectReference でも DLL しか見えない場合があります。信頼できる実装 DLL を [CheckBody](tools/CheckBody/README.ja.md) で検査できます。対応する命令だけを使うメソッドに限り、確認した SHA-256 と `--assume` を渡すと署名とモジュール ID を固定した宣言を出力します。内容を確認して利用側に追加してください。使用時に PURE005、モジュール ID の不一致や参照専用 DLL では PURE004 が出ます。配布時のファイルは別途照合してください。
+- CheckBody では同じ型で完結する静的ヘルパーや限定された静的初期化も調べます。別途 DLL を確認した結果が、通常のビルドで自動的に使われることはありません。
 - 検討済みの実装 DLL に信頼を限定するには `dotnet run --file eng/ModuleId.cs -- path/to/Library.dll` でモジュール ID を読み、`AssumePure` または各 `AssumePureWhen` の末尾に `ModuleVersionId = "取得したGUID"` を追加します。参照専用 DLL や不一致は PURE004、信頼を使う呼び出しは PURE005 です。ID は実装の証明や署名ではありません。参照した実物と実行時の配布物は利用側でも照合してください。
 
 ### 既存コードへの導入
@@ -580,8 +624,10 @@ public static class Shipping
 
 この開発候補では、属性の名前・引数・適用先と PURE001～PURE006 の ID・既定の重大度を互換性の基準として検査します。診断文の表現や解析の精度は変わり得ます。診断を機械処理するときは ID を使ってください。Roslyn のワークスペースに加え、Linux の VS Code と Microsoft 製 C# 拡張で、未保存の変更、取り消し、あふれの修正を自動検査しました。他の IDE は未確認です。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.9.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+[実コードの集計](tests/Field/README.md)では、1つの PURE003 の背景にある複数の宣言上の条件を記録します。通常は無効です。Roslyn のグローバル設定で `immutive_purity_include_blockers = true` を設定すると、診断を受け取るツールが `Diagnostic.Properties["Immutive.Purity.Blockers"]` から追加情報を読めます。調査のためにメソッドの宣言を再検査します。メッセージ、重大度、位置は変えません。詳細情報のない診断もあります。
 
-信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.8.nupkg` で指定すると、未導入・beta.8・beta.9 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-rc.1.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+
+信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.9.nupkg` で指定すると、未導入・beta.9・rc.1 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
 
 品質記録の `census.json` には4製品の通常メソッドごとの診断が入ります。比較版を指定すると、同じ入力を照合して `baseline-census.json` も作成します。主な理由と重複する署名の特徴は別々に読んでください。意図的に入出力や状態変更を行うメソッドも含まれます。

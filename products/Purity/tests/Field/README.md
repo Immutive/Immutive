@@ -4,7 +4,7 @@ Run from `products/Purity` in a checkout with the .NET 11 SDK and reference pack
 
 ```sh
 dotnet run --project tests/Field -c Release
-dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-beta.9.nupkg
+dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-rc.1.nupkg
 ```
 
 The second form executes the specified package's analyzer and generator. Only use a trusted local build. Compare versions with the same SDK, runtime and checkout. The runner is opt-in because it reads sibling projects and repository samples.
@@ -32,11 +32,15 @@ dotnet build tests/Field -c Release
 runner="$PWD/tests/Field/bin/Release/net11.0/Field.dll"
 git worktree add --detach /path/to/inputs 1482646be0735063bb4ad3cc57b802f80978a01f8b0f97e700a4c0092908dbee
 cd /path/to/inputs/products/Purity
-dotnet "$runner" --census /path/to/baseline.json --package /path/to/Immutive.Purity.1.0.0-beta.8.nupkg
-dotnet "$runner" --census /path/to/candidate.json --package /path/to/Immutive.Purity.1.0.0-beta.9.nupkg
+dotnet "$runner" --census /path/to/baseline.json --package /path/to/Immutive.Purity.1.0.0-beta.9.nupkg
+dotnet "$runner" --census /path/to/candidate.json --package /path/to/Immutive.Purity.1.0.0-rc.1.nupkg
 ```
 
 Check `SourceTextSha256` for each project and file first. The digest uses the parsed source text encoded as UTF-8. Match `Methods` by project, repository-relative file and one-based identifier line and column. A linked declaration contributes once in each project that compiles it. Each method contributes at most one primary finding. Purity prefers a detected effect to an unknown and an unknown to an exception risk. For equal priority it retains the first finding. A signature check can stop before the body, so another cause can appear after a fix.
+
+The RC census requests declaration details using the global analyzer option `immutive_purity_include_blockers = true`. For each PURE003 on an ordinary method the analyzer uses a separate search to check its own initializer, dispatch, parameter, receiver and result obligations. This pass leaves the main diagnostic and the proof budget of the original search unchanged. `Blockers` is null if the package supplies no details, or an empty array if the extra pass found no declaration obstacle. For example, a method can fail only in a nested body.
+
+`parameter:0` and `ref:1` use zero-based positions. A declaration with more than 32 parameters reports `truncated`. The code `limit` indicates a depleted analysis budget. These codes are collected for investigation, not a complete list of defects. `MultipleBlockers` counts rows with more than one code. `DeclarationBlockers` counts individual occurrences, including multiple parameters on one method. Do not add these counts to the number of unknown methods.
 
 | beta.3 project | Methods | Signature or dispatch | Type initialization | Unsupported binary operation | External implementation | Total PURE003 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -88,9 +92,9 @@ The reviewed Microsoft.CodeAnalysis.CSharp 5.12.0.0 module has ID `a5ad2489-3eb3
 
 `ExternalBody` runs a separate offline experiment on trusted compiler outputs. It reads the PE metadata and IL without invoking the target methods. It scans all branches of one static string-to-enum lookup, with a 4,096-byte IL budget. It recognizes only a small set of instructions and exact framework string operations. It assumes valid compiler IL and the expected framework libraries. It does not establish termination, exception safety or which image a consumer will load.
 
-In the reviewed SDK the method body fits this subset. The declaring type also has a static initializer that constructs and stores a comparer. Its `BeforeFieldInit` flag leaves the timing of initialization open. The experiment stops at the initializer and makes no claim that a lookup runs it or that the initializer has observable effects. The consumer still gets PURE003.
+In the reviewed SDK both the lookup body and the type initializer pass their separate offline checks. The only operation before the private static readonly assignment is construction of a sealed, fieldless nested class. Its constructor does nothing except call the exact framework object constructor. This establishes no behavior of methods on the stored comparer. The type's `BeforeFieldInit` flag leaves the timing of initialization open. Only the Field experiment inspects the string-to-enum lookup. The CheckBody CLI shares the initializer check but does not accept enum returns. Normal analyzer builds still give PURE003 without an assumption.
 
-The 17 separate controls compile same-signature replacements in memory. They exercise string operations, direct and conditional clock reads, mutable state, a helper, implicit and explicit type initialization, synchronization, module initialization, reference-only metadata, version changes, both sides of the budget limit and a return to the original body. No finding is cached by name or version. These controls add no methods to the product sample.
+The 21 separate controls compile same-signature replacements in memory. They include a stored comparer, a writable replacement, and two clock reads in the comparer's instance or static constructor. They exercise string operations, direct and conditional clock reads, mutable state, a helper, implicit and explicit type initialization, synchronization, module initialization, reference-only metadata, version changes, both sides of the budget limit and a return to the original body. No finding is cached by name or version. These controls add no methods to the product sample.
 
 ## Checking other applications
 

@@ -109,7 +109,7 @@ async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generato
     var census = files.SelectMany(Methods).Where(m =>
         models[m.SyntaxTree].GetDeclaredSymbol(m)?.MethodKind == MethodKind.Ordinary).ToArray();
     var eligible = census.Where(m => Eligible(models[m.SyntaxTree].GetDeclaredSymbol(m)!)).ToArray();
-    var diagnostics = await Inspect(clean);
+    var diagnostics = await Inspect(clean, explain: products != null);
     if (products != null)
         foreach (var m in census)
             products.Add(label, m, models[m.SyntaxTree].GetDeclaredSymbol(m)!, diagnostics.GetValueOrDefault(m));
@@ -160,22 +160,25 @@ async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generato
     covered += eligible.Length;
 }
 
-async Task<ImmutableArray<Diagnostic>> Analyze(Compilation input)
+async Task<ImmutableArray<Diagnostic>> Analyze(Compilation input, bool explain = false)
 {
     var errors = input.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
     if (errors.Length > 0)
         throw new InvalidOperationException($"{errors.Length} compiler errors:\n" + string.Join("\n", errors.Take(10)));
-    var diagnostics = await input.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+    var checks = explain
+        ? input.WithAnalyzers(analyzers, new AnalyzerOptions([], new ExplainOptions()))
+        : input.WithAnalyzers(analyzers);
+    var diagnostics = await checks.GetAnalyzerDiagnosticsAsync();
     foreach (var d in diagnostics)
         if (d.Id is not ("PURE001" or "PURE002" or "PURE003" or "PURE004" or "PURE005"))
             throw new InvalidOperationException(d.ToString());
     return diagnostics;
 }
 
-async Task<Dictionary<MethodDeclarationSyntax, Diagnostic>> Inspect(Compilation input)
+async Task<Dictionary<MethodDeclarationSyntax, Diagnostic>> Inspect(Compilation input, bool explain = false)
 {
     var map = new Dictionary<MethodDeclarationSyntax, Diagnostic>();
-    foreach (var d in await Analyze(input))
+    foreach (var d in await Analyze(input, explain))
     {
         if (d.Id is "PURE004" or "PURE005") throw new InvalidOperationException(d.ToString());
         var owner = d.Location.SourceTree!.GetRoot().FindToken(d.Location.SourceSpan.Start).Parent?

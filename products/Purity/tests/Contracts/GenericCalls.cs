@@ -118,12 +118,12 @@ internal static class GenericCalls
                 public static implicit operator int(Line x) => Environment.TickCount;
             }
             """);
-        await Check("callback escapes by forwarding", apply + """
+        await Check("forwarded callback stays in a verified helper", apply + """
             [Pure] static R Relay<T, R>(T x, Func<T, R> f) => Apply(x, f);
-            """, unknown);
+            """);
         await Check("callback optional", "[Pure] static T Read<T>(Func<T> f = null) => f();", unknown);
         await Check("mutated capture", apply + "[Pure] static int Run(int n) => Apply(1, x => n++);", unknown);
-        await Check("callback group", apply + "static int F(int n) => n; [Pure] static int Run() => Apply(1, F);", unknown);
+        await Check("static callback group", apply + "static int F(int n) => n; [Pure] static int Run() => Apply(1, F);");
         await Check("callback from factory", apply + """
             static Func<int, int> Get() => x => x;
             [Pure] static int Run() => Apply(1, Get());

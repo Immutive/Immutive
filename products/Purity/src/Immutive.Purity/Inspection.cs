@@ -15,7 +15,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     Contracts contracts, Assumptions assumptions, System.Action<Diagnostic> reportUse, SemanticModel? rootModel = null)
 {
     // Unseen, active and complete are mutually exclusive within this search.
-    // Never retain a callee verdict across callers or compiler snapshots.
+    // Only the bounded scalar proofs below can be shared within a snapshot.
     private SearchState<IMethodSymbol> completed;
     private Dictionary<ISymbol, DataFlowAnalysis?>? flowCache;
     private readonly List<IMethodSymbol?> path = [];
@@ -85,7 +85,10 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         if (consumer != null) referenceFinding = (displayPath, reason);
         result = Diagnostic.Create(rule, inRootInitializer ? root : indirect ? firstCall : site, contracts.Severity(rule),
             additionalLocations: inRootInitializer ? [site] : indirect ? [site, root] : path.Count > 1 ? [root] : null,
-            properties: null, messageArgs: [displayPath, reason]);
+            properties: contracts.IncludeBlockers && rule == PurityAnalyzer.Unknown &&
+                path.Count != 0 && path[0] is { MethodKind: MethodKind.Ordinary } entry
+                ? new Inspection(compilation, token, contracts, assumptions, static _ => { }, rootModel).Blockers(entry)
+                : null, messageArgs: [displayPath, reason]);
     }
 
     internal static bool Scalar(ITypeSymbol? type) => type?.SpecialType is
@@ -115,6 +118,17 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         method = method.PartialImplementationPart ?? method;
         bool seen = completed.TryGetValue(method, out bool done);
         if (done) return;
+        // Reuse only a successful, self-contained scalar body from this
+        // compilation. Keep all argument, cancellation and budget checks.
+        // Fall back near either limit to preserve diagnostic sites exactly.
+        if (!seen && depth != 0 && contracts.ScalarHelper is { } proof &&
+            ReferenceEquals(proof.Symbol, method) && proof.Cost <= remaining && depth + proof.Cost <= 16)
+        {
+            token.ThrowIfCancellationRequested();
+            remaining -= proof.Cost;
+            completed.Set(method, true);
+            return;
+        }
         if (path.Count == 1) firstCall = site;
         path.Add(method);
         if (seen)
@@ -135,10 +149,36 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         else if (method.MethodKind == MethodKind.Constructor)
             InspectConstructor(method, site, depth);
         else if (CallableBody(method, site) is { } body)
+        {
+            int before = remaining;
             Visit(body, method, depth);
+            if (result == null && depth != 0 && before - remaining is > 0 and <= 15 &&
+                Shareable(method, body))
+                contracts.ScalarHelper = new(method, before - remaining);
+        }
 
         completed.Set(method, true);
         path.RemoveAt(path.Count - 1);
+    }
+
+    // No calls, state, storage, implicit dispatch or caller-dependent facts.
+    // A clean visit alone is insufficient: it could have reused a nested
+    // proof or used an external assumption. Exclude those shapes entirely.
+    private bool Shareable(IMethodSymbol method, IOperation body)
+    {
+        if (method is not { IsStatic: true, MethodKind: MethodKind.Ordinary, IsGenericMethod: false,
+                ContainingType.IsGenericType: false, ContainingType.StaticConstructors.IsEmpty: true } ||
+            !Scalar(method.ReturnType) || !assumptions.IsEmpty ||
+            method.Parameters.Any(p => p.RefKind != RefKind.None || !Scalar(p.Type))) return false;
+        foreach (var node in body.DescendantsAndSelf())
+        {
+            token.ThrowIfCancellationRequested();
+            if (node is IMethodBodyOperation or IBlockOperation or IReturnOperation) continue;
+            if (!Scalar(node.Type) || node is not (ILiteralOperation or IParameterReferenceOperation or
+                    IUnaryOperation { OperatorMethod: null } or IBinaryOperation { OperatorMethod: null } or
+                    IConversionOperation { OperatorMethod: null })) return false;
+        }
+        return true;
     }
 
     private IOperation? CallableBody(IMethodSymbol method, Location site)
@@ -171,8 +211,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         IOperation? body = null;
         foreach (var p in method.Parameters)
         {
-            if (p.RefKind == RefKind.None && (ParameterValue(p.Type, method) || Callback(p, method) ||
-                CanLimit(method, p) && LimitedBody(body ??= SourceBody(method), p))) continue;
+            if (SatisfiesParameter(method, p, ref body)) continue;
             Report(PurityAnalyzer.Unknown, site, p.RefKind != RefKind.None
                 ? signature + $"by-reference parameter '{p.Name}'"
                 : signature + $"parameter '{p.Name}' is not a verified input");
@@ -183,8 +222,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
 
         // A synchronous validator has no result to verify. Check its receiver,
         // all inputs and the entire body just as for a value-returning method.
-        if (!method.IsStatic && !Receiver(method) &&
-            !(CanLimit(method, null) && LimitedBody(body ??= SourceBody(method), null)))
+        if (!SatisfiesReceiver(method, ref body))
             Report(PurityAnalyzer.Unknown, site, signature + "receiver is not a verified read-only input");
         else if (!method.ReturnsVoid && !ParameterValue(method.ReturnType, method))
             Report(PurityAnalyzer.Unknown, site, signature + "result is not a verified value" + ResultDetail(method.ReturnType));
@@ -194,6 +232,14 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         if (body == null) Report(PurityAnalyzer.Unknown, site, "no source body in this compilation");
         return body;
     }
+
+    private bool SatisfiesParameter(IMethodSymbol method, IParameterSymbol p, ref IOperation? body) =>
+        p.RefKind == RefKind.None && (ParameterValue(p.Type, method) || Callback(p, method) ||
+            CanLimit(method, p) && LimitedBody(body ??= SourceBody(method), p));
+
+    private bool SatisfiesReceiver(IMethodSymbol method, ref IOperation? body) =>
+        method.IsStatic || Receiver(method) ||
+            CanLimit(method, null) && LimitedBody(body ??= SourceBody(method), null);
 
     private IOperation? SourceBody(IMethodSymbol method)
     {
@@ -247,7 +293,8 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             {
                 // These visitors own their arguments and lambda bodies.
             }
-            else if (op is IInvocationOperation generic && TryGenericCall(generic, owner, level))
+            else if (op is IInvocationOperation generic &&
+                     (TryGenericCall(generic, owner, level) || TryOrdinalEquality(generic, owner, level)))
             {
                 // The helper's parameters and this invocation's lambdas have separate obligations.
             }

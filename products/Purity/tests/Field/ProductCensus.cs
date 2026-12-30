@@ -11,7 +11,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 internal sealed class ProductCensus(string path)
 {
     private sealed record Row(string Project, string File, int Line, int Column, string Method, string Result,
-        string Diagnostic, string? Reason, string? SignatureDetail, string[] Features, string? Message);
+        string Diagnostic, string? Reason, string? SignatureDetail, string[] Features, string? Message, string[]? Blockers);
 
     private readonly List<Row> rows = [];
 
@@ -31,9 +31,11 @@ internal sealed class ProductCensus(string path)
         var position = declaration.Identifier.GetLocation().GetLineSpan().StartLinePosition;
         var message = diagnostic?.GetMessage(CultureInfo.InvariantCulture);
         var (reason, detail) = diagnostic?.Id == "PURE003" ? Classify(message!) : (null, null);
+        string[]? blockers = diagnostic?.Properties.TryGetValue("Immutive.Purity.Blockers", out var codes) == true
+            ? codes?.Split(';', StringSplitOptions.RemoveEmptyEntries) : null;
         rows.Add(new(project, declaration.SyntaxTree.FilePath, position.Line + 1, position.Character + 1,
             method.ToDisplayString(), method.ReturnType.ToDisplayString(), diagnostic?.Id ?? "clean",
-            reason, detail, Features(method).ToArray(), message));
+            reason, detail, Features(method).ToArray(), message, blockers));
     }
 
     // beta.3 exposes the explanation in the invariant message, not a structured
@@ -90,6 +92,9 @@ internal sealed class ProductCensus(string path)
             Reasons = unknown.CountBy(r => r.Reason!).ToDictionary(),
             SignatureDetails = signatures.CountBy(r => r.SignatureDetail!).ToDictionary(),
             SignatureShapes = signatures.CountBy(r => r.Features.FirstOrDefault() ?? "other").ToDictionary(),
+            MultipleBlockers = unknown.Count(r => r.Blockers is { Length: > 1 }),
+            DeclarationBlockers = unknown.SelectMany(r => r.Blockers ?? [])
+                .CountBy(code => code.Split(':')[0]).ToDictionary(),
             Methods = rows
         };
         using var file = File.Open(path, FileMode.CreateNew, FileAccess.Write);

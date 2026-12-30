@@ -10,7 +10,8 @@ internal sealed partial class Inspection
     // execute an arbitrary IComparable implementation, even without a comparer argument.
     private bool Reducer(IMethodSymbol method) =>
         method.Name is "Sum" or "Min" or "Max" or "Aggregate" or "FirstOrDefault" &&
-        LinqOperator(method) && Value(method.ReturnType);
+        LinqOperator(method) && (Value(method.ReturnType) ||
+            method.Name is "FirstOrDefault" or "Aggregate" && OpenElement(method.ReturnType));
 
     private void VisitReducer(IInvocationOperation call, IOperation source, IMethodSymbol owner, int depth)
     {
@@ -40,14 +41,10 @@ internal sealed partial class Inspection
             if (argument.Parameter is not { Ordinal: > 0 } parameter) continue;
             var value = argument.Value;
             if (parameter.Type.TypeKind == TypeKind.Delegate &&
-                value is IDelegateCreationOperation { Target: IAnonymousFunctionOperation inline } &&
-                inline.Symbol.Parameters.Length == (name == "Aggregate" ? 2 : 1))
-            {
-                VisitLambda(inline, owner, depth + 1);
-                continue;
-            }
-            if (parameter.Name is not ("seed" or "defaultValue") || !Value(parameter.Type))
-                Report(PurityAnalyzer.Unknown, value.Syntax.GetLocation(), "expected an inline reducer without a custom comparer");
+                VisitCallback(value, owner, depth + 1, name == "Aggregate" ? 2 : 1)) continue;
+            if (parameter.Name is not ("seed" or "defaultValue") ||
+                !(Value(parameter.Type) || OpenElement(parameter.Type)))
+                Report(PurityAnalyzer.Unknown, value.Syntax.GetLocation(), "expected a verified reducer without a custom comparer");
             Visit(value, owner, depth + 1);
         }
     }

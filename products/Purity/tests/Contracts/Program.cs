@@ -12,8 +12,13 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
 var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 var passed = 0;
 Compatibility.Run(references);
+if (args is ["--baseline", var baseline]) await PackageUpgrade.Compare(baseline, references);
 BinaryBodies.Run(references);
 await ReviewedCalls.Run(references, analyzers);
+await Obligations.Run(references, analyzers);
+await Conditional.Run(references, analyzers, Intercept);
+await ProjectionExpansion.Run(references, analyzers);
+await ExternalExpansion.Run(references, analyzers);
 await Receivers.Run(references, analyzers);
 await GenericExpansion.Run(references, analyzers);
 await TypeInitialization.Run(references, analyzers);
