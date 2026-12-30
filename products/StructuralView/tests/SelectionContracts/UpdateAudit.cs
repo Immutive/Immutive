@@ -11,6 +11,7 @@ internal static class UpdateAudit
     internal static void Check()
     {
         CheckComparers();
+        CheckFirstComparer();
         CheckElementRules();
         CheckBasicType();
         CheckHistory();
@@ -74,6 +75,50 @@ internal static class UpdateAudit
                 !amounts.Compare(start, input with { Price = sign * 1.005m }).HasChanges)
                 throw new InvalidOperationException("単価を四捨五入する境界が変わりました。");
         }
+    }
+
+    private static void CheckFirstComparer()
+    {
+        int reads = 0, comparisons = 0;
+        var fold = EqualityComparer<string>.Create((a, b) =>
+        {
+            comparisons++;
+            return StringComparer.OrdinalIgnoreCase.Equals(a, b);
+        }, x => StringComparer.OrdinalIgnoreCase.GetHashCode(x));
+        var sibling = new StructureFieldContract("JPY", "price/v1", "exact", "subtotal");
+        var original = StructureSchema.Define<Order>("orders", b =>
+        {
+            b.Scalar("item/code", x => { reads++; return x.Code; });
+            b.Scalar("item/price", x => x.Price, contract: sibling);
+        });
+        string[] ids = ["item/code"];
+        var code = original.GetField<string>(ids);
+        var price = original.GetField<decimal>("item/price");
+        var anonymous = original.WithComparer(code, fold);
+        var named = original.WithComparer(code, fold, "fold");
+        ids[0] = "item/price"; // A later update must use the path captured at registration.
+        var changed = named.WithComparer(price, EqualityComparer<decimal>.Default, "decimal");
+        var cleared = changed.WithComparer(code, StringComparer.Ordinal);
+        if (code.Info.Contract is not null || anonymous.GetField<string>("item/code").Info.Contract is not null ||
+            named.GetField<string>("item/code").Info.Contract != new StructureFieldContract(comparisonId: "fold") ||
+            changed.GetField<string>("item/code").Info.Contract != named.GetField<string>("item/code").Info.Contract ||
+            cleared.GetField<string>("item/code").Info.Contract != new StructureFieldContract() ||
+            named.GetField<decimal>("item/price").Info.Contract != sibling ||
+            cleared.GetField<decimal>("item/price").Info.Contract != new StructureFieldContract("JPY", "price/v1", "decimal", "subtotal"))
+            throw new InvalidOperationException("比較 ID の追加・解除で他の契約や元の定義が変わりました。");
+
+        try
+        {
+            original.WithComparer(code, fold, " ");
+            throw new InvalidOperationException("空白の比較 ID を受理しました。");
+        }
+        catch (ArgumentException e) when (e.ParamName == "comparisonId") { }
+        var before = new Order("A", 1m, 1, 1);
+        var after = before with { Code = "a" };
+        if (reads != 0 || comparisons != 0 || changed.Select(code).Compare(before, after).HasChanges ||
+            reads != 2 || comparisons != 1 || !cleared.Select(code).Compare(before, after).HasChanges ||
+            reads != 4 || comparisons != 1)
+            throw new InvalidOperationException("比較器の適用または値の取得・比較回数が変わりました。");
     }
 
     private sealed record Codes(string Name, string Code, string[] Labels, Dictionary<string, string> Localized);
