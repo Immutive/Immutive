@@ -1,6 +1,6 @@
 # Immutive.StateMachines
 
-[日本語](README.ja.md) · .NET 10 · 0.1.0-rc.2 · local release candidate
+[日本語](README.ja.md) · .NET 10 · 0.1.0-rc.3 · local release candidate
 
 Define a decision once in ordinary C# and recover a lost reply only when the receiver’s guarantees allow a safe retry.
 
@@ -91,7 +91,7 @@ dotnet run --project samples/Group -c Release
 For an existing .NET 10 project, replace `/path/to/packages` with the absolute directory containing the nupkg. Keep the directory available as a NuGet source for future clean restores. There are no additional NuGet dependencies. The indexed and warehouse samples and full verification require Linux with libsqlite3.so.0 (SQLite 3.37+). Square brackets pin the exact package version.
 
 ```sh
-dotnet add package Immutive.StateMachines --version "[0.1.0-rc.2]" --source /path/to/packages
+dotnet add package Immutive.StateMachines --version "[0.1.0-rc.3]" --source /path/to/packages
 ```
 
 **With only the nupkg**, extract it into a new writable folder. Keep [Directory.Build.props](Directory.Build.props) alongside `samples`. The archive omits feed settings. In the extracted folder, restore from the directory containing the original nupkg. Repeat the restore for each sample you use and run it with `--no-restore`.
@@ -467,7 +467,7 @@ Run these commands in the checkout's `products/StateMachines` directory, which c
 
 ```sh
 python3 -B verify.py
-python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.2.nupkg
+python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.3.nupkg
 python3 -B verify.py --measure artifacts/measurements
 python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 ```

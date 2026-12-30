@@ -42,7 +42,7 @@ Both built-in stores limit individual JSON records to 16 MiB. Before admission t
 
 ## Before upgrading
 
-`0.1.0-rc.2` is a local candidate for evaluation before distribution. It targets .NET 10 on Linux and Windows with one owner and at most one unresolved effect per resource. Indexed journals and groups require Linux and SQLite 3.37+ (`libsqlite3.so.0`).
+`0.1.0-rc.3` is a local candidate for evaluation before distribution. It targets .NET 10 on Linux and Windows with one owner and at most one unresolved effect per resource. Indexed journals and groups require Linux and SQLite 3.37+ (`libsqlite3.so.0`).
 
 - **Public API.** Use the public types documented in the package XML. Branch on `Accepted` and `ExecutionStatus`. Error messages are for people. During 0.x, pin the package. A successful upgrade of one application does not establish source, binary or storage compatibility for others.
 - **Stored data.** Both built-in stores check the resource, initial value and assembly-qualified identities of the state, input and effect types. Even an assembly version change can prevent reopening. Existing requests require the same definition, assumptions, guarantee and receiver contract. A mismatch can yield `Conflict` even after a successful open. Use the public journal API to read records. Editing JSON or SQLite directly can invalidate recovery.

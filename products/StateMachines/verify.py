@@ -291,7 +291,7 @@ def main():
         check(run(work, "dotnet", independent) == "east Completed 2\nwest NeedsReview",
               "Expected progress while another receiver was stopped")
         for app in ("samples/Counter", "samples/Operations", "samples/Recovery", "samples/Local",
-                    "tests/Contracts", "tests/Assumptions", "tests/Workflows"):
+                    "samples/Verification", "tests/ModelChecking", "tests/Contracts", "tests/Assumptions", "tests/Workflows"):
             dll = build(work / app, next((work / app).glob("*.csproj")).stem, binary)
             subprocess.run(["dotnet", dll], cwd=work, check=True, timeout=120)
         v2 = build(work / "tests/RestartV2", "RestartV2", binary)

@@ -1,6 +1,6 @@
 # Immutive.StateMachines
 
-[English](README.md) · .NET 10 · 0.1.0-rc.2 · ローカル検証用のリリース候補
+[English](README.md) · .NET 10 · 0.1.0-rc.3 · ローカル検証用のリリース候補
 
 普通の C# で判断を一度定義し、外部操作の応答が消えても、再送できる条件を確認してから復旧できます。
 
@@ -91,7 +91,7 @@ dotnet run --project samples/Group -c Release
 既存の .NET 10 プロジェクトでは、`/path/to/packages` を nupkg のあるディレクトリの絶対パスに置き換えます。今後の新規復元でもそのフォルダーを NuGet のソースに含めてください。角括弧でパッケージの版を固定します。NuGet の追加依存はありません。索引版と倉庫の例、一括検証は Linux と libsqlite3.so.0（SQLite 3.37 以降）を使います。
 
 ```sh
-dotnet add package Immutive.StateMachines --version "[0.1.0-rc.2]" --source /path/to/packages
+dotnet add package Immutive.StateMachines --version "[0.1.0-rc.3]" --source /path/to/packages
 ```
 
 **nupkg だけで試す場合** は、書き込み可能な新しいフォルダーに展開し、[Directory.Build.props](Directory.Build.props) と `samples` の位置関係を保ちます。パッケージには復元元の設定がないため、展開したフォルダーで元の nupkg の保存先を指定します。別の例を試すときも、プロジェクトごとに復元して `--no-restore` で実行します。
@@ -467,7 +467,7 @@ readonly struct CounterRule : ITransitionRule<int, int>
 
 ```sh
 python3 -B verify.py
-python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.2.nupkg
+python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.3.nupkg
 python3 -B verify.py --measure artifacts/measurements
 python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 ```
