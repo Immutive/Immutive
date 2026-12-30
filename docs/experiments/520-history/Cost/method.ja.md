@@ -4,7 +4,7 @@
 
 ```sh
 dotnet build -c Release docs/experiments/520-history/Cost
-dotnet docs/experiments/520-history/Cost/bin/Release/net10.0/Cost.dll
+taskset -c 0 dotnet docs/experiments/520-history/Cost/bin/Release/net10.0/Cost.dll
 ```
 
 上限 20・80 は初期値を含まない。事前に作った参照型の値を使い、記録 → Undo → 保存失敗で候補を破棄 → Redo → Undo → 別の値を記録、を 50,000 回繰り返す。最後に上限まで Undo する。破棄も 1 試行とし、合計は 300,020・300,080 試行。分岐後に元の値、失敗した候補、Redo 先、採用した値と版を集計し、最古の値を足す。各回の期待値は順に `128751924940`・`128751924760`。不一致や移動範囲の誤りで停止する。
@@ -13,3 +13,9 @@ dotnet docs/experiments/520-history/Cost/bin/Release/net10.0/Cost.dll
 - `single-owner-list` は単独所有の参考値。成功後だけリストを書き換える。保存失敗時は値を捨てるだけで、候補の履歴や変更前の履歴は利用できない。
 
 段階的コンパイルを無効にし、3 実装の全 6 順列で予熱後、全順列を 2 周する。CSV は 12 回の各回を試行数で割った時間の中央値・最小・最大（ns）、実行スレッドの割当量の中央値（バイト）、同じ回の `history / array-copy` 時間比の中央値を示す。履歴の初期化と集計を含む。保存 I/O、画面更新、スナップショット生成や長期保持時のメモリは対象外。
+
+
+測定時はビルド出力を一時フォルダーに分け、比較対象の Release DLL にそろえて実行した。両方式の API は同一。対象のコミットを切り替える場合は別の作業ツリーを使う。Linux の CPU 0 を使えない環境では割り当て可能なコアに変更する。
+
+- [tree.csv](tree.csv) はコミット `2c427829` の不変リスト。DLL の SHA-256 は `9a527a1f41306af5727df9a11a628e0634dbbe5e62c069dd0eb653aecae5307a`。
+- [array.csv](array.csv) はコミット `2e07ab35` の配列。DLL の SHA-256 は `e149f3689b2b1764c290a95958f346184937d06c26a96972546bbf8e07ad61ba`。
