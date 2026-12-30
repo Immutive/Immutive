@@ -1,0 +1,88 @@
+using Immutive.StateMachines;
+using static Immutive.StateMachines.ExecutionStatus;
+using Entry = Immutive.StateMachines.JournalEntry<int, int, int>;
+
+internal static class Review
+{
+    public static void Test()
+    {
+        foreach (var outcome in new[] { Resolution.Applied, Resolution.NotAppliedAndFenced })
+        {
+            var expected = outcome == Resolution.Applied ? Completed : NotApplied;
+            int value = outcome == Resolution.Applied ? 5 : 8;
+            List<Entry> saved = [];
+            var evidence = new ResolutionEvidence(outcome, "service ticket 42");
+            var key = new RequestKey("device", "A");
+            var endpoint = new Port();
+            var operation = new Operation<int, int, int>(
+                new(8, (s, i) => Decision<int, int>.Accept(s - i, i), s => s >= 0),
+                "stock/v1", new(TimeSpan.FromMinutes(1), TimeSpan.Zero, true), Guarantee.AtMostOnce);
+            using (var journal = new OperationJournal<int, int, int>("device", 8, saved.Add))
+            {
+                var owner = operation.Bind(journal, endpoint);
+                Check(owner.Execute("A", 0, 3).Status == Uncertain);
+                Check(owner.Resolve(key, 0, evidence).Status == Conflict);
+                Check(owner.RequestReview(key, 1).Status == Conflict);
+                Check(owner.RequestReview(key, 0).Status == NeedsReview);
+                Check(owner.RequestReview(key, 0).Status == NeedsReview);
+                Check(saved.Count == 2 && journal.Pending?.Effect == 3);
+            }
+            using var reopened = new OperationJournal<int, int, int>("device", 8, saved.Add, saved);
+            var app = operation.Bind(reopened, endpoint);
+            Check(app.Resume("A").Status == NeedsReview && endpoint.Calls == 1);
+            Check(app.Resolve(new("other", "A"), 0, evidence).Status == Conflict);
+            Check(app.Resolve(key, 99, evidence).Status == Conflict);
+            Check(app.Execute("B", 0, 3).Status == Busy && saved.Count == 2);
+            Throws<ArgumentException>(() => app.Resolve(key, 0, default));
+            Throws<ArgumentException>(() => app.Resolve(key, 0, new(outcome, " ")));
+            var answer = app.Resolve(key, 0, evidence);
+            Check(answer.Status == expected && answer.State == value && endpoint.Calls == 1);
+            Check(saved.Count == 3 && saved[2].Evidence == evidence);
+            Check(app.Current == new ResourceSnapshot<int>(1, value, null));
+            Check(app.Execute("B", 0, 1).Status == Conflict);
+            Check(app.Execute("B", 1, 1).Status == Completed);
+            Check(app.Resume("A").Status == expected && app.Execute("A", 0, 3).State == value);
+            Check(app.Resolve(key, 0, evidence).Status == expected);
+            Check(app.Resolve(key, 0, new(outcome, "other")).Status == Conflict);
+            Check(app.Current == new ResourceSnapshot<int>(2, value - 1, null));
+            Check(endpoint.Calls == 2 && saved.Count == 5 && reopened.Pending == null);
+            using var replay = new OperationJournal<int, int, int>("device", 8, saved.Add, saved);
+            Check(replay.Current == app.Current && replay.FindResolution("A") == evidence);
+            Check(operation.Bind(replay, endpoint).Resume("A").Status == expected);
+            Throws<InvalidDataException>(() => new OperationJournal<int, int, int>("device", 8, saved.Add,
+                [saved[0], saved[1], saved[2] with { Evidence = null }]));
+            Throws<InvalidDataException>(() => new OperationJournal<int, int, int>("device", 8, saved.Add,
+                [saved[0], saved[1], saved[2] with { Evidence = new(outcome, "") }]));
+            Throws<InvalidDataException>(() => new OperationJournal<int, int, int>("device", 8, saved.Add,
+                [saved[0], saved[2]]));
+            Throws<InvalidDataException>(() => new OperationJournal<int, int, int>("device", 8, saved.Add,
+                [saved[0] with { Evidence = evidence }]));
+            reopened.Dispose();
+            Throws<ObjectDisposedException>(() => app.Resume("A"));
+            Throws<ObjectDisposedException>(() => _ = app.Current);
+        }
+        Console.WriteLine("Applied and fenced non-application preserved across restart, no resend or rollback.");
+    }
+
+    private static void Check(bool result)
+    {
+        if (!result) throw new InvalidOperationException("Unexpected resolution");
+    }
+
+    private static void Throws<T>(Action run) where T : Exception
+    {
+        try { run(); }
+        catch (T) { return; }
+        throw new InvalidOperationException($"Expected {typeof(T).Name}");
+    }
+
+    private sealed class Port : IReceiver<int>
+    {
+        public int Calls;
+        public ReceiverContract Contract => new(ReplaySafety.Deduplicated, TimeSpan.FromHours(1));
+        public EffectOutcome Apply(RequestKey key, int effect, CancellationToken token) =>
+            ++Calls == 1 ? EffectOutcome.Unknown : EffectOutcome.Confirmed;
+        public ValueTask<EffectOutcome> ApplyAsync(RequestKey key, int effect, CancellationToken token) =>
+            new(Apply(key, effect, token));
+    }
+}

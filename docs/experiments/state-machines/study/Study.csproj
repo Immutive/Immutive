@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <StateMachinesVersion Condition="'$(StateMachinesVersion)' == ''">0.1.0-alpha.3</StateMachinesVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.StateMachines" Version="[$(StateMachinesVersion)]" />
+  </ItemGroup>
+</Project>

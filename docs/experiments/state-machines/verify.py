@@ -1,0 +1,201 @@
+"""Check the exact package and the two READMEs from clean, local-only restores."""
+import argparse
+import csv
+import os
+from pathlib import Path
+import re
+import shutil
+from statistics import median
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parent
+NAME = "Immutive.StateMachines"
+VERSION = "0.1.0-alpha.3"
+FILE = f"{NAME}.{VERSION}.nupkg"
+DLL = f"{NAME}.dll"
+DOCS = ("README.md", "README.ja.md")
+os.environ.update(DOTNET_NOLOGO="1", DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_CLI_UI_LANGUAGE="en")
+os.environ.pop("NUGET_PACKAGES", None)
+
+
+def check(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def run(folder, *args, **options):
+    return subprocess.check_output(args, cwd=folder, text=True, timeout=180, **options).strip()
+
+
+def build(folder, project, binary):
+    subprocess.run(["dotnet", "build", "-c", "Release", "-v", "quiet"],
+                   cwd=folder, check=True, timeout=180)
+    output = folder / "bin/Release/net10.0"
+    check((output / DLL).read_bytes() == binary, f"{folder} loaded a different DLL")
+    return output / (project + ".dll")
+
+
+def inspect_package(package):
+    with ZipFile(package) as archive:
+        metadata = ET.fromstring(archive.read(NAME + ".nuspec")).find("{*}metadata")
+        check(metadata.findtext("{*}id") == NAME and metadata.findtext("{*}version") == VERSION,
+              "Package name or version changed")
+        check(not metadata.findall(".//{*}dependency"), "Unexpected package dependencies")
+        for resource in (*DOCS, "LICENSE"):
+            check(archive.read(resource) == (ROOT / resource).read_bytes(), f"Outdated {resource}")
+        check(archive.read(f"lib/net10.0/{NAME}.xml"), "Missing API documentation")
+        return archive.read("lib/net10.0/" + DLL)
+
+
+def check_readmes(path, package, binary):
+    # Outside the source tree, with no shared build properties or cached packages.
+    path.mkdir()
+    shutil.copyfile(ROOT / "NuGet.Config", path / "NuGet.Config")
+    (path / "packages").mkdir()
+    shutil.copyfile(package, path / "packages" / FILE)
+    texts = [(ROOT / f).read_text(encoding="utf-8") for f in DOCS]
+    blocks = [re.findall(r"```(\w+)\n(.*?)\n```", text, re.S) for text in texts]
+    check(blocks[0] == blocks[1], "README code or output differs by language")
+    examples = [body for lang, body in blocks[0] if lang == "csharp"]
+    outputs = [body for lang, body in blocks[0] if lang == "text"]
+    check(len(examples) == len(outputs) == 3, "Expected three documented programs")
+    check(examples[0] == (ROOT / "samples/Counter/Program.cs").read_text(encoding="utf-8").strip(),
+          "Counter source and README disagree")
+    check(examples[1] == (ROOT / "samples/Recovery/Program.cs").read_text(encoding="utf-8").strip(),
+          "Recovery source and README disagree")
+    project = f"""<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="{NAME}" Version="[{VERSION}]" />
+  </ItemGroup>
+</Project>"""
+    for index, (example, expected) in enumerate(zip(examples, outputs)):
+        caller = path / f"example{index}"
+        caller.mkdir()
+        (caller / "App.csproj").write_text(project, encoding="utf-8")
+        (caller / "Program.cs").write_text(example, encoding="utf-8")
+        if index == 1:
+            shutil.copyfile(ROOT / "samples/Operations/Business.cs", caller / "Business.cs")
+        dll = build(caller, "App", binary)
+        check(run(caller, "dotnet", dll) == expected, f"Unexpected README output {index}")
+
+    # In the last, previously successful project, change only the types of the command and effect.
+    (caller / "Program.cs").write_text('''using Immutive.StateMachines;
+var m = new StateMachine<int, int>(0, (s, i) => Decision<int>.Accept(s + i));
+m.Step(0, "invalid");
+Decision<int, string>.Accept(1, 42);
+''', encoding="utf-8")
+    failure = subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release", "-v", "quiet"],
+                             cwd=caller, text=True, capture_output=True, timeout=180)
+    for line in (3, 4):
+        check(failure.returncode and re.search(rf"Program.cs\({line},\d+\): error CS1503", failure.stdout),
+              failure.stdout + failure.stderr)
+    print("Both READMEs matched. Three independent apps passed. Wrong command and effect rejected.")
+
+
+def measure(folder, dll):
+    folder.mkdir(parents=True, exist_ok=True)
+    environment = dict(os.environ, DOTNET_TieredCompilation="0")
+    if hasattr(os, "sched_setaffinity"):
+        os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
+    rows = []
+    for process in range(5):
+        samples = run(dll.parent, "dotnet", dll, env=environment)
+        batch = list(csv.DictReader(samples.splitlines()))
+        check(len(batch) == 10 * 16, "Missing benchmark pairs")
+        rows.extend(dict(process=process, **sample) for sample in batch)
+    costs = []
+    for case in dict.fromkeys(row["case"] for row in rows):
+        group = [r for r in rows if r["case"] == case]
+        check(len(group) == 80 and len({r["checksum"] for r in group}) == 1, "Inconsistent samples")
+        ratios = [float(r["alpha_ns"]) / float(r["hand_ns"]) for r in group]
+        costs.append(dict(case=case, pairs=len(group),
+                          hand_ns=f'{median(float(r["hand_ns"]) for r in group):.2f}',
+                          alpha_ns=f'{median(float(r["alpha_ns"]) for r in group):.2f}',
+                          paired_ratio=f"{median(ratios):.2f}",
+                          hand_max_bytes=max(int(r["hand_bytes"]) for r in group),
+                          alpha_max_bytes=max(int(r["alpha_bytes"]) for r in group)))
+    for name, data in (("samples", rows), ("costs", costs)):
+        with (folder / f"{name}.csv").open("w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(data[0]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(data)
+    print((folder / "costs.csv").read_text(encoding="utf-8"))
+
+
+def main():
+    args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--package", type=Path, help="Use this local .nupkg instead of building one")
+    args.add_argument("--output", type=Path, help="Copy the verified package into this folder")
+    args.add_argument("--measure", type=Path, help="Write benchmark samples and medians to this folder")
+    args.add_argument("--z3", help="Also check symbolic claims and all exported replay decisions with Z3")
+    args.add_argument("--repo", type=Path, help="Also check the samples with the analyzers in this Immutive checkout")
+    options = args.parse_args()
+    with TemporaryDirectory() as temp:
+        work = Path(temp).resolve() / "source"
+        work.mkdir()
+        for name in ("Directory.Build.props", "NuGet.Config", *DOCS, "LICENSE"):
+            shutil.copyfile(ROOT / name, work / name)
+        directories = ["tests", "samples", "benchmarks"]
+        if options.package is None:
+            directories.append("src")
+        for name in directories:
+            shutil.copytree(ROOT / name, work / name, ignore=shutil.ignore_patterns(
+                "bin", "obj", "__pycache__", "artifacts", "packages"))
+        package = work / "packages" / FILE
+        package.parent.mkdir()
+        if options.package is None:
+            subprocess.run(["dotnet", "pack", "src/" + NAME, "-c", "Release"], cwd=work,
+                           check=True, timeout=180)
+        else:
+            shutil.copyfile(options.package, package)
+        binary = inspect_package(package)
+        check_readmes(work.parent / "standalone", package, binary)
+        for app in ("samples/Counter", "samples/Operations", "samples/Recovery", "tests/Contracts", "tests/Recovery"):
+            dll = build(work / app, next((work / app).glob("*.csproj")).stem, binary)
+            subprocess.run(["dotnet", dll], cwd=work, check=True, timeout=60)
+        subprocess.run([sys.executable, "-B", "tests/Recovery/restart.py", dll], cwd=work,
+                       check=True, timeout=180)
+        v2 = build(work / "tests/RestartV2", "RestartV2", binary)
+        subprocess.run([sys.executable, "-B", "tests/RestartV2/restart.py", v2], cwd=work,
+                       check=True, timeout=240)
+        integration = build(work / "tests/Integration", "Integration", binary)
+        csv_path = work / "window.csv"
+        generated = work / "tests/Generated/ReplayRegression.cs"
+        subprocess.run(["dotnet", integration, csv_path, generated], cwd=work, check=True,
+                       env=dict(os.environ, DOTNET_TieredCompilation="0"), timeout=90)
+        for source, target in ((ROOT / "evidence/window.csv", csv_path),
+                               (ROOT / "tests/Generated/ReplayRegression.cs", generated)):
+            check(target.read_text(encoding="utf-8") == source.read_text(encoding="utf-8"), f"Mismatch: {source}")
+        regression = build(work / "tests/Generated", "Generated", binary)
+        subprocess.run(["dotnet", regression], cwd=work, check=True, timeout=60)
+        if options.z3:
+            subprocess.run([sys.executable, "-B", ROOT / "analysis/Proof/check.py", "--z3", options.z3,
+                            "--csv", csv_path], check=True, timeout=180)
+        if options.repo:
+            subprocess.run([sys.executable, "-B", ROOT / "analysis/Static/check.py", "--repo", options.repo,
+                            "--package", package], check=True, timeout=240)
+        benchmark = build(work / "benchmarks", "Benchmarks", binary)
+        if options.measure:
+            measure(options.measure, benchmark)
+        else:
+            run(work, "dotnet", benchmark, env=dict(os.environ, DOTNET_TieredCompilation="0"))
+        if options.output:
+            options.output.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(package, options.output / FILE)
+        print(f"Verified {FILE}.")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,11 @@
+case,pairs,hand_ns,alpha_ns,paired_ratio,hand_max_bytes,alpha_max_bytes
+local-accepted,80,2.76,12.69,4.65,0,0
+local-mixed,80,3.23,12.96,3.95,0,0
+rule-accepted,80,2.82,3.29,1.14,0,0
+rule-mixed,80,3.16,3.70,1.16,0,0
+durable-normal,80,77.83,102.10,1.33,0,0
+durable-recovery,80,93.65,126.32,1.36,0,0
+integrated-init,80,60.69,186.55,2.98,1179648,2605056
+integrated-sync,80,435.25,552.04,1.24,1995520,2002944
+integrated-recovery,80,563.36,748.98,1.33,1995520,2002944
+integrated-async,80,475.74,576.51,1.20,1995520,2002944
