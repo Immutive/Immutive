@@ -45,22 +45,26 @@ return Reading.Create(100).Percent == 100 && !Reading.TryCreate(101, out _, out 
     with ZipFile(candidate) as archive:
         for file in ("README.md", "README.ja.md"):
             guide = archive.read(file).decode("utf-8-sig")
-            if source not in guide or mapping not in guide:
-                raise ValueError(f"Check the mapped source in {file}")
+            for entry in (source, mapping):
+                if not any(entry in line and "<clear />" in line for line in guide.splitlines()):
+                    raise ValueError(f"Check the order of {entry} and clear in {file}")
             # MSBuild may normalize shell line continuations into path separators.
             for line in guide.splitlines():
                 if line.startswith("dotnet ") and line.endswith(" /"):
                     raise ValueError(f"Broken shell command in packaged {file}: {line}")
     config = app / "NuGet.Config"
-    for attempt in ("unmapped", "first", "repeat"):
+    for attempt in ("unmapped", "cleared", "cleared-map", "first", "repeat"):
+        before, after = (source, "") if attempt == "cleared" else ("", source)
+        active_mapping = "" if attempt in ("unmapped", "cleared-map") else mapping
         config.write_text(f"""<configuration>
-<packageSources><clear/><add key="existing" value="existing" />{source}</packageSources>
-<packageSourceMapping><packageSource key="existing"><package pattern="Units" /></packageSource>
-{'' if attempt == 'unmapped' else mapping}</packageSourceMapping></configuration>""", encoding="utf-8")
+<packageSources>{before}<clear/><add key="existing" value="existing" />{after}</packageSources>
+<packageSourceMapping>{mapping if attempt == 'cleared-map' else ''}<clear/>
+<packageSource key="existing"><package pattern="Units" /></packageSource>
+{active_mapping}</packageSourceMapping></configuration>""", encoding="utf-8")
         cold = dict(os.environ, NUGET_PACKAGES=str(root / attempt), NuGetAudit="false")
         result = subprocess.run(["dotnet", "restore", "--force", "--configfile", config], cwd=app, env=cold,
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if attempt == "unmapped":
+        if attempt in ("unmapped", "cleared", "cleared-map"):
             if not result.returncode or not re.search(r"NU1100:.*Immutive\.Invariants", result.stdout):
                 raise RuntimeError(result.stdout)
         elif result.returncode:

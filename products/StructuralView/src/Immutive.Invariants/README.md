@@ -6,6 +6,8 @@ Create models only when the data meets your rules.
 
 For example, require a booking to end on or after its start date. A booking that starts on June 10 and ends on June 9 is rejected.
 
+When booking creation succeeds, save or pass on the returned value. If you only need to check mutable settings on load, you can check the rules directly in an existing validator such as `IValidateOptions<T>`. A successful `TryCreate` constructs a new value. If you discard it and keep using the original settings, you must validate them again after changes.
+
 The .NET 10 package includes a C# source generator and analyzer. It works without a StructuralView schema, UI or runtime package dependency.
 
 ## Install in the model project
@@ -16,8 +18,8 @@ Download `Immutive.Invariants.1.0.0.nupkg` from [GitHub Release 1.0.0](https://g
 
 **Existing project or multiple sources.** Keep your existing sources and mappings. A single `--source` overrides the configured sources for that restore and can prevent other packages from resolving.
 
-1. Use a trusted folder containing only this package, here `./packages` next to the repository's `NuGet.Config`. Add `<add key="invariants" value="./packages" />` inside its `packageSources`.
-2. If Package Source Mapping is enabled, add `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` inside `packageSourceMapping`. Use the same unique key in both places. Map only this ID and keep existing dependencies on their approved sources. With central management and multiple sources, missing mappings can cause `NU1507`. In that case, configure mappings too, including approved sources for existing direct and transitive dependencies. If another source explicitly maps the same ID, resolve which source to use first.
+1. Use a trusted folder containing only this package, here `./packages` next to the repository's `NuGet.Config`. Add `<add key="invariants" value="./packages" />` inside its `packageSources`. If this section contains `<clear />`, add the source after it. The directive removes earlier sources.
+2. If Package Source Mapping is enabled, add `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` inside `packageSourceMapping`. Here too, place the entry after any `<clear />` in this section. Use the same unique key in both places. Map only this ID and keep existing dependencies on their approved sources. With central management and multiple sources, missing mappings can cause `NU1507`. In that case, configure mappings too, including approved sources for existing direct and transitive dependencies. If another source explicitly maps the same ID, resolve which source to use first.
 3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.0.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.0.0" />` to the model project.
 4. Run `dotnet restore` in the model project without `--source`. Keep the folder available for future restores, including on build agents. If `NU1100` mentions Package Source Mapping, check the listed package ID, source key and folder before changing the target framework. Correct the mapping and retry.
 
