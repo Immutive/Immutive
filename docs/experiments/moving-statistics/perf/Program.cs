@@ -46,5 +46,17 @@ foreach (int width in new[] { 16, 512 })
         GC.KeepAlive(window);
         Console.WriteLine($"{args[0]},{args[1]},{width},{op},{roots.Length},,,{retained}");
     }
+    // Supplement only. Retrying rejection can otherwise keep hitting a reversal.
+    var phases = new MovingStatistics[Math.Max(32, width)];
+    var wave = new MovingStatistics(width, input);
+    for (int i=0; i<phases.Length; i++)
+    {
+        phases[i] = wave.Fork();
+        wave.Push(i);
+    }
+    Time("rejectVaried", 8192, i => {
+        var candidate = phases[i % phases.Length];
+        return candidate.TryPushFiniteRange(bad) ? throw new Exception() : candidate.Mean;
+    });
 #endif
 }

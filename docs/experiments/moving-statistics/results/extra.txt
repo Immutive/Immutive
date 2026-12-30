@@ -1,0 +1,90 @@
+Version R3
+PASS width=1 updates=2400
+PASS width=2 updates=2400
+PASS width=3 updates=2400
+PASS width=16 updates=2400
+PASS width=31 updates=2400
+PASS width=32 updates=2400
+PASS width=33 updates=2400
+PASS width=63 updates=2400
+PASS width=64 updates=2400
+PASS width=65 updates=2400
+PASS width=511 updates=2400
+PASS width=512 updates=2400
+PASS width=513 updates=2400
+widthsPassed=13 failed=0 mainUpdates=31200 snapshotsVerified=34018 forks=247 rejectedOrThrew=1001 equalPairs=388 keyLookups=388
+Version A3
+PASS width=1 updates=2400
+PASS width=2 updates=2400
+PASS width=3 updates=2400
+PASS width=16 updates=2400
+PASS width=31 updates=2400
+PASS width=32 updates=2400
+PASS width=33 updates=2400
+PASS width=63 updates=2400
+PASS width=64 updates=2400
+PASS width=65 updates=2400
+PASS width=511 updates=2400
+PASS width=512 updates=2400
+PASS width=513 updates=2400
+widthsPassed=13 failed=0 mainUpdates=31200 snapshotsVerified=34018 forks=247 rejectedOrThrew=1001 equalPairs=388 keyLookups=388
+Version B3
+PASS width=1 updates=2400
+PASS width=2 updates=2400
+PASS width=3 updates=2400
+PASS width=16 updates=2400
+PASS width=31 updates=2400
+PASS width=32 updates=2400
+PASS width=33 updates=2400
+PASS width=63 updates=2400
+PASS width=64 updates=2400
+PASS width=65 updates=2400
+PASS width=511 updates=2400
+PASS width=512 updates=2400
+PASS width=513 updates=2400
+widthsPassed=13 failed=0 mainUpdates=31200 snapshotsVerified=34018 forks=247 rejectedOrThrew=1001 equalPairs=388 keyLookups=388
+Version C3
+PASS width=1 updates=2400
+PASS width=2 updates=2400
+PASS width=3 updates=2400
+PASS width=16 updates=2400
+PASS width=31 updates=2400
+PASS width=32 updates=2400
+PASS width=33 updates=2400
+PASS width=63 updates=2400
+PASS width=64 updates=2400
+PASS width=65 updates=2400
+PASS width=511 updates=2400
+PASS width=512 updates=2400
+PASS width=513 updates=2400
+widthsPassed=13 failed=0 mainUpdates=31200 snapshotsVerified=34018 forks=247 rejectedOrThrew=1001 equalPairs=388 keyLookups=388
+Version X3
+PASS width=1 updates=2400
+PASS width=2 updates=2400
+PASS width=3 updates=2400
+PASS width=16 updates=2400
+PASS width=31 updates=2400
+PASS width=32 updates=2400
+PASS width=33 updates=2400
+PASS width=63 updates=2400
+PASS width=64 updates=2400
+PASS width=65 updates=2400
+PASS width=511 updates=2400
+PASS width=512 updates=2400
+PASS width=513 updates=2400
+widthsPassed=13 failed=0 mainUpdates=31200 snapshotsVerified=34018 forks=247 rejectedOrThrew=1001 equalPairs=388 keyLookups=388
+Version P3
+PASS width=1 updates=2400
+PASS width=2 updates=2400
+PASS width=3 updates=2400
+PASS width=16 updates=2400
+PASS width=31 updates=2400
+PASS width=32 updates=2400
+PASS width=33 updates=2400
+PASS width=63 updates=2400
+PASS width=64 updates=2400
+PASS width=65 updates=2400
+PASS width=511 updates=2400
+PASS width=512 updates=2400
+PASS width=513 updates=2400
+widthsPassed=13 failed=0 mainUpdates=31200 snapshotsVerified=34018 forks=247 rejectedOrThrew=1001 equalPairs=388 keyLookups=388

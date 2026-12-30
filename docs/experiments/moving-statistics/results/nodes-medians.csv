@@ -1,0 +1,5 @@
+shape,bytes_node,live_B,push_ns,pop_ns,cold_hash_ns_element,hot_hash_ns,equal_ns_element
+int,48.0,6273024.0,16.9,4.93,8.4,2.08,7.77
+long,56.0,7318528.0,17.66,7.01,9.62,2.28,15.54
+reference,56.0,7318528.0,22.6,5.51,15.25,2.95,13.19
+slot,72.0,9409560.0,24.25,14.91,21.34,2.31,36.19

@@ -29,7 +29,7 @@ else:
 for f in sources.glob("*.cs"):
     target = app / ("Study_" + f.name)
     if arm == "X":
-        # Keep the slot algorithm and interface dispatch. Substitute only the stack family.
+        # Keep the slot algorithm and interface dispatch. Swap stacks, plus both list representations at S3.
         target.write_text(f.read_text().replace("using Immutive.ValueCollections;", "using System.Collections.Immutable;")
                           .replace("ValueStack<", "ImmutableStack<")
                           .replace("ValueList<", "ImmutableList<")

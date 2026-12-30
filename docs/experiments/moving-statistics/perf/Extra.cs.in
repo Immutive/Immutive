@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using MathNet.Numerics.Statistics;
+
+static class Extra
+{
+    const int Steps = 2400;
+    static int updates, checks, failures, forks, rejections, lookups, pairs;
+    static int step;
+    static double Nan(int i) => BitConverter.Int64BitsToDouble(0x7ff8000000000100L + i);
+    static double Input(int i) => (i % 37) switch
+    {
+        0 => -0d,
+        1 => 0d,
+        6 => Nan(i),
+        9 => double.NegativeInfinity,
+        16 => double.PositiveInfinity,
+        27 => Nan(i + 11),
+        _ => (i * 113 % 509 - 254) / 8d
+    };
+
+    static void Require(bool result, string why)
+    {
+        if (!result) throw new Exception(why);
+    }
+
+    static void Verify(WindowSnapshot snap, int width, double[] expected)
+    {
+        Require(snap.WindowSize == width && snap.Count == expected.Length, "dimensions");
+        int j = 0;
+        foreach (double item in (IEnumerable<double>)snap)
+        {
+            long bits = BitConverter.DoubleToInt64Bits(expected[j]);
+            Require(BitConverter.DoubleToInt64Bits(item) == bits &&
+                BitConverter.DoubleToInt64Bits(snap[j]) == bits, "bits at " + j);
+            j++;
+        }
+        Require(j == expected.Length, "short enumeration");
+        checks++;
+    }
+
+    static double[] Tail(List<double> log, int width) => log.TakeLast(width).ToArray();
+
+    static void Equivalent(WindowSnapshot original, double[] expected, int width,
+        Dictionary<WindowSnapshot, int> saved, int tag)
+    {
+        // Change the history and normalize equal doubles on a separate construction path.
+        double[] normalized = expected.Select(v => double.IsNaN(v) ? Nan(99999) : v == 0 ? -v : v).ToArray();
+        var other = new MovingStatistics(width);
+        if (expected.Length == width) other.PushRange(new[] { 50d, 49d, double.NegativeInfinity });
+        other.PushRange(normalized);
+        var key = other.CaptureWindow();
+        Verify(key, width, normalized);
+        Require(original.Equals((object)key) && key.Equals(original)
+            && original.GetHashCode() == key.GetHashCode(), "equal window");
+        Require(saved.TryGetValue(key, out int value) && value == tag, "old key");
+        lookups++;
+        pairs++;
+    }
+
+    static IEnumerable<double> Interrupted(Exception marker)
+    {
+        yield return 5;
+        yield return 17;
+        throw marker;
+    }
+
+    static void Run(int width)
+    {
+        var x = new MovingStatistics(width);
+        var log = new List<double>();
+        var retained = new List<(WindowSnapshot snap, double[] tail, Dictionary<WindowSnapshot, int> map, int tag)>();
+        for (step = 0; step < Steps; step++)
+        {
+            double v = Input(step);
+            if (step % 13 == 4 && double.IsFinite(v))
+                Require(x.TryPushFiniteRange(new[] { v }), "finite rejected");
+            else if (step % 7 == 1)
+                x.PushRange(new[] { v });
+            else
+                x.Push(v);
+            log.Add(v);
+            updates++;
+            double[] tail = Tail(log, width);
+            var now = x.CaptureWindow();
+            Verify(now, width, tail);
+            if (step % 211 == 0 || step == width - 1 || step == width || step == width + 1)
+            {
+                var map = new Dictionary<WindowSnapshot, int> { [now] = step };
+                retained.Add((now, tail, map, step));
+                Equivalent(now, tail, width, map, step);
+            }
+            if (step % 83 == 8)
+            {
+                var batch = new[] { -0d, 91d, 12d, Nan(step), 101d };
+                Require(!x.TryPushFiniteRange(batch), "partial acceptance");
+                Verify(x.CaptureWindow(), width, tail);
+                var marker = new InvalidOperationException();
+                try
+                {
+                    x.TryPushFiniteRange(Interrupted(marker));
+                    throw new Exception("missing feed exception");
+                }
+                catch (InvalidOperationException e) when (ReferenceEquals(marker, e)) { }
+                Verify(x.CaptureWindow(), width, tail);
+                rejections += 2;
+            }
+            if (step % 127 == 11)
+            {
+                var fork = x.Fork();
+                forks++;
+                Verify(fork.CaptureWindow(), width, tail);
+                double[] branch = Enumerable.Range(3000 + step, width + 9).Select(Input).ToArray();
+                fork.PushRange(branch);
+                Verify(fork.CaptureWindow(), width, branch.TakeLast(width).ToArray());
+                Verify(x.CaptureWindow(), width, tail);
+                Verify(now, width, tail);
+                Require(!fork.TryPushFiniteRange(new[] { 78d, double.PositiveInfinity }), "fork accepted infinity");
+                rejections++;
+                double[] change = { -0d, 23d, -1d };
+                Require(fork.TryPushFiniteRange(change), "fork commit");
+                Verify(fork.CaptureWindow(), width, branch.Concat(change).TakeLast(width).ToArray());
+                Verify(x.CaptureWindow(), width, tail);
+            }
+        }
+        foreach (var saved in retained)
+        {
+            Verify(saved.snap, width, saved.tail);
+            Equivalent(saved.snap, saved.tail, width, saved.map, saved.tag);
+        }
+    }
+
+    public static int Main()
+    {
+        int[] widths = { 1, 2, 3, 16, 31, 32, 33, 63, 64, 65, 511, 512, 513 };
+        foreach (int width in widths)
+        {
+            try { Run(width); Console.WriteLine($"PASS width={width} updates={Steps}"); }
+            catch (Exception e)
+            {
+                failures++;
+                Console.WriteLine($"FAIL width={width} step={step} {e.GetType().Name} {e.Message}");
+            }
+        }
+        Console.WriteLine($"widthsPassed={widths.Length - failures} failed={failures} mainUpdates={updates} snapshotsVerified={checks} forks={forks} rejectedOrThrew={rejections} equalPairs={pairs} keyLookups={lookups}");
+        return failures == 0 ? 0 : 1;
+    }
+}

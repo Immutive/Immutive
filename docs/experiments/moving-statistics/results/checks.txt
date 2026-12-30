@@ -1,0 +1,641 @@
+
+checks-A0
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+TOTAL 14 PASS 14 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-A1
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+TOTAL 25 PASS 25 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-A2
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+TOTAL 28 PASS 28 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-A3
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+PASS S3.surface
+PASS S3.order.1
+PASS S3.order.3
+PASS S3.order.6
+PASS S3.equality
+PASS S3.branch-and-failure
+TOTAL 34 PASS 34 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-B0
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+TOTAL 14 PASS 14 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-B1
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+TOTAL 25 PASS 25 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-B2
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+TOTAL 28 PASS 28 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-B3
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+PASS S3.surface
+PASS S3.order.1
+PASS S3.order.3
+PASS S3.order.6
+PASS S3.equality
+PASS S3.branch-and-failure
+TOTAL 34 PASS 34 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-C0
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+TOTAL 14 PASS 14 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-C1
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+TOTAL 25 PASS 25 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-C2
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+TOTAL 28 PASS 28 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-C3
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+PASS S3.surface
+PASS S3.order.1
+PASS S3.order.3
+PASS S3.order.6
+PASS S3.equality
+PASS S3.branch-and-failure
+TOTAL 34 PASS 34 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-P0
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+TOTAL 14 PASS 14 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-P1
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+TOTAL 25 PASS 25 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-P2
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+TOTAL 28 PASS 28 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-P3
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+PASS S3.surface
+PASS S3.order.1
+PASS S3.order.3
+PASS S3.order.6
+PASS S3.equality
+PASS S3.branch-and-failure
+TOTAL 34 PASS 34 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-R0
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+TOTAL 14 PASS 14 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-R1
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+TOTAL 25 PASS 25 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-R2
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+TOTAL 28 PASS 28 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-R3
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+PASS S3.surface
+PASS S3.order.1
+PASS S3.order.3
+PASS S3.order.6
+PASS S3.equality
+PASS S3.branch-and-failure
+TOTAL 34 PASS 34 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-X0
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+TOTAL 14 PASS 14 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
+
+checks-X3
+PASS S0.surface
+PASS S0.empty
+PASS S0.exceptions
+PASS S0.roll.1
+PASS S0.roll.2
+PASS S0.roll.4
+PASS S0.roll.8
+PASS S0.zero
+PASS S0.enumeration
+PASS S0.integration
+PASS S0.legacy.infinity
+PASS S0.legacy.extremum
+PASS S0.legacy.nan
+PASS S0.legacy.cursor
+PASS S1.null
+PASS S1.commit.0
+PASS S1.commit.7
+PASS S1.reject.Infinity
+PASS S1.reject.-Infinity
+PASS S1.reject.NaN
+PASS S1.exception.open
+PASS S1.exception.move3
+PASS S1.exception.read3
+PASS S1.exception.dispose
+PASS S1.exception.dispose-reject
+PASS S2.fork.0
+PASS S2.fork.5
+PASS S2.fork.8
+PASS S3.surface
+PASS S3.order.1
+PASS S3.order.3
+PASS S3.order.6
+PASS S3.equality
+PASS S3.branch-and-failure
+TOTAL 34 PASS 34 FAIL 0
+Test Count: 8, Passed: 8, Failed: 0, Warnings: 0, Inconclusive: 0, Skipped: 0
