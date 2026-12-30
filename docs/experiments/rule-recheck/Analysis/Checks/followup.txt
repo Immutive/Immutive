@@ -1,0 +1,7 @@
+2c6e9dc8a10ea2c8fa9ec0d5280f7ae10c6109d602e3a4fef97666ba32af5b6c
+OperatingWindow.Ordered=ok OperatingWindow.Fits=ok Budget.Ordered=ok Budget.Fits=ok Allocation.Fits=ok Probe.Long=ok Probe.Risky=PURE002 Probe.Div=PURE002 Probe.Clock=PURE001 checked=False app=5/5 rejected=Unmarked,Mutable
+OperatingWindow.Ordered=ok OperatingWindow.Fits=PURE002 Budget.Ordered=ok Budget.Fits=ok Allocation.Fits=PURE002 Probe.Long=PURE002 Probe.Risky=PURE002 Probe.Div=PURE002 Probe.Clock=PURE001 checked=True app=3/5 rejected=Unmarked,Mutable
+279c3b6f3d8462f82fbdac0202ffc2d2576189675e8f2b9b428eee26c96157f7
+OperatingWindow.Ordered=ok OperatingWindow.Fits=ok Budget.Ordered=ok Budget.Fits=ok Allocation.Fits=ok Probe.Long=ok Probe.Risky=PURE002 Probe.Div=PURE002 Probe.Clock=PURE001 checked=False app=5/5 rejected=Unmarked,Mutable
+OperatingWindow.Ordered=ok OperatingWindow.Fits=PURE002 Budget.Ordered=ok Budget.Fits=ok Allocation.Fits=PURE002 Probe.Long=PURE002 Probe.Risky=PURE002 Probe.Div=PURE002 Probe.Clock=PURE001 checked=True app=3/5 rejected=Unmarked,Mutable
+Matched

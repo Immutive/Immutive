@@ -10,6 +10,12 @@ here = Path(__file__).resolve().parent
 repo = here.parents[4]
 base = "64276a82a23e257ec45c75ec9a0c5727345927941a12d3a062bdca8707c4a347"
 candidate = "7b4085b6d8bf61ef12ad0310bbf4e0bbe24f1b97c19f289e05de2c09a6ad3bff"
+if len(sys.argv) == 4:
+    base, candidate = sys.argv[2:]
+    if any(len(ref) not in (40, 64) or not all(ch in "0123456789abcdef" for ch in ref) for ref in (base, candidate)):
+        raise ValueError("Use complete commit IDs")
+elif len(sys.argv) != 2:
+    raise ValueError("Expected a new directory and optionally the two complete commit IDs")
 generator = "products/StructuralView/src/Immutive.Invariants.Generator"
 
 
