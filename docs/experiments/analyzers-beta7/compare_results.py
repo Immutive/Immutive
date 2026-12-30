@@ -64,7 +64,7 @@ for wk in perf["workloads"]:
             if arm == denominator:
                 return "基準"
             r=median(x[arm]["elapsed_ns"]/x[denominator]["elapsed_ns"] for x in wk["samples"])
-            return f"{(r-1)*100:+.1f}%"
+            return f"{(r-1)*100:+.2f}%"
         lines.append("| %s | %s | %.3f | %.3f | %s | %s | %.3f | %.1f |" % (
             wk['callers'] or "LegacyOrders",tag,wk["initial_build"][arm]["elapsed_ns"]/1e9,
             summary["elapsed_ns"][arm]["median"]/1e9,ratio("control"),ratio("baseline"),
