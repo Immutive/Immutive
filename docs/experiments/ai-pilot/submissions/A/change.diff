@@ -1,0 +1,9 @@
+--- App.cs
++++ App.cs
+@@ -10 +10,2 @@
+-        int remaining = before.Stock - before.Other;
++        int reserve = before.Stock >= 20 ? 2 : 0;
++        int remaining = before.Stock - before.Other - reserve;
+@@ -36 +37 @@
+-        if (speed == 0)
++        if (speed is 0 or (>= 256 and <= 260))

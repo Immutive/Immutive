@@ -1,0 +1,13 @@
+--- App.cs
++++ App.cs
+@@ -20 +20,2 @@
+-            RuleFor(p => p.Value).InclusiveBetween(1, 1000);
++            RuleFor(p => p.Value).InclusiveBetween(1, 1000)
++                .Must(speed => speed is < 256 or > 260);
+@@ -45 +46,5 @@
+-                .Must((order, lines) => lines.Sum() <= order.Stock - order.Other);
++                .Must((order, lines) =>
++                {
++                    int reserve = order.Stock >= 20 ? 2 : 0;
++                    return lines.Sum() <= order.Stock - order.Other - reserve;
++                });

@@ -1,0 +1,9 @@
+--- App.cs
++++ App.cs
+@@ -20 +20 @@
+-        (long)other + requested <= stock;
++        (long)other + requested + (stock >= 20 ? 2 : 0) <= stock;
+@@ -27,0 +28,3 @@
++
++    [Invariant(nameof(Speed), Code = "ProhibitedSpeed")]
++    private static bool Allowed(int speed) => speed is < 256 or > 260;

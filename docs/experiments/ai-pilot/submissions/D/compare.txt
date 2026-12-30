@@ -1,0 +1,16 @@
+Allocation exit 1
+Newly rejected: Allocation(Stock = 100, Other = 0, Requested = 100)
+  source: standard
+  before: accepted
+  after:  rejected [{"Code":"Capacity","Members":["Stock","Other","Requested"]}]
+Different violations: Allocation(Stock = 100, Other = -1, Requested = 100)
+  source: standard
+  before: rejected [{"Code":"RangeAttribute","Members":["Other"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Other"]},{"Code":"Capacity","Members":["Stock","Other","Requested"]}]
+Sampled 2565 inputs; 131 differences; 2 representative examples. Sampling does not prove equivalence.
+Rate exit 1
+Newly rejected: Rate(Speed = 256)
+  source: standard
+  before: accepted
+  after:  rejected [{"Code":"ProhibitedSpeed","Members":["Speed"]}]
+Sampled 15 inputs; 4 differences; 1 representative examples. Sampling does not prove equivalence.
