@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 
 namespace BusinessDataManagement;
@@ -13,6 +14,33 @@ internal static class Checks
 
     internal static Draft For(params int[] quantities) =>
         new("North", [.. quantities.Select((q, i) => new Line(i + 1, 1, q))]);
+
+    private static void CheckSkuFormat(Catalog products, Book book)
+    {
+        var previous = CultureInfo.CurrentCulture;
+        var item = products.Get(120)!;
+        try
+        {
+            foreach (var (positive, negative) in new[] { ("+", "-"), ("1", "-"), ("+", "1") })
+            {
+                var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+                culture.NumberFormat.PositiveSign = positive;
+                culture.NumberFormat.NegativeSign = negative;
+                CultureInfo.CurrentCulture = culture;
+                foreach (var text in new[] { "120", "#120", "  #00120  " })
+                {
+                    var page = products.Search(book, new(text), 0);
+                    Require(page.Count == 1 && page.Rows is [var match] && match == item &&
+                        page.Groups[item.Group].Available == book.Available(item),
+                        $"Exact SKU {text} remains product 120 with signs {positive}/{negative}");
+                }
+                Require(products.Search(book, new("#120", (item.Group + 1) % Catalog.Groups.Length), 0).Count == 0,
+                    "Group filter applies to exact SKU");
+                Require(products.Search(book, new("#100001"), 0).Count == 0, "Missing SKU stays missing");
+            }
+        }
+        finally { CultureInfo.CurrentCulture = previous; }
+    }
 
     public static async Task Run()
     {
@@ -34,6 +62,7 @@ internal static class Checks
         Require(products.Search(book.Current, new("#100"), 0).Rows.Single().Id == 100, "Displayed SKU");
         Require(products.Search(book.Current, new("0"), 0).Count == 0, "Missing SKU");
         Require(products.Search(book.Current, new("Nothing here"), 9).Rows.Length == 0, "Empty page");
+        CheckSkuFormat(products, book.Current);
 
         var filter = products.Search(book.Current, new("slate", 0, true, Sort.HighPrice), 0);
         var expected = Enumerable.Range(1, Catalog.Size).Select(i => products.Get(i)!)
