@@ -66,4 +66,17 @@ DOTNET_PROCESSOR_COUNT=2 taskset -c 3 python3 run.py --measure artifacts/recheck
 
 ## 判断
 
-訂正前後の版を保持しながら長い列の違反位置を繰り返し確認する用途に絞り、単独候補として残す。必要な状態は整数列と区間要約だけで、他製品の導入は不要。短い列、冒頭で終わる検査、合計だけの用途に無条件で索引を作る価値は示せなかった。実アプリでの到達位置の分布、旧版の保有数、挿入・削除の頻度、異なる CPU、ビルド費用や AOT は未確認。既存の .NET アプリで導入負担と保持費用が見合うかを次の判断条件とする。
+訂正前後の版を保持しながら長い列の違反位置を繰り返し確認する用途に絞り、単独候補として残す。必要な状態は整数列と区間要約だけで、他製品の導入は不要。短い列、冒頭で終わる検査、合計だけの用途に無条件で索引を作る価値は示せなかった。実アプリでの到達位置の分布、旧版の保有数、挿入・削除の頻度、異なる CPU とビルド費用は未確認。既存の .NET アプリで導入負担と保持費用が見合うかを次の判断条件とする。
+
+## ローカルパッケージからの互換動作
+
+[計測したソース](https://github.com/Immutive/Immutive/tree/6b297ef7890508e6194a766b7a0d7f7879b7a6ec666953eae58d63bd85bb39d1/docs/experiments/prefix-index) を再度 pack したローカル版で確認した。付属の4ファイルを空のコンソールにコピーし、同じ net10.0 パッケージだけを参照する。作業ディレクトリで `dotnet new console -n Trial -o . -f net10.0 --no-restore`、`dotnet add package Immutive.PrefixSums --source <ローカルフィード> --version 0.1.0-alpha.1` を実行する。Linux x64 で SDK 10.0.405、対応する実行パック 10.0.16、gcc 14.2.0 を使用した。
+
+```sh
+dotnet publish -c Release -r linux-x64 --self-contained -p:PublishAot=true -p:CppCompilerAndLinker=gcc -p:IlcSingleThreaded=true -m:1 -o native -warnaserror
+./native/Trial
+dotnet publish -c Release -r linux-x64 --self-contained -p:PublishTrimmed=true -p:TrimMode=full -m:1 -o trimmed -warnaserror
+./trimmed/Trial
+```
+
+初回は環境のプロセス間通信制限で MSB4216 と MSB4027 が発生。ローカルの MSBuild がタスクホストに接続できる環境で再実行し、Native AOT と完全トリミングで成功した。別の空のプロジェクトで SDK 11.0.101、net11.0 に変更して同じパッケージを参照し、通常の Release でも成功した。各構成で 1、−1、10、1、400 の出力、6,989版の照合、並行分岐と旧版の解放を確認した。Linux x64 のこの利用例での確認に限る。WASM、異なる CPU と OS、長期運用は未確認。
