@@ -75,13 +75,17 @@ internal sealed partial class Inspection
         if (InterceptedQuery(call))
             Report(PurityAnalyzer.Unknown, site, "intercepted generic call");
         else if (method.TypeArguments.Any(t => !ParameterValue(t, owner)))
+        {
             Report(PurityAnalyzer.Unknown, site, "unsupported type argument");
+            Inspect(definition, site, depth + 1);
+        }
         else if (call.Arguments.Length != definition.Parameters.Length)
             Report(PurityAnalyzer.Unknown, site, "incomplete generic call");
         else
         {
             Inspect(TypedFactory(definition) ? method : definition, site, depth + 1);
-            if (result == null || result.Descriptor == PurityAnalyzer.MayThrow)
+            // An earlier unknown does not make a dead callback reachable.
+            if (result?.Descriptor != PurityAnalyzer.Effect)
                 inactive = InactiveCallbacks(call, definition);
         }
 

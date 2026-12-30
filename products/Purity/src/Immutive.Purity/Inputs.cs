@@ -150,8 +150,7 @@ internal sealed partial class Inspection
         if (method.IsAsync || method.RefKind != RefKind.None || !Input(method.ReturnType) ||
             method.Parameters.Any(p => p.RefKind != RefKind.None || !Input(p.Type)))
             Report(PurityAnalyzer.Unknown, entry, "unsupported lambda signature");
-        else
-            Visit(lambda.Body, method, 0);
+        Visit(lambda.Body, method, 0);
         return result;
     }
 }

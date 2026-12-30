@@ -35,8 +35,8 @@ internal static class UseObligations
             """, unknown);
         await Check("unsafe type initialization", fallback.Replace("int state;", "static int seed = Environment.TickCount;"), unknown);
         await Check("synchronized", fallback.Replace("[Pure]", "[Pure, System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]"), unknown);
-        await Check("not a null literal", fallback.Replace("=> null;", "=> State.Active;"), unknown);
-        await Check("write and return", fallback.Replace("=> null;", "{ State.Reads++; return null; }"), unknown);
+        await Check("not a null literal", fallback.Replace("=> null;", "=> State.Active;"), effect);
+        await Check("write and return", fallback.Replace("=> null;", "{ State.Reads++; return null; }"), effect);
         await Check("deferred computation", fallback.Replace("IResult? Lookup", "Func<int>? Lookup"), unknown);
         await Check("clock despite null", """
             static class C { [Pure] static Mutable? None() { State.Reads++; return null; } }

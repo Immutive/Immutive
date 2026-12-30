@@ -206,7 +206,13 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         if (reason != null)
         {
             Report(PurityAnalyzer.Unknown, site, signature + reason);
-            return null;
+            // An unsupported declaration prevents verification, but a known
+            // effect in the actual source still matters to its author.
+            if (method.IsAbstract || method.IsExtern) return null;
+            if (method.MethodKind == MethodKind.LocalFunction)
+                return (SourceBody(method) as ILocalFunctionOperation)?.Body;
+            return method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.PropertySet
+                ? SourceBody(method) : null;
         }
         IOperation? body = null;
         if (NullFallback(method) is { } empty) return empty;
@@ -216,9 +222,8 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             Report(PurityAnalyzer.Unknown, site, p.RefKind != RefKind.None
                 ? signature + $"by-reference parameter '{p.Name}'"
                 : signature + $"parameter '{p.Name}' is not a verified input");
-            // When we have already bound the body to inspect its uses, keep
-            // looking for higher-priority effects and report any assumptions.
-            return body;
+            // Retain PURE003 unless a more actionable finding is reached.
+            return body ?? SourceBody(method);
         }
 
         // A synchronous validator has no result to verify. Check its receiver,
@@ -267,6 +272,10 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             int level = depth + children.Count - start;
             if (--remaining < 0 || level >= 128 || level >= 16 && !HasStack())
                 Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "analysis limit reached");
+            else if (Skipped(op))
+            {
+                // This part of the operation tree cannot execute.
+            }
             // These nodes occur throughout every operation tree. Keep the
             // same budget, order and cancellation points while avoiding all
             // collection, builder and framework probes for simple wrappers.
@@ -307,9 +316,19 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 // Continue with just the value, retaining the depth bound.
                 children.Push(SkipTarget(assignment));
             }
+            else if (op is IInvocationOperation invoke && InvokeLocal(invoke, owner, level))
+            {
+                // The callee is evaluated here, not when the delegate is declared.
+                if (invoke.ChildOperations.Count != 0) children.Push(invoke.ChildOperations.GetEnumerator());
+            }
             else if (Examine(op, owner, out var target))
             {
-                if (target != null) Inspect(BindTarget(target, owner), op.Syntax.GetLocation(), level + 1);
+                if (target != null)
+                {
+                    Inspect(BindTarget(target, owner), op.Syntax.GetLocation(), level + 1);
+                    if (result?.Descriptor == PurityAnalyzer.Unknown && op is IInvocationOperation caller)
+                        InspectDirectCallbacks(caller, owner, level);
+                }
                 if (op.ChildOperations.Count != 0) children.Push(op.ChildOperations.GetEnumerator());
             }
 
@@ -337,6 +356,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             SymbolEqualityComparer.Default.Equals(local.Local.ContainingSymbol, captureOwner) &&
             StableInitializer(local.Local, allowCapture: true) != null) return false;
         if (LocalBuilder(op, owner)) return true;
+        if (DirectEffect(op, owner)) return true;
         if (TryValidation(op, owner)) return true;
         if (TryFrameworkValue(op)) return true;
         // Keep disjoint operation families separate. A single C# pattern
@@ -456,6 +476,18 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         target = null;
         switch (op)
         {
+            case IPropertyReferenceOperation { Property.SetMethod: { } setter,
+                Parent: ISimpleAssignmentOperation assignment } write when assignment.Target == write:
+                // A plain assignment never evaluates the getter. Keep the
+                // original unknown for custom or virtual storage.
+                if (contracts.Boundary(setter)) ReportBoundary(write, setter);
+                else if (MutableAutoProperty(write.Property)) State(write, write.Property);
+                else
+                {
+                    Report(PurityAnalyzer.Unknown, write.Syntax.GetLocation(), "unverified property assignment");
+                    if (!setter.IsVirtual && !setter.IsAbstract && !setter.IsOverride) target = setter;
+                }
+                return true;
             case IPropertyReferenceOperation { Property.GetMethod: { } get } access when contracts.Boundary(get):
                 ReportBoundary(access, get);
                 return true;
@@ -493,6 +525,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 target = chain.TargetMethod;
                 return true;
             case IInvocationOperation { IsVirtual: false } call when call.TargetMethod.IsStatic ||
+                call.TargetMethod.MethodKind == MethodKind.LocalFunction ||
                 call.TargetMethod.MethodKind == MethodKind.Ordinary &&
                 (Row(call.TargetMethod.ContainingType) ||
                  call.Instance is IInstanceReferenceOperation or IParameterReferenceOperation && limitedReads?.Contains(call.Instance) == true):

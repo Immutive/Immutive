@@ -114,7 +114,7 @@ internal static class FrameworkValues
         await Check("string F(int n) => n.ToString(\"#0\", CultureInfo.InvariantCulture);");
         await Check("string F(decimal n, string format) => n.ToString(format, CultureInfo.InvariantCulture);", risk);
         await Check("string F(int n) => n.ToString(\"Q\", CultureInfo.InvariantCulture);", risk);
-        await Check("string F(int n) => n.ToString(\"0.##\", CultureInfo.CurrentCulture);", unknown);
+        await Check("string F(int n) => n.ToString(\"0.##\", CultureInfo.CurrentCulture);", effect, "CultureInfo.CurrentCulture");
         await Check("string F(decimal n) => n.ToString(\"0.##\");", unknown);
         await Check("string F(int n) => n.ToString(Environment.TickCount == n ? \"0\" : \"1\", CultureInfo.InvariantCulture);",
             effect, "Environment.TickCount");

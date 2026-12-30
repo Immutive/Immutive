@@ -247,10 +247,7 @@ internal sealed partial class Inspection
         }
         if (method.IsAsync || method.RefKind != RefKind.None || !(Input(method.ReturnType) || OpenElement(method.ReturnType)) ||
             !ValueParameters(method))
-        {
             Report(PurityAnalyzer.Unknown, lambda.Syntax.GetLocation(), "unsupported lambda signature");
-            return;
-        }
 
         var previous = captureOwner;
         captureOwner = owner;
