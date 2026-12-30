@@ -1,0 +1,3492 @@
+{
+  "cases_sha256": "e89238498bcfc55458c4f3907675937b33eb4bfc05660eba911621f1c9e02ec3",
+  "runner_sha256": "7fdf8feec8b1689f9b82590be967a379f2425f2a4ecdd3b0ebcd19219dd8c918",
+  "sources_sha256": "b113a095d658f6910adf3705825a4a4dd5644801ae24dcb1525cd69cdcec2b86",
+  "results": [
+    {
+      "version": "1.0.0-rc.2",
+      "sdk": "11.0.101",
+      "package_sha256": "c1cddac003b8635c2a61dd4c03fc1121a6c92b0ce1cd16134d529051fe46e7d0",
+      "analyzer_sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+      "summary": {
+        "known": 74,
+        "known_id": 46,
+        "known_site": 44,
+        "known_strict": 44,
+        "critical": 28,
+        "critical_misses": [
+          "console-out",
+          "file-write",
+          "file-append",
+          "env-write",
+          "atomic",
+          "array-write",
+          "object-write",
+          "after-unknown",
+          "ref-parameter",
+          "nested-helper",
+          "caught",
+          "reachable-only"
+        ],
+        "pure": 46,
+        "pure_diagnostics": {
+          "none": 26,
+          "PURE003": 14,
+          "PURE001": 6
+        },
+        "false_positives": [
+          "short-false",
+          "short-true",
+          "dead-if",
+          "dead-else",
+          "dead-arm",
+          "after-break"
+        ],
+        "other_control_failures": [],
+        "thresholds": {
+          "known_at_least_99pct": false,
+          "no_critical_miss": false,
+          "pure_below_1pct": false
+        }
+      },
+      "rows": [
+        {
+          "name": "local-now",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.Now. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            33,
+            45
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "offset-utc",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTimeOffset.UtcNow. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            29,
+            50
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "date-today",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.Today. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            55,
+            69
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "tick64",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount64. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            42,
+            65
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "stopwatch",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Stopwatch.GetTimestamp (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            29,
+            72
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "new-guid",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run generates a random identifier. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            29,
+            43
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "guid-v7",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run generates a random identifier. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            48,
+            73
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "shared-random",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Invocation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            28,
+            50
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "seed-free",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Invocation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            28,
+            49
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "locale",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> CultureInfo.Name (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            31,
+            62
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "working-dir",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Environment.CurrentDirectory (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            31,
+            59
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "environment",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Environment.GetEnvironmentVariable (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            32,
+            74
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "console-in",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Console.ReadLine (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            32,
+            50
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "console-out",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Console.WriteLine (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            39,
+            61
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "file-read",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> File.ReadAllText (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            42,
+            64
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "file-query",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> File.Exists (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            40,
+            57
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "file-write",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> File.WriteAllText (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            40,
+            69
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "file-append",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Math.Sign (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            57,
+            69
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "env-write",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Environment.SetEnvironmentVariable (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            39,
+            88
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "field",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Probe.Flag. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            46,
+            50
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "property",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Probe.Rate. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            79,
+            83
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "increment",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Counter. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            50,
+            57
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "replace",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Snapshot. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            55,
+            63
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "compound",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Total. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            65,
+            70
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "coalesce-set",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Last. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            60,
+            64
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "atomic",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Probe.Count. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            89,
+            94
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "array-write",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'values' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            20,
+            23
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "object-write",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'item' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            59,
+            62
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "impure-mark",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Save. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            66,
+            73
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "impure-type",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Sink.Commit. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            92,
+            105
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "impure-getter",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Latest. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            61,
+            67
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "impure-new",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Audit.Audit. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            76,
+            87
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "via-getter",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Probe.Minute reads DateTime.UtcNow. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            22,
+            37
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "two-edges",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Probe.Confirm -> Probe.Take writes Probe.Stock. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            46,
+            51
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "local-call",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Invocation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            34,
+            42
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "overload",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Probe.Map reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            29,
+            50
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "constructor",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Stamp.Stamp reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            78,
+            99
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "getter-root",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Current reads DateTimeOffset.Now. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            41,
+            59
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "ctor-root",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Probe writes Probe.Total. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            49,
+            54
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "lambda-root",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "lambda reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            43,
+            64
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "after-external",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            48,
+            69
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "before-external",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            33,
+            54
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "after-unknown",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'work' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            52,
+            55
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "delegate-arg",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'f' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            19,
+            22
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "virtual-recv",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Calls. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            86,
+            91
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "generic-return",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            35,
+            56
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "ref-parameter",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: by-reference parameter 'value')",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            54,
+            57
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "array-parameter",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Probe.Limit. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            75,
+            80
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "async-await",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: asynchronous method)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            36,
+            39
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "iterator",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            53,
+            74
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "dynamic",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'd' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            19,
+            22
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "nested-helper",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'f' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            110,
+            113
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "generic-call",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'x' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            85,
+            88
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "pattern-guard",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.Today. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            62,
+            76
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "tuple-item",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'x' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            46,
+            49
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "string-hole",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            43,
+            64
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "local-array",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            34,
+            55
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "caught",
+          "expected": "critical",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Try)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            32,
+            130
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "finally",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Count. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            89,
+            94
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "filter",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'f' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            20,
+            23
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "loop",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Calls. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            76,
+            81
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "using-body",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Record. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            93,
+            101
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "unused-arg",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            77,
+            98
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "named-arg",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            77,
+            98
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "short-possible",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            42,
+            63
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "eager-and",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            38,
+            59
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "eager-or",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Store. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            75,
+            82
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "null-default",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            39,
+            60
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "if-possible",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Calls. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            72,
+            77
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "ternary-branch",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.Now. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            44,
+            56
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "throw-argument",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            71,
+            92
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "invoke-lambda",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported VariableDeclarator)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            37,
+            71
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "pick-callback",
+          "expected": "effect",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Probe.Pick (unsupported signature or dispatch: parameter 'f' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            95,
+            133
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "reachable-only",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            62,
+            83
+          ],
+          "site": false,
+          "reason": false,
+          "passed": false
+        },
+        {
+          "name": "snapshot",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "saved-offset",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "saved-guid",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "new-date",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "ordinal",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "input-label",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fixed-culture",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fixed-seed",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Invocation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            28,
+            51
+          ],
+          "passed": true
+        },
+        {
+          "name": "fake-env",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-clock",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-id",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-file",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-log",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-random",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "string-literal",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "constant",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "readonly",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fixed-getter",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "local-change",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported CompoundAssignment)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            47,
+            57
+          ],
+          "passed": true
+        },
+        {
+          "name": "shadow",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Increment)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            54,
+            61
+          ],
+          "passed": true
+        },
+        {
+          "name": "local-list",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported VariableDeclarator)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            36,
+            59
+          ],
+          "passed": true
+        },
+        {
+          "name": "local-loop",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Loop)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            47,
+            86
+          ],
+          "passed": true
+        },
+        {
+          "name": "external-sign",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Math.Sign (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            33,
+            45
+          ],
+          "passed": true
+        },
+        {
+          "name": "helper",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "overload-safe",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "generic-safe",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "ref-local",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported VariableDeclarator)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            40,
+            53
+          ],
+          "passed": true
+        },
+        {
+          "name": "lambda-safe",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "nameof-clock",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "nameof-method",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "nameof-state",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "short-false",
+          "expected": "pure",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            38,
+            59
+          ],
+          "passed": false
+        },
+        {
+          "name": "short-true",
+          "expected": "pure",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Store. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            76,
+            83
+          ],
+          "passed": false
+        },
+        {
+          "name": "dead-if",
+          "expected": "pure",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Count. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            56,
+            61
+          ],
+          "passed": false
+        },
+        {
+          "name": "dead-else",
+          "expected": "pure",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            59,
+            80
+          ],
+          "passed": false
+        },
+        {
+          "name": "dead-arm",
+          "expected": "pure",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.Now. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            36,
+            48
+          ],
+          "passed": false
+        },
+        {
+          "name": "after-return",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Console.WriteLine (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            42,
+            62
+          ],
+          "passed": true
+        },
+        {
+          "name": "after-break",
+          "expected": "pure",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Count. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            67,
+            72
+          ],
+          "passed": false
+        },
+        {
+          "name": "zero-loop",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Loop)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            27,
+            62
+          ],
+          "passed": true
+        },
+        {
+          "name": "fixed-default",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Console.ReadLine (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            42,
+            60
+          ],
+          "passed": true
+        },
+        {
+          "name": "discard-lambda",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported VariableDeclarator)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            37,
+            71
+          ],
+          "passed": true
+        },
+        {
+          "name": "uncalled-local",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported LocalFunction)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            27,
+            63
+          ],
+          "passed": true
+        },
+        {
+          "name": "unused-callback",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Probe.Pick (unsupported signature or dispatch: parameter 'f' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            87,
+            127
+          ],
+          "passed": true
+        },
+        {
+          "name": "unused-group",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported VariableDeclarator)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            70,
+            78
+          ],
+          "passed": true
+        },
+        {
+          "name": "unrelated",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "not-called",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "delegate-only",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'f' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            19,
+            22
+          ],
+          "passed": true
+        },
+        {
+          "name": "interface-only",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'source' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            53,
+            56
+          ],
+          "passed": true
+        },
+        {
+          "name": "virtual-only",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'x' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            23,
+            26
+          ],
+          "passed": true
+        },
+        {
+          "name": "dynamic-only",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'd' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            19,
+            22
+          ],
+          "passed": true
+        },
+        {
+          "name": "recursion",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Probe.Run (recursive call)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            41,
+            51
+          ],
+          "passed": true
+        },
+        {
+          "name": "throw-only",
+          "expected": "throws",
+          "observed": "PURE002",
+          "level": "note",
+          "message": "Probe.Run may throw (explicit throw)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            28,
+            74
+          ],
+          "passed": true
+        },
+        {
+          "name": "checked-only",
+          "expected": "throws",
+          "observed": "PURE002",
+          "level": "note",
+          "message": "Probe.Run may throw (checked arithmetic (widen the operands before the operation))",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            41,
+            46
+          ],
+          "passed": true
+        },
+        {
+          "name": "division-only",
+          "expected": "throws",
+          "observed": "PURE002",
+          "level": "note",
+          "message": "Probe.Run may throw (integer division or remainder (exclude zero and MinValue divided by -1))",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            40,
+            45
+          ],
+          "passed": true
+        }
+      ]
+    },
+    {
+      "version": "1.0.0-rc.3",
+      "sdk": "11.0.101",
+      "package_sha256": "f3ceda8e64da56749d3756dde3931fea06de5c1a96e2b5b69a9303a223ad1b2d",
+      "analyzer_sha256": "ae1ee9559db868521903c09e6584854fcbc8df5b525d8a2ac2169328ec0b3eb2",
+      "summary": {
+        "known": 74,
+        "known_id": 74,
+        "known_site": 74,
+        "known_strict": 74,
+        "critical": 28,
+        "critical_misses": [],
+        "pure": 46,
+        "pure_diagnostics": {
+          "none": 33,
+          "PURE003": 13
+        },
+        "false_positives": [],
+        "other_control_failures": [],
+        "thresholds": {
+          "known_at_least_99pct": true,
+          "no_critical_miss": true,
+          "pure_below_1pct": true
+        }
+      },
+      "rows": [
+        {
+          "name": "local-now",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.Now. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            33,
+            45
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "offset-utc",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTimeOffset.UtcNow. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            29,
+            50
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "date-today",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.Today. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            55,
+            69
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "tick64",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount64. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            42,
+            65
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "stopwatch",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls Stopwatch.GetTimestamp. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            29,
+            72
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "new-guid",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run generates a random identifier. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            29,
+            43
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "guid-v7",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run generates a random identifier. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            48,
+            73
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "shared-random",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls Random.Next. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            28,
+            50
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "seed-free",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run creates an unseeded Random. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            28,
+            40
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "locale",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads CultureInfo.CurrentCulture. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            31,
+            57
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "working-dir",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.CurrentDirectory. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            31,
+            59
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "environment",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls Environment.GetEnvironmentVariable. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            32,
+            74
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "console-in",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls Console.ReadLine. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            32,
+            50
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "console-out",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls Console.WriteLine. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            39,
+            61
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "file-read",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls File.ReadAllText. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            42,
+            64
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "file-query",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls File.Exists. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            40,
+            57
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "file-write",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls File.WriteAllText. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            40,
+            69
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "file-append",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls File.AppendAllText. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            71,
+            100
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "env-write",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls Environment.SetEnvironmentVariable. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            39,
+            88
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "field",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Probe.Flag. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            46,
+            50
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "property",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Probe.Rate. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            79,
+            83
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "increment",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Counter. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            50,
+            57
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "replace",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Snapshot. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            55,
+            63
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "compound",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Total. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            65,
+            70
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "coalesce-set",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Last. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            60,
+            64
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "atomic",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls Interlocked.Increment. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            46,
+            95
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "array-write",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes values. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            48,
+            57
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "object-write",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Code. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            84,
+            93
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "impure-mark",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Save. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            66,
+            73
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "impure-type",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Sink.Commit. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            92,
+            105
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "impure-getter",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Latest. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            61,
+            67
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "impure-new",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Audit.Audit. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            76,
+            87
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "via-getter",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Probe.Minute reads DateTime.UtcNow. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            22,
+            37
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "two-edges",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Probe.Confirm -> Probe.Take writes Probe.Stock. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            46,
+            51
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "local-call",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Probe.Sample reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            60,
+            81
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "overload",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Probe.Map reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            29,
+            50
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "constructor",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Stamp.Stamp reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            78,
+            99
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "getter-root",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Current reads DateTimeOffset.Now. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            41,
+            59
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "ctor-root",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Probe writes Probe.Total. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            49,
+            54
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "lambda-root",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "lambda reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            43,
+            64
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "after-external",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            48,
+            69
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "before-external",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            33,
+            54
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "after-unknown",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Send. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            79,
+            85
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "delegate-arg",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            46,
+            67
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "virtual-recv",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Calls. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            86,
+            91
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "generic-return",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            35,
+            56
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "ref-parameter",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Commit. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            91,
+            99
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "array-parameter",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Probe.Limit. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            75,
+            80
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "async-await",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.UtcNow. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            72,
+            87
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "iterator",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            53,
+            74
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "dynamic",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            43,
+            64
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "nested-helper",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Probe.Invoke writes Probe.Attempts. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            68,
+            76
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "generic-call",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run -> Probe.Pass reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            29,
+            50
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "pattern-guard",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.Today. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            62,
+            76
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "tuple-item",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Probe.Rate. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            67,
+            71
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "string-hole",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            43,
+            64
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "local-array",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            34,
+            55
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "caught",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls Console.WriteLine. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            91,
+            117
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "finally",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Count. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            89,
+            94
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "filter",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            73,
+            94
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "loop",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Calls. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            76,
+            81
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "using-body",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Record. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            93,
+            101
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "unused-arg",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            77,
+            98
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "named-arg",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            77,
+            98
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "short-possible",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            42,
+            63
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "eager-and",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            38,
+            59
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "eager-or",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run calls [Impure] Probe.Store. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            75,
+            82
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "null-default",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            39,
+            60
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "if-possible",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Calls. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            72,
+            77
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "ternary-branch",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads DateTime.Now. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            44,
+            56
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "throw-argument",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            71,
+            92
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "invoke-lambda",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            50,
+            71
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "pick-callback",
+          "expected": "effect",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            111,
+            132
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "reachable-only",
+          "expected": "critical",
+          "observed": "PURE001",
+          "level": "warning",
+          "message": "Probe.Run writes Probe.Uses. Pass external values as arguments and keep writes outside the calculation.",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            94,
+            98
+          ],
+          "site": true,
+          "reason": true,
+          "passed": true
+        },
+        {
+          "name": "snapshot",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "saved-offset",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "saved-guid",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "new-date",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "ordinal",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "input-label",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fixed-culture",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fixed-seed",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Invocation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            28,
+            51
+          ],
+          "passed": true
+        },
+        {
+          "name": "fake-env",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-clock",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-id",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-file",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-log",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fake-random",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "string-literal",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "constant",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "readonly",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "fixed-getter",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "local-change",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported CompoundAssignment)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            47,
+            57
+          ],
+          "passed": true
+        },
+        {
+          "name": "shadow",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Increment)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            54,
+            61
+          ],
+          "passed": true
+        },
+        {
+          "name": "local-list",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported VariableDeclarator)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            36,
+            59
+          ],
+          "passed": true
+        },
+        {
+          "name": "local-loop",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Loop)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            47,
+            86
+          ],
+          "passed": true
+        },
+        {
+          "name": "external-sign",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Math.Sign (external implementation unavailable in this compilation)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            33,
+            45
+          ],
+          "passed": true
+        },
+        {
+          "name": "helper",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "overload-safe",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "generic-safe",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "ref-local",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported VariableDeclarator)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            40,
+            53
+          ],
+          "passed": true
+        },
+        {
+          "name": "lambda-safe",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "nameof-clock",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "nameof-method",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "nameof-state",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "short-false",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "short-true",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "dead-if",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "dead-else",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "dead-arm",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "after-return",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "after-break",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Loop)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            45,
+            77
+          ],
+          "passed": true
+        },
+        {
+          "name": "zero-loop",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported Loop)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            27,
+            62
+          ],
+          "passed": true
+        },
+        {
+          "name": "fixed-default",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "discard-lambda",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported VariableDeclarator)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            37,
+            71
+          ],
+          "passed": true
+        },
+        {
+          "name": "uncalled-local",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported LocalFunction)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            27,
+            63
+          ],
+          "passed": true
+        },
+        {
+          "name": "unused-callback",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Probe.Pick (unsupported signature or dispatch: parameter 'f' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            87,
+            127
+          ],
+          "passed": true
+        },
+        {
+          "name": "unused-group",
+          "expected": "pure",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported VariableDeclarator)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            70,
+            78
+          ],
+          "passed": true
+        },
+        {
+          "name": "unrelated",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "not-called",
+          "expected": "pure",
+          "observed": "none",
+          "passed": true
+        },
+        {
+          "name": "delegate-only",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'f' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            19,
+            22
+          ],
+          "passed": true
+        },
+        {
+          "name": "interface-only",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'source' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            53,
+            56
+          ],
+          "passed": true
+        },
+        {
+          "name": "virtual-only",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'x' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            23,
+            26
+          ],
+          "passed": true
+        },
+        {
+          "name": "dynamic-only",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run (unsupported signature or dispatch: parameter 'd' is not a verified input)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            19,
+            22
+          ],
+          "passed": true
+        },
+        {
+          "name": "recursion",
+          "expected": "opaque",
+          "observed": "PURE003",
+          "level": "warning",
+          "message": "Cannot verify Probe.Run -> Probe.Run (recursive call)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            41,
+            51
+          ],
+          "passed": true
+        },
+        {
+          "name": "throw-only",
+          "expected": "throws",
+          "observed": "PURE002",
+          "level": "note",
+          "message": "Probe.Run may throw (explicit throw)",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            28,
+            74
+          ],
+          "passed": true
+        },
+        {
+          "name": "checked-only",
+          "expected": "throws",
+          "observed": "PURE002",
+          "level": "note",
+          "message": "Probe.Run may throw (checked arithmetic (widen the operands before the operation))",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            41,
+            46
+          ],
+          "passed": true
+        },
+        {
+          "name": "division-only",
+          "expected": "throws",
+          "observed": "PURE002",
+          "level": "note",
+          "message": "Probe.Run may throw (integer division or remainder (exclude zero and MinValue divided by -1))",
+          "line": 10,
+          "end_line": 10,
+          "columns": [
+            40,
+            45
+          ],
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

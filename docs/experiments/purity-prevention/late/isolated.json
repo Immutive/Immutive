@@ -1,0 +1,16 @@
+{
+  "all": {
+    "exact": 226,
+    "different": 56
+  },
+  "prior_effect": {
+    "different": 56
+  },
+  "no_prior_effect": {
+    "exact": 226
+  },
+  "old_site_lost": {
+    "different": 12,
+    "exact": 12
+  }
+}

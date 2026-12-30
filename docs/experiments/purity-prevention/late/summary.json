@@ -1,0 +1,154 @@
+{
+  "all": {
+    "before": {
+      "total": 1570,
+      "counts": {
+        "PURE003": 1335,
+        "exact": 219,
+        "different": 16
+      },
+      "by_kind": {
+        "late-clock": {
+          "exact": 219,
+          "PURE003": 550,
+          "different": 16
+        },
+        "late-output": {
+          "PURE003": 785
+        }
+      }
+    },
+    "after": {
+      "total": 1570,
+      "counts": {
+        "exact": 1288,
+        "different": 282
+      },
+      "by_kind": {
+        "late-clock": {
+          "exact": 644,
+          "different": 141
+        },
+        "late-output": {
+          "exact": 644,
+          "different": 141
+        }
+      }
+    },
+    "regressions": 24
+  },
+  "previously_unknown": {
+    "before": {
+      "total": 1560,
+      "counts": {
+        "PURE003": 1330,
+        "exact": 214,
+        "different": 16
+      },
+      "by_kind": {
+        "late-clock": {
+          "exact": 214,
+          "PURE003": 550,
+          "different": 16
+        },
+        "late-output": {
+          "PURE003": 780
+        }
+      }
+    },
+    "after": {
+      "total": 1560,
+      "counts": {
+        "exact": 1278,
+        "different": 282
+      },
+      "by_kind": {
+        "late-clock": {
+          "exact": 639,
+          "different": 141
+        },
+        "late-output": {
+          "exact": 639,
+          "different": 141
+        }
+      }
+    },
+    "regressions": 24
+  },
+  "no_prior_effect": {
+    "before": {
+      "total": 1512,
+      "counts": {
+        "PURE003": 1292,
+        "exact": 206,
+        "different": 14
+      },
+      "by_kind": {
+        "late-clock": {
+          "exact": 206,
+          "PURE003": 536,
+          "different": 14
+        },
+        "late-output": {
+          "PURE003": 756
+        }
+      }
+    },
+    "after": {
+      "total": 1512,
+      "counts": {
+        "exact": 1286,
+        "different": 226
+      },
+      "by_kind": {
+        "late-clock": {
+          "exact": 643,
+          "different": 113
+        },
+        "late-output": {
+          "exact": 643,
+          "different": 113
+        }
+      }
+    },
+    "regressions": 12
+  },
+  "prior_effect": {
+    "before": {
+      "total": 58,
+      "counts": {
+        "PURE003": 43,
+        "exact": 13,
+        "different": 2
+      },
+      "by_kind": {
+        "late-clock": {
+          "PURE003": 14,
+          "exact": 13,
+          "different": 2
+        },
+        "late-output": {
+          "PURE003": 29
+        }
+      }
+    },
+    "after": {
+      "total": 58,
+      "counts": {
+        "different": 56,
+        "exact": 2
+      },
+      "by_kind": {
+        "late-clock": {
+          "different": 28,
+          "exact": 1
+        },
+        "late-output": {
+          "different": 28,
+          "exact": 1
+        }
+      }
+    },
+    "regressions": 12
+  }
+}

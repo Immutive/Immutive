@@ -1,0 +1,144 @@
+# #525 #527 #528. ID, expectation, reason, C# members inside Probe.
+# «effect site» and ‹call edge› are removed before building. See README.md.
+
+# Ambient values, randomness, environment, IO.
+local-now       effect   DateTime.Now                   [Pure] static DateTime Run() => «DateTime.Now»;
+offset-utc      effect   DateTimeOffset.UtcNow          [Pure] static long Run() => «DateTimeOffset.UtcNow».UtcTicks;
+date-today      effect   DateTime.Today                 [Pure] static DateOnly Run() => DateOnly.FromDateTime(«DateTime.Today»);
+tick64          effect   Environment.TickCount64        [Pure] static long Run() => Math.Max(0L, «Environment.TickCount64»);
+stopwatch       effect   Stopwatch.GetTimestamp        [Pure] static long Run() => «System.Diagnostics.Stopwatch.GetTimestamp()»;
+new-guid        effect   guid                           [Pure] static Guid Run() => «Guid.NewGuid()»;
+guid-v7         effect   guid                           [Pure] static Guid Run(DateTimeOffset time) => «Guid.CreateVersion7(time)»;
+shared-random   effect   Random                         [Pure] static int Run() => ‹«Random.Shared».Next(10)›;
+seed-free       effect   Random                         [Pure] static int Run() => ‹«new Random()».Next(10)›;
+locale          effect   CultureInfo.CurrentCulture     [Pure] static string Run() => «CultureInfo.CurrentCulture».Name;
+working-dir     effect   Environment.CurrentDirectory   [Pure] static string Run() => «Environment.CurrentDirectory»;
+environment     effect   Environment.GetEnvironmentVariable [Pure] static string? Run() => «Environment.GetEnvironmentVariable("LANG")»;
+console-in      effect   Console.ReadLine               [Pure] static string? Run() => «Console.ReadLine()»;
+console-out     critical Console.WriteLine              [Pure] static void Run(string log) => «Console.WriteLine(log)»;
+file-read       effect   File.ReadAllText               [Pure] static string Run(string path) => «File.ReadAllText(path)»;
+file-query      effect   File.Exists                    [Pure] static bool Run(string path) => «File.Exists(path)»;
+file-write      critical File.WriteAllText              [Pure] static void Run(string path) => «File.WriteAllText(path, "ok")»;
+file-append     critical File.AppendAllText             [Pure] static int Run(string path, int n) { var value = Math.Sign(n); «File.AppendAllText(path, "+")»; return value; }
+env-write       critical Environment.SetEnvironmentVariable [Pure] static void Run(string key) => «Environment.SetEnvironmentVariable(key, "sample")»;
+
+# Visible state, contracts and reachable calls.
+field           effect   read:Flag                      static int Flag; [Pure] static bool Run() => «Flag» != 0;
+property        effect   read:Rate                      static decimal Rate { get; set; } [Pure] static decimal Run(decimal x) => x * «Rate»;
+increment       critical write:Counter                  static int Counter; [Pure] static int Run() => ++«Counter»;
+replace         critical write:Snapshot                 static int Snapshot; [Pure] static void Run(int x) => «Snapshot» = x;
+compound        critical write:Total                    static int Total { get; set; } [Pure] static void Run(int x) => «Total» += x;
+coalesce-set    critical write:Last                     static string? Last; [Pure] static string Run(string s) => «Last» ??= s;
+atomic          critical Interlocked.Increment          static int Count; [Pure] static int Run() => «System.Threading.Interlocked.Increment(ref Count)»;
+array-write     critical write:values                   [Pure] static void Run(int[] values, int n) => ‹«values[0]» = n›;
+object-write    critical write:Code                     sealed class Item { public int Code; } [Pure] static void Run(Item item, int n) => ‹«item.Code» = n›;
+impure-mark     critical impure:Save                    [Impure] static int Save(int n) => n; [Pure] static int Run() => «Save(1)»;
+impure-type     critical impure:Commit                  [Impure] static class Sink { public static void Commit() { } } [Pure] static void Run() => «Sink.Commit()»;
+impure-getter   critical impure:Latest                  [Impure] static int Latest => 1; [Pure] static int Run() => «Latest»;
+impure-new      critical impure:Audit                   class Audit { [Impure] public Audit() { } } [Pure] static void Run() { _ = «new Audit()»; }
+via-getter      effect   DateTime.UtcNow                static int Minute => «DateTime.UtcNow».Minute; [Pure] static int Run() => ‹Minute›;
+two-edges       critical write:Stock                    static int Stock; static void Take(int n) => «Stock» -= n; static void Confirm() => Take(1); [Pure] static void Run() => ‹Confirm()›;
+local-call      effect   Environment.TickCount          [Pure] static int Run() { return ‹Sample()›; int Sample() => «Environment.TickCount»; }
+overload        effect   Environment.TickCount          static int Map(string s) => «Environment.TickCount»; static int Map(int x) => x; [Pure] static int Run() => ‹Map("x")›;
+constructor     effect   Environment.TickCount          readonly struct Stamp { public readonly int T; public Stamp(int n) { T = n + «Environment.TickCount»; } } [Pure] static int Run(int n) => ‹new Stamp(n)›.T;
+getter-root     effect   DateTimeOffset.Now             [Pure] static DateTimeOffset Current => «DateTimeOffset.Now»;
+ctor-root       critical write:Total                    static int Total; [Pure] public Probe(int n) => «Total» += n;
+lambda-root     effect   Environment.TickCount          static Func<int> Create() => [Pure] () => «Environment.TickCount»;
+
+# Unknown before or around effect, hidden behind method or unsupported declaration.
+after-external  effect   Environment.TickCount          [Pure] static int Run(int n) => Math.Sign(n) + «Environment.TickCount»;
+before-external effect   Environment.TickCount          [Pure] static int Run(int n) => «Environment.TickCount» + Math.Sign(n);
+after-unknown   critical impure:Send                    [Impure] static void Send() { } [Pure] static void Run(Action work) { work(); «Send()»; }
+delegate-arg    effect   Environment.TickCount          [Pure] static int Run(Func<int, int> f) => f(«Environment.TickCount»);
+virtual-recv    critical write:Calls                    static int Calls; [Pure] static int Run(object value) { _ = value.ToString(); return «Calls»++; }
+generic-return  effect   Environment.TickCount          [Pure] static T Run<T>(T x) { _ = «Environment.TickCount»; return x; }
+ref-parameter   critical impure:Commit                  [Impure] static void Commit() { } [Pure] static void Run(ref int value) { if (value == 0) «Commit()»; }
+array-parameter effect   read:Limit                     static int Limit; [Pure] static bool Run(int[] values) => values.Length > «Limit»;
+async-await     effect   DateTime.UtcNow                [Pure] static async Task<DateTime> Run(Task done) { await done; return «DateTime.UtcNow»; }
+iterator        effect   Environment.TickCount          [Pure] static IEnumerable<int> Run() { yield return «Environment.TickCount»; }
+dynamic         effect   Environment.TickCount          [Pure] static int Run(dynamic d) => d.Map(«Environment.TickCount»);
+nested-helper   critical write:Attempts                 static int Attempts; static int Invoke(Func<int> f) { int n = f(); «Attempts»++; return n; } [Pure] static int Run(Func<int> f) => ‹Invoke(f)›;
+generic-call    effect   Environment.TickCount          static T Pass<T>(T x) { _ = «Environment.TickCount»; return x; } [Pure] static object Run(object x) => ‹Pass(x)›;
+pattern-guard   effect   DateTime.Today                 [Pure] static int Run(object x) => x switch { int i when i > «DateTime.Today».Day => i, _ => 0 };
+tuple-item      effect   read:Rate                      static int Rate; [Pure] static (object, int) Run(object x) => (x, «Rate»);
+string-hole     effect   Environment.TickCount          [Pure] static string Run(int n) => $"{n}/{«Environment.TickCount»}";
+local-array     effect   Environment.TickCount          [Pure] static int[] Run() => [1, «Environment.TickCount»];
+caught          critical Console.WriteLine              [Pure] static int Run(int x) { try { return checked(x + 1); } catch (OverflowException) { «Console.WriteLine("range")»; return 0; } }
+finally         critical write:Count                    static int Count; [Pure] static int Run(int x) { try { return Math.Sign(x); } finally { «Count»++; } }
+filter          effect   Environment.TickCount          [Pure] static void Run(Action f) { try { f(); } catch (Exception) when («Environment.TickCount» == 1) { } }
+loop            critical write:Calls                    static int Calls; [Pure] static void Run(int[] xs) { foreach (int n in xs) «Calls» += n; }
+using-body      critical impure:Record                  [Impure] static void Record() { } [Pure] static void Run(IDisposable item) { using (item) { «Record()»; } }
+
+# Reachability and eager evaluation.
+unused-arg      effect   Environment.TickCount          static int Pick(int x, int y) => x; [Pure] static int Run(int n) => Pick(n, «Environment.TickCount»);
+named-arg       effect   Environment.TickCount          static int Pick(int x, int y) => x; [Pure] static int Run(int n) => Pick(y: «Environment.TickCount», x: n);
+short-possible  effect   Environment.TickCount          [Pure] static bool Run(bool ok) => ok && «Environment.TickCount» > 0;
+eager-and       effect   Environment.TickCount          [Pure] static bool Run() => false & («Environment.TickCount» > 0);
+eager-or        critical impure:Store                   [Impure] static bool Store() => false; [Pure] static bool Run() => true | «Store()»;
+null-default    effect   Environment.TickCount          [Pure] static int Run(int? x) => x ?? «Environment.TickCount»;
+if-possible     critical write:Calls                    static int Calls; [Pure] static int Run(int n) { if (n <= 0) return 0; «Calls»++; return n; }
+ternary-branch  effect   DateTime.Now                   [Pure] static int Run(bool live) => live ? «DateTime.Now».Day : 0;
+throw-argument  effect   Environment.TickCount          [Pure] static int Run() => throw new ArgumentOutOfRangeException("n", «Environment.TickCount», "value");
+invoke-lambda   effect   Environment.TickCount          [Pure] static int Run() { Func<int> read = () => «Environment.TickCount»; return ‹read()›; }
+pick-callback   effect   Environment.TickCount          static int Pick(bool live, Func<int> f) => live ? f() : 0; [Pure] static int Run(bool yes) => Pick(yes, () => «Environment.TickCount»);
+reachable-only  critical write:Uses                     static int Uses; [Pure] static int Run() { if (false) return Environment.TickCount; return ++«Uses»; }
+
+# Actual pure computations, including near neighbours and lookalikes.
+snapshot        pure     -                              [Pure] static DateTime Run(DateTime saved) => saved;
+saved-offset    pure     -                              [Pure] static long Run(DateTimeOffset time) => time.UtcTicks;
+saved-guid      pure     -                              [Pure] static Guid Run() => Guid.Empty;
+new-date        pure     -                              [Pure] static DateTime Run() => new DateTime(2024, 2, 29);
+ordinal         pure     -                              [Pure] static bool Run(string a, string b) => string.Equals(a, b, StringComparison.Ordinal);
+input-label     pure     -                              [Pure] static string Run(string? left, string? right) => (left ?? "") + (right ?? "");
+fixed-culture   pure     -                              [Pure] static string Run(int n) => n.ToString(CultureInfo.InvariantCulture);
+fixed-seed      pure     -                              [Pure] static int Run() => new Random(42).Next(10);
+fake-env        pure     -                              static class Environment { public static int TickCount => 1; } [Pure] static int Run() => Environment.TickCount;
+fake-clock      pure     -                              static class DateTime { public static int Now => 0; } [Pure] static int Run() => DateTime.Now;
+fake-id         pure     -                              static class Guid { public static int NewGuid() => 0; } [Pure] static int Run() => Guid.NewGuid();
+fake-file       pure     -                              static class File { public static bool Exists(string s) => s == "sample"; } [Pure] static bool Run() => File.Exists("sample");
+fake-log        pure     -                              static class Console { public static void WriteLine(string s) { } } [Pure] static void Run() => Console.WriteLine("sample");
+fake-random     pure     -                              static class Random { public static int Shared => 0; } [Pure] static int Run() => Random.Shared;
+string-literal  pure     -                              [Pure] static string Run() => "Environment.TickCount and Guid.NewGuid()";
+constant        pure     -                              const int Rate = 8; [Pure] static long Run(int n) => (long)n * Rate;
+readonly        pure     -                              static readonly int Rate = 8; [Pure] static int Run() => Rate;
+fixed-getter    pure     -                              static int Rate { get; } = 8; [Pure] static int Run() => Rate;
+local-change    pure     -                              [Pure] static int Run(int n) { int count = 0; count += n; return count; }
+shadow          pure     -                              static int Count; [Pure] static int Run(int Count) { Count++; return Count; }
+local-list      pure     -                              [Pure] static int Run(int n) { var items = new List<int>(); items.Add(n); return items[0]; }
+local-loop      pure     -                              [Pure] static int Run(int n) { int total = 0; for (int i = 0; i < n; i++) total += i; return total; }
+external-sign   pure     -                              [Pure] static int Run(int n) => Math.Sign(n);
+helper          pure     -                              static int Cost(int rate) => rate * 2; [Pure] static int Run(int x) => Cost(x);
+overload-safe   pure     -                              static int Map(string s) => Environment.TickCount; static int Map(int x) => x; [Pure] static int Run(int n) => Map(n);
+generic-safe    pure     -                              static T Pass<T>(T x) => x; [Pure] static int Run(int x) => Pass(x);
+ref-local       pure     -                              [Pure] static int Run(int n) { ref int local = ref n; ++local; return n; }
+lambda-safe     pure     -                              static Func<int, int> Create() => [Pure] (int x) => x + 1;
+
+# Non-executed syntax is not a witnessed side effect.
+nameof-clock    pure     -                              [Pure] static string Run() => nameof(Environment.TickCount);
+nameof-method   pure     -                              [Impure] static void Send() { } [Pure] static string Run() => nameof(Send);
+nameof-state    pure     -                              static int Rate; [Pure] static string Run() => nameof(Rate);
+short-false     pure     -                              [Pure] static bool Run() => false && Environment.TickCount > 0;
+short-true      pure     -                              [Impure] static bool Store() => false; [Pure] static bool Run() => true || Store();
+dead-if         pure     -                              static int Count; [Pure] static int Run() { if (false) Count++; return 1; }
+dead-else       pure     -                              [Pure] static int Run() { if (true) return 1; else return Environment.TickCount; }
+dead-arm        pure     -                              [Pure] static int Run() => false ? DateTime.Now.Day : 0;
+after-return    pure     -                              [Pure] static int Run(int n) { return n; Console.WriteLine(n); }
+after-break     pure     -                              static int Count; [Pure] static int Run() { while (true) { break; Count++; } return 0; }
+zero-loop       pure     -                              [Pure] static int Run() { while (false) Console.WriteLine(1); return 0; }
+fixed-default   pure     -                              [Pure] static string Run() => "fixed" ?? Console.ReadLine()!;
+discard-lambda  pure     -                              [Pure] static int Run() { Func<int> read = () => Environment.TickCount; return 1; }
+uncalled-local  pure     -                              [Pure] static int Run() { int Read() => Environment.TickCount; return 1; }
+unused-callback pure     -                              static int Pick(bool live, Func<int> f) => live ? f() : 0; [Pure] static int Run() => Pick(false, () => Environment.TickCount);
+unused-group    pure     -                              [Impure] static int Read() => 0; [Pure] static int Run() { Func<int> f = Read; return 1; }
+unrelated       pure     -                              [Impure] static int Read() => 0; [Pure] static int Run() => 1;
+not-called      pure     -                              static int Clock() => Environment.TickCount; [Pure] static int Run(int x) => x;
+
+# Separate obligations. An opaque implementation must not silently pass.
+delegate-only   opaque   -                              [Pure] static int Run(Func<int> f) => f();
+interface-only  opaque   -                              interface ISource { int Read(); } [Pure] static int Run(ISource source) => source.Read();
+virtual-only    opaque   -                              [Pure] static string? Run(object x) => x.ToString();
+dynamic-only    opaque   -                              [Pure] static int Run(dynamic d) => d.Read();
+recursion       opaque   -                              [Pure] static int Run(int x) => x > 0 ? Run(x - 1) : 0;
+throw-only      throws   -                              [Pure] static int Run() => throw new InvalidOperationException("invalid");
+checked-only    throws   -                              [Pure] static int Run(int x) => checked(x + 1);
+division-only   throws   -                              [Pure] static int Run(int x, int y) => x / y;

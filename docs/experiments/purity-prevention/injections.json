@@ -1,0 +1,80 @@
+{
+  "baseline": "1.0.0-rc.2+26f6875470a52ff474ab5974cfa486cdc37900901156bfbed0a196d65adf8ef2",
+  "candidate": "1.0.0-rc.3+96a2e29c2e5e0f41ca54ab6d9938990b1c1dc2ed61e205aa58faaea3cffd386a",
+  "before": {
+    "all": {
+      "methods": 1972,
+      "trials": 9860,
+      "exact": 3408,
+      "by_kind": {
+        "clock": 852,
+        "guid": 852,
+        "write": 852,
+        "output": 0,
+        "helper": 852
+      },
+      "other_sites": 0,
+      "originals": {
+        "PURE003": 1932,
+        "PURE002": 21,
+        "clean": 19
+      }
+    },
+    "previously_unknown": {
+      "methods": 1932,
+      "trials": 9660,
+      "exact": 3256,
+      "by_kind": {
+        "clock": 814,
+        "guid": 814,
+        "write": 814,
+        "output": 0,
+        "helper": 814
+      },
+      "other_sites": 0,
+      "originals": {
+        "PURE003": 1932
+      }
+    }
+  },
+  "after": {
+    "all": {
+      "methods": 1972,
+      "trials": 9860,
+      "exact": 9860,
+      "by_kind": {
+        "clock": 1972,
+        "guid": 1972,
+        "write": 1972,
+        "output": 1972,
+        "helper": 1972
+      },
+      "other_sites": 0,
+      "originals": {
+        "PURE003": 1841,
+        "PURE002": 21,
+        "PURE001": 91,
+        "clean": 19
+      }
+    },
+    "previously_unknown": {
+      "methods": 1932,
+      "trials": 9660,
+      "exact": 9660,
+      "by_kind": {
+        "clock": 1932,
+        "guid": 1932,
+        "write": 1932,
+        "output": 1932,
+        "helper": 1932
+      },
+      "other_sites": 0,
+      "originals": {
+        "PURE003": 1841,
+        "PURE001": 91
+      }
+    }
+  },
+  "unknown_at_least_95pct": true,
+  "regressions": []
+}
