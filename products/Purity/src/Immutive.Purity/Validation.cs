@@ -10,26 +10,51 @@ internal sealed partial class Inspection
     // subject and index expressions, including conversions and nested calls.
     private bool TryValidation(IOperation operation, IMethodSymbol owner)
     {
+        if (operation is IConversionOperation conversion)
+            return ValidationConversion(conversion, owner);
+        if (operation is IInvocationOperation call)
+        {
+            if (!ValidationCall(call, owner)) return false;
+            if (InterceptedQuery(call))
+                Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "intercepted validation call");
+            return true;
+        }
         switch (operation)
         {
             case IThrowOperation { Exception: { } exception } when DirectException(exception):
                 Report(PurityAnalyzer.MayThrow, operation.Syntax.GetLocation(), "explicit throw");
                 return true;
-            case IConversionOperation { Parent: IThrowOperation } cast when DirectException(cast):
             case IObjectCreationOperation { Parent: IThrowOperation or IConversionOperation { Parent: IThrowOperation } }
                 creation when DirectException(creation):
+                return true;
+            case IBinaryOperation comparison when TypeComparison(comparison):
+            case ITypeOfOperation { Parent: IBinaryOperation parent } when TypeComparison(parent):
+                return true;
+            case IPropertyReferenceOperation property:
+                return ValidateProperty(property);
+            case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.PatternInput,
+                Parent: IPropertyReferenceOperation { Parent: IPropertySubpatternOperation part } }:
+                return TextLength(part);
+            case IImplicitIndexerReferenceOperation or IUnaryOperation or
+                IRecursivePatternOperation or IPropertySubpatternOperation:
+                return ValidateText(operation);
+            case ILoopOperation or IBranchOperation or IIncrementOrDecrementOperation:
+                return ValidateLoop(operation, owner);
+            default:
+                return false;
+        }
+    }
+
+    private bool ValidationConversion(IConversionOperation operation, IMethodSymbol owner)
+    {
+        switch (operation)
+        {
+            case IConversionOperation { Parent: IThrowOperation } cast when DirectException(cast):
                 return true;
             // Only the actualValue argument of the exact framework constructor
             // admits boxing. Its operand stays in the ordinary traversal.
             case IConversionOperation { Parent: IArgumentOperation { Parameter.Ordinal: 1,
                     Parent: IObjectCreationOperation range } } box when BoxedScalar(box) && RangeException(range):
-                return true;
-            case IBinaryOperation comparison when TypeComparison(comparison):
-            case ITypeOfOperation { Parent: IBinaryOperation parent } when TypeComparison(parent):
-                return true;
-            case IInvocationOperation call when ValidationCall(call, owner):
-                if (InterceptedQuery(call))
-                    Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "intercepted validation call");
                 return true;
             case IConversionOperation { Parent: IArgumentOperation { Parameter: { Ordinal: 0 } parameter,
                 Parent: IInvocationOperation guard } } convert when
@@ -37,10 +62,29 @@ internal sealed partial class Inspection
                 GuardConversion(convert) && convert.Operand.Type?.SpecialType == SpecialType.System_String &&
                     GuardParameter(parameter, guard.TargetMethod):
                 return true;
-            case IPropertyReferenceOperation { Instance: { } text, Property: { IsIndexer: true,
-                    ContainingType.SpecialType: SpecialType.System_String }, Arguments.Length: 1 } read:
-                CheckTextPosition(operation, text, read.Arguments[0].Value);
-                return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool ValidateProperty(IPropertyReferenceOperation read)
+    {
+        if (read is { Instance: { } text, Property: { IsIndexer: true,
+                ContainingType.SpecialType: SpecialType.System_String }, Arguments.Length: 1 })
+        {
+            CheckTextPosition(read, text, read.Arguments[0].Value);
+            return true;
+        }
+        if (read.Parent is IPropertySubpatternOperation part && TextLength(part)) return true;
+        return read is { Instance: IParameterReferenceOperation input,
+            Property: { Name: "Length", ContainingType.SpecialType: SpecialType.System_String } }
+            && Guards.NonEmptyText(read, input.Parameter);
+    }
+
+    private bool ValidateText(IOperation operation)
+    {
+        switch (operation)
+        {
             case IImplicitIndexerReferenceOperation { Instance.Type.SpecialType: SpecialType.System_String,
                     LengthSymbol: IPropertySymbol { Name: "Length", ContainingType.SpecialType: SpecialType.System_String },
                     IndexerSymbol: IPropertySymbol { IsIndexer: true, ContainingType.SpecialType: SpecialType.System_String },
@@ -60,14 +104,15 @@ internal sealed partial class Inspection
                 return TextLength(pattern.PropertySubpatterns[0]);
             case IPropertySubpatternOperation subpattern:
                 return TextLength(subpattern);
-            case IPropertyReferenceOperation { Parent: IPropertySubpatternOperation part } when TextLength(part):
-            case IPropertyReferenceOperation { Instance: IParameterReferenceOperation textInput,
-                Property: { Name: "Length", ContainingType.SpecialType: SpecialType.System_String } }
-                when Guards.NonEmptyText(operation, textInput.Parameter):
-            case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.PatternInput,
-                    Parent: IPropertyReferenceOperation { Parent: IPropertySubpatternOperation p } } when TextLength(p):
-                return true;
+            default:
+                return false;
+        }
+    }
 
+    private bool ValidateLoop(IOperation operation, IMethodSymbol owner)
+    {
+        switch (operation)
+        {
             // The operations in the initializer, condition, updates and body
             // are still checked. No bound or termination fact follows from
             // admitting a loop or from a counter's initial value.

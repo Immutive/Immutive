@@ -69,43 +69,10 @@ internal sealed partial class Inspection
                 (SymbolEqualityComparer.Default.Equals(op.Type, underlying) ||
                  SymbolEqualityComparer.Default.Equals(op.Type, coalesce.Value.Type)):
                 return true;
-            case IPropertyReferenceOperation { Property: var property } read:
-                if (property.IsStatic)
-                    return IsInvariant(read) || CalendarOrId(property.ContainingType) &&
-                        property.Name is "MinValue" or "MaxValue";
-                if (property.ContainingType.Name == "KeyValuePair" && FrameworkValue(property.ContainingType))
-                    return property.Name is "Key" or "Value";
-                if (read.Instance is { } instance && NullableValue(property.ContainingType) != null)
-                {
-                    if (property.Name == "Value") RequireValue(instance, op);
-                    return property.Name is "HasValue" or "Value";
-                }
-                return CalendarOrId(property.ContainingType) && property.Name is
-                    "Ticks" or "Date" or "Year" or "Month" or "Day" or "DayOfYear" or "DayOfWeek" or
-                    "Hour" or "Minute" or "Second" or "Millisecond" or "Microsecond" or "Nanosecond" or
-                    "DayNumber" or "Kind" or "TimeOfDay" or "DateTime" or "UtcDateTime" or "UtcTicks" or "Offset" or
-                    "Days" or "Hours" or "Minutes" or "Seconds" or "Milliseconds" or "Microseconds" or "Nanoseconds" or
-                    "TotalDays" or "TotalHours" or "TotalMinutes" or "TotalSeconds" or "TotalMilliseconds" or
-                    "TotalMicroseconds" or "TotalNanoseconds" or "Version" or "Variant";
-            case IObjectCreationOperation { Constructor: { ContainingType.SpecialType: SpecialType.System_String,
-                    Parameters.Length: 2 } repeat, Initializer: null, Arguments.Length: 2 } text
-                when repeat.Parameters[0].Type.SpecialType == SpecialType.System_Char &&
-                     repeat.Parameters[1].Type.SpecialType == SpecialType.System_Int32:
-                // Count is the second parameter, not necessarily the second argument.
-                // Use the CoreCLR String.MaxLength bound for constant counts.
-                var count = text.Arguments[0].Parameter?.Ordinal == 1 ? text.Arguments[0] : text.Arguments[1];
-                return count.Value.ConstantValue.Value is int and >= 0 and <= 0x3FFFFFDF ||
-                    MayFail(text, "string repetition count may be negative or too large");
-            case IObjectCreationOperation { Constructor: { } ctor, Initializer: null } creation
-                when FrameworkValue(ctor.ContainingType):
-                if (!ctor.ContainingType.IsGenericType) return ValueConstructor(creation, ctor);
-                // ValueTuple<T1,...,T7,TRest> only constrains TRest to struct
-                // at compile time. Its constructor checks for a tuple at runtime.
-                if (ctor.Parameters.Length != 8) return true;
-                return ctor.Parameters[7].Type is INamedTypeSymbol { Name: "ValueTuple" } rest &&
-                    FrameworkType(rest.TupleUnderlyingType?.OriginalDefinition ?? rest.OriginalDefinition,
-                        "System." + rest.MetadataName) ||
-                    MayFail(creation, "the eighth ValueTuple argument must be a ValueTuple");
+            case IPropertyReferenceOperation read:
+                return FrameworkProperty(read);
+            case IObjectCreationOperation creation:
+                return FrameworkCreation(creation);
             case IBinaryOperation { OperatorMethod: null, IsLifted: true } binary
                 when Scalar(op.Type) || NullableValue(op.Type) is { } result && Scalar(result):
                 if (Arithmetic.Risk(binary) is { } risk)
@@ -128,6 +95,56 @@ internal sealed partial class Inspection
                 if (InterceptedQuery(call))
                     Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "intercepted framework call");
                 return true;
+            default:
+                return false;
+        }
+    }
+
+    private bool FrameworkProperty(IPropertyReferenceOperation read)
+    {
+        var property = read.Property;
+        if (property.IsStatic)
+            return IsInvariant(read) || CalendarOrId(property.ContainingType) &&
+                property.Name is "MinValue" or "MaxValue";
+        if (property.ContainingType.Name == "KeyValuePair" && FrameworkValue(property.ContainingType))
+            return property.Name is "Key" or "Value";
+        if (read.Instance is { } instance && NullableValue(property.ContainingType) != null)
+        {
+            if (property.Name == "Value") RequireValue(instance, read);
+            return property.Name is "HasValue" or "Value";
+        }
+        return CalendarOrId(property.ContainingType) && property.Name is
+            "Ticks" or "Date" or "Year" or "Month" or "Day" or "DayOfYear" or "DayOfWeek" or
+            "Hour" or "Minute" or "Second" or "Millisecond" or "Microsecond" or "Nanosecond" or
+            "DayNumber" or "Kind" or "TimeOfDay" or "DateTime" or "UtcDateTime" or "UtcTicks" or "Offset" or
+            "Days" or "Hours" or "Minutes" or "Seconds" or "Milliseconds" or "Microseconds" or "Nanoseconds" or
+            "TotalDays" or "TotalHours" or "TotalMinutes" or "TotalSeconds" or "TotalMilliseconds" or
+            "TotalMicroseconds" or "TotalNanoseconds" or "Version" or "Variant";
+    }
+
+    private bool FrameworkCreation(IObjectCreationOperation op)
+    {
+        switch (op)
+        {
+            case IObjectCreationOperation { Constructor: { ContainingType.SpecialType: SpecialType.System_String,
+                    Parameters.Length: 2 } repeat, Initializer: null, Arguments.Length: 2 } text
+                when repeat.Parameters[0].Type.SpecialType == SpecialType.System_Char &&
+                     repeat.Parameters[1].Type.SpecialType == SpecialType.System_Int32:
+                // Count is the second parameter, not necessarily the second argument.
+                // Use the CoreCLR String.MaxLength bound for constant counts.
+                var count = text.Arguments[0].Parameter?.Ordinal == 1 ? text.Arguments[0] : text.Arguments[1];
+                return count.Value.ConstantValue.Value is int and >= 0 and <= 0x3FFFFFDF ||
+                    MayFail(text, "string repetition count may be negative or too large");
+            case IObjectCreationOperation { Constructor: { } ctor, Initializer: null } creation
+                when FrameworkValue(ctor.ContainingType):
+                if (!ctor.ContainingType.IsGenericType) return ValueConstructor(creation, ctor);
+                // ValueTuple<T1,...,T7,TRest> only constrains TRest to struct
+                // at compile time. Its constructor checks for a tuple at runtime.
+                if (ctor.Parameters.Length != 8) return true;
+                return ctor.Parameters[7].Type is INamedTypeSymbol { Name: "ValueTuple" } rest &&
+                    FrameworkType(rest.TupleUnderlyingType?.OriginalDefinition ?? rest.OriginalDefinition,
+                        "System." + rest.MetadataName) ||
+                    MayFail(creation, "the eighth ValueTuple argument must be a ValueTuple");
             default:
                 return false;
         }
