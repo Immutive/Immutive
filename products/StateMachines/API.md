@@ -40,6 +40,20 @@ Both built-in stores limit individual JSON records to 16 MiB. Before admission t
 
 A stable release requires reviewed API and storage baselines, a documented migration path, and passing package, recovery and regression checks on each supported platform. Unresolved risks of lost or repeated effects block release.
 
+### Comparing a pending plan before changing a rule
+
+In the [upgrade test](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Upgrade/Program.cs), request C adds 3 to 13 and sends 3. The proposed rule still reaches 16 but would send 6. On the isolated copy, let `saved` be the entry from `journal.Pending` when present and `candidate` the proposed `StateMachine<int, int, int>`. Compare the plan without dispatching anything.
+
+```csharp
+var proposal = candidate.Step(saved.Before, saved.Input);
+bool matches = proposal.Accepted &&
+    proposal.State == saved.After && proposal.Effect == saved.Effect;
+```
+
+The comparison returns false for the doubled effect and for a rule that rejects 3. A match covers only this input and state. Also try the next input. Reusing a definition ID does not check that two implementations mean the same thing.
+
+Keep the original plan. Under the original definition, reconcile C using independent evidence that the exact effect was applied and no harmful duplicate can follow. Leave C pending if evidence is incomplete. Use a new definition ID for changed semantics and new requests. The test reads C as 16 with the old definition after E has advanced `Current` to 25. Restoring the receipt does not make 16 the latest state.
+
 ## Operations and troubleshooting
 
 | Symptom | Action |

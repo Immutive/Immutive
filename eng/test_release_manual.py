@@ -23,7 +23,7 @@ class ManualRelease(TestCase):
             self.assertEqual(release.requested_tag(pushed, self.sha), (tag, False))
 
     def test_approved_immutability_stable_on_main(self):
-        for tag in ("immutability/v1.0.0", "immutability/v1.0.1"):
+        for tag in ("immutability/v1.0.0", "immutability/v1.0.1", "immutability/v1.1.0"):
             with self.subTest(tag=tag):
                 self.assertEqual(release.requested_tag(dict(self.env, RELEASE_TAG=tag), self.sha), (tag, True))
 

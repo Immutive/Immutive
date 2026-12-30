@@ -53,6 +53,7 @@ internal sealed class Draft(DefinitionContext context, Action notify)
 {
     internal DefinitionContext Context => context;
     internal Node? Root;
+    internal volatile object? OriginalIndex;
     internal bool Expired;
     internal bool Saving;
     internal bool Batching;

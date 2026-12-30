@@ -9,10 +9,9 @@ namespace Immutive.StructuralView.Generator;
 // Only explicitly opted-in models receive a second source file.
 public sealed partial class StructureSchemaGenerator
 {
-    private static void EmitEditing(SourceProductionContext output, Node root, string companion, List<Node> nodes, bool isPublic)
+    private static void EmitEditing(SourceProductionContext output, Node root, string companion, List<Node> nodes,
+        bool isPublic, RowIndexPlan? indexing)
     {
-        var marker = Attribute(root.Type, "GenerateStructureEdits");
-        if (marker is null) return;
         if (root.Type.ContainingNamespace.GetTypeMembers(companion + "Editing").Length != 0)
         {
             Reject(root.Type, "Editing companion name already in use");
@@ -150,12 +149,16 @@ public sealed partial class StructureSchemaGenerator
                         var row = $"{Api}Editing.EditRows<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>";
                         var slot = child.Members.FindIndex(member => SymbolEqualityComparer.Default.Equals(member.Symbol, key));
                         var keyMember = slot < 0 ? "null" : $"({slot}, {Literal(child.Members[slot].Id)})";
-                        b.AppendLine($"public {row} {name} => scope.Rows<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>({j}, {id}, {value}, x => x.@{key.Name}, x => new Fields{child.Index}(x), Build{child.Index}, {keyMember});");
+                        var indexed = indexing?.Select(b, node == root, m, child.Type, key, slot, output.CancellationToken) == true;
+                        var binding = indexed ? $"IndexedRows<{item}, Fields{child.Index}>"
+                            : $"Rows<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>";
+                        b.AppendLine($"public {row} {name} => scope.{binding}({j}, {id}, {value}, x => x.@{key.Name}, x => new Fields{child.Index}(x), Build{child.Index}, {keyMember});");
                         var scalarRows = child.Members.All(x => x.Kind is Kind.Scalar or Kind.Flags);
                         visit.AppendLine($"Table(m{j}, this.{name}, {(scalarRows ? "true" : "false")});");
                     }
                     else if (m.Kind == Kind.Values && m.FlagElement == null && m.ValueElement is { } element)
                     {
+                        indexing?.Explain(b, m, "scalar list has no declared row key");
                         valueLists = true;
                         var item = TypeName(element);
                         var nullable = IsNullable(element) || element.NullableAnnotation == NullableAnnotation.Annotated;

@@ -54,6 +54,17 @@ class Destinations(unittest.TestCase):
         self.assertIsNone(rr.target(route.VC, "1.0.3-rc.2", "github-packages", []))
         self.assertIsNone(rr.target(route.IMM, "1.0.0-rc.1", "rehearsal", []))
 
+    def test_immutability_110_is_limited_to_new_github_release(self):
+        prior = ["immutability/v1.0.1", "immutability/v1.1.0-beta.1"]
+        self.assertEqual(rr.target(route.IMM, "1.1.0", "github-release", prior), "immutability/v1.1.0")
+        for destination in ("nuget.org", "github-packages"):
+            with self.assertRaises(ValueError):
+                rr.target(route.IMM, "1.1.0", destination, prior)
+        with self.assertRaises(ValueError):
+            rr.target(route.IMM, "1.1.0", "github-release", prior + ["immutability/v1.1.0"])
+        with self.assertRaises(ValueError):
+            rr.target(route.IMM, "1.1.1", "github-release", prior)
+
     def test_first_immutability_stable_after_alpha(self):
         self.assertEqual(rr.target(route.IMM, "1.0.0", "github-release", ["immutability/v1.0.0-alpha.1"]),
                          "immutability/v1.0.0")

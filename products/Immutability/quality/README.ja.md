@@ -2,6 +2,12 @@
 
 [English](README.md) ・ [導入と判定表](../README.ja.md) ・ [実測値と公開可否 #16](https://github.com/Immutive/Immutive/issues/16)
 
+## v1.1.0
+
+[別プロジェクトの移行試験](https://github.com/Immutive/Immutive/issues/484) では、既存アプリの属性、既定検査、別 DLL の可変な値とコピーを比較します。1.0.1 の診断契約と旧版の例を維持します。[パッケージ検査](../eng/verify_package.py) は空のキャッシュで .NET SDK 10.0.405 と 11.0.101 を使います。各 142 例で 77 警告の ID、重大度、識別子の位置、経路を照合します。既定指定と完全修飾の 2 例は各 2 警告を別に照合します。
+
+[利用側を先に更新](../README.ja.md#101-から更新する)してください。旧試用版と同じ属性名・適用条件を手書きした DLL を区別できません。任意の getter の動作、実行時の変更防止、IDE の応答時間は保証しません。
+
 ## v1.1.0-beta.1
 
 **既存の属性の意味を保ち、新しいモデルを既定で検査できます。** [移行例](../README.ja.md#101-から更新する)では `Immutive.Immutability.ModelContracts` に別名を付けます。元の名前空間の using や `ImmutableAttribute` の using static を残しても、利用側の同名属性を参照できます。

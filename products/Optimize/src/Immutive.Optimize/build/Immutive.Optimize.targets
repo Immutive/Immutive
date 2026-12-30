@@ -1,12 +1,20 @@
 <Project>
   <PropertyGroup>
     <ImmutiveOptimize Condition="'$(ImmutiveOptimize)' == ''">auto</ImmutiveOptimize>
-    <_OptimizeMode Condition="'$(TargetFramework)' == 'net10.0' and '$(Language)' == 'C#' and '$(PublishAot)' != 'true' and '$(PublishTrimmed)' != 'true' and '$(IsTrimmable)' != 'true' and '$(UsingMicrosoftNETSdkBlazorWebAssembly)' != 'true'">$(ImmutiveOptimize)</_OptimizeMode>
-    <InterceptorsNamespaces Condition="'$(_OptimizeMode)' == 'auto' or '$(_OptimizeMode)' == 'explain'">$(InterceptorsNamespaces);Immutive.Optimize.Generated</InterceptorsNamespaces>
   </PropertyGroup>
   <ItemGroup>
     <CompilerVisibleProperty Include="_OptimizeMode" />
+    <CompilerVisibleProperty Include="ImmutiveOptimizeEditingV1" />
   </ItemGroup>
+  <!-- Directory.Build.targets can override project settings after NuGet imports. -->
+  <Target Name="ImmutiveOptimizeConfigure" BeforeTargets="GenerateMSBuildEditorConfigFileCore;CoreCompile">
+    <PropertyGroup>
+      <_OptimizeMode Condition="'$(TargetFramework)' == 'net10.0' and '$(Language)' == 'C#' and '$(PublishAot)' != 'true' and '$(PublishTrimmed)' != 'true' and '$(IsTrimmable)' != 'true' and '$(UsingMicrosoftNETSdkBlazorWebAssembly)' != 'true'">$(ImmutiveOptimize)</_OptimizeMode>
+      <!-- Optional generator handshake. No assembly reference in either direction. -->
+      <ImmutiveOptimizeEditingV1>$(_OptimizeMode)</ImmutiveOptimizeEditingV1>
+      <InterceptorsNamespaces Condition="'$(_OptimizeMode)' == 'auto' or '$(_OptimizeMode)' == 'explain'">$(InterceptorsNamespaces);Immutive.Optimize.Generated</InterceptorsNamespaces>
+    </PropertyGroup>
+  </Target>
   <Target Name="ImmutiveOptimizeSkipGenerator" BeforeTargets="CoreCompile"
           Condition="'$(_OptimizeMode)' != 'auto' and '$(_OptimizeMode)' != 'explain'">
     <ItemGroup>

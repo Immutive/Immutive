@@ -19,3 +19,13 @@
 `[GenerateInvariantFactory]` を指定すると、生成エディターは `Create` で再構築します。下書きの検証を無効にした場合も警告を承認した場合も、不変条件は必須です。構築できない場合は `TryBuild` が返す `InvariantException` を確認します。
 
 [1.1.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.Editing-1.1.0)
+
+## 開発版で元の行位置を再利用する場合
+
+Editing は単独で使えます。次の連携は開発版限定で、利用は任意です。モデルのプロジェクト（.NET 10、C# 14）からローカルの `Immutive.Optimize` 0.2.0-beta.2 パッケージを直接参照します。利用側は引き続き `edit.Fields.Items.ByKey(7)` を呼びます。
+
+生成器が `EditScope.IndexedRows` を選べるのは、ルートモデル直下の `ImmutableArray<T>` です。モデルと行を同じプロジェクトに宣言し、両方に Immutive.Immutability の `[Immutable]` を付けます。行は `partial` や基底レコードを使わない位置指定の `sealed record class` で、キーは `[property: StructureSchemaKey]` を付けた位置指定の `int` の自動プロパティに限ります。ほかの一覧には `EditScope.Rows` を使います。
+
+同じ下書きで繰り返し検索すると、一度に1表の元の行位置を再利用できる場合があります。未確定の編集と行の追加・削除は別に確認します。現在の対象は16～8,192行で、キーがまばらな場合や実行環境でホットリロードが利用できる場合は見送ります。索引にはメモリが必要で、検索回数が少ない場合や表を頻繁に切り替える場合は構築の負担でかえって遅くなることがあります。
+
+モデルのプロジェクトで `dotnet build -p:ImmutiveOptimize=explain -p:EmitCompilerGeneratedFiles=true` を実行します。`obj` 配下の `*.Editing.g.cs` で `// Optimize` のコメントと呼び出し先を確認します。`IndexedRows` は再利用の候補、`Rows` は通常の経路です。除外するときはルートモデルの宣言ファイルに対応する `.editorconfig` の節に `immutive_optimize = off` を指定し、再ビルドします。
