@@ -4,7 +4,7 @@ Run from `products/Purity` in a checkout with the .NET 11 SDK and reference pack
 
 ```sh
 dotnet run --project tests/Field -c Release
-dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-rc.2.nupkg
+dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-rc.3.nupkg
 ```
 
 The second form executes the specified package's analyzer and generator. Only use a trusted local build. Compare versions with the same SDK, runtime and checkout. The runner is opt-in because it reads sibling projects and repository samples.
@@ -44,8 +44,8 @@ dotnet build tests/Field -c Release
 runner="$PWD/tests/Field/bin/Release/net11.0/Field.dll"
 git worktree add --detach /path/to/inputs 1482646be0735063bb4ad3cc57b802f80978a01f8b0f97e700a4c0092908dbee
 cd /path/to/inputs/products/Purity
-dotnet "$runner" --census /path/to/baseline.json --package /path/to/Immutive.Purity.1.0.0-rc.1.nupkg
-dotnet "$runner" --census /path/to/candidate.json --package /path/to/Immutive.Purity.1.0.0-rc.2.nupkg
+dotnet "$runner" --census /path/to/baseline.json --package /path/to/Immutive.Purity.1.0.0-rc.2.nupkg
+dotnet "$runner" --census /path/to/candidate.json --package /path/to/Immutive.Purity.1.0.0-rc.3.nupkg
 ```
 
 Check `SourceTextSha256` for each project and file first. The digest uses the parsed source text encoded as UTF-8. Match `Methods` by project, repository-relative file and one-based identifier line and column. A linked declaration contributes once in each project that compiles it. Each method contributes at most one primary finding. Purity prefers a detected effect to an unknown and an unknown to an exception risk. For equal priority it retains the first finding. A signature check can stop before the body, so another cause can appear after a fix.
@@ -124,3 +124,23 @@ The original order classes lack an immutability declaration. `LegacyOrdersOptIn`
 ## Comparing beta.4 and beta.5
 
 Use the same checkout for both packages. Match each authored method before comparing its first diagnostic. A change from PURE003 to PURE001 exposes an effect and does not count toward verification. A change to PURE002 verifies absence of effects while retaining a possible exception. Keep source edits and marker experiments separate from the unmodified sample. See [input examples](https://github.com/Immutive/Immutive/issues/421) and [edit measurements](https://github.com/Immutive/Immutive/issues/424).
+
+## Detect mistakes even in unverified methods
+
+Run from the same checkout for both inputs. Use two trusted local nupkgs, the .NET 11 SDK, and a new directory for each run. Set `baseline` and `candidate` to absolute paths. A runner built from rc.3 can check either package. A different working directory under another Immutive checkout selects a different source population.
+
+```sh
+out=$(mktemp -d)
+dotnet build tests/Field -c Release
+runner="$PWD/tests/Field/bin/Release/net11.0/Field.dll"
+dotnet "$runner" --prevention "$out/old.json" --census "$out/old-clean.json" --package "$baseline"
+dotnet "$runner" --prevention "$out/new.json" --census "$out/new-clean.json" --package "$candidate"
+python3 -B eng/prevention.py "$out/old-clean.json" "$out/new-clean.json" "$out/old.json" "$out/new.json"
+python3 -B -m unittest discover -s tests/Field
+```
+
+The four production projects above are compiled in memory. Each of five variants inserts one operation at entry in **every** ordinary method body in that project, including methods with unsupported signatures. Expression-bodied methods are represented as equivalent statement bodies. The original projects are never changed and the inserted code never runs. Compiler errors, analyzer failures and missing methods invalidate the comparison.
+
+The variants read a clock, create a GUID, assign to a shared static field, write to the console, or call a helper reading shared state. A hit requires PURE001 at error severity under PureByDefault and the exact inserted span in the corresponding method. A different finding does not count as a hit. The unknown cohort is fixed from the original **baseline** PURE003 declarations. Compare the per-kind counts as well as the 95% aggregate, and inspect regressions individually.
+
+These are entry probes. They measure neither arbitrary late edits nor false positives. Other bodies in the same variant are also changed, so a caller finding outside the inserted expression cannot establish a hit. Assess false positives on separately classified inputs. Keep the historical 17 examples and their 68 controls as a distinct check. They do not determine readiness for the mistake-prevention use case.

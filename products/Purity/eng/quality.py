@@ -140,6 +140,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
             ci.check_shipping(package, Path(directory), sdk, framework, examples)
             ci.check_invoice(package, Path(directory), sdk, framework, examples)
             ci.check_replay(package, Path(directory), sdk, framework, examples)
+            ci.check_prevention(package, Path(directory), sdk, framework, examples)
     value_collections.verify(package)
     coverage = contracts(package, out, collector, baseline)
     result = field(run("dotnet", "run", "--project", "tests/Field", "-c", "Release", "--",
@@ -176,7 +177,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
                                  text=True).strip(), target="net10.0 / net11.0"), checks=[], metrics=[], limitations=[])
     for name, evidence in (
             ("source-link", "PackageProof / embedded PDB / both DLLs"),
-            ("consumer", "DeliveryRules + ShippingRules + InvoiceRules + ReplayRules + ValueCollections / .NET 10, 11"),
+            ("consumer", "DeliveryRules + ShippingRules + InvoiceRules + ReplayRules + Prevention + ValueCollections / .NET 10, 11"),
             ("tests", "net10.0.log + net11.0.log / package DLLs"),
             ("effects", f"field.log / {result['controls']} injected effects at exact source locations")):
         data["checks"].append(dict(id=name, status="pass", evidence=evidence))
@@ -215,6 +216,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
     data["targets"] = dict(field_95=result["verified"] * 100 >= result["total"] * 95,
                            build_10=all(w["within_10_percent"] for w in perf["workloads"]))
     data["limitations"] = [
+        "副作用の混入試験と誤検出の評価は別に行います。選定例の検証率だけでは正式版の可否は判断できません。",
         f"選定した静的な計算で副作用を検証できたのは {result['verified']}/{result['total']} 件。"
         f"診断なし {result['clean']}、例外の可能性 {result['risk']}、副作用 {result['effect']}、未確認 {result['unknown']}。",
         "4製品と業務例3件の選定分。全メソッドの適用率や誤診断率は示しません。仮定による判断は含みません。",
@@ -234,7 +236,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
         "Roslyn の1文書と続く全体の診断は、予熱3回の初回と予熱後の6編集の中央値を別に記録。"
         "コンパイルの準備は除外。割当はプロセス全体。IDE の操作時間、実行中の取消応答、一般のプロジェクトでの上限は未確認。"]
     if baseline:
-        data["limitations"].append(f"rc.1 の選定分は {prior['verified']}/{prior['total']} 件。"
+        data["limitations"].append(f"rc.2 の選定分は {prior['verified']}/{prior['total']} 件。"
             f"同じ4製品の未確認は {old['Unknown']} 件。"
             "受注例は全条件で Immutability を使用。両版で既定の重大度と例外の診断位置を確認。")
     common.check_results(data)
@@ -267,7 +269,7 @@ def scope_table(data):
 
 def write(data, out):
     targets = [label + ("達成" if data["targets"][key] else "未達")
-               for key, label in (("field_95", "選定例の検証率95%以上　"), ("build_10", "ビルド時間の増加10%以内　"))]
+               for key, label in (("field_95", "参考・従来の選定例の検証率95%以上　"), ("build_10", "ビルド時間の増加10%以内　"))]
     markdown = common.render(data) + "\n## 開発目標の判定\n\n" + "".join("- " + s + "\n" for s in targets)
     detail, table = scope_table(data)
     markdown += "\n" + detail
@@ -293,7 +295,7 @@ if __name__ == "__main__":
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--collector", default="dotnet-coverage")
-    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local rc.1 and LegacyOrders")
+    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local rc.2 and LegacyOrders")
     parser.add_argument("--companion", type=Path, help="Immutive.Immutability.Analyzers.dll from 1.1.0 for --baseline")
     parser.add_argument("--pairs", type=int)
     args = parser.parse_args()

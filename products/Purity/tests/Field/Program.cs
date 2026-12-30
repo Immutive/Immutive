@@ -16,6 +16,12 @@ using static ProductCensus;
 var repo = new DirectoryInfo(Environment.CurrentDirectory);
 while (repo != null && !File.Exists(Path.Combine(repo.FullName, "eng/products.json"))) repo = repo.Parent;
 if (repo == null) throw new InvalidOperationException("Run in the Immutive checkout.");
+Prevention? prevention = null;
+if (args is ["--prevention", var probesPath, .. var next])
+{
+    prevention = new Prevention(probesPath);
+    args = next;
+}
 ProductCensus? report = null;
 if (args is ["--census", var path, .. var rest])
 {
@@ -56,6 +62,13 @@ foreach (var project in new[]
     var trees = ProjectSources.Read(folder).Select(Load).ToArray();
     await Measure(Path.GetFileName(project), trees,
         project == "StructuralView/src/StructuralView" ? [markers, JsonGenerator()] : [markers], report);
+}
+
+if (prevention != null)
+{
+    prevention.Save();
+    report?.Write(analyzer.GetType().Assembly);
+    return;
 }
 
 // The separate sample cohort includes all static Boolean model rules,
@@ -116,6 +129,11 @@ async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generato
     if (products != null)
         foreach (var m in census)
             products.Add(label, m, models[m.SyntaxTree].GetDeclaredSymbol(m)!, diagnostics.GetValueOrDefault(m));
+    if (prevention != null)
+    {
+        await prevention.Run(label, clean, census, diagnostics, changed => Inspect(changed));
+        return;
+    }
     if (label == "Immutive.Immutability")
         await CheckReview(clean, eligible.Single(m => m.Identifier.ValueText == "Identifier"), diagnostics);
     Console.WriteLine($"{label} methods={census.Length} {Counts(census)} eligible={eligible.Length} {Counts(eligible)}");

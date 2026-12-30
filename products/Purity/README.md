@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-rc.2" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-rc.3" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -45,7 +45,7 @@ static class Invoice
 
 | ID | Default | Meaning and next step |
 |---|---|---|
-| PURE001 | Warning | The calculation crosses an `[Impure]` boundary or accesses mutable static state or the clock. Pass a snapshot as input and move writes to the caller. |
+| PURE001 | Warning | The calculation crosses an `[Impure]` boundary or encounters an effect such as mutable static state, a clock, console output or a write to caller storage. Pass a snapshot as input and move writes to the caller. |
 | PURE002 | Info | An explicit throw, arithmetic operation or null dereference may interrupt the calculation. For two int inputs, use `checked((long)p * q)` to widen before multiplication. Widening the result in `checked((long)(p * q))` is too late. |
 | PURE003 | Warning | The analyzer cannot establish purity. Inspect the indicated signature, call or operation. External calls such as `Math.Sign(x)` remain unverified. |
 | PURE004 | Warning | An assumption is invalid. Check the exact parameter list, condition name, value type and duplicate declarations. |
@@ -65,6 +65,43 @@ dotnet_diagnostic.PURE004.severity = error
 ```
 
 For signed division, excluding zero alone leaves the `MinValue / -1` case. For division and remainder, the analyzer recognizes a positive divisor when the same int or long parameter is tested in `q > 0 && p / q <= limit`, `q > 0 ? p / q : 0` or an early return such as `if (q <= 0) return false;` immediately before the final return. Choose the fallback that fits your rule. For rules allowing negative divisors, the analyzer also recognizes separate exclusions such as `q != 0 && q != -1`. More complex guards may still produce PURE002.
+
+## Catch effects in unverified code
+
+For gradual adoption, paste the following profile into `.editorconfig` instead of the strict settings above. Detected effects and invalid assumptions stop the build. Unverified code and exception risks remain visible as IDE suggestions. The attributes and default severities are unchanged from rc.2.
+
+```ini
+[*.cs]
+dotnet_diagnostic.PURE001.severity = error
+dotnet_diagnostic.PURE002.severity = suggestion
+dotnet_diagnostic.PURE003.severity = suggestion
+dotnet_diagnostic.PURE004.severity = error
+dotnet_diagnostic.PURE005.severity = suggestion
+```
+
+Suppose an existing pricing API reads the order amount through an interface. Build both calculations in one file.
+
+```csharp
+interface IOrder { int Cents { get; } }
+
+static class Pricing
+{
+    [Immutive.Purity.Pure]
+    public static int Quote(IOrder order) =>
+        order.Cents + (System.DateTime.Today.DayOfWeek == System.DayOfWeek.Sunday ? 0 : 50);
+
+    [Immutive.Purity.Pure]
+    public static int GivenDay(IOrder order, System.DayOfWeek day) =>
+        order.Cents + (day == System.DayOfWeek.Sunday ? 0 : 50);
+}
+```
+
+- Even with an unverified input, `Quote` reports PURE001 at `System.DateTime.Today` and fails the build.
+- In `GivenDay`, the caller supplies the day, removing the dependency on the clock. PURE003 remains for the unverified input. Removing `Quote` lets this profile build. Replacing `IOrder order` with `int cents` and `order.Cents` with `cents` also clears PURE003 in this example.
+
+Checks cover reachable clocks and GUIDs, shared state, direct writes to caller arrays or fields, `Console.WriteLine`, `File.WriteAllText`, environment variables and `Random.Shared`, among others. Some invoked local functions and lambdas in stable locals are followed. Built-in short circuits, constant branches and some unreachable statements exclude effects that cannot run. A plain property assignment checks the setter.
+
+Aliases, runtime dispatch, deferred callbacks, filters and control flow are only partially covered. An `out` result or parameter update inside a helper can remain unverified. A first effect or an analysis limit can hide a later finding. Absence of PURE001 alone cannot establish purity. Make PURE003 an error when verification is required.
 
 ## Check strings and compound conditions
 
@@ -671,8 +708,8 @@ This development candidate tests attribute names, arguments and targets, along w
 
 The [field census](tests/Field/README.md) records overlapping declaration requirements behind a single PURE003. For tool authors, the optional global Roslyn setting `immutive_purity_include_blockers = true` enables an additional declaration pass and puts details in `Diagnostic.Properties["Immutive.Purity.Blockers"]` where available. This is off by default. It keeps the original message, severity and location.
 
-On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-rc.2.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
+On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-rc.3.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
 
-Add `--baseline /path/to/Immutive.Purity.1.0.0-rc.1.nupkg` with a trusted local build to run six balanced rounds with no Purity, rc.1 and rc.2. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions use the same ModelContracts.ByDefault marker. Also supply `--companion /path/to/Immutive.Immutability.Analyzers.dll` from a trusted Immutability 1.1.0 build. Check `legacy.immutability_sha256` in both performance reports. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
+Add `--baseline /path/to/Immutive.Purity.1.0.0-rc.2.nupkg` with a trusted local build to run six balanced rounds with no Purity, rc.2 and rc.3. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions use the same ModelContracts.ByDefault marker. Also supply `--companion /path/to/Immutive.Immutability.Analyzers.dll` from a trusted Immutability 1.1.0 build. Check `legacy.immutability_sha256` in both performance reports. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
 
 The quality report includes `census.json` for ordinary methods across four products. With a baseline, it compares the same inputs and writes `baseline-census.json`. Read primary reasons separately from overlapping signature features. These counts include methods that deliberately perform I/O or mutate state.

@@ -229,7 +229,8 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    _, check, rule, external, snapshot, defaults, construction, projection, delivery, shipping, invoice, replay, setup["inputs"] = [
+    setup["ini"], setup["prevention"] = [code for lang, code in english if lang == "ini"]
+    _, setup["pricing"], check, rule, external, snapshot, defaults, construction, projection, delivery, shipping, invoice, replay, setup["inputs"] = [
         code for lang, code in english if lang == "csharp"]
     (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
      setup["defaults-output"], setup["construction-output"], setup["projection-output"], setup["delivery-output"], setup["shipping-output"],
@@ -380,6 +381,7 @@ def consume(package, root, sdk, framework, examples):
     check_shipping(package, root, sdk, framework, examples)
     check_invoice(package, root, sdk, framework, examples)
     check_replay(package, root, sdk, framework, examples)
+    check_prevention(package, root, sdk, framework, examples)
     root = root / "QuickStart"
     root.mkdir()
     shutil.copy(EXAMPLE / "QuickStart.csproj", root)
@@ -654,6 +656,29 @@ def check_invoice(package, root, sdk, framework, examples):
          [("Totals.Invoice", "PURE001", "warning")], sites=[("PURE001", "Environment.TickCount")])
     edit("missing guard", lambda s: s.replace("items.IsDefault ? ImmutableArray<R>.Empty : ", ""),
          [("Totals.Invoice", "PURE002", "note")])
+
+
+def check_prevention(package, root, sdk, framework, examples):
+    app = root / "Prevention" / framework
+    app.mkdir(parents=True)
+    shutil.copy(EXAMPLE / "QuickStart.csproj", app)
+    (app / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
+    (app / ".editorconfig").write_text("root = true\n" + examples["prevention"], encoding="utf-8")
+    env = dict(os.environ, NUGET_PACKAGES=str(app.parent / "packages" / framework))
+    build = restore(package, app, framework, env, examples)
+    source = app / "Program.cs"
+    original = 'System.Console.WriteLine("Pricing");\n' + examples["pricing"]
+    source.write_text(original, encoding="utf-8")
+    remaining = [("Pricing.GivenDay", "PURE003", "note")]
+    build("mixed", [("Pricing.Quote", "PURE001", "error"), *remaining],
+          sites=[("PURE001", "System.DateTime.Today"), ("PURE003", "GivenDay")])
+    corrected = original[:original.index("    [Immutive.")] + original[original.rindex("    [Immutive."):]
+    source.write_text(corrected, encoding="utf-8")
+    build("unknown", remaining)
+    source.write_text(corrected.replace("IOrder order", "int cents").replace("order.Cents", "cents"),
+                      encoding="utf-8")
+    build("explicit", [])
+    print(f"PASS Prevention on {framework} (error, unverified, explicit inputs)", flush=True)
 
 
 def check_replay(package, root, sdk, framework, examples):

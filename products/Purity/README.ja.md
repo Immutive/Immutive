@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-rc.2" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-rc.3" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -45,7 +45,7 @@ static class Invoice
 
 | ID | 既定 | 意味と対応 |
 |---|---|---|
-| PURE001 | 警告 | `[Impure]` の呼び出し、可変の静的フィールドや自動プロパティ、時計へのアクセスなどがあります。必要な時点の値を引数にし、書き込みは呼び出し側に移します。 |
+| PURE001 | 警告 | `[Impure]` の呼び出し、可変の静的フィールドや自動プロパティ、時計へのアクセス、コンソール出力、呼び出し側の配列の更新などがあります。必要な時点の値を引数にし、書き込みは呼び出し側に移します。 |
 | PURE002 | 情報 | 明示的な throw、算術例外、null 参照などで計算が中断する場合があります。int 同士の積は `checked((long)p * q)` で乗算前に拡張します。`checked((long)(p * q))` は拡張の前にあふれる可能性があります。 |
 | PURE003 | 警告 | 純粋性を確認できません。表示されたシグネチャ、呼び出し先、演算を確認します。`Math.Sign(x)` などの外部呼び出しは未確認です。 |
 | PURE004 | 警告 | 信頼宣言を適用できません。メソッドの引数型と順序、条件の引数名と値の型、宣言の重複を確認します。 |
@@ -65,6 +65,43 @@ dotnet_diagnostic.PURE004.severity = error
 ```
 
 符号付き整数の除算では、ゼロを除外しても `MinValue / -1` が残ります。除算と剰余では、同じ int または long 引数が正のときだけ計算する `q > 0 && p / q <= limit`、`q > 0 ? p / q : 0` や、最後の return の直前にある `if (q <= 0) return false;` を判別できます。正でないときに何を返すかは業務規則に合わせます。負の除数も使う場合は、例えば `q != 0 && q != -1` で危険な2値を除外した経路も判別できます。複雑な事前判定では PURE002 が残ることがあります。
+
+## 未確認のコードに混ざった副作用を検出する
+
+既存コードへ段階的に導入するときは、上の厳格な設定の代わりに次の設定を `.editorconfig` に貼り付けます。検出した副作用と無効な仮定はビルドを止め、未確認の箇所と例外の可能性は IDE の提案に残します。属性と既定の重大度は rc.2 と同じです。
+
+```ini
+[*.cs]
+dotnet_diagnostic.PURE001.severity = error
+dotnet_diagnostic.PURE002.severity = suggestion
+dotnet_diagnostic.PURE003.severity = suggestion
+dotnet_diagnostic.PURE004.severity = error
+dotnet_diagnostic.PURE005.severity = suggestion
+```
+
+既存の見積関数がインターフェイスを通じて注文金額を取得しているとします。次の2つの計算を同じファイルに置いてビルドします。
+
+```csharp
+interface IOrder { int Cents { get; } }
+
+static class Pricing
+{
+    [Immutive.Purity.Pure]
+    public static int Quote(IOrder order) =>
+        order.Cents + (System.DateTime.Today.DayOfWeek == System.DayOfWeek.Sunday ? 0 : 50);
+
+    [Immutive.Purity.Pure]
+    public static int GivenDay(IOrder order, System.DayOfWeek day) =>
+        order.Cents + (day == System.DayOfWeek.Sunday ? 0 : 50);
+}
+```
+
+- `Quote` は型を検証できないままでも `System.DateTime.Today` に PURE001 を報告し、ビルドが失敗します。
+- `GivenDay` は呼び出し側が曜日を指定するため、時計への依存が消えます。未確認の入力に対する PURE003 は残ります。`Quote` を削除すると上の設定でビルドできます。さらに `IOrder order` を `int cents` に変更し、`order.Cents` を `cents` に置き換えれば、この例では PURE003 も消えます。
+
+到達し得る時計や GUID、共有状態、引数の配列やフィールドへの直接の書き込み、`Console.WriteLine`、`File.WriteAllText`、環境変数、`Random.Shared` などを確認します。呼び出したローカル関数や安定したローカル変数に保持したラムダも一部追跡します。組み込みの短絡演算、定数分岐、実行されない文の一部では副作用を報告しません。プロパティの単純代入では setter を調べます。
+
+すべての別名、実行時の呼び出し先、後で実行される関数、フィルターや制御フローを網羅できません。`out` の結果や呼び出し先だけで見える引数の更新は未確認になることがあります。1件目の副作用や解析上限の先に別の原因が残る場合もあります。PURE001 がないだけでは純粋性を保証できません。保証が必要な計算では PURE003 もエラーにします。
 
 ## 文字列と複合条件を検査する
 
@@ -672,8 +709,8 @@ public static class Shipping
 
 [実コードの集計](tests/Field/README.md)では、1つの PURE003 の背景にある複数の宣言上の条件を記録します。通常は無効です。Roslyn のグローバル設定で `immutive_purity_include_blockers = true` を設定すると、診断を受け取るツールが `Diagnostic.Properties["Immutive.Purity.Blockers"]` から追加情報を読めます。調査のためにメソッドの宣言を再検査します。メッセージ、重大度、位置は変えません。詳細情報のない診断もあります。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-rc.2.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-rc.3.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
 
-信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-rc.1.nupkg` で指定すると、未導入・rc.1・rc.2 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
+信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-rc.2.nupkg` で指定すると、未導入・rc.2・rc.3 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
 
 品質記録の `census.json` には4製品の通常メソッドごとの診断が入ります。比較版を指定すると、同じ入力を照合して `baseline-census.json` も作成します。主な理由と重複する署名の特徴は別々に読んでください。意図的に入出力や状態変更を行うメソッドも含まれます。
