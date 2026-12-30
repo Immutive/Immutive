@@ -70,5 +70,11 @@
     "release_sha256": "4231f80415d6c1ccfd8e7e1b6c237acd4724ce1191759a387e0b507dffc0f431",
     "run": 52639510280,
     "attempt": 1
+  },
+  "valuecollections/v1.1.2": {
+    "commit": "fdb1cc93d6dd6d0ca5f1150a438b75668c540591567b6dadcf9867e13d347ec2",
+    "release_sha256": "4128ef60dd7a7b9d0f134cd618256cb056e0e131f71d574eaadcbd189726fa6a",
+    "run": 52817232124,
+    "attempt": 1
   }
 }
