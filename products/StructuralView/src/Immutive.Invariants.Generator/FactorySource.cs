@@ -15,8 +15,8 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
     private readonly StringBuilder checks = new();
     private readonly StringBuilder descriptors = new();
     private readonly string cache = CacheName(type);
-    private readonly string first = UniqueName(properties, "firstFailure");
-    private int checkCount;
+    private int descriptorCount;
+    private string? singleCondition;
     private readonly string errors = UniqueName(properties, "errors");
     private readonly string result = UniqueName(properties, "result");
     private readonly string violations = UniqueName(properties, "violations");
@@ -35,12 +35,13 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
 
         // One descriptor per declaration, never per code (two ranges can have the same code).
         // Keep each initializer on its own type so one rejection need not initialize every rule.
-        string field = "Rule" + checkCount++;
+        string field = "Rule" + descriptorCount++;
+        singleCondition = descriptorCount == 1 ? condition : null;
         descriptors.AppendLine($"        internal static class {field}");
         descriptors.AppendLine("        {");
         descriptors.AppendLine($"            internal static readonly {Failures} Failure = [{value}];");
         descriptors.AppendLine("        }");
-        checks.AppendLine($"            {cache}.Add(ref {first}, ref {errors}, {cache}.{field}.Failure);");
+        checks.AppendLine($"            {errors}.Add({cache}.{field}.Failure);");
     }
 
     private static string CacheName(INamedTypeSymbol model)
@@ -89,17 +90,10 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
         source.AppendLine("    {");
         bool capture = InputCapture.Enabled(type, properties);
         if (capture) InputCapture.WriteCall(source, type, properties, fullName, arguments);
-        source.AppendLine($"        {Collections}.List<{Violation}>? {errors} = null;");
-        if (!resources.HasResources)
-            source.AppendLine($"        {Failures}? {first} = null;");
-        source.Append(checks);
-        string failure = resources.HasResources ? errors : first;
-        source.AppendLine($"        if ({failure} is not null)");
+        string failures = WriteChecks(source);
         source.AppendLine("        {");
         source.AppendLine($"            {result} = null;");
-        source.AppendLine(resources.HasResources
-            ? $"            {violations} = {errors}.AsReadOnly();"
-            : $"            {violations} = {errors} is null ? {first} : {errors}.AsReadOnly();");
+        source.AppendLine($"            {violations} = {failures};");
         source.AppendLine("            return false;");
         source.AppendLine("        }");
         source.AppendLine($"        {result} = new {fullName}({validated});");
@@ -109,19 +103,63 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
         if (!resources.HasResources)
         {
             source.AppendLine();
-            source.AppendLine($"    private static class {cache}");
+            // Keep the common two- and three-rule results local until every rule has run.
+            // Only the descriptors are shared. Never cache a combination or an input.
+            source.AppendLine($"    private {(singleCondition == null ? "struct" : "static class")} {cache}");
             source.AppendLine("    {");
             source.Append(descriptors);
-            source.AppendLine($"        internal static void Add(ref {Failures}? first, ref {Collections}.List<{Violation}>? all, {Failures} next)");
-            source.AppendLine("        {");
-            source.AppendLine("            if (first is null) first = next;");
-            source.AppendLine("            else (all ??= new() { first[0] }).Add(next[0]);");
-            source.AppendLine("        }");
+            if (singleCondition == null) source.AppendLine($$"""
+                        internal {{Failures}}? First;
+                        internal {{Violation}}? Second;
+                        private {{Violation}}? third;
+                        private {{Collections}}.List<{{Violation}}>? many;
+
+                        internal void Add({{Failures}} next)
+                        {
+                            if (First is null) First = next;
+                            else Append(next[0]);
+                        }
+
+                        private void Append({{Violation}} next)
+                        {
+                            if (Second is null) Second = next;
+                            else if (third is null) third = next;
+                            else (many ??= new() { First![0], Second, third }).Add(next);
+                        }
+
+                        internal readonly {{Failures}} Multiple()
+                        {
+                            if (third is null) return [First![0], Second!];
+                            return many is null ? [First![0], Second!, third] : many.AsReadOnly();
+                        }
+                """);
             source.AppendLine("    }");
         }
         source.AppendLine("}");
         if (capture) source.AppendLine(InputCapture.Recorder);
         return source.ToString();
+    }
+
+    // Emit the checks and the failure branch condition. Return the expression for
+    // the complete, ordered result within that branch.
+    private string WriteChecks(StringBuilder source)
+    {
+        if (singleCondition != null)
+        {
+            source.AppendLine($"        if ({singleCondition})");
+            return $"{cache}.Rule0.Failure";
+        }
+        if (resources.HasResources)
+        {
+            source.AppendLine($"        {Collections}.List<{Violation}>? {errors} = null;");
+            source.Append(checks);
+            source.AppendLine($"        if ({errors} is not null)");
+            return $"{errors}.AsReadOnly()";
+        }
+        source.AppendLine($"        {cache} {errors} = default;");
+        source.Append(checks);
+        source.AppendLine($"        if ({errors}.First is not null)");
+        return $"{errors}.Second is null ? {errors}.First : {errors}.Multiple()";
     }
 
     private static string UniqueName(IEnumerable<IPropertySymbol> properties, string name)
