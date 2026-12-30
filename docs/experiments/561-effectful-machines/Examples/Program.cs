@@ -17,3 +17,4 @@ if (progress.Verdict != Verdict.Satisfied) throw new InvalidOperationException("
 Console.WriteLine($"Report: {graph.StateCount} states, {graph.TransitionCount} steps, AG EF Published: {progress.Verdict}");
 Seating.Run();
 Checks.Run(args.Contains("--measure"));
+Boundary.Run();
