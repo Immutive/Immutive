@@ -8,10 +8,10 @@
 
 ## クイックスタート
 
-新しい .NET 10 コンソールプロジェクトを用意し、[GitHub Release 1.1.1](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1) の `.nupkg` をプロジェクト直下の `./packages` に置きます。[1.1.1 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.1)で対象パッケージと検査内容を確認できます。
+新しい .NET 10 コンソールプロジェクトを用意し、[GitHub Release 1.1.2](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2) の `.nupkg` をプロジェクト直下の `./packages` に置きます。[1.1.2 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.2)で対象パッケージと検査内容を確認できます。
 
 ```sh
-dotnet package add Immutive.ValueCollections --version 1.1.1 --source ./packages
+dotnet package add Immutive.ValueCollections --version 1.1.2 --source ./packages
 ```
 
 `Program.cs` を次のコードに置き換え、`dotnet run` を実行します。`Immutive.ValueCollections quick start passed.` と表示されれば成功です。

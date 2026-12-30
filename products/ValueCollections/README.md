@@ -8,10 +8,10 @@ Two lists can be equal even if they use different storage. They need the same el
 
 ## Quick start
 
-In a new .NET 10 console project, save the `.nupkg` from [GitHub Release 1.1.1](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1) in `./packages`. See the [1.1.1 quality report](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.1) for the matching package and checks.
+In a new .NET 10 console project, save the `.nupkg` from [GitHub Release 1.1.2](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2) in `./packages`. See the [1.1.2 quality report](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.2) for the matching package and checks.
 
 ```sh
-dotnet package add Immutive.ValueCollections --version 1.1.1 --source ./packages
+dotnet package add Immutive.ValueCollections --version 1.1.2 --source ./packages
 ```
 
 Replace `Program.cs` with the example below. Run `dotnet run` and look for `Immutive.ValueCollections quick start passed.`
