@@ -245,6 +245,7 @@ Check(Checks.Order == 1 && Checks.Sign == 1, "Only creating the replacement shou
 ApplicationUpdates.Check();
 #if !INVARIANTS_1_0
 QueryContracts.Run();
+RuleContracts.Run();
 #endif
 DiagnosticChecks.Run();
 MultipleFailures.Run();

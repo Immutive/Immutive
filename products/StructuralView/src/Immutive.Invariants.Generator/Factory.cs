@@ -93,8 +93,17 @@ public sealed class Factory : IIncrementalGenerator
             return;
         }
 
+        bool generateRules = type.GetAttributes().First(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker))
+            .NamedArguments.Any(p => p.Key == "GenerateRules" && p.Value.Value is true);
+        if (generateRules && (type.Name is "Rules" or "Input" ||
+            members.Any(m => m.Name is "Rules" or "Input" or "get_Rules") || properties.Any(p => p.Name == "Evaluate")))
+        {
+            Reject(type, "GenerateRules requires the names Rules and Input, and no property named Evaluate.", Shape);
+            return;
+        }
+
         var resources = new FactoryResources(type, compilation);
-        var source = new FactorySource(type, properties, resources);
+        var source = new FactorySource(type, properties, resources, generateRules);
         var ranges = new Dictionary<string, (int Min, int Max)>();
         bool hasExplicitRule = false;
         foreach (var property in properties)
@@ -150,9 +159,9 @@ public sealed class Factory : IIncrementalGenerator
             var arguments = inputs.Select(p => p!.Name).ToArray();
             ImpossibleComparison.Check(output, compilation, method, arguments, ranges);
             // A null input already has its own violation. Do not pass it to a non-nullable rule.
-            string guard = string.Concat(inputs.Where(p => IsRequiredReference(p!)).Select(p => $"@{p!.Name} is not null && "));
+            string guard = string.Join(" && ", inputs.Where(p => IsRequiredReference(p!)).Select(p => $"@{p!.Name} is not null"));
             string call = $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.@{method.Name}({string.Join(", ", arguments.Select(n => "@" + n))})";
-            source.AddCheck($"{guard}!{call}", code, "", arguments);
+            source.AddPredicate(guard, call, code, arguments);
             hasExplicitRule = true;
         }
 
