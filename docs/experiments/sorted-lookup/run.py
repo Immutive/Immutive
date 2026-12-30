@@ -59,6 +59,8 @@ def summary(raw, output):
 
 
 def run(args):
+    if args.thread_time and (platform.system(), platform.machine()) != ("Linux", "x86_64"):
+        raise ValueError("The thread clock requires Linux on x86-64.")
     if digest(args.package.read_bytes()) != PUBLISHED:
         raise ValueError("This is not the published 1.1.2 package.")
     with zipfile.ZipFile(args.package) as z:
@@ -74,13 +76,17 @@ def run(args):
         root = Path(work)
         for src in ("Program.cs", "Compare.csproj"):
             shutil.copyfile(HERE / src, root / src)
+        clock = []
+        if args.thread_time:
+            shutil.copyfile(HERE / "ThreadClock.cs", root / "ThreadClock.cs")
+            clock = ["-p:DefineConstants=THREAD_TIME"]
         (root / DLL).write_bytes(released)
         (root / "global.json").write_text(json.dumps({
             "sdk": {"version": "10.0.100", "rollForward": "latestFeature"}}))
         (root / "NuGet.Config").write_text(
             "<configuration><packageSources><clear /></packageSources></configuration>")
         sdk = subprocess.check_output(["dotnet", "--version"], cwd=root, env=env, text=True).strip()
-        subprocess.run(["dotnet", "build", "-c", "Release", "-o", "out"], env=env, cwd=root, check=True)
+        subprocess.run(["dotnet", "build", "-c", "Release", "-o", "out", *clock], env=env, cwd=root, check=True)
         out = root / "out"
         started = time.monotonic()
         with raw.open("x") as target:
@@ -110,6 +116,8 @@ def run(args):
                 "arch": platform.machine(), "tiered": False, "package_sha256": PUBLISHED,
                 "released_sha256": digest(released), "candidate_sha256": digest(candidate),
                 "elapsed_seconds": round(time.monotonic() - started, 2)}
+        if args.thread_time:
+            meta["clock"] = "CLOCK_THREAD_CPUTIME_ID"
         (dest / "environment.json").write_text(json.dumps(meta, indent=2) + "\n")
     summary(raw, dest / "medians.csv")
 
@@ -120,4 +128,6 @@ if __name__ == "__main__":
     parser.add_argument("candidate", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--cpu", type=int, default=1)
+    parser.add_argument("--thread-time", action="store_true",
+                        help="Use Linux thread CPU time in place of elapsed time.")
     run(parser.parse_args())
