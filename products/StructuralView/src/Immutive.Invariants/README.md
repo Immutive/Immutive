@@ -12,15 +12,15 @@ The .NET 10 package includes a C# source generator and analyzer. It works withou
 
 ## Install in the model project
 
-Download `Immutive.Invariants.1.2.0.nupkg` from [GitHub Release 1.2.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.2.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
+Download `Immutive.Invariants.1.3.0.nupkg` from [GitHub Release 1.3.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.3.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
 
-**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.2.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
+**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.3.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
 
 **Existing project or multiple sources.** Keep your existing sources and mappings. A single `--source` overrides the configured sources for that restore and can prevent other packages from resolving.
 
 1. Use a trusted folder containing only this package, here `./packages` next to the repository's `NuGet.Config`. Add `<add key="invariants" value="./packages" />` inside its `packageSources`. If this section contains `<clear />`, add the source after it. The directive removes earlier sources.
 2. If Package Source Mapping is enabled, add `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` inside `packageSourceMapping`. Here too, place the entry after any `<clear />` in this section. Use the same unique key in both places. Map only this ID and keep existing dependencies on their approved sources. With central management and multiple sources, missing mappings can cause `NU1507`. In that case, configure mappings too, including approved sources for existing direct and transitive dependencies. If another source explicitly maps the same ID, resolve which source to use first.
-3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.2.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.2.0" />` to the model project.
+3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.3.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.3.0" />` to the model project.
 4. Run `dotnet restore` in the model project without `--source`. Keep the folder available for future restores, including on build agents. If `NU1100` mentions Package Source Mapping, check the listed package ID, source key and folder before changing the target framework. Correct the mapping and retry.
 
 ## Try the generated factory
@@ -103,7 +103,7 @@ StructuralView users can share these resources with Validation and Editing via `
 
 ## Find the nearest order quantity
 
-**Available since 1.1.0.** Use the downloaded `Immutive.Invariants.1.2.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.2.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.2.0`. Replace the console project's `Program.cs` with the example below.
+**Available since 1.1.0.** Use the downloaded `Immutive.Invariants.1.3.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.3.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.3.0`. Replace the console project's `Program.cs` with the example below.
 
 A customer wants 41 units. There are 40 in stock, each unit costs ¥395, the budget is ¥15,548 and packs contain three units. The sales screen can offer the closest valid quantity using the same rule that checks an order at submission.
 
@@ -189,6 +189,49 @@ The start is in range but later than the end. Each entry in `Rules` represents o
 `Input` holds unchecked values. `IsSatisfied` returns true on success, false on failure and null when a missing required reference prevents a custom check. The required check itself returns false. Exceptions propagate. A subset cannot establish full validity. At submission, `Evaluate()` calls `TryCreate` once, including rules already checked individually. Keep its model and violations for later use. Evaluate again when inputs change.
 
 Generation is off by default. Enabling it adds code and reserves `Input` and `Rules` as model and member names and `Evaluate` as a property name. Qualify external types with conflicting names.
+
+## Check incomplete input
+
+With Invariants 1.3.0, a queue with capacity 8 can wait for a count, reject 0, or use automatic allocation when the caller explicitly supplies null. Run this in a fresh console project.
+
+```csharp
+using System;
+using System.ComponentModel.DataAnnotations;
+using Immutive.Invariants;
+
+var proposal = new Pool.Partial { Capacity = 8 };
+var first = proposal.Evaluate();
+Console.WriteLine($"Missing {first.Missing[0]}");
+
+var invalid = (proposal with { Count = 0 }).Evaluate();
+if (invalid.Violations[0].DeclaredRange is { } bounds)
+    Console.WriteLine($"{bounds.Minimum}..{bounds.Maximum}");
+
+var automatic = (proposal with { Count = null }).Evaluate();
+Console.WriteLine(automatic.Model is null ? "Rejected" : "Automatic");
+
+[GenerateInvariantFactory(GeneratePartial = true)]
+public sealed partial class Pool
+{
+    [Range(1, 64)] public int? Count { get; }
+    public int Capacity { get; }
+
+    [Invariant(nameof(Count), nameof(Capacity))]
+    private static bool Fits(int? count, int capacity) => count is null || count <= capacity;
+}
+```
+
+```text
+Missing Count
+1..64
+Automatic
+```
+
+Enable `GeneratePartial` independently of `GenerateRules`. Use an initializer or a `with` copy. Omission leaves an argument missing, even if no rule reads it. Assigning `default`, 0 or null supplies a value. A null required reference fails its own check and skips dependent predicates. A nullable integer passes the range check on null. Custom rules can still reject null.
+
+`Evaluate()` returns `(Model, Violations, Missing)`. Until every property is supplied, it checks only rules with all arguments present, in factory order, and returns a null model even when there are no violations. Missing names follow property order. They do not indicate edit permission or what to ask next. With all arguments supplied it runs `TryCreate` once. Only a non-null model establishes success. Exceptions propagate. Partial evaluation adds generated code and reserves the model and member name `Partial` and the property name `Evaluate`.
+
+Rebuilding with 1.3.0 adds `DeclaredRange` to range violations and to range entries in `Rules` when generated. These are inclusive integer bounds for that declaration. In this example 9 is in range but exceeds capacity. No input values are added to the diagnostic. Custom rules, even with code `RangeAttribute`, and older generated binaries provide no bounds. A null result gives no information about other constraints.
 
 ## Supported models
 

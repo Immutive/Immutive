@@ -11,6 +11,9 @@ public sealed class GenerateInvariantFactoryAttribute : Attribute
     /// <summary>Also generate the typed Input and the Rules list for individual checks.</summary>
     public bool GenerateRules { get; init; }
 
+    /// <summary>Generate Partial to check supplied values before all arguments are available.</summary>
+    public bool GeneratePartial { get; init; }
+
     /// <summary>Resource type for member labels and failure messages. Omit it to use the model or assembly display resource, if any.</summary>
     public Type? ResourceType { get; init; }
 }
@@ -60,6 +63,9 @@ public sealed class Violation
 
     /// <summary>Names of the affected properties in rule argument order.</summary>
     public IReadOnlyList<string> Members { get; }
+
+    /// <summary>Inclusive integer bounds of this Range declaration, if supplied by the generator. Other rules may further restrict the values.</summary>
+    public (int Minimum, int Maximum)? DeclaredRange { get; init; }
 
     /// <summary>Read the message in the requested language without rerunning the rule. Missing or malformed templates fall back to the code.</summary>
     public string GetMessage(CultureInfo language)

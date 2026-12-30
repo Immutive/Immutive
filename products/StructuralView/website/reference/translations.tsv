@@ -959,3 +959,5 @@ For generated code. Copies the member names in argument order.	生成コード�
 Diagnostic code. Multiple declarations can have the same code and members.	診断のコードです。複数の宣言が同じコードと対象項目を持つことがあります。
 Declared inputs in argument order, not a list of fields the caller can edit.	宣言した入力項目を引数の順で返します。編集権限はアプリで確認します。
 True for success, false for failure, null when a required reference prevents this rule from running.	成立は true、違反は false、必須の参照が null でこの規則を実行できないときは null を返します。
+Generate Partial to check supplied values before all arguments are available.	すべての引数がそろう前に指定済みの値を検査できるように Partial を生成します。
+Inclusive integer bounds of this Range declaration, if supplied by the generator. Other rules may further restrict the values.	生成器が設定した場合に、この Range 宣言の両端を含む整数範囲を示します。他の規則でさらに制限される場合があります。
