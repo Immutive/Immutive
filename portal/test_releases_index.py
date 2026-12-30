@@ -113,6 +113,14 @@ class Discovery(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Wrong release channel"):
                 index.published(self.main)
 
+    def test_package_without_product_site_does_not_add_a_pages_tree(self):
+        tag = "rollingstatistics/v1.0.0-alpha.1"
+        self.git("tag", tag)
+        self.fetch.return_value = json.dumps([release(tag, preview=True)])
+        self.assertEqual(index.published(self.main), {
+            "StructuralView": {}, "Invariants": {}, "ValueCollections": {}, "Immutability": {},
+        })
+
     def test_reject_inconsistent_or_repeated_releases(self):
         stable = release("structuralview/v0.5.0")
         for rows in ([stable, stable], [release("structuralview/v0.5.0", preview=True)],

@@ -15,14 +15,13 @@ from urllib.parse import unquote, urlsplit
 import example_apps
 from views import PRODUCTS, render
 from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, prefix, stage
-from releases_index import catalog
+from releases_index import catalog, route
 
 ROOT = Path(__file__).resolve().parents[1]
 LIMIT = 850 * 1024**2
 SV = "StructuralView"
-PACKAGE_IDS = {"Immutive." + p for p in PRODUCTS} | {
-    "Immutive.StructuralView." + suffix for suffix in ("Validation", "Editing", "Blazor", "Wpf", "WinForms")
-}
+# Local quality previews cover every release package, including those without a site.
+PACKAGE_IDS = {name for product in route.manifest().values() for name in product["packages"]}
 
 
 def require(condition, message):

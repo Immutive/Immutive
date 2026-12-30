@@ -41,6 +41,8 @@ For floating-point NaN data on .NET Framework, choose `FloatingPointComparers.Do
 
 Use collection expressions for supported list/set/map/sequence targets and constructors for explicit policies. Retain each immutable update's returned snapshot. VC002 reports discarded library update calls (including its own update extensions and direct conditional calls) as an error by default. VC003 reports direct discarded results of library Build, ToValue conversions (including ToValueLookup and ToValueMultiSet), SelectToValueArray, collection factory methods and ToBuilder as errors. Retain the result or use an explicit discard only when intentional. VC001 is also an error by default. These rules do not analyze every call form.
 
+VC002 also detects implicit immutable `Add` calls in collection initializers. In `new ValueList<int>(new[] { 1 }) { 2 }`, the initializer discards the snapshot containing `2`. Use `new ValueList<int>(new[] { 1, 2 })` or `ValueList<int> values = [1, 2];` to retain both items.
+
 Keep an `IValueSortedSet` or `IValueSortedDictionary` variable when subsequent updates need a sorted return type. Base value and standard immutable interfaces preserve the sorted result at runtime. Use `IValueList` for positional edits; no `IValueSortedList` is provided. For the key/value behavior of .NET `SortedList<TKey,TValue>`, choose `IValueSortedDictionary` with `ValueSortedArrayDictionary`.
 
 Use `ToBuilder()` or the appropriate `Value...Builder` for repeated edits. Select list/set/dictionary storage with `ValueListStorage`, `ValueSetStorage`, or `ValueDictionaryStorage`. Keep the builder on one thread and call `Build()` at snapshot boundaries. Previously built snapshots remain unchanged.

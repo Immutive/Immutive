@@ -23,6 +23,17 @@ internal readonly struct ExternalNumberCollection : IValueCollection<int>
 
 internal static class AnalyzerValidCases
 {
+    internal static void ValidInitializers()
+    {
+        var values = new ValueList<int>(new[] { 1, 2 });
+        values = values.SetItem(0, 3);
+        _ = values.SetItem(0, 4);
+        var nested = new List<ValueList<int>> { values.Add(5) };
+        var built = new ValueListBuilder<int> { 1, 2 }.Build();
+        if (values.Count != 2 || values[0] != 3 || values[1] != 2 ||
+            nested[0].Count != 3 || nested[0][2] != 5 || built.Count != 2 || built[1] != 2)
+            throw new InvalidOperationException("Initializer or immutable update lost an item.");
+    }
     internal static void ValidUpdates(IValueList<int> value, ValueListBuilder<int> builder)
     {
         value = value.Add(1);
@@ -33,19 +44,6 @@ internal static class AnalyzerValidCases
         _ = snapshot.ToValueArray();
         var copyBuilder = snapshot.ToBuilder();
         copyBuilder.Add(2);
-    }
-    internal static void ValidGroups(int[] items, ValueLookupBuilder<int, int> lookup, ValueMultiSetBuilder<int> bag)
-    {
-        lookup.AddRange(0, items);
-        bag.AddRange(items);
-        _ = lookup.Build();
-        _ = bag.Build();
-        _ = items.ToValueLookup(x => x);
-        _ = items.ToValueMultiSet();
-        _ = items.SelectToValueArray(x => x);
-        _ = ValueMultiSet.Create<int>(items);
-        _ = items?.ToValueMultiSet()?.Add(1);
-        items?.ToValueMultiSet()?.Add(1)?.Contains(1);
     }
     internal static bool ExplicitEquality(IValueList<int> left, IValueList<int> right)
         => object.Equals(left, right) || object.ReferenceEquals(left, right);
@@ -75,43 +73,27 @@ internal static class AnalyzerValidCases
 }
 """
 
-MISUSES = {
-    "IgnoredCreationLookup.cs": """using Immutive.ValueCollections;
-internal static class IgnoredCreationLookup
+GROUP_CASES = """
+internal static class AnalyzerGroupCases
 {
-    internal static void Create(int[] items) { items.ToValueLookup(x => x); }
+    internal static void ValidGroups(int[] items, ValueLookupBuilder<int, int> lookup, ValueMultiSetBuilder<int> bag)
+    {
+        lookup.AddRange(0, items);
+        bag.AddRange(items);
+        _ = lookup.Build();
+        _ = bag.Build();
+        _ = items.ToValueLookup(x => x);
+        _ = items.ToValueMultiSet();
+        _ = items.SelectToValueArray(x => x);
+        _ = ValueMultiSet.Create<int>(items);
+        _ = items?.ToValueMultiSet()?.Add(1);
+        items?.ToValueMultiSet()?.Add(1)?.Contains(1);
+    }
 }
-""",
-    "IgnoredCreationMultiSet.cs": """using Immutive.ValueCollections;
-internal static class IgnoredCreationMultiSet
-{
-    internal static void Create(int[] items) { items.ToValueMultiSet(); }
-}
-""",
-    "IgnoredCreationProjection.cs": """using Immutive.ValueCollections;
-internal static class IgnoredCreationProjection
-{
-    internal static void Create(int[] items) { items.SelectToValueArray(x => x); }
-}
-""",
-    "IgnoredCreationMultiSetFactory.cs": """using Immutive.ValueCollections;
-internal static class IgnoredCreationMultiSetFactory
-{
-    internal static void Create(int[] items) { ValueMultiSet.Create<int>(items); }
-}
-""",
-    "IgnoredCreationLookupBuilder.cs": """using Immutive.ValueCollections;
-internal static class IgnoredCreationLookupBuilder
-{
-    internal static void Create(ValueLookupBuilder<int, int> builder) { builder.Build(); }
-}
-""",
-    "IgnoredCreationMultiSetBuilder.cs": """using Immutive.ValueCollections;
-internal static class IgnoredCreationMultiSetBuilder
-{
-    internal static void Create(ValueMultiSetBuilder<int> builder) { builder.Build(); }
-}
-""",
+"""
+
+# Keep the weekly signed 1.0.2 check on its published diagnostic contract.
+MISUSES_1_0_2 = {
     "IgnoredCreationBuilder.cs": """using Immutive.ValueCollections;
 internal static class IgnoredCreationBuilder
 {
@@ -140,18 +122,6 @@ internal static class IgnoredCreationFactory
 internal static class IgnoredCreationConditional
 {
     internal static void Create(ValueListBuilder<int> value) { value?.Build(); }
-}
-""",
-    "IgnoredUpdateChained.cs": """using Immutive.ValueCollections;
-internal static class IgnoredUpdateChained
-{
-    internal static void Update(ValueLookup<int, int>[] groups) { groups?[0]?.RemoveKey(1); }
-}
-""",
-    "IgnoredCreationChained.cs": """using Immutive.ValueCollections;
-internal static class IgnoredCreationChained
-{
-    internal static void Create(ValueMultiSetBuilder<int>[] builders) { builders?[0]?.Build(); }
 }
 """,
     "IgnoredUpdateExtension.cs": """using Immutive.ValueCollections;
@@ -211,16 +181,83 @@ internal static class TupleConversionComparison
 """,
 }
 
+MISUSES = {
+    **MISUSES_1_0_2,
+    "IgnoredCreationLookup.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationLookup
+{
+    internal static void Create(int[] items) { items.ToValueLookup(x => x); }
+}
+""",
+    "IgnoredCreationMultiSet.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationMultiSet
+{
+    internal static void Create(int[] items) { items.ToValueMultiSet(); }
+}
+""",
+    "IgnoredCreationProjection.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationProjection
+{
+    internal static void Create(int[] items) { items.SelectToValueArray(x => x); }
+}
+""",
+    "IgnoredCreationMultiSetFactory.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationMultiSetFactory
+{
+    internal static void Create(int[] items) { ValueMultiSet.Create<int>(items); }
+}
+""",
+    "IgnoredCreationLookupBuilder.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationLookupBuilder
+{
+    internal static void Create(ValueLookupBuilder<int, int> builder) { builder.Build(); }
+}
+""",
+    "IgnoredCreationMultiSetBuilder.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationMultiSetBuilder
+{
+    internal static void Create(ValueMultiSetBuilder<int> builder) { builder.Build(); }
+}
+""",
+    "IgnoredUpdateChained.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdateChained
+{
+    internal static void Update(ValueLookup<int, int>[] groups) { groups?[0]?.RemoveKey(1); }
+}
+""",
+    "IgnoredCreationChained.cs": """using Immutive.ValueCollections;
+internal static class IgnoredCreationChained
+{
+    internal static void Create(ValueMultiSetBuilder<int>[] builders) { builders?[0]?.Build(); }
+}
+""",
+    "IgnoredUpdateInitializer.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdateInitializer
+{
+    internal static ValueList<int> Create() => new ValueList<int>(new[] { 1 }) { 2 };
+}
+""",
+    "IgnoredUpdateMemberInitializer.cs": """using Immutive.ValueCollections;
+internal sealed class IgnoredUpdateMemberInitializer
+{
+    internal IValueList<int> Items { get; } = ValueList<int>.Empty;
+    internal static IgnoredUpdateMemberInitializer Create() => new IgnoredUpdateMemberInitializer { Items = { 2 } };
+}
+""",
+}
 
-def write_valid_cases(work: Path) -> None:
-    (work / "AnalyzerValidCases.cs").write_text(VALID_CASES, encoding="utf-8")
+
+def write_valid_cases(work: Path, *, version: str | None = None) -> None:
+    cases = VALID_CASES if version == "1.0.2" else VALID_CASES + GROUP_CASES
+    (work / "AnalyzerValidCases.cs").write_text(cases, encoding="utf-8")
     (work / ".editorconfig").write_text("root = true\n", encoding="utf-8")
 
 
-def write_misuses(work: Path) -> set[str]:
-    for name, source in MISUSES.items():
+def write_misuses(work: Path, *, version: str | None = None) -> set[str]:
+    cases = MISUSES_1_0_2 if version == "1.0.2" else MISUSES
+    for name, source in cases.items():
         (work / name).write_text(source, encoding="utf-8")
-    return set(MISUSES)
+    return set(cases)
 
 
 def verify_rejected_misuses(output: str, returncode: int, expected_files: set[str]) -> None:

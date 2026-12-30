@@ -136,6 +136,7 @@ sleep() { :; }
     def test_product_scope(self):
         self.assertEqual(affected(["M", "products/ValueCollections/src/X.cs"]), {VC})
         self.assertEqual(affected(["M", "products/Immutability/README.md"]), {IMM})
+        self.assertEqual(affected(["M", "products/RollingStatistics/README.md"]), set())
         self.assertEqual(affected(["M", "products/ValueCollections/eng/test_release.py"]), set())
         self.assertEqual(affected(["M", "checks/Immutability/consumer.py"]), set())
         self.assertEqual(affected(["M", "products/Purity/src/PurityAnalyzer.cs"]), set())

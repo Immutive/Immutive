@@ -377,6 +377,7 @@ public sealed class EqualityAnalyzerTests
 
     [Theory]
     [InlineData("IValueList<int> a", "a.Add(1)")]
+    [InlineData("ValueList<int> a", "a.SetItem(0, 1)")]
     [InlineData("ValueArray<int> a", "a.SetItem(0, 1)")]
     [InlineData("IValueSet<int> a", "a.Union(new[] { 1 })")]
     [InlineData("IValueSortedSet<int> a", "a.Clear()")]
@@ -416,6 +417,66 @@ public sealed class EqualityAnalyzerTests
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
         Assert.Equal(expression, diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
     }
+
+    [Theory]
+    [InlineData("new ValueList<int>(new[] { 1 }) { 2 }", "2")]
+    [InlineData("new ValueSet<int>(Array.Empty<int>()) { 1 + 2 }", "1 + 2")]
+    [InlineData("new ValueDictionary<string, int>(Array.Empty<KeyValuePair<string, int>>()) { { \"key\", 1 } }", "{ \"key\", 1 }")]
+    [InlineData("new C { Items = { 42 } }", "42")]
+    public async Task Initializer_reports_the_element_whose_implicit_Add_loses_its_snapshot(string expression, string element)
+    {
+        var diagnostic = Assert.Single(await Analyze($$"""
+            class C
+            {
+                public IValueList<int> Items { get; } = ValueList<int>.Empty;
+                static object Create() => {{expression}};
+            }
+            """));
+        Assert.Equal("VC002", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(element, diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
+        Assert.Contains("Add", diagnostic.GetMessage());
+        Assert.Contains("collection initializer", diagnostic.GetMessage());
+        Assert.Contains("constructor", diagnostic.GetMessage());
+    }
+
+    [Fact]
+    public async Task Fixing_one_initializer_element_leaves_the_other_error_in_place()
+    {
+        static Task<Diagnostic[]> Check(string expression)
+            => Analyze($"class C {{ static ValueList<int> Create() => {expression}; }}");
+
+        var errors = await Check("new(new[] { 1 }) { 2, 3 }");
+        Assert.Equal(["2", "3"], errors.Select(d => d.Location.SourceTree!.GetText().ToString(d.Location.SourceSpan)));
+        var remaining = Assert.Single(await Check("new(new[] { 1, 2 }) { 3 }"));
+        Assert.Equal("VC002", remaining.Id);
+        Assert.Equal("3", remaining.Location.SourceTree!.GetText().ToString(remaining.Location.SourceSpan));
+        Assert.Empty(await Check("new(new[] { 1, 2, 3 })"));
+        Assert.Empty(await Check("[1, 2, 3]"));
+    }
+
+    [Fact]
+    public async Task Initializers_that_mutate_or_keep_the_returned_snapshot_are_valid()
+        => Assert.Empty(await Analyze("""
+            static class Extensions
+            {
+                public static ValueList<int> Add(this ValueList<int> values, string text) => values.Add(text.Length);
+            }
+            class C : List<int>
+            {
+                public new IValueList<int> Add(int value) { base.Add(value); return this.ToValueList(); }
+                static void Create(ValueList<int> values)
+                {
+                    _ = new C { 1 };
+                    _ = new List<ValueList<int>> { values.Add(2) };
+                    _ = new ValueListBuilder<int> { 1, 2 }.Build();
+                    _ = new ValueList<int>(new[] { 1 }) { "external" };
+                    _ = new ValueList<int>(new[] { 1 }) { };
+                    values = values.SetItem(0, 2);
+                    _ = values.SetItem(0, 3);
+                }
+            }
+            """));
 
     [Theory]
     [InlineData("static void M(IValueList<int> a) { a = a.Add(1); }")]

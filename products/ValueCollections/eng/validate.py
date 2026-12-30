@@ -248,6 +248,7 @@ def check_consumer(version: str, package_source: Path | str = ARTIFACTS, *,
         program = work / "Program.cs"
         packed_contracts = """
 Recipes.Verify();
+AnalyzerValidCases.ValidInitializers();
 System.Collections.Immutable.IImmutableDictionary<int, string> ordered =
     new ValueOrderedDictionary<int, string>([new(2, "two"), new(1, "one")]);
 var orderedUpdate = ordered.SetItems([new(2, "updated"), new(3, "three")])
@@ -286,7 +287,7 @@ FloatingPointConsumer.Verify(condition =>
         program.write_text((ROOT / "examples/QuickStart/Program.cs").read_text(encoding="utf-8") +
                            "\n" + packed_contracts, encoding="utf-8")
         (work / "Recipes.cs").write_bytes((ROOT / "examples/Recipes/Recipes.cs").read_bytes())
-        write_valid_cases(work)
+        write_valid_cases(work, version=version)
         write_ownership_cases(work)
         write_floating_point_cases(work)
         restore(project, config, work / "packages")
@@ -299,7 +300,7 @@ FloatingPointConsumer.Verify(condition =>
         build = ["dotnet", "build", str(project), "-c", "Release", "--no-restore", "-m:1", "-nr:false"]
         run(*build, "-warnaserror")
         run("dotnet", "run", "--project", str(project), "-c", "Release", "--no-build", "--no-restore")
-        expected_misuses = write_misuses(work)
+        expected_misuses = write_misuses(work, version=version)
         result = run(*build, "-p:TreatWarningsAsErrors=false", capture=True)
         try:
             verify_rejected_misuses(result.stdout, result.returncode, expected_misuses)

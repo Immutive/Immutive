@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace Immutive.ValueCollections.Analyzers;
 
-/// <summary>Detects built-in reference equality where a value collection is statically identifiable.</summary>
+/// <summary>Detects built-in reference comparisons and discarded value collection updates or creations, including implicit Add calls in initializers.</summary>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
 {
@@ -26,7 +26,7 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
     private static readonly DiagnosticDescriptor IgnoredUpdateRule = new(
         "VC002",
         "Ignored immutable collection update",
-        "The result of '{0}' is not used; retain the returned collection snapshot",
+        "The result of '{0}' is not used; {1}",
         "Immutive.ValueCollections",
         DiagnosticSeverity.Error,
         isEnabledByDefault: true,
@@ -68,7 +68,11 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
         while (result.Parent is IConditionalAccessOperation conditional &&
                ReferenceEquals(conditional.WhenNotNull, result))
             result = conditional;
-        if (result.Parent is not IExpressionStatementOperation) return;
+        // A collection initializer calls Add for each element and discards its
+        // return value even if the initialized object itself is retained.
+        var initializer = invocation.IsImplicit && method.Name == "Add" &&
+            invocation.Parent is IObjectOrCollectionInitializerOperation;
+        if (!initializer && result.Parent is not IExpressionStatementOperation) return;
         if (!SymbolEqualityComparer.Default.Equals(declaration.ContainingAssembly, marker.ContainingAssembly))
             return;
         foreach (var parameter in declaration.Parameters)
@@ -97,7 +101,10 @@ public sealed class ValueCollectionEqualityAnalyzer : DiagnosticAnalyzer
             "AddFirst" or "AddLast" or "RemoveFirst" or "RemoveLast" or "RemoveKey" or
             "PushRange" or "EnqueueRange" or "Update"))
             return;
-        context.ReportDiagnostic(Diagnostic.Create(IgnoredUpdateRule, invocation.Syntax.GetLocation(), method.Name));
+        var guidance = initializer
+            ? "a collection initializer discards each new snapshot. Pass the items to the constructor or keep the result of Add"
+            : "retain the returned collection snapshot";
+        context.ReportDiagnostic(Diagnostic.Create(IgnoredUpdateRule, invocation.Syntax.GetLocation(), method.Name, guidance));
     }
 
     private static bool IsCreationMethod(IMethodSymbol declaration, ITypeSymbol returnType, INamedTypeSymbol marker)

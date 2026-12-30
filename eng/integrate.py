@@ -1,4 +1,4 @@
-"""Rebuild the nine packages in isolation. No credentials, external feed push or tag creation."""
+"""Rebuild the release packages in isolation. No credentials, external feed push or tag creation."""
 from pathlib import Path
 import argparse
 import json

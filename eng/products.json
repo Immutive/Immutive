@@ -32,6 +32,12 @@
       "packages": ["Immutive.Immutability"],
       "dependsOn": []
     },
+    "rollingstatistics": {
+      "root": "products/RollingStatistics",
+      "tagPrefix": "rollingstatistics/v",
+      "packages": ["Immutive.RollingStatistics"],
+      "dependsOn": []
+    },
     "purity": {
       "root": "products/Purity",
       "tagPrefix": null,

@@ -22,9 +22,11 @@ class DiagnosticTests(TestCase):
         current = expected(False)
         self.assertIn(("Slots.cs", "INV004"), current)
         self.assertIn(("NewInside.cs", "INV003"), current)
-        self.assertIn(("RuleNames.cs", "INV001"), current)
+        new_names = {"RuleNames.cs", "PartialName.cs", "PartialEvaluate.cs"}
+        for name in new_names:
+            self.assertIn((name, "INV001"), current)
         self.assertEqual(expected(True), {case for case in current
-                                          if case[1] != "INV004" and case[0] != "RuleNames.cs"})
+                                          if case[1] != "INV004" and case[0] not in new_names})
 
     def check_editing(self, extra="", *, omit=None):
         with TemporaryDirectory() as folder, redirect_stdout(StringIO()):

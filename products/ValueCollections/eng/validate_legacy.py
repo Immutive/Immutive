@@ -158,6 +158,7 @@ internal static class Program
         priority.Enqueue("first", 1);
         Check(priority.Build().Peek().Element == "first");
 
+        AnalyzerValidCases.ValidInitializers();
         OwnershipConsumer.Verify(Check);
         FloatingPointConsumer.Verify(Check);
         string asset = typeof(IValueList<int>).Assembly.GetCustomAttribute<TargetFrameworkAttribute>().FrameworkName;

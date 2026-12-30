@@ -8,7 +8,7 @@
 
 ## 公開前の必須検査
 
-製品のタグはリリース単位を指定する。全9パッケージを一時フィードで組み合わせ、依存下限と異版を検証する。配布対象のファイルは Linux と Windows で同じものを検査する。StructuralView と Invariants は利用側、品質、Native AOT の検査を行う。ValueCollections は [1.0.0 の原本](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.0.0)との API 互換性、Linux と Windows の同一バイト照合を必須にする。該当ジョブの失敗、取消、スキップは公開を止める。週次検査はタグや Release を作らない。
+製品のタグはリリース単位を指定する。全10パッケージを一時フィードで組み合わせ、依存下限と異版を検証する。配布対象のファイルは Linux と Windows で同じものを検査する。StructuralView と Invariants は利用側、品質、Native AOT の検査を行う。ValueCollections は [1.0.0 の原本](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.0.0)との API 互換性、Linux と Windows の同一バイト照合を必須にする。該当ジョブの失敗、取消、スキップは公開を止める。週次検査はタグや Release を作らない。
 
 移行した旧版の9件は[当時の配布物](retirement.md)を保持する。新たな版の採番には旧安定版を含める。移行前の alpha と RC は直前の安定版との比較リンクには使用しない。
 
@@ -24,6 +24,7 @@
 | Invariants | `invariants/vX.Y.Z[-段階.N]` | 1パッケージ。Invariants を使う StructuralView も検査する |
 | ValueCollections | `valuecollections/vX.Y.Z[-段階.N]` | 1パッケージ。旧リポジトリの `v` は履歴用 |
 | Immutability | `immutability/vX.Y.Z[-段階.N]` | 1パッケージ。安定版は [1.0.0、1.0.1、1.1.0 の GitHub Release](immutability-release.md) のみ許可。両レジストリへの送信は無効 |
+| RollingStatistics | `rollingstatistics/v1.0.0-alpha.1` | [初回の1パッケージ](../releases/rollingstatistics/v1.0.0-alpha.1.md)だけ。GitHub Release に限定し、他の版やレジストリへの送信は無効 |
 
 安定版は 1.0.0 以降で、製品別タグと[移行時の記録](../eng/cutover.json)に残る安定版を上回る版にする。旧 StructuralView 0.4.0、ValueCollections 1.0.1 と 1.0.2 は一覧非表示・非推奨。非表示後も採番履歴に含める。
 
@@ -40,9 +41,11 @@
 
 X、Y、Z は 0 または先頭ゼロのない非負整数、N は 1 から始まる先頭ゼロのない正整数。段階名は小文字に限定し、同じ基底版・段階で N を単調増加させる。優先順位は SemVer の `alpha < beta < rc < 安定版`、同一段階は N の数値順。全段階を経る必要はない。一度発行した版は再利用しない。新規タグには `dev`、`preview`、`nightly`、ビルドメタデータなどを使わない。`dev.N` は従来どおりローカル・CI 候補専用。
 
-**Alpha・Beta・RC は4製品で GitHub Releases に公開できる。** 0.x のプレリリースも対象とする。現在の main 先端を対象とする[公開承認](#公開の実行)、版の一致、日英のリリースノート、既存の必須検査の成功が必要。CI は `prerelease=true`、`make_latest=false` とし、検査・添付の照合・公開後の再取得を安定版と同様に行う。Pages の固定版と版一覧には掲載するが、安定版 `latest`・マイナー別の入口を上書きしない。
+StructuralView、Invariants、ValueCollections、Immutability は 0.x を含む Alpha・Beta・RC を GitHub Releases に公開できる。**RollingStatistics は `1.0.0-alpha.1` のみ対象とする。**
 
-履歴（失敗したタグを含む）を製品単位で SemVer の順に比較し、同一版、段階の逆行、連番の逆行、既存の安定版以下の候補を拒否する。RC から同じ基底版の安定版への昇格は可能。過去タグの移管記録も比較に含める。非公開 RC と NuGet.org の別承認・配布保留は維持する。公開した旧タグ・添付は変更しない。新しいタグの段階は4製品とも alpha、beta、rc に限る。
+現在の main 先端を対象とする[公開承認](#公開の実行)、版の一致、日英のリリースノート、既存の必須検査の成功が必要。CI は `prerelease=true`、`make_latest=false` とし、検査・添付の照合・公開後の再取得を安定版と同様に行う。サイトのある4製品のプレリリースは [Pages の転送先](pages-route.ja.md) を開発版とし、安定版の `latest`・マイナー別の入口を上書きしない。RollingStatistics のガイドは同梱 README、品質記録は Release 添付の `Immutive.RollingStatistics.json` から確認する。
+
+履歴（失敗したタグを含む）を製品単位で SemVer の順に比較し、同一版、段階の逆行、連番の逆行、既存の安定版以下の候補を拒否する。RC から同じ基底版の安定版への昇格は可能。過去タグの移管記録も比較に含める。非公開 RC と NuGet.org の別承認・配布保留は維持する。公開した旧タグ・添付は変更しない。
 
 Invariants の最低依存版は製品の版と同じ PR でレビューする。[確認済みの公開版](../eng/floor.py)は、開発版と同じ番号でも GitHub Release の添付と SHA-256 が一致するものを使う。未公開の同一版だけローカルビルドを利用できる。その他の版は事前に SHA-256 を指定し、プレリリースは GitHub Releases、安定版は NuGet.org（404 の場合だけ GitHub Releases）から取得する。安定版 StructuralView の最低依存版には v1+ 安定版が必要。互換性・混合版の検査は省略しない。
 
@@ -88,7 +91,7 @@ python3 -B eng/report_links.py --product invariants --version "$version" --commi
 ## リリース CI で確認すること
 
 - 手動実行で指定したコミットまたは push されたタグが指すコミットを main 先端と照合し、製品・版・採番履歴を確認する。
-- 配布ファイルは統合フィードに一度だけ作る。Source Link、隔離した利用側での復元と実行、[最小依存版と混合版](routing.md)を検査する。Immutability は配布する nupkg で SDK 10.0.405 と 11.0.101 の診断を確認する。製品検査用の独立ビルドや混合版試験用のパッケージを配布しない。
+- 配布ファイルは統合フィードに一度だけ作る。Source Link、隔離した利用側での復元と実行、[最小依存版と混合版](routing.md)を検査する。Immutability は配布する nupkg で SDK 10.0.405 と 11.0.101 の診断を確認する。RollingStatistics は Linux と Windows で、同じ nupkg を [製品検査](../products/RollingStatistics/eng/ci.py) の `--release-packages` に渡し、独立した利用側で確認する。製品検査用の独立ビルドや混合版試験用のパッケージを配布しない。
 - 指定製品の配布ファイルだけを取り出す。`release.json` に製品、版、タグ、コミット、配布先、各 nupkg と[品質 JSON](../assurance/README.ja.md) の SHA-256 を記録する。公開時に再 pack しない。
 - 同じファイルを Linux と Windows で照合し、対象製品の検査をこの実行で行う。Invariants では両 OS で StructuralView も検査する。過去の実行 ID の指定や成功履歴の検索は不要。
 - 手動実行では、必須検査がすべて成功した後、公開直前に main 先端が指定した SHA と一致することを再確認し、指定したタグを新規作成する。先端が変わっていれば作成しない。手動実行の再試行時にタグが既にある場合は、同じコミットと同じ実行の Release 本文を照合する。タグだけが残った場合は停止して調査する。どちらの方法でもタグの参照先を照合し、既存タグを移動しない。

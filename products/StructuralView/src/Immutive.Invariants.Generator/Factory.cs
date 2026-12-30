@@ -93,8 +93,16 @@ public sealed class Factory : IIncrementalGenerator
             return;
         }
 
-        bool generateRules = type.GetAttributes().First(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker))
-            .NamedArguments.Any(p => p.Key == "GenerateRules" && p.Value.Value is true);
+        var options = type.GetAttributes().First(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker))
+            .NamedArguments;
+        bool generateRules = options.Any(p => p.Key == "GenerateRules" && p.Value.Value is true);
+        bool generatePartial = options.Any(p => p.Key == "GeneratePartial" && p.Value.Value is true);
+        if (generatePartial && (type.Name == "Partial" || members.Any(m => m.Name == "Partial") ||
+            properties.Any(p => p.Name == "Evaluate")))
+        {
+            Reject(type, "GeneratePartial requires the name Partial and no property named Evaluate.", Shape);
+            return;
+        }
         if (generateRules && (type.Name is "Rules" or "Input" ||
             members.Any(m => m.Name is "Rules" or "Input" or "get_Rules") || properties.Any(p => p.Name == "Evaluate")))
         {
@@ -103,7 +111,7 @@ public sealed class Factory : IIncrementalGenerator
         }
 
         var resources = new FactoryResources(type, compilation);
-        var source = new FactorySource(type, properties, resources, generateRules);
+        var source = new FactorySource(type, properties, resources, generateRules, generatePartial);
         var ranges = new Dictionary<string, (int Min, int Max)>();
         bool hasExplicitRule = false;
         foreach (var property in properties)
@@ -126,7 +134,7 @@ public sealed class Factory : IIncrementalGenerator
                 ranges[property.Name] = (min, max);
                 source.AddCheck(FormattableString.Invariant($"@{property.Name} < {min} || @{property.Name} > {max}"),
                     "RangeAttribute", resources.Constraint(property,
-                        FormattableString.Invariant($"RangeAttribute({min}, {max})")), property.Name);
+                        FormattableString.Invariant($"RangeAttribute({min}, {max})")), property.Name, (min, max));
                 hasExplicitRule = true;
             }
         }
