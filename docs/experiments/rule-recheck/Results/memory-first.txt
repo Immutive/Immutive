@@ -1,0 +1,9 @@
+fresh model 32 B
+first 0 calls = 88 B, window and slots = 88 B
+first 1 calls = 160 B, window and slots = 128 B
+first 2 calls = 232 B, window and slots = 168 B
+first 4 calls = 376 B, window and slots = 248 B
+first 5 calls = 408 B, window and slots = 248 B
+first 16 calls = 760 B, window and slots = 248 B
+repeat 4 calls = 128 B, overhead = 0 B
+live windows after collection = 1

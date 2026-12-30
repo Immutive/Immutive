@@ -1,0 +1,9 @@
+size factory original original 4950 290816
+Repeated rate validation: 64 rows 15560 B, 256 rows 48688 B
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+size configuration original original 4894 160256
+Passed 128 document, history, diagnostic and commit checks.
+size business original original 4516 183808
+PASS 1566 catalogue, ordering, isolation, history and comparison checks

@@ -1,0 +1,60 @@
+size factory original driver 4950 292864
+case factory-price 480
+case factory-break 780
+case factory-pending 480
+case factory-branch 480
+Application operations passed
+size configuration original driver 4894 159744
+case configuration-name 2
+case configuration-limit 3
+case configuration-pending 3
+case configuration-same-total 2
+case configuration-history 8
+Application operations passed
+size business original driver 4516 183296
+case business-customer 2
+case business-repair 27
+case business-sessions 1
+case business-refresh 27
+case business-pending-sku 3
+Application operations passed
+size factory exact driver 6641 294912
+case factory-price 480
+case factory-break 780
+case factory-pending 480
+case factory-branch 480
+Application operations passed
+size configuration exact driver 6600 162304
+case configuration-name 2
+case configuration-limit 3
+case configuration-pending 3
+case configuration-same-total 2
+case configuration-history 8
+Application operations passed
+size business exact driver 6016 185344
+case business-customer 2
+case business-repair 27
+case business-sessions 1
+case business-refresh 27
+case business-pending-sku 3
+Application operations passed
+size factory session driver 6642 294912
+case factory-price 480
+case factory-break 780
+case factory-pending 480
+case factory-branch 480
+Application operations passed
+size configuration session driver 6601 162304
+case configuration-name 2
+case configuration-limit 3
+case configuration-pending 3
+case configuration-same-total 2
+case configuration-history 8
+Application operations passed
+size business session driver 6017 185344
+case business-customer 2
+case business-repair 27
+case business-sessions 1
+case business-refresh 27
+case business-pending-sku 3
+Application operations passed

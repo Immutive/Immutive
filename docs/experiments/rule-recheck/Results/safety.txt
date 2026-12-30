@@ -1,0 +1,71 @@
+Exact.4925E033807DF838.Factory.g.cs 3857
+// proof immutable=False eligible=False rules=3
+// proof 0 safe=True inputs=A
+// proof 1 safe=True inputs=B
+// proof 2 safe=False inputs=Price
+Line.ADE1282AFA229677.Factory.g.cs 6944
+// proof immutable=True eligible=True rules=5
+// proof 0 safe=True inputs=Units
+// proof 1 safe=True inputs=Stock
+// proof 2 safe=True inputs=Limit
+// proof 3 safe=True inputs=Units,Stock
+// proof 4 safe=True inputs=Units,Limit
+Mixed.BB25AC4B95DEDF5E.Factory.g.cs 7452
+// proof immutable=True eligible=True rules=6
+// proof 0 safe=True inputs=Units
+// proof 1 safe=True inputs=Held
+// proof 2 safe=True inputs=Stock
+// proof 3 safe=False inputs=Units
+// proof 4 safe=False inputs=Units,Held,Stock
+// proof 5 safe=True inputs=Units,Stock
+Tariff.54B2A1682530D80C.Factory.g.cs 6374
+// proof immutable=True eligible=True rules=4
+// proof 0 safe=True inputs=Initial
+// proof 1 safe=True inputs=Minimum
+// proof 2 safe=True inputs=Delivery
+// proof 3 safe=True inputs=Initial,Minimum
+Unmarked.AE0EC9BA6621B1B3.Factory.g.cs 3823
+// proof immutable=False eligible=False rules=3
+// proof 0 safe=True inputs=A
+// proof 1 safe=True inputs=B
+// proof 2 safe=True inputs=C
+Safety checks passed
+audit setup Line.0 4063 1991 1001 12 3
+audit setup Line.1 4063 3947 1001 12 3
+audit setup Line.2 4063 3046 1001 12 3
+audit setup Line.3 4063 1901 1902 12 3
+audit setup Line.4 4063 1001 1481 12 3
+audit setup Mixed.0 10 3 5 1 0
+audit setup Mixed.1 10 6 2 1 0
+audit setup Mixed.2 10 4 0 1 0
+audit setup Mixed.3 7 0 1 0 0
+audit setup Mixed.4 5 0 1 0 0
+audit setup Mixed.5 5 3 1 0 0
+case simple-identical 50
+audit simple-identical Line.0 2 1 0 0 0
+audit simple-identical Line.1 2 2 0 0 0
+audit simple-identical Line.2 2 1 0 0 0
+audit simple-identical Line.3 2 1 0 0 0
+audit simple-identical Line.4 2 1 0 0 0
+case simple-changing 50
+audit simple-changing Line.0 2 0 0 0 0
+audit simple-changing Line.1 2 2 0 0 0
+audit simple-changing Line.2 2 2 0 0 0
+audit simple-changing Line.3 2 0 0 0 0
+audit simple-changing Line.4 2 0 0 0 0
+case costly-identical 100000
+audit costly-identical Tariff.0 2 1 0 0 0
+audit costly-identical Tariff.1 2 1 0 0 0
+audit costly-identical Tariff.2 2 1 0 0 0
+audit costly-identical Tariff.3 2 1 0 0 0
+case costly-independent 100000
+audit costly-independent Tariff.0 2 2 0 0 0
+audit costly-independent Tariff.1 2 2 0 0 0
+audit costly-independent Tariff.2 2 1 0 0 0
+audit costly-independent Tariff.3 2 2 0 0 0
+case costly-dependent 100000
+audit costly-dependent Tariff.0 2 0 0 0 0
+audit costly-dependent Tariff.1 2 2 0 0 0
+audit costly-dependent Tariff.2 2 1 0 0 0
+audit costly-dependent Tariff.3 2 0 0 0 0
+Application operations passed

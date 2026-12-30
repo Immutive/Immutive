@@ -1,0 +1,6 @@
+Workflow Lab passed. Lost replies reconciled, invalid batches retained the prior total and reports matched the set oracle.
+Shadow only. All predicates executed. No Immutive.Invariants factories in these apps.
+machine state calls rejected distinct same_as_last seen_before skipped
+1 Workflows.Device+Axis 20 1 4 6 16 0
+2 Workflows.Import+Totals 55 5 24 14 31 0
+3 System.Int32 239 0 4 65 235 0

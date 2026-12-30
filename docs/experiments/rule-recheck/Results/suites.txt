@@ -1,0 +1,89 @@
+size factory trace original 7381 292864
+// proof immutable=True eligible=True rules=5
+// proof 0 safe=True inputs=Start
+// proof 1 safe=True inputs=End
+// proof 2 safe=True inputs=BreakMinutes
+// proof 3 safe=True inputs=Start,End
+// proof 4 safe=True inputs=Start,End,BreakMinutes
+run factory full
+Repeated rate validation: 64 rows 15560 B, 256 rows 48688 B
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+audit suite OperatingWindow.0 2431 0 2 0 0
+audit suite OperatingWindow.1 2431 0 2 0 0
+audit suite OperatingWindow.2 2431 0 1 0 0
+audit suite OperatingWindow.3 2431 0 2 0 0
+audit suite OperatingWindow.4 2431 0 8 0 0
+run factory session
+Repeated rate validation: 64 rows 15560 B, 256 rows 48688 B
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+audit suite OperatingWindow.0 2431 0 2 0 0
+audit suite OperatingWindow.1 2431 0 2 0 0
+audit suite OperatingWindow.2 2431 0 1 0 0
+audit suite OperatingWindow.3 2431 0 2 0 0
+audit suite OperatingWindow.4 2431 0 8 0 0
+run factory exact
+Repeated rate validation: 64 rows 15560 B, 256 rows 48688 B
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+audit suite OperatingWindow.0 2431 2093 2 0 0
+audit suite OperatingWindow.1 2431 2049 2 0 0
+audit suite OperatingWindow.2 2431 2366 1 0 0
+audit suite OperatingWindow.3 2431 2049 2 0 0
+audit suite OperatingWindow.4 2431 2038 8 0 0
+size configuration trace original 7295 162816
+// proof immutable=True eligible=True rules=5
+// proof 0 safe=True inputs=Minimum
+// proof 1 safe=True inputs=Capacity
+// proof 2 safe=True inputs=Allocated
+// proof 3 safe=True inputs=Minimum,Capacity
+// proof 4 safe=True inputs=Allocated,Capacity
+run configuration full
+Passed 128 document, history, diagnostic and commit checks.
+audit suite Budget.0 125 0 7 82 22
+audit suite Budget.1 125 0 10 82 22
+audit suite Budget.2 125 0 17 82 22
+audit suite Budget.3 125 0 27 82 22
+audit suite Budget.4 125 0 65 82 22
+run configuration session
+Passed 128 document, history, diagnostic and commit checks.
+audit suite Budget.0 125 50 7 82 22
+audit suite Budget.1 125 36 10 82 22
+audit suite Budget.2 125 44 17 82 22
+audit suite Budget.3 125 36 27 82 22
+audit suite Budget.4 125 31 65 82 22
+run configuration exact
+Passed 128 document, history, diagnostic and commit checks.
+audit suite Budget.0 125 85 7 82 22
+audit suite Budget.1 125 57 10 82 22
+audit suite Budget.2 125 72 17 82 22
+audit suite Budget.3 125 57 27 82 22
+audit suite Budget.4 125 49 65 82 22
+size business trace original 6617 186368
+// proof immutable=True eligible=True rules=4
+// proof 0 safe=True inputs=OnHand
+// proof 1 safe=True inputs=Reserved
+// proof 2 safe=True inputs=Quantity
+// proof 3 safe=True inputs=Reserved,Quantity,OnHand
+run business full
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+audit suite Allocation.0 1670 0 484 0 0
+audit suite Allocation.1 1670 0 484 0 0
+audit suite Allocation.2 1670 0 606 0 0
+audit suite Allocation.3 1670 0 706 0 0
+run business session
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+audit suite Allocation.0 1670 0 484 0 0
+audit suite Allocation.1 1670 0 484 0 0
+audit suite Allocation.2 1670 0 606 0 0
+audit suite Allocation.3 1670 0 706 0 0
+run business exact
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+audit suite Allocation.0 1670 1642 484 0 0
+audit suite Allocation.1 1670 1303 484 0 0
+audit suite Allocation.2 1670 204 606 0 0
+audit suite Allocation.3 1670 6 706 0 0

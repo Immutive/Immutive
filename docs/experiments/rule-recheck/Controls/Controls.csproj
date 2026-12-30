@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <DefineConstants>$(DefineConstants);$(Flags)</DefineConstants>
+    <SV>$(Root)/products/StructuralView/src</SV>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Immutive.Invariants" HintPath="$(SV)/Immutive.Invariants/bin/Release/net10.0/Immutive.Invariants.dll" />
+    <Analyzer Include="$(SV)/Immutive.Invariants.Generator/bin/Release/netstandard2.0/Immutive.Invariants.Generator.dll" />
+    <Analyzer Include="$(Root)/products/Immutability/src/Immutive.Immutability/bin/Release/netstandard2.0/Immutive.Immutability.Analyzers.dll" />
+    <Compile Include="../Apps/Measure.cs" Link="Measure.cs" />
+  </ItemGroup>
+</Project>
