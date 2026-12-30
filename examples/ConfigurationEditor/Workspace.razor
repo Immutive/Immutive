@@ -204,8 +204,7 @@
 
     private void Restore(int delta)
     {
-        if (busy || Dirty) return;
-        history.Move(delta);
+        if (busy || Dirty || !history.Move(delta)) return;
         notice = "";
         Open();
     }

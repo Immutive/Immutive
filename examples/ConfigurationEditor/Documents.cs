@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Immutive.StateMachines;
 using Immutive.ValueCollections;
 
 namespace ConfigurationEditor;
@@ -64,14 +65,14 @@ internal static partial class Documents
 // History belongs to a single editor. Import, restore and commit share one publication path.
 internal sealed class Revisions
 {
-    private readonly List<Settings> entries = [Settings.Accept(new(new(2, 10),
-        [new(1, "Exports", 5), new(2, "Notifications", 3)]))!];
-    private int index;
+    private History<Settings> history = new(Settings.Accept(new(new(2, 10),
+        [new(1, "Exports", 5), new(2, "Notifications", 3)]))!, capacity: 20);
+
     // A → B → A can recover the very same object while a file is being read.
-    public long Revision { get; private set; }
-    public Settings Current => entries[index];
-    public bool CanUndo => index > 0;
-    public bool CanRedo => index + 1 < entries.Count;
+    public long Revision => history.Revision;
+    public Settings Current => history.Current;
+    public bool CanUndo => history.CanUndo;
+    public bool CanRedo => history.CanRedo;
     public int PlanRuns { get; private set; } = 1;
     public int[] DispatchOrder { get; private set; }
 
@@ -81,26 +82,19 @@ internal sealed class Revisions
     private static int[] Plan(Settings value) =>
         [.. value.Queues.SelectMany(q => Enumerable.Repeat(q.Id, q.Slots))];
 
-    public bool Apply(Settings value)
-    {
-        if (value == Current) return false;
-        entries.RemoveRange(index + 1, entries.Count - index - 1);
-        entries.Add(value);
-        Move(1);
-        if (entries.Count > 21) { entries.RemoveAt(0); index--; }
-        return true;
-    }
+    public bool Apply(Settings value) => value != Current && Publish(history.Record(value));
+    public bool Move(int delta) => Publish(history.Move(delta));
 
-    public void Move(int delta)
+    private bool Publish(History<Settings>? next)
     {
-        if (delta != 1 && delta != -1 || (uint)(index + delta) >= entries.Count) return;
-        var before = Current;
-        index += delta;
-        Revision++;
-        if (!before.Queues.Select(q => (q.Id, q.Slots)).SequenceEqual(Current.Queues.Select(q => (q.Id, q.Slots))))
+        if (next is null) return false;
+        static IEnumerable<(int Id, int Slots)> Weights(Settings value) => value.Queues.Select(q => (q.Id, q.Slots));
+        if (!Weights(Current).SequenceEqual(Weights(next.Current)))
         {
-            DispatchOrder = Plan(Current);
+            DispatchOrder = Plan(next.Current);
             PlanRuns++;
         }
+        history = next;
+        return true;
     }
 }

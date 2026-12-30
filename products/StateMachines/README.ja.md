@@ -1,6 +1,6 @@
 # Immutive.StateMachines
 
-[English](README.md) · .NET 10 · 0.1.0-rc.1 · ローカル検証用のリリース候補
+[English](README.md) · .NET 10 · 0.1.0-rc.2 · ローカル検証用のリリース候補
 
 普通の C# で判断を一度定義し、外部操作の応答が消えても、再送できる条件を確認してから復旧できます。
 
@@ -48,12 +48,36 @@ foreach (var delta in new[] { 1, 1, 0, -1 })
 
 `isValid` を省くと状態の制約検査はありません。型引数は非 null です。状態、入力、外部操作の記述は内部まで不変にし、判断と制約は純粋な関数にしてください。参照先を変更してしまうコードを自動検出したり、元に戻したりする機能はありません。例外は呼び出し側に伝わります。
 
+## 保存を見送ってもやり直せるようにする
+
+入力の検査がすでにある場合は、確定した値を `History<T>` に渡すだけで編集履歴を持てます。12 を取り消して 10 に戻り、8 を候補にします。
+
+```csharp
+using Immutive.StateMachines;
+
+var edits = new History<int>(10, capacity: 20);
+edits = edits.Record(12);
+if (edits.Move(-1) is { } undo) edits = undo;
+
+var proposal = edits.Record(8);
+Console.WriteLine($"{edits.Current} {edits.CanRedo}");
+Console.WriteLine($"{proposal.Current} {proposal.CanRedo}");
+```
+
+```text
+10 True
+8 False
+```
+
+元の履歴では 12 に進めます。保存が成功したら `edits = proposal` で候補を採用し、12 への経路を捨てます。保存が失敗したら代入を見送ります。履歴はメモリ上にあり、保存や外部操作の取り消しはアプリが担当します。[同値、保持上限、版の扱い](API.ja.md#編集履歴)を確認してください。
+
 ## 実行と導入
 
 [ソースツリー](https://github.com/Immutive/Immutive/tree/main/products/StateMachines) の `products/StateMachines` で .NET SDK 10.0.405（または同じ 10.0.4xx 帯の新しいパッチ）を使い、`dotnet pack src/Immutive.StateMachines -c Release` でローカルパッケージを作ります。最後の2例には Linux と SQLite 3.37 以降も必要です。
 
 ```sh
 dotnet run --project samples/Counter -c Release
+dotnet run --project samples/Edits -c Release
 dotnet run --project samples/Operations -c Release
 dotnet run --project samples/Recovery -c Release
 dotnet run --project samples/Local -c Release
@@ -62,12 +86,12 @@ dotnet run --project samples/Indexed -c Release
 dotnet run --project samples/Group -c Release
 ```
 
-最初の実行結果は上の4行です。次のプログラムでは、注文の明細編集、装置への払出し依頼、データの取込み、レポートの発行を試します。各例は通常時と応答喪失時の状態、拒否時の無送信、同じ依頼の再提出を検査します。4業務とも同じ `ReconcileFromFile` で外部の記録を照合し、再オープン後も送信が1回であることを確かめます。
+`Counter` はカウンターの結果を4行、`Edits` は現在値と候補値をやり直しの可否とともに2行出力します。`Operations` では、注文の明細編集、装置への払出し依頼、データの取込み、レポートの発行を試します。各例は通常時と応答喪失時の状態、拒否時の無送信、同じ依頼の再提出を検査します。4業務とも同じ `ReconcileFromFile` で外部の記録を照合し、再オープン後も送信が1回であることを確かめます。
 
 既存の .NET 10 プロジェクトでは、`/path/to/packages` を nupkg のあるディレクトリの絶対パスに置き換えます。今後の新規復元でもそのフォルダーを NuGet のソースに含めてください。角括弧でパッケージの版を固定します。NuGet の追加依存はありません。索引版と倉庫の例、一括検証は Linux と libsqlite3.so.0（SQLite 3.37 以降）を使います。
 
 ```sh
-dotnet add package Immutive.StateMachines --version "[0.1.0-rc.1]" --source /path/to/packages
+dotnet add package Immutive.StateMachines --version "[0.1.0-rc.2]" --source /path/to/packages
 ```
 
 **nupkg だけで試す場合** は、書き込み可能な新しいフォルダーに展開し、[Directory.Build.props](Directory.Build.props) と `samples` の位置関係を保ちます。パッケージには復元元の設定がないため、展開したフォルダーで元の nupkg の保存先を指定します。別の例を試すときも、プロジェクトごとに復元して `--no-restore` で実行します。
@@ -443,12 +467,12 @@ readonly struct CounterRule : ITransitionRule<int, int>
 
 ```sh
 python3 -B verify.py
-python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.1.nupkg
+python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.2.nupkg
 python3 -B verify.py --measure artifacts/measurements
 python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 ```
 
-パッケージから新しいプロジェクトを作り、復元した DLL、日英の使用例、型の誤り、復旧、取消と生成した回帰テストを照合します。Linux ではこのページの6プログラムと SQLite の障害試験も実行します。
+パッケージから新しいプロジェクトを作り、復元した DLL、日英の使用例、型の誤り、復旧、取消と生成した回帰テストを照合します。Linux ではこのページの7プログラムと SQLite の障害試験も実行します。
 
 - [更新の検査](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Upgrade) では、旧版で確定した2件と応答を失った1件を読み、過去の応答と最新値を区別します。信頼できる [β版のソース](https://github.com/Immutive/Immutive/tree/36fef220bc986afcd274f8f60bd410b9677cb7a570a7b6a339c50de3b1a60773/products/StateMachines) を別の場所で同様に pack し、`python3 -B verify.py --upgrade-from /path/to/Immutive.StateMachines.0.1.0-beta.1.nupkg` を実行すると、旧版で書き、再ビルドしたアプリと旧アプリの DLL で読みます。Linux では索引版も検査します。ソースからのビルド時は SDK が公開 API と引数名を β 版と比較します。[実運用での更新条件](API.ja.md#更新前の確認) を確認してください。
 - [業務別の検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) は、全4例で出力直後に子プロセスを強制終了し、同じ依頼の出力を照合して再開します。生産機器や物理的な電源断は未検証です。
@@ -456,4 +480,4 @@ python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 - [コンパイル時の検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Static/README.ja.md) では Immutability と Purity で可変参照と時計依存を検出できます。外部 DLL の型付き判断の純粋性は未確認です。生成は検出した反例の回帰テストに限定しています。
 - [性能比較と採否](PERFORMANCE.ja.md) で、手書きと同じ検査をしたときの費用、記録形式の選び方と測定の限界を確認できます。
 
-この開発版は .NET 10 の単独所有アプリ向けです。分散合意、複数の作用の一括保証、履歴の自動破棄、保存形式の自動移行には対応しません。安定版への更新時も、元の版で未決の処理を解決してから移行を検証してください。
+この開発版は .NET 10 の単独所有アプリ向けです。分散合意、複数の作用の一括保証、永続ログの自動破棄、保存形式の自動移行には対応しません。安定版への更新時も、元の版で未決の処理を解決してから移行を検証してください。
