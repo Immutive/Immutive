@@ -60,6 +60,18 @@ def check(package, root):
         return output / "Contracts.dll"
 
     before = build("before", source, "DiagnosticChecks.Run();")
+    notice = "The two application DLLs have identical bytes."
+    copy = root / "copy"
+    shutil.copytree(before.parent, copy)
+    for target in (before, copy / before.name):
+        report = run("run", "--file", tool, "--", before, target, "Limits")
+        if report.count(notice) != 1 or "Sampled " not in report or " 0 differences;" not in report:
+            raise ValueError(report)
+    # Identical builds can still be intentional controls, including truncated runs.
+    report = run("run", "--file", tool, "--", before, before, "Limits", "--limit", "1", expected=2)
+    if notice not in report or "Sample limit reached" not in report:
+        raise ValueError(report)
+
     inputs = root / "inputs"
     run(before, inputs=inputs)
     if inputs.exists():
@@ -78,6 +90,8 @@ def check(package, root):
     strict = build("strict", source.replace("left <= right;", "left < right;"), "DiagnosticChecks.Run();")
     compare_inputs = ("run", "--file", tool, "--", before, strict, "Limits", "--inputs", inputs)
     report = run(*compare_inputs, "--explore", expected=1)
+    if notice in report:
+        raise ValueError("Different builds share a file name, not their contents")
     note = "  Other samples in this category have different violations. Review those differences too."
     # Multiple equal pairs fail Order, with the same diagnostics within each category.
     if ("Newly rejected: Limits(Left = 2, Right = 2)" not in report or "source: recorded" not in report
@@ -125,6 +139,27 @@ return 0;"""
         raise ValueError(f"Unexpected failure: {failure}")
     run(build("fixed", source, replay))
     print("Existing checks passed twice. Generated test passed, caught the change and passed after repair.")
+
+    # Only a dependency changes. Keep the application bytes and its resolution metadata intact.
+    policy = root / "Policy"
+    policy.mkdir()
+    rules = policy / "Policy.csproj"
+    rules.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
+                     '</PropertyGroup></Project>', encoding="utf-8")
+    method = 'public static class Policy { public static bool Allows(int x, int y) => x <= y; }'
+    (policy / "Policy.cs").write_text(method, encoding="utf-8")
+    project.write_text(project.read_text(encoding="utf-8").replace(
+        "</ItemGroup>", '<ProjectReference Include="../Policy/Policy.csproj" /></ItemGroup>'), encoding="utf-8")
+    run("restore", project, "--source", feed)
+    original = build("external", source.replace("left <= right;", "Policy.Allows(left, right);"), replay)
+    other = root / "replacement"
+    shutil.copytree(original.parent, other)
+    (policy / "Policy.cs").write_text(method.replace("<=", "<"), encoding="utf-8")
+    run("build", rules, "--no-restore", "-c", "Release", "-o", other, "--disable-build-servers")
+    report = run("run", "--file", tool, "--", original, other / original.name, "Limits", expected=1)
+    if notice not in report or "Newly rejected: Limits(" not in report:
+        raise ValueError(report)
+    print("Identical application bytes still exposed a changed dependency.")
 
 
 if __name__ == "__main__":

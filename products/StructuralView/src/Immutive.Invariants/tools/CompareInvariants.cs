@@ -51,6 +51,8 @@ try
     var after = new Factory(args[1], args[2]);
     if (!before.Inputs.SequenceEqual(after.Inputs))
         throw new NotSupportedException("Input names, order or types changed. Check positional callers before comparing.");
+    if (SameContents(args[0], args[1]))
+        Console.WriteLine("The two application DLLs have identical bytes. If you expected a change, rebuild and check both paths. Dependencies may differ.");
     var axes = before.Inputs.Select((p, i) => Samples.Values(p.Type, before.Ranges[i], after.Ranges[i],
         before.Hints[p.Name].Concat(after.Hints[p.Name]))).ToArray();
     var examples = new Dictionary<string, Example>();
@@ -107,6 +109,23 @@ catch (Exception ex)
 {
     Console.Error.WriteLine($"Comparison incomplete: {ex.GetBaseException().Message}");
     return 2;
+}
+
+// Equal application bytes say nothing about the resolved dependencies. Still run both factories.
+static bool SameContents(string first, string second)
+{
+    using var left = File.OpenRead(first);
+    using var right = File.OpenRead(second);
+    if (left.Length != right.Length) return false;
+    Span<byte> a = stackalloc byte[4096];
+    Span<byte> b = stackalloc byte[4096];
+    int count;
+    while ((count = left.Read(a)) != 0)
+    {
+        right.ReadExactly(b[..count]);
+        if (!a[..count].SequenceEqual(b[..count])) return false;
+    }
+    return right.ReadByte() == -1;
 }
 
 sealed record Failure(string Code, string[] Members);
