@@ -12,20 +12,21 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 if __package__:
-    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, VC_PROJECT_URL
+    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, VC_PROJECT_URL
 else:
-    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, VC_PROJECT_URL
+    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, VC_PROJECT_URL
 
 ROOT = Path(__file__).resolve().parents[1]
-# Tag, candidate, assurance and Pages readers share the four release units.
-SV, INV, VC, IMM = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability")
+# Tag, candidate and assurance readers share the release units.
+SV, INV, VC, IMM, ROLLING = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability",
+                                        "rollingstatistics")
 PURITY = "purity"
 OPTIMIZE = "optimize"
 STATE_MACHINES = "statemachines"
 CHECK_PRODUCTS = (*PRODUCTS, PURITY, OPTIMIZE, STATE_MACHINES)
 SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability",
-         PURITY: "products/Purity", OPTIMIZE: "products/Optimize",
+         ROLLING: "products/RollingStatistics", PURITY: "products/Purity", OPTIMIZE: "products/Optimize",
          STATE_MACHINES: "products/StateMachines"}
 SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
@@ -76,7 +77,7 @@ def check_manifest(root=ROOT):
     products = read(root / "eng/products.json")
     require(set(products) == set(CHECK_PRODUCTS), "Unexpected product set")
     expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
-                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], PURITY: ["Immutive.Purity"],
+                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], ROLLING: [ROLLING_ID], PURITY: ["Immutive.Purity"],
                 OPTIMIZE: ["Immutive.Optimize"], STATE_MACHINES: ["Immutive.StateMachines"]}
     for name, product in products.items():
         prefix = name + "/v" if name in PRODUCTS else None
@@ -101,6 +102,8 @@ def scope(path):
         return {VC}
     if parts[1] == "Immutability":
         return {IMM}
+    if parts[1] == "RollingStatistics":
+        return {ROLLING}
     if parts[1] == "Purity":
         return {PURITY}
     if parts[1] == "Optimize":

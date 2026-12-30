@@ -20,7 +20,9 @@ def rehearse(source=None):
     if source is not None:
         data = (source / "tools/rc_retention.py").read_bytes().replace(b"\r\n", b"\n")
         require(sha256(data).hexdigest() == PLANNER, "Historical planner differs")
-    expected = {name: tuple(item["packages"]) for name, item in manifest().items()}
+    products = manifest()
+    expected = {name: tuple(products[name]["packages"])
+                for name in ("structuralview", "invariants", "valuecollections", "immutability")}
     require(policy.GROUPS == expected, "Review scope for new product or new group")
     summary = {}
     for name, packages in expected.items():

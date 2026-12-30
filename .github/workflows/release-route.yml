@@ -11,7 +11,7 @@ on:
         type: string
         required: true
   push:
-    tags: ['structuralview/v*', 'invariants/v*', 'valuecollections/v*', 'immutability/v*']
+    tags: ['structuralview/v*', 'invariants/v*', 'valuecollections/v*', 'immutability/v*', 'rollingstatistics/v1.0.0-alpha.1']
 permissions:
   contents: read
 concurrency:
@@ -112,7 +112,8 @@ jobs:
       (((startsWith(inputs.tag || github.ref_name, 'structuralview/v') || startsWith(inputs.tag || github.ref_name, 'invariants/v')) &&
         needs.sv-quality.result == 'success' && needs.sv-consumers.result == 'success') ||
        (startsWith(inputs.tag || github.ref_name, 'valuecollections/v') && needs.vc-consumers.result == 'success') ||
-       startsWith(inputs.tag || github.ref_name, 'immutability/v'))
+       startsWith(inputs.tag || github.ref_name, 'immutability/v') ||
+       (inputs.tag || github.ref_name) == 'rollingstatistics/v1.0.0-alpha.1')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

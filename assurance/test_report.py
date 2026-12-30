@@ -154,7 +154,7 @@ class Quality(unittest.TestCase):
             self.build()
             self.verify()
         index = json.loads((self.out / "index.json").read_bytes())
-        self.assertEqual(10, len(index["packages"]))
+        self.assertEqual(11, len(index["packages"]))
         row, = [p for p in index["packages"] if p["id"] == name]
         detail = json.loads((self.out / row["json"]).read_bytes())
         self.assertEqual(data[name][1:], [detail["scope"], detail["pending"]])

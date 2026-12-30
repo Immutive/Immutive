@@ -19,10 +19,11 @@ class ProductChecks(unittest.TestCase):
                 product = ci.directory(key)
                 self.assertTrue((product / "eng/ci.py").is_file())
                 run.assert_called_once_with([sys.executable, "eng/ci.py"], cwd=product, check=True)
-        with patch.object(ci.subprocess, "run") as run:
-            folder = Path("release/packages")
-            ci.check("immutability", folder)
-            self.assertEqual(run.call_args.args[0][-2:], ["--release-packages", str(folder.resolve())])
+        for key in ("immutability", "rollingstatistics"):
+            with self.subTest(key=key), patch.object(ci.subprocess, "run") as run:
+                folder = Path("release/packages")
+                ci.check(key, folder)
+                self.assertEqual(run.call_args.args[0][-2:], ["--release-packages", str(folder.resolve())])
         with self.assertRaises(KeyError):
             ci.check("../../unknown")
 
@@ -85,7 +86,7 @@ class ProductPackages(unittest.TestCase):
         for key, product in ci.check_manifest().items():
             with self.subTest(key=key), patch.object(ci.packages, "pack") as pack:
                 ci.verify_package(key)
-                if key in (ci.IMM, ci.PURITY, ci.OPTIMIZE, ci.STATE_MACHINES):
+                if key in (ci.IMM, ci.ROLLING, ci.PURITY, ci.OPTIMIZE, ci.STATE_MACHINES):
                     pack.assert_not_called()  # Product already consumes its own package.
                 else:
                     self.assertEqual(pack.call_args.kwargs["only"], product["packages"])

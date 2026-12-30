@@ -32,6 +32,7 @@ class Selection(unittest.TestCase):
             ("products/ValueCollections/AGENTS.md", [r.VC]),
             ("products/Immutability/src/Immutive.Immutability/MarkerGenerator.cs", [r.IMM]),
             ("checks/Immutability/consumer.py", [r.IMM]),
+            ("products/RollingStatistics/src/Immutive.RollingStatistics/Window.cs", ["rollingstatistics"]),
             ("products/Purity/src/Immutive.Purity/PurityAnalyzer.cs", [r.PURITY]),
             ("products/Purity/tests/Program.cs", [r.PURITY]),
             ("products/Purity/eng/ci.py", [r.PURITY]),
@@ -201,7 +202,7 @@ class Boundaries(unittest.TestCase):
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(source.read_bytes())
         audit = r.audit(products, self.root)
-        self.assertEqual(audit["packages"], 12)
+        self.assertEqual(audit["packages"], 13)
         self.assertEqual(audit["linkedSources"], [])
         self.assertEqual(len(audit["sharedInputs"]), 4)
         for key, name in ((r.PURITY, "Immutive.Purity.CodeFixes"), (r.OPTIMIZE, "Immutive.Optimize.Generator")):
@@ -228,7 +229,7 @@ class Boundaries(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     r.audit(products, self.root)
                 path.write_text(original)
-        for key in (r.IMM, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES):
+        for key in (r.IMM, r.ROLLING, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES):
             target = next((self.root / r.ROOTS[key] / "src").glob("*/*.csproj"))
             initial = target.read_text()
             for edge in ('<PackageReference Include="Immutive.ValueCollections" />',
@@ -268,7 +269,7 @@ class Boundaries(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "project URL"):
             r.candidate(self.rules, r.VC, "1.2.3", feed, "a"*64, "valuecollections/v1.2.3")
 
-    def test_four_release_groups(self):
+    def test_release_groups(self):
         for key in self.rules:
             feed = self.create_feed(key, "1.2.3", "a"*64)
             tag = key + "/v1.2.3"

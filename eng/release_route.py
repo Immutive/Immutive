@@ -28,6 +28,9 @@ def target(key, version, destination, tags):
     require(route.tag_version(key, version), "Invalid release version")
     is_rc = destination == "github-packages"
     stable = "-" not in version
+    if key == route.ROLLING:
+        require(destination == "github-release" and version == "1.0.0-alpha.1",
+                "Only RollingStatistics 1.0.0-alpha.1 may use GitHub Releases. Registries are disabled.")
     if key == route.IMM:
         require(destination == "github-release" and (not stable or version in {"1.0.0", "1.0.1", "1.1.0"}),
                 "Only Immutability 1.0.0, 1.0.1, 1.1.0 and prereleases may use GitHub Releases. Registries are disabled.")

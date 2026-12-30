@@ -23,6 +23,7 @@ Immutive は、利用者が目的を安全かつ高効率に達成できるソ�
 | Purity（ローカル検証用 beta） | C# の計算に隠れた入力や副作用を見つける | [ローカルで試す](products/Purity/README.ja.md) ・ [実行例](products/Purity/examples/QuickStart/) |
 | Optimize（ローカル検証用 beta） | 不変リストの編集後に整数集計を再利用する | [ローカルで試す](products/Optimize/README.ja.md) |
 | StateMachines（ローカル検証用） | 状態の変更を一度定義し、外部操作の応答が消えても復旧する | [ローカルで試す](products/StateMachines/README.ja.md) · [使用例](products/StateMachines/samples/Workflows/README.ja.md) |
+| RollingStatistics（プレビュー） | 直近の測定値から平均、標本分散、最小値、最大値を更新する | [導入手順](products/RollingStatistics/README.ja.md) |
 
 **各製品の開発先はこのリポジトリです。** Purity、Optimize、StateMachines はソースから試せる開発版です。 [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。旧 StructuralView 0.4.0 と ValueCollections 1.0.1・1.0.2 は NuGet.org で一覧非表示・非推奨です。次の安定版は [製品別の GitHub Releases](https://github.com/Immutive/Immutive/releases) で案内します。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
 

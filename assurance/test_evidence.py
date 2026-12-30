@@ -109,8 +109,8 @@ class Evidence(unittest.TestCase):
         digest = pinned or sha256(source.read_bytes()).hexdigest()
         return evidence.read(kind, source, package, expected, digest)
 
-    def test_all_nine_candidates_keep_unmeasured_results(self):
-        self.assertEqual(9, len(self.rows))
+    def test_all_candidates_keep_unmeasured_results(self):
+        self.assertEqual(10, len(self.rows))
         for row in self.rows:
             with self.subTest(package=row["id"]):
                 package, data, expected = self.fixture(row)

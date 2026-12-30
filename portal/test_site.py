@@ -41,12 +41,11 @@ class SiteTests(unittest.TestCase):
                         "--sha", "a" * 64], check=True)
         return archive
 
-    def quality(self, commit="b" * 64):
+    def quality(self, commit="b" * 64, package="Immutive.Immutability"):
         folder = self.path / "quality"
-        package = "Immutive.Immutability"
         report = f"{package}/0.1.0-dev.1/candidate/{commit}/index.html"
         row = {"id": package, "version": "0.1.0-dev.1", "stage": "candidate", "commit": commit,
-               "sha256": "c" * 64, "product": "immutability", "report": report,
+               "sha256": "c" * 64, "product": package.split(".")[1].lower(), "report": report,
                "json": report.replace("index.html", "report.json")}
         write(folder / "index.json", json.dumps({
             "schema": 1, "commit": commit, "publication": False, "packages": [row]}))
@@ -54,6 +53,12 @@ class SiteTests(unittest.TestCase):
         write(folder / "index.html", f'<a href="{report}">Candidate</a>')
         write(folder / report, "Candidate")
         return folder, report
+
+    def test_preview_accepts_package_without_a_product_site(self):
+        folder, report = self.quality(package="Immutive.RollingStatistics")
+        assemble.build(self.initial, quality=folder)
+        self.assertTrue((self.initial / "quality" / report).is_file())
+        self.assertFalse((self.initial / "RollingStatistics").exists())
 
     def test_bilingual_preview_without_archive(self):
         assemble.build(self.initial)

@@ -38,14 +38,32 @@ class Destinations(unittest.TestCase):
                 version = "1.2.3-" + suffix
                 with self.subTest(key=key, version=version):
                     self.assertIsNone(rr.target(key, version, "rehearsal", []))
-                    self.assertEqual(rr.target(key, version, "github-release", []), key + "/v" + version)
+                    if key == route.ROLLING:
+                        with self.assertRaises(ValueError):
+                            rr.target(key, version, "github-release", [])
+                    else:
+                        self.assertEqual(rr.target(key, version, "github-release", []), key + "/v" + version)
                     with self.assertRaises(ValueError):
                         rr.target(key, version, "nuget.org", [])
-                    if suffix != "rc.1" or key == route.IMM:
+                    if suffix != "rc.1" or key in (route.IMM, route.ROLLING):
                         with self.assertRaises(ValueError):
                             rr.target(key, version, "github-packages", [])
             with self.assertRaises(ValueError):
                 rr.target(key, "1.2.3-dev.1", "github-release", [])
+
+    def test_only_first_rolling_statistics_alpha_can_use_github_releases(self):
+        version = "1.0.0-alpha.1"
+        tag = "rollingstatistics/v" + version
+        self.assertEqual(rr.target("rollingstatistics", version, "github-release", []), tag)
+        for other in ("1.0.0", "1.0.0-alpha.2", "1.0.0-beta.1", "1.0.0-rc.1", "1.0.0-dev.1"):
+            with self.subTest(version=other), self.assertRaises(ValueError):
+                rr.target("rollingstatistics", other, "github-release", [])
+        for destination in ("nuget.org", "github-packages"):
+            for proposed in (version, "1.0.0", "1.0.0-rc.1"):
+                with self.subTest(destination=destination, version=proposed), self.assertRaises(ValueError):
+                    rr.target("rollingstatistics", proposed, destination, [])
+        with self.assertRaisesRegex(ValueError, "Version conflict"):
+            rr.target("rollingstatistics", version, "github-release", [tag])
 
     def test_new_stable_and_rc(self):
         for destination in ("github-release", "nuget.org"):
@@ -149,6 +167,7 @@ class Transfer(unittest.TestCase):
             route.INV_ID: ("StructuralView/tests/InvariantsContracts", "Contracts"),
             route.COLL: ("ValueCollections/tests/Immutive.ValueCollections.Tests", "Equality"),
             route.IMM_ID: ("Immutability/tests/Contracts", "Analyzer"),
+            "Immutive.RollingStatistics": ("RollingStatistics/tests/Contracts", "Rolling"),
         }
         rows = {row["id"]: row for group in self.entries.values() for row in group}
         self.assertEqual(examples.keys(), rows.keys())
