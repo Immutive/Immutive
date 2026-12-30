@@ -9,15 +9,23 @@ var loaded = typeof(ValueSortedDictionary<,>).Assembly.Location;
 if (Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(loaded))) != args[1])
     throw new InvalidOperationException("DLL mismatch");
 Console.Error.WriteLine($"runtime={Environment.Version} cpu={Environment.ProcessorCount}");
+#if SMALL_INT
+new Cases<int>(args[0] == "bcl", 16, i => i, Comparer<int>.Default).Run();
+#else
 foreach (int n in new[] { 16, 4096 })
 {
     new Cases<int>(args[0] == "bcl", n, i => i, Comparer<int>.Default).Run();
     new Cases<string>(args[0] == "bcl", n, i => i.ToString("X4"), StringComparer.Ordinal).Run();
 }
+#endif
 
 sealed class Cases<K>(bool standard, int n, Func<int, K> key, IComparer<K> order) where K : notnull
 {
+#if SMALL_INT
+    const int Queries = 65536 * 16;
+#else
     const int Queries = 65536;
+#endif
     int Builds => 32768 / n;
     int Batches => Math.Min(4096, 262144 / n);
     delegate bool Lookup(K key, out int value);
@@ -49,6 +57,9 @@ sealed class Cases<K>(bool standard, int n, Func<int, K> key, IComparer<K> order
 
     void Create<R>(string op, int count, Func<int, R> make, Action<R, int> verify) where R : class
     {
+#if SMALL_INT
+        count *= 16;
+#endif
         foreach (int i in new[] { 0, n / 2, n - 1 }) verify(make(i), i);
         for (int i = 0; i < Math.Max(2, count / 16); i++) sink = make(i);
         sink = null;
