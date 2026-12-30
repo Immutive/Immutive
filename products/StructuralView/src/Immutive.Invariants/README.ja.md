@@ -12,15 +12,15 @@
 
 ## モデルのプロジェクトに導入する
 
-[GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) から `Immutive.Invariants.1.0.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
+[GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.1.0) から `Immutive.Invariants.1.1.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
 
-**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
+**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.1.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
 
 **既存のプロジェクトや複数の取得元を使う場合。** 既存の取得元と割り当てを残します。`--source` でフォルダーを一つだけ指定すると、その復元では設定済みの取得元が使われず、他のパッケージを取得できない場合があります。
 
 1. このパッケージだけを置く信頼できるフォルダーを用意します。ここではリポジトリの `NuGet.Config` と同じ階層の `./packages` にファイルを置き、`packageSources` に `<add key="invariants" value="./packages" />` を追加します。この節に `<clear />` があれば、その後に追加します。それより前の取得元は消去されます。
 2. Package Source Mapping が有効なら、`packageSourceMapping` に `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` を追加します。この節でも `<clear />` があれば、その後に追加します。両方で同じ未使用のキーを使います。この ID だけを割り当て、既存の依存は元の許可済みの取得元から復元します。中央管理で複数の取得元を使い、割り当てがない場合は `NU1507` が発生することがあります。その場合も割り当てを設定し、既存の直接・推移依存を含めて承認済みの取得元に対応付けます。ほかの取得元にも同じ ID が明示されている場合は、どこから復元するかを先に確認してください。
-3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.0.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.0.0" />` だけを追加します。
+3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.1.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.1.0" />` だけを追加します。
 4. モデルのプロジェクトで `--source` を付けずに `dotnet restore` を実行します。再復元に備え、ビルド環境にも同じフォルダーとファイルを用意します。`NU1100` に Package Source Mapping と表示されたら、対象フレームワークを変更する前に、表示された ID、取得元のキーとフォルダーを確認します。割り当てを直して再実行します。
 
 ## 生成されたファクトリを試す
@@ -72,7 +72,7 @@ Order
 
 引数はプロパティの宣言順です。取り違えやすい場合は名前付き引数を使います。`TryCreate` は失敗時に false、null、判定可能な全違反のコードと対象名を返します。`Create` は同じ違反を含む `InvariantException` を送出します。部分更新も全項目をファクトリに渡します。規則は副作用を持たせず、範囲外の値でも例外を送出せずに判定してください。
 
-**1.1.0** では、言語リソースを使わないファクトリが宣言ごとに不変の `Violation` と 1 件用の一覧を再利用できます。毎回、判定可能な規則を検証し、入力値や判定結果はキャッシュしません。初回や複数の違反を返すときにはメモリを割り当てる場合があります。言語リソースを使う場合は従来どおり違反のたびに診断を作ります。
+**1.1.0** では、言語リソースを使わないファクトリが宣言ごとに不変の `Violation` と 1 件用の一覧を再利用できます。毎回、判定可能な規則を検証し、入力値や判定結果はキャッシュしません。違反が 2 件か 3 件なら、中間のリストを作らずにその呼び出し専用の一覧を返します。初回や複数の違反を返すときにはメモリを割り当てる場合があります。言語リソースを使う場合は従来どおり違反のたびに診断を作ります。
 
 ## 違反の文言を翻訳する
 
@@ -146,7 +146,7 @@ public sealed partial class OrderLine
 
 `Integers` は両端を含む整数を既定で昇順に返します。`nearestTo` を指定すると、その値に近い順に、同じ距離なら小さい値から試します。範囲外の値も目標にできます。下限が上限を超えると、呼び出し時に `ArgumentOutOfRangeException` を送出します。
 
-`Scan` は任意の入力列と、参照型のモデルを返すファクトリを受け取ります。`maxChecks` は 0 以上、`maxMatches` は 1 以上（既定値は `int.MaxValue`）です。判定する入力ごとにファクトリを 1 回呼びます。どちらかの上限に達すると、末尾かどうかを確かめるために列挙をもう 1 回進めることがあります。その入力ではファクトリを呼びません。読み出すと要素が消えるキューなどを避け、副作用のない入力列を使ってください。保持する結果を絞るには採用件数に小さい上限を指定します。`cancellationToken` で取り消すと `OperationCanceledException` が発生します。
+`Scan` は任意の入力列と、参照型のモデルを返すファクトリを受け取ります。`maxChecks` は 0 以上、`maxMatches` は 1 以上（既定値は `int.MaxValue`）です。判定する入力ごとにファクトリを 1 回呼びます。どちらかの上限に達すると、末尾かどうかを確かめるために列挙をもう 1 回進めることがあります。その入力ではファクトリを呼びません。読み出すと要素が消えるキューなどを避け、副作用のない入力列を使ってください。保持する結果を絞るには採用件数に小さい上限を指定します。採用が 0 件の場合や、採用上限を 1 件にした場合は、複数の候補を蓄える中間リストを作りません。`cancellationToken` で取り消すと `OperationCanceledException` が発生します。
 
 全件を判定したときも、結論は渡した入力列の範囲に限られます。変更してよい項目と探索範囲はアプリで決めます。注文を変更する前に顧客の同意を得て、保存時に在庫と予算を再確認してください。
 

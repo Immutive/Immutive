@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Configuration Editor](../ConfigurationEditor/) · [Measurements and trade-offs (Japanese)](results.ja.md)
 
-**Reserve stock for a whole order in one save.** Browse 100,000 synthetic products, add lines, review changes and undo a reservation. The Blazor Server and standalone WebAssembly apps share an editor built with public APIs from the four products.
+**Reserve stock for a whole order in one save.** Browse 100,000 synthetic products, add lines, review changes and undo a reservation. The Blazor Server and standalone WebAssembly apps share an editor built with public APIs from five Immutive libraries.
 
 ## Try it
 
@@ -30,7 +30,7 @@ Change the customer to “North” on a new order with no lines. The order promp
 
 ## What the libraries do
 
-[Model.cs](Model.cs) declares the data first. Immutability warnings fail the build. Invariants generates `Allocation.TryCreate`. The application checks keys, bounds and duplicate lines, then sums quantities by product. ValueCollections gives stored orders ordered value equality. [Workspace.razor](Workspace.razor) uses StructuralView for the generated form, keyed lines, standard SKU input with the current product name, validation, draft history and review. [Ledger.cs](Ledger.cs) validates again before publication. [Store.cs](Store.cs) saves the order and checks the revision in one SQLite transaction.
+[Model.cs](Model.cs) declares the data first. Immutability warnings fail the build. Invariants generates `Allocation.TryCreate`. The application checks keys, bounds and duplicate lines, then sums quantities by product. ValueCollections gives stored orders ordered value equality. [Workspace.razor](Workspace.razor) uses StructuralView for the generated form, keyed lines, standard SKU input with the current product name, validation, draft history and review. [Ledger.cs](Ledger.cs) rechecks the order and uses `History<T>` from Immutive.StateMachines to prepare a save, undo or redo. [Store.cs](Store.cs) checks the database revision and writes the order in one SQLite transaction. The ledger adopts the new history only after that transaction succeeds.
 
 Order 13 and 28 units of one product with 40 in stock. One `Stock` violation points to both quantity cells. The rule takes the reserved, requested and on-hand quantities. The app keeps the sum and line keys together for each product, and `EditTargets.Rows` maps those keys to the current fields. Replace 28 with `oops` to defer that product’s total while other products are still checked.
 

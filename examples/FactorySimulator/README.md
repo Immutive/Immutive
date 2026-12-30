@@ -67,7 +67,7 @@ These are application-level examples built on StructuralView's generated editing
 
 ## Run locally
 
-Install .NET SDK 11.0.101, check out the full repository, and run from this directory. The example targets .NET 10 and builds the four libraries from source.
+Install .NET SDK 11.0.101, check out the full repository, and run from this directory. The example targets .NET 10 and builds the five Immutive libraries from source.
 
 ```sh
 dotnet publish Browser/FactorySimulator.Browser.csproj -c Release -o Browser/bin/site
@@ -84,7 +84,7 @@ dotnet run --project Checks/FactorySimulator.Checks.csproj -c Release
 
 The checks exercise the hand-calculated production examples, validation boundaries, immutable model conversion, JSON rejection, partial apply, conflicts, pending changes and history. Grid checks cover selected-row order, atomic rejection, stale revisions, Undo/Redo and a fixed-seed sequence against independent calculations. For site assembly and the Japanese/English Chromium checks at 390, 768, 1280 and 1920 px, follow the [portal verification instructions](../../portal/README.md). Scope, evidence and remaining work are tracked in [#164](https://github.com/Immutive/Immutive/issues/164) and [#175](https://github.com/Immutive/Immutive/issues/175).
 
-[Model.cs](Model.cs) uses Immutability to check immutable records, ValueCollections for ordered hierarchies and product dictionaries, and an Invariants factory for the parent calendar constraint. StructuralView generates the editable flat rows and compares snapshots. [Editor.cs](Editor.cs) shares one edit session across tabs and preserves partial input through application and history. [Calculation.cs](Calculation.cs) always recalculates the complete valid configuration. [Documents.cs](Documents.cs) handles strict JSON. No dependency-inference or incremental-calculation guarantee is claimed.
+[Model.cs](Model.cs) uses Immutability to check immutable records, ValueCollections for ordered hierarchies and product dictionaries, and an Invariants factory for the parent calendar constraint. StructuralView generates the editable flat rows and compares snapshots. [Editor.cs](Editor.cs) shares one edit session across tabs. It uses `History<State>` from Immutive.StateMachines to restore pending text, committed settings, the last valid draft and the report baseline together. [Calculation.cs](Calculation.cs) always recalculates the complete valid configuration. [Documents.cs](Documents.cs) handles strict JSON. No dependency-inference or incremental-calculation guarantee is claimed.
 
 Changing just the end of a shift still checks product speeds for every machine. With at least 128 machines, validation groups the speed rows by machine ID. The grouping is reused only within the same `Build` call. Returning to the editor preserves the original row order, even when the input groups speeds by product.
 

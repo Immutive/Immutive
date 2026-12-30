@@ -49,7 +49,11 @@ Frozen は参照を重視した格納方式です。実行時に選択する内�
 
 集合演算 `Union`・`Intersect`・`Except`・`SymmetricExcept` は入力列を消費します。永続ハッシュ・ソート済み出力の期待時間の安全な上界は `O((n + m) log(n + m))` です。衝突が集中するハッシュ処理は `O((n + m)²)` に達する場合があります。Hash/Frozen 出力は期待 `O(n + m)` のテーブル処理と `O(n + m)` の一時・出力領域を使い、同じ衝突時の条件が適用されます。
 
-`ValueSortedSet` の `IsSubsetOf` や `SetEquals(IEnumerable<T>)` などの関係判定は、保存した等価 Comparer で一時的な `HashSet<T>` を構築します。そのため、通常の要素検索が木を使っていても、関係判定は期待 `O(n + m)` 時間、最大 `O(n + m)` の一時領域を使います。一括操作の Builder も、一部の操作で入力や既存要素を配列に保存します。後述の値等価性 `Equals(IValueSet<T>)` とは別のアルゴリズムです。
+`ValueSortedSet` の `IsSubsetOf` などの関係判定は、保存した等価 Comparer で一時的な `HashSet<T>` を構築します。そのため、通常の要素検索が木を使っていても、関係判定は期待 `O(n + m)` 時間、最大 `O(n + m)` の一時領域を使います。一括操作の Builder も、一部の操作で入力や既存要素を配列に保存します。後述の値等価性 `Equals(IValueSet<T>)` とは別のアルゴリズムです。
+
+既定の順序・等価比較を使う一部の組み込み型では、空でない集合の `SetEquals` は配列、標準の `List<T>`、遅延列を先頭から照合します。同じ順序で一致すると、木の列挙に必要な領域だけで済みます。既出の要素は最大32回まで木の位置から識別します。順序違いや多数の重複がある場合にも入力の列挙をやり直さず、照合した部分を元の木から補って一時ハッシュ表で判定します。この2種類以外の `ICollection<T>` や独自の比較規則では、最初からハッシュ表を使います。期待時間は `O(n + m)` です。既定の比較で木の順序と等価性の一致が分かる型は、`Add` で同じ木を二度探索する必要もありません。
+
+一定の大きさ以上の集合で、整数や文字列などの既定の比較規則を使う場合、`ValueSortedSet.Overlaps` は最初の少数の候補を木で調べます。この範囲で候補が尽きるか一致すれば、消費した `k` 件に対して `O(k log n)` 時間で済み、集合全体をコピーしません。さらに候補が続く場合や独自の比較規則を使う場合は、一時ハッシュ表を使い、期待時間は `O(n + m)`、追加領域は `O(n)` です。入力は最大1回列挙し、最初の一致で止まります。
 
 `ValueSet.IsProperSupersetOf`と`PersistentHash`のBuilderの同操作は、`ElementComparer`に従って入力の重複を遅延除去します。この操作で消費した`m`入力の一意な要素数を`r`とすると、ハッシュが十分に分散する場合は期待`O(m + r log n)`時間、`O(r)`の一時領域です。衝突時の保守的な時間上界は`O(mr + rn)`です。入力は最大1回列挙し、呼出し先の`n`要素全体はコピーしません。集合に含まれない要素を見つけた場合は途中で判定を終了できます。他のSet実装の関係判定は前述のアルゴリズムを使用します。
 
@@ -100,6 +104,8 @@ PriorityQueue の内部構造は、優先度をキーにしたソート済み辞
 実装: [Builders.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/Builders.cs)、[SpecializedBuilders.cs](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/SpecializedBuilders.cs)。
 
 ネイティブの木構造 Builder は、互換の不変ルートから作成するときにそのルートを共有します。未凍結の専有ノードは直接編集でき、過去のスナップショットと共有する経路はコピーします。`Build()` は未凍結領域を `O(u + 1)` 時間で確定し、空でない木全体が変更済みなら最大 `O(n)` です。その後、編集せずに再度 Build すると凍結済みルートを `O(1)` で再利用できますが、ValueCollection のラッパーは新規になる場合があります。編集後のすべての Build が定数時間という意味ではありません。
+
+履歴を64回の編集ごとに残す場合は、`ValueListStorage.Persistent` の `ValueListBuilder<T>` を1つ使い、インデックスで各要素を書き換えて保存時に `ToValueList()` を呼びます。その後の編集は保存済みの版に影響しません。小さなバッファを時々保存する場合は、保存時に配列をコピーする方が割当が少ないこともあります。実際の保存間隔で比較してください。
 
 | Builder・格納方式 | 同じ形式のスナップショットからの作成 | 可変操作 | `Build()` |
 | --- | --- | --- | --- |

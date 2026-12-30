@@ -247,6 +247,7 @@ ApplicationUpdates.Check();
 QueryContracts.Run();
 #endif
 DiagnosticChecks.Run();
+MultipleFailures.Run();
 Console.WriteLine("Invariants contracts passed (64 windows, 36 ranges, updates, localized violations, nullable inputs, pickups, dispatch options)");
 
 internal static class Checks

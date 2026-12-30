@@ -33,6 +33,7 @@ internal static class QueryContracts
         DeliveryWindows();
         IntegerOrder();
         EvaluationLimits();
+        MatchOwnership();
         ExceptionsAndCancellation();
         Console.WriteLine("Invariant query contracts passed");
     }
@@ -144,6 +145,28 @@ internal static class QueryContracts
             throw new Exception("Distinguish a zero budget from an empty input and detect exact exhaustion.");
     }
 
+    private static void MatchOwnership()
+    {
+        object input = new(), model = new();
+        object?[] inputs = [null, input, null];
+        var none = Scan<object?, object>(inputs, _ => null, 3);
+        var one = Scan(inputs, _ => model, 3, maxMatches: 1);
+        var all = Scan(inputs, _ => model, 3);
+        inputs[0] = input;
+        inputs[1] = null;
+        if (none.Matches.Count != 0 || one.Matches is not [{ Input: null }] ||
+            all.Matches is not [{ Input: null }, _, { Input: null }] || !ReferenceEquals(all.Matches[1].Input, input))
+            throw new Exception("Keep each scan's accepted inputs, including null, independently of the source.");
+        foreach (var matches in new[] { one.Matches, all.Matches })
+        {
+            if (matches.Any(m => !ReferenceEquals(m.Model, model)) ||
+                matches is System.Collections.ICollection { SyncRoot: System.Collections.IList { IsReadOnly: false } })
+                throw new Exception("Retain the factory's models without exposing mutable match storage.");
+            if (matches is IList<(object?, object)> list)
+                Throws<NotSupportedException>(() => list[0] = default);
+        }
+    }
+
     private static void ExceptionsAndCancellation()
     {
         int[] inputs = [1, 2];
@@ -152,8 +175,23 @@ internal static class QueryContracts
         Throws<ArgumentNullException>(() => Scan<int, string>(inputs, null!, 1));
         Throws<ArgumentOutOfRangeException>(() => Scan(inputs, Reject, -1));
         Throws<ArgumentOutOfRangeException>(() => Scan(inputs, Reject, 1, 0));
-        Throws<InvalidOperationException>(() => Scan<int, string>(inputs, _ => throw new InvalidOperationException(), 1));
         Throws<FormatException>(() => Scan(new[] { "invalid" }.Select(int.Parse), Reject, 1));
+
+        static IEnumerable<int> BrokenTail()
+        {
+            yield return 1;
+            throw new FormatException();
+        }
+        Throws<FormatException>(() => Scan(BrokenTail(), _ => "accepted", 2, maxMatches: 1));
+        Throws<InvalidOperationException>(() => Scan<int, string>(BrokenTail(), _ => throw new InvalidOperationException(), 1));
+
+        using var tail = new CancellationTokenSource();
+        IEnumerable<int> CancelAtEnd()
+        {
+            yield return 1;
+            tail.Cancel();
+        }
+        Throws<OperationCanceledException>(() => Scan(CancelAtEnd(), _ => "accepted", 2, 1, tail.Token));
 
         using var stop = new CancellationTokenSource();
         int calls = 0;

@@ -15,6 +15,7 @@
     <Content Include="../Workspace.razor" Link="Workspace.razor" />
     <Content Include="../wwwroot/business.css;../../app.css;../../app.js;../../../design/tokens.css;../../../design/immutive.png" Link="wwwroot/%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />
+    <ProjectReference Include="../../../products/StateMachines/src/Immutive.StateMachines/Immutive.StateMachines.csproj" />
     <ProjectReference Include="$(SV)/StructuralView.Blazor/StructuralView.Blazor.csproj" />
     <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj;../../../products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

@@ -23,12 +23,15 @@ internal static class Checks
         Json();
         SharedEdits();
         PendingEdits();
+        CommitWhileEditing();
         PartialApplication();
         SubtreeSnapshots();
         DiagnosticTargets();
         BreakTargets();
         ProductRename();
         IdentityAndHistory();
+        BoundedHistory();
+        HeldBeyondHistoryLimit();
         ImportConflict();
         Sequences();
         Console.WriteLine($"PASS {count} factory calculation, validation, JSON, identity, partial application and history checks");
@@ -462,6 +465,33 @@ internal static class Checks
             e.Touched("Machines",2), "Track all references including programmatic edits");
     }
 
+    private static void CommitWhileEditing()
+    {
+        var e = new Editor(Factory.Sample());
+        var filling = new Cell("Rates", 1, "Speed");
+        var packing = new Cell("Rates", 2, "Speed");
+        var original = e.Committed;
+        e.Set(filling, "120");
+        Require(e.Preview.Output == 52800m && Factory.Calculate(original).Output == 48000m,
+            "A valid unsaved edit changes only the preview");
+        foreach (var text in new[] { "bad", "-1" })
+        {
+            e.Set(packing, text);
+            long revision = e.Revision;
+            Require(!e.Apply() && e.Revision == revision && ReferenceEquals(e.Committed, original) &&
+                e.Held && e.Read(packing) == text && e.Preview.Output == 52800m,
+                "A rejected edit keeps the committed settings, revision and last valid preview");
+        }
+        e.Set(packing, "115");
+        Require(e.Apply() && !e.Dirty && Factory.Calculate(e.Committed).Output == 55200m && e.Preview.Output == 55200m,
+            "Correcting the speed makes the new production figure committable");
+        Require(e.Undo() && e.Dirty && e.Undo() && e.Held && e.Pending[packing].After == "-1" &&
+            ReferenceEquals(e.Committed, original) && e.Preview.Output == 52800m,
+            "Undoing apply and correction restores the earlier held preview and pending input");
+        Require(e.Redo() && !e.Held && e.Redo() && !e.Dirty && e.Preview.Output == 55200m,
+            "Redoing the correction and apply clears the error and pending changes");
+    }
+
     private static void PartialApplication()
     {
         var e = new Editor(Factory.Sample());
@@ -607,6 +637,36 @@ internal static class Checks
         e.Set(stale, "999");
         Require(replacement != added && Documents.Export(e.Working) == before && e.Revision == revision,
             "A stale cell cannot update newly added equipment or create a history entry");
+    }
+
+    private static void BoundedHistory()
+    {
+        var e = new Editor(Factory.Sample());
+        var name = new Cell("Machines", 1, "Name");
+        for (int i = 1; i <= 81; i++) e.Set(name, $"Filler {i}");
+        int undone = 0;
+        while (e.Undo()) undone++;
+        Require(undone == 80 && !e.CanUndo && e.CanRedo && e.Read(name) == "Filler 1" && e.Revision == 161,
+            "Keep the last 80 operations and leave the revision alone at the undo boundary");
+        e.Set(name, "Replacement");
+        Require(!e.CanRedo && !e.Redo() && e.Revision == 162 && e.Read(name) == "Replacement",
+            "A new edit after undo discards the old branch");
+    }
+
+    private static void HeldBeyondHistoryLimit()
+    {
+        var e = new Editor(Factory.Sample());
+        var packing = new Cell("Rates", 2, "Speed");
+        e.Set(new("Rates", 1, "Speed"), "120");
+        e.Set(packing, "bad");
+        // The last valid checkpoint will leave the window while its preview is still needed.
+        for (int i = 0; i < 81; i++) e.Set(new("Machines", 1, "Name"), $"Line {i}");
+        for (int i = 0; i < 80; i++)
+            Require(e.Undo() && e.Held && e.Read(packing) == "bad" && e.Preview.Output == 52800m,
+                "Invalid edits retain the preview even after the valid checkpoint expires");
+        Require(!e.CanUndo && e.Redo() && e.Held && e.Preview.Output == 52800m, "Redo retains the preview");
+        e.Set(packing, "115");
+        Require(!e.Held && !e.CanRedo && e.Preview.Output == 55200m, "Correcting the value starts a new branch");
     }
 
     private static void ImportConflict()

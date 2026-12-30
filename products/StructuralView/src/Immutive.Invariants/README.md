@@ -12,15 +12,15 @@ The .NET 10 package includes a C# source generator and analyzer. It works withou
 
 ## Install in the model project
 
-Download `Immutive.Invariants.1.0.0.nupkg` from [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
+Download `Immutive.Invariants.1.1.0.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.1.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
 
-**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
+**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.1.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
 
 **Existing project or multiple sources.** Keep your existing sources and mappings. A single `--source` overrides the configured sources for that restore and can prevent other packages from resolving.
 
 1. Use a trusted folder containing only this package, here `./packages` next to the repository's `NuGet.Config`. Add `<add key="invariants" value="./packages" />` inside its `packageSources`. If this section contains `<clear />`, add the source after it. The directive removes earlier sources.
 2. If Package Source Mapping is enabled, add `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` inside `packageSourceMapping`. Here too, place the entry after any `<clear />` in this section. Use the same unique key in both places. Map only this ID and keep existing dependencies on their approved sources. With central management and multiple sources, missing mappings can cause `NU1507`. In that case, configure mappings too, including approved sources for existing direct and transitive dependencies. If another source explicitly maps the same ID, resolve which source to use first.
-3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.0.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.0.0" />` to the model project.
+3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.1.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.1.0" />` to the model project.
 4. Run `dotnet restore` in the model project without `--source`. Keep the folder available for future restores, including on build agents. If `NU1100` mentions Package Source Mapping, check the listed package ID, source key and folder before changing the target framework. Correct the mapping and retry.
 
 ## Try the generated factory
@@ -72,7 +72,7 @@ Count each entry in the current result. For `Order`, `errors[0].Members` lists `
 
 Arguments follow property declaration order. Use named arguments when a mix-up would be costly. A failed `TryCreate` returns false, a null model and all applicable violations. Each violation has a code and property names. `Create` throws `InvariantException` with the same violations. To change one value, pass all values through the factory again. Rules must be pure, deterministic and safe for all inputs, including values outside individual ranges.
 
-In the **1.1.0 build**, a factory without language resources can reuse an immutable `Violation` and a single-item list for each declaration. It checks the applicable rules on every call and caches no inputs or decisions. First use and multiple failures can still allocate. Models with language resources still create diagnostics on failure.
+In the **1.1.0 build**, a factory without language resources can reuse an immutable `Violation` and a single-item list for each declaration. It checks the applicable rules on every call and caches no inputs or decisions. For two or three failures it returns a separate collection for that call without building an intermediate list. First use and multiple failures can still allocate. Models with language resources still create diagnostics on failure.
 
 ## Translate a violation
 
@@ -146,7 +146,7 @@ The result is `Offer 39`. The search checks 41, 40, 42 and 39 in that order. Thi
 
 `Integers` includes both endpoints and defaults to ascending order. With `nearestTo`, it tries shorter distances first, choosing the smaller number on a tie. The target can lie outside the range. Reversed bounds throw `ArgumentOutOfRangeException` immediately.
 
-`Scan` accepts any input sequence and a factory returning a reference type. Set `maxChecks` to zero or more and `maxMatches` to at least one (default `int.MaxValue`). Each checked input costs one factory call. At either limit, the scanner may advance the iterator once more to determine whether the sequence ended. It never calls the factory on that extra input. Use a side-effect-free sequence, avoid consuming a live queue and set a small match limit to bound retained results. Cancellation via `cancellationToken` throws `OperationCanceledException`.
+`Scan` accepts any input sequence and a factory returning a reference type. Set `maxChecks` to zero or more and `maxMatches` to at least one (default `int.MaxValue`). Each checked input costs one factory call. At either limit, the scanner may advance the iterator once more to determine whether the sequence ended. It never calls the factory on that extra input. Use a side-effect-free sequence, avoid consuming a live queue and set a small match limit to bound retained results. A scan with no matches or a match limit of one avoids building an intermediate list. Cancellation via `cancellationToken` throws `OperationCanceledException`.
 
 A complete scan covers only the supplied inputs. The application chooses which fields may change and the range to try. Ask the customer before changing the order and recheck stock and budget when saving.
 

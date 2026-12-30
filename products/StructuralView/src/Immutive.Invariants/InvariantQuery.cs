@@ -49,23 +49,41 @@ public static class InvariantQuery
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxMatches);
         cancellationToken.ThrowIfCancellationRequested();
 
-        List<(TInput Input, TModel Model)> matches = [];
+        List<(TInput Input, TModel Model)>? matches = null;
         int checks = 0;
         using var iterator = inputs.GetEnumerator();
-        while (true)
+
+        // An extra step distinguishes exhaustion from a partial result, even at a limit.
+        bool Advance()
         {
             cancellationToken.ThrowIfCancellationRequested();
             bool more = iterator.MoveNext();
             cancellationToken.ThrowIfCancellationRequested();
-            if (!more || checks == maxChecks || matches.Count == maxMatches)
-                return new([.. matches], checks, isComplete: !more);
+            return more;
+        }
 
+        bool more;
+        while ((more = Advance()) && checks < maxChecks)
+        {
             TInput input = iterator.Current;
             cancellationToken.ThrowIfCancellationRequested();
             TModel? model = tryCreate(input);
             checks++;
-            if (model is not null) matches.Add((input, model));
+            if (model is null) continue;
+            if (maxMatches == 1)
+            {
+                bool complete = !Advance();
+                return new([(input, model)], checks, complete);
+            }
+
+            (matches ??= new()).Add((input, model));
+            if (matches.Count == maxMatches)
+            {
+                more = Advance();
+                break;
+            }
         }
+        return new(matches is null ? [] : [.. matches], checks, isComplete: !more);
     }
 }
 
