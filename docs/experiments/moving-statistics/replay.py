@@ -7,7 +7,7 @@ up = Path(os.environ["MATHNET"]).resolve()
 assert sp.check_output(["git", "rev-parse", "HEAD"], cwd=up, text=True).strip() == "84e9432bc1e8a6b2ae7acd32cda4175abeaeaed1"
 key = sys.argv[1] # R0, A1, B2, C3 ...
 arm, stage = key[0], int(key[1])
-sources = here / "submissions" / ("C0" if key == "X0" else key)
+sources = here / "submissions" / ("C"+key[1] if arm == "X" else key)
 out = Path.cwd() / key
 out.mkdir()
 app = out / "src/Numerics"
@@ -28,10 +28,12 @@ else:
     original.write_text(text[:text.index("using System;")])
 for f in sources.glob("*.cs"):
     target = app / ("Study_" + f.name)
-    if key == "X0":
+    if arm == "X":
         # Keep the slot algorithm and interface dispatch. Substitute only the stack family.
         target.write_text(f.read_text().replace("using Immutive.ValueCollections;", "using System.Collections.Immutable;")
-                          .replace("ValueStack<", "ImmutableStack<"))
+                          .replace("ValueStack<", "ImmutableStack<")
+                          .replace("ValueList<", "ImmutableList<")
+                          .replace("ValueArray<", "ImmutableArray<"))
     else:
         shutil.copy(f, target)
 product = ""

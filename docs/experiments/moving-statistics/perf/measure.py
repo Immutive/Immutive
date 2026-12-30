@@ -1,9 +1,10 @@
 """Build once per key, then run separate serial processes in rotating order."""
 from pathlib import Path
 import os, shutil, subprocess as sp, sys
-os.environ.update(DOTNET_TieredCompilation='0', DOTNET_PROCESSOR_COUNT='2')
+os.environ.update(DOTNET_PROCESSOR_COUNT='2')
 keys = sys.argv[1:]
 for key in keys:
+    if "MEASURE_REUSE" in os.environ: continue
     out = Path(key)/"perf"
     out.mkdir(exist_ok=True)
     for f in ("Measure.csproj", "Program.cs"):
@@ -17,6 +18,8 @@ for key in keys:
     if key[0] == "P":
         lib = "Immutive.ValueCollections.dll"
         shutil.copy(Path(key)/"checks/bin/Release/net8.0"/lib, out/"bin/Release/net8.0"/lib)
+os.environ["DOTNET_TieredCompilation"] = '0'
+if "MEASURE_BUILD_ONLY" in os.environ: sys.exit(0)
 print("arm,round,width,operation,n,ns_op,B_op,retained_B", flush=True)
 for run in range(4):
     j = run % len(keys)
