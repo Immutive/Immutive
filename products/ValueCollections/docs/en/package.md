@@ -6,7 +6,7 @@
 
 The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001, VC002 and VC003 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
 
-Download the `.nupkg` from [GitHub Release 1.1.1](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1) and verify its SHA-256 against `release.json` from the same release. See the [installation example](../../README.md#quick-start) and [quality report for 1.1.1](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.1).
+Download the `.nupkg` from [GitHub Release 1.1.2](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2) and verify its SHA-256 against `release.json` from the same release. See the [installation example](../../README.md#quick-start) and [quality report for 1.1.2](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.2).
 
 Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org. See the [release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md).
 

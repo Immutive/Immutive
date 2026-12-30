@@ -44,7 +44,8 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
     /// <summary>Returns a snapshot with the element added; equivalent existing elements are unchanged.</summary>
     public ValueSortedSet<T> Add(T item)
     {
-        if (items.TryGetValue(item, out var actual)) Sorting<T>.RequireSame(item, actual, ElementComparer);
+        if (!HasKnownSemantics && items.TryGetValue(item, out var actual))
+            Sorting<T>.RequireSame(item, actual, ElementComparer);
         return With(items.Add(item));
     }
     /// <summary>Returns a snapshot without the specified element; a missing element is a no-op.</summary>
@@ -64,8 +65,7 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
     {
         // The hash-based implementation never orders a probe. Do not start calling
         // application code through CompareTo, or omit calls to a custom hash policy.
-        if (!UseTreeForProbes || !ReferenceEquals(OrderingComparer, Sorting<T>.Default)
-            || !ReferenceEquals(ElementComparer, EqualityComparer<T>.Default) || Count < 8)
+        if (!HasKnownSemantics || Count < 8)
             return HashSet().Overlaps(other);
 
         Guard.NotNull(other, nameof(other));
@@ -89,8 +89,10 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
 
     // Some legacy runtimes hash equal NaNs differently. Keep floating-point
     // membership on one path regardless of where a match occurs in the input.
-    private static readonly bool UseTreeForProbes =
-        (typeof(T).IsPrimitive && typeof(T) != typeof(float) && typeof(T) != typeof(double))
+    // Native integers lack default ordering on older .NET Framework targets.
+    private static readonly bool BuiltInElement =
+        (typeof(T).IsPrimitive && typeof(T) != typeof(float) && typeof(T) != typeof(double)
+            && typeof(T) != typeof(IntPtr) && typeof(T) != typeof(UIntPtr))
         || typeof(T).IsEnum
         || typeof(T) == typeof(string) || typeof(T) == typeof(decimal) || typeof(T) == typeof(Guid)
         || typeof(T) == typeof(TimeSpan) || typeof(T) == typeof(DateTime)
@@ -98,8 +100,66 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
         || typeof(T) == typeof(DateOnly) || typeof(T) == typeof(TimeOnly)
 #endif
         || typeof(T) == typeof(DateTimeOffset);
+    private bool HasKnownSemantics => BuiltInElement
+        && ReferenceEquals(OrderingComparer, Sorting<T>.Default)
+        && ReferenceEquals(ElementComparer, EqualityComparer<T>.Default);
+
     /// <summary>Tests membership equivalence to the supplied elements under this set's equality policy.</summary>
-    public bool SetEquals(IEnumerable<T> other) => HashSet().SetEquals(other);
+    public bool SetEquals(IEnumerable<T> other)
+    {
+        // Preserve custom comparer calls and specialized collection paths
+        // (including observable Count calls on user-defined collections).
+        if (!HasKnownSemantics || Count == 0 ||
+            (other is ICollection<T> && other is not T[] && other.GetType() != typeof(List<T>)))
+            return HashSet().SetEquals(other);
+
+        Guard.NotNull(other, nameof(other));
+        if (other is ValueSortedSet<T> set && set.HasKnownSemantics) return Equals(set);
+        using var input = other.GetEnumerator();
+        using var sorted = items.GetEnumerator();
+        int matched = 0, probes = 32;
+        bool hasNext = sorted.MoveNext();
+        while (input.MoveNext())
+        {
+            T value = input.Current;
+            if (hasNext && ElementComparer.Equals(sorted.Current, value))
+            {
+                matched++;
+                hasNext = sorted.MoveNext();
+                continue;
+            }
+
+            // The matched prefix contains every rank below 'matched'. Skip
+            // occasional repetitions, but bound tree lookups on duplicate runs.
+            if (probes-- > 0)
+            {
+                int rank = items.IndexOf(value);
+                if (rank < 0) return false;
+                if (rank < matched) continue;
+            }
+
+            // Different order or a long run. Replay the distinct prefix
+            // from the immutable receiver without restarting the input.
+            return HashSet().SetEquals(WithPrefix(matched, value, input));
+        }
+        return !hasNext;
+    }
+
+    private IEnumerable<T> WithPrefix(int count, T current, IEnumerator<T> input)
+    {
+        if (count > 0)
+        {
+            using var prefix = items.GetEnumerator();
+            for (int i = 0; i < count; i++)
+            {
+                prefix.MoveNext();
+                yield return prefix.Current;
+            }
+        }
+        yield return current;
+        while (input.MoveNext()) yield return input.Current;
+    }
+
     /// <summary>Returns a snapshot containing the union of this set and the supplied elements.</summary>
     public ValueSortedSet<T> Union(IEnumerable<T> other) { var builder = this.ToBuilder(); builder.UnionWith(other); return (ValueSortedSet<T>)builder.Build(); }
     /// <summary>Returns a snapshot containing only elements common to both sets.</summary>

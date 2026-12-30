@@ -6,7 +6,7 @@
 
 PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollections` です。`netstandard2.0`と`net10.0`のアセット、ランタイムのXMLドキュメント、VC001・VC002・VC003 Analyzer、英日ドキュメント、エージェントスキルを含みます。実行環境とコンパイラーの組み合わせは[対応環境](compatibility.md)を参照してください。
 
-[GitHub Release 1.1.1](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.1) から `.nupkg` をダウンロードし、同じ版の `release.json` にある SHA-256 と照合します。[導入例](../../README.ja.md#クイックスタート)と[1.1.1 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.1)を参照してください。
+[GitHub Release 1.1.2](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2) から `.nupkg` をダウンロードし、同じ版の `release.json` にある SHA-256 と照合します。[導入例](../../README.ja.md#クイックスタート)と[1.1.2 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.2)を参照してください。
 
 旧版 1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。[配布手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を参照してください。
 
