@@ -1,6 +1,7 @@
 from hashlib import sha256
 from pathlib import Path
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -115,6 +116,27 @@ class InvariantsPublication(unittest.TestCase):
         old["entries"][0]["report"]["package_bytes"] += 1
         with patch("subprocess.check_output", side_effect=[pub.HISTORY, report.encode(old).encode()]):
             self.assertRaisesRegex(ValueError, "append-only", pub.check_history, SHA)
+
+    def test_base_and_tag_read_the_products_own_quality_files(self):
+        # A same-named history at the repository root must not shadow the product.
+        root = self.root / "products/StructuralView"
+        folder = root / "eng/quality"
+        folder.mkdir(parents=True)
+        (self.root / "eng/quality").mkdir(parents=True)
+        for name in (pub.MARKER, pub.HISTORY):
+            (self.root / name).write_text("{}", encoding="utf-8")
+            (root / name).write_bytes((pub.HERE / Path(name).name).read_bytes())
+        subprocess.run(["git", "init", "-q"], cwd=self.root, check=True)
+        subprocess.run(["git", "add", "eng", "products"], cwd=self.root, check=True)
+        base = subprocess.check_output(["git", "write-tree"], cwd=self.root, text=True).strip()
+        with patch.object(pub, "HERE", folder):
+            pub.check_history(base)
+            (root / pub.HISTORY).write_text('{"schema":1,"entries":[]}', encoding="utf-8")
+            self.assertRaisesRegex(ValueError, "append-only", pub.check_history, base)
+        with patch.object(pub, "replay"):
+            pub.from_tag(root, self.out, self.pkg.read_bytes(), VERSION, base, b"")
+        for name in (self.policy, self.history):
+            self.assertEqual((self.out / name.name).read_text(encoding="utf-8"), name.read_text(encoding="utf-8"))
 
     def test_single_model_edit_keeps_the_other_39_models_and_assertions(self):
         original = source()

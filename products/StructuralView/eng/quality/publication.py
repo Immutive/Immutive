@@ -23,7 +23,8 @@ def check_history(base):
         files = subprocess.check_output(["git", "ls-tree", "--name-only", base, "--", HISTORY],
                                         cwd=root, text=True).splitlines()
         if HISTORY in files:
-            content = subprocess.check_output(["git", "show", f"{base}:{HISTORY}"], cwd=root)
+            # Git revision paths need ./ to honor the same product root as ls-tree.
+            content = subprocess.check_output(["git", "show", f"{base}:./{HISTORY}"], cwd=root)
             old = json.loads(content, object_pairs_hook=report.unique)
     report.check_history(report.read_json(root / HISTORY), PACKAGE, old)
 
@@ -103,7 +104,7 @@ def from_tag(root, out, pkg_bytes, version, commit, raw):
     inputs = []
     for name in (MARKER, HISTORY):
         path = out / Path(name).name
-        path.write_bytes(subprocess.check_output(["git", "show", f"{commit}:{name}"], cwd=root))
+        path.write_bytes(subprocess.check_output(["git", "show", f"{commit}:./{name}"], cwd=root))
         inputs.append(path)
     package = out / f"{PACKAGE}.{version}.nupkg"
     package.write_bytes(pkg_bytes)
