@@ -20,12 +20,17 @@ internal sealed partial class Inspection
     // run independently and diagnostics can be suppressed by a consumer.
     private bool Row(ITypeSymbol? type)
     {
-        if (type is not INamedTypeSymbol { IsGenericType: false, IsRefLikeType: false,
+        if (type is not INamedTypeSymbol { IsRefLikeType: false,
                 TypeKind: TypeKind.Class or TypeKind.Struct } row ||
             !SymbolEqualityComparer.Default.Equals(row.ContainingAssembly, compilation.Assembly)) return false;
+        if (row.IsGenericType && !GenericStorage(row)) return false;
         if (rows.TryGetValue(row, out bool known)) return known;
         if (--inputBudget < 0 || !HasStack()) return false;
         rows.Add(row, false); // Cyclic models stay unverified.
+        // Validate even unused type arguments. GetMembers on a constructed
+        // type then exposes the actual types in all nested storage slots.
+        foreach (var argument in row.TypeArguments)
+            if (--inputBudget < 0 || !Input(argument)) return false;
         if (contracts.Mutable(row) || row.StaticConstructors.Length != 0 || row.DeclaringSyntaxReferences.IsEmpty ||
             row.IsReferenceType && (!row.IsSealed || row.BaseType?.SpecialType != SpecialType.System_Object ||
                                     !contracts.Immutable(row))) return false;

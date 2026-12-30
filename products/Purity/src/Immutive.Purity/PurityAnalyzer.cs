@@ -105,16 +105,17 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
             if (lambda.AttributeLists.Count == 0 ||
                 model.GetOperation(lambda, token) is not IAnonymousFunctionOperation operation ||
                 contracts.Declared(operation.Symbol) != Selection.Pure) return;
-            var inspection = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic, model);
+            var inspection = StartInspection();
             if (inspection.CheckLambda(operation, lambda.ArrowToken.GetLocation()) is { } found)
                 context.ReportDiagnostic(found);
             return;
         }
 
-        // In opt-in code a plain member on an unmarked, non-partial type has
-        // no possible selection. Its body is still inspected if called by
-        // checked code. Never guess an attribute's identity from its spelling.
-        if (!contracts.PureByDefault && context.Node is MemberDeclarationSyntax { AttributeLists.Count: 0 } member &&
+        // A plain member on an unmarked, non-partial type needs the assembly
+        // default, which never selects generated code. Its body is still
+        // inspected if called by checked code.
+        if ((!contracts.PureByDefault || context.IsGeneratedCode) &&
+            context.Node is MemberDeclarationSyntax { AttributeLists.Count: 0 } member &&
             member is MethodDeclarationSyntax or ConstructorDeclarationSyntax or BasePropertyDeclarationSyntax &&
             member.Parent is TypeDeclarationSyntax { AttributeLists.Count: 0 } typeOwner &&
             !typeOwner.Modifiers.Any(SyntaxKind.PartialKeyword) &&
@@ -130,12 +131,23 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
                 Inspect(model.GetDeclaredSymbol(constructor, token), constructor.Identifier);
                 break;
             case BasePropertyDeclarationSyntax property:
+                // A plain auto-property is storage. Only a marker on the
+                // property or getter requests a separate check for that read,
+                // even under a type or assembly default. A partial property
+                // can receive that marker from the other declaration.
+                var storage = false;
+                if (property.AccessorList is { } list)
+                    foreach (var accessor in list.Accessors)
+                    {
+                        if (!accessor.IsKind(SyntaxKind.GetAccessorDeclaration) ||
+                            accessor.Body != null || accessor.ExpressionBody != null) continue;
+                        if (property.AttributeLists.Count == 0 && accessor.AttributeLists.Count == 0 &&
+                            !property.Modifiers.Any(SyntaxKind.PartialKeyword)) return;
+                        storage = true;
+                        break;
+                    }
                 if (model.GetDeclaredSymbol(property, token) is not IPropertySymbol
                     { PartialImplementationPart: null, GetMethod: { } getter }) return;
-                // A plain auto-property is storage. Only a marker on the
-                // property or getter requests a separate check for that read.
-                var storage = property.AccessorList?.Accessors.Any(a => a.IsKind(SyntaxKind.GetAccessorDeclaration)
-                    && a.Body == null && a.ExpressionBody == null) == true;
                 Inspect(getter, property is PropertyDeclarationSyntax p ? p.Identifier :
                     ((IndexerDeclarationSyntax)property).ThisKeyword, storage);
                 break;
@@ -147,11 +159,16 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
                 break;
         }
 
+        // Only an assumption use can emit an extra diagnostic during the
+        // search. Avoid boxing the context for a delegate in all other roots.
+        Inspection StartInspection() => new(context.Compilation, token, contracts, assumptions,
+            assumptions.IsEmpty ? static _ => { } : context.ReportDiagnostic, model);
+
         void Inspect(IMethodSymbol? method, SyntaxToken identifier, bool storage = false)
         {
             if (method == null || method.PartialImplementationPart != null ||
                 !contracts.Check(method, context.IsGeneratedCode, storage)) return;
-            var check = new Inspection(context.Compilation, token, contracts, assumptions, context.ReportDiagnostic, model);
+            var check = StartInspection();
             if (check.Check(method, identifier.GetLocation()) is { } diagnostic)
                 context.ReportDiagnostic(diagnostic);
         }
@@ -212,11 +229,17 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    private static bool HasInitializers(TypeDeclarationSyntax type) => type.Members.Any(member => member switch
+    private static bool HasInitializers(TypeDeclarationSyntax type)
     {
-        PropertyDeclarationSyntax { Initializer: not null } p => !p.Modifiers.Any(SyntaxKind.StaticKeyword),
-        BaseFieldDeclarationSyntax f => !f.Modifiers.Any(SyntaxKind.StaticKeyword) && !f.Modifiers.Any(SyntaxKind.ConstKeyword) &&
-            f.Declaration.Variables.Any(v => v.Initializer != null),
-        _ => false
-    });
+        foreach (var member in type.Members)
+        {
+            if (member is PropertyDeclarationSyntax { Initializer: not null } p &&
+                !p.Modifiers.Any(SyntaxKind.StaticKeyword)) return true;
+            if (member is BaseFieldDeclarationSyntax f && !f.Modifiers.Any(SyntaxKind.StaticKeyword) &&
+                !f.Modifiers.Any(SyntaxKind.ConstKeyword))
+                foreach (var variable in f.Declaration.Variables)
+                    if (variable.Initializer != null) return true;
+        }
+        return false;
+    }
 }

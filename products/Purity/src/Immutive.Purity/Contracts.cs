@@ -1,5 +1,4 @@
 using Microsoft.CodeAnalysis;
-using System.Linq;
 using System.Threading;
 
 namespace Immutive.Purity;
@@ -78,8 +77,13 @@ internal sealed class Contracts
         immutableByDefault = Has(assembly, assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableByDefaultAttribute"));
     }
 
-    private static bool Has(ISymbol symbol, INamedTypeSymbol? marker) =>
-        marker != null && symbol.GetAttributes().Any(a => SymbolEqualityComparer.Default.Equals(a.AttributeClass, marker));
+    private static bool Has(ISymbol symbol, INamedTypeSymbol? marker)
+    {
+        if (marker == null) return false;
+        foreach (var attribute in symbol.GetAttributes())
+            if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker)) return true;
+        return false;
+    }
 
     public bool IsPureMarker(INamedTypeSymbol type) => SymbolEqualityComparer.Default.Equals(type, pure);
     public bool IsImpureMarker(INamedTypeSymbol type) => SymbolEqualityComparer.Default.Equals(type, impure);

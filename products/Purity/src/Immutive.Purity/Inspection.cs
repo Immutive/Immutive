@@ -154,7 +154,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             !(CanLimit(method, null) && LimitedBody(body ??= SourceBody(method), null)))
             Report(PurityAnalyzer.Unknown, site, signature + "receiver is not a verified read-only input");
         else if (!method.ReturnsVoid && !ParameterValue(method.ReturnType, method))
-            Report(PurityAnalyzer.Unknown, site, signature + "result is not a verified value");
+            Report(PurityAnalyzer.Unknown, site, signature + "result is not a verified value" + ResultDetail(method.ReturnType));
         if (method.AssociatedSymbol is IPropertySymbol property && StoredProperty(property)) return null;
         body ??= SourceBody(method);
         if (body == null) Report(PurityAnalyzer.Unknown, site, "no source body in this compilation");
@@ -198,8 +198,10 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             else if (op is IParameterReferenceOperation p)
             {
                 if (!CapturedInput(p, owner) &&
-                    !(p.Parameter.RefKind == RefKind.None && SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) &&
-                      (ParameterValue(p.Type, owner) || limitedReads?.Contains(p) == true)) &&
+                    !(p.Parameter.RefKind == RefKind.None &&
+                      (SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) &&
+                          (ParameterValue(p.Type, owner) || limitedReads?.Contains(p) == true) ||
+                       BoundParameter(p.Parameter, owner))) &&
                     !PrimaryInput(p.Parameter, owner))
                     Report(PurityAnalyzer.Unknown, p.Syntax.GetLocation(), $"unsupported {p.Kind}");
             }
@@ -222,7 +224,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             }
             else if (Examine(op, owner, out var target))
             {
-                if (target != null) Inspect(target, op.Syntax.GetLocation(), level + 1);
+                if (target != null) Inspect(BindTarget(target, owner), op.Syntax.GetLocation(), level + 1);
                 if (op.ChildOperations.Count != 0) children.Push(op.ChildOperations.GetEnumerator());
             }
 
@@ -294,7 +296,8 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 else target = constructor;
                 break;
             case ILiteralOperation or IDefaultValueOperation when Scalar(op.Type):
-            case IDefaultValueOperation when Opaque(op.Type, owner) || Row(op.Type) || Sequence(op.Type):
+            case IDefaultValueOperation when Opaque(op.Type, owner) || Row(op.Type) || Sequence(op.Type) ||
+                BoundArgument(op.Type, owner) is { } argument && Input(argument):
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IDefaultValueOperation zero }
                 when ParameterValue(op.Type, owner) && SymbolEqualityComparer.Default.Equals(zero.Type, op.Type):
             case IConversionOperation { OperatorMethod: null, ConstantValue: { HasValue: true, Value: null } }
@@ -303,7 +306,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             case IFieldReferenceOperation empty when CoreLibrary.IsEmptyField(empty.Field):
                 return false;
             case ILocalReferenceOperation l when l.Local.RefKind == RefKind.None &&
-                SymbolEqualityComparer.Default.Equals(l.Local.ContainingSymbol, owner) && ParameterValue(op.Type, owner):
+                SymbolEqualityComparer.Default.Equals(l.Local.ContainingSymbol, owner.OriginalDefinition) && ParameterValue(op.Type, owner):
             case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }
                 when !owner.IsStatic && owner.MethodKind != MethodKind.AnonymousFunction && Row(op.Type):
                 return false;

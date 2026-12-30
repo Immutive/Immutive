@@ -4,7 +4,7 @@ Run from `products/Purity` in a checkout with the .NET 11 SDK and reference pack
 
 ```sh
 dotnet run --project tests/Field -c Release
-dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-beta.5.nupkg
+dotnet run --project tests/Field -c Release -- --package /path/to/Immutive.Purity.1.0.0-beta.6.nupkg
 ```
 
 The second form executes the specified package's analyzer and generator. Only use a trusted local build. Compare versions with the same SDK, runtime and checkout. The runner is opt-in because it reads sibling projects and repository samples.
@@ -32,8 +32,8 @@ dotnet build tests/Field -c Release
 runner="$PWD/tests/Field/bin/Release/net11.0/Field.dll"
 git worktree add --detach /path/to/inputs 1482646be0735063bb4ad3cc57b802f80978a01f8b0f97e700a4c0092908dbee
 cd /path/to/inputs/products/Purity
-dotnet "$runner" --census /path/to/baseline.json --package /path/to/Immutive.Purity.1.0.0-beta.4.nupkg
-dotnet "$runner" --census /path/to/candidate.json --package /path/to/Immutive.Purity.1.0.0-beta.5.nupkg
+dotnet "$runner" --census /path/to/baseline.json --package /path/to/Immutive.Purity.1.0.0-beta.5.nupkg
+dotnet "$runner" --census /path/to/candidate.json --package /path/to/Immutive.Purity.1.0.0-beta.6.nupkg
 ```
 
 Check `SourceTextSha256` for each project and file first. The digest uses the parsed source text encoded as UTF-8. Match `Methods` by project, repository-relative file and one-based identifier line and column. A linked declaration contributes once in each project that compiles it. Each method contributes at most one primary finding. Purity prefers a detected effect to an unknown and an unknown to an exception risk. For equal priority it retains the first finding. A signature check can stop before the body, so another cause can appear after a fix.

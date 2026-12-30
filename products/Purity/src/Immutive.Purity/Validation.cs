@@ -27,14 +27,15 @@ internal sealed partial class Inspection
             case IBinaryOperation comparison when TypeComparison(comparison):
             case ITypeOfOperation { Parent: IBinaryOperation parent } when TypeComparison(parent):
                 return true;
-            case IInvocationOperation call when ValidationCall(call):
+            case IInvocationOperation call when ValidationCall(call, owner):
                 if (InterceptedQuery(call))
                     Report(PurityAnalyzer.Unknown, call.Syntax.GetLocation(), "intercepted validation call");
                 return true;
             case IConversionOperation { Parent: IArgumentOperation { Parameter: { Ordinal: 0 } parameter,
-                Parent: IInvocationOperation guard } } convert when GuardConversion(convert) &&
-                (NullGuard(guard) || convert.Operand.Type?.SpecialType == SpecialType.System_String &&
-                    GuardParameter(parameter, guard.TargetMethod)):
+                Parent: IInvocationOperation guard } } convert when
+                NullGuard(guard) && (GuardConversion(convert) || BoundGuardValue(convert, owner) != null) ||
+                GuardConversion(convert) && convert.Operand.Type?.SpecialType == SpecialType.System_String &&
+                    GuardParameter(parameter, guard.TargetMethod):
                 return true;
             case IPropertyReferenceOperation { Instance: { } text, Property: { IsIndexer: true,
                     ContainingType.SpecialType: SpecialType.System_String }, Arguments.Length: 1 } read:
@@ -191,7 +192,7 @@ internal sealed partial class Inspection
         cast is { IsImplicit: true, OperatorMethod: null, Conversion.IsReference: true,
             Type.SpecialType: SpecialType.System_Object, Operand.Type.IsReferenceType: true };
 
-    private bool ValidationCall(IInvocationOperation call)
+    private bool ValidationCall(IInvocationOperation call, IMethodSymbol owner)
     {
         var method = call.TargetMethod;
         if (method.MethodKind != MethodKind.Ordinary || method.Parameters.Length != call.Arguments.Length) return false;
@@ -225,7 +226,13 @@ internal sealed partial class Inspection
         }
         if (!NullGuard(call)) return false;
         var value = call.Arguments.FirstOrDefault(a => a.Parameter?.Ordinal == 0)?.Value;
-        if (value is IConversionOperation cast && GuardConversion(cast)) value = cast.Operand;
+        if (value is IConversionOperation box && BoundGuardValue(box, owner) is { } actual)
+        {
+            if (actual.IsValueType && actual.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T)
+                return true;
+            value = box.Operand;
+        }
+        else if (value is IConversionOperation cast && GuardConversion(cast)) value = cast.Operand;
         else if (value is not IParameterReferenceOperation { Type.SpecialType: SpecialType.System_Object }) return false;
         if (!CoreLibrary.NonNullString(value))
             Report(PurityAnalyzer.MayThrow, call.Syntax.GetLocation(), "ArgumentNullException.ThrowIfNull");

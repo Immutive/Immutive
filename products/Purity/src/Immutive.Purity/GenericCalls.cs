@@ -13,7 +13,7 @@ internal sealed partial class Inspection
         type is ITypeParameterSymbol { TypeParameterKind: TypeParameterKind.Method } p &&
         SymbolEqualityComparer.Default.Equals(p.ContainingSymbol, owner);
 
-    private bool ParameterValue(ITypeSymbol? type, IMethodSymbol owner) => Opaque(type, owner) || Input(type);
+    private bool ParameterValue(ITypeSymbol? type, IMethodSymbol owner) => Opaque(type, owner) || Input(BoundArgument(type, owner) ?? type);
 
     private bool GenericHelper(IMethodSymbol method) =>
         method is { MethodKind: MethodKind.Ordinary, IsStatic: true, IsGenericMethod: true,
