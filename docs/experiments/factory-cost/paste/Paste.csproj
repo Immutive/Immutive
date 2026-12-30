@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>FactorySimulator</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <Source>obj/source</Source>
+    <App>$(Source)/examples/FactorySimulator</App>
+    <SV>$(Source)/products/StructuralView/src</SV>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Compile Remove="Meter.cs" />
+    <Compile Include="../Workload.cs;$(SV)/Inputs/ClipboardText.cs;$(App)/Editor.cs;$(App)/GridEdit.cs;$(App)/Pending.cs;$(App)/Calculation.cs;$(App)/Model.cs;$(App)/Documents.cs;$(App)/Checks/GridChecks.cs;$(App)/Browser/Workspace.razor.cs" />
+    <RazorComponent Include="$(App)/Browser/*.razor" Link="%(Filename)%(Extension)" />
+    <ProjectReference Include="$(SV)/StructuralView.Editing/StructuralView.Editing.csproj;$(SV)/Immutive.Invariants/Immutive.Invariants.csproj" />
+    <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj;$(Source)/products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(Source)/products/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+  </ItemGroup>
+</Project>
