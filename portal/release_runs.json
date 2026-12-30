@@ -41,6 +41,12 @@
     "run": 52821017802,
     "attempt": 1
   },
+  "invariants/v1.3.0": {
+    "commit": "71deafe9e0c089d5901f80c278ee638befad2a926e455c0f74dff0d5618144b1",
+    "release_sha256": "6aa471b2c162951e0b51195f7902d92550973f8725b6ea21cf08197b118bdc67",
+    "run": 52846730844,
+    "attempt": 1
+  },
   "structuralview/v1.0.0": {
     "commit": "7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc",
     "release_sha256": "619093d83bd34507c18c2ed5f92d201c67efcf3d44c7305caeba8ed881c1cf98",
