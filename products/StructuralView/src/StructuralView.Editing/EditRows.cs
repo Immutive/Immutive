@@ -216,6 +216,12 @@ namespace Immutive.StructuralView.Editing
                 throw new StaleEditException("Removed row");
         }
 
+        internal bool Shared;
+        private sealed record Index(System.Collections.Immutable.ImmutableArray<T> Source, Func<T,K> Key)
+        {
+            internal Dictionary<K,int>? Map;
+        }
+
         private bool searched;
         private Dictionary<K, int>? indexByKey;
 
@@ -229,9 +235,12 @@ namespace Immutive.StructuralView.Editing
             }
             int? match = null;
             // Removed original keys remain reserved until commit.
-            if (searched && original.Count >= 256)
+            var index = Shared && cursor.Draft.Index is Index d && ReferenceEquals(d.Key, key)
+                && d.Source.Equals((System.Collections.Immutable.ImmutableArray<T>)original) ? d : null;
+            if (index != null || (searched && original.Count >= 256))
             {
                 // Index immutable originals on repeated lookup. Added/deleted rows stay in the delta.
+                indexByKey ??= index?.Map;
                 if (indexByKey is null)
                 {
                     var map = new Dictionary<K, int>(original.Count);
@@ -241,6 +250,7 @@ namespace Immutive.StructuralView.Editing
                         if (!map.TryAdd(k, i)) map[k] = -1;
                     }
                     indexByKey = map;
+                    if (index != null) index.Map = map;
                 }
                 if (indexByKey.TryGetValue(value, out int found))
                     match = found >= 0 ? found : throw new InvalidOperationException("Duplicate row key");
@@ -249,6 +259,7 @@ namespace Immutive.StructuralView.Editing
             {
                 for (var i = 0; i < original.Count; i++) Match(i, original[i]);
                 searched = true;
+                if (Shared) cursor.Draft.Index = new Index((System.Collections.Immutable.ImmutableArray<T>)original, key);
             }
             if (State is { } state)
                 foreach (var row in state.Added) Match(row.Key, row.Value);

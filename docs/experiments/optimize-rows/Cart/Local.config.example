@@ -1,0 +1,6 @@
+<configuration>
+  <packageSources>
+    <clear />
+    <add key="local" value="../feed" />
+  </packageSources>
+</configuration>

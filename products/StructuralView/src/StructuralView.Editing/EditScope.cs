@@ -27,6 +27,16 @@ public sealed class EditScope<T>
     public EditField<V> Field<V>(int index, string id, V original) => new(cursor, index, id, original);
     /// <summary>Create the scope for a nested object.</summary>
     public EditScope<V> Group<V>(int index, string id, V original) => new(original, cursor.Member(index, id));
+    /// <summary>Bind a known immutable table.</summary>
+    public EditRows<K,V,F> IndexedRows<K,V,F>(int index, string id, System.Collections.Immutable.ImmutableArray<V> original,
+        Func<V,K> key, Func<EditScope<V>,F> fields, Func<EditScope<V>,V> build,
+        (int Index, string Id)? keyMember) where K : notnull
+    {
+        var result = Rows(index, id, original, key, fields, build, keyMember);
+        result.Shared = typeof(K) == typeof(int) && !original.IsDefault && original.Length is >= 16 and <= 8192;
+        return result;
+    }
+
     /// <summary>Bind a collection and its row reconstruction functions.</summary>
     /// <remarks>A null key selector requires an unkeyed scalar list with K = int.
     /// Its row identities are local to the draft and never used for schema comparison.

@@ -9,7 +9,7 @@ namespace Immutive.StructuralView.Generator;
 // Only explicitly opted-in models receive a second source file.
 public sealed partial class StructureSchemaGenerator
 {
-    private static void EmitEditing(SourceProductionContext output, Node root, string companion, List<Node> nodes, bool isPublic)
+    private static void EmitEditing(SourceProductionContext output, Node root, string companion, List<Node> nodes, bool isPublic, bool optimize)
     {
         var marker = Attribute(root.Type, "GenerateStructureEdits");
         if (marker is null) return;
@@ -150,7 +150,13 @@ public sealed partial class StructureSchemaGenerator
                         var row = $"{Api}Editing.EditRows<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>";
                         var slot = child.Members.FindIndex(member => SymbolEqualityComparer.Default.Equals(member.Symbol, key));
                         var keyMember = slot < 0 ? "null" : $"({slot}, {Literal(child.Members[slot].Id)})";
-                        b.AppendLine($"public {row} {name} => scope.Rows<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>({j}, {id}, {value}, x => x.@{key.Name}, x => new Fields{child.Index}(x), Build{child.Index}, {keyMember});");
+                        var indexed = optimize && list.OriginalDefinition.ToDisplayString() == "System.Collections.Immutable.ImmutableArray<T>" &&
+                            child.Type.IsSealed && child.Type.IsRecord && child.Type.IsReferenceType &&
+                            child.Type.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == "Immutive.Immutability.ImmutableAttribute") &&
+                            key is IPropertySymbol { Type.SpecialType: SpecialType.System_Int32 } &&
+                            key.DeclaringSyntaxReferences.Any(r => r.GetSyntax() is ParameterSyntax);
+                        var method = indexed ? "IndexedRows" : "Rows";
+                        b.AppendLine($"public {row} {name} => scope.{method}<{TypeName(MemberType(key))}, {item}, Fields{child.Index}>({j}, {id}, {value}, x => x.@{key.Name}, x => new Fields{child.Index}(x), Build{child.Index}, {keyMember});");
                         var scalarRows = child.Members.All(x => x.Kind is Kind.Scalar or Kind.Flags);
                         visit.AppendLine($"Table(m{j}, this.{name}, {(scalarRows ? "true" : "false")});");
                     }

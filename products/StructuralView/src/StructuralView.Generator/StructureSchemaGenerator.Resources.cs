@@ -16,15 +16,15 @@ public sealed partial class StructureSchemaGenerator
         IncrementalValuesProvider<GeneratorAttributeSyntaxContext> targets)
     {
         var resources = context.AdditionalTextsProvider.Where(static file =>
-            file.Path.EndsWith(".resx", StringComparison.OrdinalIgnoreCase)).Collect();
+            file.Path.EndsWith(".resx", StringComparison.OrdinalIgnoreCase)).Collect().Combine(context.AnalyzerConfigOptionsProvider);
         // キーの自動生成を使う型では別のルートとの衝突も調べる。通常のモデルは個別の増分生成を維持する。
         context.RegisterSourceOutput(targets.Where(static t => !HasDefaults(t)).Combine(resources),
-            static (output, pair) => Generate(output, pair.Left, new(pair.Right)));
+            static (output, pair) => Generate(output, pair.Left, new(pair.Right.Left), pair.Right.Right));
         context.RegisterSourceOutput(targets.Where(static t => HasDefaults(t)).Collect().Combine(resources),
             static (output, pair) =>
             {
-                var files = new DisplayFiles(pair.Right);
-                foreach (var target in pair.Left) Generate(output, target, files);
+                var files = new DisplayFiles(pair.Right.Left);
+                foreach (var target in pair.Left) Generate(output, target, files, pair.Right.Right);
             });
 
         static bool HasDefaults(GeneratorAttributeSyntaxContext target)

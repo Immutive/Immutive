@@ -1,0 +1,57 @@
+Package 0.2.0-beta.2 5303d097d05a81f9fd53f16c5ee0f6b198901e0ca8884e8c486c1d7e18a5e70f0f29705a521b467e643ec0c4715e5f3a88988638e82471d7199a8c1fb9eb760b
+build auto FactorySimulator.Checks 97.663 287232 28 252255 bindings 7
+build auto ConfigurationEditor 29.468 159744 19 149439 bindings 1
+build auto BusinessDataManagement 18.892 185856 15 142522 bindings 1
+build plain FactorySimulator.Checks 46.314 287232 28 252360 bindings 0
+build plain ConfigurationEditor 21.221 159744 19 149454 bindings 0
+build plain BusinessDataManagement 46.674 185856 15 142537 bindings 0
+build off FactorySimulator.Checks 39.577 287232 28 252360 bindings 0
+build off ConfigurationEditor 57.162 159744 19 149454 bindings 0
+build off BusinessDataManagement 63.074 185856 15 142537 bindings 0
+build explain FactorySimulator.Checks 26.019 287232 29 256347 bindings 7
+build explain ConfigurationEditor 27.742 159744 20 150466 bindings 1
+build explain BusinessDataManagement 25.037 185856 16 143394 bindings 1
+observed FactorySimulator.Checks check keyed=3154 scans=3152 dictionary=0 builds=1 slots=512 indexed=2 reuses=1 positions=2
+observed ConfigurationEditor check keyed=347 scans=347 dictionary=0 builds=0 slots=0 indexed=0 reuses=0 positions=0
+observed BusinessDataManagement check keyed=2 scans=2 dictionary=0 builds=0 slots=0 indexed=0 reuses=0 positions=0
+observed FactorySimulator.Checks driver keyed=192032 scans=99360 dictionary=0 builds=1 slots=4096 indexed=92672 reuses=92671 positions=92672
+observed ConfigurationEditor driver keyed=491726 scans=247824 dictionary=0 builds=2051 slots=447118 indexed=243902 reuses=241851 positions=243902
+observed BusinessDataManagement driver keyed=999462 scans=76016 dictionary=0 builds=4004 slots=386288 indexed=923446 reuses=919442 positions=923446
+cart off
+Sum 48 -> 50
+Units 50, within limit = True
+Fields per read x 16: 23.60 us [10.42, 35.65], 10496 B
+One table handle x 16: 5.97 us [4.14, 9.92], 2816 B
+Manual setup after table warm-up: 1988.70 us, 3552 B allocated
+Manual field map x 16: 0.50 us [0.49, 0.85], 0 B
+Sum 300 -> 302
+Units 302, within limit = True
+Fields per read x 100: 172.14 us [147.27, 360.85], 65600 B
+One table handle x 100: 124.58 us [108.10, 178.50], 17600 B
+Manual setup after table warm-up: 1901.50 us, 20856 B allocated
+Manual field map x 100: 3.09 us [3.08, 5.91], 0 B
+Sum 12288 -> 12290
+Units 12290, within limit = True
+Fields per read x 4096: 186517.20 us [160222.90, 229474.80], 2686976 B
+One table handle x 4096: 3328.90 us [1862.90, 6401.60], 720896 B
+Manual setup after table warm-up: 3095.20 us, 857264 B allocated
+Manual field map x 4096: 147.10 us [123.20, 453.90], 0 B
+cart auto
+Sum 48 -> 50
+Units 50, within limit = True
+Fields per read x 16: 8.83 us [3.26, 12.32], 10496 B
+One table handle x 16: 1.73 us [1.54, 2.01], 2816 B
+Manual setup after table warm-up: 1708.10 us, 3552 B allocated
+Manual field map x 16: 0.50 us [0.50, 0.96], 0 B
+Sum 300 -> 302
+Units 302, within limit = True
+Fields per read x 100: 46.44 us [40.35, 64.17], 65600 B
+One table handle x 100: 22.91 us [9.63, 43.68], 17600 B
+Manual setup after table warm-up: 5947.30 us, 20856 B allocated
+Manual field map x 100: 3.10 us [3.10, 8.48], 0 B
+Sum 12288 -> 12290
+Units 12290, within limit = True
+Fields per read x 4096: 1434.00 us [895.80, 2915.20], 2686976 B
+One table handle x 4096: 592.20 us [495.90, 801.50], 720896 B
+Manual setup after table warm-up: 2456.30 us, 857264 B allocated
+Manual field map x 4096: 125.60 us [124.40, 149.60], 0 B

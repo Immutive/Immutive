@@ -30,7 +30,7 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         RegisterDisplaySources(context, targets);
     }
 
-    private static void Generate(SourceProductionContext output, GeneratorAttributeSyntaxContext target, DisplayFiles files)
+    private static void Generate(SourceProductionContext output, GeneratorAttributeSyntaxContext target, DisplayFiles files, Microsoft.CodeAnalysis.Diagnostics.AnalyzerConfigOptionsProvider config)
     {
         var type = (INamedTypeSymbol)target.TargetSymbol;
         var id = target.Attributes[0].ConstructorArguments.FirstOrDefault().Value as string;
@@ -59,7 +59,9 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         if (root is null || graph.Failed) return;
         bool isPublic = owners.All(t => t.DeclaredAccessibility == Accessibility.Public);
         var source = Emit(type, companion, isPublic, id!, root, graph.Nodes);
-        EmitEditing(output, root, companion, graph.Nodes, isPublic);
+        EmitEditing(output, root, companion, graph.Nodes, isPublic,
+            config.GlobalOptions.TryGetValue("build_property._OptimizeMode", out var mode) && mode is "auto" or "explain" &&
+            !config.GetOptions(target.TargetNode.SyntaxTree).TryGetValue("immutive_optimize", out _));
         output.AddSource(type.ToDisplayString().Replace("@", "") + ".StructureSchema.g.cs", source);
     }
 
