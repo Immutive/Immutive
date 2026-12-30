@@ -91,10 +91,12 @@ internal static class UpdateAudit
             b.Scalar("item/code", x => { reads++; return x.Code; });
             b.Scalar("item/price", x => x.Price, contract: sibling);
         });
-        var code = original.GetField<string>("item/code");
+        string[] ids = ["item/code"];
+        var code = original.GetField<string>(ids);
         var price = original.GetField<decimal>("item/price");
         var anonymous = original.WithComparer(code, fold);
         var named = original.WithComparer(code, fold, "fold");
+        ids[0] = "item/price"; // A later update must use the path captured at registration.
         var changed = named.WithComparer(price, EqualityComparer<decimal>.Default, "decimal");
         var cleared = changed.WithComparer(code, StringComparer.Ordinal);
         if (code.Info.Contract is not null || anonymous.GetField<string>("item/code").Info.Contract is not null ||
