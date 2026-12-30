@@ -1,0 +1,28 @@
+@using Immutive.StructuralView.Blazor
+@using Immutive.StructuralView.Editing
+@using System.Globalization
+
+<p id="sign">@CultureInfo.CurrentCulture.NumberFormat.PositiveSign/@CultureInfo.CurrentCulture.NumberFormat.NegativeSign</p>
+<StructureEditor Session="@edit" Layout="@gridLayout" WarnOnLeave="false" Culture="@CultureInfo.InvariantCulture" />
+
+@code {
+    readonly EditSession<Routes, RoutesStructureEditing.Fields0> edit = Routes.StructureSchema.BeginEdit(new Routes([
+        .. Enumerable.Range(0, 11).Select(i => new Trip(40 + i, "Osaka", "Tokyo", 20 + i))]));
+    EditorLayout<Routes> gridLayout = null!;
+
+    protected override void OnInitialized()
+    {
+        // One server per case. Keep SignalR negotiation in the ordinary culture.
+        var custom = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+        switch (Environment.GetEnvironmentVariable("GRID_SIGN"))
+        {
+            case "positive": custom.NumberFormat.PositiveSign = "1"; break;
+            case "negative": custom.NumberFormat.NegativeSign = "1"; break;
+            case "normal": break;
+            default: throw new InvalidOperationException("Missing test case.");
+        }
+        CultureInfo.DefaultThreadCurrentCulture = custom;
+        CultureInfo.CurrentCulture = custom;
+        gridLayout = new EditorLayout<Routes> { Tabs = false, RowViews = [edit.RowView(f => f.Trips)] };
+    }
+}
