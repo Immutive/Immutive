@@ -1,0 +1,279 @@
+using System.Diagnostics;
+using Immutive.StateMachines;
+using Operations;
+using static Immutive.StateMachines.ExecutionStatus;
+
+Console.WriteLine($"runtime={Environment.Version} resolution-lookup journal={HasLookup(typeof(OperationJournal<,,>))} group={HasLookup(typeof(IndependentGroup<,,>))} bound={HasLookup(typeof(BoundOperation<,,>))}");
+static bool HasLookup(Type type) => type.GetMethods().Any(m => m.ReturnType == typeof(ResolutionEvidence));
+
+Run<Device.Station, Device.Release, Device.Dispense>(
+    "device", Device.Decide, new(8), new(2, true), new(3, true), new(6), new(2));
+Run<Import.Totals, Import.Batch, Import.Append>(
+    "import", Import.Decide, new(0, 0), new(0, 1, 2, 4), new(0, 2, 1, 4), new(3, 7), new(0, 7));
+
+static void Run<S, I, E>(string name, Func<S, I, Decision<S, E>> decide, S initial,
+    I input, I changed, S expected, E effect)
+    where S : notnull where I : notnull where E : notnull
+{
+    var setup = Meter.Start();
+    var machine = new StateMachine<S, I, E>(initial, decide);
+    var operation = new Operation<S, I, E>(machine, name,
+        new(TimeSpan.FromTicks(2), TimeSpan.FromTicks(2), false), Guarantee.AtMostOnce);
+    var members = new Dictionary<string, S> { ["A"] = initial, ["B"] = initial };
+    var good = new Submission<I>("A", "order", 0, input);
+    var lost = good with { ResourceId = "B" };
+    setup.Print("construct");
+    var folder = Directory.CreateTempSubdirectory();
+    try
+    {
+        var path = Path.Combine(folder.FullName, "group");
+        var watch = Stopwatch.GetTimestamp();
+        var histories = (from first in Enum.GetValues<First>()
+                         from trust in Enum.GetValues<Trust>()
+                         from elapsed in new[] { 1, 2 }
+                         from reverse in new[] { false, true }
+                         select new History(first, trust, elapsed, reverse)).ToArray();
+        Console.WriteLine($"{name} cases={histories.Length} generate_us={Stopwatch.GetElapsedTime(watch).TotalMicroseconds:F1}");
+        var negative = new History(First.Delayed, Trust.None, 2, false);
+        // A negative lookup is identical for a dropped and a still-queued first attempt.
+        foreach (bool wrongSource in new[] { false, true })
+        {
+            var port = new Receiver<E>(wrongSource ? negative with { First = First.Dropped } : negative, effect);
+            string db = path + "invalid" + wrongSource;
+            using var group = IndependentGroup<S, I, E>.Create(db, db + ".guard", members, operation, port, port);
+            Require(group.Execute(good, lost)[1].Status == Uncertain);
+            port.Tick = 2;
+            var b = group.For("B");
+            Require(b.Resume("order").Status == NeedsReview && !port.Receipt(new("B", "order"), effect));
+            // Mutants: relabel the other resource's receipt, or assert an unperformed fence.
+            if (wrongSource)
+            {
+                Require(port.A == 1 && b.Resolve(new(new("B", "order"), 0, Resolution.Applied,
+                    "A/receipt/17")).Status == Completed);
+            }
+            else
+            {
+                Require(b.Resolve(new(new("B", "order"), 0, Resolution.NotAppliedAndFenced,
+                    "lookup-only")).Status == NotApplied);
+                Require(b.Execute("repair", 1, input).Status == Completed);
+            }
+            port.ArriveLate();
+            Require(Equal(b.Current.State, expected) && port.B == (wrongSource ? 0 : 2));
+            Console.WriteLine($"mutant={(wrongSource ? "foreign" : "no-fence")} local=target B-effects={port.B}");
+        }
+        var counts = new int[2, 4];
+        var normal = new List<Cost>();
+        var costs = new List<Cost>[] { [], [] };
+        foreach (var trust in Enum.GetValues<Trust>())
+        {
+            var receiver = new Receiver<E>(negative with { Trust = trust }, effect);
+            var timer = Meter.Start();
+            var analysis = operation.Analyze(receiver.Contract);
+            timer.Print($"analysis-{trust}");
+            Require(!analysis.CompletionSupported && !analysis.CoversWindow &&
+                analysis.CanReplay(TimeSpan.FromTicks(1)) == (trust == Trust.Known));
+        }
+
+        for (int i = 0; i < histories.Length; i++)
+        {
+            var h = histories[i];
+            var inputs = h.Reverse ? new[] { lost, good } : [good, lost];
+            string fresh = path + "normal" + i;
+            var ready = new Receiver<E>(h with { First = First.Applied }, effect, true);
+            using (var group = IndependentGroup<S, I, E>.Create(fresh, fresh + ".guard", members, operation, ready, ready))
+            {
+                var start = Meter.Start();
+                var ok = group.Execute(inputs);
+                normal.Add(start.Stop(fresh));
+                Require(ok.All(x => x.Status == Completed && Equal(x.State, expected)) && ready.A == 1 && ready.B == 1);
+            }
+            foreach (var lookupFirst in new[] { i % 2 == 0, i % 2 != 0 })
+            {
+                string file = path + i + lookupFirst;
+                var port = new Receiver<E>(h, effect);
+                IndependentGroup<S, I, E> Open(Operation<S, I, E>? op = null) =>
+                    IndependentGroup<S, I, E>.Open(file, file + ".guard", members, op ?? operation, port, port);
+
+                using (var group = IndependentGroup<S, I, E>.Create(file, file + ".guard", members, operation, port, port))
+                {
+                    var results = group.Execute(inputs);
+                    Require(results[h.Reverse ? 1 : 0].Status == Completed &&
+                        results[h.Reverse ? 0 : 1].Status == Uncertain);
+                    Require(port.Calls == 2 && port.A == 1 && port.B == (h.First == First.Applied ? 1 : 0));
+                }
+                port.Tick = h.Elapsed;
+                using (var wrong = Open(new(machine, name + "/v2", operation.Assumptions)))
+                    Require(wrong.For("B").Resume("order").Status == Conflict && port.Calls == 2);
+
+                bool replay = h.Trust == Trust.Known && h.Elapsed == 1;
+                bool already = h.First == First.Applied;
+                bool resend = replay && !(lookupFirst && already);
+                bool repair = !replay && !already;
+                int index = lookupFirst ? 0 : 1;
+                ResolutionEvidence? proof = null;
+                var recovery = Meter.Start();
+                using (var group = Open())
+                {
+                    var b = group.For("B");
+                    var plan = group.Pending("B")!.Value;
+                    Require(group.Pending("A") == null && plan.Key == new RequestKey("B", "order") &&
+                        plan.Version == 0 && plan.Status == Uncertain && Equal(plan.Effect, effect));
+                    Require(group.Execute(inputs)[h.Reverse ? 0 : 1].Status == Uncertain);
+                    Require(b.Execute("order", 0, changed).Status == Conflict);
+                    Require(b.Execute("repair", 0, input).Status == Busy);
+                    Require(b.RequestReview(new("A", "order"), 0).Status == Conflict && port.Calls == 2);
+
+                    // Handwritten alternative: consult a durable positive receipt first.
+                    bool found = lookupFirst && port.Receipt(plan.Key, plan.Effect);
+                    var status = found
+                        ? b.RequestReview(plan.Key, plan.Version).Status
+                        : b.Resume("order").Status;
+                    Require(status == (resend ? Completed : NeedsReview));
+                    if (status == NeedsReview)
+                    {
+                        Require(b.Resume("order").Status == NeedsReview);
+                        bool seen = lookupFirst ? found : port.Receipt(plan.Key, plan.Effect);
+                        if (!seen)
+                        {
+                            // A missing observation alone proves nothing. Hold until atomically fenced.
+                            Require(b.Current == new ResourceSnapshot<S>(0, initial, "order") &&
+                                b.Execute("repair", 0, input).Status == Busy);
+                            port.Fence(plan.Key);
+                        }
+                        proof = new(plan.Key, 0, seen ? Resolution.Applied : Resolution.NotAppliedAndFenced,
+                            seen ? "B/receipt/17" : "B/block/23");
+                        Require(b.Resolve(proof with { Version = 1 }).Status == Conflict);
+                        Require(b.Resolve(proof).Status == (seen ? Completed : NotApplied));
+                    }
+                    Require(b.Current == new ResourceSnapshot<S>(1, repair ? initial : expected, null));
+                }
+
+                // Lose the resolution response. Derive the repair from the historical outcome.
+                using (var group = Open())
+                {
+                    var b = group.For("B");
+                    var receipt = b.Resume("order");
+                    Require(receipt.Status == (repair ? NotApplied : Completed));
+                    if (proof != null)
+                    {
+                        Require(b.Resolve(proof with { Reference = "different" }).Status == Conflict);
+                        Require(b.Resolve(proof).Status == receipt.Status);
+                    }
+                    if (receipt.Status == NotApplied)
+                    {
+                        Require(b.Execute("repair", 0, input).Status == Conflict);
+                        Require(b.Execute("repair", 1, input).Status == Completed);
+                    }
+                    port.ArriveLate();
+                }
+                costs[index].Add(recovery.Stop(file));
+                using (var group = Open())
+                {
+                    var b = group.For("B");
+                    if (b.Resume("order").Status == NotApplied)
+                        Require(b.Execute("repair", 1, input).Status == Completed);
+                    Require(b.Current == new ResourceSnapshot<S>(repair ? 2 : 1, expected, null));
+                    Require(group.For("A").Current == new ResourceSnapshot<S>(1, expected, null));
+                    Require(port.A == 1 && port.B == 1 && port.Calls == 2 + (resend || repair ? 1 : 0));
+                    counts[index, 0] += port.Lookups;
+                    counts[index, 1] += resend ? 1 : 0;
+                    counts[index, 2] += repair ? 1 : 0;
+                    counts[index, 3] += proof == null ? 1 : 0;
+                }
+            }
+        }
+        Show("normal", normal);
+        Show("lookup", costs[0]);
+        Show("resume", costs[1]);
+        var ratios = costs[0].Zip(costs[1], (left, right) => left.Us / right.Us).Order().ToArray();
+        Console.WriteLine($"paired lookup/resume min={ratios[0]:F2} median={(ratios[17] + ratios[18])/2:F2} max={ratios[^1]:F2}");
+        for (int i = 0; i < 2; i++)
+            Console.WriteLine($"lookupFirst={i == 0} lookups={counts[i, 0]} retries={counts[i, 1]} repairs={counts[i, 2]} auto={counts[i, 3]}");
+    }
+    finally { folder.Delete(true); }
+}
+
+static void Show(string phase, List<Cost> costs)
+{
+    var times = costs.Select(x => x.Us).Order().ToArray();
+    Console.WriteLine($"{phase} n={costs.Count} us={times[0]:F1}/{(times[17]+times[18])/2:F1}/{times[^1]:F1} mean_alloc_B={costs.Average(x => x.Bytes):F0} mean_db_B={costs.Average(x => x.Disk):F0}");
+}
+
+static bool Equal<T>(T x, T y) => EqualityComparer<T>.Default.Equals(x, y);
+static void Require(bool ok)
+{
+    if (!ok) throw new Exception("Unexpected recovery");
+}
+
+enum First { Applied, Dropped, Delayed }
+enum Trust { Known, None, UnknownRetention }
+record struct History(First First, Trust Trust, int Elapsed, bool Reverse);
+
+readonly record struct Cost(double Us, long Bytes, long Disk);
+readonly record struct Meter(long StartTime, long Bytes)
+{
+    public static Meter Start() => new(Stopwatch.GetTimestamp(), GC.GetAllocatedBytesForCurrentThread());
+    public Cost Stop(string path) => new(Stopwatch.GetElapsedTime(StartTime).TotalMicroseconds,
+        GC.GetAllocatedBytesForCurrentThread() - Bytes, new FileInfo(path).Length + new FileInfo(path + ".guard").Length);
+    public void Print(string stage)
+    {
+        var us = Stopwatch.GetElapsedTime(StartTime).TotalMicroseconds;
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - Bytes;
+        Console.WriteLine($"{stage} us={us:F1} alloc_B={bytes}");
+    }
+}
+
+sealed class Receiver<E>(History history, E planned, bool normal = false) : TimeProvider, IReceiver<E> where E : notnull
+{
+    public ReceiverContract Contract => history.Trust switch
+    {
+        Trust.Known => new(ReplaySafety.Deduplicated, TimeSpan.FromTicks(4)),
+        Trust.UnknownRetention => new(ReplaySafety.Deduplicated),
+        _ => default
+    };
+    public int Tick, Calls, A, B, Lookups;
+    private bool attempted, fenced, applied;
+
+    public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(Tick);
+
+    public EffectOutcome Apply(RequestKey key, E effect, CancellationToken token)
+    {
+        Calls++;
+        if (!EqualityComparer<E>.Default.Equals(effect, planned)) throw new Exception("Unexpected effect");
+        if (key == new RequestKey("A", "order")) A++;
+        else if (key == new RequestKey("B", "repair")) B++;
+        else if (key != new RequestKey("B", "order")) throw new Exception("Wrong request");
+        else if (!attempted)
+        {
+            attempted = true;
+            if (history.First == First.Applied) Deliver();
+            return normal ? EffectOutcome.Confirmed : EffectOutcome.Unknown;
+        }
+        else Deliver();
+        return EffectOutcome.Confirmed;
+    }
+
+    private void Deliver()
+    {
+        if (fenced || (applied && history.Trust != Trust.None && Tick < 4)) return;
+        applied = true;
+        B++;
+    }
+
+    public void ArriveLate()
+    {
+        if (history.First == First.Delayed) Deliver();
+    }
+
+    public bool Receipt(RequestKey key, E effect)
+    {
+        Lookups++;
+        return key == new RequestKey("B", "order") && EqualityComparer<E>.Default.Equals(planned, effect) && applied;
+    }
+
+    public void Fence(RequestKey key)
+    {
+        if (key != new RequestKey("B", "order") || applied) throw new Exception("Unsafe fence");
+        fenced = true;
+    }
+}
