@@ -89,3 +89,7 @@ python3 -B stages.py \
 [GitHub Release](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.1.0) の3ファイルを取得して照合した。配布元は 5413c14d71e564529c9cbd897d1039be2fece5f935c4b2ad946e0c0558cf0b3b。配布用パッケージの SHA-256 は `2079ec34dcd0c41eed983d4f9c9a29493ab4747bee371e9092e9cc9cf99b3444`。品質 JSON は `68bf61bce8c76c3aa771b579a4a9b9fd8d6a6b76762db9a2f96a2e9ffe0d2b83` で、284件中の期待診断154件と実測154件が一致した。配布目録は検査時の状態（tested）を保存する。公開は[製品タグのワークフロー](https://github.com/Immutive/Immutive/actions/runs/52704161786)と添付の再取得で確認した。
 
 [公開パッケージと beta.8 の併用](release-quick.txt) は、上の第3引数を配布版に、第5引数を 1.0.0-beta.8 に替え、`--quick` を指定した。SDK 10 と 11 のいずれでも、利用側を先に更新した時点と両方の更新後に保持した可変型を検出した。コピーでは診断がなく保存数量3を保持した。
+
+同じ配布版と beta.8 で、短縮指定を外した[30条件すべて](release.txt)と、`--incremental` での[増分ビルド4条件](release-incremental.txt)を確認した。各段階の診断、対象のメンバー、実行結果を行単位で照合すると、前述の候補と beta.7 の実測と同じになった。4条件の見逃しも同じ。短縮試験の6条件は30条件と重複するため合算しない。
+
+公開後のサイト更新で main が進み、[公開通知からの配信](https://github.com/Immutive/Immutive/actions/runs/52704743492)は旧コミットの配信を拒否した。[後続の main](https://github.com/Immutive/Immutive/actions/runs/52705461799) が配信し、[日本語](https://immutive.github.io/Immutive/Immutability/v/1.1.0/ja/)と[英語](https://immutive.github.io/Immutive/Immutability/v/1.1.0/)の両方で、1.1.0 の版名、公開タグ、上記コミットに固定した README へのリンクを確認した。既定検査の指定と移行手順の詳細は [README](https://github.com/Immutive/Immutive/blob/5413c14d71e564529c9cbd897d1039be2fece5f935c4b2ad946e0c0558cf0b3b/products/Immutability/README.ja.md#新しい型を既定で検査する)を参照。
