@@ -23,6 +23,15 @@ var previous = edits.Move(-1)!;
 Check(previous.Move(1)!.Current == "c" && previous.Record("d").Move(1) == null &&
     edits.Current == "c" && edits.Revision == 2, "A discarded proposal lost the original history");
 
+var first = new Line(1);
+var equal = new Line(1);
+var recorded = new History<Line>(first, 1).Record(equal);
+var back = recorded.Move(-1)!;
+var fork = back.Record(new Line(2));
+Check(ReferenceEquals(recorded.Current, equal) && ReferenceEquals(back.Current, first) &&
+    ReferenceEquals(back.Move(1)!.Current, equal) && !fork.CanRedo && fork.Current.Count == 2,
+    "An equal edit must keep both original references across a fork");
+
 int calls = 0;
 Decision<int> Decide(int old, int command)
 {

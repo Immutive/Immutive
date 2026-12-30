@@ -16,6 +16,8 @@ If a device applied a command but lost the reply, keep its request ID. A new ID 
 
 ## Edit history
 
+Use a small undo depth for interactive editing. Recording copies the retained entries into a private array. Time and allocation scale with the number of entries kept. Moves share the array and take constant time. Prefer immutable reference types for large snapshots. Keep a separate journal for long-term recovery.
+
 - `new History<T>(initial, capacity)` shares immutable values without cloning or validating them. A history holds `Current` and at most `capacity` changes. Zero keeps only the current value. Negative capacities and null values are rejected. Older histories you hold keep their own entries alive.
 - `Record(next)` records even equal values and drops redo in the new history. Skip it if an equal save should preserve redo. When using `Step`, record only if `Accepted`. Recording `result.State` on rejection would lose redo.
 - Check `CanUndo` and `CanRedo` for availability. `Move(-1)` and `Move(1)` return a history one step back or forward. Unavailable moves and other arguments return null. Both moving and recording leave the original intact.
