@@ -261,7 +261,7 @@ public static class Clock
 }
 ```
 
-Purity だけを使う場合は、using の後、型やトップレベルの文の前に `[assembly: PureByDefault]` を1回書きます。データの検査も既定で有効にするには Immutive.Immutability 1.1.0-beta.1 と上記の別名、`[assembly: Model.ByDefault]` を追加します。併用時は先に Purity を更新してください。この版は Immutability 1.1.0-alpha.1 の生成する属性も認識します。Immutability を更新するときに旧指定の `[assembly: ImmutableByDefault]` と `[Mutable]` を上記の別名を使った指定に変更します。両方を使う例をこのディレクトリから実行できます。
+Purity だけを使う場合は、using の後、型やトップレベルの文の前に `[assembly: PureByDefault]` を1回書きます。データの検査も既定で有効にするには Immutive.Immutability 1.1.0 と上記の別名、`[assembly: Model.ByDefault]` を追加します。併用時は先に Purity を更新してください。この版は Immutability 1.1.0-alpha.1 の生成する属性も認識します。Immutability を更新するときに旧指定の `[assembly: ImmutableByDefault]` と `[Mutable]` を上記の別名を使った指定に変更します。両方を使う例をこのディレクトリから実行できます。
 
 ```sh
 dotnet pack src/Immutive.Purity -c Release -o ./bin/feed

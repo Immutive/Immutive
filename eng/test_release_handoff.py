@@ -176,6 +176,18 @@ class TagRelease(unittest.TestCase):
                        "## English", "## 日本語", SHA, "/actions/runs/42"):
             self.assertIn(phrase, row["body"])
 
+    def test_immutability_110_compares_with_last_stable(self):
+        previous, tag = "immutability/v1.0.1", "immutability/v1.1.0"
+        self.api.refs.append(dict(ref="refs/tags/" + previous))
+        self.api.refs.append(dict(ref="refs/tags/" + tag, object=dict(type="commit", sha=SHA)))
+        self.api.history = [dict(tag_name=previous, draft=False, prerelease=False)]
+        h.publish(self.api, tag, SHA, 42, {"release.json": self.folder / "release.json"})
+        row, = self.api.rows
+        self.assertFalse(row["draft"] or row["prerelease"])
+        for phrase in ("compare/" + previous + "..." + tag, "Immutive.Immutability.1.1.0.nupkg",
+                       "## English", "## 日本語", SHA, "/actions/runs/42"):
+            self.assertIn(phrase, row["body"])
+
     def test_stable_release_notes_compare_the_previous_product_version(self):
         tag = "invariants/v2.0.0"
         with patch.object(Path, "read_text", return_value="## English\n2.0.0\n## 日本語\n2.0.0"):

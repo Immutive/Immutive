@@ -8,16 +8,16 @@ Adding an array to a type marked with `[Immutable]` triggers a warning by defaul
 
 ## Try it in a new project
 
-The published stable version is `1.0.1`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v101). The analyzer adds no runtime DLL and requires no other Immutive package.
+Immutive.Immutability 1.1.0 works on its own. It needs no runtime library or other Immutive package. See [checks and limitations](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v110).
 
-- Download the attached `.nupkg` from [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.1) and verify its SHA-256 against the release notes.
-- To check types by default, try development version `1.1.0-beta.1`. From `products/Immutability/` at this commit, run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` using .NET SDK 11.0.101. See the [development checks](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v110-beta1).
+- Download the `.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.1.0) and check the SHA-256 in the release notes.
+- To build from source, run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` in this version’s `products/Immutability/` with .NET SDK 11.0.101.
 
 The new attributes live in their own namespace. [Upgrade from 1.0.1 or the preview](#upgrade-from-101) before enabling them.
 
 For the [published alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1), follow the [alpha instructions](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/).
 
-In an empty working directory, copy the development package `Immutive.Immutability.1.1.0-beta.1.nupkg` into `local-feed/`. For the stable version, save `Immutive.Immutability.1.0.1.nupkg` there and set Version below to `1.0.1`.
+In an empty working directory, copy `Immutive.Immutability.1.1.0.nupkg` into `local-feed/`.
 
 Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or `net11.0` with SDK 11.0.101.
 
@@ -30,7 +30,7 @@ Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.1.0-beta.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.1.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -174,7 +174,7 @@ The following types trigger IMM001 regardless of their type arguments. Store the
 | `Immutive.ValueCollections` 1.x | `ValueListBuilder<T>`, `ValueSetBuilder<T>`, `ValueDictionaryBuilder<TKey, TValue>`, `ValueOrderedDictionaryBuilder<TKey, TValue>`, `ValueStackBuilder<T>`, `ValueQueueBuilder<T>`, `ValueDequeBuilder<T>`, `ValueMultiMapBuilder<TKey, TValue>`, `ValuePriorityQueueBuilder<TElement, TPriority>` |
 | `Immutive.ValueCollections` 1.1.0 | `ValueLookupBuilder<TKey, T>`, `ValueMultiSetBuilder<T>` |
 
-Use ValueCollections 1.1.0 with Immutability 1.0.1 for ValueLookup and ValueMultiSet. Immutability 1.0.0 does not recognize these types. Standard `ILookup<TKey, T>` remains unverified.
+Use ValueCollections 1.1.0 with Immutability 1.0.1 or later for ValueLookup and ValueMultiSet. Immutability 1.0.0 does not recognize these types. Standard `ILookup<TKey, T>` remains unverified.
 
 ## Declaring an assumption
 
@@ -211,7 +211,7 @@ using Immutive.Immutability;
 
 ## Check new types by default
 
-In development version `1.1.0-beta.1`, replace `Models.cs` above with this example and rebuild. Catch an editable draft stored in history even when you omit `[Immutable]` on new models.
+In `1.1.0`, replace `Models.cs` above with this example and rebuild. Catch an editable draft stored in history even when you omit `[Immutable]` on new models.
 
 ```csharp
 using System.Collections.Immutable;
@@ -236,9 +236,11 @@ IMM001 identifies the paths to `Line.Quantities` and `History.Editor`. Mark an e
 
 ### Upgrade from 1.0.1
 
-1. Change the package to `1.1.0-beta.1` and rebuild the original source. Checks still start at `[Immutable]` until you opt in. The generated names in the namespace remain `ImmutableAttribute` and `AssumeImmutableAttribute`. Your own `Mutable` or `ImmutableByDefault` attributes do not select these checks.
+1. Change the package to `1.1.0` and rebuild the original source. Checks still start at `[Immutable]` until you opt in. The generated names in the namespace remain `ImmutableAttribute` and `AssumeImmutableAttribute`. Your own `Mutable` or `ImmutableByDefault` attributes do not select these checks.
 2. To try the feature, alias the new namespace as shown above. If `Model` is in use, pick another alias or use `[assembly: global::Immutive.Immutability.ModelContracts.ByDefault]` and `[global::Immutive.Immutability.ModelContracts.Mutable]`. Expect IMM001 only on `Line` and `History`.
 3. When migrating from the `1.1.0-alpha.1` preview, replace Immutive's `[assembly: ImmutableByDefault]` with `[assembly: Model.ByDefault]` and `[Mutable]` with `[Model.Mutable]`. The original spelling can compile against an unrelated attribute. Upgrade analyzers in consumers before updating dependencies. Use Purity `1.0.0-beta.7` or later for the new markers. Remove both new markers and the alias before returning to 1.0.1.
+
+**Upgrade order for multiple projects**  First review `AssumeImmutable` declarations for external types and copy mutable values before storing them. Updating the consumer alone will not flag an explicitly trusted type if its old DLL carries no exclusion. Update Purity first if present (beta.7 or later). Upgrade Immutability to 1.1.0 in consumers before updating their dependencies. Aliases from 1.1.0-beta.1 work unchanged. Older analyzers can miss a new exclusion on a dependency that the consumer explicitly trusts. Confirm that storing the draft produces IMM001 and replacing it with a copy clears the warning. Roll back in reverse order.
 
 ### Migrate from the prototype
 
@@ -260,16 +262,18 @@ We also edited a C# 13 sample in Visual Studio 2022 17.14 (Windows, net8.0) and 
 
 ### v1 contract and migration
 
-The stable 1.0.1 package supports these attributes. The two assembly opt-in and exclusion attributes above require the development version.
+The attributes from 1.0.1 keep their original behavior. The last two rows are new in 1.1.0.
 
 | Generated attribute | Supported placement | Effect |
 |---|---|---|
 | `ImmutableAttribute()` | Class or struct, including records | Check the declared type's fields. |
 | `AssumeImmutableAttribute()` | Class, struct or interface | Take responsibility for the type's internals. |
 | `AssumeImmutableAttribute(Type)` | Assembly | Trust the named type in this compilation. |
+| `ModelContracts.ByDefaultAttribute()` | Assembly | Check eligible types by default. |
+| `ModelContracts.MutableAttribute()` | Class or struct, including records | Skip the type as a root. Storing it still triggers a diagnostic. |
 
 Use the combinations above. For example, a parameterless assembly attribute grants no trust. Roslyn loads the generator and analyzer classes. Consumer code need not call them.
 
-To migrate from Alpha or Beta, update the package version and rebuild. Revisiting a type by a shorter path after counting 4,096 distinct types no longer exceeds the limit. An unsigned assembly with the standard immutable collections' name is now unverified. Check the provenance of dependencies separately. In particular, the analyzer identifies ValueCollections by assembly name, major version and type name.
+To migrate from a 1.0.0 Alpha or Beta, update the package version and rebuild. Revisiting a type by a shorter path after counting 4,096 distinct types no longer exceeds the limit. An unsigned assembly with the standard immutable collections' name is now unverified. Check the provenance of dependencies separately. In particular, the analyzer identifies ValueCollections by assembly name, major version and type name.
 
 Review what `Lazy<T>` captures. A deferred calculation that reads a changing exchange rate can give a different result for the same original data. Prefer storing a snapshot when the rate becomes known. The checks exclude generated-only declarations, builds with diagnostics disabled and the behavior of arbitrary getters. On a partial type, place `[Immutable]` on a hand-written declaration so the diagnostic can appear there.
