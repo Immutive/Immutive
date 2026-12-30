@@ -31,9 +31,10 @@ public sealed class ValueSortedDictionary<TKey, TValue> : IValueSortedDictionary
         Guard.NotNull(orderingComparer, nameof(orderingComparer));
         KeyComparer = keyComparer ?? EqualityComparer<TKey>.Default;
         var builder = ImmutableSortedDictionary.CreateBuilder<TKey, TValue>(orderingComparer, valueComparer ?? EqualityComparer<TValue>.Default);
+        bool known = Sorting<TKey>.HasKnownSemantics(orderingComparer, KeyComparer);
         foreach (var pair in items)
         {
-            if (builder.TryGetKey(pair.Key, out var existing)) Sorting<TKey>.RequireSame(pair.Key, existing, KeyComparer);
+            if (!Sorting<TKey>.CanSkipKeyCheck(known, pair.Key) && builder.TryGetKey(pair.Key, out var existing)) Sorting<TKey>.RequireSame(pair.Key, existing, KeyComparer);
             builder.Add(pair.Key, pair.Value);
         }
         this.items = builder.ToImmutable();
@@ -54,13 +55,14 @@ public sealed class ValueSortedDictionary<TKey, TValue> : IValueSortedDictionary
     /// <summary>Attempts to retrieve the associated value using the key equality policy; returns false if absent.</summary>
     public bool TryGetValue(TKey key, [MaybeNullWhen(false)] out TValue value)
     {
-        if (ContainsKey(key)) return items.TryGetValue(key, out value);
+        if (Sorting<TKey>.CanSkipKeyCheck(HasKnownSemantics, key) || ContainsKey(key)) return items.TryGetValue(key, out value);
         value = default;
         return false;
     }
+    private bool HasKnownSemantics => Sorting<TKey>.HasKnownSemantics(OrderingComparer, KeyComparer);
     private void ValidateKey(TKey key)
     {
-        if (items.TryGetKey(key, out var actual)) Sorting<TKey>.RequireSame(key, actual, KeyComparer);
+        if (!Sorting<TKey>.CanSkipKeyCheck(HasKnownSemantics, key) && items.TryGetKey(key, out var actual)) Sorting<TKey>.RequireSame(key, actual, KeyComparer);
     }
     private ValueSortedDictionary<TKey, TValue> With(ImmutableSortedDictionary<TKey, TValue> next)
         => ReferenceEquals(items, next) ? this : new(next, KeyComparer);
