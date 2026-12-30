@@ -30,6 +30,10 @@ def affected(pairs):
             return ALL
         if status != "D" and path in OFFLINE_CHECKS:
             continue
+        # Workflow Lab shares the StateMachines library and example rules.
+        if path.startswith(("products/StateMachines/src/", "products/StateMachines/samples/Workflows/",
+                            "products/StateMachines/Directory.Build.")):
+            return ALL
         # Development products have their own checks and no published site.
         if documentation(path) or path.startswith(RESEARCH) or path.startswith(
                 ("checks/Immutability/", "checks/Purity/", "products/Purity/",

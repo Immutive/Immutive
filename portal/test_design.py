@@ -59,7 +59,8 @@ class DesignTests(unittest.TestCase):
         paths = {"configuration-editor": "ConfigurationEditor", "business-data-management": "BusinessDataManagement",
                  "factory-simulator": "FactorySimulator"}
         for staged in ((), ("configuration-editor",), ("business-data-management",), ("factory-simulator",),
-                       ("configuration-editor", "business-data-management"), tuple(paths)):
+                       ("configuration-editor", "business-data-management"), tuple(paths), ("workflow-lab",),
+                       (*paths, "workflow-lab")):
             with self.subTest(staged=staged), tempfile.TemporaryDirectory() as name:
                 site = Path(name)
                 for slug in staged:
@@ -78,6 +79,18 @@ class DesignTests(unittest.TestCase):
                         self.assertEqual(slug in staged, f'href="{prefix}{url}"' in html)
                         self.assertEqual(int(slug in staged), sum(row[2:4] == ["dev", url] for row in results))
                         self.assertEqual(slug in staged, f"/blob/main/examples/{source}/{readme}" in html)
+                    lab = "workflow-lab" in staged
+                    self.assertEqual(3 if lab else 0, html.count(f"/blob/main/examples/WorkflowLab/{readme}"))
+                    for sample, ja, en in (("device", "装置制御", "Device Control"), ("data", "データ処理", "Data Processing"),
+                                           ("report", "レポーティング", "Reporting")):
+                        url = f"examples/workflow-lab/?lang={lang}&sample={sample}"
+                        self.assertEqual(int(lab), html.count(f'href="{prefix}{url.replace("&", "&amp;")}"'))
+                        hits = [row for row in results if row[2:4] == ["dev", url]]
+                        self.assertEqual(int(lab), len(hits))
+                        if lab:
+                            self.assertIn(ja if lang == "ja" else en, hits[0][0])
+                            self.assertIn(ja if lang == "ja" else en, html)
+                            self.assertIn("StateMachines", hits[0][4])
 
     def test_one_local_version_list_per_task(self):
         with tempfile.TemporaryDirectory() as name:

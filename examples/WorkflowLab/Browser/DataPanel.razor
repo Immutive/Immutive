@@ -1,0 +1,97 @@
+@inherits Panel
+
+<div class="workspace">
+    <div class="controls">
+        <h2>@T("測定値の取込", "Import readings")</h2>
+        <div class="row">
+            <label for="readings">@T("1行に1つの整数", "One whole number per line")</label>
+            <button id="generate" @onclick="Generate">@T("入力を10万行の例に置換", "Replace with 100,000 rows")</button>
+        </div>
+        <textarea id="readings" rows="5" spellcheck="false" @bind="lines" @bind:event="oninput" @bind:after="Edit" aria-describedby="data-format"></textarea>
+        <small id="data-format">@T("各行は半角数字1〜10桁です。変換後の累計上限は1億です。", "Use 1–10 ASCII digits per line. The running total cannot exceed 100 million.")</small>
+        <button class="primary" id="add" @onclick="Add">@T("まとめて追加", "Add batch")</button>
+        <div class="notice" id="data-status" role="status" data-state="@status">@Notice</div>
+    </div>
+    <div class="result">
+        <div class="row">
+            <h2>@T("集計結果", "Running totals")</h2>
+            <span class="tag">@T("変換倍率", "Multiplier") × 2</span>
+        </div>
+        <div class="metrics">
+            <div>@T("変換後の合計", "Scaled sum")<output id="sum">@totals.Sum</output></div>
+            <div>@T("取込行数", "Readings")<output id="count">@totals.Count</output></div>
+            <div>@T("取込回数", "Batches")<output id="batches">@totals.Batches</output></div>
+        </div>
+        <div class="row">
+            <h3>@T("直近の取込", "Recent batches")</h3>
+            @if (totals.Batches > 0)
+            {
+                <a id="data-csv" download="totals.csv" href="@Download(totals.Csv)">@T("累計 CSV を保存", "Download totals CSV")</a>
+            }
+        </div>
+        @if (totals.Batches == 0)
+        {
+            <p>@T("入力例を追加すると、3行を一度に変換します。", "Add the sample batch to transform three readings at once.")</p>
+            <div class="transformation" aria-label="@T("変換例", "Example transformation")">
+                @foreach (int value in new[] { 10, 20, 30 })
+                {
+                    <div><span>@value</span><span>× 2</span><span>→</span><strong>@(value * 2)</strong></div>
+                }
+            </div>
+        }
+        else
+        {
+            <table>
+                <thead><tr><th>@T("回", "Batch")</th><th>@T("行数", "Rows")</th><th>@T("加算値", "Added")</th><th>@T("累計", "Total")</th></tr></thead>
+                <tbody>
+                    @foreach (var row in recent)
+                    {
+                        <tr><td>@row.Batch</td><td>@row.Count</td><td>+@row.Added</td><td>@row.Total</td></tr>
+                    }
+                </tbody>
+            </table>
+            <p>@T("最新5回まで表示します。追加するたびに今回の入力を累計に加えます。",
+                  "Showing up to five recent batches. Adding the same input again counts it again.")</p>
+        }
+    </div>
+</div>
+
+@code {
+    readonly DataSession totals = new();
+    readonly List<(long Batch, long Count, long Added, long Total)> recent = [];
+    string lines = "10\n20\n30";
+    string status = "ready";
+    string Notice => status switch
+    {
+        "confirmed" => T($"{recent[0].Count}行を追加しました。", $"Added {recent[0].Count} readings."),
+        "rejected" when totals.Error == DataError.Limit =>
+            T($"{totals.ErrorLine}行目で累計が上限を超えます。今回は追加していません。",
+              $"Line {totals.ErrorLine} exceeds the total limit. No rows added."),
+        "rejected" => T($"{totals.ErrorLine}行目を0～2147483647の整数に直してください。今回は追加していません。",
+                        $"Use an integer from 0 to 2147483647 on line {totals.ErrorLine}. No rows added."),
+        "generated" => T("0〜99を1,000回繰り返した入力です。追加すると合計が990万増えます。",
+                         "The values 0–99 repeat 1,000 times. Adding them increases the total by 9,900,000."),
+        _ => T("例を追加した後、2行目を -1 に変えて試してください。", "After adding the sample, try changing the second line to -1.")
+    };
+
+    void Edit() => status = "ready";
+
+    void Generate()
+    {
+        lines = string.Join('\n', Enumerable.Range(0, 100_000).Select(i => (i % 100).ToString(CultureInfo.InvariantCulture)));
+        status = "generated";
+    }
+
+    void Add()
+    {
+        var before = (totals.Count, totals.Sum);
+        if (!totals.Add(lines))
+        {
+            status = "rejected";
+            return;
+        }
+        recent.Insert(0, (totals.Batches, totals.Count - before.Count, totals.Sum - before.Sum, totals.Sum));
+        if (recent.Count > 5) recent.RemoveAt(5);
+        status = "confirmed";
+    }
+}

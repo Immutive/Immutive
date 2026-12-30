@@ -1,0 +1,57 @@
+using static Workflows.Import;
+
+namespace WorkflowLab;
+
+internal enum DataError { None, Number, Limit }
+
+internal sealed class DataSession
+{
+    private Totals totals = Machine.Initial;
+    public long Count => totals.Count;
+    public long Sum => totals.Sum;
+    public long Batches { get; private set; }
+    public string Csv => Batches == 0 ? "" : Render(totals);
+    public int? ErrorLine { get; private set; }
+    public DataError Error { get; private set; }
+
+    public bool Add(string lines)
+    {
+        // Match File.ReadLines: a final line terminator does not add an empty row.
+        var text = lines.Replace("\r\n", "\n").Replace('\r', '\n');
+        if (text.EndsWith('\n')) text = text[..^1];
+
+        var result = Machine.Step(totals, new(text));
+        if (!result.Accepted)
+        {
+            FindError(text);
+            return false;
+        }
+
+        totals = result.State;
+        Batches++;
+        ErrorLine = null;
+        Error = DataError.None;
+        return true;
+    }
+
+    // Only a rejected batch needs the slower per-line check. Don't commit a prefix.
+    private void FindError(string text)
+    {
+        var candidate = totals;
+        int line = 0;
+        foreach (var range in text.AsSpan().Split('\n'))
+        {
+            line++;
+            var row = new Page(text[range]);
+            var step = Machine.Step(candidate, row);
+            if (!step.Accepted)
+            {
+                ErrorLine = line;
+                Error = Machine.Step(candidate with { Limit = long.MaxValue }, row).Accepted
+                    ? DataError.Limit : DataError.Number;
+                return;
+            }
+            candidate = step.State;
+        }
+    }
+}

@@ -149,6 +149,15 @@ sleep() { :; }
         self.assertEqual(affected(["M", "products/Unknown/src/X.cs"]), ALL)
         self.assertEqual(affected(["M", "products/Immutability/../X.cs"]), ALL)
 
+    def test_workflow_lab_and_its_inputs_rebuild_browser_apps(self):
+        for path in ("examples/WorkflowLab/Browser/App.razor", "examples/WorkflowLab/Checks/Program.cs",
+                     "products/StateMachines/Directory.Build.props", "products/StateMachines/src/Rule.cs",
+                     "products/StateMachines/samples/Workflows/Device.cs"):
+            for status in ("A", "M", "D"):
+                self.assertEqual(affected([status, path]), ALL, (status, path))
+        for path in ("tests/Contracts/Program.cs", "benchmarks/Benchmarks.csproj", "verify.py"):
+            self.assertFalse(affected(["M", "products/StateMachines/" + path]))
+
     def test_deletions_and_moves_follow_the_paths(self):
         removed = ["D", "products/ValueCollections/docs/intro.md"]
         self.assertEqual(affected(removed), {VC})
