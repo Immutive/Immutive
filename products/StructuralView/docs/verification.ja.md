@@ -75,6 +75,8 @@ dotnet run --project benchmarks/StructuralView.Benchmarks -c Release -- --verify
 
 二つ目のコマンドでは [性能とメモリ](../benchmarks/README.ja.md) を調べます。時間計測は並行ビルドが終わってから実行してください。
 
+[行の検証テスト](../tests/EditingContracts/DeclaredValidation.cs)は `dotnet run -c Release -f net10.0 --project tests/EditingContracts` で実行します。`UnconstrainedRows` は貼り付け、プレビュー、保存時にどの行の数量を読んだかを記録します。インスタンスの検証が必要な未変更行があれば、違反時に保存を止め、訂正先を示し、修正後に保存できることも確認します。`OriginalRows` はファクトリが行 7 を置き換えたときの訂正先と、保存先を呼ぶ前の拒否を検査します。処理時間に合否基準は設けていません。
+
 [表の抽出の計測](../tests/EditingContracts/RowViewContracts.cs)は `dotnet run -c Release -f net10.0 --project tests/EditingContracts -- --measure-grid` で実行します。50 件と 1 万件で単価を絞り込み、単価と数量で並べ、数量別にまとめます。型付きの固定条件とヘッダー操作で行キー・順序・件数を含む見出しの一致を確認してから、1 回あたりの時間と割り当てを比較します。行の抽出後、全件の単価と数量をセルにバインドして表示用の文字列にする処理も別に計測します。UI の描画とクリップボードは計測に含みません。
 
 Windows で [1 セル変更の影響](../examples/DesktopPlayground/MeasureGridChange.cs)を調べるには、製品のルートで `python eng/verify_desktop.py --measure-grid` を実行します。通常の `--check` では 50 件で選択と診断を検査します。追加の計測は .NET 10・11 それぞれで別プロセスを起動し、同じ下書きの 1 万件を WinForms と WPF で表示します。
