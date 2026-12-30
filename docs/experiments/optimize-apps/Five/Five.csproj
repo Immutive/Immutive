@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImmutiveOptimize>explain</ImmutiveOptimize>
+    <SV>../../products/StructuralView/src</SV>
+  </PropertyGroup>
+  <!-- apps.py places the fixture under examples/ alongside the three unmodified apps. -->
+  <ItemGroup>
+    <ProjectReference Include="$(SV)/StructuralView.Editing/StructuralView.Editing.csproj;$(SV)/Immutive.Invariants/Immutive.Invariants.csproj" />
+    <ProjectReference Include="../../products/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj;../../products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj;../../products/Purity/src/Immutive.Purity/Immutive.Purity.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
