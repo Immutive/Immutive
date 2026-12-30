@@ -4,6 +4,7 @@
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <DebugType>embedded</DebugType>
+    <PathMap>$(MSBuildProjectDirectory)=/_/Immutive.StateMachines</PathMap>
     <PackageOutputPath>$(MSBuildThisFileDirectory)../../packages</PackageOutputPath>
     <PackageId>Immutive.StateMachines</PackageId>
     <Authors>Immutive</Authors>

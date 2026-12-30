@@ -175,6 +175,20 @@ def check_unpacked(folder, package, binary):
     print("Unpacked workflow restored and ran with just the local package.")
 
 
+def check_rebuild(work, package, binary):
+    # A fresh directory must not change embedded debug paths or the public XML contract.
+    folder = work.parent / "second-checkout"
+    folder.mkdir()
+    for name in ("Directory.Build.props", "NuGet.Config"):
+        shutil.copyfile(work / name, folder / name)
+    shutil.copytree(work / "src", folder / "src", ignore=shutil.ignore_patterns("bin", "obj"))
+    output = build(folder / "src" / NAME, NAME, binary)
+    with ZipFile(package) as archive:
+        check(output.with_suffix(".xml").read_bytes() == archive.read(f"lib/net10.0/{NAME}.xml"),
+              "API documentation changed on rebuild")
+    print("DLL and XML matched a clean build in a different directory.")
+
+
 def check_upgrade(work, previous, binary, rebuilt):
     beta = "0.1.0-beta.1"
     with ZipFile(previous) as archive:
@@ -270,6 +284,8 @@ def main():
         else:
             shutil.copyfile(options.package, package)
         binary = inspect_package(package)
+        if options.package is None:
+            check_rebuild(work, package, binary)
         check_readmes(work.parent / "standalone", package, binary)
         check_unpacked(work.parent / "unpacked", package, binary)
         upgraded = build(work / "tests/Upgrade", "Upgrade", binary)
