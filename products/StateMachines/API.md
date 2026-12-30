@@ -17,7 +17,7 @@ If a device applied a command but lost the reply, keep its request ID. A new ID 
 
 1. Read `runner.Current` for the current version and state. Submit a stable ID, that version and the input. `ExecuteAsync` and `ResumeAsync` use the same policy. Consume each returned `ValueTask` once. Local storage writes are synchronous.
 2. `Rejected` keeps the source and creates no entry. Correct the input. `Busy` means another call or unresolved request occupies the owner. `Conflict` calls for inspecting the definition, endpoint, payload and expected version. A conflict can leave an already saved intent. `NotFound` on resume calls for checking the log. These last three statuses have no readable state.
-3. `Completed` establishes a specific receipt. Old receipts can have older states. `Uncertain` keeps the local source until confirmation. Check the pending ID after cancellation or an exception too. Never infer that a dispatch failed just because the call threw.
+3. `Completed` establishes a specific receipt. Old receipts can have older states. `Uncertain` keeps the local source until confirmation. A token already cancelled on entry prevents admission. Once execution starts, even cancellation before dispatch can leave a pending ID. Check the journal after cancellation or an exception. Never infer that a dispatch failed just because the call threw.
 4. `NeedsReview` stops automatic dispatch. Freeze a pending operation early with `RequestReview`. Verify the exact receiver, key and effect using an independent trusted record. Supply a reference with `Resolve` only if application is confirmed and no harmful duplicate can follow, or non-application and a permanent block on late arrival are established. The latter returns `NotApplied`. Both resolutions consume the version. With insufficient evidence, leave the operation pending.
 
 ## Enforced conditions and external assumptions
@@ -27,6 +27,8 @@ The library checks the source and proposed state against the supplied predicate 
 The receiver must account for at most one application per invocation, including transport retries. For keyed replay it must atomically retain the resource/request key with the application and confirm durable results only. The maximum delay includes pauses before dispatch. Clock rollback or a suspended process can invalidate a positive elapsed time. Use conservative bounds and a trustworthy elapsed clock across restarts or leave automatic replay disabled. `SameOutcome` requires harmless duplicates even after later writes. A device interlock is always external.
 
 `ReplayExplorer` tests a selected input from `Machine.Initial` with an empty journal and ordered immediate deliveries. It reloads between attempts. The evidence excludes other starting states, input histories and unmodelled delays. A bounded search, an elapsed-time proof and actual receiver conformance answer different questions.
+
+Both built-in stores limit individual JSON records to 16 MiB. Before admission they check that a resolution can repeat the key and include a reference of 1,024 UTF-8 bytes after JSON escaping. Use short stable references and keep evidence separately. This checks the record size. Disk space must still be available.
 
 ## Operations and troubleshooting
 

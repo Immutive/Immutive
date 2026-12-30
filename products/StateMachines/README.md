@@ -50,7 +50,7 @@ Omitting `isValid` disables state constraints. Use non-null types and deeply imm
 
 ## Run and install
 
-From this directory, use the .NET 10 SDK to run `dotnet pack src/Immutive.StateMachines -c Release` first. The last two examples below also require Linux and SQLite 3.37 or later.
+In the [source checkout](https://github.com/Immutive/Immutive/tree/main/products/StateMachines), open `products/StateMachines` and run `dotnet pack src/Immutive.StateMachines -c Release` with the .NET 10 SDK. The last two examples also require Linux and SQLite 3.37 or later.
 
 ```sh
 dotnet run --project samples/Counter -c Release
@@ -68,6 +68,13 @@ For an existing .NET 10 project, replace `/path/to/packages` with the absolute d
 
 ```sh
 dotnet add package Immutive.StateMachines --version 0.1.0-beta.1 --source /path/to/packages
+```
+
+**With only the nupkg**, extract it into a new writable folder. Keep [Directory.Build.props](Directory.Build.props) alongside `samples`. The archive omits feed settings. In the extracted folder, restore from the directory containing the original nupkg. Repeat the restore for each sample you use and run it with `--no-restore`.
+
+```sh
+dotnet restore samples/Workflows --source /path/to/packages
+dotnet run -c Release --no-restore --project samples/Workflows -- grid first-plan new 20 1 5
 ```
 
 ## When the device stops responding
@@ -142,7 +149,7 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 - Pass a stable logical ID, source version and input to `Execute` or `ExecuteAsync`. `Rejected` creates no entry or dispatch. Acceptance records one unresolved plan per resource before sending. The journal writes synchronously. Receivers can suspend. Each call makes at most one attempt.
 - `Resume` and `ResumeAsync` reuse the saved plan without rerunning its decision. In automatic recovery a `Confirmed` response and a successful completion append establish `Completed` and advance the current state and version. `Resume("A")` returns A's historical receipt. After 8 → 5 → 2, A still reports 5 and `runner.Current.State` is 2.
 - `Conflict` can indicate a version, payload, definition or contract mismatch. `NotFound` means the ID has no record. Both and `Busy` have `HasState` false. Check the authoritative log and current snapshot before interpreting a missing record.
-- Exceptions and cancellation propagate. Cancellation before admission records nothing. After dispatch the effect may have happened. Recover the same ID from the latest log. A positive receipt wins over late cancellation. `NeedsReview` is terminal for automatic recovery and blocks new work. Reconcile externally before proceeding. The file example below demonstrates the review procedure.
+- Exceptions and cancellation propagate. A token already cancelled at entry leaves no record. After execution starts, a request can remain pending even if cancellation occurs before dispatch. After dispatch the effect may have happened. Recover the same ID from the latest log. A positive receipt wins over late cancellation. `NeedsReview` is terminal for automatic recovery and blocks new work. Reconcile externally before proceeding. The file example below demonstrates the review procedure.
 
 ### Matching assumptions to guarantees
 
@@ -150,7 +157,7 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 
 - By default each retry is restricted to a safe interval. `CanReplay` checks elapsed time E against 0 ≤ E ≤ W and E < R − D. Unknown retention or delay disables reliance on deduplication. `Idempotent` only works with `SameOutcome` when even late writes and secondary effects are harmless.
 - `CoversWindow` checks coverage. `CompletionSupported` additionally assumes the host can resume, communicate reliably and persist the result within that window. `Bind(..., requireAutomaticCompletion: true)` rejects insufficient contracts before dispatch with a `Limitation` message. That would reject the 24-hour receiver here. Actual compliance and the time of recovery cannot be established from declarations alone.
-- `OperationJournal` defaults to memory. For custom storage supply an `append` callback that atomically persists one record before returning and the entire `history` from the same starting value. Reopen the authoritative log after a write exception. [Restart tests](tests/RestartV2) kill processes between writes. Torn media and physical power failures are outside this test.
+- `OperationJournal` defaults to memory. For custom storage supply an `append` callback that atomically persists one record before returning and the entire `history` from the same starting value. Reopen the authoritative log after a write exception. [Restart tests](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/RestartV2) kill processes between writes. Torn media and physical power failures are outside this test.
 - Use one owner and one log per resource across all processes. Runners share one live journal. Never truncate history or reuse IDs. Preserve value equality of states, inputs and effects through storage. Change the definition ID for changes in rules, device identity or encoding. Resolve pending work under its original definition. History grows linearly with accepted requests.
 - Key and effect must be atomic on a deduplicating receiver. Hidden duplicate sends must be excluded and elapsed time must never be underestimated across restarts. A negative interval is rejected, but `TimeProvider.System` alone cannot prevent clock skew. Hardware interlocks and guard checks at the time of motion remain the receiver's responsibility.
 - The default `new Operation<S,I,E>(machine, "v1")` requires `AtMostOnce` and stops automatic replay after a lost reply. With explicit bounds, `LastSafeRetry` gives the maximum permitted elapsed time since the original intent timestamp, inclusive. A null value means review is required.
@@ -231,7 +238,7 @@ Completed stock=4 writes=2
 
 - Inspect `journal.Pending` without sending anything. Call `RequestReview(key, version)` to freeze automatic retries. An expired replay can also lead to `NeedsReview`. Read the latest published state from `Current`.
 - `Resolve(evidence)` checks the resource, request ID and source version before recording a conclusion and reference. `Applied` commits the proposal. `NotAppliedAndFenced` keeps the source and returns `NotApplied`. Both close the ID and advance the version by one. Repeating identical evidence returns the original receipt. Contradictory evidence yields `Conflict`. Look up the reference with `journal.FindResolution("A")`.
-- The application must authenticate the external record, match the payload and rule out harmful late arrivals. A negative result requires proof that the effect never happened and can no longer happen. An empty lookup, timeout or silence leaves the request pending. The [multi-process test](tests/Disk) records a receiver-side block on that key first.
+- The application must authenticate the external record, match the payload and rule out harmful late arrivals. A negative result requires proof that the effect never happened and can no longer happen. An empty lookup, timeout or silence leaves the request pending. The [multi-process test](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Disk) records a receiver-side block on that key first.
 - `CreateFile` only creates a new file. `OpenFile` requires the original file, matching resource, model types and assemblies, and starting value. Replacing a file after a failed open can cause duplicates. The demo alone deletes its temporary data. Keep one stable protected path per real resource and dispose after all work finishes.
 - Files contain plaintext. Each strict JSON record has a 16 MiB limit and a round-trip equality check before writing. Equality must capture all business-relevant data. Keep secrets out of evidence references. Every append and reopen calls `Flush(true)`. This requires a single owner honoring file exclusion, a durable directory entry and storage that honors flushes.
 - Partial records, checksum failures and invalid sequences stop recovery without truncation. SHA-256 cannot protect against deletion of whole trailing records, rollback or deliberate modification. A test demonstrates that a complete version 1 prefix still opens after version 2 exists. Keep the application stopped until the authoritative log is established. Physical power loss and multi-host ownership remain outside this test.
@@ -401,7 +408,7 @@ West has three units left after a single shipment. East sent twice. West returne
 
 ## Reproducing a counterexample as a test
 
-`Immutive.StateMachines.Testing.ReplayExplorer.Explore` runs shorter sequences first, given the operation, the declared contract and the simulated actual behavior. It reloads the journal between attempts and probes whether B is blocked. See the [search](tests/Integration/Search.cs) and the [generated regression](tests/Generated/ReplayRegression.cs).
+`Immutive.StateMachines.Testing.ReplayExplorer.Explore` runs shorter sequences first, given the operation, the declared contract and the simulated actual behavior. It reloads the journal between attempts and probes whether B is blocked. See the [search](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Integration/Search.cs) and the [generated regression](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Generated/ReplayRegression.cs).
 
 - At most three attempts with nondecreasing times from 0, 23, 24 and 48 hours exercise request loss, reply loss and confirmation. With truthful 24-hour retention, 111 traces yield 17 completions, 60 reviews and 34 unresolved traces. With 72 hours, 147 traces yield 49 completions and 98 unresolved traces. Early stops prune the tree. Counts are not probabilities.
 - Claiming 72 hours of retention with an actual 24 hours yields a shortest two-call violation in this set. Lose a reply after applying the effect and retry at 24 hours. Compile the output of `GenerateRegression` to show how correcting the declaration prevents the duplicate for both dispensing and additive imports.
@@ -432,7 +439,7 @@ readonly struct CounterRule : ITransitionRule<int, int>
 
 ## Verification and performance
 
-Use .NET 10 SDK and Python 3.10+ to verify a source build, verify the bundled package or measure again. The optional fourth command requires Z3 and an Immutive checkout for the analyzers.
+Run these commands in the checkout's `products/StateMachines` directory, which contains [verify.py](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/verify.py) and its test data. Use the .NET 10 SDK and Python 3.10+ to verify a source build, verify the local package or measure again. The optional fourth command requires Z3 and an Immutive checkout for the analyzers.
 
 ```sh
 python3 -B verify.py
@@ -443,9 +450,9 @@ python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 
 The verifier restores the package into new projects, compares the loaded DLL, checks the bilingual examples and type errors, exercises recovery and cancellation, and runs the generated regression test. Linux runs all six programs shown here and the SQLite failure tests.
 
-- [Workflow checks](tests/Workflows/Checks.cs) kill a child process after publication in each of the four domains and recover using the receipt for that request. Physical devices and power loss remain untested.
-- [Admission and replay](tests/Assumptions/README.md) compare the implementation with independent models across 10,000 command sequences and 1,008 timing cases. [Z3 checks](analysis/Proof/README.md) cover a mathematical model of delivery order and delay and compare 504 runtime decisions.
-- [Compile-time checks](analysis/Static/README.md) use Immutability and Purity to detect mutable references and clock reads. Purity of the typed decisions from an external assembly remains unverified. Code generation is limited to regression tests for observed counterexamples.
+- [Workflow checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) kill a child process after publication in each of the four domains and recover using the receipt for that request. Physical devices and power loss remain untested.
+- [Admission and replay](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Assumptions/README.md) compare the implementation with independent models across 10,000 command sequences and 1,008 timing cases. [Z3 checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Proof/README.md) cover a mathematical model of delivery order and delay and compare 504 runtime decisions.
+- [Compile-time checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Static/README.md) use Immutability and Purity to detect mutable references and clock reads. Purity of the typed decisions from an external assembly remains unverified. Code generation is limited to regression tests for observed counterexamples.
 - [Performance and trade-offs](PERFORMANCE.md) compares equivalent handwritten checks, storage choices and limits of the measurements.
 
 This development build targets single-owner .NET 10 applications. Distributed consensus, atomicity across multiple effects, automatic history disposal and automatic storage migration are outside its scope. Resolve outstanding requests with their original version and test migration before upgrading, including to a stable release.

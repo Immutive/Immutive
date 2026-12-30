@@ -50,7 +50,7 @@ foreach (var delta in new[] { 1, 1, 0, -1 })
 
 ## 実行と導入
 
-このディレクトリで .NET 10 SDK を使い、先に `dotnet pack src/Immutive.StateMachines -c Release` でローカルパッケージを作ります。最後の2例だけは Linux と SQLite 3.37 以降が必要です。
+[ソースツリー](https://github.com/Immutive/Immutive/tree/main/products/StateMachines) の `products/StateMachines` で .NET 10 SDK を使い、`dotnet pack src/Immutive.StateMachines -c Release` でローカルパッケージを作ります。最後の2例には Linux と SQLite 3.37 以降も必要です。
 
 ```sh
 dotnet run --project samples/Counter -c Release
@@ -68,6 +68,13 @@ dotnet run --project samples/Group -c Release
 
 ```sh
 dotnet add package Immutive.StateMachines --version 0.1.0-beta.1 --source /path/to/packages
+```
+
+**nupkg だけで試す場合** は、書き込み可能な新しいフォルダーに展開し、[Directory.Build.props](Directory.Build.props) と `samples` の位置関係を保ちます。パッケージには復元元の設定がないため、展開したフォルダーで元の nupkg の保存先を指定します。別の例を試すときも、プロジェクトごとに復元して `--no-restore` で実行します。
+
+```sh
+dotnet restore samples/Workflows --source /path/to/packages
+dotnet run -c Release --no-restore --project samples/Workflows -- grid first-plan new 20 1 5
 ```
 
 ## 装置が応答しなくなったとき
@@ -142,7 +149,7 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 - `Execute` と `ExecuteAsync` に同じ論理依頼の ID、元の版、入力を渡します。拒否なら `Rejected` で新規記録と送信はありません。受理すれば対象ごとに1件だけ未解決の計画を保存し、送信します。保存は同期、受け手は同期または非同期です。1回の呼び出しで試す送信は最大1回です。
 - `Resume` と `ResumeAsync` は同じ ID の計画を再利用します。判断の再計算はありません。自動処理では受け手の `Confirmed` と完了記録の保存後に `Completed` となり、現在値と版が進みます。`Resume("A")` は A の当時の結果です。8 → 5 → 2 と進んだ後、A の結果は 5、`runner.Current.State` は 2 です。
 - `Conflict` は版や同一 ID の内容、定義、相手の宣言などが一致しない場合、`NotFound` は依頼が見つからない場合です。いずれも `Busy` と同様に `HasState` が偽です。未送信と決めつけず、保存先と現在値を確認してください。
-- 取消しや例外は呼び出し側に伝わります。受付前なら記録はなく、送信後は実行済みの可能性があります。同じ ID と最新の記録で確認します。相手から確定応答が返った後の取消しで成功を隠しません。`NeedsReview` は自動復旧の終点です。新しい ID でのやり直しを止め、外部で照合します。照合手順は下のファイルの例で示します。
+- 取消しや例外は呼び出し側に伝わります。呼出し時点で取消済みなら記録しません。処理開始後は送信前の取消でも依頼が残る場合があり、送信後は実行済みの可能性があります。同じ ID と最新の記録で確認します。相手から確定応答が返った後の取消しで成功を隠しません。`NeedsReview` は自動復旧の終点です。新しい ID でのやり直しを止め、外部で照合します。照合手順は下のファイルの例で示します。
 
 ### 前提と保証を照合する
 
@@ -150,7 +157,7 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 
 - 既定は安全な範囲でだけ再送します。`CanReplay` は実際の経過時間 E について 0 ≤ E ≤ W かつ E < R − D を検査します。未申告の保持期間や遅延上限では重複排除に頼りません。`Idempotent` は遅延した上書きや二次的影響まで無害な場合に限り、`SameOutcome` で使えます。
 - `CoversWindow` は安全に再送できる期間、`CompletionSupported` は期限内にホストが再開し、正常な送受信と永続化ができるという追加の仮定を含む判定です。`Bind(..., requireAutomaticCompletion: true)` は条件不足なら送信前に `Limitation` の理由で拒否します。この例の24時間の装置では拒否します。実装が宣言通り動くことや、復旧時刻を証明する機能はありません。
-- `OperationJournal` の既定はメモリ上です。組み込みのファイル以外の保存先を使う場合は、記録を不可分に永続化してから返す `append` と、同じ初期値からの全履歴 `history` が必要です。書き込み例外後は利用を禁止し、正本から再構築します。[再起動テスト](tests/RestartV2) は書き込みの間でプロセスを終了します。途中で壊れた媒体や実機の電源断は対象外です。
+- `OperationJournal` の既定はメモリ上です。組み込みのファイル以外の保存先を使う場合は、記録を不可分に永続化してから返す `append` と、同じ初期値からの全履歴 `history` が必要です。書き込み例外後は利用を禁止し、正本から再構築します。[再起動テスト](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/RestartV2) は書き込みの間でプロセスを終了します。途中で壊れた媒体や実機の電源断は対象外です。
 - 対象ごとに全プロセスを通じて1つの所有者だけが同じログを使います。複数ランナーは同じジャーナルを共有します。ログを途中で切らず、ID を再利用せず、状態・入力・作用は永続化前後で値の等価性を保ちます。規則、機器や保存形式の変更時は定義 ID を変え、以前の未完了分を元の定義で解決します。履歴使用量は依頼数に比例します。
 - 同一キーと効果を相手が原子的に記録し、1回の呼び出しに隠れた重複送信がなく、再起動をまたいで経過時間を過小評価しないことが必要です。負の経過時間は拒否しますが、`TimeProvider.System` だけでは時計のずれを防げません。安全装置や作業直前の物理的なガードは受け手が別途保証します。
 - 既定の `new Operation<S,I,E>(machine, "v1")` は `AtMostOnce` を要求し、応答消失後の自動再送を許可しません。条件を指定した場合は `LastSafeRetry` が最初の記録に使った時刻からの再送可能な最大経過時間です。値がなければ照合が必要です。
@@ -231,7 +238,7 @@ Completed stock=4 writes=2
 
 - `journal.Pending` で未解決の計画を送信せずに読み取れます。`RequestReview(key, version)` は再送を凍結します。時間切れで `NeedsReview` に進んだ場合も同じです。公開済みの状態は `Current` で確認します。
 - `Resolve(evidence)` は照合済みの対象・依頼 ID・元の版が合う場合に結果と根拠の参照を記録します。`Applied` は提案を確定し、`NotAppliedAndFenced` は元の値を保って `NotApplied` を返します。どちらも版を1つ進め、ID を閉じます。同じ証拠を再提出すると当時の結果が返り、異なる内容は `Conflict` です。参照は `journal.FindResolution("A")` で調べられます。
-- 外部記録の真正性、依頼の内容、遅延到着の影響はアプリ側で検証します。未実行の確定には、将来届いても相手が適用しない保証が必要です。検索結果が空、応答がない、時間が経過したというだけでは保留を続けます。[別プロセスでの検査](tests/Disk) では装置が当該キーを拒否する記録を先に作ります。
+- 外部記録の真正性、依頼の内容、遅延到着の影響はアプリ側で検証します。未実行の確定には、将来届いても相手が適用しない保証が必要です。検索結果が空、応答がない、時間が経過したというだけでは保留を続けます。[別プロセスでの検査](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Disk) では装置が当該キーを拒否する記録を先に作ります。
 - `CreateFile` は新規作成専用、`OpenFile` は既存の正本専用です。対象・モデルの型とアセンブリ・初期値の一致が必要です。開けないときにファイルを作り直すと重複の危険があります。例の一時ファイル削除はデモ専用です。実際は対象ごとに同じ保護されたパスを維持し、処理終了後に `Dispose` します。
 - ローカルファイルは平文です。1レコードは厳密な JSON で最大16 MiB、書き込み前に値が往復できるか検査します。等価性に業務上重要な全情報を含め、根拠の参照に秘密を入れないでください。各記録と再オープン時に `Flush(true)` を実行します。ファイルの排他に従う単独所有者、ディレクトリの永続性、ストレージの同期保証が前提です。
 - 途中で切れたレコード、チェックサム不一致、不正な順序は停止し、切り詰めません。SHA-256 では完全な末尾レコードの削除、古いコピーへの巻き戻し、意図的な書換えを防げません。検査では版2に進んだ後でも、版1までの完全なコピーを正常に開けます。正本を確立できなければ停止を続けます。実機の電源断や複数ホストの排他は検証外です。
@@ -401,7 +408,7 @@ West Completed, units=3, calls=3
 
 ## 反例から再実行できるテストを作る
 
-`Immutive.StateMachines.Testing.ReplayExplorer.Explore` は、業務判断、申告された契約、模擬した実際の動作を使い、短い操作列から試します。毎回ログから作り直し、実行中に B を受け付けないことも照合します。[呼び出し例](tests/Integration/Search.cs) と [生成された回帰テスト](tests/Generated/ReplayRegression.cs) を同梱しました。
+`Immutive.StateMachines.Testing.ReplayExplorer.Explore` は、業務判断、申告された契約、模擬した実際の動作を使い、短い操作列から試します。毎回ログから作り直し、実行中に B を受け付けないことも照合します。[呼び出し例](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Integration/Search.cs) と [生成された回帰テスト](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Generated/ReplayRegression.cs) をソースツリーで確認できます。
 
 - 0、23、24、48時間から単調に進む最大3回の試行について、未着、応答喪失、確認を組み合わせます。保持24時間の正しい申告は111列で完了17、要確認60、残り34は未確定です。72時間の正しい申告は147列で完了49、残り98は未確定です。終点が早いと探索列は減ります。これらの件数は確率ではありません。
 - 実際は24時間、申告は72時間とすると、最初の処理後に応答を失って24時間後に再送する2手で重複します。この探索内で最短です。`GenerateRegression` の生成物をコンパイルし、装置と加算で申告を正したときに重複が消えることを確認します。
@@ -432,7 +439,7 @@ readonly struct CounterRule : ITransitionRule<int, int>
 
 ## 検証と性能
 
-.NET 10 SDK と Python 3.10 以降で、ソースからの検証、ローカル版の検証、再計測ができます。4行目は任意で、Z3 と Immutive リポジトリの解析器を使います。
+ソースツリーの `products/StateMachines` で [verify.py](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/verify.py) を実行します。必要な環境は .NET 10 SDK と Python 3.10 以降です。ソースからの検証、ローカル版の検証、再計測ができます。4行目は任意で、Z3 と Immutive リポジトリの解析器を使います。
 
 ```sh
 python3 -B verify.py
@@ -443,9 +450,9 @@ python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 
 パッケージから新しいプロジェクトを作り、復元した DLL、日英の使用例、型の誤り、復旧、取消と生成した回帰テストを照合します。Linux ではこのページの6プログラムと SQLite の障害試験も実行します。
 
-- [業務別の検査](tests/Workflows/Checks.cs) は、全4例で出力直後に子プロセスを強制終了し、同じ依頼の出力を照合して再開します。生産機器や物理的な電源断は未検証です。
-- [受付と再送](tests/Assumptions/README.ja.md) は独立に定義した10,000通りの操作列と1,008件の時間条件を照合します。[Z3 による検査](analysis/Proof/README.ja.md) は到着順と遅延の数式モデルを扱い、実行時の504判定とも比較します。
-- [コンパイル時の検査](analysis/Static/README.ja.md) では Immutability と Purity で可変参照と時計依存を検出できます。外部 DLL の型付き判断の純粋性は未確認です。生成は検出した反例の回帰テストに限定しています。
+- [業務別の検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) は、全4例で出力直後に子プロセスを強制終了し、同じ依頼の出力を照合して再開します。生産機器や物理的な電源断は未検証です。
+- [受付と再送](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Assumptions/README.ja.md) は独立に定義した10,000通りの操作列と1,008件の時間条件を照合します。[Z3 による検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Proof/README.ja.md) は到着順と遅延の数式モデルを扱い、実行時の504判定とも比較します。
+- [コンパイル時の検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Static/README.ja.md) では Immutability と Purity で可変参照と時計依存を検出できます。外部 DLL の型付き判断の純粋性は未確認です。生成は検出した反例の回帰テストに限定しています。
 - [性能比較と採否](PERFORMANCE.ja.md) で、手書きと同じ検査をしたときの費用、記録形式の選び方と測定の限界を確認できます。
 
 この開発版は .NET 10 の単独所有アプリ向けです。分散合意、複数の作用の一括保証、履歴の自動破棄、保存形式の自動移行には対応しません。安定版への更新時も、元の版で未決の処理を解決してから移行を検証してください。

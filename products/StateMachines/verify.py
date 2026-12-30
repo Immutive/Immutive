@@ -3,6 +3,7 @@ import argparse
 import csv
 import os
 from pathlib import Path
+import posixpath
 import re
 import shutil
 from statistics import median
@@ -43,13 +44,36 @@ def build(folder, project, binary):
     return output / (project + ".dll")
 
 
+def check_guide_links(archive):
+    # ZIP paths use / on both platforms. Check GitHub source references against
+    # this checkout so a new PR can verify its links before it reaches main.
+    entries = set(archive.namelist())
+    source = "https://github.com/Immutive/Immutive/"
+    for guide in sorted(name for name in entries if name.endswith(".md")):
+        for link in re.findall(r"\]\(([^)]+)\)", archive.read(guide).decode("utf-8")):
+            path, _, anchor = link.partition("#")
+            error = f"{guide} links to a missing destination: {link}"
+            if path.startswith("https://"):
+                for kind in ("blob", "tree"):
+                    prefix = f"{source}{kind}/main/products/StateMachines"
+                    if path == prefix or path.startswith(prefix + "/"):
+                        target = ROOT / path.removeprefix(prefix).lstrip("/")
+                        check(target.is_file() if kind == "blob" else target.is_dir(), error)
+                continue
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(guide), path)) if path else guide
+            check(target in entries, error)
+            if anchor:
+                headings = re.findall(r"^#+ (.+)$", archive.read(target).decode("utf-8"), re.M)
+                check(anchor in {text.strip().lower().replace(" ", "-") for text in headings}, error)
+
+
 def inspect_package(package):
     with ZipFile(package) as archive:
         metadata = ET.fromstring(archive.read(NAME + ".nuspec")).find("{*}metadata")
         check(metadata.findtext("{*}id") == NAME and metadata.findtext("{*}version") == VERSION,
               "Package name or version changed")
         check(not metadata.findall(".//{*}dependency"), "Unexpected package dependencies")
-        for resource in (*GUIDES, "LICENSE"):
+        for resource in (*GUIDES, "LICENSE", "Directory.Build.props"):
             check(archive.read(resource) == (ROOT / resource).read_bytes(), f"Outdated {resource}")
         samples = {file.relative_to(ROOT).as_posix(): file for file in (ROOT / "samples").glob("*/*")
                    if file.is_file() and file.suffix in {".cs", ".csproj", ".md"}}
@@ -57,6 +81,7 @@ def inspect_package(package):
               "Unexpected packaged sample files")
         for name, file in samples.items():
             check(archive.read(name) == file.read_bytes(), f"Outdated sample {name}")
+        check_guide_links(archive)
         check(archive.read(f"lib/net10.0/{NAME}.xml"), "Missing API documentation")
         return archive.read("lib/net10.0/" + DLL)
 

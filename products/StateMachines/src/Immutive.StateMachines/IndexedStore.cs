@@ -256,6 +256,7 @@ internal sealed class IndexedStore<S, I, E> : IDisposable where S : notnull wher
             Pending = final ? null : row
         };
         byte[] body = Frames.Encode(next);
+        Frames.CheckResolutionSize(row, body.Length);
         byte[] token = SHA256.HashData(body);
         if (final)
         {

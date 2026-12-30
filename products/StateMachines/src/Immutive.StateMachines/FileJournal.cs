@@ -58,7 +58,12 @@ public sealed partial class OperationJournal<TState, TInput, TEffect>
 
             // Construction consumes the log synchronously, leaving the stream at the append position.
             var journal = new OperationJournal<TState, TInput, TEffect>(resourceId, initial,
-                entry => Frames.Append(stream, Frames.Encode(entry)),
+                entry =>
+                {
+                    var body = Frames.Encode(entry);
+                    Frames.CheckResolutionSize(entry, body.Length);
+                    Frames.Append(stream, body);
+                },
                 Frames.Remaining<JournalEntry<TState, TInput, TEffect>>(stream)) { close = stream.Dispose };
             // A previous owner may have died after a complete write reached the OS but before its
             // flush returned. Flush validated records before using them for dispatch or confirmation.
@@ -111,6 +116,19 @@ internal static class Frames
         if (!EqualityComparer<T>.Default.Equals(value, Decode<T>(payload)))
             throw new InvalidDataException("Journal value changed during JSON round-trip.");
         return payload;
+    }
+
+    // A final receipt repeats the request key in the evidence. Check this before the
+    // intent becomes durable. Both storage adapters encode at least the whole plan.
+    // Small plans fit even if the entire plan were duplicated plus 4 KiB of metadata.
+    internal static void CheckResolutionSize<S, I, E>(in JournalEntry<S, I, E> plan, int encodedBytes)
+        where S : notnull where I : notnull where E : notnull
+    {
+        if (plan.Status != ExecutionStatus.Uncertain || encodedBytes <= (MaximumBytes - 4096) / 2) return;
+        var proof = new ResolutionEvidence(plan.Key, plan.Version, Resolution.NotAppliedAndFenced,
+            new string('x', 1024));
+        // Both outcome and status are single-digit JSON numbers for either resolution.
+        Encode(plan with { Status = ExecutionStatus.NotApplied, Evidence = proof });
     }
 
     internal static T Decode<T>(byte[] payload) where T : notnull

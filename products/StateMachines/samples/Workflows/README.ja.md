@@ -6,7 +6,7 @@
 
 ## 実行
 
-`products/StateMachines` で .NET 10 SDK と[ライブラリのビルド](../../README.ja.md)で作ったローカルパッケージを使います。以下の例は POSIX シェルと未使用の出力フォルダを想定します。4 コマンドは[コンソールの実行処理](Program.cs)を共有します。各業務のモデル、規則、出力はそれぞれの C# ファイルにあります。
+`products/StateMachines` で .NET 10 SDK と[ライブラリのビルド](../../README.ja.md)で作ったローカルパッケージを使います。nupkg だけを使う場合は[展開と復元の手順](../../README.ja.md#実行と導入)に従い、展開先で以下の `dotnet run` に `--no-restore` を加えます。例ごとに新しいフォルダを使います。以下の例は POSIX シェルと未使用の出力フォルダを想定します。4 コマンドは[コンソールの実行処理](Program.cs)を共有します。各業務のモデル、規則、出力はそれぞれの C# ファイルにあります。
 
 ### グリッドの編集
 
@@ -86,7 +86,7 @@ population,revision,size,selected_and_verified
 
 履歴と出力は、信頼できる 1 所有者がパスを固定してすべて保持します。[Output.cs](Output.cs) は一時ファイルの内容をディスクに書き出し、未使用の名前で発行します。外部作用はこの CSV の発行だけです。受信側は同期実行し、自動再送の安全性を宣言しません。応答を失ったら元の版を数値で指定し、同じ引数で再開します。上記の前提のもとで、未解決の依頼と発行済みのファイルがバイト単位で一致すれば確定できます。未解決の依頼に対応する出力の欠失や不一致、履歴の途中切れ、CSV のファイル名と記録の矛盾があれば停止します。フォルダを保全して正本と照合し、再試行目的で履歴を削除しないでください。
 
-発行の有無が不明なときは CLI が停止します。管理者は [CheckFencedOutput](../../tests/Workflows/Checks.cs) の例のようにライブラリを使って照合できます。
+発行の有無が不明なときは CLI が停止します。管理者は [CheckFencedOutput](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) の例のようにライブラリを使って照合できます。
 
 1. 同じモデル、操作と受信側で履歴を開きます。未解決の依頼のキーと版で `RequestReview` を呼び、`NeedsReview` を確認します。
 2. ファイルが一度も発行されず、処理中の書込みや遅れて届く依頼によって今後発行されることもないと独立に確認します。ファイルがないことや書込み途中の `.part` だけでは、どちらも証明できません。根拠がなければ保留します。
@@ -96,8 +96,10 @@ population,revision,size,selected_and_verified
 
 ## 実行例の検査
 
+この検査は[ソースツリー](https://github.com/Immutive/Immutive/tree/main/products/StateMachines)の `products/StateMachines` で実行します。
+
 ```sh
 dotnet run -c Release --project tests/Workflows
 ```
 
-[Checks.cs](../../tests/Workflows/Checks.cs) で、各規則に不正入力と競合、応答の遅延と消失、取消、独立した対象の処理、再送期限、外部障害と人による照合を試します。各出力の発行直後に子プロセスを強制終了して履歴を開き直し、末尾が欠けた記録と古い履歴も検査します。大量取込では 100 万件を 62 ページに分け、合計を照合します。別の検査では 2 ページ目の負数を拒否し、1 ページ目の変更が競合することを確かめます。訂正後に同じファイルを 2 回実行し、両方で 16,385 件、変換後の合計 32,774 を保ちます。
+[Checks.cs](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) で、各規則に不正入力と競合、応答の遅延と消失、取消、独立した対象の処理、再送期限、外部障害と人による照合を試します。各出力の発行直後に子プロセスを強制終了して履歴を開き直し、末尾が欠けた記録と古い履歴も検査します。大量取込では 100 万件を 62 ページに分け、合計を照合します。別の検査では 2 ページ目の負数を拒否し、1 ページ目の変更が競合することを確かめます。訂正後に同じファイルを 2 回実行し、両方で 16,385 件、変換後の合計 32,774 を保ちます。

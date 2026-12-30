@@ -50,4 +50,5 @@ await Faults.Run();
 Review.Test();
 ReviewFaults.Test();
 Serialization.Test();
+StorageLimits.Check();
 Search.Run(args.Length > 1 ? args[1] : null);

@@ -6,7 +6,7 @@ Edit a plan, simulate an actuator, aggregate readings or publish a report. Each 
 
 ## Run
 
-From `products/StateMachines`, use the .NET 10 SDK and the local package produced by the [library build](../../README.md). The examples below use a POSIX shell and unused output folders. The four commands share [the console host](Program.cs). Each has its own C# model, rule and output.
+From `products/StateMachines`, use the .NET 10 SDK and the local package produced by the [library build](../../README.md). With only the nupkg, follow the [extraction and restore steps](../../README.md#run-and-install), then add `--no-restore` to each `dotnet run` in the extracted folder. Use a fresh output folder for each example. The examples below use a POSIX shell and unused output folders. The four commands share [the console host](Program.cs). Each has its own C# model, rule and output.
 
 ### Edit a grid
 
@@ -86,7 +86,7 @@ Use `new` once for each empty, dedicated folder. Reopen with a numeric version, 
 
 The journal and outputs require one trusted owner, stable paths and intact files. [Output.cs](Output.cs) flushes a staged file and publishes it under an unused name. Publishing the CSV is the entire effect. The receiver runs synchronously and declares no safe automatic retry. After a lost response, reopen with the same numeric version and arguments. A pending request can be confirmed from its exact published bytes under these assumptions. A missing or inconsistent receipt for a pending request, partial log or unexpected set of CSV names stops execution. Keep the folder intact and reconcile with the authoritative records. Never delete the log to retry.
 
-If publication is uncertain, the CLI stops. An operator can use the library as shown in [CheckFencedOutput](../../tests/Workflows/Checks.cs).
+If publication is uncertain, the CLI stops. An operator can use the library as shown in [CheckFencedOutput](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs).
 
 1. Open the same journal with the same model, operation and receiver. Call `RequestReview` for the pending key and version. Wait for `NeedsReview`.
 2. Independently establish that the file was never published and that no outstanding writer or delayed request can still publish it. A missing file or an unfinished `.part` alone proves neither fact. Without evidence, keep the request pending.
@@ -96,8 +96,10 @@ Every closed version requires its CSV unless explicitly fenced, in which case it
 
 ## Check the examples
 
+Run this test from `products/StateMachines` in the [source checkout](https://github.com/Immutive/Immutive/tree/main/products/StateMachines).
+
 ```sh
 dotnet run -c Release --project tests/Workflows
 ```
 
-[Checks.cs](../../tests/Workflows/Checks.cs) exercises every rule with invalid and conflicting inputs, delayed and lost replies, cancellation, an independent resource, retry deadlines, external failure and manual review. A child process exits forcibly after each output is published. The test reopens the journal and also checks a truncated frame and an old prefix. The bulk test imports one million readings in 62 pages and checks the resulting sum. A second test rejects a negative reading on page two, refuses changes to page one and retries the corrected file twice. Both runs finish with exactly 16,385 readings and a scaled sum of 32,774.
+[Checks.cs](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) exercises every rule with invalid and conflicting inputs, delayed and lost replies, cancellation, an independent resource, retry deadlines, external failure and manual review. A child process exits forcibly after each output is published. The test reopens the journal and also checks a truncated frame and an old prefix. The bulk test imports one million readings in 62 pages and checks the resulting sum. A second test rejects a negative reading on page two, refuses changes to page one and retries the corrected file twice. Both runs finish with exactly 16,385 readings and a scaled sum of 32,774.
