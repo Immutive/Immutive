@@ -13,11 +13,11 @@ python3 -B analysis/Static/check.py
 python3 -B analysis/Static/check.py --repo /path/to/Immutive
 ```
 
-By default the script extracts the DLL from `packages/Immutive.StateMachines.0.1.0-alpha.4.nupkg`. Use `--package` to supply another path. It compiles the checkout's two analyzers and marker generators directly against the SDK's Roslyn assemblies in a temporary directory. No restore or installation of analyzer packages is involved. The check uses `ImmutableByDefault`, `PureByDefault` and checked arithmetic.
+By default the script extracts the DLL from `packages/Immutive.StateMachines.0.1.0-alpha.5.nupkg`. Use `--package` to supply another path. It compiles the checkout's two analyzers and marker generators directly against the SDK's Roslyn assemblies in a temporary directory. No restore or installation of analyzer packages is involved. The check uses `ImmutableByDefault`, `PureByDefault` and checked arithmetic.
 
 ## Reading the result
 
-[Recorded run](result.txt) with .NET SDK 10.0.405, net10.0 reference pack 10.0.16 and [analyzer sources at 9c7846e](https://github.com/Immutive/Immutive/tree/9c7846ef76c50e2cd3136ff5e43bca6a3e99107e8e80e558e76f781ac0e6e821/products). A successful script exit means the expected diagnostics and comparisons were reproduced. The original [business file](../../samples/Operations/Business.cs) is unchanged.
+[Recorded run](result.txt) with .NET SDK 10.0.405, net10.0 reference pack 10.0.16 and [analyzer sources at c708e0e](https://github.com/Immutive/Immutive/tree/c708e0e6abc4820ae434fae2c8305ed5c0670f538edac3cfe6b9925513ba56f5/products). A successful script exit means the expected diagnostics and comparisons were reproduced. The original [business file](../../samples/Operations/Business.cs) is unchanged.
 
 | Input | Observation |
 | --- | --- |

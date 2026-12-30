@@ -62,7 +62,7 @@ def check_readmes(path, package, binary):
     check(blocks[0] == blocks[1], "README code or output differs by language")
     examples = [body for lang, body in blocks[0] if lang == "csharp"]
     outputs = [body for lang, body in blocks[0] if lang == "text"]
-    check(len(examples) == len(outputs) == 5, "Expected five documented programs")
+    check(len(examples) == len(outputs) == 6, "Expected six documented programs")
     check(examples[0] == (ROOT / "samples/Counter/Program.cs").read_text(encoding="utf-8").strip(),
           "Counter source and README disagree")
     check(examples[1] == (ROOT / "samples/Recovery/Program.cs").read_text(encoding="utf-8").strip(),
@@ -71,6 +71,8 @@ def check_readmes(path, package, binary):
           "Local source and README disagree")
     check(examples[3] == (ROOT / "samples/Indexed/Program.cs").read_text(encoding="utf-8").strip(),
           "Indexed source and README disagree")
+    check(examples[4] == (ROOT / "samples/Group/Program.cs").read_text(encoding="utf-8").strip(),
+          "Group source and README disagree")
     project = f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -105,7 +107,7 @@ Decision<int, string>.Accept(1, 42);
     for line in (3, 4):
         check(failure.returncode and re.search(rf"Program.cs\({line},\d+\): error CS1503", failure.stdout),
               failure.stdout + failure.stderr)
-    print("Both READMEs matched. Five independent apps passed. Wrong command and effect rejected.")
+    print("Both READMEs matched. Six independent apps passed. Wrong command and effect rejected.")
 
 
 def measure(folder, dll):
@@ -167,7 +169,7 @@ def main():
         binary = inspect_package(package)
         check_readmes(work.parent / "standalone", package, binary)
         for app in ("samples/Counter", "samples/Operations", "samples/Recovery", "samples/Local", "samples/Indexed",
-                    "tests/Contracts", "tests/Recovery"):
+                    "samples/Group", "tests/Contracts", "tests/Recovery"):
             dll = build(work / app, next((work / app).glob("*.csproj")).stem, binary)
             subprocess.run(["dotnet", dll], cwd=work, check=True, timeout=60)
         subprocess.run([sys.executable, "-B", "tests/Recovery/restart.py", dll], cwd=work,
@@ -181,6 +183,12 @@ def main():
         indexed = build(work / "tests/IndexedCrash", "IndexedCrash", binary)
         subprocess.run([sys.executable, "-B", "tests/IndexedCrash/check.py", indexed], cwd=work,
                        check=True, timeout=300)
+        group_crash = build(work / "tests/GroupCrash", "GroupCrash", binary)
+        subprocess.run([sys.executable, "-B", "tests/GroupCrash/check.py", group_crash], cwd=work,
+                       check=True, timeout=300)
+        for name in ("GroupContracts", "GroupEdges", "GroupCost"):
+            group_app = build(work / "tests" / name, name, binary)
+            subprocess.run(["dotnet", group_app], cwd=work, check=True, timeout=120)
         hand = build(work / "tests/IndexedCost", "IndexedCost", binary)
         subprocess.run(["dotnet", hand], cwd=work, check=True, timeout=120)
         scale = build(work / "tests/IndexedScale", "IndexedScale", binary)
@@ -206,6 +214,13 @@ def main():
         if options.measure:
             disk_cost = build(work / "tests/DiskCost", "DiskCost", binary)
             samples = run(work, "dotnet", disk_cost, env=dict(os.environ, DOTNET_TieredCompilation="0"))
+            options.measure.mkdir(parents=True, exist_ok=True)
+            raw = options.measure.resolve() / "group-cost.csv"
+            with raw.open("w", encoding="utf-8") as stream:
+                subprocess.run(["dotnet", group_app, "--measure", raw.parent], cwd=work, check=True,
+                               stdout=stream, env=dict(os.environ, DOTNET_TieredCompilation="0"), timeout=600)
+            summary = run(work, sys.executable, "-B", "tests/GroupCost/summarize.py", raw)
+            (options.measure / "group-cost-summary.csv").write_text(summary + "\n", encoding="utf-8")
             measure(options.measure, benchmark)
             raw = options.measure.resolve() / "indexed-cost.csv"
             raw.write_text(run(work, "dotnet", hand, "--measure",

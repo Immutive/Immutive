@@ -13,11 +13,11 @@ python3 -B analysis/Static/check.py
 python3 -B analysis/Static/check.py --repo /path/to/Immutive
 ```
 
-既定では `packages/Immutive.StateMachines.0.1.0-alpha.4.nupkg` から DLL を取り出します。別の場所にある場合は `--package` でファイルを指定します。作業用の一時ディレクトリで、チェックアウトにある2つの解析器と属性の生成器を SDK の Roslyn に対して直接コンパイルします。解析器のパッケージの復元やインストールは不要です。`ImmutableByDefault`、`PureByDefault` と算術オーバーフロー検査を有効にします。
+既定では `packages/Immutive.StateMachines.0.1.0-alpha.5.nupkg` から DLL を取り出します。別の場所にある場合は `--package` でファイルを指定します。作業用の一時ディレクトリで、チェックアウトにある2つの解析器と属性の生成器を SDK の Roslyn に対して直接コンパイルします。解析器のパッケージの復元やインストールは不要です。`ImmutableByDefault`、`PureByDefault` と算術オーバーフロー検査を有効にします。
 
 ## 結果の読み方
 
-[測定記録](result.txt) は .NET SDK 10.0.405、net10.0 参照パック 10.0.16、[9c7846e の解析器ソース](https://github.com/Immutive/Immutive/tree/9c7846ef76c50e2cd3136ff5e43bca6a3e99107e8e80e558e76f781ac0e6e821/products) で取得しました。スクリプトの成功は、期待した診断と比較結果を再現できたことを意味します。[元の業務ファイル](../../samples/Operations/Business.cs) は変更しません。
+[測定記録](result.txt) は .NET SDK 10.0.405、net10.0 参照パック 10.0.16、[c708e0e の解析器ソース](https://github.com/Immutive/Immutive/tree/c708e0e6abc4820ae434fae2c8305ed5c0670f538edac3cfe6b9925513ba56f5/products) で取得しました。スクリプトの成功は、期待した診断と比較結果を再現できたことを意味します。[元の業務ファイル](../../samples/Operations/Business.cs) は変更しません。
 
 | 入力 | 結果 |
 | --- | --- |

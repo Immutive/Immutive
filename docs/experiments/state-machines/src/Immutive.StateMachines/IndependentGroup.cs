@@ -108,14 +108,21 @@ public sealed class IndependentGroup<S, I, E> : IDisposable
         }
         try
         {
+            if (requests.Length == 0) return results;
+            if (requests.Length == 1)
+            {
+                var only = requests[0];
+                var member = Validate(only);
+                results[0] = member.Runner.SubmitOne(only);
+                return results;
+            }
+
             // Snapshot before running any caller code, even a validation delegate.
             var ready = requests.AsSpan().ToArray();
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (var request in ready)
             {
-                Get(request.ResourceId);
-                ArgumentException.ThrowIfNullOrWhiteSpace(request.RequestId);
-                ArgumentNullException.ThrowIfNull(request.Input);
+                Validate(request);
                 if (!seen.Add(request.ResourceId))
                     throw new ArgumentException("Only one request per resource is allowed.", nameof(requests));
             }
@@ -156,6 +163,13 @@ public sealed class IndependentGroup<S, I, E> : IDisposable
             return results;
         }
         finally { owner.Exit(); }
+    }
+
+    private Member Validate(Submission<I> request)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.RequestId);
+        ArgumentNullException.ThrowIfNull(request.Input);
+        return Get(request.ResourceId);
     }
 
     /// <summary>Release both files after any in-flight operation has ended.</summary>

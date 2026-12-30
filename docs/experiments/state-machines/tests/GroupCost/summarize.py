@@ -25,8 +25,8 @@ def summarize(path):
             stride = width or 1
             commits = 2 * (jobs // stride)
             bursts, first, waits, allocations = [], [], [], []
-            for trial in range(1, 9):
-                pos = (widths if trial % 2 else widths[::-1]).index(width) + 1
+            for trial in range(1, 43):
+                pos = (widths.index(width) - trial) % len(widths) + 1
                 trial_waits = []
                 for job in range(1, jobs + 1):
                     key = (jobs, delay, trial, width, job)

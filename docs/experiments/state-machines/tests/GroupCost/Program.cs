@@ -37,11 +37,10 @@ internal static class Program
                     (8, 50) => [0, 4, 8],
                     _ => [0, jobs]
                 };
-                for (int trial = 0; trial <= (measure ? 8 : 0); trial++)
+                for (int trial = 0; trial <= (measure ? 42 : 0); trial++)
                 {
-                    Array.Reverse(widths);
                     for (int i = 0; i < widths.Length; i++)
-                        Run(dir.FullName, jobs, delay, trial, i + 1, widths[i]);
+                        Run(dir.FullName, jobs, delay, trial, i + 1, widths[(i + trial) % widths.Length]);
                 }
             }
             if (!measure) Console.WriteLine("Group commits, dispatch order, results and historical lookups passed.");

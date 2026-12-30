@@ -123,6 +123,17 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
         finally { journal.Exit(); }
     }
 
+    // The group already owns the writer. A singleton needs the same duplicate policy
+    // as a larger ready set, without staging two collections of length one.
+    internal Execution<TState> SubmitOne(Submission<TInput> request)
+    {
+        if (!Prepare(request.RequestId, request.ExpectedVersion, request.Input,
+            out var entry, out var result, batch: true)) return result;
+        journal.Save(entry);
+        if (contract != receiver.Contract) return result;
+        return Finish(entry, receiver.Apply(entry.Key, entry.Effect, default));
+    }
+
     private static Execution<TState> Busy() =>
         new(ExecutionStatus.Busy, default!, "This resource has unfinished work.");
 

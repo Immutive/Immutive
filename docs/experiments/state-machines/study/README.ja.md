@@ -13,7 +13,7 @@ python3 -B study/measure.py
 ```sh
 python3 -B study/measure.py \
   --baseline /path/to/Immutive.StateMachines.0.1.0-alpha.2.nupkg \
-  --candidate packages/Immutive.StateMachines.0.1.0-alpha.4.nupkg \
+  --candidate packages/Immutive.StateMachines.0.1.0-alpha.5.nupkg \
   --output artifacts/study
 ```
 
