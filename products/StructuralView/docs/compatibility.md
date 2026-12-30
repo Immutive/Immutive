@@ -8,6 +8,8 @@ For an error that spans several rows, use [`EditTargets.Rows`](../src/Structural
 
 Use `EditRowView.Search` to search several permitted text columns at once. A row must match at least one of them and all active column filters. Pass an empty string to clear only the search. Project the rows again after a permission change. Losing copy access to a search column clears the whole search on projection.
 
+To inspect rules with Invariants 1.2.0, rebuild models and consumers together. Existing factories still work. [Check rules for one changed field](../src/Immutive.Invariants/README.md#check-rules-for-one-changed-field)
+
 ## Using the Invariants 1.1.0 build
 
 StructuralView 1.1.0 still accepts Invariants 1.0.0. For [quantity suggestions](../src/Immutive.Invariants/README.md#find-the-nearest-order-quantity), reference the 1.1.0 build of `Immutive.Invariants` directly and rebuild models and callers together. Existing `Create` and `TryCreate` calls need no changes. A search with no matches and `IsComplete == false` leaves feasibility unknown. Keep the original order until the user accepts a suggestion and the application rechecks stock.

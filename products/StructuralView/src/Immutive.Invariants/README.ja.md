@@ -12,15 +12,15 @@
 
 ## モデルのプロジェクトに導入する
 
-[GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.1.0) から `Immutive.Invariants.1.1.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
+[GitHub Release 1.2.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.2.0) から `Immutive.Invariants.1.2.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
 
-**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.1.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
+**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.2.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
 
 **既存のプロジェクトや複数の取得元を使う場合。** 既存の取得元と割り当てを残します。`--source` でフォルダーを一つだけ指定すると、その復元では設定済みの取得元が使われず、他のパッケージを取得できない場合があります。
 
 1. このパッケージだけを置く信頼できるフォルダーを用意します。ここではリポジトリの `NuGet.Config` と同じ階層の `./packages` にファイルを置き、`packageSources` に `<add key="invariants" value="./packages" />` を追加します。この節に `<clear />` があれば、その後に追加します。それより前の取得元は消去されます。
 2. Package Source Mapping が有効なら、`packageSourceMapping` に `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` を追加します。この節でも `<clear />` があれば、その後に追加します。両方で同じ未使用のキーを使います。この ID だけを割り当て、既存の依存は元の許可済みの取得元から復元します。中央管理で複数の取得元を使い、割り当てがない場合は `NU1507` が発生することがあります。その場合も割り当てを設定し、既存の直接・推移依存を含めて承認済みの取得元に対応付けます。ほかの取得元にも同じ ID が明示されている場合は、どこから復元するかを先に確認してください。
-3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.1.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.1.0" />` だけを追加します。
+3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.2.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.2.0" />` だけを追加します。
 4. モデルのプロジェクトで `--source` を付けずに `dotnet restore` を実行します。再復元に備え、ビルド環境にも同じフォルダーとファイルを用意します。`NU1100` に Package Source Mapping と表示されたら、対象フレームワークを変更する前に、表示された ID、取得元のキーとフォルダーを確認します。割り当てを直して再実行します。
 
 ## 生成されたファクトリを試す
@@ -103,7 +103,7 @@ StructuralView ではモデルの `[StructureDisplayResource(typeof(Text))]` で
 
 ## 希望に最も近い受注可能な数量を探す
 
-**1.1.0 が必要です。** 入手した `Immutive.Invariants.1.1.0.nupkg` か、上の手順でビルドしたファイルを使います。バージョンの集中管理やソースのマッピングがない新しいコンソールプロジェクトでは、ファイルを `./packages` に置いて `dotnet package add Immutive.Invariants --version 1.1.0 --source ./packages` を実行します。既存プロジェクトでは上の導入手順で版を `1.1.0` に読み替えます。コンソールプロジェクトの `Program.cs` を次のコードに置き換えてください。
+**1.1.0 以降で使えます。** 入手した `Immutive.Invariants.1.2.0.nupkg` か、上の手順でビルドしたファイルを使います。バージョンの集中管理やソースのマッピングがない新しいコンソールプロジェクトでは、ファイルを `./packages` に置いて `dotnet package add Immutive.Invariants --version 1.2.0 --source ./packages` を実行します。既存プロジェクトでは上の導入手順で版を `1.2.0` に読み替えます。コンソールプロジェクトの `Program.cs` を次のコードに置き換えてください。
 
 希望は 41 個、在庫は 40 個、単価は 395 円、予算は 15,548 円です。3 個単位で販売します。受注時の判定と同じ規則を使い、受注画面で希望に最も近い数量を提案できます。
 
@@ -149,6 +149,46 @@ public sealed partial class OrderLine
 `Scan` は任意の入力列と、参照型のモデルを返すファクトリを受け取ります。`maxChecks` は 0 以上、`maxMatches` は 1 以上（既定値は `int.MaxValue`）です。判定する入力ごとにファクトリを 1 回呼びます。どちらかの上限に達すると、末尾かどうかを確かめるために列挙をもう 1 回進めることがあります。その入力ではファクトリを呼びません。読み出すと要素が消えるキューなどを避け、副作用のない入力列を使ってください。保持する結果を絞るには採用件数に小さい上限を指定します。採用が 0 件の場合や、採用上限を 1 件にした場合は、複数の候補を蓄える中間リストを作りません。`cancellationToken` で取り消すと `OperationCanceledException` が発生します。
 
 全件を判定したときも、結論は渡した入力列の範囲に限られます。変更してよい項目と探索範囲はアプリで決めます。注文を変更する前に顧客の同意を得て、保存時に在庫と予算を再確認してください。
+
+## 変更した項目に関係する規則を調べる
+
+Invariants 1.2.0 では、開始時刻を変更したときに、開始の範囲と終了との前後関係だけを確認できます。モデルに `GenerateRules = true` を指定し、次の例を新しいコンソールの `Program.cs` で実行してください。
+
+```csharp
+using System;
+using System.ComponentModel.DataAnnotations;
+using System.Linq;
+using Immutive.Invariants;
+
+var input = new Window.Input(Start: 30, End: 20);
+foreach (var rule in Window.Rules.Where(r => r.Members.Contains(nameof(Window.Start))))
+    Console.WriteLine($"{rule.Code} {rule.IsSatisfied(input)}");
+
+var (model, violations) = input.Evaluate();
+Console.WriteLine(model is null ? violations[0].Code : "OK");
+
+[GenerateInvariantFactory(GenerateRules = true)]
+public sealed partial class Window
+{
+    [Range(0, 60)] public int Start { get; }
+    [Range(0, 60)] public int End { get; }
+
+    [Invariant(nameof(Start), nameof(End), Code = "Order")]
+    private static bool Ordered(int start, int end) => start <= end;
+}
+```
+
+```text
+RangeAttribute True
+Order False
+Order
+```
+
+開始の範囲は満たしますが、終了を超えています。`Rules` の要素は宣言ごとに 1 件です。必須と範囲をプロパティ順に、続いて独自規則を宣言順に返します。`Code` と引数順の `Members` が同じ宣言もあります。番号を永続化せず、関係する宣言をすべて調べます。入力項目と編集を許可する欄は区別してください。
+
+`Input` は未検証の値です。`IsSatisfied` は成立なら true、違反なら false、必須参照が null で独自規則を呼べないときは null を返します。必須検査自体は false です。例外は呼び出し側に伝わります。選んだ規則が通っても全体が正しいとは限りません。確定時は `Evaluate()` で `TryCreate` を 1 回呼び、モデルと全違反を受け取ります。個別判定済みの規則も再実行します。結果を保持すれば表示のために再検証する必要はありません。入力が変われば新しい値で評価してください。
+
+既定では追加のコードを生成しません。有効にすると生成量が増えます。型とメンバーの名前に `Input`、`Rules`、プロパティ名に `Evaluate` は使えません。同名の外部型は完全修飾してください。
 
 ## 対象モデル
 

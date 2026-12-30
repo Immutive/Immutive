@@ -35,6 +35,12 @@
     "run": 52805236885,
     "attempt": 1
   },
+  "invariants/v1.2.0": {
+    "commit": "dc81980b834415687d5456e47f6c83774e7d6cdebb3821082935d9d6fdb1fd59",
+    "release_sha256": "fa516ef585cbde3b9ae8b238700ae29402d47b61beecbc8cdcd92d3c1e600c46",
+    "run": 52821017802,
+    "attempt": 1
+  },
   "structuralview/v1.0.0": {
     "commit": "7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc",
     "release_sha256": "619093d83bd34507c18c2ed5f92d201c67efcf3d44c7305caeba8ed881c1cf98",
@@ -69,6 +75,12 @@
     "commit": "5c37431a122fba0f3ef36a1fd84262979115e223119a5b356651c14d46ea8f20",
     "release_sha256": "4231f80415d6c1ccfd8e7e1b6c237acd4724ce1191759a387e0b507dffc0f431",
     "run": 52639510280,
+    "attempt": 1
+  },
+  "valuecollections/v1.1.2": {
+    "commit": "fdb1cc93d6dd6d0ca5f1150a438b75668c540591567b6dadcf9867e13d347ec2",
+    "release_sha256": "4128ef60dd7a7b9d0f134cd618256cb056e0e131f71d574eaadcbd189726fa6a",
+    "run": 52817232124,
     "attempt": 1
   }
 }

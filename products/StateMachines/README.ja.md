@@ -1,6 +1,6 @@
 # Immutive.StateMachines
 
-[English](README.md) · .NET 10 · 0.1.0-rc.2 · ローカル検証用のリリース候補
+[English](README.md) · .NET 10 · 0.1.0-rc.3 · ローカル検証用のリリース候補
 
 普通の C# で判断を一度定義し、外部操作の応答が消えても、再送できる条件を確認してから復旧できます。
 
@@ -48,6 +48,14 @@ foreach (var delta in new[] { 1, 1, 0, -1 })
 
 `isValid` を省くと状態の制約検査はありません。型引数は非 null です。状態、入力、外部操作の記述は内部まで不変にし、判断と制約は純粋な関数にしてください。参照先を変更してしまうコードを自動検出したり、元に戻したりする機能はありません。例外は呼び出し側に伝わります。
 
+## 設計した状態機械を検査する
+
+「一度承認すれば、編集した後でも公開できる」という誤りを見つけるには、承認と公開の間に編集を挟む必要があります。[報告書の例](samples/Verification/Program.cs) は、実行用の判断にこの誤りを入れ、最短の反例 `Approve → Edit → Publish` を修正前後の両方で再生します。全操作を拒否しても禁止事項は守れるので、公開できることも検査します。
+
+上のカウンターなら `using Immutive.StateMachines.Verification;` を先頭に加え、`var model = counter.Explore([-1, 0, 1], maxStates: 4);` で指定した入力だけを調べます。`model.CanReach(s => s == 0)` は `Satisfied` と最短列 `[-1, -1]` を返します。上限で探索が止まり、結論が出なければ `Inconclusive` です。アプリ本体から検査を呼び出す必要はありません。
+
+[予約と取消](samples/Verification/Booking.cs) では、定員を守っても満員から戻れない誤りが見つかります。[モデル検査の前提と結果](API.ja.md#有限状態のモデル検査) で、操作の選び方、履歴の扱い、保証範囲を確認してください。
+
 ## 保存を見送ってもやり直せるようにする
 
 入力の検査がすでにある場合は、確定した値を `History<T>` に渡すだけで編集履歴を持てます。12 を取り消して 10 に戻り、8 を候補にします。
@@ -78,6 +86,7 @@ Console.WriteLine($"{proposal.Current} {proposal.CanRedo}");
 ```sh
 dotnet run --project samples/Counter -c Release
 dotnet run --project samples/Edits -c Release
+dotnet run --project samples/Verification -c Release
 dotnet run --project samples/Operations -c Release
 dotnet run --project samples/Recovery -c Release
 dotnet run --project samples/Local -c Release
@@ -91,7 +100,7 @@ dotnet run --project samples/Group -c Release
 既存の .NET 10 プロジェクトでは、`/path/to/packages` を nupkg のあるディレクトリの絶対パスに置き換えます。今後の新規復元でもそのフォルダーを NuGet のソースに含めてください。角括弧でパッケージの版を固定します。NuGet の追加依存はありません。索引版と倉庫の例、一括検証は Linux と libsqlite3.so.0（SQLite 3.37 以降）を使います。
 
 ```sh
-dotnet add package Immutive.StateMachines --version "[0.1.0-rc.2]" --source /path/to/packages
+dotnet add package Immutive.StateMachines --version "[0.1.0-rc.3]" --source /path/to/packages
 ```
 
 **nupkg だけで試す場合** は、書き込み可能な新しいフォルダーに展開し、[Directory.Build.props](Directory.Build.props) と `samples` の位置関係を保ちます。パッケージには復元元の設定がないため、展開したフォルダーで元の nupkg の保存先を指定します。別の例を試すときも、プロジェクトごとに復元して `--no-restore` で実行します。
@@ -467,7 +476,7 @@ readonly struct CounterRule : ITransitionRule<int, int>
 
 ```sh
 python3 -B verify.py
-python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.2.nupkg
+python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.3.nupkg
 python3 -B verify.py --measure artifacts/measurements
 python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 ```

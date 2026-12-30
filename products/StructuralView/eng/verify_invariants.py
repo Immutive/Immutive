@@ -111,6 +111,8 @@ def check_diagnostics(app, build, env, *, standalone, floor=False):
             "using Immutive.Invariants; using System.ComponentModel.DataAnnotations;\n"
             f"namespace Allowed;\n{controls}\n", encoding="utf-8")
         cases.update({
+            "RuleNames": ("INV001", model("public int Input { get; }").replace(
+                "Factory]", "Factory(GenerateRules = true)]")),
             "Slots": ("INV004", model(
                 "[Invariant(nameof(Value))] static bool Above(int n) => ((n > 9));")),
             "Shipment": ("INV004", model(
