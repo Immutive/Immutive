@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- The local SDK rejects SHA-256 Git revisions in Source Link. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <Version>0.1.0-alpha.1</Version>
+    <Authors>Immutive</Authors>
+    <Description>Find the first running total outside a range after a correction to an immutable sequence of signed integers. Local research package.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../README.md;../README.ja.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
