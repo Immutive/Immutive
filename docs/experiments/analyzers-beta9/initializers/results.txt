@@ -1,0 +1,8 @@
+Original population 469
+Overlapping features Counter({'instance': 376, 'non-scalar-input': 336, 'generic-owner': 309, 'non-scalar-result': 279, 'void': 25, 'by-reference': 19, 'generic-method': 18, 'virtual': 4})
+New outcomes Counter({'PURE003': 469})
+First remaining reasons Counter({'type initialization may have effects': 453, 'unsupported signature or dispatch': 16})
+Changes by file and remaining classification
+6 products/StructuralView/src/StructuralView/Engine/BclCollectionPolicies.cs PURE003 unsupported signature or dispatch
+8 products/StructuralView/src/StructuralView/Engine/Runtime/MemberNodes.cs PURE003 unsupported signature or dispatch
+2 products/StructuralView/src/StructuralView/Engine/Runtime/ProjectionTraversal.cs PURE003 unsupported signature or dispatch

@@ -1,0 +1,14 @@
+{
+  "revision": "beta.8",
+  "runtime": "11.0.1",
+  "roslyn": "5.12.0.0",
+  "source": "87ED79F6CF595A4B3EBA589C135558F04F8F2BCED4960784974E5C2991F7FD87",
+  "analyzer": "A696E348EC30E4116297F74C75BF65EB447500C75AC43547C0EFDA50ECF7FF37",
+  "results": {
+    "original": "PURE003 Cannot verify Group.OriginalPosition (unsupported signature or dispatch: receiver is not a verified read-only input)",
+    "mutable": "PURE003 Cannot verify Group.OriginalPosition (unsupported signature or dispatch: receiver is not a verified read-only input)",
+    "clock": "PURE001 Group.OriginalPosition reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+    "new identifier": "PURE001 Group.OriginalPosition reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+    "same input": "PURE003 Cannot verify Group.OriginalPosition (unsupported signature or dispatch: receiver is not a verified read-only input)"
+  }
+}

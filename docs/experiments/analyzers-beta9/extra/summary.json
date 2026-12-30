@@ -1,0 +1,273 @@
+{
+  "Packages": [
+    {
+      "Package": "Immutive.Purity.1.0.0-beta.8.nupkg",
+      "Sha256": "4b6f4d9178b87478329c748971cd36016bc66e4652d88c2911c8278b6a0755ad",
+      "Analyzer": "1.0.0-beta.8+c5637d6b0f67f8ea9bff857332438eb233d5edf4c0823a4e2d93385df30a9506"
+    },
+    {
+      "Package": "Immutive.Purity.1.0.0-beta.9.nupkg",
+      "Sha256": "c15b4b3aa57e68a6c211418ffa8d681e8b7ad22cd66f12c9b0cdaf92b777160f",
+      "Analyzer": "1.0.0-beta.9+c1ec8b0f5c35d440343fe946ddef2201c5f9dcd0d2c413b4909f7152c81a2937"
+    }
+  ],
+  "Roslyn": "5.12.0.0",
+  "Runtime": "11.0.1",
+  "InjectedPerRun": {
+    "clock": 1,
+    "guid": 1,
+    "mutable": 1,
+    "indirect": 1
+  },
+  "Projects": {
+    "Immutive.Optimize": {
+      "Files": 3,
+      "SourcesDigest": "01afc0a8b69942434cb330ff96017b2d897e7f5a6a22b81559667723271cd1a6",
+      "Methods": 16,
+      "Baseline": {
+        "MethodsDigest": "195cfa144bdd23b760c43e45db1f38ec280b07a88d050ed1e3fdcb6cd93b639e",
+        "Diagnostics": {
+          "PURE001": 6,
+          "PURE003": 10
+        },
+        "Reasons": {
+          "unsupported signature or dispatch": 10
+        },
+        "SignatureDetails": {
+          "generic method constraints or shape": 2,
+          "parameter": 8
+        }
+      },
+      "Candidate": {
+        "MethodsDigest": "195cfa144bdd23b760c43e45db1f38ec280b07a88d050ed1e3fdcb6cd93b639e",
+        "Diagnostics": {
+          "PURE001": 6,
+          "PURE003": 10
+        },
+        "Reasons": {
+          "unsupported signature or dispatch": 10
+        },
+        "SignatureDetails": {
+          "generic method constraints or shape": 2,
+          "parameter": 8
+        }
+      }
+    },
+    "Immutive.StateMachines": {
+      "Files": 14,
+      "SourcesDigest": "aa241a545bd87ef2e0b828a385c485987ff475f980f77b71e08c6a8140e53d64",
+      "Methods": 117,
+      "Baseline": {
+        "MethodsDigest": "318af7fac660ffb9e7c357e02d555aefd8bc282ba71e1e9a8e37fdc2cd79dcad",
+        "Diagnostics": {
+          "PURE001": 1,
+          "PURE002": 4,
+          "PURE003": 112
+        },
+        "Reasons": {
+          "type initialization may have effects": 37,
+          "unsupported RecursivePattern": 1,
+          "unsupported UsingDeclaration": 1,
+          "unsupported signature or dispatch": 73
+        },
+        "SignatureDetails": {
+          "asynchronous method": 1,
+          "by-reference parameter": 7,
+          "generic method constraints or shape": 1,
+          "parameter": 36,
+          "receiver is not a verified read-only input": 23,
+          "result is not a verified value": 1,
+          "result is not a verified value (unverified type argument 'TState' of 'Decision')": 2,
+          "result is not a verified value (unverified type argument 'TState' of 'Execution')": 1,
+          "virtual or abstract member": 1
+        }
+      },
+      "Candidate": {
+        "MethodsDigest": "761ca92a1b245cbdcaa56fe83c1b9d0682517e624d9561c97bbc17a3fd4ef7bc",
+        "Diagnostics": {
+          "PURE001": 1,
+          "PURE002": 9,
+          "PURE003": 107
+        },
+        "Reasons": {
+          "type initialization may have effects": 37,
+          "unsupported RecursivePattern": 1,
+          "unsupported UsingDeclaration": 1,
+          "unsupported signature or dispatch": 68
+        },
+        "SignatureDetails": {
+          "asynchronous method": 1,
+          "by-reference parameter": 7,
+          "generic method constraints or shape": 1,
+          "parameter": 33,
+          "receiver is not a verified read-only input": 23,
+          "result is not a verified value": 1,
+          "result is not a verified value (unverified type argument 'TState' of 'Execution')": 1,
+          "virtual or abstract member": 1
+        }
+      }
+    }
+  },
+  "OverlappingFeatures": {
+    "instance": {
+      "Baseline": {
+        "PURE001": 2,
+        "PURE002": 3,
+        "PURE003": 87
+      },
+      "Candidate": {
+        "PURE001": 2,
+        "PURE002": 3,
+        "PURE003": 87
+      }
+    },
+    "generic-owner": {
+      "Baseline": {
+        "PURE001": 3,
+        "PURE003": 81
+      },
+      "Candidate": {
+        "PURE001": 3,
+        "PURE002": 5,
+        "PURE003": 76
+      }
+    },
+    "generic-method": {
+      "Baseline": {
+        "PURE003": 11
+      },
+      "Candidate": {
+        "PURE003": 11
+      }
+    }
+  },
+  "Changes": [
+    {
+      "Project": "Immutive.StateMachines",
+      "File": "products/StateMachines/src/Immutive.StateMachines/Decision.cs",
+      "Line": 16,
+      "Column": 36,
+      "Method": "Immutive.StateMachines.Decision<TState>.Accept(TState)",
+      "Result": "Immutive.StateMachines.Decision<TState>",
+      "Features": [
+        "generic-owner",
+        "non-scalar-input",
+        "non-scalar-result"
+      ],
+      "Before": {
+        "Diagnostic": "PURE003",
+        "Reason": "unsupported signature or dispatch",
+        "SignatureDetail": "parameter",
+        "Message": "Cannot verify Decision.Accept (unsupported signature or dispatch: parameter 'next' is not a verified input)"
+      },
+      "After": {
+        "Diagnostic": "PURE002",
+        "Reason": null,
+        "SignatureDetail": null,
+        "Message": "Decision.Accept may throw (ArgumentNullException.ThrowIfNull)"
+      }
+    },
+    {
+      "Project": "Immutive.StateMachines",
+      "File": "products/StateMachines/src/Immutive.StateMachines/Decision.cs",
+      "Line": 23,
+      "Column": 36,
+      "Method": "Immutive.StateMachines.Decision<TState>.Reject(string)",
+      "Result": "Immutive.StateMachines.Decision<TState>",
+      "Features": [
+        "generic-owner",
+        "non-scalar-result"
+      ],
+      "Before": {
+        "Diagnostic": "PURE003",
+        "Reason": "unsupported signature or dispatch",
+        "SignatureDetail": "result is not a verified value (unverified type argument 'TState' of 'Decision')",
+        "Message": "Cannot verify Decision.Reject (unsupported signature or dispatch: result is not a verified value (unverified type argument 'TState' of 'Decision'))"
+      },
+      "After": {
+        "Diagnostic": "PURE002",
+        "Reason": null,
+        "SignatureDetail": null,
+        "Message": "Decision.Reject may throw (ArgumentException.ThrowIfNullOrWhiteSpace)"
+      }
+    },
+    {
+      "Project": "Immutive.StateMachines",
+      "File": "products/StateMachines/src/Immutive.StateMachines/Decision.cs",
+      "Line": 39,
+      "Column": 45,
+      "Method": "Immutive.StateMachines.Decision<TState, TEffect>.Accept(TState, TEffect)",
+      "Result": "Immutive.StateMachines.Decision<TState, TEffect>",
+      "Features": [
+        "generic-owner",
+        "non-scalar-input",
+        "non-scalar-result"
+      ],
+      "Before": {
+        "Diagnostic": "PURE003",
+        "Reason": "unsupported signature or dispatch",
+        "SignatureDetail": "parameter",
+        "Message": "Cannot verify Decision.Accept (unsupported signature or dispatch: parameter 'next' is not a verified input)"
+      },
+      "After": {
+        "Diagnostic": "PURE002",
+        "Reason": null,
+        "SignatureDetail": null,
+        "Message": "Decision.Accept may throw (ArgumentNullException.ThrowIfNull)"
+      }
+    },
+    {
+      "Project": "Immutive.StateMachines",
+      "File": "products/StateMachines/src/Immutive.StateMachines/Decision.cs",
+      "Line": 46,
+      "Column": 45,
+      "Method": "Immutive.StateMachines.Decision<TState, TEffect>.Reject(string)",
+      "Result": "Immutive.StateMachines.Decision<TState, TEffect>",
+      "Features": [
+        "generic-owner",
+        "non-scalar-result"
+      ],
+      "Before": {
+        "Diagnostic": "PURE003",
+        "Reason": "unsupported signature or dispatch",
+        "SignatureDetail": "result is not a verified value (unverified type argument 'TState' of 'Decision')",
+        "Message": "Cannot verify Decision.Reject (unsupported signature or dispatch: result is not a verified value (unverified type argument 'TState' of 'Decision'))"
+      },
+      "After": {
+        "Diagnostic": "PURE002",
+        "Reason": null,
+        "SignatureDetail": null,
+        "Message": "Decision.Reject -> Decision.Reject may throw (ArgumentException.ThrowIfNullOrWhiteSpace)"
+      }
+    },
+    {
+      "Project": "Immutive.StateMachines",
+      "File": "products/StateMachines/src/Immutive.StateMachines/Decision.cs",
+      "Line": 58,
+      "Column": 40,
+      "Method": "Immutive.StateMachines.StepResult<TState>.Declined(TState, string?)",
+      "Result": "Immutive.StateMachines.StepResult<TState>",
+      "Features": [
+        "generic-owner",
+        "non-scalar-input",
+        "non-scalar-result"
+      ],
+      "Before": {
+        "Diagnostic": "PURE003",
+        "Reason": "unsupported signature or dispatch",
+        "SignatureDetail": "parameter",
+        "Message": "Cannot verify StepResult.Declined (unsupported signature or dispatch: parameter 'source' is not a verified input)"
+      },
+      "After": {
+        "Diagnostic": "PURE002",
+        "Reason": null,
+        "SignatureDetail": null,
+        "Message": "StepResult.Declined may throw (explicit throw)"
+      }
+    }
+  ],
+  "CheckedChanges": {
+    "Baseline": [],
+    "Candidate": []
+  }
+}

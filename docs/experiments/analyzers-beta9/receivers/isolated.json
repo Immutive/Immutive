@@ -1,0 +1,14 @@
+{
+  "revision": "candidate",
+  "runtime": "11.0.1",
+  "roslyn": "5.12.0.0",
+  "source": "87ED79F6CF595A4B3EBA589C135558F04F8F2BCED4960784974E5C2991F7FD87",
+  "analyzer": "AE9E2138A6B804E8064FE1506CAF03DBA5E616818C831D34C559E2E8E49954A9",
+  "results": {
+    "original": "PURE002 Group.OriginalPosition may throw (collection index may be out of range)",
+    "mutable": "PURE003 Cannot verify Group.OriginalPosition (unsupported signature or dispatch: receiver is not a verified read-only input)",
+    "clock": "PURE001 Group.OriginalPosition reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+    "new identifier": "PURE001 Group.OriginalPosition reads Environment.TickCount. Pass external values as arguments and keep writes outside the calculation.",
+    "same input": "PURE002 Group.OriginalPosition may throw (collection index may be out of range)"
+  }
+}
