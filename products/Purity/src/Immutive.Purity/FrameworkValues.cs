@@ -87,6 +87,15 @@ internal sealed partial class Inspection
                     "Days" or "Hours" or "Minutes" or "Seconds" or "Milliseconds" or "Microseconds" or "Nanoseconds" or
                     "TotalDays" or "TotalHours" or "TotalMinutes" or "TotalSeconds" or "TotalMilliseconds" or
                     "TotalMicroseconds" or "TotalNanoseconds" or "Version" or "Variant";
+            case IObjectCreationOperation { Constructor: { ContainingType.SpecialType: SpecialType.System_String,
+                    Parameters.Length: 2 } repeat, Initializer: null, Arguments.Length: 2 } text
+                when repeat.Parameters[0].Type.SpecialType == SpecialType.System_Char &&
+                     repeat.Parameters[1].Type.SpecialType == SpecialType.System_Int32:
+                // Count is the second parameter, not necessarily the second argument.
+                // Use the CoreCLR String.MaxLength bound for constant counts.
+                var count = text.Arguments[0].Parameter?.Ordinal == 1 ? text.Arguments[0] : text.Arguments[1];
+                return count.Value.ConstantValue.Value is int and >= 0 and <= 0x3FFFFFDF ||
+                    MayFail(text, "string repetition count may be negative or too large");
             case IObjectCreationOperation { Constructor: { } ctor, Initializer: null } creation
                 when FrameworkValue(ctor.ContainingType):
                 if (!ctor.ContainingType.IsGenericType) return ValueConstructor(creation, ctor);
@@ -158,9 +167,21 @@ internal sealed partial class Inspection
                 "IsLower" or "IsUpper" or "ToLowerInvariant" or "ToUpperInvariant";
         if (CoreLibrary.Numeric(type.SpecialType))
         {
-            if (method.IsStatic && type.SpecialType is SpecialType.System_Single or SpecialType.System_Double &&
-                p.Length == 1 && p[0].Type.SpecialType == type.SpecialType)
-                return method.Name is "IsNaN" or "IsInfinity" or "IsFinite" or "IsNegativeInfinity" or "IsPositiveInfinity";
+            if (type.SpecialType is SpecialType.System_Single or SpecialType.System_Double)
+            {
+                if (method.IsStatic && p.Length == 1 && p[0].Type.SpecialType == type.SpecialType)
+                    return method.Name is "IsNaN" or "IsInfinity" or "IsFinite" or "IsNegativeInfinity" or "IsPositiveInfinity";
+                // Only the exact primitive implementations. No boxed/object dispatch
+                // or guarantee that hash values persist across runtimes.
+                if (!method.IsStatic && call.Instance?.Type?.SpecialType == type.SpecialType)
+                {
+                    if (method.Name == "Equals")
+                        return method.ReturnType.SpecialType == SpecialType.System_Boolean && p.Length == 1 &&
+                            p[0].Type.SpecialType == type.SpecialType;
+                    if (method.Name == "GetHashCode")
+                        return method.ReturnType.SpecialType == SpecialType.System_Int32 && p.IsEmpty;
+                }
+            }
             if (method.Name == "ToString" && !method.IsStatic && p.Length == 1 && InvariantProvider(call, 0))
                 return true;
             if (method.Name == "ToString" && !method.IsStatic && p.Length == 2 &&

@@ -10,7 +10,7 @@ internal enum Selection { Unspecified, Pure, Impure, Conflict }
 internal sealed class Contracts
 {
     private readonly IAssemblySymbol assembly;
-    private readonly INamedTypeSymbol pure;
+    private readonly INamedTypeSymbol? pure;
     private readonly INamedTypeSymbol? impure;
     private readonly INamedTypeSymbol? immutable;
     private readonly INamedTypeSymbol? mutable;
@@ -43,11 +43,11 @@ internal sealed class Contracts
     // project's policy or model. Inspection state stays local to each call.
     private ProjectBinding? lastProject;
 
-    internal ProjectBinding Project(Compilation source, INamedTypeSymbol marker)
+    internal ProjectBinding Project(Compilation source)
     {
         var cached = Volatile.Read(ref lastProject);
         if (cached != null && ReferenceEquals(cached.Source, source)) return cached;
-        var binding = new ProjectBinding(source, marker);
+        var binding = new ProjectBinding(source);
         Volatile.Write(ref lastProject, binding);
         return binding;
     }
@@ -58,15 +58,15 @@ internal sealed class Contracts
         internal Contracts Policy { get; }
         internal Assumptions NoAssumptions { get; }
 
-        internal ProjectBinding(Compilation source, INamedTypeSymbol marker)
+        internal ProjectBinding(Compilation source)
         {
             Source = source;
-            Policy = new Contracts(source.Assembly, marker);
+            Policy = new Contracts(source.Assembly, source.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute"));
             NoAssumptions = Assumptions.None(Policy);
         }
     }
 
-    public Contracts(IAssemblySymbol assembly, INamedTypeSymbol pure)
+    public Contracts(IAssemblySymbol assembly, INamedTypeSymbol? pure)
     {
         this.assembly = assembly;
         this.pure = pure;
@@ -157,6 +157,12 @@ internal sealed class Contracts
             method.MethodKind is MethodKind.Ordinary or MethodKind.PropertyGet or MethodKind.Constructor,
         _ => false
     };
+
+    // Producers with Purity choose their own entry points. Without a
+    // producer marker, the caller may request a fresh body check. This
+    // selects no other members and conveys no evidence of purity.
+    internal bool CheckReference(IMethodSymbol method) =>
+        pure == null ? Scope(method) == Selection.Unspecified : Check(method, generated: false);
 
     public bool Boundary(IMethodSymbol method) =>
         Scope(method) is Selection.Impure or Selection.Conflict;

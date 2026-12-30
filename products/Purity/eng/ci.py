@@ -1,4 +1,5 @@
 """Run the contracts and verify the local analyzer package in isolated SDK projects."""
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -667,12 +668,27 @@ def check_invariants(package, root, examples):
     print("PASS InvariantRules (ordered violations and unsafe edit)", flush=True)
 
 
+def check_body():
+    subprocess.run(["dotnet", "build", "tools/CheckBody", "-c", "Release"], cwd=ROOT, check=True)
+    reader = ROOT / "tools/CheckBody/bin/Release/net10.0/CheckBody.dll"
+    dll = ROOT / "tests/Contracts/bin/Release/net10.0/Contracts.dll"
+    digest = sha256(dll.read_bytes()).hexdigest().upper()
+    for method, pin, expected in (("Pressed", [], "within-subset"), ("Pressed", [digest], "within-subset"),
+                                  ("ReadClock", [digest], "operation"), ("Pressed", ["0" * 64], "digest-mismatch")):
+        run = subprocess.run(["dotnet", reader, dll, "DisplayFixture", method, *pin],
+                             cwd=ROOT, text=True, stdout=subprocess.PIPE)
+        if run.returncode != int(expected != "within-subset") or json.loads(run.stdout) != dict(
+                sha256=digest, type="DisplayFixture", method=method, result=expected):
+            raise ValueError(f"Unexpected offline inspection of {method}: {run.stdout}")
+
+
 def main():
     contracts = "tests/Contracts/Contracts.csproj"
     subprocess.run(["dotnet", "restore", contracts], cwd=ROOT, check=True)
     for _, framework in TARGETS:
         subprocess.run(["dotnet", "run", "--project", contracts, "--no-restore", "-c", "Release", "-f", framework],
                        cwd=ROOT, check=True)
+    check_body()
     with TemporaryDirectory() as directory:
         root = Path(directory)
         feed = root / "feed"
