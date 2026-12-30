@@ -1,0 +1,13 @@
+case,variant,selected,outputs,rawDiffCurrent,decimalDiffCurrent,rawDiffRef,decimalDiffRef,overTolerance,maxUlp,days,dailyKWhDiffCurrent,costDiffCurrent,displayDiffCurrent,costDiffRef,displayDiffRef,maxCostDiffCurrent
+1440,Current,1440,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+1440,Real,1440,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+1440,Manual,1440,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+1441,Current,1441,1,0,0,1,0,1,3,0,0,0,0,0,0,0
+1441,Real,1441,1,1,0,0,0,0,0,0,0,0,0,0,0,0
+1441,Manual,1441,1,1,0,1,0,0,1,0,0,0,0,0,0,0
+4000,Current,4000,2560,0,0,2560,2413,2560,497,0,0,0,0,0,0,0
+4000,Real,4000,2560,2560,2413,0,0,0,0,0,0,0,0,0,0,0
+4000,Manual,4000,2560,2560,2423,2259,97,1574,4,0,0,0,0,0,0,0
+UCI,Current,16916,15476,0,0,15227,11858,14755,31,209,0,0,0,207,0,0
+UCI,Real,16916,15476,15227,11858,0,0,0,0,209,207,207,0,0,0,3.975E-14
+UCI,Manual,16916,15476,15165,12098,15232,12845,14853,92,209,208,208,0,209,0,3.85E-14

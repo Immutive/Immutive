@@ -1,0 +1,21 @@
+internal static partial class Program
+{
+    private static double VARIANT(int cadence, Action<Snapshot> inspect)
+    {
+        var target = new Opc.Ua.Edge.Translator.PubSub.PublisherDiagnosticsVARIANT();
+        inspect?.Invoke(new(target.SentMessages, target.SentBytes, target.AverageLatency,
+                            target.AverageValuesPerMessage));
+        double result = 0;
+        for (int i = 0; i < Events.Length; i++)
+        {
+            var e = Events[i];
+            target.CountSent(e.Bytes, e.Values, e.Delay);
+            if ((i + 1) % cadence != 0) continue;
+            double ms = target.AverageLatency;
+            double count = target.AverageValuesPerMessage;
+            inspect?.Invoke(new(target.SentMessages, target.SentBytes, ms, count));
+            result += ms + count;
+        }
+        return result;
+    }
+}

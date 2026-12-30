@@ -1,0 +1,9 @@
+app,variant,insert,delete
+diagnostics,Current,0,0
+diagnostics,Integer,4,3
+diagnostics,Real,4,3
+diagnostics,Both,8,17
+diagnostics,Manual,8,17
+energy,Current,0,0
+energy,Real,5,4
+energy,Manual,5,4

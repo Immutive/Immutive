@@ -1,0 +1,11 @@
+variant,field,reads,rawDiffCurrent,n1DiffCurrent,rawDiffRef,n1DiffRef,maxUlp
+Current,milliseconds,40001,0,0,33383,65,9
+Current,notifications,40001,0,0,0,0,0
+Integer,milliseconds,40001,0,0,33383,65,9
+Integer,notifications,40001,0,0,0,0,0
+Real,milliseconds,40001,33383,65,0,0,0
+Real,notifications,40001,0,0,0,0,0
+Both,milliseconds,40001,33383,65,0,0,0
+Both,notifications,40001,0,0,0,0,0
+Manual,milliseconds,40001,39889,0,39984,65,221
+Manual,notifications,40001,0,0,0,0,0
