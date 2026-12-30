@@ -17,4 +17,8 @@ dotnet "$dll" limits > run/limits.csv
 dotnet "$dll" check cases.tsv > run/actual.tsv
 dotnet "$dll" check cases.tsv | cmp - run/actual.tsv
 python3 "$lab/Oracle.py" check cases.tsv run/actual.tsv >run/accuracy.csv
+python3 "$lab/stress.py" > stress.tsv
+dotnet "$dll" check stress.tsv real tick > run/stress.tsv
+dotnet "$dll" check stress.tsv real tick | cmp - run/stress.tsv
+python3 "$lab/Oracle.py" check stress.tsv run/stress.tsv >run/stress.csv
 bash "$lab/measure.sh" run

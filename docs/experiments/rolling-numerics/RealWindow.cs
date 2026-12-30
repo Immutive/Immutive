@@ -94,7 +94,7 @@ internal sealed class RealWindow
         Add(squares, ref usedSquares, (UInt128)significand * significand, 2 * shift, direction);
     }
 
-    private static void Add(Int128[] bins, ref UInt128 used, UInt128 term, int shift, int sign)
+    internal static void Add(Span<Int128> bins, ref UInt128 used, UInt128 term, int shift, int sign)
     {
         int index = shift / 64;
         int offset = shift % 64;
@@ -105,7 +105,7 @@ internal sealed class RealWindow
             Change(bins, ref used, index + 2, (ulong)(term >> (128 - offset)), sign);
     }
 
-    private static void Change(Int128[] bins, ref UInt128 used, int index, ulong part, int sign)
+    private static void Change(Span<Int128> bins, ref UInt128 used, int index, ulong part, int sign)
     {
         if (part == 0) return;
         Int128 after = bins[index] += sign > 0 ? (Int128)part : -(Int128)part;
@@ -136,7 +136,7 @@ internal sealed class RealWindow
 
     // Propagate signed carries just once for this result. Keep the bins
     // untouched so any old observation can be removed exactly.
-    private static int Normalize(Int128[] bins, UInt128 used, int first, int scale,
+    internal static int Normalize(ReadOnlySpan<Int128> bins, UInt128 used, int first, int scale,
         Span<ulong> digits, out bool negative)
     {
         int end = 128 - (int)UInt128.LeadingZeroCount(used);
@@ -195,7 +195,7 @@ internal sealed class RealWindow
         }
     }
 
-    private static double Round(ReadOnlySpan<ulong> digits, uint divisor, int power)
+    internal static double Round(ReadOnlySpan<ulong> digits, uint divisor, int power)
     {
         int n = Trim(digits);
         if (n == 0) return 0;
@@ -229,7 +229,7 @@ internal sealed class RealWindow
         return BitConverter.UInt64BitsToDouble(bits);
     }
 
-    private static bool HasTail(ReadOnlySpan<ulong> digits, int bits)
+    internal static bool HasTail(ReadOnlySpan<ulong> digits, int bits)
     {
         if (bits <= 0) return false;
         int full = bits / 64;

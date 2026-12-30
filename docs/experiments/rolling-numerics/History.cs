@@ -6,7 +6,7 @@ using Immutive.ValueCollections;
 // by selecting its saved root and advancing the cursor stored with it.
 internal static class History
 {
-    const int N=2048;
+    const int N=8192;
     static int round;
 
     internal static void Run(int pass)
@@ -52,6 +52,20 @@ internal static class History
             for(int i=0;i<width;i++)
                 if(read(root,(pos+i)%width)!=(j+1)*stride-width+i)
                     throw new Exception($"snapshot {j}");
+        }
+        GC.KeepAlive(first);
+        GC.KeepAlive(window);
+        // Replay selected snapshots and continue with a new sample outside the timed region.
+        foreach (int j in new[]{0,roots.Length/2,roots.Length-1})
+        {
+            var (root,pos)=roots[j];
+            var restored=new TickWindow(width);
+            for(int i=0;i<width;i++)restored.Push(read(root,(pos+i)%width));
+            var result=restored.Push((j+1)*stride);
+            int high=(j+1)*stride;
+            int low=high-width+1;
+            if(result != ((low+high)*0.5,(double)width*(width+1)/12,low,high))
+                throw new Exception("continue after replay");
         }
         GC.KeepAlive(roots);
         Console.WriteLine($"{round},{name},{width},{stride},{N},{roots.Length},{ticks*1e9/Stopwatch.Frequency/N:F3},{(double)allocated/N:F2},{live}");
