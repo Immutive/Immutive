@@ -19,6 +19,7 @@ internal static class Checks
         Calculation();
         Validation();
         SafetyBounds();
+        RateOrdering();
         Json();
         SharedEdits();
         PendingEdits();
@@ -308,6 +309,37 @@ internal static class Checks
             "Maximum accepted inputs calculate without overflow or loss of tied steps");
         Require(Documents.Import(Documents.Export(largest)) is { } roundTrip && Same(roundTrip, largest),
             "A maximum-size accepted export remains importable");
+    }
+
+    private static void RateOrdering()
+    {
+        // The two products differ only by case. Their rows interleave across machines.
+        foreach (int count in new[] { 127, 128, 256 })
+        {
+            var ids = Enumerable.Range(1, count).ToArray();
+            var draft = Factory.Sample() with
+            {
+                Steps = [new(1, 1, "Mix")],
+                Machines = [.. ids.Select(i => new MachineRow(i, 1, "Mixer", 100m, 1m))],
+                Products = [new(1, "A", "One"), new(2, "a", "Two")],
+                Rates = [.. ids.Reverse().Select(i => new RateRow(count + i, i, "a", 2m)),
+                         .. ids.Select(i => new RateRow(i, i, "A", 1m))]
+            };
+            var other = draft with { Lines = [new(1, "Line 1", "a")] };
+            Require(Same(Factory.Build(draft).Edit(), draft) && Factory.Calculate(draft).Output == count * 480m &&
+                Factory.Calculate(other).Output == count * 960m, "Preserve rate order and select the exact product");
+
+            var broken = draft with
+            {
+                Rates = [.. draft.Rates.RemoveAt(count), new(3 * count, 2, "A", 3m),
+                         new(3 * count + 1, 0, "Missing", 1m)]
+            };
+            Require(Factory.Validate(broken).Select(p => (p.Table, p.Id, p.Field)).SequenceEqual(
+                [("Machines", 1, ""), ("Lines", 1, "Product"), ("Rates", 2, "Product"),
+                 ("Rates", 3 * count, "Product"), ("Rates", 3 * count + 1, "MachineId"),
+                 ("Rates", 3 * count + 1, "Product")]),
+                "Report missing, duplicate and unrelated invalid rates in the original order");
+        }
     }
 
     private static void Json()

@@ -54,12 +54,12 @@ public sealed partial record Factory
     // Global interleaving is independent of nesting. Keep only order metadata, not a second draft.
     private readonly ValueArray<int> stepOrder, machineOrder, rateOrder, productOrder, breakOrder;
 
-    private Factory(Draft draft)
+    private Factory(Draft draft, ILookup<int, RateRow>? rates)
     {
         Price = draft.Price;
         Products = new(draft.Products.Select(p => KeyValuePair.Create(p.Code, p)), StringComparer.Ordinal);
         FactoryMachine Machine(MachineRow machine) => new(machine,
-            new(draft.Rates.Where(rate => rate.MachineId == machine.Id)
+            new((rates?[machine.Id] ?? draft.Rates.Where(rate => rate.MachineId == machine.Id))
                 .Select(rate => KeyValuePair.Create(rate.Product, rate)), StringComparer.Ordinal));
         FactoryStep Step(StepRow step) => new(step, new(draft.Machines.Where(machine => machine.StepId == step.Id).Select(Machine)));
         Lines = new(draft.Lines.Select(line => new FactoryLine(line, new(draft.Steps.Where(step => step.LineId == line.Id).Select(Step)))));
@@ -84,9 +84,9 @@ public sealed partial record Factory
 
     public static Factory Build(Draft draft)
     {
-        var problems = Validate(draft);
+        var problems = Validate(draft, out var rates);
         if (problems.Count != 0) throw new ArgumentException("Invalid factory settings: " + problems[0].En, nameof(draft));
-        return new(draft);
+        return new(draft, rates);
     }
 
     public Draft Edit()
@@ -107,8 +107,11 @@ public sealed partial record Factory
         return [.. order.Select(key => map[key])];
     }
 
-    public static IReadOnlyList<Problem> Validate(Draft draft)
+    public static IReadOnlyList<Problem> Validate(Draft draft) => Validate(draft, out _);
+
+    private static IReadOnlyList<Problem> Validate(Draft draft, out ILookup<int, RateRow>? rates)
     {
+        rates = null;
         var problems = new List<Problem>();
         void Add(string table, int id, string field, string ja, string en) => problems.Add(new(table, id, field, ja, en));
         if (draft is null) return [new("", 0, "", "設定が必要です。", "Supply factory settings.")];
@@ -196,6 +199,10 @@ public sealed partial record Factory
             if (!draft.Machines.Any(machine => machine.StepId == row.Id))
                 Add(nameof(Draft.Steps), row.Id, "", "工程には1設備以上が必要です。", "Each step needs at least one machine.");
         }
+        // Large factories otherwise scan the entire rate table once per machine.
+        // Preserve duplicate rows and input order. Only this Build can reuse the lookup.
+        if (draft.Machines.Length >= 128)
+            rates = draft.Rates.ToLookup(rate => rate.MachineId);
         foreach (var row in draft.Machines)
         {
             Text(row.Name, nameof(Draft.Machines), row.Id, nameof(MachineRow.Name), 80);
@@ -203,7 +210,9 @@ public sealed partial record Factory
             Number(row.Power, 1_000_000m, false, nameof(Draft.Machines), row.Id, nameof(MachineRow.Power));
             if (!steps.TryGetValue(row.StepId, out var step))
                 Add(nameof(Draft.Machines), row.Id, nameof(MachineRow.StepId), "存在する工程を指定してください。", "Select an existing step.");
-            else if (lines.TryGetValue(step.LineId, out var line) && !draft.Rates.Any(rate => rate.MachineId == row.Id && rate.Product == line.Product))
+            else if (lines.TryGetValue(step.LineId, out var line) &&
+                !(rates is null ? draft.Rates.Any(rate => rate.MachineId == row.Id && rate.Product == line.Product)
+                                : rates[row.Id].Any(rate => rate.Product == line.Product)))
             {
                 Add(nameof(Draft.Machines), row.Id, "", "ラインの製品に対応する速度を登録してください。", "Supply a speed for this line's selected product.");
                 Add(nameof(Draft.Lines), line.Id, nameof(LineRow.Product), "全設備に対応する速度がある製品を選んでください。", "Every machine on the line needs a rate for the selected product.");

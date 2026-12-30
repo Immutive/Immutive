@@ -84,6 +84,8 @@ The checks exercise the hand-calculated production examples, validation boundari
 
 [Model.cs](Model.cs) uses Immutability to check immutable records, ValueCollections for ordered hierarchies and product dictionaries, and an Invariants factory for the parent calendar constraint. StructuralView generates the editable flat rows and compares snapshots. [Editor.cs](Editor.cs) shares one edit session across tabs and preserves partial input through application and history. [Calculation.cs](Calculation.cs) always recalculates the complete valid configuration. [Documents.cs](Documents.cs) handles strict JSON. No dependency-inference or incremental-calculation guarantee is claimed.
 
+Changing just the end of a shift still checks product speeds for every machine. With at least 128 machines, validation groups the speed rows by machine ID. The grouping is reused only within the same `Build` call. Returning to the editor preserves the original row order, even when the input groups speeds by product.
+
 [Pending.cs](Pending.cs) compares committed settings with working input and supports individual field restoration. [GridEdit.cs](GridEdit.cs) validates a TSV batch in a temporary generated edit session before making one history entry. [Workspace](Browser/Workspace.razor) connects those operations to the tree, grid and navigation; [GridChecks.cs](Checks/GridChecks.cs) checks the batch behavior independently of the browser.
 
 See [Editing a dictionary through stable rows](Checks/README.md) for an executable comparison of the factory with a rate card whose sites use different key comparers.
