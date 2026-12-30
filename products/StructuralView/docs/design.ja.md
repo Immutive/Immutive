@@ -306,6 +306,8 @@ dotnet run --project tests/DisplayContracts -c Release -f net10.0
 
 別プロジェクトの行型には `GenerateStructureValidation` を明示できます。生成されたエディターは未変更の行を型付きのまま検証できます。対象はすべての列が単一値で、生成したエディターが元の行を参照できる sealed 型です。標準属性だけの行に `GenerateStructureValidation` は不要です。項目間の規則がある場合は生成した呼び出しを使えるときだけこの経路を通ります。キー以外の列に指定した `Required`、`StringLength`、数値の上下限を指定した `Range` は、同じ表を走査する間だけ属性を再利用します。独自属性、型と文字列で境界を指定する `Range`、`IValidatableObject` などがあれば通常の検証経路に戻ります。編集中の行は候補値で検証します。貼り付けと保存では全行を検証し、ファクトリが行を置き換えた場合は構築後の値も照合します。
 
+[出庫指示の例](../tests/EditingContracts/DeclaredValidation.cs)では行 7 の数量に 3 を貼り付けます。行 8 に検証規則がなければ、生成されたエディターはキーを確認し、構築後の照合用に元の行を保持できます。数量を読み出す必要はありません。追加の設定は不要です。一方、引当の例では、行 8 に検証属性がなくても `IValidatableObject` が数量 0 を拒否します。保存時に示された `$/Rows/8/Quantity` を 2 に直すと、両方の変更を保存できます。
+
 ## 不変の出荷データを編集する
 
 モデルのプロジェクトで [編集パッケージ](editing.ja.md#パッケージを選ぶ) を参照し、GenerateStructureSchema と併せて GenerateStructureEdits を指定します。指定した型だけに専用の編集コードを生成します。従来の読み取り API と依存関係は維持されます。[モデル](../examples/EditingDomain/Shipment.cs)、[利用側](../tests/EditingContracts/Program.cs)、[Blazor 画面](../site/Playground/EditingDemo.razor) を参照してください。

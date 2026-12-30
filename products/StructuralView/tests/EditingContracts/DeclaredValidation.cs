@@ -156,6 +156,40 @@ internal static class DeclaredValidation
         }
     }
 
+    private static async Task UnconstrainedRows()
+    {
+        var original = new PickList([new(7, 1), new(8, 2)]);
+        var edit = PickList.StructureSchema.BeginEdit(original);
+        var quantity = edit.Fields.Rows.ByKey(7).Quantity;
+        var range = new EditRange([[quantity.Bind(() => new(EditMode.Editable),
+            value => value.ToString(), input => (int.TryParse(input, out var n), n))]]);
+        PickRow.Reads.Clear();
+        Require(edit.Paste(range, "3") == PasteResult.Applied && quantity.Value == 3 && !PickRow.Reads.Contains(8),
+            "Paste read the quantity of an unchanged row without rules");
+        Require(edit.Problems.Count == 0 && !PickRow.Reads.Contains(8),
+            "Preview read the quantity of an unchanged row without rules");
+        Require(await edit.CommitAsync((candidate, _) => Task.FromResult<PickList?>(candidate)) &&
+            !PickRow.Reads.Contains(8) && ReferenceEquals(edit.Original.Rows[1], original.Rows[1]) &&
+            edit.Original.Rows[0].Quantity == 3 && original.Rows[0].Quantity == 1,
+            "Save the edited row and keep the other row without reading its quantity");
+
+        // No property annotations, but the untouched row still needs instance validation.
+        // 項目に属性がなくても、未変更の行にインスタンスの検証が残る。
+        var checkedEdit = Allocation.StructureSchema.BeginEdit(new([new(7, 1), new(8, 0)]));
+        var rows = checkedEdit.Fields.Rows;
+        rows.ByKey(7).Quantity.Set(3);
+        var other = rows.ByKey(8).Quantity;
+        Require(!await checkedEdit.CommitAsync((_, _) => throw new Exception("Invalid allocation saved")) &&
+            checkedEdit.Problems is [{ Code: nameof(IValidatableObject), Warning: false } problem] &&
+            problem.Target == other.Problem("").Target && problem.Target.Length > 0 &&
+            checkedEdit.Validation!.Issues.Single().Targets.Single() == "$/Rows/8/Quantity",
+            "An untouched row can still prevent a save and identify the field to correct");
+        other.Set(2);
+        Require(await checkedEdit.CommitAsync((candidate, _) => Task.FromResult<Allocation?>(candidate)) &&
+            checkedEdit.Original.Rows.Select(row => row.Quantity).SequenceEqual([3, 2]),
+            "Save both quantities after correction");
+    }
+
     private static async Task OriginalRows()
     {
         var session = RewriteBatch.StructureSchema.BeginEdit(new([new(7, 1), new(8, 2)], false));
@@ -279,6 +313,7 @@ internal static class DeclaredValidation
     {
         DataOnlyRows();
         AnnotationParity();
+        await UnconstrainedRows();
         await OriginalRows();
         var ja = CultureInfo.GetCultureInfo("ja-JP");
         var en = CultureInfo.GetCultureInfo("en-US");
@@ -563,3 +598,23 @@ internal sealed record MarkedTable(System.Collections.Immutable.ImmutableArray<M
 internal sealed partial record MarkedRow([property: StructureSchemaKey] int Id,
     [property: Range(1, 99)] int Value,
     [property: Required, StringLength(5)] string Name);
+
+[GenerateStructureSchema("pick-list"), GenerateStructureEdits]
+internal sealed record PickList(System.Collections.Immutable.ImmutableArray<PickRow> Rows);
+
+internal sealed record PickRow([property: StructureSchemaKey] int Id, int Quantity)
+{
+    internal static readonly HashSet<int> Reads = [];
+    public int Quantity { get { Reads.Add(Id); return field; } init; } = Quantity;
+}
+
+[GenerateStructureSchema("allocation"), GenerateStructureEdits]
+internal sealed record Allocation(System.Collections.Immutable.ImmutableArray<AllocationRow> Rows);
+
+internal sealed record AllocationRow([property: StructureSchemaKey] int Id, int Quantity) : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Quantity <= 0) yield return new("Positive quantity required", [nameof(Quantity)]);
+    }
+}

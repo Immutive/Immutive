@@ -309,7 +309,9 @@ public static partial class StructureValidation
             checks.Add((method.CreateDelegate<Func<V, bool>>(), rule.Attribute.Code ?? rule.Method.Name,
                 rule.Attribute, rule.Attribute.Members.Select(name => ids[name]).ToArray()));
         }
-        if (checks.Count == 0 && annotated.Count == 0) return null;
+        // An empty plan still tracks the original for the post-build check. Null requests a full field visit.
+        // 空の計画でも構築後の照合用に元の行を記録する。null は全項目の走査に戻す。
+        if (checks.Count == 0 && annotated.Count == 0) return static (_, _, _) => { };
         return (row, path, issues) =>
         {
             foreach (var (member, suffix, attributes) in annotated)
