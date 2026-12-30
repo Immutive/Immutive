@@ -1,0 +1,75 @@
+{
+  "Packages": [
+    {
+      "Package": "Immutive.Purity.1.0.0-beta.7.nupkg",
+      "Sha256": "0a3fa141c89efa1c404c016bc34a1226ba7f0d3be7a2237ad7d4c44cdcc4d818",
+      "Analyzer": "1.0.0-beta.7+7e30336e5983458da2b5f8bc520efbe9466de949e77723baf6a27ac34eb42094"
+    },
+    {
+      "Package": "Immutive.Purity.1.0.0-beta.8.nupkg",
+      "Sha256": "4b6f4d9178b87478329c748971cd36016bc66e4652d88c2911c8278b6a0755ad",
+      "Analyzer": "1.0.0-beta.8+c5637d6b0f67f8ea9bff857332438eb233d5edf4c0823a4e2d93385df30a9506"
+    }
+  ],
+  "Roslyn": "5.12.0.0",
+  "Runtime": "11.0.1",
+  "InjectedPerRun": {
+    "clock": 1,
+    "guid": 1,
+    "mutable": 1,
+    "indirect": 1
+  },
+  "Projects": {
+    "Immutive.Optimize": {
+      "Files": 3,
+      "SourcesDigest": "01afc0a8b69942434cb330ff96017b2d897e7f5a6a22b81559667723271cd1a6",
+      "Methods": 16,
+      "MethodsDigest": "195cfa144bdd23b760c43e45db1f38ec280b07a88d050ed1e3fdcb6cd93b639e",
+      "Diagnostics": {
+        "PURE001": 6,
+        "PURE003": 10
+      },
+      "Reasons": {
+        "unsupported signature or dispatch": 10
+      },
+      "SignatureDetails": {
+        "generic method constraints or shape": 2,
+        "parameter": 8
+      }
+    },
+    "Immutive.StateMachines": {
+      "Files": 14,
+      "SourcesDigest": "aa241a545bd87ef2e0b828a385c485987ff475f980f77b71e08c6a8140e53d64",
+      "Methods": 117,
+      "MethodsDigest": "318af7fac660ffb9e7c357e02d555aefd8bc282ba71e1e9a8e37fdc2cd79dcad",
+      "Diagnostics": {
+        "PURE001": 1,
+        "PURE002": 4,
+        "PURE003": 112
+      },
+      "Reasons": {
+        "type initialization may have effects": 37,
+        "unsupported RecursivePattern": 1,
+        "unsupported UsingDeclaration": 1,
+        "unsupported signature or dispatch": 73
+      },
+      "SignatureDetails": {
+        "asynchronous method": 1,
+        "by-reference parameter": 7,
+        "generic method constraints or shape": 1,
+        "parameter": 36,
+        "receiver is not a verified read-only input": 23,
+        "result is not a verified value": 1,
+        "result is not a verified value (unverified type argument 'TState' of 'Decision')": 2,
+        "result is not a verified value (unverified type argument 'TState' of 'Execution')": 1,
+        "virtual or abstract member": 1
+      }
+    }
+  },
+  "Matches": [
+    "Roslyn",
+    "Runtime",
+    "SourceTextSha256",
+    "Methods"
+  ]
+}

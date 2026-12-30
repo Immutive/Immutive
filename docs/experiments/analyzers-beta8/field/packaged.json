@@ -1,0 +1,264 @@
+{
+  "sourceSha256": {
+    "ValueCollections/src/Immutive.ValueCollections/FloatingPointComparers.cs": "7c2df415220e538aeb3a5da73334839dc680135ec629692cd4c08bea7d233192",
+    "StructuralView/src/StructuralView/Engine/StructuredReportWriter.cs": "32d5820e3cf947a3f1cb78dc3bad2b7364c93f339c1722a647a702f0f7d4ec7c"
+  },
+  "analyzerSha256": {
+    "beta.7": "302a5f992388c9aa1c5deab11ee40ab21109812a67397d7cc5dab6e5377b90d8",
+    "candidate": "a696e348ec30e4116297f74c75bf65eb447500c75ac43547c0efda50ecf7ff37"
+  },
+  "hosts": {
+    "10.0.405": {
+      "beta.7": {
+        "runtime": "10.0.16",
+        "roslyn": "5.9.0.0",
+        "cases": [
+          {
+            "injectClock": false,
+            "results": {
+              "DoubleComparer.Equals": "PURE003",
+              "DoubleComparer.GetHashCode": "PURE003",
+              "SingleComparer.Equals": "PURE003",
+              "SingleComparer.GetHashCode": "PURE003",
+              "Report.Indent": "PURE003"
+            }
+          },
+          {
+            "injectClock": true,
+            "results": {
+              "DoubleComparer.Equals": "PURE001",
+              "DoubleComparer.GetHashCode": "PURE001",
+              "SingleComparer.Equals": "PURE001",
+              "SingleComparer.GetHashCode": "PURE001",
+              "Report.Indent": "PURE001"
+            }
+          }
+        ],
+        "cultures": [
+          "",
+          "fr-FR",
+          "tr-TR"
+        ],
+        "pairsPerCulture": 200,
+        "hashSamples": [
+          0,
+          0,
+          1,
+          -1077936128,
+          2139095039,
+          -8388608,
+          2139095040,
+          2139095040,
+          2139095040,
+          2139095040,
+          0,
+          0,
+          1,
+          -1074266112,
+          -2146435072,
+          -1048576,
+          2146435072,
+          2146435072,
+          2146435072,
+          2146435072
+        ],
+        "indentLevels": [
+          0,
+          2
+        ],
+        "negativeCountExceptions": [
+          -1,
+          2147483647
+        ]
+      },
+      "candidate": {
+        "runtime": "10.0.16",
+        "roslyn": "5.9.0.0",
+        "cases": [
+          {
+            "injectClock": false,
+            "results": {
+              "DoubleComparer.Equals": "clean",
+              "DoubleComparer.GetHashCode": "clean",
+              "SingleComparer.Equals": "clean",
+              "SingleComparer.GetHashCode": "clean",
+              "Report.Indent": "PURE002"
+            }
+          },
+          {
+            "injectClock": true,
+            "results": {
+              "DoubleComparer.Equals": "PURE001",
+              "DoubleComparer.GetHashCode": "PURE001",
+              "SingleComparer.Equals": "PURE001",
+              "SingleComparer.GetHashCode": "PURE001",
+              "Report.Indent": "PURE001"
+            }
+          }
+        ],
+        "cultures": [
+          "",
+          "fr-FR",
+          "tr-TR"
+        ],
+        "pairsPerCulture": 200,
+        "hashSamples": [
+          0,
+          0,
+          1,
+          -1077936128,
+          2139095039,
+          -8388608,
+          2139095040,
+          2139095040,
+          2139095040,
+          2139095040,
+          0,
+          0,
+          1,
+          -1074266112,
+          -2146435072,
+          -1048576,
+          2146435072,
+          2146435072,
+          2146435072,
+          2146435072
+        ],
+        "indentLevels": [
+          0,
+          2
+        ],
+        "negativeCountExceptions": [
+          -1,
+          2147483647
+        ]
+      }
+    },
+    "11.0.101": {
+      "beta.7": {
+        "runtime": "11.0.1",
+        "roslyn": "5.12.0.0",
+        "cases": [
+          {
+            "injectClock": false,
+            "results": {
+              "DoubleComparer.Equals": "PURE003",
+              "DoubleComparer.GetHashCode": "PURE003",
+              "SingleComparer.Equals": "PURE003",
+              "SingleComparer.GetHashCode": "PURE003",
+              "Report.Indent": "PURE003"
+            }
+          },
+          {
+            "injectClock": true,
+            "results": {
+              "DoubleComparer.Equals": "PURE001",
+              "DoubleComparer.GetHashCode": "PURE001",
+              "SingleComparer.Equals": "PURE001",
+              "SingleComparer.GetHashCode": "PURE001",
+              "Report.Indent": "PURE001"
+            }
+          }
+        ],
+        "cultures": [
+          "",
+          "fr-FR",
+          "tr-TR"
+        ],
+        "pairsPerCulture": 200,
+        "hashSamples": [
+          0,
+          0,
+          1,
+          -1077936128,
+          2139095039,
+          -8388608,
+          2139095040,
+          2139095040,
+          2139095040,
+          2139095040,
+          0,
+          0,
+          1,
+          -1074266112,
+          -2146435072,
+          -1048576,
+          2146435072,
+          2146435072,
+          2146435072,
+          2146435072
+        ],
+        "indentLevels": [
+          0,
+          2
+        ],
+        "negativeCountExceptions": [
+          -1,
+          2147483647
+        ]
+      },
+      "candidate": {
+        "runtime": "11.0.1",
+        "roslyn": "5.12.0.0",
+        "cases": [
+          {
+            "injectClock": false,
+            "results": {
+              "DoubleComparer.Equals": "clean",
+              "DoubleComparer.GetHashCode": "clean",
+              "SingleComparer.Equals": "clean",
+              "SingleComparer.GetHashCode": "clean",
+              "Report.Indent": "PURE002"
+            }
+          },
+          {
+            "injectClock": true,
+            "results": {
+              "DoubleComparer.Equals": "PURE001",
+              "DoubleComparer.GetHashCode": "PURE001",
+              "SingleComparer.Equals": "PURE001",
+              "SingleComparer.GetHashCode": "PURE001",
+              "Report.Indent": "PURE001"
+            }
+          }
+        ],
+        "cultures": [
+          "",
+          "fr-FR",
+          "tr-TR"
+        ],
+        "pairsPerCulture": 200,
+        "hashSamples": [
+          0,
+          0,
+          1,
+          -1077936128,
+          2139095039,
+          -8388608,
+          2139095040,
+          2139095040,
+          2139095040,
+          2139095040,
+          0,
+          0,
+          1,
+          -1074266112,
+          -2146435072,
+          -1048576,
+          2146435072,
+          2146435072,
+          2146435072,
+          2146435072
+        ],
+        "indentLevels": [
+          0,
+          2
+        ],
+        "negativeCountExceptions": [
+          -1,
+          2147483647
+        ]
+      }
+    }
+  }
+}

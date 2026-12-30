@@ -1,0 +1,16 @@
+Immutive.Purity.1.0.0-beta.7.nupkg / Roslyn 5.12.0.0 / .NET 11.0.1
+Analyzer SHA256 302A5F992388C9AA1C5DEAB11EE40AB21109812A67397D7CC5DAB6E5377B90D8
+products/Purity/examples/ExternalRules/Vendor/Rules.cs SHA256 138500158286C078AEF7306072448AE0621E92CDECC1981CEEE743B885052BDB
+Source Tax PURE003 Cannot verify Shopper.Tax -> Pricing.Tax (cannot recheck this project reference in the current source snapshot)
+Source DefaultTax PURE003 Cannot verify Shopper.DefaultTax -> Pricing.Tax (cannot recheck this project reference in the current source snapshot)
+Source ReadRate PURE001 Shopper.ReadRate reads Pricing.DefaultRate. Pass external values as arguments and keep writes outside the calculation.
+Source Match PURE003 Cannot verify Shopper.Match -> Codes.Match (cannot recheck this project reference in the current source snapshot)
+Binary Tax PURE003 Cannot verify Shopper.Tax -> Pricing.Tax (external implementation unavailable in this compilation)
+Binary DefaultTax PURE003 Cannot verify Shopper.DefaultTax -> Pricing.Tax (external implementation unavailable in this compilation)
+Binary ReadRate PURE003 Cannot verify Shopper.ReadRate -> Pricing.DefaultRate (external implementation unavailable in this compilation)
+Binary Match PURE003 Cannot verify Shopper.Match -> Codes.Match (external implementation unavailable in this compilation)
+products/StructuralView/site/Playground/App.razor.cs SHA256 7864B57F4F921C1C102F4D78193F1B607788A5EFF3C3AD4E169F5BE4248499A5
+Source Format PURE003 Cannot verify DisplayClient.Format -> App.Number (cannot recheck this project reference in the current source snapshot)
+Source State PURE003 Cannot verify DisplayClient.State -> App.Pressed (cannot recheck this project reference in the current source snapshot)
+Binary Format PURE003 Cannot verify DisplayClient.Format -> App.Number (external implementation unavailable in this compilation)
+Binary State PURE003 Cannot verify DisplayClient.State -> App.Pressed (external implementation unavailable in this compilation)

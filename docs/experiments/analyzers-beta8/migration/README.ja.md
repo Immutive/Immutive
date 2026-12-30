@@ -83,3 +83,9 @@ python3 -B stages.py \
 ```
 
 `--sdk 10.0.405` または `--sdk 11.0.101` で SDK を絞れる。`--quick` は利用側の移行、両者更新、コピーの3条件に限定する。`--incremental` は、アプリの入力とビルド成果物を残し、DLL 側だけを更新する2段階の試験を行う。
+
+## 公開後の確認
+
+[GitHub Release](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.1.0) の3ファイルを取得して照合した。配布元は 5413c14d71e564529c9cbd897d1039be2fece5f935c4b2ad946e0c0558cf0b3b。配布用パッケージの SHA-256 は `2079ec34dcd0c41eed983d4f9c9a29493ab4747bee371e9092e9cc9cf99b3444`。品質 JSON は `68bf61bce8c76c3aa771b579a4a9b9fd8d6a6b76762db9a2f96a2e9ffe0d2b83` で、284件中の期待診断154件と実測154件が一致した。配布目録は検査時の状態（tested）を保存する。公開は[製品タグのワークフロー](https://github.com/Immutive/Immutive/actions/runs/52704161786)と添付の再取得で確認した。
+
+[公開パッケージと beta.8 の併用](release-quick.txt) は、上の第3引数を配布版に、第5引数を 1.0.0-beta.8 に替え、`--quick` を指定した。SDK 10 と 11 のいずれでも、利用側を先に更新した時点と両方の更新後に保持した可変型を検出した。コピーでは診断がなく保存数量3を保持した。
