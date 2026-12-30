@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace BusinessDataManagement;
 
 internal sealed record Product(int Id, string Name, int Group, int Price, int OnHand);
@@ -34,7 +36,9 @@ internal sealed class Catalog
     {
         var source = query.Sort switch { Sort.Name => byName, Sort.LowPrice or Sort.HighPrice => byPrice, _ => byId };
         string text = query.Text.Trim();
-        if (int.TryParse(text.StartsWith('#') ? text.AsSpan(1) : text.AsSpan(), out int sku))
+        // The displayed SKU is an identifier. A custom sign must not consume a leading digit.
+        if (int.TryParse(text.StartsWith('#') ? text.AsSpan(1) : text.AsSpan(),
+            NumberStyles.Integer, CultureInfo.InvariantCulture, out int sku))
         {
             source = Get(sku) is { } match ? [match] : [];
             text = "";
