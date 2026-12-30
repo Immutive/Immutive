@@ -105,6 +105,8 @@ Sorted系では安定した全順序が必要で、`Compare(x,y) == 0` と等価
 
 ## 検索失敗と例外
 
+入力が未設定の場合と、明示的に空にした場合を区別できます。`default(ImmutableArray<int>)` を `ValueArray<int>` のコンストラクターや `ToValueArray()` に渡すと、比較器の指定にかかわらず構築時に `InvalidOperationException` が発生します。省略を許す場合は変換前に `IsDefault` を確認してください。`ImmutableArray<int>.Empty.ToValueArray()` は要素数0の値を返します。
+
 - 標準Setの `TryGetValue` とDictionaryの `TryGetKey` は、格納されている代表値を返します。失敗時のout値は、標準契約どおり入力の代表値です。現在の共通実装はO(n)で走査します。
 - Dictionaryの `TryGetValue` は、失敗時にfalseとnull/defaultになり得る値を返します。辞書のキーと優先度はnull不可です。
 - 空コレクションの `Peek`、`Pop`、`Dequeue`、Dequeの削除は `InvalidOperationException` を送出します。Try拡張はfalseを返し、残りのコレクションとして元のスナップショットを返します。

@@ -7,6 +7,41 @@ namespace Immutive.ValueCollections.Tests;
 public sealed class CopyStorageTests
 {
     [Fact]
+    public void Array_rejects_uninitialized_input_during_construction()
+    {
+        IEnumerable<string> missing = default(ImmutableArray<string>);
+        Assert.Throws<InvalidOperationException>(() => ImmutableArray.CreateRange(missing));
+        Assert.Throws<InvalidOperationException>(() => new ValueArray<string>(missing));
+        Assert.Throws<InvalidOperationException>(() => missing.ToValueArray());
+        Assert.Throws<InvalidOperationException>(() => missing.ToValueArray(StringComparer.OrdinalIgnoreCase));
+        Assert.Throws<ArgumentNullException>("items", () => new ValueArray<string>(null!));
+
+        var empty = ImmutableArray<string>.Empty.ToValueArray();
+        Assert.Empty(empty);
+        Assert.Equal(ValueArray<string>.Empty, empty);
+        Assert.Equal(ValueArray<string>.Empty.GetHashCode(), empty.GetHashCode());
+    }
+
+    [Fact]
+    public void Array_captures_one_pass_and_preserves_comparison_policy()
+    {
+        int passes = 0;
+        IEnumerable<string> Read()
+        {
+            if (++passes > 1) throw new InvalidOperationException("Source already read");
+            yield return "A";
+        }
+
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        var saved = Read().ToValueArray(comparer);
+        var copied = new ValueArray<string>(saved);
+        Assert.Same(comparer, copied.ElementComparer);
+        Assert.Equal("A", Assert.Single(copied));
+        Assert.Equal(ImmutableArray.Create("a").ToValueArray(comparer), copied);
+        Assert.Equal(1, passes);
+    }
+
+    [Fact]
     public void Map_storage_is_not_part_of_value_identity()
     {
         var source = new Dictionary<string, int?> { ["b"] = null, ["a"] = 1 };
