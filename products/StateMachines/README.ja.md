@@ -52,7 +52,7 @@ foreach (var delta in new[] { 1, 1, 0, -1 })
 
 「一度承認すれば、編集した後でも公開できる」という誤りを見つけるには、承認と公開の間に編集を挟む必要があります。[報告書の例](samples/Verification/Program.cs) は、実行用の判断にこの誤りを入れ、最短の反例 `Approve → Edit → Publish` を修正前後の両方で再生します。全操作を拒否しても禁止事項は守れるので、公開できることも検査します。
 
-上のカウンターなら `using Immutive.StateMachines.Verification;` を先頭に加え、`var model = counter.Explore([-1, 0, 1], maxStates: 4);` で指定した入力だけを調べます。`model.CanReach(s => s == 0)` は `Satisfied` と最短列 `[-1, -1]` を返します。上限で探索が止まり、結論が出なければ `Inconclusive` です。検査は開発時にだけ実行できます。
+上のカウンターなら `using Immutive.StateMachines.Verification;` を先頭に加え、`var model = counter.Explore([-1, 0, 1], maxStates: 4);` で指定した入力だけを調べます。`model.CanReach(s => s == 0)` は `Satisfied` と最短列 `[-1, -1]` を返します。上限で探索が止まり、結論が出なければ `Inconclusive` です。アプリ本体から検査を呼び出す必要はありません。
 
 [予約と取消](samples/Verification/Booking.cs) では、定員を守っても満員から戻れない誤りが見つかります。[モデル検査の前提と結果](API.ja.md#有限状態のモデル検査) で、操作の選び方、履歴の扱い、保証範囲を確認してください。
 

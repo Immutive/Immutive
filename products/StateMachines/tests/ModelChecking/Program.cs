@@ -82,6 +82,10 @@ static void CheckTable(int table)
 static void CheckLimits()
 {
     var count = new StateMachine<int, int>(0, (s, i) => Decision<int>.Accept(s + i));
+    // The first input wins ties, even when this is the entire retained prefix.
+    var tie = count.Explore([2, 1], maxStates: 3, maxTransitions: 2);
+    Expect(tie.CanReach(s => s > 0), Satisfied, 2);
+    Expect(tie.EveryStep((_, _, _) => false), Violated, 2);
     var byStates = count.Explore([1], maxStates: 2);
     var bySteps = count.Explore([1], maxStates: 3, maxTransitions: 1);
     foreach (var graph in new[] { byStates, bySteps })

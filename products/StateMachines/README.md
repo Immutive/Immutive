@@ -52,7 +52,7 @@ Omitting `isValid` disables state constraints. Use non-null types and deeply imm
 
 An edit between approval and publication exposes a stale approval. The [report example](samples/Verification/Program.cs) introduces that error, finds the shortest counterexample `Approve → Edit → Publish` and replays it against both versions. Rejecting everything would satisfy the prohibition, so the example also checks that publication is possible.
 
-For the counter above, add `using Immutive.StateMachines.Verification;` at the top. Use `var model = counter.Explore([-1, 0, 1], maxStates: 4);` to explore just those inputs. Then `model.CanReach(s => s == 0)` returns `Satisfied` with the shortest trace `[-1, -1]`. An undecided question at a limit returns `Inconclusive`. You can run these checks only in your tests.
+For the counter above, add `using Immutive.StateMachines.Verification;` at the top. Use `var model = counter.Explore([-1, 0, 1], maxStates: 4);` to explore just those inputs. Then `model.CanReach(s => s == 0)` returns `Satisfied` with the shortest trace `[-1, -1]`. An undecided question at a limit returns `Inconclusive`. Your application need not call the checker.
 
 The [booking example](samples/Verification/Booking.cs) stays within capacity yet can get stuck when full. See [finite model checking](API.md#finite-model-checking) for assumptions, trace interpretation and limits.
 
