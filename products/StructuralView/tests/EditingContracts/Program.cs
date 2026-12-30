@@ -242,7 +242,43 @@ static async Task CheckCheckpoints()
     Check(edit.GetSingleChangedFieldId(before) == null, "New baseline");
 }
 
+static void CheckWritePaths()
+{
+    var source = new Shipment(new(10, 20), [new(7, 5m, 1), new(8, 4m, 2)], 5m, "box");
+    var edit = Shipment.StructureSchema.BeginEdit(source);
+    var note = edit.Fields.Note;
+    var first = edit.Fields.Parcels.ByKey(7).Quantity;
+    var second = edit.Fields.Parcels.ByKey(8).Quantity;
+
+    static long Allocated(Action<int> write)
+    {
+        for (int i = 0; i < 64; i++) write(i);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 512; i++) write(i);
+        return (GC.GetAllocatedBytesForCurrentThread() - start) / 512;
+    }
+
+    long same = Allocated(i => note.Set(i % 2 == 0 ? "A" : "B"));
+    long rows = Allocated(i => (i % 2 == 0 ? first : second).Set(3 + i % 4));
+    Check(first.Value == 5 && second.Value == 6, "Row bindings keep their own values");
+    Console.WriteLine($"Repeated field {same} B, same column across rows {rows} B");
+    Check(same < 128 && rows < 256, "Repeated writes must not resolve a fresh schema path per edit");
+    edit.Fields.Parcels.Remove(7);
+    try { first.Set(42); throw new Exception("A removed row accepted a write"); }
+    catch (InvalidOperationException) { }
+
+    var pair = WindowPair.StructureSchema;
+    var fields = WindowPair.StructureFields;
+    var restricted = pair.Transform(fields.Second,
+        window => window.Without(window.GetField<int>(nameof(DeliveryWindow.Start))))
+        .BeginEdit(new(new(1, 4), new(2, 5)));
+    restricted.Fields.First.Start.Set(2);
+    try { restricted.Fields.Second.Start.Set(3); throw new Exception("Reused a sibling's binding"); }
+    catch (ArgumentException) { }
+}
+
 CheckInput();
+CheckWritePaths();
 await CheckCheckpoints();
 CheckRowRevert();
 await CheckOrders(args.Contains("--measure-reflection"));
@@ -1063,3 +1099,6 @@ internal sealed class ValidationReply(Action onRead, EditProblem[] problems) : I
     }
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
+
+[GenerateStructureSchema("window-pair"), GenerateStructureEdits]
+internal sealed record WindowPair(DeliveryWindow First, DeliveryWindow Second);
