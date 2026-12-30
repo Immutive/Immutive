@@ -30,6 +30,16 @@ The receiver must account for at most one application per invocation, including 
 
 Both built-in stores limit individual JSON records to 16 MiB. Before admission they check that a resolution can repeat the key and include a reference of 1,024 UTF-8 bytes after JSON escaping. Use short stable references and keep evidence separately. This checks the record size. Disk space must still be available.
 
+## Before upgrading
+
+`0.1.0-rc.1` is a local candidate for evaluation before distribution. It targets .NET 10 on Linux and Windows with one owner and at most one unresolved effect per resource. Indexed journals and groups require Linux and SQLite 3.37+ (`libsqlite3.so.0`).
+
+- **Public API.** Use the public types documented in the package XML. Branch on `Accepted` and `ExecutionStatus`. Error messages are for people. During 0.x, pin the package. A successful upgrade of one application does not establish source, binary or storage compatibility for others.
+- **Stored data.** Both built-in stores check the resource, initial value and assembly-qualified identities of the state, input and effect types. Even an assembly version change can prevent reopening. Existing requests require the same definition, assumptions, guarantee and receiver contract. A mismatch can yield `Conflict` even after a successful open. Use the public journal API to read records. Editing JSON or SQLite directly can invalidate recovery.
+- **Upgrade decision.** Pause intake, wait for active calls and close the owner. Isolate a complete copy from live receivers. Compare `Current`, `Pending` and historical receipts with the old application. Inspect `Pending` before calling `Resume`, which may send. If evidence differs, stop and reconcile. Never roll data back to undo an application update.
+
+A stable release requires reviewed API and storage baselines, a documented migration path, and passing package, recovery and regression checks on each supported platform. Unresolved risks of lost or repeated effects block release.
+
 ## Operations and troubleshooting
 
 | Symptom | Action |

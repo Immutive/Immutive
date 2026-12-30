@@ -1,6 +1,6 @@
 # Immutive.StateMachines
 
-[English](README.md) · .NET 10 · 0.1.0-beta.1 · ローカル試用版
+[English](README.md) · .NET 10 · 0.1.0-rc.1 · ローカル検証用のリリース候補
 
 普通の C# で判断を一度定義し、外部操作の応答が消えても、再送できる条件を確認してから復旧できます。
 
@@ -67,7 +67,7 @@ dotnet run --project samples/Group -c Release
 既存の .NET 10 プロジェクトでは、`/path/to/packages` を nupkg のあるディレクトリの絶対パスに置き換えます。今後の新規復元でもそのフォルダーを NuGet のソースに含めてください。NuGet の追加依存はありません。索引版と倉庫の例、一括検証は Linux と libsqlite3.so.0（SQLite 3.37 以降）を使います。
 
 ```sh
-dotnet add package Immutive.StateMachines --version 0.1.0-beta.1 --source /path/to/packages
+dotnet add package Immutive.StateMachines --version 0.1.0-rc.1 --source /path/to/packages
 ```
 
 **nupkg だけで試す場合** は、書き込み可能な新しいフォルダーに展開し、[Directory.Build.props](Directory.Build.props) と `samples` の位置関係を保ちます。パッケージには復元元の設定がないため、展開したフォルダーで元の nupkg の保存先を指定します。別の例を試すときも、プロジェクトごとに復元して `--no-restore` で実行します。
@@ -443,13 +443,14 @@ readonly struct CounterRule : ITransitionRule<int, int>
 
 ```sh
 python3 -B verify.py
-python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-beta.1.nupkg
+python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.1.nupkg
 python3 -B verify.py --measure artifacts/measurements
 python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 ```
 
 パッケージから新しいプロジェクトを作り、復元した DLL、日英の使用例、型の誤り、復旧、取消と生成した回帰テストを照合します。Linux ではこのページの6プログラムと SQLite の障害試験も実行します。
 
+- [更新の検査](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Upgrade) では、旧版で確定した2件と応答を失った1件を読み、過去の応答と最新値を区別します。信頼できる [β版のソース](https://github.com/Immutive/Immutive/tree/36fef220bc986afcd274f8f60bd410b9677cb7a570a7b6a339c50de3b1a60773/products/StateMachines) を別の場所で同様に pack し、`python3 -B verify.py --upgrade-from /path/to/Immutive.StateMachines.0.1.0-beta.1.nupkg` を実行すると、旧版で書き、再ビルドしたアプリと旧アプリの DLL で読みます。Linux では索引版も検査します。ソースからのビルド時は SDK が公開 API と引数名を β 版と比較します。[実運用での更新条件](API.ja.md#更新前の確認) を確認してください。
 - [業務別の検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) は、全4例で出力直後に子プロセスを強制終了し、同じ依頼の出力を照合して再開します。生産機器や物理的な電源断は未検証です。
 - [受付と再送](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Assumptions/README.ja.md) は独立に定義した10,000通りの操作列と1,008件の時間条件を照合します。[Z3 による検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Proof/README.ja.md) は到着順と遅延の数式モデルを扱い、実行時の504判定とも比較します。
 - [コンパイル時の検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Static/README.ja.md) では Immutability と Purity で可変参照と時計依存を検出できます。外部 DLL の型付き判断の純粋性は未確認です。生成は検出した反例の回帰テストに限定しています。

@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 
@@ -17,6 +18,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 SAMPLE = ROOT / "samples/Operations/Business.cs"
 NAME = "Immutive.StateMachines"
+VERSION = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/StateMachinesVersion")
 FAMILIES = {"Edit", "Device", "Import", "Report"}
 
 
@@ -62,7 +64,7 @@ def projections(source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=ROOT.parents[1], help="Immutive checkout root")
-    parser.add_argument("--package", type=Path, default=ROOT / f"packages/{NAME}.0.1.0-beta.1.nupkg")
+    parser.add_argument("--package", type=Path, default=ROOT / f"packages/{NAME}.{VERSION}.nupkg")
     args = parser.parse_args()
     products = args.repo.resolve() / "products"
     require((products / "Purity/src/Immutive.Purity/PurityAnalyzer.cs").is_file(),

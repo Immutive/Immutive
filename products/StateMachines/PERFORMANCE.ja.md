@@ -4,6 +4,8 @@
 
 単純な数値更新100万件では構造体の規則が手書きの中央値に近づきました。永続化が必要な仕事では、保存回数を減らす効果が最大でした。どちらも処理内容に依存します。
 
+測定対象は [β版の実装](https://github.com/Immutive/Immutive/tree/6635ccfe3e7297115f2c8b2afdc795281831e8cda590b5bad53a58455d0d24fd/products/StateMachines) です。その後、保存時に照合記録の大きさを調べる分岐を追加しました。大きな記録では追加の直列化が発生します。
+
 ## メモリ上の遷移
 
 [ストリームの比較](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/CostProfile/README.ja.md) では100万件の増減を100回処理します。各方式で元の状態、入力、算術オーバーフロー、更新先を検査し、毎回の状態・エラー・受理判定が一致することを確認します。[実測値](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/profile.csv) は準備済み入力を1回すべて処理する時間です。ファイルの読込や数値変換は含みません。
