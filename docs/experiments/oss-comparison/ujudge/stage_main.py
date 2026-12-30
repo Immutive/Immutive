@@ -68,7 +68,7 @@ def main():
         if args.independent_only and not kind:
             continue
         dest = root / name
-        if dest.resolve() != dest or not dest.parent.is_dir():
+        if dest.resolve() != dest or not dest.parent.parent.is_dir():
             parser.error("invalid destination: " + name)
         prior = dest.read_bytes() if dest.is_file() else None
         initial = git("show", base + ":" + name) if git("ls-tree", base, "--", name) else None
@@ -88,6 +88,7 @@ def main():
             parser.error("review and freeze adapted tests first: " + name)
         planned[dest] = data
     for dest, data in planned.items():
+        dest.parent.mkdir(exist_ok=True)
         dest.write_bytes(data)
         if dest.read_bytes() != data:
             parser.error("write mismatch")

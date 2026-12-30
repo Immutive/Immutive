@@ -5,19 +5,19 @@
 ## 手順
 
 1. 各親を無改変で実行し、手元の提出と混ぜずに記録する。単体・統合は別々に実行し、対象ファイルに既存の変更があれば A/B の差分を先に保存する。各実行先の tests/Umbraco.Tests.Integration/appsettings.Tests.json は SQLite 設定を利用する。作業ツリーと DB を分離し、ローカルの専用一時領域だけを使う。
-2. 以下で `$judge` は本資料のディレクトリ、`$source` は上流の両コミットを含む Git リポジトリ、`$work` は使い捨ての試験コピー。上流テストを変更後のファイル単位で適用し、元のテスト内の補助メソッドを利用する独立例を加える。削除された検査を残さない。NBGV 用に remote のない単一コミットのローカルコピーも利用できる。変更した既存テストを上書きするときだけ、固定後に `--replace-adapted-fixture` を追加する。`--independent-only` はテストを差し替えずに親で独立例だけを試す補助操作。
+2. 以下で `$judge` は本資料のディレクトリ、`$source` は上流の両コミットを含む Git リポジトリ、`$work` は使い捨ての試験コピー。上流テストを変更後のファイル単位で適用し、元のテスト内の補助メソッドを利用する独立例を加える。削除された検査を残さない。NBGV 用に remote のない単一コミットのローカルコピーを使う。Git 付きの採点先では remote なし・独立の単一コミットが必要。変更した既存テストを上書きするときだけ、固定後に `--replace-adapted-fixture` を追加する。`--independent-only` はテストを差し替えずに親で独立例だけを試す補助操作。
 
 ```sh
 python3 "$judge/stage_main.py" "$pr" "$source" "$work"
 cd "$work"
 case "$pr" in
   23834) unit='FullyQualifiedName~.CommandTimeoutResolverTests|FullyQualifiedName~.UmbracoDatabaseTests'; db='' ;;
-  23967) unit='FullyQualifiedName~.DocumentUrlAliasServiceTests'; db="$unit|FullyQualifiedName~.ContentFinderByUrlAliasTests" ;;
-  24441) unit='FullyQualifiedName~.WebhookFiringTests'; db='FullyQualifiedName~.WebhookServiceTests' ;;
+  23967) unit='FullyQualifiedName~.DocumentUrlAliasServiceTests|FullyQualifiedName~.ContentFinderByUrlAliasTests'; db="$unit" ;;
+  24441) unit='FullyQualifiedName~.WebhookFiringTests|FullyQualifiedName~.WebhookServiceTests'; db="$unit" ;;
 esac
-dotnet test tests/Umbraco.Tests.UnitTests -c Release -p:UmbracoBuild=true --filter "$unit" --results-directory "$out" --logger "trx;LogFileName=unit.trx"
+dotnet test tests/Umbraco.Tests.UnitTests -c Release -p:UmbracoBuild=true --filter "$unit" --results-directory "$out" --logger "trx;LogFileName=UnitTests.trx"
 if test -n "$db"; then
-  dotnet test tests/Umbraco.Tests.Integration -c Release -p:UmbracoBuild=true --filter "$db" --results-directory "$out" --logger "trx;LogFileName=db.trx"
+  dotnet test tests/Umbraco.Tests.Integration -c Release -p:UmbracoBuild=true --filter "$db" --results-directory "$out" --logger "trx;LogFileName=Integration.trx"
 fi
 python3 "$judge/score_main.py" "$pr" "$out"/*.trx
 ```
