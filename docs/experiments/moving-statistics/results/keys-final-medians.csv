@@ -1,0 +1,13 @@
+width,method,operation,ns_op,B_op
+16,standard,equal,31.96,0.0
+16,standard,hit,48.17,0.0
+16,standard,newAndHash,90.0,32.0
+16,value,equal,26.71,0.0
+16,value,hit,46.48,0.0
+16,value,newAndHash,212.58,64.0
+512,standard,equal,546.59,0.0
+512,standard,hit,588.41,0.0
+512,standard,newAndHash,2599.28,32.0
+512,value,equal,732.19,0.0
+512,value,hit,754.85,0.0
+512,value,newAndHash,5335.85,64.0

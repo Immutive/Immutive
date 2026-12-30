@@ -2,7 +2,7 @@
 import csv, itertools, statistics
 from pathlib import Path
 root = Path(__file__).parent/"results"
-for group in "initial final control0 control3 nodes nodes-after keys keys-after".split():
+for group in "initial final control0 control3 nodes nodes-after keys keys-after keys-final".split():
     with (root/(group+".csv")).open() as f:
         data = list(csv.DictReader(f))
     cols = list(data[0])

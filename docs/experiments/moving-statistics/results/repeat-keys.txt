@@ -1,0 +1,40 @@
+text original default cached 2.68 0.00
+text original default equal 512.0 0.00
+text original default hit 485.1 0.00
+text original default newAndHash 1446.33 96.00
+text original folded cached 2.68 0.00
+text original folded equal 546.05 0.00
+text original folded hit 603.15 0.00
+text original folded newAndHash 1536.86 96.00
+text candidate default cached 3.01 0.00
+text candidate default equal 469.82 0.00
+text candidate default hit 531.75 0.00
+text candidate default newAndHash 1053.67 64.00
+text candidate folded cached 3.01 0.00
+text candidate folded equal 587.19 0.00
+text candidate folded hit 589.91 0.00
+text candidate folded newAndHash 1173.11 64.00
+equality original 16 standard equal 21.54 0.00
+equality original 16 standard hit 34.99 0.00
+equality original 16 standard newAndHash 120.78 32.00
+equality original 16 value equal 71.83 0.00
+equality original 16 value hit 88.66 0.00
+equality original 16 value newAndHash 367.18 96.00
+equality original 512 standard equal 518.35 0.00
+equality original 512 standard hit 567.5 0.00
+equality original 512 standard newAndHash 2552.03 32.00
+equality original 512 value equal 2019.65 0.00
+equality original 512 value hit 2036.07 0.00
+equality original 512 value newAndHash 7814.79 96.00
+equality candidate 16 standard equal 25.02 0.00
+equality candidate 16 standard hit 34.92 0.00
+equality candidate 16 standard newAndHash 124.72 32.00
+equality candidate 16 value equal 28.6 0.00
+equality candidate 16 value hit 48.21 0.00
+equality candidate 16 value newAndHash 220.56 64.00
+equality candidate 512 standard equal 545.12 0.00
+equality candidate 512 standard hit 630.43 0.00
+equality candidate 512 standard newAndHash 2588.55 32.00
+equality candidate 512 value equal 792.3 0.00
+equality candidate 512 value hit 775.53 0.00
+equality candidate 512 value newAndHash 5079.89 64.00

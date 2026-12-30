@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys, shutil, subprocess as sp
 key = sys.argv[1]   # P0 ... P3
-assert key in ("P0", "P1", "P2", "P3")
+assert key in ("P0", "P1", "P2", "P3", "Q0", "Q1", "Q2", "Q3")
 dst = Path(key) / "checks/bin/Release/net8.0"
 shutil.copytree(Path("C"+key[1]) / "checks/bin/Release/net8.0", dst)
 dll = "Immutive.ValueCollections.dll"
