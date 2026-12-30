@@ -1,0 +1,7 @@
+callers,edit,attempts,bodyVisits,rowScans,formattedNames,effects
+8,clean,8,8,8,0,0
+8,clock,8,8,8,16,8
+8,restore,8,8,8,0,0
+128,clean,128,128,128,0,0
+128,clock,128,128,128,256,128
+128,restore,128,128,128,0,0

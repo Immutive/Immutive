@@ -1,0 +1,19 @@
+        await Check("relay rejects in", source.Replace("View(Field f)", "View(in Field f)"), unknown);
+        await Check("relay rejects ref", source.Replace("View(Field f)", "View(ref Field f)").Replace("View(field)", "View(ref field)"), unknown);
+        await Check("relay rejects in on a property", source.Replace("Label(Code code)", "Label(in Code code)"), unknown);
+        await Check("relay rejects a synchronized helper", source.Replace("static string Label", "[MethodImpl(MethodImplOptions.Synchronized)] static string Label"), unknown);
+        await Check("relay rejects multiple arguments with an effect",
+            source.Replace("Label(Code code)", "Label(Code code, int i)").Replace("Label(f.Code)", "Label(f.Code, Environment.TickCount)"),
+            effect, "Environment.TickCount");
+        await Check("ordinal rejects object equality",
+            compare.Replace("Equals(Code, other.Code)", "Equals((object)Code, (object)other.Code)"), unknown);
+        await Check("immutable dictionary",
+            empty.Replace("ImmutableArray<T>", "ImmutableDictionary<int,T>"));
+        await Check("ordinary explicit new",
+            empty.Replace("new(ImmutableArray", "new Batch<T>(ImmutableArray"));
+        await Check("impure constructor", empty.Replace("private Batch(", "[Impure] private Batch("), unknown);
+        await Check("empty field", empty.Replace("static Batch<T> Empty { get; }", "static readonly Batch<T> Empty"));
+        await Check("thread local empty property", empty.Replace("public static Batch<T> Empty", "[field:ThreadStatic] public static Batch<T> Empty"), unknown);
+        await Check("getter only synchronized property", empty.Replace("Empty { get; }", "Empty { [MethodImpl(MethodImplOptions.Synchronized)] get; }"), unknown);
+        await Check("extra call before assignment", empty.Replace("items = data;", "Write(); items = data;")
+            .Replace("private readonly", "static void Write() => State.Value++; private readonly"), unknown);

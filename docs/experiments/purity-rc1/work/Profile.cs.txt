@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using Immutive.Purity;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+    .Where(p => Path.GetFileName(p) is "System.Private.CoreLib.dll" or "System.Runtime.dll")
+    .Select(p => MetadataReference.CreateFromFile(p)).ToArray();
+var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
+var driver = new CompilationWithAnalyzersOptions(new AnalyzerOptions([]), null, false, false);
+var sequence = new[] { "0132", "1203", "2310", "3021" };
+Console.WriteLine("callers,round,position,helper,storage,edit,doc_ms,full_ms,doc_bytes,full_bytes,effects");
+foreach (var n in new[] {8,128})
+{
+    var callers = Enumerable.Range(0,n).Select(i => CSharpSyntaxTree.ParseText($$"""
+        static class Order{{i}}
+        {
+            public static int Cost(Line item) => Rate.Add(item.Quantity);
+        }
+        """,path:$"Order{i}.cs")).ToArray();
+    var record = CSharpSyntaxTree.ParseText("[assembly: Immutive.Purity.PureByDefault] public readonly record struct Line(int Quantity);",path:"Line.cs");
+    var initial = CSharpCompilation.Create("Sales", callers.Append(record), references,
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+    CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(initial, out var root, out _);
+    for (int round = -2; round < 8; round++)
+    {
+        var order = sequence[(round+4)%4];
+        for (int position = 0; position < 4; position++)
+        {
+            int arm = order[position] - '0';
+            Hits.Helper = (arm & 2) != 0;
+            Hits.Storage = (arm & 1) != 0;
+            foreach (string edit in new[] { "clock", "restore" })
+            {
+                bool clock = edit == "clock";
+                string rhs = clock ? "System.Environment.TickCount" : "1";
+                var helper = CSharpSyntaxTree.ParseText($"static class Rate {{ public static int Add(int n) => n + {rhs}; }}",path:"Rate.cs");
+                var input = root.AddSyntaxTrees(helper);
+                if (input.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+                    throw new Exception("Invalid document");
+                var analysis = input.WithAnalyzers(analyzers,driver);
+                var model = input.GetSemanticModel(callers[0]);
+                long bytes = GC.GetTotalAllocatedBytes(true);
+                long start = Stopwatch.GetTimestamp();
+                var live = await analysis.GetAnalyzerSemanticDiagnosticsAsync(model,null,CancellationToken.None);
+                double docMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                long docBytes = GC.GetTotalAllocatedBytes(true)-bytes;
+                bytes = GC.GetTotalAllocatedBytes(true);
+                start = Stopwatch.GetTimestamp();
+                var full = await analysis.GetAnalyzerDiagnosticsAsync();
+                double fullMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                long fullBytes = GC.GetTotalAllocatedBytes(true)-bytes;
+                if (live.Length != (clock ? 1 : 0) || full.Length != (clock ? n + 1 : 0) ||
+                    live.Concat(full).Any(d => d.Id != "PURE001" || d.Severity != DiagnosticSeverity.Error) ||
+                    clock && (live[0].Location.SourceTree != callers[0] ||
+                        !live[0].AdditionalLocations.Any(l => l.SourceTree == helper) ||
+                        !full.Select(d => d.Location.SourceTree).ToHashSet().SetEquals(callers.Append(helper))))
+                    throw new Exception($"Unexpected results ({edit}, {n}, {arm}, live={live.Length}, full={full.Length})");
+                if (round >= 0)
+                    Console.WriteLine($"{n},{round},{position},{arm>>1},{arm&1},{edit},{docMs:F5},{fullMs:F5},{docBytes},{fullBytes},{full.Length}");
+            }
+        }
+    }
+}
+static class Hits
+{
+    public static bool Helper, Storage;
+}

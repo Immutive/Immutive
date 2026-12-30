@@ -1,0 +1,12 @@
+SDK 11.0.101
+Immutive.Purity.1.0.0-rc.1.nupkg 6b17961f153dd11ef1ddffd7b4eaff3ee028dd3b4a4ca7dfc67bc17f89d57821
+unreviewed PURE003(warning)
+no declaration digest-mismatch
+no declaration reference
+// Reviewed implementation SHA-256 4DE58B1CE95CCA2E15579923BC18F35A191FEE1637CB6D441A02BC25920A1E73
+[assembly: global::Immutive.Purity.AssumePureAttribute(typeof(global::@App), "Pressed", typeof(bool), ModuleVersionId = "60f3a9c3-66ae-401f-b23f-d80f48c56c2d")]
+reviewed PURE005(note)
+reference-only PURE003(warning) PURE004(warning)
+no declaration digest-mismatch
+no declaration operation
+replaced PURE003(warning) PURE004(warning)

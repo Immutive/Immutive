@@ -1,0 +1,19 @@
+Roslyn 5.12.0.0 runtime 11.0.1 methods 1972
+Before [('PURE002', 17), ('PURE003', 1942), ('clean', 13)]
+After [('PURE002', 20), ('PURE003', 1935), ('clean', 17)]
+parameter 905
+  Outcomes [('PURE002', 2), ('PURE003', 902), ('clean', 1)]
+  Unresolved by reason [('parameter', 901), ('unverified storage or constructor parameter', 1)]
+receiver is not a verified read-only input 276
+  Outcomes [('PURE002', 1), ('PURE003', 272), ('clean', 3)]
+  Unresolved by reason [('receiver is not a verified read-only input', 272)]
+type initialization may have effects 454
+  Outcomes [('PURE003', 454)]
+  Unresolved by reason [('by-reference parameter', 1), ('parameter', 62), ('receiver is not a verified read-only input', 36), ('type initialization may have effects', 355)]
+PURE003 -> PURE002 StructuralView products/StructuralView/src/StructuralView/Engine/CatalogPlan.cs:129 Immutive.StructuralView.Engine.CatalogPlan<TSource>.Qualify(Immutive.StructuralView.Engine.FieldReference)
+PURE003 -> PURE002 StructuralView products/StructuralView/src/StructuralView/Engine/CatalogPlan.cs:320 Immutive.StructuralView.Engine.CatalogPlan<TSource>.DirectMember(Immutive.StructuralView.Engine.FieldReference)
+PURE003 -> clean StructuralView products/StructuralView/src/StructuralView/Engine/Runtime/StructureNode.cs:67 Immutive.StructuralView.Engine.PathSegment.Member.Equals(Immutive.StructuralView.Engine.PathSegment.Member?)
+PURE003 -> PURE002 StructuralView products/StructuralView/src/StructuralView/Engine/TypedElements.cs:443 Immutive.StructuralView.Engine.TypedElements<T>.MemberComparison.MemberIndex(int, Immutive.StructuralView.Engine.StructureNode.Group)
+PURE003 -> clean StructuralView products/StructuralView/src/StructuralView/StructureReportValue.cs:27 Immutive.StructuralView.StructureReportValue<T>.Text.Display(System.Globalization.CultureInfo)
+PURE003 -> clean StructuralView products/StructuralView/src/StructuralView/StructureReportValue.cs:41 Immutive.StructuralView.StructureReportValue<T>.Unavailable.Display(System.Globalization.CultureInfo)
+PURE003 -> clean StructuralView products/StructuralView/src/StructuralView/StructureReportValue.cs:58 Immutive.StructuralView.StructureReportValue<T>.Error.Display(System.Globalization.CultureInfo)

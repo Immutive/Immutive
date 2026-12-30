@@ -1,0 +1,149 @@
+{
+  "Packages": [
+    {
+      "Package": "Immutive.Purity.1.0.0-beta.9.nupkg",
+      "Sha256": "c15b4b3aa57e68a6c211418ffa8d681e8b7ad22cd66f12c9b0cdaf92b777160f",
+      "Analyzer": "1.0.0-beta.9+c1ec8b0f5c35d440343fe946ddef2201c5f9dcd0d2c413b4909f7152c81a2937"
+    },
+    {
+      "Package": "Immutive.Purity.1.0.0-rc.1.nupkg",
+      "Sha256": "6b17961f153dd11ef1ddffd7b4eaff3ee028dd3b4a4ca7dfc67bc17f89d57821",
+      "Analyzer": "1.0.0-rc.1+7b4085b6d8bf61ef12ad0310bbf4e0bbe24f1b97c19f289e05de2c09a6ad3bff"
+    }
+  ],
+  "Roslyn": "5.12.0.0",
+  "Runtime": "11.0.1",
+  "InjectedPerRun": {
+    "clock": 1,
+    "guid": 1,
+    "mutable": 1,
+    "indirect": 1
+  },
+  "Projects": {
+    "Immutive.Optimize": {
+      "Files": 3,
+      "SourcesDigest": "01afc0a8b69942434cb330ff96017b2d897e7f5a6a22b81559667723271cd1a6",
+      "Methods": 16,
+      "Baseline": {
+        "MethodsDigest": "ac7485fbd33915e1e1ce9a7e1272b71d17b6ca724b91f49c669c6d97d3bbe104",
+        "Diagnostics": {
+          "PURE001": 6,
+          "PURE003": 10
+        },
+        "Reasons": {
+          "unsupported signature or dispatch": 10
+        },
+        "SignatureDetails": {
+          "generic method constraints or shape": 2,
+          "parameter": 8
+        }
+      },
+      "Candidate": {
+        "MethodsDigest": "12e0e2fe90dfccd8f031d42d673c3feac302974ad02e95a76dc6cae806028485",
+        "Diagnostics": {
+          "PURE001": 6,
+          "PURE003": 10
+        },
+        "Reasons": {
+          "unsupported signature or dispatch": 10
+        },
+        "SignatureDetails": {
+          "generic method constraints or shape": 2,
+          "parameter": 8
+        }
+      }
+    },
+    "Immutive.StateMachines": {
+      "Files": 14,
+      "SourcesDigest": "aa241a545bd87ef2e0b828a385c485987ff475f980f77b71e08c6a8140e53d64",
+      "Methods": 117,
+      "Baseline": {
+        "MethodsDigest": "bc748b25006ed172317699e009f511d7f5f505ca4ffba69e6394b5a45ee40488",
+        "Diagnostics": {
+          "PURE001": 1,
+          "PURE002": 9,
+          "PURE003": 107
+        },
+        "Reasons": {
+          "type initialization may have effects": 37,
+          "unsupported RecursivePattern": 1,
+          "unsupported UsingDeclaration": 1,
+          "unsupported signature or dispatch": 68
+        },
+        "SignatureDetails": {
+          "asynchronous method": 1,
+          "by-reference parameter": 7,
+          "generic method constraints or shape": 1,
+          "parameter": 33,
+          "receiver is not a verified read-only input": 23,
+          "result is not a verified value": 1,
+          "result is not a verified value (unverified type argument 'TState' of 'Execution')": 1,
+          "virtual or abstract member": 1
+        }
+      },
+      "Candidate": {
+        "MethodsDigest": "47a865f269c63911cf9220505dbaedbd0c8815e468f6d7674392567c1dfa87ca",
+        "Diagnostics": {
+          "PURE001": 1,
+          "PURE002": 9,
+          "PURE003": 107
+        },
+        "Reasons": {
+          "type initialization may have effects": 37,
+          "unsupported RecursivePattern": 1,
+          "unsupported UsingDeclaration": 1,
+          "unsupported signature or dispatch": 68
+        },
+        "SignatureDetails": {
+          "asynchronous method": 1,
+          "by-reference parameter": 7,
+          "generic method constraints or shape": 1,
+          "parameter": 33,
+          "receiver is not a verified read-only input": 23,
+          "result is not a verified value": 1,
+          "result is not a verified value (unverified type argument 'TState' of 'Execution')": 1,
+          "virtual or abstract member": 1
+        }
+      }
+    }
+  },
+  "OverlappingFeatures": {
+    "instance": {
+      "Baseline": {
+        "PURE001": 2,
+        "PURE002": 3,
+        "PURE003": 87
+      },
+      "Candidate": {
+        "PURE001": 2,
+        "PURE002": 3,
+        "PURE003": 87
+      }
+    },
+    "generic-owner": {
+      "Baseline": {
+        "PURE001": 3,
+        "PURE002": 5,
+        "PURE003": 76
+      },
+      "Candidate": {
+        "PURE001": 3,
+        "PURE002": 5,
+        "PURE003": 76
+      }
+    },
+    "generic-method": {
+      "Baseline": {
+        "PURE003": 11
+      },
+      "Candidate": {
+        "PURE003": 11
+      }
+    }
+  },
+  "Changes": [],
+  "CheckedChanges": {
+    "Baseline": [],
+    "Candidate": []
+  }
+}

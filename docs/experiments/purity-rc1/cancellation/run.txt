@@ -1,0 +1,6 @@
+Immutive.Purity.1.0.0-rc.1.nupkg 6b17961f153dd11ef1ddffd7b4eaff3ee028dd3b4a4ca7dfc67bc17f89d57821
+SDK 11.0.101
+PASS Purity start observed, 8 caller callbacks reached, diagnostic request canceled
+PASS retry callers=128 PURE001=0 other=0
+PASS clock callers=128 PURE001=128 other=0
+PASS restore callers=128 PURE001=0 other=0

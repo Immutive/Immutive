@@ -1,0 +1,42 @@
+Immutive.Purity.1.0.0-beta.9.nupkg c15b4b3aa57e68a6c211418ffa8d681e8b7ad22cd66f12c9b0cdaf92b777160f
+Immutive.Purity.1.0.0-rc.1.nupkg 6b17961f153dd11ef1ddffd7b4eaff3ee028dd3b4a4ca7dfc67bc17f89d57821
+0 baseline elapsed=7.742 s 88,4,2392
+Total analyzer execution time: 2.624 seconds. (TaskId:71)
+2.122   80      Immutive.Purity.PurityAnalyzer (PURE001, PURE002, PURE003, PURE004, PURE005, PURE006) (TaskId:71)
+Total generator execution time: 1.752 seconds. (TaskId:71)
+<0.001   <1      Immutive.Purity.MarkerGenerator (TaskId:71)
+0 package elapsed=6.972 s 88,4,2392
+Total analyzer execution time: 2.632 seconds. (TaskId:71)
+2.118   80      Immutive.Purity.PurityAnalyzer (PURE001, PURE002, PURE003, PURE004, PURE005, PURE006) (TaskId:71)
+Total generator execution time: 1.149 seconds. (TaskId:71)
+<0.001   <1      Immutive.Purity.MarkerGenerator (TaskId:71)
+1 package elapsed=8.471 s 88,4,2392
+Total analyzer execution time: 3.382 seconds. (TaskId:70)
+2.653   78      Immutive.Purity.PurityAnalyzer (PURE001, PURE002, PURE003, PURE004, PURE005, PURE006) (TaskId:70)
+Total generator execution time: 1.271 seconds. (TaskId:70)
+<0.001   <1      Immutive.Purity.MarkerGenerator (TaskId:70)
+1 baseline elapsed=6.034 s 88,4,2392
+Total analyzer execution time: 2.603 seconds. (TaskId:70)
+2.114   81      Immutive.Purity.PurityAnalyzer (PURE001, PURE002, PURE003, PURE004, PURE005, PURE006) (TaskId:70)
+Total generator execution time: 0.990 seconds. (TaskId:70)
+<0.001   <1      Immutive.Purity.MarkerGenerator (TaskId:70)
+2 baseline elapsed=6.493 s 88,4,2392
+Total analyzer execution time: 1.900 seconds. (TaskId:70)
+1.459   76      Immutive.Purity.PurityAnalyzer (PURE001, PURE002, PURE003, PURE004, PURE005, PURE006) (TaskId:70)
+Total generator execution time: 1.310 seconds. (TaskId:70)
+0.003   <1      Immutive.Purity.MarkerGenerator (TaskId:70)
+2 package elapsed=6.360 s 88,4,2392
+Total analyzer execution time: 2.548 seconds. (TaskId:70)
+2.039   80      Immutive.Purity.PurityAnalyzer (PURE001, PURE002, PURE003, PURE004, PURE005, PURE006) (TaskId:70)
+Total generator execution time: 1.131 seconds. (TaskId:70)
+<0.001   <1      Immutive.Purity.MarkerGenerator (TaskId:70)
+3 package elapsed=6.268 s 88,4,2392
+Total analyzer execution time: 2.374 seconds. (TaskId:70)
+1.907   80      Immutive.Purity.PurityAnalyzer (PURE001, PURE002, PURE003, PURE004, PURE005, PURE006) (TaskId:70)
+Total generator execution time: 1.002 seconds. (TaskId:70)
+<0.001   <1      Immutive.Purity.MarkerGenerator (TaskId:70)
+3 baseline elapsed=6.415 s 88,4,2392
+Total analyzer execution time: 2.689 seconds. (TaskId:70)
+2.119   78      Immutive.Purity.PurityAnalyzer (PURE001, PURE002, PURE003, PURE004, PURE005, PURE006) (TaskId:70)
+Total generator execution time: 1.267 seconds. (TaskId:70)
+<0.001   <1      Immutive.Purity.MarkerGenerator (TaskId:70)

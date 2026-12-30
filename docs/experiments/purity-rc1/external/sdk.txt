@@ -1,0 +1,17 @@
+PASS External IL controls=21
+PASS External IL keywordBody=within-subset keywordType=within-subset
+Initializer check True
+SDK CSharp 5.12.0.0, a5ad2489-3eb3-4320-a49e-7699aa8cc747
+SyntaxFacts..cctor length=11
+0000 newobj SyntaxKindEqualityComparer..ctor
+SyntaxKindEqualityComparer..ctor length=7
+0000 ldarg.0
+0001 call Object..ctor
+0006 ret
+0005 stsfld <EqualityComparer>k__BackingField
+000A ret
+Field <EqualityComparer>k__BackingField Private, Static, InitOnly 0615128449011189F4
+Helper NestedPrivate, Sealed, BeforeFieldInit base=Object fields=0 owner=SyntaxFacts
+Member Equals Public, Final, Virtual, HideBySig, VtableLayoutMask IL 2002021189F41189F4
+Member GetHashCode Public, Final, Virtual, HideBySig, VtableLayoutMask IL 2001081189F4
+Member .ctor Public, HideBySig, SpecialName, RTSpecialName IL 200001
