@@ -18,7 +18,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     // Never retain a callee verdict across callers or compiler snapshots.
     private SearchState<IMethodSymbol> completed;
     private Dictionary<ISymbol, DataFlowAnalysis?>? flowCache;
-    private readonly List<string> path = [];
+    private readonly List<IMethodSymbol?> path = [];
     private Diagnostic? result;
     private Location root = Location.None;
     private Location firstCall = Location.None;
@@ -65,6 +65,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     public Diagnostic? Check(IMethodSymbol method, Location entry)
     {
         root = entry;
+        SetFactoryScope(method);
         Inspect(method, entry, 0);
         return result;
     }
@@ -79,7 +80,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         // indirect finding at this caller's edge so live document analysis
         // can show it even when the body is in a different or generated file.
         bool indirect = contracts.PureByDefault && path.Count > 1 && !site.Equals(firstCall);
-        var displayPath = string.Join(" -> ", path);
+        var displayPath = DisplayPath();
         if (referencedPath != null) displayPath += " -> " + referencedPath;
         if (consumer != null) referenceFinding = (displayPath, reason);
         result = Diagnostic.Create(rule, inRootInitializer ? root : indirect ? firstCall : site, contracts.Severity(rule),
@@ -115,7 +116,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         bool seen = completed.TryGetValue(method, out bool done);
         if (done) return;
         if (path.Count == 1) firstCall = site;
-        path.Add(MemberName(method));
+        path.Add(method);
         if (seen)
         {
             Report(PurityAnalyzer.Unknown, site, "recursive call");
@@ -126,7 +127,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         completed.Set(method, false);
         if ((method.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0)
             Report(PurityAnalyzer.Unknown, site, "implicit synchronization");
-        if (method.ContainingType.StaticConstructors.Length != 0 && Utf8Initializer(method.ContainingType) == null)
+        if (!SafeTypeInitialization(method.ContainingType) && Utf8Initializer(method.ContainingType) == null)
             Report(PurityAnalyzer.Unknown, site, "type initialization may have effects");
 
         if (depth >= 16 && !HasStack())
@@ -187,17 +188,21 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             Report(PurityAnalyzer.Unknown, site, signature + "receiver is not a verified read-only input");
         else if (!method.ReturnsVoid && !ParameterValue(method.ReturnType, method))
             Report(PurityAnalyzer.Unknown, site, signature + "result is not a verified value" + ResultDetail(method.ReturnType));
-        if (method.AssociatedSymbol is IPropertySymbol property && StoredProperty(property)) return null;
+        if (method.AssociatedSymbol is IPropertySymbol property &&
+            (StoredProperty(property) || ScalarSlot(property))) return null;
         body ??= SourceBody(method);
         if (body == null) Report(PurityAnalyzer.Unknown, site, "no source body in this compilation");
         return body;
     }
 
-    private IOperation? SourceBody(IMethodSymbol method) =>
-        method.DeclaringSyntaxReferences is { Length: 1 } sources &&
-        compilation.ContainsSyntaxTree(sources[0].SyntaxTree)
-            ? Model(sources[0].SyntaxTree).GetOperation(sources[0].GetSyntax(token), token)
-            : null;
+    private IOperation? SourceBody(IMethodSymbol method)
+    {
+        if (method.DeclaringSyntaxReferences is not { Length: 1 } sources ||
+            !compilation.ContainsSyntaxTree(sources[0].SyntaxTree)) return null;
+        var model = Model(sources[0].SyntaxTree);
+        var syntax = sources[0].GetSyntax(token);
+        return path.Count > 1 ? contracts.BindHelper(model, syntax, token) : model.GetOperation(syntax, token);
+    }
 
     // Walk children in source order with one enumerator per level. Keeping
     // the large operation switch off the recursive call chain matters on
@@ -329,7 +334,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 break;
             case ILiteralOperation or IDefaultValueOperation when Scalar(op.Type):
             case IDefaultValueOperation when Opaque(op.Type, owner) || Row(op.Type) || Sequence(op.Type) ||
-                BoundArgument(op.Type, owner) is { } argument && Input(argument):
+                BoundArgument(op.Type, owner) is { } argument && StorageInput(argument):
             case IConversionOperation { IsImplicit: true, OperatorMethod: null, Operand: IDefaultValueOperation zero }
                 when ParameterValue(op.Type, owner) && SymbolEqualityComparer.Default.Equals(zero.Type, op.Type):
             case IConversionOperation { OperatorMethod: null, ConstantValue: { HasValue: true, Value: null } }
@@ -340,13 +345,17 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             case ILocalReferenceOperation l when l.Local.RefKind == RefKind.None &&
                 SymbolEqualityComparer.Default.Equals(l.Local.ContainingSymbol, owner.OriginalDefinition) && ParameterValue(op.Type, owner):
             case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance }
-                when !owner.IsStatic && owner.MethodKind != MethodKind.AnonymousFunction && Row(op.Type):
+                when !owner.IsStatic && owner.MethodKind != MethodKind.AnonymousFunction &&
+                     (Row(op.Type) || limitedReads?.Contains(op) == true):
+                return false;
+            case IFieldReferenceOperation { Field: { IsStatic: true, IsReadOnly: true } slot }
+                when ScalarSlot(slot) && SafeTypeInitialization(slot.ContainingType):
                 return false;
             case IFieldReferenceOperation { Field: { IsStatic: true, IsReadOnly: false, IsConst: false } field }:
                 State(op, field);
                 return false;
             case IFieldReferenceOperation { Field: { IsStatic: false, IsReadOnly: true } field } read
-                when Row(field.ContainingType) && Input(field.Type):
+                when (Row(field.ContainingType) || limitedReads?.Contains(read) == true) && Input(field.Type):
                 CheckNull(read, read.Instance);
                 break;
             case IPropertyReferenceOperation { Property.GetMethod: { } get } access when contracts.Boundary(get):
@@ -376,7 +385,9 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                     target = getter;
                 break;
             case IInvocationOperation { IsVirtual: false } call when call.TargetMethod.IsStatic ||
-                call.TargetMethod.MethodKind == MethodKind.Ordinary && Row(call.TargetMethod.ContainingType):
+                call.TargetMethod.MethodKind == MethodKind.Ordinary &&
+                (Row(call.TargetMethod.ContainingType) ||
+                 call.Instance is IInstanceReferenceOperation or IParameterReferenceOperation && limitedReads?.Contains(call.Instance) == true):
                 CheckNull(call, call.Instance);
                 if (call.Syntax is InvocationExpressionSyntax invocation &&
                     Model(invocation.SyntaxTree).GetInterceptorMethod(invocation, token) != null)
@@ -485,8 +496,15 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             site = root;
         }
         reportUse(Diagnostic.Create(PurityAnalyzer.Assumed, site, additionalLocations: related,
-            properties: null, messageArgs: [string.Join(" -> ", path), contract.Description]));
+            properties: null, messageArgs: [DisplayPath(), contract.Description]));
     }
+
+    // Successful searches need no display strings. Preserve the path
+    // at the moment we issue a diagnostic, before unwinding nested calls.
+    private string DisplayPath() =>
+        path.Count == 1 ? PathName(path[0]) : string.Join(" -> ", path.Select(PathName));
+
+    private static string PathName(IMethodSymbol? method) => method == null ? "lambda" : MemberName(method);
 
     private static string MemberName(IMethodSymbol method) => method.ContainingType.Name + "." +
         (method.MethodKind == MethodKind.Constructor ? method.ContainingType.Name : method.AssociatedSymbol?.Name ?? method.Name);

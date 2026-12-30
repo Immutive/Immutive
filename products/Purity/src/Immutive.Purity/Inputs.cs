@@ -29,8 +29,8 @@ internal sealed partial class Inspection
         // Validate even unused type arguments. GetMembers on a constructed
         // type then exposes the actual types in all nested storage slots.
         foreach (var argument in row.TypeArguments)
-            if (--inputBudget < 0 || !Input(argument)) return false;
-        if (contracts.Mutable(row) || row.StaticConstructors.Length != 0 || row.DeclaringSyntaxReferences.IsEmpty ||
+            if (--inputBudget < 0 || !StorageInput(argument)) return false;
+        if (contracts.Mutable(row) || !SafeTypeInitialization(row) || row.DeclaringSyntaxReferences.IsEmpty ||
             row.IsReferenceType && (!row.IsSealed || row.BaseType?.SpecialType != SpecialType.System_Object ||
                                     !contracts.Immutable(row))) return false;
         foreach (var member in row.GetMembers())
@@ -42,7 +42,7 @@ internal sealed partial class Inspection
                 return false;
             if (member is IFieldSymbol field &&
                 (--inputBudget < 0 || !field.IsReadOnly || field.RefKind != RefKind.None ||
-                 field.IsFixedSizeBuffer || !Input(field.Type))) return false;
+                 field.IsFixedSizeBuffer || !StorageInput(field.Type))) return false;
         }
         return rows.Set(row, true);
     }
@@ -86,7 +86,7 @@ internal sealed partial class Inspection
     }
 
     // A projection often reads and updates the same auto-property. Reuse
-    // only its backing-field identity within this search, never input checks.
+    // only its backing-field identity. Always recheck the receiver and value.
     private IPropertySymbol? lastStored;
 
     private bool StoredProperty(IPropertySymbol property)
@@ -94,13 +94,18 @@ internal sealed partial class Inspection
         if (property.IsStatic || !Row(property.ContainingType) || !Input(property.Type)) return false;
         token.ThrowIfCancellationRequested();
         if (ReferenceEquals(property, lastStored)) return true;
+        if (ReferenceEquals(property, contracts.LastStorage))
+        {
+            lastStored = property;
+            return true;
+        }
         if (!AutomaticProperty(property)) return false;
         foreach (var member in property.ContainingType.GetMembers())
         {
             token.ThrowIfCancellationRequested();
             if (member is IFieldSymbol field && SymbolEqualityComparer.Default.Equals(field.AssociatedSymbol, property))
             {
-                lastStored = property;
+                contracts.LastStorage = lastStored = property;
                 return true;
             }
         }
@@ -125,7 +130,7 @@ internal sealed partial class Inspection
     public Diagnostic? CheckLambda(IAnonymousFunctionOperation lambda, Location entry)
     {
         root = entry;
-        path.Add("lambda");
+        path.Add(null); // Standalone lambda entry point.
         var method = lambda.Symbol;
         if ((method.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0)
             Report(PurityAnalyzer.Unknown, entry, "implicit synchronization");

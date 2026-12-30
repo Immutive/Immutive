@@ -38,6 +38,29 @@ internal sealed class Contracts
         return model;
     }
 
+    // Two bounded hints for repeated calls from different entry points.
+    // Only syntax binding and backing storage are shared. Each search still
+    // checks the entire body, limits, arguments and receiver independently.
+    private IOperation? lastBody;
+    private IPropertySymbol? lastStorage;
+
+    internal IOperation? BindHelper(SemanticModel model, SyntaxNode syntax, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var cached = Volatile.Read(ref lastBody);
+        if (cached != null && ReferenceEquals(model, cached.SemanticModel) &&
+            ReferenceEquals(syntax, cached.Syntax)) return cached;
+        var operation = model.GetOperation(syntax, token);
+        if (operation != null) Volatile.Write(ref lastBody, operation);
+        return operation;
+    }
+
+    internal IPropertySymbol? LastStorage
+    {
+        get => Volatile.Read(ref lastStorage);
+        set => Volatile.Write(ref lastStorage, value);
+    }
+
     // Keep at most the last referenced snapshot at each of the three allowed
     // edges. A racing miss can bind the same source twice, never another
     // project's policy or model. Inspection state stays local to each call.

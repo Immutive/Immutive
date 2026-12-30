@@ -16,4 +16,14 @@ Supply the full type name including any namespace. To check the same bytes again
 
 Only one public static method of that name on a top-level public static class is eligible. No generics, type or module initializers, native code, synchronized methods, locals or exception regions. Value parameters and result may be bool, int, uint, long, ulong or string. The checker follows forward branches, checking stack shapes, arguments, literals, returns and a few unchecked integer operations. Calls, fields, allocations, checked arithmetic, division and loops are excluded. Limits are 16 parameters, 32 stack slots and a 4 KiB body.
 
-This is an independent checkout tool. It does not change the analyzer, sign a contract or justify suppressing PURE003. Review deployment, assembly loading and resource failures separately.
+## Use an explicit assumption in the consumer
+
+After reviewing the method and the implementation you plan to deploy, pass its independently checked SHA-256 as the fourth argument and append `--assume`. Replace the placeholder below with 64 hexadecimal digits.
+
+```sh
+dotnet run --project tools/CheckBody -c Release -- /path/to/Display.dll App Pressed REVIEWED_SHA256 --assume
+```
+
+On success the tool prints a SHA-256 comment and one assembly-level `AssumePure` declaration. Review both lines before placing them in a separate .cs file in the consumer. No file is modified. The tool emits no declaration on failure. It supports ASCII identifiers for this mode. Default inspection still prints JSON and never opts in.
+
+A use of the trusted method reports PURE005. A reference assembly or a different module ID invalidates the declaration with PURE004 and the call can produce PURE003. Review a replacement DLL again before changing the declaration. The analyzer checks the signature and module ID. It does not check the digest in the comment, authenticate the module or check the deployed file. A copied ID could be misleading. Review deployment, assembly loading and resource failures separately.

@@ -13,7 +13,9 @@ internal sealed partial class Inspection
     private int useBudget = 4096;
 
     private bool CanLimit(IMethodSymbol method, IParameterSymbol? input) =>
-        useBudget > 0 && method.MethodKind == MethodKind.Ordinary &&
+        useBudget > 0 && (method.MethodKind == MethodKind.Ordinary ||
+            input == null && method is { MethodKind: MethodKind.PropertyGet, IsOverride: false, IsStatic: false,
+                AssociatedSymbol: IPropertySymbol { SetMethod: null, IsIndexer: false }, ContainingType.IsSealed: true }) &&
         (method.ReturnsVoid || Scalar(method.ReturnType)) &&
         (input == null || input.Type.TypeKind is TypeKind.Class or TypeKind.Interface or TypeKind.Array);
 
@@ -29,7 +31,8 @@ internal sealed partial class Inspection
             if (--useBudget < 0) return false;
             if (input == null)
             {
-                if (node is IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance })
+                if (node is IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } &&
+                    !ReceiverUse(node))
                     return false;
             }
             else if (node is IParameterReferenceOperation read &&
@@ -45,6 +48,9 @@ internal sealed partial class Inspection
     private bool LimitedUse(IParameterReferenceOperation read)
     {
         var parent = read.Parent;
+        if ((parent is IInvocationOperation or IFieldReferenceOperation ||
+             parent is IPropertyReferenceOperation && read.Type is INamedTypeSymbol { IsRecord: false }) &&
+            ReceiverUse(read)) return true;
         if (parent is IIsTypeOperation test) return ConcreteTest(test.TypeOperand);
         if (parent is IIsPatternOperation pattern)
         {

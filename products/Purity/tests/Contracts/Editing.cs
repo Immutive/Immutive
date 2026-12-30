@@ -57,6 +57,7 @@ internal static class Editing
         Console.WriteLine("PASS Purity cancellation and retry");
         await SelectionEdits(framework, analyzers);
         await StorageEdits(framework, analyzers);
+        await HelperEdits(framework, analyzers);
         await PartialPropertyEdits(framework, analyzers);
         await SharedCalls(framework, analyzers);
         await MixedDocument(framework, analyzers);
@@ -94,6 +95,50 @@ internal static class Editing
                 live.Length != 1 || !Match(live[0], callers[0]) || build.Length != callers.Length + 1 ||
                 callers.Append(next).Any(tree => !build.Any(d => Match(d, tree))))
                 throw new Exception($"Edit '{expression}': unexpected live/build results: {string.Join(", ", live.Concat(build))}");
+        }
+    }
+
+    // The callers and their source locations survive every edit. Even a
+    // field-backed read becoming a clock at the same site must invalidate
+    // the old storage fact. A changed initializer also invalidates a helper
+    // whose own source text remains identical.
+    private static async Task HelperEdits(PortableExecutableReference[] framework,
+        ImmutableArray<DiagnosticAnalyzer> analyzers)
+    {
+        var clients = CSharpSyntaxTree.ParseText("""
+            using Immutive.Purity;
+            static class Order
+            {
+                [Pure] static int First(Line x) => Price.Add(x.Amount);
+                [Pure] static int Second(Line x) => Price.Add(x.Amount);
+            }
+            """, path: "Order.cs");
+        var helper = CSharpSyntaxTree.ParseText("""
+            static class Price { public static int Add(int n) => n + Basis.Rate; }
+            """, path: "Price.cs");
+        var source = CSharpCompilation.Create("Storage", [clients, helper], framework,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(source, out var root, out _);
+        const string clock = "System.Environment.TickCount";
+        var revisions = new[] { Check("8", "{ get; }"), Check("8", "=> " + clock + ";", "PURE001"),
+            Check(clock, "{ get; }", "PURE003"), Check("8", "{ get; }") };
+        await Task.WhenAll(revisions);
+        Console.WriteLine("PASS Purity shared storage and initializer edits");
+
+        async Task Check(string rate, string getter, string? code = null)
+        {
+            var model = CSharpSyntaxTree.ParseText($$"""
+                static class Basis { public static readonly int Rate = {{rate}}; }
+                readonly struct Line { public int Amount {{getter}} }
+                """, path: "Line.cs");
+            var input = root.AddSyntaxTrees(model);
+            if (input.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+                throw new Exception("Invalid helper edit fixture");
+            var diagnostics = await input.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+            if (diagnostics.Length != (code == null ? 0 : 2) || diagnostics.Any(d => d.Id != code) ||
+                code != null && new[] { "Order.First", "Order.Second" }.Any(name =>
+                    !diagnostics.Any(d => d.GetMessage().Contains(name))))
+                throw new Exception($"Unexpected diagnostics for {getter}, {rate}: {string.Join(", ", diagnostics)}");
         }
     }
 
