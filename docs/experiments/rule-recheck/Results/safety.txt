@@ -31,8 +31,8 @@ Unmarked.AE0EC9BA6621B1B3.Factory.g.cs 3823
 // proof 2 safe=True inputs=C
 Safety checks passed
 audit setup Line.0 4063 1991 1001 12 3
-audit setup Line.1 4063 3947 1001 12 3
-audit setup Line.2 4063 3046 1001 12 3
+audit setup Line.1 4063 3946 1001 12 3
+audit setup Line.2 4063 3045 1001 12 3
 audit setup Line.3 4063 1901 1902 12 3
 audit setup Line.4 4063 1001 1481 12 3
 audit setup Mixed.0 10 3 5 1 0
@@ -41,6 +41,10 @@ audit setup Mixed.2 10 4 0 1 0
 audit setup Mixed.3 7 0 1 0 0
 audit setup Mixed.4 5 0 1 0 0
 audit setup Mixed.5 5 3 1 0 0
+audit setup Tariff.0 1120 624 0 0 0
+audit setup Tariff.1 1120 1104 0 0 0
+audit setup Tariff.2 1120 0 0 0 0
+audit setup Tariff.3 1120 624 744 0 0
 case simple-identical 50
 audit simple-identical Line.0 2 1 0 0 0
 audit simple-identical Line.1 2 2 0 0 0

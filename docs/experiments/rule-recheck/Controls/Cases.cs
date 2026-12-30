@@ -85,6 +85,17 @@ internal static class Cases
             catch(OverflowException) { }
         }
         Require(Observer.Calls==8 && Mixed.TryCreate(1,1,3,out _,out _) && Observer.Calls==9);
+        // Force hits, frequent misses, withdrawal and recovery. Vary the observed decision too.
+        for (int epoch=0;epoch<16;epoch++)
+        for (int step=0;step<70;step++)
+        {
+            int n=step<30 ? 25000*step : 900000;
+            int min=epoch%2==0 ? 100000 : 300000;
+            int expected=n;
+            for (int round=0;round<18;round++) expected=expected/11*10;
+            bool ok=Tariff.TryCreate(n,min,step,out var quote,out var reasons);
+            Require(ok==(expected>=min) && (ok ? quote?.Delivery==step : reasons is [{Code:"Residual"}]));
+        }
         Parallel.For(0,2048,i =>
         {
             int n = (i % 99)+1;
@@ -103,8 +114,47 @@ internal static class Cases
         return new WeakReference(scope);
     }
 
+    // Inspect the bank with a probe type, independent of generated validation and its results.
+    private static void CheckLease()
+    {
+        var bank = new Window();
+        var separate = new Window();
+        static void Slot(int expected, bool allowed, int replacement = 0)
+        {
+            int fallback = -1;
+            ref int value = ref Window.Fetch(ref fallback, false, out var enabled);
+            Require(enabled == allowed && value == expected);
+            if (allowed) value = replacement;
+            Require(fallback == -1);
+        }
+        using (bank.Enter(false))
+        {
+            Slot(0, true, 11);
+            Slot(0, true, 22);
+        }
+        using (bank.Enter(false))
+        {
+            Slot(11, true, 33);
+            using (bank.Enter(false)) Slot(-1, false);
+            using (separate.Enter(false)) Slot(-1, false);
+            var other = new Thread(() => { using (bank.Enter(false)) Slot(-1, false); });
+            other.Start();
+            other.Join();
+            Slot(22, true, 44);
+            Slot(0, true);
+            Slot(0, true);
+            Slot(-1, false);
+        }
+        using (separate.Enter(false)) Slot(0, true);
+        using (bank.Enter(false)) Slot(33, true, 55);
+        using (bank.Enter(true)) Slot(-1, false);
+        using (bank.Enter(false)) Slot(0, true);
+        Slot(-1, false);
+    }
+
     private static void Boundaries()
     {
+        CheckLease();
         var window = new Window();
         using (window.Enter(false))
         {

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+    <DefineConstants>$(DefineConstants);TRIAL_TRACE</DefineConstants>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Immutive.Invariants" HintPath="../trial/Immutive.Invariants.dll"/>
+    <Analyzer Include="../trial/Immutive.Invariants.Generator.dll" />
+    <Analyzer Include="../trial/Immutive.Immutability.Analyzers.dll"/>
+  </ItemGroup>
+</Project>

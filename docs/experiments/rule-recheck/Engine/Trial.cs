@@ -8,7 +8,7 @@ namespace Immutive.Invariants.Generator;
 
 // Experiment in the original generator. The formula and argument lists come
 // from the same semantic binding that already emits TryCreate.
-internal sealed class Trial(INamedTypeSymbol model, IPropertySymbol[] inputs, bool immutable)
+internal sealed partial class Trial(INamedTypeSymbol model, IPropertySymbol[] inputs, bool immutable)
 {
     private const string Runtime = "global::Immutive.Invariants.Window";
     private readonly List<(string Expression, string Code, string[] Fields, bool Safe)> rules = new();
@@ -20,7 +20,7 @@ internal sealed class Trial(INamedTypeSymbol model, IPropertySymbol[] inputs, bo
         rules.Add((condition, code, members, NextSafe));
     }
 
-    internal bool Enabled => immutable && names.Length == 3 &&
+    internal bool Enabled => (!Selective || chosen >= 0) && immutable && names.Length == 3 &&
         inputs.All(p => p.Type.SpecialType == SpecialType.System_Int32 && !p.Name.StartsWith("__trial", System.StringComparison.Ordinal)) &&
         rules.Count is >= 2 and <= 30 && rules.Any(r => r.Safe) &&
         !InputCapture.Enabled(model, inputs);
@@ -37,7 +37,13 @@ internal sealed class Trial(INamedTypeSymbol model, IPropertySymbol[] inputs, bo
 
     internal void Storage(StringBuilder s)
     {
-        if (Enabled)
+        if (Enabled && Selective)
+        {
+            string names = string.Join(", ", rules[chosen].Fields.Select((_, i) => "V" + i));
+            s.AppendLine($"        internal struct Entry {{ internal int {names}, Wait, Misses; internal bool Rejected, Valid; }}");
+            s.AppendLine("        [global::System.ThreadStatic] internal static Entry Last;");
+        }
+        else if (Enabled)
         {
             s.AppendLine("        internal readonly record struct Entry(int A, int B, int C, int Failed, bool Valid);");
             s.AppendLine("        [global::System.ThreadStatic] internal static Entry Last;");
@@ -46,6 +52,7 @@ internal sealed class Trial(INamedTypeSymbol model, IPropertySymbol[] inputs, bo
 
     internal void Emit(StringBuilder s, string cache, string errors)
     {
+        if (Selective) { Select(s, cache, errors); return; }
         bool trace = symbols.Contains("TRIAL_TRACE");
         string outside = trace ? Runtime + ".Audit.Mode == \"exact\"" : symbols.Contains("TRIAL_SESSION") ? "false" : "true";
         s.AppendLine($"        ref var __trialSlot = ref {Runtime}.Fetch(ref {cache}.Last, {outside}, out bool __trialEnabled);");

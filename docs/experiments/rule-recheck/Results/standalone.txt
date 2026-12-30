@@ -1,0 +1,391 @@
+size factory trace original 7381 292864
+// proof immutable=True eligible=True rules=5
+// proof 0 safe=True inputs=Start
+// proof 1 safe=True inputs=End
+// proof 2 safe=True inputs=BreakMinutes
+// proof 3 safe=True inputs=Start,End
+// proof 4 safe=True inputs=Start,End,BreakMinutes
+run factory full
+Repeated rate validation: 64 rows 15560 B, 256 rows 48688 B
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+audit suite OperatingWindow.0 2431 0 2 0 0
+audit suite OperatingWindow.1 2431 0 2 0 0
+audit suite OperatingWindow.2 2431 0 1 0 0
+audit suite OperatingWindow.3 2431 0 2 0 0
+audit suite OperatingWindow.4 2431 0 8 0 0
+run factory session
+Repeated rate validation: 64 rows 15560 B, 256 rows 48688 B
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+audit suite OperatingWindow.0 2431 0 2 0 0
+audit suite OperatingWindow.1 2431 0 2 0 0
+audit suite OperatingWindow.2 2431 0 1 0 0
+audit suite OperatingWindow.3 2431 0 2 0 0
+audit suite OperatingWindow.4 2431 0 8 0 0
+run factory exact
+Repeated rate validation: 64 rows 15560 B, 256 rows 48688 B
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+audit suite OperatingWindow.0 2431 2093 2 0 0
+audit suite OperatingWindow.1 2431 2049 2 0 0
+audit suite OperatingWindow.2 2431 2366 1 0 0
+audit suite OperatingWindow.3 2431 2049 2 0 0
+audit suite OperatingWindow.4 2431 2038 8 0 0
+size configuration trace original 7295 162816
+// proof immutable=True eligible=True rules=5
+// proof 0 safe=True inputs=Minimum
+// proof 1 safe=True inputs=Capacity
+// proof 2 safe=True inputs=Allocated
+// proof 3 safe=True inputs=Minimum,Capacity
+// proof 4 safe=True inputs=Allocated,Capacity
+run configuration full
+Passed 128 document, history, diagnostic and commit checks.
+audit suite Budget.0 125 0 7 0 0
+audit suite Budget.1 125 0 10 0 0
+audit suite Budget.2 125 0 17 0 0
+audit suite Budget.3 125 0 27 0 0
+audit suite Budget.4 125 0 65 0 0
+run configuration session
+Passed 128 document, history, diagnostic and commit checks.
+audit suite Budget.0 125 0 7 0 0
+audit suite Budget.1 125 0 10 0 0
+audit suite Budget.2 125 0 17 0 0
+audit suite Budget.3 125 0 27 0 0
+audit suite Budget.4 125 0 65 0 0
+run configuration exact
+Passed 128 document, history, diagnostic and commit checks.
+audit suite Budget.0 125 112 7 0 0
+audit suite Budget.1 125 89 10 0 0
+audit suite Budget.2 125 99 17 0 0
+audit suite Budget.3 125 86 27 0 0
+audit suite Budget.4 125 80 65 0 0
+size business trace original 6617 186368
+// proof immutable=True eligible=True rules=4
+// proof 0 safe=True inputs=OnHand
+// proof 1 safe=True inputs=Reserved
+// proof 2 safe=True inputs=Quantity
+// proof 3 safe=True inputs=Reserved,Quantity,OnHand
+run business full
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+audit suite Allocation.0 1670 0 484 0 0
+audit suite Allocation.1 1670 0 484 0 0
+audit suite Allocation.2 1670 0 606 0 0
+audit suite Allocation.3 1670 0 706 0 0
+run business session
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+audit suite Allocation.0 1670 0 484 0 0
+audit suite Allocation.1 1670 0 484 0 0
+audit suite Allocation.2 1670 0 606 0 0
+audit suite Allocation.3 1670 0 706 0 0
+run business exact
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+audit suite Allocation.0 1670 1642 484 0 0
+audit suite Allocation.1 1670 1303 484 0 0
+audit suite Allocation.2 1670 204 606 0 0
+audit suite Allocation.3 1670 6 706 0 0
+size factory trace driver 7381 295424
+// proof immutable=True eligible=True rules=5
+// proof 0 safe=True inputs=Start
+// proof 1 safe=True inputs=End
+// proof 2 safe=True inputs=BreakMinutes
+// proof 3 safe=True inputs=Start,End
+// proof 4 safe=True inputs=Start,End,BreakMinutes
+run factory full
+audit setup OperatingWindow.0 4 0 0 0 0
+audit setup OperatingWindow.1 4 0 0 0 0
+audit setup OperatingWindow.2 4 0 0 0 0
+audit setup OperatingWindow.3 4 0 0 0 0
+audit setup OperatingWindow.4 4 0 0 0 0
+case factory-price 480
+audit factory-price OperatingWindow.0 12 0 0 0 0
+audit factory-price OperatingWindow.1 12 0 0 0 0
+audit factory-price OperatingWindow.2 12 0 0 0 0
+audit factory-price OperatingWindow.3 12 0 0 0 0
+audit factory-price OperatingWindow.4 12 0 0 0 0
+case factory-break 780
+audit factory-break OperatingWindow.0 12 0 0 0 0
+audit factory-break OperatingWindow.1 12 0 0 0 0
+audit factory-break OperatingWindow.2 12 0 0 0 0
+audit factory-break OperatingWindow.3 12 0 0 0 0
+audit factory-break OperatingWindow.4 12 0 0 0 0
+case factory-pending 480
+audit factory-pending OperatingWindow.0 30 0 0 0 0
+audit factory-pending OperatingWindow.1 30 0 0 0 0
+audit factory-pending OperatingWindow.2 30 0 0 0 0
+audit factory-pending OperatingWindow.3 30 0 0 0 0
+audit factory-pending OperatingWindow.4 30 0 0 0 0
+case factory-branch 480
+audit factory-branch OperatingWindow.0 24 0 2 0 0
+audit factory-branch OperatingWindow.1 24 0 0 0 0
+audit factory-branch OperatingWindow.2 24 0 0 0 0
+audit factory-branch OperatingWindow.3 24 0 0 0 0
+audit factory-branch OperatingWindow.4 24 0 0 0 0
+Application operations passed
+run factory session
+audit setup OperatingWindow.0 4 0 0 0 0
+audit setup OperatingWindow.1 4 0 0 0 0
+audit setup OperatingWindow.2 4 0 0 0 0
+audit setup OperatingWindow.3 4 0 0 0 0
+audit setup OperatingWindow.4 4 0 0 0 0
+case factory-price 480
+audit factory-price OperatingWindow.0 12 0 0 0 0
+audit factory-price OperatingWindow.1 12 0 0 0 0
+audit factory-price OperatingWindow.2 12 0 0 0 0
+audit factory-price OperatingWindow.3 12 0 0 0 0
+audit factory-price OperatingWindow.4 12 0 0 0 0
+case factory-break 780
+audit factory-break OperatingWindow.0 12 0 0 0 0
+audit factory-break OperatingWindow.1 12 0 0 0 0
+audit factory-break OperatingWindow.2 12 0 0 0 0
+audit factory-break OperatingWindow.3 12 0 0 0 0
+audit factory-break OperatingWindow.4 12 0 0 0 0
+case factory-pending 480
+audit factory-pending OperatingWindow.0 30 0 0 0 0
+audit factory-pending OperatingWindow.1 30 0 0 0 0
+audit factory-pending OperatingWindow.2 30 0 0 0 0
+audit factory-pending OperatingWindow.3 30 0 0 0 0
+audit factory-pending OperatingWindow.4 30 0 0 0 0
+case factory-branch 480
+audit factory-branch OperatingWindow.0 24 0 2 0 0
+audit factory-branch OperatingWindow.1 24 0 0 0 0
+audit factory-branch OperatingWindow.2 24 0 0 0 0
+audit factory-branch OperatingWindow.3 24 0 0 0 0
+audit factory-branch OperatingWindow.4 24 0 0 0 0
+Application operations passed
+run factory exact
+audit setup OperatingWindow.0 4 3 0 0 0
+audit setup OperatingWindow.1 4 3 0 0 0
+audit setup OperatingWindow.2 4 3 0 0 0
+audit setup OperatingWindow.3 4 3 0 0 0
+audit setup OperatingWindow.4 4 3 0 0 0
+case factory-price 480
+audit factory-price OperatingWindow.0 12 12 0 0 0
+audit factory-price OperatingWindow.1 12 12 0 0 0
+audit factory-price OperatingWindow.2 12 12 0 0 0
+audit factory-price OperatingWindow.3 12 12 0 0 0
+audit factory-price OperatingWindow.4 12 12 0 0 0
+case factory-break 780
+audit factory-break OperatingWindow.0 12 12 0 0 0
+audit factory-break OperatingWindow.1 12 12 0 0 0
+audit factory-break OperatingWindow.2 12 8 0 0 0
+audit factory-break OperatingWindow.3 12 12 0 0 0
+audit factory-break OperatingWindow.4 12 8 0 0 0
+case factory-pending 480
+audit factory-pending OperatingWindow.0 30 26 0 0 0
+audit factory-pending OperatingWindow.1 30 30 0 0 0
+audit factory-pending OperatingWindow.2 30 30 0 0 0
+audit factory-pending OperatingWindow.3 30 26 0 0 0
+audit factory-pending OperatingWindow.4 30 26 0 0 0
+case factory-branch 480
+audit factory-branch OperatingWindow.0 24 16 2 0 0
+audit factory-branch OperatingWindow.1 24 24 0 0 0
+audit factory-branch OperatingWindow.2 24 24 0 0 0
+audit factory-branch OperatingWindow.3 24 16 0 0 0
+audit factory-branch OperatingWindow.4 24 16 0 0 0
+Application operations passed
+size configuration trace driver 7295 162304
+// proof immutable=True eligible=True rules=5
+// proof 0 safe=True inputs=Minimum
+// proof 1 safe=True inputs=Capacity
+// proof 2 safe=True inputs=Allocated
+// proof 3 safe=True inputs=Minimum,Capacity
+// proof 4 safe=True inputs=Allocated,Capacity
+run configuration full
+case configuration-name 2
+audit configuration-name Budget.0 4 0 0 0 0
+audit configuration-name Budget.1 4 0 0 0 0
+audit configuration-name Budget.2 4 0 0 0 0
+audit configuration-name Budget.3 4 0 0 0 0
+audit configuration-name Budget.4 4 0 0 0 0
+case configuration-limit 3
+audit configuration-limit Budget.0 6 0 0 0 0
+audit configuration-limit Budget.1 6 0 0 0 0
+audit configuration-limit Budget.2 6 0 0 0 0
+audit configuration-limit Budget.3 6 0 0 0 0
+audit configuration-limit Budget.4 6 0 4 0 0
+case configuration-pending 3
+audit configuration-pending Budget.0 6 0 0 0 0
+audit configuration-pending Budget.1 6 0 0 0 0
+audit configuration-pending Budget.2 6 0 2 0 0
+audit configuration-pending Budget.3 6 0 2 0 0
+audit configuration-pending Budget.4 6 0 2 0 0
+case configuration-same-total 2
+audit configuration-same-total Budget.0 8 0 0 0 0
+audit configuration-same-total Budget.1 8 0 0 0 0
+audit configuration-same-total Budget.2 8 0 0 0 0
+audit configuration-same-total Budget.3 8 0 0 0 0
+audit configuration-same-total Budget.4 8 0 6 0 0
+case configuration-history 8
+audit configuration-history Budget.0 10 0 0 0 0
+audit configuration-history Budget.1 10 0 0 0 0
+audit configuration-history Budget.2 10 0 0 0 0
+audit configuration-history Budget.3 10 0 0 0 0
+audit configuration-history Budget.4 10 0 4 0 0
+Application operations passed
+run configuration session
+case configuration-name 2
+audit configuration-name Budget.0 4 0 0 0 0
+audit configuration-name Budget.1 4 0 0 0 0
+audit configuration-name Budget.2 4 0 0 0 0
+audit configuration-name Budget.3 4 0 0 0 0
+audit configuration-name Budget.4 4 0 0 0 0
+case configuration-limit 3
+audit configuration-limit Budget.0 6 0 0 0 0
+audit configuration-limit Budget.1 6 0 0 0 0
+audit configuration-limit Budget.2 6 0 0 0 0
+audit configuration-limit Budget.3 6 0 0 0 0
+audit configuration-limit Budget.4 6 0 4 0 0
+case configuration-pending 3
+audit configuration-pending Budget.0 6 0 0 0 0
+audit configuration-pending Budget.1 6 0 0 0 0
+audit configuration-pending Budget.2 6 0 2 0 0
+audit configuration-pending Budget.3 6 0 2 0 0
+audit configuration-pending Budget.4 6 0 2 0 0
+case configuration-same-total 2
+audit configuration-same-total Budget.0 8 0 0 0 0
+audit configuration-same-total Budget.1 8 0 0 0 0
+audit configuration-same-total Budget.2 8 0 0 0 0
+audit configuration-same-total Budget.3 8 0 0 0 0
+audit configuration-same-total Budget.4 8 0 6 0 0
+case configuration-history 8
+audit configuration-history Budget.0 10 0 0 0 0
+audit configuration-history Budget.1 10 0 0 0 0
+audit configuration-history Budget.2 10 0 0 0 0
+audit configuration-history Budget.3 10 0 0 0 0
+audit configuration-history Budget.4 10 0 4 0 0
+Application operations passed
+run configuration exact
+case configuration-name 2
+audit configuration-name Budget.0 4 3 0 0 0
+audit configuration-name Budget.1 4 3 0 0 0
+audit configuration-name Budget.2 4 3 0 0 0
+audit configuration-name Budget.3 4 3 0 0 0
+audit configuration-name Budget.4 4 3 0 0 0
+case configuration-limit 3
+audit configuration-limit Budget.0 6 6 0 0 0
+audit configuration-limit Budget.1 6 2 0 0 0
+audit configuration-limit Budget.2 6 6 0 0 0
+audit configuration-limit Budget.3 6 2 0 0 0
+audit configuration-limit Budget.4 6 2 4 0 0
+case configuration-pending 3
+audit configuration-pending Budget.0 6 2 0 0 0
+audit configuration-pending Budget.1 6 6 0 0 0
+audit configuration-pending Budget.2 6 0 2 0 0
+audit configuration-pending Budget.3 6 2 2 0 0
+audit configuration-pending Budget.4 6 0 2 0 0
+case configuration-same-total 2
+audit configuration-same-total Budget.0 8 8 0 0 0
+audit configuration-same-total Budget.1 8 4 0 0 0
+audit configuration-same-total Budget.2 8 8 0 0 0
+audit configuration-same-total Budget.3 8 4 0 0 0
+audit configuration-same-total Budget.4 8 4 6 0 0
+case configuration-history 8
+audit configuration-history Budget.0 10 10 0 0 0
+audit configuration-history Budget.1 10 0 0 0 0
+audit configuration-history Budget.2 10 10 0 0 0
+audit configuration-history Budget.3 10 0 0 0 0
+audit configuration-history Budget.4 10 0 4 0 0
+Application operations passed
+size business trace driver 6617 185856
+// proof immutable=True eligible=True rules=4
+// proof 0 safe=True inputs=OnHand
+// proof 1 safe=True inputs=Reserved
+// proof 2 safe=True inputs=Quantity
+// proof 3 safe=True inputs=Reserved,Quantity,OnHand
+run business full
+audit setup Allocation.0 1 0 0 0 0
+audit setup Allocation.1 1 0 0 0 0
+audit setup Allocation.2 1 0 0 0 0
+audit setup Allocation.3 1 0 0 0 0
+case business-customer 2
+audit business-customer Allocation.0 4 0 0 0 0
+audit business-customer Allocation.1 4 0 0 0 0
+audit business-customer Allocation.2 4 0 0 0 0
+audit business-customer Allocation.3 4 0 0 0 0
+case business-repair 27
+audit business-repair Allocation.0 4 0 0 0 0
+audit business-repair Allocation.1 4 0 0 0 0
+audit business-repair Allocation.2 4 0 0 0 0
+audit business-repair Allocation.3 4 0 2 0 0
+case business-sessions 1
+audit business-sessions Allocation.0 6 0 0 0 0
+audit business-sessions Allocation.1 6 0 0 0 0
+audit business-sessions Allocation.2 6 0 0 0 0
+audit business-sessions Allocation.3 6 0 2 0 0
+case business-refresh 27
+audit business-refresh Allocation.0 4 0 0 0 0
+audit business-refresh Allocation.1 4 0 0 0 0
+audit business-refresh Allocation.2 4 0 0 0 0
+audit business-refresh Allocation.3 4 0 2 0 0
+case business-pending-sku 3
+audit business-pending-sku Allocation.0 18 0 0 0 0
+audit business-pending-sku Allocation.1 18 0 0 0 0
+audit business-pending-sku Allocation.2 18 0 0 0 0
+audit business-pending-sku Allocation.3 18 0 6 0 0
+Application operations passed
+run business session
+audit setup Allocation.0 1 0 0 0 0
+audit setup Allocation.1 1 0 0 0 0
+audit setup Allocation.2 1 0 0 0 0
+audit setup Allocation.3 1 0 0 0 0
+case business-customer 2
+audit business-customer Allocation.0 4 0 0 0 0
+audit business-customer Allocation.1 4 0 0 0 0
+audit business-customer Allocation.2 4 0 0 0 0
+audit business-customer Allocation.3 4 0 0 0 0
+case business-repair 27
+audit business-repair Allocation.0 4 0 0 0 0
+audit business-repair Allocation.1 4 0 0 0 0
+audit business-repair Allocation.2 4 0 0 0 0
+audit business-repair Allocation.3 4 0 2 0 0
+case business-sessions 1
+audit business-sessions Allocation.0 6 0 0 0 0
+audit business-sessions Allocation.1 6 0 0 0 0
+audit business-sessions Allocation.2 6 0 0 0 0
+audit business-sessions Allocation.3 6 0 2 0 0
+case business-refresh 27
+audit business-refresh Allocation.0 4 0 0 0 0
+audit business-refresh Allocation.1 4 0 0 0 0
+audit business-refresh Allocation.2 4 0 0 0 0
+audit business-refresh Allocation.3 4 0 2 0 0
+case business-pending-sku 3
+audit business-pending-sku Allocation.0 18 0 0 0 0
+audit business-pending-sku Allocation.1 18 0 0 0 0
+audit business-pending-sku Allocation.2 18 0 0 0 0
+audit business-pending-sku Allocation.3 18 0 6 0 0
+Application operations passed
+run business exact
+audit setup Allocation.0 1 0 0 0 0
+audit setup Allocation.1 1 0 0 0 0
+audit setup Allocation.2 1 0 0 0 0
+audit setup Allocation.3 1 0 0 0 0
+case business-customer 2
+audit business-customer Allocation.0 4 4 0 0 0
+audit business-customer Allocation.1 4 4 0 0 0
+audit business-customer Allocation.2 4 3 0 0 0
+audit business-customer Allocation.3 4 3 0 0 0
+case business-repair 27
+audit business-repair Allocation.0 4 4 0 0 0
+audit business-repair Allocation.1 4 4 0 0 0
+audit business-repair Allocation.2 4 0 0 0 0
+audit business-repair Allocation.3 4 0 2 0 0
+case business-sessions 1
+audit business-sessions Allocation.0 6 6 0 0 0
+audit business-sessions Allocation.1 6 2 0 0 0
+audit business-sessions Allocation.2 6 6 0 0 0
+audit business-sessions Allocation.3 6 2 2 0 0
+case business-refresh 27
+audit business-refresh Allocation.0 4 4 0 0 0
+audit business-refresh Allocation.1 4 0 0 0 0
+audit business-refresh Allocation.2 4 4 0 0 0
+audit business-refresh Allocation.3 4 0 2 0 0
+case business-pending-sku 3
+audit business-pending-sku Allocation.0 18 3 0 0 0
+audit business-pending-sku Allocation.1 18 18 0 0 0
+audit business-pending-sku Allocation.2 18 2 0 0 0
+audit business-pending-sku Allocation.3 18 2 6 0 0
+Application operations passed

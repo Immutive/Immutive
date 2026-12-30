@@ -9,6 +9,7 @@ if not (root / ".trial-536").is_file() or (root / ".git").exists() or root in he
     raise ValueError("Expected a trial copy")
 src = root / "products/StructuralView/src"
 gen = src / "Immutive.Invariants.Generator"
+shutil.copyfile(here / "Selective.cs", gen / "Selective.cs")
 shutil.copyfile(here / "Trial.cs", gen / "Trial.cs")
 shutil.copyfile(here / "Window.cs", src / "Immutive.Invariants/Window.cs")
 
@@ -24,6 +25,7 @@ change(factory, "var source = new FactorySource(type, properties, resources);",
        """var experiment = new Trial(type, properties, Proof.Immutable(compilation, type, output.CancellationToken));
         var source = new FactorySource(type, properties, resources, experiment);""")
 change(factory, '            source.AddCheck($"{guard}', '''            experiment.NextSafe = Proof.Pure(compilation, method, output.CancellationToken);
+            experiment.Candidate(method);
             source.AddCheck($"{guard}''')
 change(source,"FactoryResources resources)","FactoryResources resources, Trial experiment)")
 change(source,'        string field = "Rule"','''        experiment.Capture(condition, code, members);

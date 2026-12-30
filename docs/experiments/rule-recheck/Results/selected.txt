@@ -1,0 +1,40 @@
+size factory adaptive driver 5193 292864
+// proof immutable=True eligible=False rules=5
+// proof 0 safe=True inputs=Start
+// proof 1 safe=True inputs=End
+// proof 2 safe=True inputs=BreakMinutes
+// proof 3 safe=True inputs=Start,End
+// proof 4 safe=True inputs=Start,End,BreakMinutes
+run factory adaptive
+case factory-price 480
+case factory-break 780
+case factory-pending 480
+case factory-branch 480
+Application operations passed
+size configuration adaptive driver 5144 159744
+// proof immutable=True eligible=False rules=5
+// proof 0 safe=True inputs=Minimum
+// proof 1 safe=True inputs=Capacity
+// proof 2 safe=True inputs=Allocated
+// proof 3 safe=True inputs=Minimum,Capacity
+// proof 4 safe=True inputs=Allocated,Capacity
+run configuration adaptive
+case configuration-name 2
+case configuration-limit 3
+case configuration-pending 3
+case configuration-same-total 2
+case configuration-history 8
+Application operations passed
+size business adaptive driver 4725 183296
+// proof immutable=True eligible=False rules=4
+// proof 0 safe=True inputs=OnHand
+// proof 1 safe=True inputs=Reserved
+// proof 2 safe=True inputs=Quantity
+// proof 3 safe=True inputs=Reserved,Quantity,OnHand
+run business adaptive
+case business-customer 2
+case business-repair 27
+case business-sessions 1
+case business-refresh 27
+case business-pending-sku 3
+Application operations passed

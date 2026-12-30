@@ -19,6 +19,8 @@ def read(name):
 
 audit = read("audit.csv")
 timings = read("apps.csv")
+standalone = {row["operation"]: int(row["thread_only"]) for row in read("scope.csv")}
+repeat = {(r["operation"],r["mode"],r["order"]):r for r in read("repeat.csv")}
 times = {(r["operation"], r["mode"], r["order"]): r for r in timings}
 if len(times) != len(timings) or len(times) != 84 or set(cases) != {r["case"] for r in audit if r["suite"] == "edits"}:
     raise ValueError("Expected 14 operations, three builds and both run orders")
@@ -43,15 +45,20 @@ def overview(suite, mode):
     cards = "".join(f"<div>{key}<b>{value:,}</b></div>" for key, value in (
         ("規則の判定要求", total), ("省略した評価", skips), ("実行した評価", total - skips), ("違反の判定", failed)))
     table = ""
+    no_session = 0
     for app, title in apps.items():
         group = [r for r in rows if r["app"] == app]
         inside, stop = (sum(int(r[k]) for r in group) for k in ("scoped", "blocked"))
+        no_session += (standalone[app + "-checks"] if suite == "checks" else
+                       sum(standalone[case] for case in {r["case"] for r in group}))
         table += f"<tr><th>{title}</th>{counts(group, mode)}<td>{inside:,}（{stop:,}）</td></tr>"
+    reference = (f"<p>同じ操作で StructuralView の連携を外し、スレッド内だけで照合すると {no_session:,} 回を省略。"
+                 f"セッションを併用した場合の差は {skips-no_session:+,} 回です。</p>" if mode == "exact" else "")
     return f"""<section data-suite="{suite}"><noscript>{"既存の自動検査" if suite=="checks" else "追加の14操作"}</noscript><div class="cards" aria-live="polite">{cards}</div>
     <p>省略数 / 要求数を表示。違反の判定には前の判定を再利用した分も含みます。</p>
     <div class="scroll" tabindex="0"><table><thead><tr><th>アプリ</th><th>全規則</th><th>独自規則</th><th>範囲規則</th>
     <th>セッション内（うち停止）</th></tr></thead><tbody>{table}
-    <tr class="all"><th>合計</th>{counts(rows, mode)}<td>{scope:,}（{blocked:,}）</td></tr></tbody></table></div></section>"""
+    <tr class="all"><th>合計</th>{counts(rows, mode)}<td>{scope:,}（{blocked:,}）</td></tr></tbody></table></div>{reference}</section>"""
 
 
 def operation(case, mode):
@@ -64,8 +71,15 @@ def operation(case, mode):
         x, y = (float(r["median_us"]) for r in (a, b))
         differences.append(y - x)
         spread = " → ".join(f'{float(r["min_us"]):.3f}–{float(r["max_us"]):.3f}' for r in (a, b))
+        followup = ""
+        if mode == "exact":
+            r0,r1=[repeat[case,m,a["order"]] for m in ("original","exact")]
+            if any((r["result"],r["n"]) != (a["result"],a["n"]) for r in (r0,r1)):
+                raise ValueError(case)
+            differences.append(float(r1["median_us"]) - float(r0["median_us"]))
+            followup=f'<small>追試　{r0["median_us"]} → {r1["median_us"]} µs</small>'
         cells.append(f'<td>{x:.3f} → {y:.3f}<small>{int(a["allocated_bytes"]):,} → {int(b["allocated_bytes"]):,} B</small>'
-                     f'<details><summary>時間の幅</summary>{spread} µs</details></td>')
+                     f'<details><summary>初回の幅と詳細</summary>{spread} µs{followup}</details></td>')
     tag = "down" if max(differences) < 0 else "up" if min(differences) > 0 else "mixed"
     app = apps[case.split("-")[0]]
     result = {"down": "短縮", "up": "延長", "mixed": "不一致・同値"}[tag]
@@ -79,11 +93,11 @@ def panel(mode):
     rows = [operation(k, mode) for k in cases]
     totals = Counter(k for k, row in rows)
     return f"""<article data-mode="{mode}"><p>{notes[mode]} 対象は値の変化を正確に判定できる整数3項目のモデルです。
-    規則が読む項目だけを比べ、変換失敗があるセッションなどでは再利用を停止します。</p>
+    入力を照合し、変わった項目を読まない規則の結果を再利用します。変換失敗があるセッションなどでは再利用を停止します。</p>
     {overview("checks", mode)}{overview("edits", mode)}
     <h2>追加の14操作で、時間も短くなったか</h2>
-    <p class="score">両順で短縮 <b>{totals['down']}</b>　両順で延長 <b>{totals['up']}</b>　不一致・同値 <b>{totals['mixed']}</b></p>
-    <p>常に通常版 → 試作の順。時間は1操作あたりの中央値（µs）、下段は割り当て量です。省略数は別に各操作を2回行って数えました。</p>
+    <p class="score">全試行で短縮 <b>{totals['down']}</b>　全試行で延長 <b>{totals['up']}</b>　不一致・同値 <b>{totals['mixed']}</b></p>
+    <p>各セルは通常版 → 試作の順。時間は1操作あたりの中央値（µs）、下段は割り当て量です。省略数は別に各操作を2回行って数えました。</p>
     <p class="none" hidden>この条件に該当する操作はありません。</p>
     <div class="scroll" tabindex="0"><table><thead><tr><th>操作</th><th>全規則</th><th>独自規則</th><th>範囲規則</th>
     <th>通常版を先に実行</th><th>通常版を最後に実行</th></tr></thead><tbody>{''.join(r for _, r in rows)}</tbody></table></div></article>"""
@@ -117,20 +131,21 @@ small,details,footer{display:block;font-size:13px;color:#536576}summary{cursor:p
 @media(max-width:720px){main{padding:12px}nav{grid-template-columns:1fr}.cards{grid-template-columns:1fr 1fr}header{padding:16px}td,th{padding:9px;font-size:14px}}
 </style><main>
 <header><b>Immutive.Invariants　／　研究試作 #536</b><h1>変更の影響を受けない規則を省けるか</h1>
-業務規則を変更せず、6アプリで調査。公開製品にこの最適化は含まれていません。</header>
+業務規則を変更せず、6アプリで調査。公開製品にこの最適化は含まれていません。
+<p>セッションの外も照合したとき、既存検査の省略は14,070 / 19,460回。編集14操作を4回ずつ比べると、一貫して短縮したのは2操作、延長も2操作、残り10操作は結果が揺れました。</p></header>
 <nav aria-label="表示条件">
-<label>再利用の範囲<select id="mode"><option value="session">編集セッション内のみ</option><option value="exact">セッションの外も照合</option></select></label>
+<label>再利用の範囲<select id="mode"><option value="exact">セッションの外も照合</option><option value="session">編集セッション内のみ</option></select></label>
 <label>上段の集計対象<select id="suite"><option value="checks">既存の自動検査</option><option value="edits">追加の14操作を各2回</option></select></label>
-<label>下段の操作を絞り込み<select id="tag"><option value="all">すべて</option><option value="up">両順で延長</option><option value="mixed">不一致・同値</option><option value="down">両順で短縮</option></select></label></nav>
+<label>下段の操作を絞り込み<select id="tag"><option value="all">すべて</option><option value="up">全試行で延長</option><option value="mixed">不一致・同値</option><option value="down">全試行で短縮</option></select></label></nav>
 <noscript>切り替えには JavaScript が必要です。</noscript>
 <h2>Invariants を使う3アプリ</h2>
 """ + panel("session") + panel("exact") + """
-<footer>各操作をウォームアップ後、7区間で計測。時間の幅は区間平均の最小～最大です。順番を逆にした最初の2試行（apps.csv）だけを表示し、セッションの外も照合する方式の追試は repeat.csv に記録しています。小さな時間差は測定の揺れを含みます。省略率から実運用の速度は推定できません。</footer>
+<footer>各操作をウォームアップ後、7区間で計測。時間の幅は区間平均の最小～最大です。判定と絞り込みは、セッション内のみの場合は実行順を入れ替えた2試行、セッション外も照合する場合は詳細欄の追試を含む4試行が対象です。小さな時間差は測定の揺れを含みます。省略率から実運用の速度は推定できません。</footer>
 <h2>Invariants の対象規則がない3アプリ</h2>
 <p>StateMachines の状態検査を別に観測しました。同じ機械で、状態の全整数が直前または過去と一致した回数です。全件を実行しており、上の集計に含めていません。</p>
 <div class="scroll" tabindex="0"><table><thead><tr><th>アプリ</th><th>Invariants</th><th>状態検査</th><th>直前と一致</th><th>過去と一致</th><th>実際の省略</th></tr></thead>
 <tbody>""" + other() + """</tbody></table></div>
-<footer>出典　#536 · audit.csv ／ apps.csv ／ Lab/results.txt　　過去との一致は直前との一致も含み、全履歴を保持した場合の上限です。</footer>
+<footer>出典　#536 · audit.csv ／ apps.csv ／ repeat.csv ／ scope.csv ／ Lab/results.txt　　過去との一致は直前との一致も含み、全履歴を保持した場合の上限です。</footer>
 </main><script>
 function update(){
  const val=id=>document.getElementById(id).value;

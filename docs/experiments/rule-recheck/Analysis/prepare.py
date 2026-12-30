@@ -46,7 +46,7 @@ def import_checks(path):
 destination = target / "RuleProof"
 destination.mkdir()
 shutil.copyfile(here / "Proof.cs", destination / "Proof.cs")
-roots = products if (products / "Purity/src/Immutive.Purity/Inspection.cs").is_file() else here.parents[3] / "products"
+roots = products
 sources = [roots / "Immutability/src/Immutive.Immutability/ImmutabilityAnalyzer.cs"]
 sources.extend(p for p in (roots / "Purity/src/Immutive.Purity").glob("*.cs") if p.name != "MarkerGenerator.cs")
 for path in sources:
