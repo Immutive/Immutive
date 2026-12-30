@@ -164,7 +164,7 @@ python3 eng/evidence.py --workflow integration.yml 38
 
 ## 配置と更新
 
-同じチェックアウトのルートにある [開発スキル](../.agents/skills/immutive-development/SKILL.md) を参照する。自動検出されない場合は明示的にファイルを開く。利用者向けの製品スキルとは別に管理する。製品内のビルドや検証は開発スキルを読み込まなくても動作する。オフラインでは取得済みの版と未確認の進捗を区別する。[改訂と検証](organization-consolidation.md)では5製品への影響を同じ PR に残す。
+同じチェックアウトのルートにある [開発スキル](../.agents/skills/immutive-development/SKILL.md) を参照する。自動検出されない場合は明示的にファイルを開く。利用者向けの製品スキルとは別に管理する。製品内のビルドや検証は開発スキルを読み込まなくても動作する。オフラインでは取得済みの版と未確認の進捗を区別する。[改訂と検証](organization-consolidation.md)では各製品への影響を同じ PR に残す。
 
 ## 改善を採用する根拠
 

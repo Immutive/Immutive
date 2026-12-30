@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Version>0.1.0-beta.1</Version>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <DebugType>embedded</DebugType>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)../../packages</PackageOutputPath>
+    <PackageId>Immutive.StateMachines</PackageId>
+    <Authors>Immutive</Authors>
+    <Description>Execute a typed C# decision synchronously or asynchronously, recover one external effect, check replay assumptions and reproduce counterexamples. For .NET 10.</Description>
+    <PackageTags>state-machine;immutable;recovery;csharp</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/Immutive/Immutive</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/main/products/StateMachines</PackageProjectUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md;../../README.ja.md;../../Directory.Build.props;../../API*.md;../../PERFORMANCE*.md;../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../samples/**/*.cs;../../samples/**/*.csproj;../../samples/**/*.md"
+          Exclude="../../samples/**/obj/**;../../samples/**/bin/**" Pack="true" PackagePath="samples/" />
+  </ItemGroup>
+</Project>

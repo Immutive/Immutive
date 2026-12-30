@@ -1,0 +1,43 @@
+# Choosing an execution and recovery policy
+
+[日本語](API.ja.md) · [Quick start](README.md) · [Applications](samples/Workflows/README.md)
+
+If a device applied a command but lost the reply, keep its request ID. A new ID can repeat the effect. Choose the smallest contract that preserves the intended outcome.
+
+| Need | API | What the application supplies |
+| --- | --- | --- |
+| Edit immutable values | `StateMachine<S,I>.Step` | A pure decision returning `Decision<S>.Accept(value)` or `Reject(reason)`, optionally a state predicate. Keep `result.State` even on rejection. |
+| Plan a change before sending | `StateMachine<S,I,E>.Step` | An immutable effect description in addition to the proposed state. Read `Effect` only if `Accepted`. |
+| Run an effect | `Operation<S,I,E>.Bind` | Stable definition, one journal per logical resource and an `IReceiver<E>`. The initial journal value must be valid. The default policy stops after a lost reply. |
+| Require progress under assumptions | `Analyze`, then `Bind(..., requireAutomaticCompletion: true)` | Evidence for the receiver contract and the clock, delay, recovery and scheduling bounds. A failed bind reports the missing condition. The host schedules retries. |
+| Resume after process death | `OpenFile` or `OpenIndexed`, then `Pending`, `Resume` | Original definition, authority, start state, model types and storage. Keep ownership until all calls have finished. Dispose the journal or group. |
+| Reduce writes or isolate delays | `IndependentGroup.Execute` or separate journals | Proof of independence, including shared limits, destinations and effects. A whole group shares one writer, even through `For(id).ExecuteAsync`. |
+
+## What a result means
+
+1. Read `runner.Current` for the current version and state. Submit a stable ID, that version and the input. `ExecuteAsync` and `ResumeAsync` use the same policy. Consume each returned `ValueTask` once. Local storage writes are synchronous.
+2. `Rejected` keeps the source and creates no entry. Correct the input. `Busy` means another call or unresolved request occupies the owner. `Conflict` calls for inspecting the definition, endpoint, payload and expected version. A conflict can leave an already saved intent. `NotFound` on resume calls for checking the log. These last three statuses have no readable state.
+3. `Completed` establishes a specific receipt. Old receipts can have older states. `Uncertain` keeps the local source until confirmation. A token already cancelled on entry prevents admission. Once execution starts, even cancellation before dispatch can leave a pending ID. Check the journal after cancellation or an exception. Never infer that a dispatch failed just because the call threw.
+4. `NeedsReview` stops automatic dispatch. Freeze a pending operation early with `RequestReview`. Verify the exact receiver, key and effect using an independent trusted record. Supply a reference with `Resolve` only if application is confirmed and no harmful duplicate can follow, or non-application and a permanent block on late arrival are established. The latter returns `NotApplied`. Both resolutions consume the version. With insufficient evidence, leave the operation pending.
+
+## Enforced conditions and external assumptions
+
+The library checks the source and proposed state against the supplied predicate and serializes admission for one live owner. A decision must be pure and its values deeply immutable. Stable value equality must distinguish all business-relevant differences across serialization. A record containing a mutable array, an identity-based collection or a changing comparer can violate this contract. The grid uses immutable lists and content equality. It copies only the changed path and checks the whole plan. Persisted snapshots are complete values.
+
+The receiver must account for at most one application per invocation, including transport retries. For keyed replay it must atomically retain the resource/request key with the application and confirm durable results only. The maximum delay includes pauses before dispatch. Clock rollback or a suspended process can invalidate a positive elapsed time. Use conservative bounds and a trustworthy elapsed clock across restarts or leave automatic replay disabled. `SameOutcome` requires harmless duplicates even after later writes. A device interlock is always external.
+
+`ReplayExplorer` tests a selected input from `Machine.Initial` with an empty journal and ordered immediate deliveries. It reloads between attempts. The evidence excludes other starting states, input histories and unmodelled delays. A bounded search, an elapsed-time proof and actual receiver conformance answer different questions.
+
+Both built-in stores limit individual JSON records to 16 MiB. Before admission they check that a resolution can repeat the key and include a reference of 1,024 UTF-8 bytes after JSON escaping. Use short stable references and keep evidence separately. This checks the record size. Disk space must still be available.
+
+## Operations and troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| Timeout or abandoned waiter | Signal a cancellation token and observe the original task. An uncooperative receiver can keep the owner busy. Do not dispose a live owner or create a competing one. Isolate independently stoppable resources. |
+| Write error, truncated frame or failed checksum | Stop dispatch. After a write error dispose and reopen the authoritative log. Preserve damaged files, recover the complete matching set and reconcile externally before proceeding. Never truncate, recreate or restore just one side to clear an error. |
+| Old state or witness mismatch | Stop and verify freshness externally. A complete old file or a simultaneous rollback of both SQLite files can look valid. Retain an independently protected reference. |
+| File is busy or SQLite fails to open | Check the other owner, stable private local paths, permission to lock files, free space and SQLite version. Linux requires working `flock`. Keep sidecars and rollback journals. Do not remove locks or use path aliases. |
+| Model or rule change | Resolve open work with the old binary. Keep the exact package and model versions. Rehearse restoration, receipt checks and migration on an isolated copy. Use a new definition for changed meaning. Never discard accepted keys to reclaim space. |
+
+Protect all files as plaintext. Monitor pending age, time left for safe retry, review backlog, disk growth, flush latency and restart time. A custom writer must atomically persist each entry before returning and provide fresh complete ordered reads. Neither network shares nor multi-owner storage are covered. Acknowledged physical durability requires storage and directory metadata that survive the intended failure mode.

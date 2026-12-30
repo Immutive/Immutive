@@ -30,7 +30,8 @@ class ReadmeTests(unittest.TestCase):
     def test_language_pairs(self):
         for directory in (".", "portal", "assurance", "products/Immutability", "products/Purity",
                           "products/Immutability/eng/poc-imm", "products/Invariants", "products/StructuralView",
-                          "products/ValueCollections", "products/Optimize"):
+                          "products/ValueCollections", "products/Optimize", "products/StateMachines",
+                          "products/StateMachines/samples/Workflows"):
             with self.subTest(directory=directory):
                 folder = ROOT / directory
                 en, ja = [(folder / file).read_text(encoding="utf-8-sig")

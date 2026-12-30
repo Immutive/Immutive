@@ -34,7 +34,7 @@ class CheckImpact(unittest.TestCase):
             impact.main(event)
             pr["body"] = self.body.replace(self.rows[-1], "")
             event.write_text(json.dumps(dict(action="edited", pull_request=pr)))
-            with self.assertRaisesRegex(ValueError, "Optimize"):
+            with self.assertRaisesRegex(ValueError, impact.PRODUCTS[-1]):
                 impact.main(event)
 
     def test_fenced_examples_are_not_evidence(self):

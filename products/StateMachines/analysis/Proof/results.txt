@@ -1,0 +1,16 @@
+Z3 version 5.5.0 - 64 bit
+in-order sat
+overtaking sat
+unsafe-authorized-retry unsat
+missing-worst-case unsat
+signed-subtraction-outside-int64 unsat
+inclusive-expiry sat ((original 0) (retry 3))
+two-days-after-one-day sat ((original 0) (retry 1728000000000))
+late-original sat ((original 4) (retry 1))
+overflow-if-added sat ((original 0) (retry 9223372036854775808))
+policy-stop-despite-safe-time sat
+two-retries-outside-retention unsat
+unbudgeted-suspension sat ((original 0) (pausedArrival 2))
+incorrect-required-retention-cutoff unsat
+unsafe-covered-window unsat
+Matched 504 .NET decisions. Allowed 142. Stopped 362.

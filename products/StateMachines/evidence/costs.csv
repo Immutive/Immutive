@@ -1,0 +1,9 @@
+case,pairs,hand_ns,api_ns,paired_ratio,hand_max_bytes,api_max_bytes
+local-accepted,80,3.02,16.83,5.17,0,0
+local-mixed,80,3.46,15.68,4.29,0,0
+rule-accepted,80,3.09,3.28,1.13,0,0
+rule-mixed,80,3.58,3.83,1.07,0,0
+integrated-init,80,131.34,258.58,1.93,1179648,2015232
+integrated-sync,80,686.04,448.41,0.71,2085120,934912
+integrated-recovery,80,510.25,492.09,1.03,2085120,934912
+integrated-async,80,374.34,329.10,0.90,2085120,934912
