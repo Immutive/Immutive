@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants Condition="'$(FactoryReview)' == 'false'">$(DefineConstants);NO_REVIEW</DefineConstants>
+    <IsPackable>false</IsPackable>
+    <Example>../../../../examples/FactorySimulator</Example>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Generator/**/*.cs" />
+    <Compile Include="../Measure.cs" />
+    <ProjectReference Include="$(Example)/Checks/FactorySimulator.Checks.csproj" />
+    <AdditionalFiles Condition="'$(FactoryReview)' != 'false'" Include="$(Example)/Model.cs;$(Example)/Calculation.cs" />
+    <ProjectReference Include="Generator/Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

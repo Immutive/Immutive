@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Generator/**/*.cs" />
+    <Compile Include="../Measure.cs" />
+    <PackageReference Include="MathNet.Numerics" Version="5.0.0" />
+    <ProjectReference Include="../../../../products/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <ProjectReference Include="Generator/Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
