@@ -1,6 +1,57 @@
 # 業務で必要な操作だけ外部に依頼する試作
 
-#561 の試作。対象は main の `1ffc7678ffd2e4379daa7f9eb95962155c4114600249820ee6eba5d02747824e` にある StateMachines 0.1.0-rc.3 と Invariants 1.2.0。変更はこのディレクトリ内だけで、現行 NuGet に `Trial` の API は含まれない。リポジトリをチェックアウトし、Linux で .NET SDK 10.0.405、Python 3.12、Bash を使った。全試験は模擬受信先のみ。実サービス、実機、パッケージの公開を必要としない。
+#561 の試作。最初に [報告書と装置の定義](Parameters/Workflows.cs) と [使い方](Parameters/Program.cs) を参照。現行 NuGet に `Trial` の API は含まれない。StateMachines 0.1.0-rc.3 の変更は不要だった。#562〜#564 は main の `1ffc7678ffd2e4379daa7f9eb95962155c4114600249820ee6eba5d02747824e` と Invariants 1.2.0、#565 は `b1f99f7b62787fefa2632f263b2070beb9ee56fdfd35d028c27b6536f8b6a267` と Invariants 1.3.0 が基準。実機と本番の外部サービスには接続しない。
+
+## #565 実行時に決まる文面、宛先、準備番号
+
+```csharp
+var reports = Machine.Commands<Report, ReportInput, Publication>(
+        new(Phase.Draft, "A"),
+        s => Enum.IsDefined(s.Phase) && !string.IsNullOrWhiteSpace(s.Content))
+    .On<Edit>((s, _) => s.Phase != Phase.Published, (_, e) => new(Phase.Draft, e.Content))
+    .On<Approve>((s, _) => s.Phase == Phase.Draft, (s, _) => s with { Phase = Phase.Approved })
+    .On<Publish>((s, p) => s.Phase == Phase.Approved && !string.IsNullOrWhiteSpace(p.Destination),
+        (s, _) => s with { Phase = Phase.Published },
+        effect: (next, p) => new Publication(p.Destination, next.Content));
+```
+
+- **値**　状態の整合性は値の生成時または `isValid` で検査する。Invariants の生成するファクトリを使う別例は [予約と発券](Examples/Seats.cs)。入力に応じて承認を取り消す判断は遷移の責務。
+- **遷移**　`On` は元の定義を変えない。承認後に編集すると下書きに戻る。公開の候補を作れるのは承認後だけ。型付きの外部依頼は、妥当な次状態と入力から作る不変の値。通信を呼ぶ関数はここに書かない。
+- **検査**　`Step` の `State` は候補。[Explore](../../../products/StateMachines/src/Immutive.StateMachines/ModelChecker.cs) はこの候補を使って、指定した入力を初期状態から幅優先で列挙する。受理した計画が成功すると仮定する。受理と拒否の全辺、最初の到達経路を保持し、探索上限で結論が出なければ `Inconclusive` を返す。外部には送らない。実際の通信失敗と再試行は #563 の試験が担当する。
+- **実行**　`var run = reports.Bind("report/v2", file, endpoint);` と結び付ける。編集と承認で版が2になったとき、`await run.ExecuteAsync("publish", 2, new Publish("社内"))` で外部に依頼する。成功を確認してから公開済みを確定する。応答消失時は `Uncertain`。今回の受信契約で再開すると `NeedsReview` になり、`run.Current` は承認済みのまま。依頼 ID、宛先、内容、適用の証拠と後続の重複の恐れがないことを確認してから `Resolve` する。
+
+### 一括で追試する
+
+リポジトリをチェックアウトし、`docs/experiments/561-effectful-machines` で実行。Linux と .NET SDK 10.0.405、Python 3.12、Bash で確認した。初回の pack は NuGet の依存関係の復元またはキャッシュが必要。ローカルパッケージを同梱した配布用 ZIP では pack を省く。
+
+```sh
+bash pack.sh
+dotnet run -c Release --project Parameters
+python3 -B verify.py
+DOTNET_TieredCompilation=0 dotnet Parameters/bin/Release/net10.0/Parameters.dll --measure
+```
+
+[verify.py](verify.py) は4つの利用・検査プロジェクトを実行し、強制終了専用のテスト子プロセスを停止して復旧を試す。最後に正常な呼び出しをビルドし、誤った入力、異分野の規則、異なる作用に対するコンパイルエラーをそれぞれ確認する。[結果](evidence/typed.txt)。
+
+### 分かったことと限界
+
+- [実装](Prototype/Commands.cs) は型ごとに1規則。登録対象は `sealed` の参照型。入力の重複登録はエラー、未登録の型は拒否。定義を列挙版と共用し、既存の StateMachine で判断する。純粋性と深い不変性は仮定。引数ごとに送信の有無を切り替える同一型の規則、複数の外部作用、任意の履歴の再検査は扱わない。
+- [入力範囲の試験](Parameters/Checks.cs) では、列挙版と手書き版に対して報告書24組と装置45組が一致した。実行時は任意の文面と宛先を入力でき、装置の上限を100にすると43番に対して42番を拒否した。検査の際は登録した全型の例が必要。全型の例を与えても、`Ready(2)` を省けば到達できないと判定する状態があった。追加すると `Prepare → Cancel → Prepare → Ready(2)` で到達する。`IsComplete` は与えた入力に限った探索の完了であり、入力集合の完全性は利用者が確認する。
+- [報告書](Parameters/Program.cs) も [装置](Parameters/DeviceRecovery.cs) もファイルを2度開き直す。確定の照合は業務内容と依頼キーを組にする。入力の等価性は作用に影響する値をすべて区別する必要がある。同じ ID で宛先が違う場合は保留中も確定後も競合。装置は古い応答を拒否し、起動は1回。記録した証拠や再起動前の依頼を読み出せるかも確認する。
+- 利用例先行の版は `2b68c535b438aa8e3df3c50e92524ee7649f6bf650f2d04de993ee3e0d6c77f5`。独立レビュー後の `188dfe8436027cef0719c6795873fe4f65f85fbfc9b080635f6b9aa672c14e1d` で `dotnet run -c Release --project Parameters` を実行すると、装置で抽象型 DeviceInput を復元できない。JSON の識別子を4種追加して修正した。識別子や定義の意味を変えた履歴の移行は #539 の範囲。
+
+### 型付き入力の費用
+
+[手書き](Parameters/Handwritten.cs) と [宣言](Parameters/Workflows.cs) の2業務分を [同じ条件](Examples/Measurement.cs) で比較。#562 と同じく5回予熱、51バッチ各4,000周、Release、階層コンパイルなし。数値はバッチ平均の p50 / p95、単位は ns/手。入力と一覧は作成済みで、定義・探索・永続化・通信は含まない。
+
+| 検索方法 | 報告書の手書き | 報告書の試作 | 装置の手書き | 装置の試作 |
+| --- | ---: | ---: | ---: | ---: |
+| [不変辞書](evidence/typed-index.txt) | 94.1 / 181.2 | 126.4 / 238.7 | 34.5 / 51.4 | 94.9 / 110.7 |
+| [不変配列の走査](evidence/typed-scan.txt) | 89.0 / 154.4 | 82.3 / 152.3 | 37.2 / 47.4 | 68.2 / 90.6 |
+
+- 辞書版は `4b575bfc0592bc0f05c563641eeedb39ec4860fc56a5afaed59ae990a08a16c2`。走査版は `f2df6123a21493f6bab7aa3a153d2c41c3b370ae505d0967ba23ced52233ecc6`。3・4規則の今回は配列を選択。共有環境のばらつきがある。報告書で常に高速とは言えず、装置の中央値は手書きの約1.8倍だった。割当中央値はどちらも報告書が96,000手で1,792,000 B、装置が180,000手で0 B。
+- [行数の比較](counts.py) は型宣言と using を除き、型付き版では両方に状態制約を含めた。手書き26行・空白を除き1,550文字、宣言17行・1,130文字。列挙版の比較と集計範囲が違う。ファイル保存には別途、両方式で合計7個の JSON 識別子が必要になる。
+- 引数を持つ操作、意図を表す値、純粋な判定と確定の分離を採用候補とする。試作の2種類のビルダー、2つの Operation と局所操作の二重書き込みを公開 API として固定する判断は保留する。
 
 ## #562 利用コード
 
@@ -17,12 +68,12 @@ var reports = Machine.Define<Document, ReportCommand, PublishReport>(new(Phase.D
 
 [呼び出し例](Examples/Program.cs) と [実装](Prototype/Spec.cs)。`Step` が返すのは未確定の候補。拒否なら操作前の値を維持し、作用を読めない。局所更新と外部作用は `IntentKind.Local` と `IntentKind.Send` で区別する。外部受信先に渡すものは検査済みの候補から作る。`Compile()` は構築した rc.3 の機械を返す。実行時コード生成はない。
 
-- `On` は新しい値を返す。入力ごとに規則は1件、未登録は拒否。定義済みの列挙値をすべて試し、別名と Flags を拒む。入力が値を運ぶ一般形や、同じ入力で状態により作用の種類が変わる場合は今回の範囲外。
+- `On` は新しい値を返す。入力ごとに規則は1件、未登録は拒否。定義済みの列挙値をすべて試し、別名と Flags を拒む。値を持つ入力は #565 で別途試した。状態により同じ入力で作用の種類が変わる場合は今回の範囲外。
 - `Enabled` は保存先や装置の利用可否を保証しない。判定と計画の関数は純粋・決定的・全域、状態と入力と作用は深く不変で、既定の等価性が将来の振る舞いを保存すると仮定した。可変なキャプチャは検出しない。副作用を計画関数に混ぜる負例では候補列挙と検査が各1回カウンターを増やした。実際の送信処理は受信先に分離する。
 - [予約と発券](Examples/Seats.cs) では実際の Invariants の生成する `TryCreate` を1回使う。人数の範囲は Seats の1か所にあり、違反時は発券計画を作らない。rc.3 の拒否理由は文字列なのでここでは最初の違反コードだけを使う。この例で永続化の互換性は確認していない。
 - 専用の [手書き](Examples/Baseline.cs) と [比較試験](Examples/Checks.cs) では、報告書6状態24遷移、装置9状態45遷移で、受否、次状態、作用、失敗理由を含む結果が一致した。2回目の取消後に番号を使い切ると起動に到達できない。最短列は Prepare → Cancel → Prepare → Cancel。この上限は反例を判別するための仮定。
 
-## 再現手順
+## #562 の再現手順
 
 新規チェックアウトの `docs/experiments/561-effectful-machines` から実行する。最初の pack は Roslyn 等の通常の NuGet 復元またはキャッシュが必要。64桁の Git ID を受け付けない SDK の Source Link はこのローカル試作でのみ無効。クリーンな検証用フォルダーで実行し、同じ版番号の異なるキャッシュを混ぜない。
 
@@ -35,7 +86,7 @@ python3 -B counts.py
 
 使用例先行のコミット `8d7d3df793cc2fad36b4019a9a06ed4010298a89b4b69cad509518cb17fc89c9` では新しい Spec が未定義。独立レビュー後の負例 `7eb815e9f2242e547dd1b0a38489809adc4efb5244bfd59258187e399432dd57` では [境界試験](Examples/Boundary.cs) の5件で失敗した。無効な準備番号0と未定義の版を拒否できなかったほか、局所操作・未初期化の表示で例外、局所操作の復元で無効な既定値の構築が起きた。検証版 `24dcf09d823cb24e7e6caab5072068b21b0c2f6493e57563c526c4ed1b1afcf9` は5件に加え、不正な変更先でも計画関数を呼び出さないことを確認。既存の Step に妥当性判定を渡すため、作用を作る場合に同じ変更先を2回検査する。製品化では結果の重複検査をなくす余地がある。
 
-## 実測と判断
+## #562 の実測と判断
 
 [最終出力](evidence/final.txt)。Release、階層コンパイルなし。全状態・全入力の組を4,000周、5回予熱して51バッチ。表の時間はバッチ平均の p50 / p95（ns/手）。同一の状態制約と作用の判定を含め、構築・探索・入出力を含めない。計測中は受理数を確認し、計時外に結果全体を照合した。
 

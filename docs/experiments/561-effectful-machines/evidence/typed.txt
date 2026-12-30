@@ -1,0 +1,76 @@
+--- Examples ---
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Enabled: EditA, EditB, Publish
+Proposed: Document { Phase = Published, Copy = B }, send PublishReport { Copy = B }
+Report: 6 states, 24 steps, AG EF Published: Satisfied
+Invariants: 3 states, 6 steps. Rejected without sending on both boundaries.
+Document: 6 states, 24 observations match handwritten decisions.
+Station: 9 states, 45 observations match handwritten decisions.
+Impure projection: Enabled and Explore each invoked the callback (counter only).
+Bounded tickets exhausted: Prepare -> Cancel -> Prepare -> Cancel
+Invalid state, diagnostics and payload round trips passed.
+--- Parameters ---
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Plan: Publication { Destination = 社内, Content = 月次報告 }
+Typed input, plan and receipt survived restart; changed destination conflicted.
+Report: 24 typed steps match handwritten decisions.
+Station: 45 typed steps match handwritten decisions.
+Typed vs enum: 24 report and 45 device steps matched. Ticket 43 succeeded, stale 42 refused.
+All types present but Ready(2) omitted: closed graph misses a reachable state.
+Device file reopened twice: stale reply rejected, started once with ticket 2.
+--- Verification ---
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+Document | 6 states | cases/steps path=1/2 cover=24/60 monitored=48/144
+Missing input or insufficient budget gives an inconclusive result. X = detected.
+              path / cover(accept,state) / cover(+effect) / monitored(+effect)
+None          ....
+Missing       X.XX  Approve, Publish
+Extra         ..XX  EditB
+StalePayload  ..XX  EditB, Approve, Publish
+  After Publish, expected Observation { Accepted = True, State = Document { Phase = Published, Copy = B }, Sent = PublishReport { Copy = B } }, got Document { Phase = Published, Copy = B }, send PublishReport { Copy = A }
+  Replay detected the stale payload. The original passed.
+State         .XXX  EditB
+OverReject    .XXX  EditB
+OverAccept    .XXX  Publish
+History       ...X  Publish, Approve, Publish
+Station | 9 states | cases/steps path=1/3 cover=45/165 monitored=90/375
+Missing input or insufficient budget gives an inconclusive result. X = detected.
+              path / cover(accept,state) / cover(+effect) / monitored(+effect)
+None          ....
+Missing       X.XX  Prepare, Ready1, Start
+Extra         ..XX  Prepare, Cancel
+StalePayload  ..XX  Prepare, Cancel, Prepare, Ready2, Start
+  After Start, expected Observation { Accepted = True, State = Station { Mode = Running, Ticket = 2 }, Sent = StartMotor { Ticket = 2 } }, got Station { Mode = Running, Ticket = 2 }, send StartMotor { Ticket = 1 }
+  Replay detected the stale payload. The original passed.
+State         .XXX  Prepare, Cancel
+OverReject    .XXX  Prepare, Cancel
+OverAccept    .XXX  Start
+History       ...X  Prepare, Start, Ready1, Start
+Bounded tests of plans only. No external sends, delivery guarantee or proof for arbitrary histories.
+--- Runtime ---
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+One confirmed publication of B, no calls for edit and approval.
+Sync and async passed 16 schedules covering late replies, contention, loss and retry limits.
+Single-policy control: local approval stranded in NeedsReview without a physical send.
+8 simulated write failures: before/after both records, local and external.
+File reopened twice: plan B, changed definition refused, review confirmed, one publication.
+False promise control: Completed, two physical publications despite one ID.
+Device: late Ready1 and premature Start rejected, one start for ticket 2.
+Recovered B by receipt, without resending.
+Prototype/Samples.cs 16 lines, 1000 non-whitespace chars
+Examples/Baseline.cs 27 lines, 1503 non-whitespace chars
+Parameters/Workflows.cs 17 lines, 1130 non-whitespace chars
+Parameters/Handwritten.cs 26 lines, 1550 non-whitespace chars
+Positive compilation passed.
+Rejected as expected (CS1503): reports.Step(reports.Initial, new Ready(1))
+Rejected as expected (CS0311): reports.On<Ready>((_, _) => true, (s, _) => s)
+Rejected as expected (CS0029): reports.On<Publish>((_, _) => true, (s, _) => s, (s, p) => new Trial.StartMotor(1))
+All checks passed.
