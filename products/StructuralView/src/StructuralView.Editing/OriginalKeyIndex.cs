@@ -10,7 +10,7 @@ internal sealed class OriginalKeyIndex<T>
     private readonly Func<T, int> selector;
     private readonly int first;
     private readonly int width;
-    private readonly bool consecutive;
+    private readonly long step;
     private volatile short[]? positions;
 
     internal bool Matches(ImmutableArray<T> rows, Func<T, int> key) =>
@@ -24,16 +24,27 @@ internal sealed class OriginalKeyIndex<T>
         this.selector = selector;
         match = null;
         int min = int.MaxValue, max = int.MinValue;
-        consecutive = true;
+        int start = 0;
+        long difference = 0;
         for (int i = 0; i < source.Length; i++)
         {
             int key = selector(source[i]);
             min = Math.Min(min, key);
             max = Math.Max(max, key);
-            if ((long)key - min != i) consecutive = false;
+            if (i == 0) start = key;
+            else if (i == 1) difference = (long)key - start;
+            else if (difference != 0 && (long)key - start != difference * i) difference = 0;
             if (key != requested) continue;
             if (match.HasValue) throw new InvalidOperationException("Duplicate row key");
             match = i;
+        }
+        // A constant nonzero difference proves uniqueness, including descending and sparse IDs.
+        // Differences of int keys and their products with indices up to 8,191 fit in long.
+        step = difference;
+        if (step != 0)
+        {
+            first = start;
+            return;
         }
         first = min;
         long span = (long)max - min + 1;
@@ -43,14 +54,16 @@ internal sealed class OriginalKeyIndex<T>
     internal bool TryLookup(int key, out int? match)
     {
         match = null;
-        if (width == 0) return false;
         long offset = (long)key - first;
-        if (offset < 0 || offset >= width) return true;
-        if (consecutive)
+        if (step != 0)
         {
-            match = (int)offset;
+            long position = offset / step;
+            if (position >= 0 && position < source.Length && position * step == offset)
+                match = (int)position;
             return true;
         }
+        if (width == 0) return false;
+        if (offset < 0 || offset >= width) return true;
         // Racing readers may build equivalent arrays. Publish only the completed map.
         var map = positions ??= Build();
         int slot = map[offset];

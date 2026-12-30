@@ -87,11 +87,13 @@ internal static class KeyIdentity
             throw new Exception("Key span overflow");
         Reject<KeyNotFoundException>(() => sparse.ByKey(0));
 
+        // Break the stride without changing the span to exercise the position array limits.
         // A new binding on each read rules out the old per-handle dictionary.
         foreach (var (size, stride, eligible) in new[] { (15, 1, false), (16, 9, false),
             (8192, 2, true), (8192, 3, false), (8193, 1, false) })
         {
-            var table = Enumerable.Range(0, size).Select(i => new SampleTime(i * stride, i)).ToImmutableArray();
+            var table = Enumerable.Range(0, size).Select(i =>
+                new SampleTime(i * stride + (stride > 1 && i == 5 ? 1 : 0), i)).ToImmutableArray();
             int Read() => Bind(edit.Fields, table, byId).ByKey(stride).Value;
             _ = Read();
             _ = Read();
@@ -100,19 +102,24 @@ internal static class KeyIdentity
                 throw new Exception("Unexpected row index boundary");
         }
 
-        // Consecutive IDs need no second key pass, even when the first or last ID is an int limit.
-        foreach (var (start, size, absent) in new[] { (0, 15, -1), (-8, 16, 8),
-            (int.MinValue, 16, int.MaxValue), (int.MaxValue - 15, 16, int.MinValue), (1, 8192, 0) })
+        // Fifteen steps of 286331153 cover the entire signed int range in either direction.
+        foreach (var (start, stride, size, absent) in new[] { (0, 1, 15, -1), (-8, 1, 16, 8),
+            (int.MinValue, 1, 16, int.MaxValue), (int.MaxValue - 15, 1, 16, int.MinValue),
+            (int.MinValue, 286331153, 16, int.MinValue + 1), (int.MaxValue, -286331153, 16, int.MaxValue - 1),
+            (37, -1, 16, 38), (1, 1, 8192, 0), (-12, 2, 8192, -11), (12, -9, 8192, 11), (1, 3, 8193, 0) })
         {
-            var table = Enumerable.Range(0, size).Select(i => new SampleTime(start + i, i)).ToImmutableArray();
+            var table = Enumerable.Range(0, size).Select(i =>
+                new SampleTime(checked((int)(start + (long)i * stride)), i)).ToImmutableArray();
             int Read(int id) => Bind(edit.Fields, table, byId).ByKey(id).Value;
             reads = 0;
             if (Read(start) != 0 || reads != size)
-                throw new Exception("Consecutive keys must be verified exactly once on first lookup");
+                throw new Exception("Uniformly spaced keys must be verified exactly once on first lookup");
             reads = 0;
-            if (Read(table[^1].Id) != size - 1 || reads != (size < 16 || MetadataUpdater.IsSupported ? size : 0))
-                throw new Exception("Unexpected second scan for consecutive keys");
+            if (Read(table[^1].Id) != size - 1 || Read(table[7].Id) != 7)
+                throw new Exception("Incorrect position for uniformly spaced keys");
             Reject<KeyNotFoundException>(() => Read(absent));
+            if (reads != (size is < 16 or > 8192 || MetadataUpdater.IsSupported ? 3 * size : 0))
+                throw new Exception($"Unexpected rescans for {size} keys with stride {stride}");
         }
 
         // The endpoints and span are identical for all three arrays. Only the interior differs.
@@ -127,6 +134,13 @@ internal static class KeyIdentity
         _ = Lookup(gap, int.MinValue);
         Reject<KeyNotFoundException>(() => Lookup(gap, ordered[3].Id));
         Reject<InvalidOperationException>(() => Lookup(gap, ordered[9].Id));
+        var irregular = samples.SetItem(6, new(0, 6));
+        _ = Lookup(irregular, -15);
+        if (Lookup(irregular, 0) != 6) throw new Exception("Missed an interior change to a stride of two");
+        Reject<KeyNotFoundException>(() => Lookup(irregular, samples[6].Id));
+        var constant = Enumerable.Repeat(samples[0], 16).ToImmutableArray();
+        Reject<KeyNotFoundException>(() => Lookup(constant, 0));
+        Reject<InvalidOperationException>(() => Lookup(constant, samples[0].Id));
 
         var parallel = Start();
         Func<SampleTime, int> key = s => s.Id;

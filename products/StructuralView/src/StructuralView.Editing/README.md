@@ -26,7 +26,7 @@ Keep calling `edit.Fields.Items.ByKey(7)`. With matching development builds of C
 
 For an `ImmutableArray<T>` directly on a nonrecursive root model, the generator checks the row type and key. Keep the original snapshot immutable. Declare the row in the same assembly as the model. Use a positional `sealed record class` with no base record or `partial` modifier. Mark the positional `int` key with `[property: StructureSchemaKey]` and keep its compiler-generated getter. Other lists use `EditScope.Rows`.
 
-For 16–8,192 original rows, the first lookup scans the keys. If they increase by one at every step, later lookups compute the position from the first key without a position array. Otherwise, the next lookup can build a `short[]` with up to 32 KiB of position data. The key range (maximum − minimum + 1) must be at most 16,384 and at most eight times the row count. Wider ranges and runtimes with Hot Reload support use ordinary lookups.
+For 16–8,192 original rows, the first lookup scans the keys. If they increase or decrease by a constant step, later lookups compute the position from the first key and the step without a position array. Otherwise, the next lookup can build a `short[]` with up to 32 KiB of position data. For irregular keys, a range (maximum − minimum + 1) over 16,384 or over eight times the row count falls back to ordinary lookups. Runtimes with Hot Reload support always use ordinary lookups.
 
 Each draft reuses positions for one table at a time, only with the same backing array and key selector. Setup takes O(n), then locating an original row takes O(1). Added rows still require a scan. Removals, pending input and validation are checked as usual. Occasional lookups or frequent switches between tables may cost more.
 
