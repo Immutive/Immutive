@@ -1,0 +1,12 @@
+review=False elapsed=11.175s dll=220160B
+10.0.16 None unreviewed
+PASS no reviewed source, original path
+review=True elapsed=8.955s dll=224256B
+10.0.16 All Cost/PURE002 Hidden/PURE001 MutableControl/IMM001
+PASS 6 modes, branched inputs, selection, diagnosis, recovery, paste, undo/redo, cancel and exception
+review=True elapsed=9.647s dll=224256B
+10.0.16 All Cost/PURE002 Hidden/PURE001 MutableControl/IMM001
+PASS 6 modes, branched inputs, selection, diagnosis, recovery, paste, undo/redo, cancel and exception
+review=False elapsed=8.743s dll=220160B
+10.0.16 None unreviewed
+PASS no reviewed source, original path
