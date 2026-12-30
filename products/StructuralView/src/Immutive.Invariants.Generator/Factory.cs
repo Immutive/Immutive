@@ -139,6 +139,7 @@ public sealed class Factory : IIncrementalGenerator
             }
         }
 
+        var comparisons = new ComparisonSet();
         var invariant = marker.ContainingAssembly.GetTypeByMetadataName(Invariant);
         foreach (var method in members.OfType<IMethodSymbol>().OrderBy(m => m.Locations.FirstOrDefault()?.SourceSpan.Start))
         {
@@ -165,7 +166,7 @@ public sealed class Factory : IIncrementalGenerator
             }
 
             var arguments = inputs.Select(p => p!.Name).ToArray();
-            ImpossibleComparison.Check(output, compilation, method, arguments, ranges);
+            ImpossibleComparison.Check(output, compilation, method, arguments, ranges, comparisons);
             // A null input already has its own violation. Do not pass it to a non-nullable rule.
             string guard = string.Join(" && ", inputs.Where(p => IsRequiredReference(p!)).Select(p => $"@{p!.Name} is not null"));
             string call = $"{type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)}.@{method.Name}({string.Join(", ", arguments.Select(n => "@" + n))})";
@@ -178,6 +179,7 @@ public sealed class Factory : IIncrementalGenerator
             Reject(type, "Declare at least one invariant or Range.", Rule);
             return;
         }
+        comparisons.ReportConflict(output);
         // Hint names cannot contain '@' and are compared case-insensitively by Roslyn.
         var identity = SourceText.From(type.ToDisplayString(), Encoding.UTF8).GetChecksum();
         var suffix = BitConverter.ToString(identity.ToArray(), 0, 8).Replace("-", "");

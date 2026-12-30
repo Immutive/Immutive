@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Immutive.Invariants.Generator;
 
 // Check a single comparison against the exact property ranges used by the factory.
-// No inference across rules, conversions, nullable inputs or user-defined operators.
+// Share only the same checked operands with the cross-rule analysis.
 internal static class ImpossibleComparison
 {
     private static readonly DiagnosticDescriptor Impossible = new("INV004", "Unsatisfiable integer comparison",
@@ -17,7 +17,7 @@ internal static class ImpossibleComparison
         "Invariants", DiagnosticSeverity.Info, true);
 
     internal static void Check(SourceProductionContext output, Compilation compilation,
-        IMethodSymbol method, string[] names, Dictionary<string, (int Min, int Max)> ranges)
+        IMethodSymbol method, string[] names, Dictionary<string, (int Min, int Max)> ranges, ComparisonSet comparisons)
     {
         if (method.DeclaringSyntaxReferences.Length != 1 ||
             method.DeclaringSyntaxReferences[0].GetSyntax(output.CancellationToken) is not
@@ -70,5 +70,7 @@ internal static class ImpossibleComparison
         if (impossible)
             output.ReportDiagnostic(Diagnostic.Create(Impossible, expression.GetLocation(),
                 method.Name, left.Text, expression.OperatorToken.Text, right.Text));
+        else if (!sameInput && comparison.OperatorKind != BinaryOperatorKind.NotEquals)
+            comparisons.Add(left, right, comparison.OperatorKind, method.Name, expression);
     }
 }

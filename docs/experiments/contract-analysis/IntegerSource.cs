@@ -24,11 +24,11 @@ internal sealed record IntegerSource(string Name, string Members, string[] Axes,
 
     internal static string BudgetRules(string source) => Read(source, stock: false).Formula;
 
-    internal static IntegerSource Read(string source, bool stock)
+    internal static IntegerSource Read(string source, bool stock, int added = 0)
     {
         string name = stock ? "Allocation" : nameof(Budget);
         var axes = stock ? StockAxes : BudgetAxes;
-        int expectedMembers = stock ? 4 : 5;
+        int expectedMembers = (stock ? 4 : 5) + added;
         var tree = CSharpSyntaxTree.ParseText(source, new CSharpParseOptions(LanguageVersion.CSharp14));
         var compilation = CSharpCompilation.Create("IntegerRules", [tree], References);
         var model = compilation.GetSemanticModel(tree);
@@ -98,6 +98,8 @@ internal sealed record IntegerSource(string Name, string Members, string[] Axes,
 
     private static string Translate(IOperation? op, string[] names, bool stock)
     {
+        if (op is ILiteralOperation { ConstantValue.Value: int n } && n >= 0)
+            return n.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (op is IParameterReferenceOperation p) return names[p.Parameter.Ordinal];
         if (op is not IBinaryOperation { OperatorMethod: null, IsLifted: false } b)
             throw new NotSupportedException($"Unsupported {op?.Kind}");
@@ -125,7 +127,7 @@ internal sealed record IntegerSource(string Name, string Members, string[] Axes,
 
     internal delegate bool Check(int x, int y, int z, out IReadOnlyList<Violation> errors);
 
-    internal Check CompileCheck()
+    internal Check CompileCheck(List<Diagnostic>? findings = null)
     {
         string code = $$"""
             using System.ComponentModel.DataAnnotations;
@@ -141,14 +143,14 @@ internal sealed record IntegerSource(string Name, string Members, string[] Axes,
                     => {{Name}}.TryCreate(x, y, z, out _, out errors);
             }
             """;
-        return CompileReplay<Check>(code, "Replay");
+        return CompileReplay<Check>(code, "Replay", [], null, findings);
     }
 
     internal static T CompileReplay<T>(string code, string entry, params string[] additional) where T : Delegate =>
         CompileReplay<T>(code, entry, additional, null);
 
     internal static T CompileReplay<T>(string code, string entry, string[] additional,
-        Action<Compilation>? inspect) where T : Delegate
+        Action<Compilation>? inspect, List<Diagnostic>? findings = null) where T : Delegate
     {
         var tree = CSharpSyntaxTree.ParseText(code, new CSharpParseOptions(LanguageVersion.CSharp14));
         var references = additional.Length == 0 ? References : References.Concat(Platform
@@ -160,6 +162,7 @@ internal sealed record IntegerSource(string Name, string Members, string[] Axes,
         CSharpGeneratorDriver.Create([new Immutive.Invariants.Generator.Factory().AsSourceGenerator()],
                 parseOptions: (CSharpParseOptions)tree.Options)
             .RunGeneratorsAndUpdateCompilation(compilation, out var generated, out var diagnostics);
+        findings?.AddRange(diagnostics);
         using var bytes = new MemoryStream();
         var result = generated.Emit(bytes);
         if (!result.Success || diagnostics.Any(d => d.Severity == DiagnosticSeverity.Error))
