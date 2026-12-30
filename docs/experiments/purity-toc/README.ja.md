@@ -64,7 +64,7 @@ python3 -B "$experiment/populations.py" "$results"
 python3 -B "$experiment/blockers.py" "$results"
 python3 -B "$experiment/uses/compare.py" "$results/baseline-census.json" "$results/census.json"
 python3 -B "$experiment/interactive.py" "$results" "$results/summary.html"
-node "$experiment/check_interactive.js" "$results/summary.html"
+node "$experiment/check_interactive.js" "$results/summary.html" "$results"
 ```
 
 ほかの main の影響は別ディレクトリで [279c3b6 の products/Purity](https://github.com/Immutive/Immutive/tree/279c3b6f3d8462f82fbdac0202ffc2d2576189675e8f2b9b428eee26c96157f7/products/Purity) へ移り、同じ2ファイルを入力して確認する。other は別の空ディレクトリ。
