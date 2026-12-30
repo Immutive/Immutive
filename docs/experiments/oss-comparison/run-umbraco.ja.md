@@ -26,7 +26,7 @@ git -C "$COPY" -c user.name=Snapshot -c user.email=snapshot@example.invalid comm
 test "$tree" = "$(git -C "$COPY" rev-parse HEAD^{tree})"
 ```
 
-初回の実装を再生する場合は [replay](replay/README.ja.md) に従う。独立の新試行を行うなら実装者には対応する brief.ja.md、親、同じ資料と予算だけを渡す。成果の再生と新たな初回成功率を混ぜない。B の製品は [design.ja.md](design.ja.md) のソースで products/StructuralView に移動し、`dotnet pack src/Immutive.Invariants -c Release -o "$FEED"`。配布済み同番号とは別。取得先・ID の割り当てをそれぞれ最後のクリア指示より後に置く。[導入時の失敗と追試](adoption.ja.md)も参照。
+初回の実装を再生する場合は [replay](replay/README.ja.md) に従う。独立の新試行を行うなら実装者には対応する brief.ja.md、親、同じ資料と予算だけを渡す。成果の再生と新たな初回成功率を混ぜない。B の製品は [design.ja.md](design.ja.md) のソースで products/StructuralView に移動し、`dotnet pack src/Immutive.Invariants -c Release -o "$FEED"`。配布済み同番号とは別。初回の予備 B は既存の依存が親の復元で揃ったキャッシュを使い、製品1個のローカル取得元だけを指定した。使用した製品ファイルのハッシュも確認した。これは空の環境では不足する。標準の追試では取得先・ID の割り当てをそれぞれ最後のクリア指示より後に置く。[導入時の失敗と追試](adoption.ja.md)も参照。
 
 ## 依存とスキーマ
 
@@ -35,17 +35,18 @@ test "$tree" = "$(git -C "$COPY" rev-parse HEAD^{tree})"
 ```bash
 cd "$COPY"
 export DOTNET_PROCESSOR_COUNT=4 Tests__Database__DatabaseType=SQLite
+export DOTNET_CLI_USE_MSBUILD_SERVER=0 MSBUILDDISABLENODEREUSE=1
 flags=(-c Release -m:1 -p:UmbracoBuild=true -p:RunAnalyzers=false -p:GenerateDocumentationFile=false -p:UseSharedCompilation=false -p:EmitCompilerGeneratedFiles=true)
 for p in tests/Umbraco.Tests.UnitTests tests/Umbraco.Tests.Integration tools/Umbraco.JsonSchema; do
     dotnet restore "$p" -m:1 -p:UmbracoBuild=true -p:NuGetAudit=false
 done
 (
     cd src/Umbraco.Web.UI.Client
-    npm ci --ignore-scripts --no-audit --no-fund --prefer-offline
+    npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --fetch-retries=1
     npm run generate:jsonschema -- --out ../Umbraco.Cms.Targets/umbraco-package-schema.json tsconfig.json UmbracoPackage
 )
 dotnet build src/Umbraco.Infrastructure --no-restore "${flags[@]}"
-dotnet build tools/Umbraco.JsonSchema --no-restore "${flags[@]}" -p:BuildProjectReferences=false
+dotnet build tools/Umbraco.JsonSchema --no-restore -c Release -m:1 -p:RunAnalyzers=false -p:UseSharedCompilation=false -p:GenerateDocumentationFile=false -p:BuildProjectReferences=false
 dotnet tools/Umbraco.JsonSchema/bin/Release/net10.0/Umbraco.JsonSchema.dll --outputFile "$PWD/src/Umbraco.Cms.Targets/appsettings-schema.Umbraco.Cms.json"
 ```
 
@@ -66,4 +67,4 @@ dotnet test "tests/Umbraco.Tests.$K" -c Release -m:1 --no-build --no-restore -p:
 
 A/B が調整した単体フィクスチャは別途、凍結したファイル、元プロジェクトのグローバル using、参照 DLL と各製品 DLL を指定して同じアセンブリ名で C# コンパイラに渡し、独立した出力先で VSTest に渡した。これは前提調整の確認用。上流の結果や分母を置換しない。
 
-結果ディレクトリ名は予備、9月、10月、11月の順に first、u09、u10、u11 を使い、ドットと base、R、A、B を続ける。例は u09.B/UnitTests.trx。各回の TRX を手元に置いて `python3 -B metrics.py "$RESULTS"` で集計。該当の `score_main.py` でも上流追加の識別と件数を照合する。ソースの分岐とテストで観察した作用は [独立レビュー](ujudge/static.ja.md) と併読する。
+結果ディレクトリ名は予備、9月、10月、11月の順に first、u09、u10、u11 を使い、ドットと base、R、A、B を続ける。例は u09.B/UnitTests.trx。各回の TRX を手元に置いて `python3 -B metrics.py "$RESULTS"` で集計。各スイートの発見数と3版のテスト一覧が一致しない場合は CSV を出力しない。終了コードを必ず確認する。該当の `score_main.py` でも上流追加の識別と件数を照合する。ソースの分岐とテストで観察した作用は [独立レビュー](ujudge/static.ja.md) と併読する。

@@ -23,9 +23,18 @@ def classify(pr, kind, case, fixture, base):
         return "replaced" if pr == 23834 else "added"
     return "existing"
 
-def summarize(folder, pr, base):
+# Unit and integration discovery at each pinned parent, then after staging.
+EXPECTED = {
+    23127: ((2, 11), (57, 13)),
+    23834: ((31,), (27,)),
+    23967: ((42, 47), (44, 53)),
+    24441: ((7, 15), (9, 17)),
+}
+
+
+def summarize(folder, pr, base, cases=None):
     seen, totals = set(), Counter()
-    for kind in (["UnitTests"] if pr == 23834 else ["UnitTests", "Integration"]):
+    for kind, total in zip(("UnitTests", "Integration"), EXPECTED[pr][int(not base)]):
         tree = ET.parse(folder / (kind + ".trx"))
         tests = {row.get("id"): row.find("{*}TestMethod").get("className").split(".")[-1]
                  for row in tree.findall(".//{*}UnitTest")}
@@ -36,10 +45,12 @@ def summarize(folder, pr, base):
                 raise ValueError(f"Duplicate result in {folder}")
             seen.add(identity)
             group = classify(pr, kind, item.get("testName"), tests[identity], base)
+            if cases is not None:
+                cases[kind, tests[identity], item.get("testName")] += 1
             counts[group, item.get("outcome")] += 1
             totals[group] += 1
-        if not counts:
-            raise ValueError(f"Empty run for {folder} {kind}")
+        if sum(counts.values()) != total or len(tests) != total:
+            raise ValueError(f"Check discovery for {folder} {kind}: expected {total}, got {counts}")
         for (group, outcome), count in sorted(counts.items()):
             yield kind, group, outcome, count
     if not base:
@@ -50,10 +61,18 @@ def summarize(folder, pr, base):
 
 if __name__ == "__main__":
     root = Path(sys.argv[1])
-    output = csv.writer(sys.stdout, lineterminator="\n")
-    output.writerow(["pr", "variant", "suite", "origin", "outcome", "tests"])
+    rows = []
     for pr, label in ((23127, "first"), (23834, "u09"), (23967, "u10"), (24441, "u11")):
+        reference = Counter()
         for variant in ("base", "R", "A", "B"):
             folder = root / f"{label}.{variant}"
-            for row in summarize(folder, pr, variant == "base"):
-                output.writerow([pr, variant, *row])
+            cases = Counter()
+            for row in summarize(folder, pr, variant == "base", cases):
+                rows.append([pr, variant, *row])
+            if variant == "R":
+                reference = cases
+            elif variant != "base" and cases != reference:
+                raise ValueError(f"Different test list for {folder}")
+    output = csv.writer(sys.stdout, lineterminator="\n")
+    output.writerow(["pr", "variant", "suite", "origin", "outcome", "tests"])
+    output.writerows(rows)
