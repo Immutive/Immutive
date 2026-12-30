@@ -13,6 +13,8 @@
 - [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.1) から添付の `.nupkg` をダウンロードし、リリースノートの SHA-256 と照合します。
 - 既定で型を検査する開発版 `1.1.0-alpha.1` を試す場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使い、`dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行します。[開発版の検査範囲](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v110-alpha1)を確認できます。
 
+既存プロジェクトを更新する前に[同名の属性を確認](#101-から更新する)してください。アセンブリ全体の検査を有効にしなくても、新しい属性名が候補に加わります。
+
 [公開済みの Alpha 版](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) を利用する場合は、[Alpha 版の手順](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/ja/) を参照してください。
 
 空の作業フォルダーの `local-feed/` に開発版の `Immutive.Immutability.1.1.0-alpha.1.nupkg` をコピーします。安定版を使う場合は `Immutive.Immutability.1.0.1.nupkg` を保存し、下の Version を `1.0.1` にします。
@@ -109,7 +111,7 @@ Immutable(T) ⇔ ∀ (x, s₀) ∈ Init(T), ∀ s ∈ Reach(x, s₀),
 
 解析器はすべての実行経路を証明できません。代わりに宣言型とフィールドから、以下の規則で判定します。無警告は契約と前提のもとでの検査結果であり、上の式の証明ではありません。
 
-`[Immutable]` を付けた型ごとに、次の表の上から順に判定します。警告は型名に付き、1型につき最大1件です。可変と未確認が混在すれば IMM001 を優先します。メッセージは原因を1つ示すので、修正後に再ビルドして他の原因が残っていないか確認してください。型名の展開が大きくなる場合は、経路と理由を残して型名を省略します。
+`[Immutable]` または[アセンブリの既定指定](#新しい型を既定で検査する)で選択した型ごとに、次の表の上から順に判定します。警告は型名に付き、1型につき最大1件です。可変と未確認が混在すれば IMM001 を優先します。メッセージは原因を1つ示すので、修正後に再ビルドして他の原因が残っていないか確認してください。型名の展開が大きくなる場合は、経路と理由を残して型名を省略します。
 
 | 判定 | 条件 |
 |---|---|
@@ -119,7 +121,7 @@ Immutable(T) ⇔ ∀ (x, s₀) ∈ Init(T), ∀ s ∈ Reach(x, s₀),
 
 結果を `OK < IMM002 < IMM001` の順に並べます。`[Immutable]` では**型自身の判定**と各インスタンスフィールドの判定の最大値を取ります。型自身は構造体か、`object` を直接継承する `sealed` クラスなら `OK`、それ以外は `IMM002` です。フィールドがなくても継承可能なクラスは未確認です。再束縛できる `ref readonly` フィールドは書き換え可能なので `IMM001` になります。
 
-認識したコンテナーや明示的に信頼した型では、内部フィールドを調べずに、外側の型を含むすべての型引数の判定の最大値を取ります。型引数がなければ `OK` です。
+認識したコンテナーや、検査対象外で明示的に信頼した型では、内部フィールドを調べずに、外側の型を含むすべての型引数の判定の最大値を取ります。型引数がなければ `OK` です。
 
 探索上限内での型 `T` の判定を `D(T)` と書きます。
 
@@ -231,6 +233,14 @@ sealed record Saved(Snapshot Value);                      // OK
 - アセンブリ属性を外すと、従来どおり `[Immutable]` を付けた型から検査します。警告をエラーにする設定は同じです。計算が時計などを読むかは Immutive.Purity で別に検査します。
 
 ## 導入時の注意
+
+### 1.0.1 から更新する
+
+まず参照するパッケージだけを `1.1.0-alpha.1` に変え、再ビルドします。アセンブリに既定指定がなければ、従来どおり `[Immutable]` を付けた型から検査します。生成器は常に `Immutive.Immutability` に `MutableAttribute` と `ImmutableByDefaultAttribute` を追加します。
+
+1. `OldApp` と `Immutive.Immutability` を両方 using すると、従来の `[Mutable]` や `[assembly: ImmutableByDefault]` が CS0104 になることがあります。元の意味を保つには `[OldApp.Mutable]` と `[assembly: OldApp.ImmutableByDefault]` に直し、再ビルドして 1.0.1 の警告と比較します。
+2. 新しい検査を試すには、上の例で `[assembly: global::Immutive.Immutability.ImmutableByDefaultAttribute]` と `[global::Immutive.Immutability.MutableAttribute]` を使います。`Line` と `History` だけに IMM001 が出ることを確認します。短い表記ではコンパイルが成功しても、手元の同名属性が使われる場合があります。
+3. 1.0.1 に戻すには、新しい両属性を外してから参照を戻し、明示的に `[Immutable]` を付けた型の検査が残ることを確認します。
 
 ### 旧属性から移行する
 

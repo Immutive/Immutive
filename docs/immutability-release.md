@@ -2,9 +2,19 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
 
+## 配布候補 1.1.0-alpha.1
+
+[既定検査の導入例](../products/Immutability/README.ja.md#新しい型を既定で検査する)では、編集用の型を保持するモデルに属性を付け忘れても IMM001 で保存箇所を特定できる。[日英のリリースノート](../releases/immutability/v1.1.0-alpha.1.md)と[版別の品質評価](../products/Immutability/quality/README.ja.md#v110-alpha1)は公開前の候補を対象にする。今回は公開せず、既存の安定版 1.0.1 を維持する。
+
+[互換性の検証 #441](https://github.com/Immutive/Immutive/issues/441)で、既定検査を使わない既存コードでも、生成する属性名が競合して CS0104 になる例を確認した。元の属性を修飾すれば移行できるが、安定版で新しい属性名を固定する前に以下を確認する。
+
+1. 公開版 1.0.1 で成功した同名属性の例を変更せずにビルドできる。従来の診断と、既定指定を追加・削除した際の対象を両 SDK で照合する。
+2. 既定指定と除外の識別方法を決め、別 DLL、ジェネリック型、Purity 併用時も可変な型を信頼しないことを実パッケージで確かめる。
+3. 同じ配布候補を Linux と Windows で検査する。[公開せずに試す手順](release-route.md#公開せずに試す)の結果と公開後の照合結果は区別する。
+
 ## 保守版 1.0.1
 
-[1.0.1 の評価](../products/Immutability/quality/README.ja.md#v101)に基づき、別名経由の診断修正と ValueCollections 1.1.0 対応を GitHub Release で配布する。承認の追加はこの版だけで、両レジストリへの送信は無効。1.0.0 の互換性基準と両 OS の配布検査を維持する。再解析の 250 ms 目標は未達で、今回の配布条件から切り離して [#73](https://github.com/Immutive/Immutive/issues/73) で追跡する。
+[1.0.1 の評価](../products/Immutability/quality/README.ja.md#v101)に基づき、別名経由の診断修正と ValueCollections 1.1.0 対応を GitHub Release で配布する。承認の追加はこの版だけで、両レジストリへの送信は無効。1.0.0 の互換性基準と両 OS の配布検査を維持する。再解析の 250 ms 目標は未達で、配布条件から切り離した。別途、編集中の診断を調べた [#73](https://github.com/Immutive/Immutive/issues/73) は終了した。実利用で解析器に起因する遅延を再現した場合に再開する。
 
 ## 初回安定版 1.0.0
 

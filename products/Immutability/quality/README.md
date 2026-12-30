@@ -4,10 +4,14 @@
 
 ## v1.1.0-alpha.1
 
-This local development version adds assembly-level `[ImmutableByDefault]` and type-level `[Mutable]` while retaining the [1.0.0 compatibility baseline](#v100). Existing opt-in programs retain their diagnostic IDs, default severities, path semantics and host requirements.
+**This is a local candidate.** Check new models without annotating each one. Assembly-level `[ImmutableByDefault]` enables the checks and type-level `[Mutable]` excludes an editing type as a root. The [1.0.0 compatibility baseline](#v100) still applies to existing diagnostics.
 
-- [Default checks](../tests/Contracts/DefaultContracts.cs) cover nine compilations using the same analyzer, including adding and removing the default, nested types, lookalike attributes, partial types, generated code, a separately compiled DLL, declared mutable inputs and conflicts.
-- The [standalone package check](../eng/verify_package.py) rebuilds the five types in the guide on .NET 10 and 11 after the existing cases. It expects two warnings for storing an array and an editing type. These checks are separate from the existing case totals. Runtime enforcement and IDE latency are outside the guarantee.
+**Why alpha?** A project that builds against 1.0.1 can fail with CS0104 after only a package update. The two generated attribute names can collide with imports even before you enable the checks. [Qualify the existing names](../README.md#upgrade-from-101) to try this version. Before stabilizing the API, verify that the same source compiles unchanged and that Immutability and Purity agree on the selected types. See [the compatibility review](https://github.com/Immutive/Immutive/issues/441).
+
+- [Default checks](../tests/Contracts/DefaultContracts.cs) cover nine compilations using the same analyzer, including enabling and removing the default, nested and partial types, generated code, a separate DLL, lookalike attributes, mutable inputs and conflicts.
+- [Package checks](../eng/verify_package.py) use C# 14 and empty caches on SDK 10.0.405 and 11.0.101. The 142 existing cases expect 77 warnings per SDK, including the same diagnostic IDs, severity, paths and identifier locations as the 1.0.1 package. Two additional builds are counted separately.
+- The guide's five types give two IMM001 warnings for an array and a stored draft. With the default removed and the older attributes qualified, an alias for a mutable generic element inside `ImmutableArray` still gives IMM001. An unverified model gives IMM002. A copy containing only integers passes.
+- Runtime enforcement and IDE latency are outside the guarantee. Earlier measurements below apply to their respective versions.
 
 ## v1.0.1
 
@@ -15,7 +19,7 @@ The [1.0.0 compatibility baseline](#v100) still applies. Attributes, diagnostic 
 
 - A local namesake could let `AssumeImmutable` hide a framework `List<int>` reached via `extern alias`. [The fix](https://github.com/Immutive/Immutive/issues/73#issuecomment-8089883654) reports IMM001. If warnings fail your build, remove the assumption and store immutable elements in a collection such as `ImmutableArray<int>`.
 - With ValueCollections 1.1.0, `ValueLookup` and `ValueMultiSet` clear IMM002 when all type arguments qualify. Mutable builders and array elements give IMM001. Standard `ILookup` remains unverified.
-- In the [1,000-type edit comparison](https://github.com/Immutive/Immutive/issues/73#issuecomment-8090280508), diagnostic counts matched expectations across .NET 10 and 11 (8,160 warnings). On shared Linux with .NET 11, p95 added allocation fell from 4.821 to 4.607 MiB and p95 added time rose from 425.33 to 469.84 ms. A time regression remains possible. The 250 ms target was missed. [Dedicated-host measurements](https://github.com/Immutive/Immutive/issues/73) are pending. IDE latency is outside the guarantee.
+- In the [1,000-type edit comparison](https://github.com/Immutive/Immutive/issues/73#issuecomment-8090280508), diagnostic counts matched expectations across .NET 10 and 11 (8,160 warnings). On shared Linux with .NET 11, p95 added allocation fell from 4.821 to 4.607 MiB and p95 added time rose from 425.33 to 469.84 ms. A time regression remains possible. The 250 ms target was missed. The [follow-up](https://github.com/Immutive/Immutive/issues/73) closed without a dedicated-host rerun after a separate editor study. IDE latency is outside the guarantee.
 
 ## v1.0.0
 
