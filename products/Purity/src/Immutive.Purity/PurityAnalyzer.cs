@@ -51,7 +51,7 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
                 SyntaxKind.MethodDeclaration, SyntaxKind.Attribute, SyntaxKind.ParenthesizedLambdaExpression,
                 SyntaxKind.ConstructorDeclaration, SyntaxKind.PropertyDeclaration, SyntaxKind.IndexerDeclaration,
                 SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration,
-                SyntaxKind.RecordDeclaration, SyntaxKind.RecordStructDeclaration);
+                SyntaxKind.RecordDeclaration, SyntaxKind.RecordStructDeclaration, SyntaxKind.InterfaceDeclaration);
         });
     }
 
@@ -131,32 +131,62 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
                 Inspect(model.GetDeclaredSymbol(constructor, token), constructor.Identifier);
                 break;
             case BasePropertyDeclarationSyntax property:
-                // A plain auto-property is storage. Only a marker on the
-                // property or getter requests a separate check for that read,
-                // even under a type or assembly default. A partial property
-                // can receive that marker from the other declaration.
-                var storage = false;
-                if (property.AccessorList is { } list)
-                    foreach (var accessor in list.Accessors)
+                if (!property.Modifiers.Any(SyntaxKind.PartialKeyword)) InspectProperty(property, split: false);
+                break;
+            case TypeDeclarationSyntax type:
+                // Roslyn may deliver a partial property's implementation only
+                // during a full build. Its containing declaration is visited
+                // in both modes. Use that single path and stay in this part.
+                if (type.Modifiers.Any(SyntaxKind.PartialKeyword))
+                    foreach (var part in type.Members)
                     {
-                        if (!accessor.IsKind(SyntaxKind.GetAccessorDeclaration) ||
-                            accessor.Body != null || accessor.ExpressionBody != null) continue;
-                        if (property.AttributeLists.Count == 0 && accessor.AttributeLists.Count == 0 &&
-                            !property.Modifiers.Any(SyntaxKind.PartialKeyword)) return;
-                        storage = true;
-                        break;
+                        token.ThrowIfCancellationRequested();
+                        if (part is BasePropertyDeclarationSyntax split &&
+                            split.Modifiers.Any(SyntaxKind.PartialKeyword) &&
+                            (context.FilterSpan is not { } span || span.IntersectsWith(split.FullSpan)))
+                            InspectProperty(split, split: true);
                     }
-                if (model.GetDeclaredSymbol(property, token) is not IPropertySymbol
-                    { PartialImplementationPart: null, GetMethod: { } getter }) return;
-                Inspect(getter, property is PropertyDeclarationSyntax p ? p.Identifier :
-                    ((IndexerDeclarationSyntax)property).ThisKeyword, storage);
+                if (type is InterfaceDeclarationSyntax) break;
+                if (type.ParameterList != null)
+                    Inspect(PrimaryConstructor(type, context), type.Identifier);
+                else if (HasInitializers(type))
+                    Inspect(InitializerConstructor(type, context, contracts), type.Identifier);
                 break;
-            case TypeDeclarationSyntax type when type.ParameterList != null:
-                Inspect(PrimaryConstructor(type, context), type.Identifier);
-                break;
-            case TypeDeclarationSyntax type when HasInitializers(type):
-                Inspect(InitializerConstructor(type, context, contracts), type.Identifier);
-                break;
+        }
+
+        void InspectProperty(BasePropertyDeclarationSyntax property, bool split)
+        {
+            // A plain auto-property is storage. Only a marker on the
+            // property or getter requests a separate check for that read,
+            // even under a type or assembly default. A partial property
+            // can receive that marker from the other declaration.
+            var storage = false;
+            if (property.AccessorList is { } list)
+                foreach (var accessor in list.Accessors)
+                {
+                    if (!accessor.IsKind(SyntaxKind.GetAccessorDeclaration) ||
+                        accessor.Body != null || accessor.ExpressionBody != null) continue;
+                    if (property.AttributeLists.Count == 0 && accessor.AttributeLists.Count == 0 &&
+                        !split) return;
+                    storage = true;
+                    break;
+                }
+            if (model.GetDeclaredSymbol(property, token) is not IPropertySymbol
+                { PartialImplementationPart: null, GetMethod: { } getter } symbol) return;
+            Inspect(getter, property is PropertyDeclarationSyntax p ? p.Identifier :
+                ((IndexerDeclarationSyntax)property).ThisKeyword, storage, split && GeneratedProperty(symbol));
+        }
+
+        // The type callback already knows the generated status of the type
+        // and file, but an individual property can also be generated.
+        bool GeneratedProperty(IPropertySymbol property)
+        {
+            foreach (var attribute in property.GetAttributes())
+                if (attribute.AttributeClass is { Name: "GeneratedCodeAttribute" } marker &&
+                    SymbolEqualityComparer.Default.Equals(marker,
+                        model.Compilation.GetTypeByMetadataName("System.CodeDom.Compiler.GeneratedCodeAttribute")))
+                    return true;
+            return false;
         }
 
         // Only an assumption use can emit an extra diagnostic during the
@@ -164,10 +194,10 @@ public sealed class PurityAnalyzer : DiagnosticAnalyzer
         Inspection StartInspection() => new(context.Compilation, token, contracts, assumptions,
             assumptions.IsEmpty ? static _ => { } : context.ReportDiagnostic, model);
 
-        void Inspect(IMethodSymbol? method, SyntaxToken identifier, bool storage = false)
+        void Inspect(IMethodSymbol? method, SyntaxToken identifier, bool storage = false, bool generated = false)
         {
             if (method == null || method.PartialImplementationPart != null ||
-                !contracts.Check(method, context.IsGeneratedCode, storage)) return;
+                !contracts.Check(method, context.IsGeneratedCode || generated, storage)) return;
             var check = StartInspection();
             if (check.Check(method, identifier.GetLocation()) is { } diagnostic)
                 context.ReportDiagnostic(diagnostic);

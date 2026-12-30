@@ -1,4 +1,4 @@
-"""Compare clean builds with no Purity, beta.5 and the current candidate."""
+"""Compare clean builds with no Purity, beta.6 and the current candidate."""
 import argparse
 from hashlib import sha256
 from itertools import permutations
@@ -25,21 +25,11 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def immutable(temp, companion=None):
-    if companion is not None:
-        # Use the same analyzer and generator even across separate invocations.
-        if companion.name != COMPANION + ".Analyzers.dll" or not companion.is_file():
-            raise ValueError("Expected a trusted Immutive.Immutability.Analyzers.dll")
-        return shutil.copyfile(companion, temp / companion.name)
-
-    # Resolve the same sibling source used by the snapshot tests once, outside
-    # the measurements. The three builds all load this analyzer and generator.
-    output = temp / "sibling"
-    project = perf.ROOT.parent / "Immutability/src" / COMPANION
-    perf.run(perf.ROOT, "build", project, "-c", "Release", "-m:1", "-p:NuGetAudit=false",
-             "-p:UseSharedCompilation=false", "--artifacts-path", output)
-    binary, = (output / "bin").rglob(COMPANION + ".Analyzers.dll")
-    return shutil.copyfile(binary, temp / binary.name)
+def immutable(temp, companion):
+    # Both versions must see the same alpha.1 syntax and generated symbols.
+    if companion.name != COMPANION + ".Analyzers.dll" or not companion.is_file():
+        raise ValueError("Expected a trusted Immutive.Immutability.Analyzers.dll from 1.1.0-alpha.1")
+    return shutil.copyfile(companion, temp / companion.name)
 
 
 def legacy(root, arm):
@@ -142,10 +132,10 @@ def measure(temp, runners, size, rounds):
             "within_10_percent": stats["elapsed_ns"]["package_over_control"]["median"] <= 1.10, "roslyn": roslyn}
 
 
-def compare(temp, package, baseline, rounds, companion=None):
+def compare(temp, package, baseline, rounds, companion):
     perf.setup(temp)
     runners, versions = {}, {}
-    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.5")
+    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.6")
     runners["package"], versions["package"] = perf.install(temp, package)
     sibling = immutable(temp, companion)
     fixed = digest(sibling)
@@ -155,14 +145,14 @@ def compare(temp, package, baseline, rounds, companion=None):
         workloads.append(workload)
         report = workload["summary"]["elapsed_ns"]
         print(workload["name"], {k: round(v["median"], 4) for k, v in report.items() if "_over_" in k}, flush=True)
-    if fixed != digest(sibling) or (companion is not None and fixed != digest(companion)):
+    if fixed != digest(sibling) or fixed != digest(companion):
         raise ValueError("Companion changed during measurement")
     if digest(package) != versions["package"]["package_sha256"] or digest(baseline) != versions["baseline"]["package_sha256"]:
         raise ValueError("Package changed during measurement")
     return {"id": perf.PRODUCT, "versions": versions, "sdk": perf.SDK, "os": platform.platform(),
             "architecture": platform.machine(), "rounds": rounds, "warmups": 1, "build": ["dotnet", *perf.BUILD],
             "legacy": {"source_sha256": digest(LEGACY / "examples/LegacyOrders/Order.cs"),
-                       "immutability_sha256": fixed, "provided": companion is not None,
+                       "immutability_sha256": fixed, "provided": True,
                        "PURE003_build_severity": "default"},
             "workloads": workloads}
 
@@ -171,7 +161,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, required=True)
-    parser.add_argument("--companion", type=Path, help="Reuse a trusted Immutive.Immutability.Analyzers.dll")
+    parser.add_argument("--companion", type=Path, required=True, help="Immutive.Immutability.Analyzers.dll from 1.1.0-alpha.1")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=6)
     args = parser.parse_args()

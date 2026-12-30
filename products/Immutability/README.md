@@ -11,13 +11,13 @@ Adding an array to a type marked with `[Immutable]` triggers a warning by defaul
 The published stable version is `1.0.1`. See [checks and compatibility for this version](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v101). The analyzer adds no runtime DLL and requires no other Immutive package.
 
 - Download the attached `.nupkg` from [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.1) and verify its SHA-256 against the release notes.
-- To check types by default, try development version `1.1.0-alpha.1`. From `products/Immutability/` at this commit, run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` using .NET SDK 11.0.101. See the [development checks](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v110-alpha1).
+- To check types by default, try development version `1.1.0-beta.1`. From `products/Immutability/` at this commit, run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` using .NET SDK 11.0.101. See the [development checks](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v110-beta1).
 
-Before upgrading an existing project, [check for attribute name collisions](#upgrade-from-101). The new names enter scope even when you leave assembly-wide checks off.
+The new attributes live in their own namespace. [Upgrade from 1.0.1 or the preview](#upgrade-from-101) before enabling them.
 
 For the [published alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1), follow the [alpha instructions](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/).
 
-In an empty working directory, copy the development package `Immutive.Immutability.1.1.0-alpha.1.nupkg` into `local-feed/`. For the stable version, save `Immutive.Immutability.1.0.1.nupkg` there and set Version below to `1.0.1`.
+In an empty working directory, copy the development package `Immutive.Immutability.1.1.0-beta.1.nupkg` into `local-feed/`. For the stable version, save `Immutive.Immutability.1.0.1.nupkg` there and set Version below to `1.0.1`.
 
 Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or `net11.0` with SDK 11.0.101.
 
@@ -30,7 +30,7 @@ Create these two files next to `local-feed/`. Use `net10.0` with SDK 10.0.405 or
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.1.0-alpha.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.1.0-beta.1" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -211,36 +211,34 @@ using Immutive.Immutability;
 
 ## Check new types by default
 
-In development version `1.1.0-alpha.1`, replace `Models.cs` above with this example and rebuild. Catch an editable draft stored in history even when you omit `[Immutable]` on new models.
+In development version `1.1.0-beta.1`, replace `Models.cs` above with this example and rebuild. Catch an editable draft stored in history even when you omit `[Immutable]` on new models.
 
 ```csharp
 using System.Collections.Immutable;
-using Immutive.Immutability;
+using Model = Immutive.Immutability.ModelContracts;
 
-[assembly: ImmutableByDefault]
+[assembly: Model.ByDefault]
 
 sealed record Line(int[] Quantities);                     // IMM001
-[Mutable] sealed record Draft(int[] Quantities);           // skipped
+[Model.Mutable] sealed record Draft(int[] Quantities);     // skipped
 sealed record History(Draft Editor);                      // IMM001
 sealed record Snapshot(ImmutableArray<int> Quantities);   // OK
 sealed record Saved(Snapshot Value);                      // OK
 ```
 
-IMM001 identifies the paths to `Line.Quantities` and `History.Editor`. Mark an editing type with `[Mutable]` to skip checking that type on its own. Storing it still triggers IMM001, even with `[AssumeImmutable]`. The conflicting declaration `[Immutable, Mutable]` triggers IMM001 on the type. For history, copy the quantities with `ImmutableArray.CreateRange(draft.Quantities)` and store a `Snapshot`.
+IMM001 identifies the paths to `Line.Quantities` and `History.Editor`. Mark an editing type with `[Model.Mutable]` to skip checking that type on its own. Storing it still triggers IMM001, even with `[AssumeImmutable]`. The conflicting declaration `[Immutable, Model.Mutable]` triggers IMM001 on the type. For history, copy the quantities with `ImmutableArray.CreateRange(draft.Quantities)` and store a `Snapshot`.
 
 - The assembly attribute selects classes, structs and records in this compilation. Nested types are independent. All parts of a partial type contribute to its state. The default skips static classes, interfaces, enums, delegates and generated-only types as inspection roots.
-- The analyzer also inspects selected types reached through fields. `[AssumeImmutable]` cannot bypass this inspection. The default does not select types in referenced assemblies. A type marked `[Mutable]` in its own DLL still triggers IMM001 when stored, even if the consumer declares it trusted. A DLL’s `[Immutable]` marker does not establish trust in a consumer.
+- The analyzer also inspects selected types reached through fields. `[AssumeImmutable]` cannot bypass this inspection. The default does not select types in referenced assemblies. A type marked `[Model.Mutable]` in its own DLL still triggers IMM001 when stored, even if the consumer declares it trusted. A DLL’s `[Immutable]` marker does not establish trust in a consumer.
 - Remove the assembly attribute to start checks only at types marked `[Immutable]`. The same warning severity settings apply. Use Immutive.Purity separately to check whether calculations read the clock or other external state.
 
 ## Adoption
 
 ### Upgrade from 1.0.1
 
-Rebuild after changing just the package to `1.1.0-alpha.1`. Without the new assembly attribute, checks still start at `[Immutable]` types. The generator always adds `MutableAttribute` and `ImmutableByDefaultAttribute` to `Immutive.Immutability`.
-
-1. If you import both `OldApp` and `Immutive.Immutability`, existing uses of `[Mutable]` or `[assembly: ImmutableByDefault]` can fail with CS0104. Keep your original meaning by writing `[OldApp.Mutable]` and `[assembly: OldApp.ImmutableByDefault]`. Rebuild and compare your warnings with 1.0.1.
-2. To try the new checks, use `[assembly: global::Immutive.Immutability.ImmutableByDefaultAttribute]` and `[global::Immutive.Immutability.MutableAttribute]` in the example above. Expect IMM001 on `Line` and `History` only. A short name can bind to a local attribute without a compiler error.
-3. To return to 1.0.1, remove both new attributes before restoring the old package version. Check that your explicit `[Immutable]` types are still covered.
+1. Change the package to `1.1.0-beta.1` and rebuild the original source. Checks still start at `[Immutable]` until you opt in. The generated names in the namespace remain `ImmutableAttribute` and `AssumeImmutableAttribute`. Your own `Mutable` or `ImmutableByDefault` attributes do not select these checks.
+2. To try the feature, alias the new namespace as shown above. If `Model` is in use, pick another alias or use `[assembly: global::Immutive.Immutability.ModelContracts.ByDefault]` and `[global::Immutive.Immutability.ModelContracts.Mutable]`. Expect IMM001 only on `Line` and `History`.
+3. When migrating from the `1.1.0-alpha.1` preview, replace Immutive's `[assembly: ImmutableByDefault]` with `[assembly: Model.ByDefault]` and `[Mutable]` with `[Model.Mutable]`. The original spelling can compile against an unrelated attribute. Upgrade analyzers in consumers before updating dependencies. Use Purity `1.0.0-beta.7` or later for the new markers. Remove both new markers and the alias before returning to 1.0.1.
 
 ### Migrate from the prototype
 

@@ -6,8 +6,8 @@ internal static class DefaultContracts
 {
     public static async Task Check(CSharpCompilation empty, Immutive.Immutability.ImmutabilityAnalyzer analyzer)
     {
-        using var image = new MemoryStream();
-        const string enabled = "[assembly: Immutive.Immutability.ImmutableByDefault]";
+        MetadataReference? dependency = null;
+        const string enabled = "[assembly: Immutive.Immutability.ModelContracts.ByDefault]";
         const string models = """
             using Immutive.Immutability;
             sealed record Frozen(int Count);
@@ -25,9 +25,9 @@ internal static class DefaultContracts
             enum Choice { One, Two }
             delegate int Read();
             static class Rules { public static int State; }
-            [Mutable] sealed record Editor(int[] Items);
+            [Immutive.Immutability.ModelContracts.Mutable] sealed record Editor(int[] Items);
             sealed record History(Editor Snapshot);
-            [Mutable] class Outer { public sealed record Inner(int[] Data); }
+            [Immutive.Immutability.ModelContracts.Mutable] class Outer { public sealed record Inner(int[] Data); }
             [Immutable] sealed record Explicit(int[] Data);
             [Other.Mutable] sealed record OtherMarker(int[] Data);
             namespace Other { internal sealed class MutableAttribute : System.Attribute { } }
@@ -54,8 +54,8 @@ internal static class DefaultContracts
             """);
         await Verify("conflicting contracts", "", """
             using Immutive.Immutability;
-            [Immutable, Mutable] sealed class Conflict { }
-            [AssumeImmutable, Mutable] sealed class Editor { }
+            [Immutable, Immutive.Immutability.ModelContracts.Mutable] sealed class Conflict { }
+            [AssumeImmutable, Immutive.Immutability.ModelContracts.Mutable] sealed class Editor { }
             [Immutable] sealed record Holder(Editor Current);
             """, ("Conflict", "IMM001", "Conflict (conflicting Immutable and Mutable declarations)"),
                  ("Holder", "IMM001", "Holder.Current (declared mutable Editor)"));
@@ -65,7 +65,7 @@ internal static class DefaultContracts
             """, ("Handwritten", "IMM001", "Handwritten.Data (array int[])"));
         await Verify("generic inputs", enabled, """
             using Immutive.Immutability;
-            [Mutable] sealed record Builder<T>(T Value);
+            [Immutive.Immutability.ModelContracts.Mutable] sealed record Builder<T>(T Value);
             sealed record Holder(Builder<int> Draft);
             sealed record Leaf(int[] Data);
             sealed record Tree(System.Collections.Immutable.ImmutableArray<Leaf> Leaves);
@@ -75,13 +75,12 @@ internal static class DefaultContracts
         var vendorSource = CSharpSyntaxTree.ParseText("""
             using Immutive.Immutability;
             namespace Vendor;
-            [Mutable] public sealed record Editor(int[] Items);
+            [Immutive.Immutability.ModelContracts.Mutable] public sealed record Editor(int[] Items);
             [Immutable] public sealed record Saved(int Value);
             """);
         CSharpGeneratorDriver.Create(new Immutive.Immutability.MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
             empty.WithAssemblyName("Vendor").AddSyntaxTrees(vendorSource), out var vendor, out _);
-        var emission = vendor.Emit(image);
-        if (!emission.Success) throw new Exception(string.Join(", ", emission.Diagnostics));
+        dependency = Emit(vendor);
 
         await Verify("external declarations", """
             [assembly: Immutive.Immutability.AssumeImmutable(typeof(Vendor.Editor))]
@@ -91,19 +90,92 @@ internal static class DefaultContracts
             [Immutable] sealed record Imported(Vendor.Saved Snapshot);
             """, ("History", "IMM001", "History.Snapshot (declared mutable Editor)"),
                  ("Imported", "IMM002", "Imported.Snapshot (unverified type Vendor.Saved)"));
+        const string optional = """
+            [assembly: Immutive.Immutability.AssumeImmutable(typeof(Vendor.Editor))]
+            """;
+        const string stored = "[Immutive.Immutability.Immutable] sealed record History(Vendor.Editor Snapshot);";
+        foreach (var preview in new[] { true, false })
+        {
+            // A hand-written pair with the old names in a 1.0.x project does
+            // not have the generator's two AttributeUsage contracts.
+            var reference = CSharpSyntaxTree.ParseText($$"""
+                using System;
+                namespace Immutive.Immutability
+                {
+                    internal sealed class ImmutableAttribute : Attribute {}
+                    {{(preview ? "[AttributeUsage(AttributeTargets.Assembly, Inherited = false)]" : "")}}
+                    internal sealed class ImmutableByDefaultAttribute : Attribute {}
+                    {{(preview ? "[AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct, Inherited = false)]" : "")}}
+                    internal sealed class MutableAttribute : Attribute {}
+                }
+                namespace Vendor
+                {
+                    [Immutive.Immutability.Mutable] public sealed record Editor(int[] Items);
+                }
+                """);
+            dependency = Emit(empty.WithAssemblyName("Vendor").AddSyntaxTrees(reference));
+            await Verify($"external preview {preview}", optional, stored, preview
+                ? [("History", "IMM001", "History.Snapshot (declared mutable Editor)")] : []);
+        }
+        dependency = null;
         await Verify("explicit marker in generated part", enabled, """
             sealed partial class Model { public int Count; }
             [Immutive.Immutability.Immutable] sealed partial class Preferred { public int Count; }
             """, ("Model", "IMM001", "Model.Count (writable field)"),
                  ("Preferred", "IMM001", "Preferred.Count (writable field)"));
-        Console.WriteLine("PASS immutable defaults (9 compilations)");
+        // Adding the package must not change existing user-defined attributes.
+        await Verify("unqualified legacy names", "", """
+            using Immutive.Immutability;
+            using OldApp;
+            [assembly: ImmutableByDefault]
+            [Mutable] sealed record Draft(int[] Items);
+            sealed record Unchecked(int[] Items);
+            [Immutable] sealed record Saved(int[] Items);
+            namespace OldApp
+            {
+                sealed class MutableAttribute : System.Attribute {}
+                sealed class ImmutableByDefaultAttribute : System.Attribute {}
+            }
+            """, ("Saved", "IMM001", "Saved.Items (array int[])"));
+        await Verify("alias with global names", "", """
+            using Model = Immutive.Immutability.ModelContracts;
+            [assembly: Model.ByDefault]
+            [Model.Mutable] sealed record Draft(int Count);
+            sealed record Order(Draft Current);
+            sealed record Saved(int Count);
+            static class Container {}
+            sealed class MutableAttribute : System.Attribute {}
+            sealed class ImmutableByDefaultAttribute : System.Attribute {}
+            """, ("Order", "IMM001", "Order.Current (declared mutable Draft)"),
+                 ("MutableAttribute", "IMM002", "MutableAttribute (non-object base class)"),
+                 ("ImmutableByDefaultAttribute", "IMM002", "ImmutableByDefaultAttribute (non-object base class)"));
+        await Verify("static import preserves application marker", "", """
+            using OldApp;
+            namespace Orders
+            {
+                using static Immutive.Immutability.ImmutableAttribute;
+                [Mutable] sealed record Draft(int Count);
+                [Immutive.Immutability.Immutable] sealed record Saved(Draft Input);
+            }
+            namespace OldApp { sealed class MutableAttribute : System.Attribute {} }
+            """, ("Saved", "IMM002", "Saved.Input (unverified type Orders.Draft)"));
+
+        static MetadataReference Emit(Compilation assembly)
+        {
+            using var image = new MemoryStream();
+            var emission = assembly.Emit(image);
+            if (!emission.Success) throw new Exception(string.Join(", ", emission.Diagnostics));
+            return MetadataReference.CreateFromImage(image.ToArray());
+        }
+
+
+        Console.WriteLine("PASS immutable defaults (14 compilations)");
 
         async Task Verify(string name, string assembly, string source, params (string Type, string Id, string Reason)[] expected)
         {
             var model = CSharpSyntaxTree.ParseText(source, path: "Models.cs");
             var input = empty.AddSyntaxTrees(CSharpSyntaxTree.ParseText(assembly, path: "Settings.cs"));
-            if (name == "external declarations")
-                input = input.AddReferences(MetadataReference.CreateFromImage(image.ToArray()));
+            if (dependency != null) input = input.AddReferences(dependency);
             if (name == "explicit marker in generated part")
                 input = input.AddSyntaxTrees(
                     CSharpSyntaxTree.ParseText("[Immutive.Immutability.Immutable] sealed partial class Model {}", path: "Generated.g.cs"),
@@ -115,7 +187,7 @@ internal static class DefaultContracts
                         sealed partial class Handwritten { public int[] Data { get; } }
                         sealed class Generated { public int N; }
                         """, path: "A.Generated.cs"),
-                    CSharpSyntaxTree.ParseText("[Immutive.Immutability.Mutable] sealed partial class Excluded {}", path: "More.cs"));
+                    CSharpSyntaxTree.ParseText("[Immutive.Immutability.ModelContracts.Mutable] sealed partial class Excluded {}", path: "More.cs"));
             CSharpGeneratorDriver.Create(new Immutive.Immutability.MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
                 input.AddSyntaxTrees(model), out var output, out var generated);
             var invalid = output.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Concat(generated);

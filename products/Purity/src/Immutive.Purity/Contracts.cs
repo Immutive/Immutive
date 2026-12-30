@@ -73,8 +73,27 @@ internal sealed class Contracts
         impure = assembly.GetTypeByMetadataName("Immutive.Purity.ImpureAttribute");
         PureByDefault = Has(assembly, assembly.GetTypeByMetadataName("Immutive.Purity.PureByDefaultAttribute"));
         immutable = assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableAttribute");
-        mutable = assembly.GetTypeByMetadataName("Immutive.Immutability.MutableAttribute");
-        immutableByDefault = Has(assembly, assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableByDefaultAttribute"));
+        if (immutable == null || immutable.DeclaringSyntaxReferences.Length != 1) return;
+
+        // The companion generator emits all three markers in one source file.
+        // Never import an application's lookalikes alongside a 1.0.x marker.
+        var tree = immutable.DeclaringSyntaxReferences[0].SyntaxTree;
+        if (!TryPair("ModelContracts.MutableAttribute", "ModelContracts.ByDefaultAttribute", out mutable, out var defaults))
+            TryPair("MutableAttribute", "ImmutableByDefaultAttribute", out mutable, out defaults); // 1.1.0-alpha.1
+        immutableByDefault = Has(assembly, defaults);
+
+        bool TryPair(string exclusion, string policy, out INamedTypeSymbol? excluded, out INamedTypeSymbol? enabled)
+        {
+            excluded = assembly.GetTypeByMetadataName("Immutive.Immutability." + exclusion);
+            enabled = assembly.GetTypeByMetadataName("Immutive.Immutability." + policy);
+            if (GeneratedHere(excluded) && GeneratedHere(enabled)) return true;
+            excluded = enabled = null;
+            return false;
+        }
+
+        bool GeneratedHere(INamedTypeSymbol? type) =>
+            type != null && type.DeclaringSyntaxReferences.Length == 1 &&
+            type.DeclaringSyntaxReferences[0].SyntaxTree == tree;
     }
 
     private static bool Has(ISymbol symbol, INamedTypeSymbol? marker)

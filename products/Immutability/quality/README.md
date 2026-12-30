@@ -2,6 +2,15 @@
 
 [日本語](README.ja.md) · [Setup and decision table](../README.md) · [Measurements and release decision in #16](https://github.com/Immutive/Immutive/issues/16)
 
+## v1.1.0-beta.1
+
+**Check new models without changing the meaning of existing attributes.** The [migration example](../README.md#upgrade-from-101) uses an alias for `Immutive.Immutability.ModelContracts`. An ordinary import of the original namespace or a static import of `ImmutableAttribute` leaves the application's names in scope.
+
+- [Fourteen compilations](../tests/Contracts/DefaultContracts.cs) exercise the default, opt-outs and conflicts, partial and generated types, ordinary, static and global name collisions, a referenced model and the older preview markers.
+- [Clean package checks](../eng/verify_package.py) expect the 1.0.1 results on each SDK (77 warnings across 142 cases), plus two warnings in the guide example and two in the separate generic and alias example.
+- Upgrade consumers before producers. Older analyzers cannot recognize an exclusion emitted under the new name. A dependency with exactly the same attributes and usage metadata as the preview cannot be distinguished from it. Such a declaration still blocks trust. See [the compatibility review](https://github.com/Immutive/Immutive/issues/445).
+- This is a development build. The following alpha results describe the earlier interface. Runtime enforcement and IDE latency are outside these checks.
+
 ## v1.1.0-alpha.1
 
 **This is a local candidate.** Check new models without annotating each one. Assembly-level `[ImmutableByDefault]` enables the checks and type-level `[Mutable]` excludes an editing type as a root. The [1.0.0 compatibility baseline](#v100) still applies to existing diagnostics.

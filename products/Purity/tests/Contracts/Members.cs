@@ -80,6 +80,11 @@ internal static class Members
                 public int Remaining(int n) => Count - n;
             }
             """);
+        await Check("repeated auto property followed by a same-named computed property", """
+            readonly record struct Left(int N);
+            readonly record struct Right(int Value) { public int N => State.Value; }
+            static class Rules { [Pure] static int Call(Left a, Right b) => a.N + a.N + b.N; }
+            """, (effect, "State.Value"));
         await Check("mutable backing field in nested data", """
             [Immutable] sealed record Stock(Bin Bin) { [Pure] int Remaining() => Bin.Count; }
             [Immutable] sealed class Bin { public int Count; }

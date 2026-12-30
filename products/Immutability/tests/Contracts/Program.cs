@@ -171,7 +171,8 @@ static CSharpCompilation Generate(CSharpCompilation input)
     driver.RunGeneratorsAndUpdateCompilation(input, out var output, out var diagnostics);
     if (diagnostics.Length > 0)
         throw new Exception("Marker generation failed: " + string.Join(", ", diagnostics));
-    foreach (var name in new[] { "ImmutableAttribute", "AssumeImmutableAttribute", "ImmutableByDefaultAttribute", "MutableAttribute" })
+    foreach (var name in new[] { "ImmutableAttribute", "AssumeImmutableAttribute",
+        "ModelContracts.ByDefaultAttribute", "ModelContracts.MutableAttribute" })
         if (output.Assembly.GetTypeByMetadataName("Immutive.Immutability." + name) is not
             { DeclaredAccessibility: Accessibility.Internal, IsSealed: true })
             throw new Exception($"Expected an internal sealed {name} in the consuming assembly");

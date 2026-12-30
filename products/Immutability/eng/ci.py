@@ -39,7 +39,7 @@ def contracts(root, framework):
 def verify_output(log):
     results = re.findall(r"^PASS ([0-9.]+) types=(\d+) diagnostics=(\d+)", log, re.M)
     if ([(int(n), int(c)) for _, n, c in results] != CONTRACT_GROUPS or
-            log.count("PASS immutable defaults (9 compilations)") != 1):
+            log.count("PASS immutable defaults (14 compilations)") != 1):
         raise RuntimeError(log)
     return results[0][0]
 

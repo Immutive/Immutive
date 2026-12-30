@@ -65,7 +65,7 @@ internal static class DecisionValues
         await Check("hidden mutable storage", zero, unknown, "storage",
             models.Replace("readonly E Action;", "readonly E Action; private readonly int[] items;"));
         await Check("mutable opt out", zero, unknown, "storage",
-            models.Replace("public readonly struct Plan", "[Immutive.Immutability.Mutable] public readonly struct Plan"));
+            models.Replace("public readonly struct Plan", "[Immutive.Immutability.ModelContracts.Mutable] public readonly struct Plan"));
         await Check("static initialization", accept, unknown, "storage",
             models.Replace("public readonly E Action;", "public readonly E Action; static Plan() { }"));
         await Check("factory clock", accept, effect, "TickCount",
@@ -157,7 +157,15 @@ internal static class DecisionValues
                 class Box { public int Value; }
                 readonly record struct Alias(Box Reference);
                 static class Rules { [Pure] {{source}} }
-                namespace Immutive.Immutability { sealed class MutableAttribute : Attribute { } }
+                namespace Immutive.Immutability
+                {
+                    sealed class ImmutableAttribute : Attribute { }
+                    namespace ModelContracts
+                    {
+                        internal sealed class MutableAttribute : Attribute { }
+                        internal sealed class ByDefaultAttribute : Attribute { }
+                    }
+                }
                 """, path: "Rules.cs"));
             CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(input,
                 out var output, out var generated);

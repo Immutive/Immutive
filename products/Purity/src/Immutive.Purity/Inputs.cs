@@ -2,7 +2,6 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
-using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 
@@ -10,7 +9,7 @@ namespace Immutive.Purity;
 
 internal sealed partial class Inspection
 {
-    private readonly Dictionary<INamedTypeSymbol, bool> rows = new(SymbolEqualityComparer.Default);
+    private SearchState<INamedTypeSymbol> rows;
     private int inputBudget = 256;
 
     private bool Value(ITypeSymbol? type) => Scalar(type) || FrameworkValue(type) || Row(type);
@@ -26,7 +25,7 @@ internal sealed partial class Inspection
         if (row.IsGenericType && !GenericStorage(row)) return false;
         if (rows.TryGetValue(row, out bool known)) return known;
         if (--inputBudget < 0 || !HasStack()) return false;
-        rows.Add(row, false); // Cyclic models stay unverified.
+        rows.Set(row, false); // Cyclic models stay unverified.
         // Validate even unused type arguments. GetMembers on a constructed
         // type then exposes the actual types in all nested storage slots.
         foreach (var argument in row.TypeArguments)
@@ -45,7 +44,7 @@ internal sealed partial class Inspection
                 (--inputBudget < 0 || !field.IsReadOnly || field.RefKind != RefKind.None ||
                  field.IsFixedSizeBuffer || !Input(field.Type))) return false;
         }
-        return rows[row] = true;
+        return rows.Set(row, true);
     }
 
     private bool Receiver(IMethodSymbol method) =>
@@ -86,10 +85,27 @@ internal sealed partial class Inspection
             (allowCapture || !flow.Captured.Contains(local, SymbolEqualityComparer.Default)) ? initializer : null;
     }
 
-    private bool StoredProperty(IPropertySymbol property) =>
-        !property.IsStatic && Row(property.ContainingType) && Input(property.Type) && AutomaticProperty(property) &&
-        property.ContainingType.GetMembers().OfType<IFieldSymbol>().Any(f =>
-            SymbolEqualityComparer.Default.Equals(f.AssociatedSymbol, property));
+    // A projection often reads and updates the same auto-property. Reuse
+    // only its backing-field identity within this search, never input checks.
+    private IPropertySymbol? lastStored;
+
+    private bool StoredProperty(IPropertySymbol property)
+    {
+        if (property.IsStatic || !Row(property.ContainingType) || !Input(property.Type)) return false;
+        token.ThrowIfCancellationRequested();
+        if (ReferenceEquals(property, lastStored)) return true;
+        if (!AutomaticProperty(property)) return false;
+        foreach (var member in property.ContainingType.GetMembers())
+        {
+            token.ThrowIfCancellationRequested();
+            if (member is IFieldSymbol field && SymbolEqualityComparer.Default.Equals(field.AssociatedSymbol, property))
+            {
+                lastStored = property;
+                return true;
+            }
+        }
+        return false;
+    }
 
     private bool AutomaticProperty(IPropertySymbol property)
     {
