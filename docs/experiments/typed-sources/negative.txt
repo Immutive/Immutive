@@ -1,0 +1,2 @@
+ConfigurationEditor rejected wrong type CS1503
+BusinessDataManagement rejected wrong type CS1503

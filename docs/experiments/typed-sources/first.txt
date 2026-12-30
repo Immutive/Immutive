@@ -1,0 +1,18 @@
+checked configuration-rejected-hand 23
+sample configuration-rejected-hand 23 2.091 1.232 2.874 2056
+checked configuration-rejected-bound 23
+sample configuration-rejected-bound 23 1.838 1.346 2.022 1744
+checked configuration-valid-hand 64
+sample configuration-valid-hand 64 0.646 0.410 1.090 544
+checked configuration-valid-bound 64
+sample configuration-valid-bound 64 0.925 0.666 1.587 712
+Checks passed
+checked business-rejected-hand -17
+sample business-rejected-hand -17 5.603 3.265 6.842 1504
+checked business-rejected-bound -17
+sample business-rejected-bound -17 4.087 2.103 14.225 1952
+checked business-valid-hand 4
+sample business-valid-hand 4 2.735 1.151 4.871 1136
+checked business-valid-bound 4
+sample business-valid-bound 4 3.467 2.001 27.049 1192
+Checks passed

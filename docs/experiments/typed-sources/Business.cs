@@ -23,7 +23,7 @@ internal static class Cases
             .Where(row => row.Product.TryGetInputValue(out int product) && product == sku)
             .Select(row => row.Quantity);
         Bound<Allocation> Evaluate(int sku) => Bind.Allocation(
-            OnHand: Source.Fixed(catalog.Get(sku)!.OnHand),
+            OnHand: Source.Fixed((catalog.Get(sku) ?? throw new ArgumentOutOfRangeException(nameof(sku))).OnHand),
             Reserved: Source.Fixed(basis.Reserved.GetValueOrDefault(sku)),
             Quantity: Source.Sum(Quantities(sku)));
 
@@ -54,7 +54,7 @@ internal static class Cases
                 {
                     var v = actual.Failures[i];
                     if (v.Code != issue.Rules[i].Code || !v.Members.SequenceEqual(issue.Rules[i].Members) ||
-                        !actual.Sources(v).Select(Target).SequenceEqual(expected))
+                        !actual.Sources(i).Select(Target).SequenceEqual(expected))
                         throw new Exception("Wrong rule or ordered targets");
                 }
             }
@@ -84,20 +84,21 @@ internal static class Cases
         int Generated()
         {
             var check = Evaluate(1);
-            return check.Value?.Quantity ?? -check.Failures.Sum(v => check.Sources(v).Sum(f => Target(f).Length));
+            return check.Value?.Quantity ?? -check.Failures.Select((v, i) => check.Sources(i).Sum(f => Target(f).Length)).Sum();
         }
         void Time(string state)
         {
             if (Manual() != Generated()) throw new Exception(state);
-            Measure.Case("business-" + state + "-hand", Manual);
+            if (!Measure.Reverse) Measure.Case("business-" + state + "-hand", Manual);
             Measure.Case("business-" + state + "-bound", Generated);
+            if (Measure.Reverse) Measure.Case("business-" + state + "-hand", Manual);
         }
 
         Compare(1);
         Time("rejected");
         var group = Evaluate(1);
         var allowed = Target(rows.ByKey(41).Quantity);
-        var targets = group.Sources(group.Failures.Single()).Select(Target).ToArray();
+        var targets = group.Sources(0).Select(Target).ToArray();
         if (targets.Length != 3 || targets.Where(t => t == allowed).Single() != allowed)
             throw new Exception("Three contributors, one permitted correction");
         rows.ByKey(41).Quantity.Set(2);
@@ -128,5 +129,15 @@ internal static class Cases
         if (Evaluate(1).Value == null ||
             original.WithOrder(catalog, 2, new("B", [.. rows.Build()]), out var rejected) == null ||
             !ReferenceEquals(rejected, original)) throw new Exception("Individual guards still required");
+        var unknown = new Book.LineTotals();
+        unknown.Include(41, -1, 2);
+        if (unknown.Check(catalog, basis).Single().Code != "UnknownSku")
+            throw new Exception("A missing reference needs its own rule");
+        try
+        {
+            Evaluate(-1);
+            throw new Exception("The trial must decline an unknown product");
+        }
+        catch (ArgumentOutOfRangeException) { }
     }
 }

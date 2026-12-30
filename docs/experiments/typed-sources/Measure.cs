@@ -5,10 +5,12 @@ namespace Trial;
 internal static class Measure
 {
     private static bool timing;
+    internal static bool Reverse { get; private set; }
 
     public static void Main(string[] args)
     {
-        timing = args is ["--measure"];
+        timing = args.Contains("--measure");
+        Reverse = args.Contains("--reverse");
         Cases.Run();
         Console.WriteLine("Checks passed");
     }

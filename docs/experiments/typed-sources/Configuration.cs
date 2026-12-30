@@ -29,9 +29,11 @@ internal static class Cases
                 !result.Failures.Select(v => v.Code).SequenceEqual(codes) ||
                 !issues.Select(i => i.Code).SequenceEqual(codes))
                 throw new Exception("Unexpected parent decision");
-            foreach (var (rule, issue) in result.Failures.Zip(issues))
+            for (int i = 0; i < result.Failures.Count; i++)
             {
-                var fields = result.Sources(rule);
+                var rule = result.Failures[i];
+                var issue = issues[i];
+                var fields = result.Sources(i);
                 // Both limits affect ordering, but the app offers to correct the minimum only.
                 if (rule.Code == "Order") fields = fields.Take(1);
                 var expected = issue.Paths.Problems(edit.Fields, issue.Code, "").Select(p => p.Target);
@@ -64,21 +66,43 @@ internal static class Cases
             return size;
         }
 
+        // Retain typed fields once to avoid a second key lookup on the rejection path.
+        int Remember()
+        {
+            var fields = Slots(rows.Keys()).ToArray();
+            int sum = 0;
+            foreach (var f in fields) sum = checked(sum + Read(f));
+            if (Budget.TryCreate(Read(pool.Minimum), Read(pool.Capacity), sum, out var value, out var failures))
+                return value.Allocated;
+            int size = 0;
+            foreach (var failure in failures)
+                foreach (var member in failure.Members)
+                    if (member == nameof(Budget.Allocated))
+                    {
+                        foreach (var f in fields) size += Target(f).Length;
+                    }
+                    else size += Target(member == nameof(Budget.Minimum) ? pool.Minimum : pool.Capacity).Length;
+            return size;
+        }
+
         int BoundResult()
         {
             var result = Check(rows.Keys());
             if (result.Value is { } value) return value.Allocated;
             int size = 0;
-            foreach (var failure in result.Failures)
-                foreach (var field in result.Sources(failure)) size += Target(field).Length;
+            for (int i = 0; i < result.Failures.Count; i++)
+                foreach (var field in result.Sources(i)) size += Target(field).Length;
             return size;
         }
 
         void Compare(string name)
         {
-            if (Hand() != BoundResult()) throw new Exception(name);
-            Measure.Case(name + "-hand", Hand);
+            if (Hand() != BoundResult() || Remember() != BoundResult()) throw new Exception(name);
+            if (!Measure.Reverse) Measure.Case(name + "-hand", Hand);
+            if (!Measure.Reverse) Measure.Case(name + "-remember", Remember);
             Measure.Case(name + "-bound", BoundResult);
+            if (Measure.Reverse) Measure.Case(name + "-remember", Remember);
+            if (Measure.Reverse) Measure.Case(name + "-hand", Hand);
         }
 
         Full("RangeAttribute", "Total"); // #54, 33 + 32
@@ -96,7 +120,7 @@ internal static class Cases
         rows.Move(7, 0);
         var moved = Full("Total");
         string allowed = Target(rows.ByKey(41).Slots);
-        if (moved.Sources(moved.Failures.Single()).Select(Target).Where(t => t == allowed).Single() != allowed)
+        if (moved.Sources(0).Select(Target).Where(t => t == allowed).Single() != allowed)
             throw new Exception("An inaccessible contributor was exposed");
         rows.Remove(7);
         Full();
@@ -105,7 +129,7 @@ internal static class Cases
         rows.Add(new(9, "D", 1));
         Full("Total");
         var selected = Check(rows.Keys().Where(k => k != 9));
-        if (!selected.Sources(selected.Failures.Single()).Select(Target).SequenceEqual(
+        if (!selected.Sources(0).Select(Target).SequenceEqual(
                 [allowed, Target(rows.ByKey(8).Slots), Target(pool.Capacity)]))
             throw new Exception("A filtered row still contributes to the total");
 
@@ -130,6 +154,15 @@ internal static class Cases
         if (!edit.TryBuild(out var bad, out _) || Settings.Evaluate(bad).Issues is not [{ Code: "Slots" }] ||
             Check(rows.Keys()).Failures is not [{ Code: "RangeAttribute" }, { Code: "Total" }])
             throw new Exception("A row-domain error should suppress the parent total in the full app");
+        slots.Set(int.MaxValue);
+        if (!edit.TryBuild(out var huge, out _) || Settings.Evaluate(huge).Issues is not [{ Code: "Slots" }])
+            throw new Exception("Full validation must still point to the child");
+        try
+        {
+            Check(rows.Keys());
+            throw new Exception("The unguarded trial should overflow");
+        }
+        catch (OverflowException) { }
         if (edit.Original != original) throw new Exception("The original was replaced");
     }
 }

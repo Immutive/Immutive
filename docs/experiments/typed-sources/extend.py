@@ -2,7 +2,10 @@
 from pathlib import Path
 import sys
 
-factory = Path(sys.argv[1]) / "products/StructuralView/src/Immutive.Invariants.Generator/FactorySource.cs"
+root = Path(sys.argv[1])
+if not (root / ".trial-253").is_file() or (root / ".git").exists():
+    raise ValueError("Expected a trial stage")
+factory = root / "products/StructuralView/src/Immutive.Invariants.Generator/FactorySource.cs"
 original = factory.read_text()
 text = original.replace("    private readonly StringBuilder checks", """    private readonly StringBuilder partialChecks = new();
     private readonly StringBuilder checks""")
@@ -23,7 +26,7 @@ text = text.replace(end, r'''        if (resources.HasResources || properties.An
             source.AppendLine($"        int @{p.Name} = __{p.Name}.Value.GetValueOrDefault();");
         source.AppendLine($"        if ({string.Join(" && ", properties.Select(p => "__" + p.Name + ".Value.HasValue"))})");
         source.AppendLine("        {");
-        source.AppendLine($"            TryCreate({arguments}, out var model, out var problems);");
+        source.AppendLine($"            if (TryCreate({arguments}, out var model, out var problems)) return new(model, problems, []);");
         source.AppendLine($"            return new(model, problems, [{pairs}]);");
         source.AppendLine("        }");
         source.AppendLine($"        {Collections}.List<{Violation}>? failed = null;");
