@@ -1,0 +1,35 @@
+Compile includes process startup, generators and analyzers. Excludes restore and MSBuild.
+build class round=0 ms=4361.12
+build struct round=0 ms=2952.62
+build struct round=1 ms=3437.37
+build class round=1 ms=2958.50
+build class round=2 ms=3469.34
+build struct round=2 ms=2719.16
+build struct round=3 ms=2665.25
+build class round=3 ms=3014.91
+class median_ms=3242.12 assembly_B=84992 proposal_lines=19 proposal_UTF8_B=718
+class slot_B=8 proposal_IL_B=118
+shared round=0 count=256 live_delta_B=106520 released_delta_B=24
+shared round=0 count=2048 live_delta_B=851992 released_delta_B=0
+shared round=1 count=256 live_delta_B=106520 released_delta_B=-8200
+shared round=1 count=2048 live_delta_B=851992 released_delta_B=-8224
+shared round=2 count=256 live_delta_B=106520 released_delta_B=8248
+shared round=2 count=2048 live_delta_B=851992 released_delta_B=-8224
+exclusive round=0 count=1 live_delta_B=13007352 released_delta_B=24 store_collected=true
+exclusive round=1 count=1 live_delta_B=13007352 released_delta_B=24 store_collected=true
+exclusive round=2 count=1 live_delta_B=12999128 released_delta_B=-8200 store_collected=true
+Equal values at v2. Stale X rejected. Mutant writes Y and invalidates Y's plan. X=A3/B1 v3 Y=A2/B2 v3.
+Fresh X applied once. X=A2/B1 v4 Y=A2/B2 v3.
+struct median_ms=2835.89 assembly_B=84992 proposal_lines=19 proposal_UTF8_B=721
+struct slot_B=24 proposal_IL_B=112
+shared round=0 count=256 live_delta_B=104408 released_delta_B=24
+shared round=0 count=2048 live_delta_B=802840 released_delta_B=0
+shared round=1 count=256 live_delta_B=92152 released_delta_B=-8200
+shared round=1 count=2048 live_delta_B=811064 released_delta_B=8224
+shared round=2 count=256 live_delta_B=100376 released_delta_B=24
+shared round=2 count=2048 live_delta_B=794616 released_delta_B=0
+exclusive round=0 count=1 live_delta_B=13007312 released_delta_B=24 store_collected=true
+exclusive round=1 count=1 live_delta_B=12999088 released_delta_B=-8200 store_collected=true
+exclusive round=2 count=1 live_delta_B=13007312 released_delta_B=24 store_collected=true
+Equal values at v2. Stale X rejected. Mutant writes Y and invalidates Y's plan. X=A3/B1 v3 Y=A2/B2 v3.
+Fresh X applied once. X=A2/B1 v4 Y=A2/B2 v3.

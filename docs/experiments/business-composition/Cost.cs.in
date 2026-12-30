@@ -1,0 +1,143 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using BusinessDataManagement;
+
+internal static class Cost
+{
+    static void Expect(bool ok, string reason)
+    {
+        if (!ok) throw new InvalidOperationException(reason);
+    }
+
+    static Draft For(int quantity) => new("West", [new(1, 52, quantity)]);
+
+/* proposal */
+
+    static Store Seed(string path)
+    {
+        var store = new Store(path);
+        var ledger = new Ledger(store);
+        Expect(ledger.Save(0, For(3)) == null && ledger.Save(0, For(2)) == null && ledger.Version == 2, "seed");
+        return store;
+    }
+
+    static void Check(Store store, int a, int b, long version)
+    {
+        var (book, revision) = store.Read(out _, force: true);
+        Expect(version == revision && book.Orders.Count == 2 && book.Orders[1].Lines.Single().Quantity == a &&
+            book.Orders[2].Lines.Single().Quantity == b && book.Reserved[52] == a + b, "unexpected persisted orders");
+    }
+
+    // No candidate has been applied. Store and the same two valid input drafts outlive each array.
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static long Shared(Store store, Draft[] drafts, int count)
+    {
+        long before = GC.GetTotalMemory(true);
+        var kept = new Pending[count];
+        for (int i = 0; i < count; i++) kept[i] = Pending.Create(store, drafts[i % 2]);
+        long delta = GC.GetTotalMemory(true) - before;
+        GC.KeepAlive(kept);
+        return delta;
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static Pending OnlyRoot(string path, out WeakReference weak)
+    {
+        var store = new Store(path);
+        weak = new WeakReference(store);
+        return Pending.Create(store, For(2));
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    static WeakReference Exclusive(string path, out long retained)
+    {
+        long before = GC.GetTotalMemory(true);
+        var proposal = OnlyRoot(path, out var weak);
+        retained = GC.GetTotalMemory(true) - before;
+        Expect(weak.IsAlive, "lost originating store");
+        GC.KeepAlive(proposal);
+        return weak;
+    }
+
+    static void Measure(Store store, string path)
+    {
+        Draft[] drafts = [For(1), For(2)];
+        Shared(store, drafts, 64);
+        for (int round = 0; round < 3; round++)
+        foreach (int count in new[] { 256, 2048 })
+        {
+            long baseline = GC.GetTotalMemory(true);
+            long held = Shared(store, drafts, count);
+            long residual = GC.GetTotalMemory(true) - baseline;
+            Console.WriteLine($"shared round={round} count={count} live_delta_B={held} released_delta_B={residual}");
+        }
+        GC.KeepAlive(drafts);
+        // The first Store stays live. Measure a second Store with its own catalog and cache.
+        for (int round = -1; round < 3; round++)
+        {
+            long baseline = GC.GetTotalMemory(true);
+            var weak = Exclusive(path, out long held);
+            long residual = GC.GetTotalMemory(true) - baseline;
+            Expect(!weak.IsAlive, "store retained after last proposal");
+            if (round >= 0)
+                Console.WriteLine($"exclusive round={round} count=1 live_delta_B={held} released_delta_B={residual} store_collected=true");
+        }
+        GC.KeepAlive(store);
+    }
+
+    static Book Candidate(Store store)
+    {
+        var (book, version) = store.Initial();
+        Expect(version == 2, "equal source revisions");
+        Expect(book.WithOrder(store.Catalog, 1, For(2), out var candidate) == null, "proposal");
+        return candidate;
+    }
+
+    static void Origin(Store x, Store y)
+    {
+        Check(x, 3, 2, 2);
+        Check(y, 3, 2, 2);
+        var left = Candidate(x);
+        var right = Candidate(y);
+        Expect(left.Orders.Keys.SequenceEqual(right.Orders.Keys) &&
+            left.Orders.All(kv => Wire.Encode(kv.Value) == Wire.Encode(right.Orders[kv.Key])) &&
+            left.Reserved.SequenceEqual(right.Reserved), "equal order values and reservations");
+
+        var forX = Pending.Create(x, For(2));
+        var forY = Pending.Create(y, For(2));
+        Expect(new Ledger(x).Save(2, For(1)) == null && !forX.Apply(), "X must reject stale plan");
+        Check(x, 3, 1, 3);
+        Check(y, 3, 2, 2);
+        // Mutation on a disposable database. The caller mistakenly supplies Y for a plan intended for X.
+        Expect(y.Write(2, 1, left) && !forY.Apply(), "Y accepted the misplaced plan and invalidated its own");
+        Check(x, 3, 1, 3);
+        Check(y, 2, 2, 3);
+        Console.WriteLine("Equal values at v2. Stale X rejected. Mutant writes Y and invalidates Y's plan. X=A3/B1 v3 Y=A2/B2 v3.");
+        var fresh = Pending.Create(x, For(2));
+        Expect(fresh.Apply() && !fresh.Apply(), "one commit from the current revision");
+        Check(x, 2, 1, 4);
+        Check(y, 2, 2, 3);
+        Console.WriteLine("Fresh X applied once. X=A2/B1 v4 Y=A2/B2 v3.");
+    }
+
+    static void Main(string[] args)
+    {
+        Type type = typeof(Pending);
+        string kind = type.IsValueType ? "struct" : "class";
+        Expect(args.Single() == kind, "wrong build");
+        const BindingFlags flags = BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.NonPublic |
+            BindingFlags.Static | BindingFlags.Instance;
+        int bytes = type.GetMethods(flags).Cast<MethodBase>().Concat(type.GetConstructors(flags))
+            .Sum(method => method.GetMethodBody()!.GetILAsByteArray()!.Length);
+        Console.WriteLine($"{kind} slot_B={Unsafe.SizeOf<Pending>()} proposal_IL_B={bytes}");
+        string folder = Directory.CreateTempSubdirectory("composition-cost-").FullName;
+        try
+        {
+            string path = Path.Combine(folder, "x.db");
+            var x = Seed(path);
+            Measure(x, path);
+            Origin(x, Seed(Path.Combine(folder, "y.db")));
+        }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+}
