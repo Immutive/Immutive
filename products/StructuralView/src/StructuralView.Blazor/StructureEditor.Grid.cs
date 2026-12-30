@@ -1,3 +1,4 @@
+using System.Globalization;
 using Immutive.StructuralView.Editing;
 using Microsoft.AspNetCore.Components;
 
@@ -83,7 +84,8 @@ public partial class StructureEditor<T, TFields>
     private void Choose(EditRowView view, EditRowView.ValueChoices choices, ChangeEventArgs args, string browse)
     {
         if (!Browsing(view, choices.Id) || !view.CanQuery(choices.Id) || requestedValues!.Search != choices.Search) return;
-        if (int.TryParse(args.Value?.ToString(), out int index) && (uint)index < (uint)choices.Options.Count)
+        if (int.TryParse(args.Value?.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out int index) &&
+            (uint)index < (uint)choices.Options.Count)
         {
             target = browse;
             SetFilter(view, choices.Id, choices.Options[index].Expression);
