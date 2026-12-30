@@ -15,3 +15,5 @@ var graph = report.Explore(maxStates: 10);
 var progress = graph.CanReachFromEveryState(s => s.Phase == Phase.Published);
 if (progress.Verdict != Verdict.Satisfied) throw new InvalidOperationException("Publication unavailable");
 Console.WriteLine($"Report: {graph.StateCount} states, {graph.TransitionCount} steps, AG EF Published: {progress.Verdict}");
+Seating.Run();
+Checks.Run(args.Contains("--measure"));

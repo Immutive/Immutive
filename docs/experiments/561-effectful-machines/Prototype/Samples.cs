@@ -22,7 +22,7 @@ public static class Samples
             .On(EditB, Editable, _ => new(Phase.Draft, Copy.B))
             .On(Approve, s => s.Phase == Phase.Draft, s => s with { Phase = Phase.Approved })
             .On(Publish, s => s.Phase == Phase.Approved, s => s with { Phase = Phase.Published },
-                effect: s => new PublishReport(s.Copy));
+                effect: next => new PublishReport(next.Copy));
 
     static bool Editable(Document s) => s.Phase != Phase.Published;
 
@@ -33,5 +33,5 @@ public static class Samples
             .On(Ready1, s => s == new Station(Mode.Waiting, 1), s => new(Mode.Ready, 1))
             .On(Ready2, s => s == new Station(Mode.Waiting, 2), s => new(Mode.Ready, 2))
             .On(Start, s => s.Mode == Mode.Ready, s => s with { Mode = Mode.Running },
-                effect: s => new StartMotor(s.Ticket));
+                effect: next => new StartMotor(next.Ticket));
 }
