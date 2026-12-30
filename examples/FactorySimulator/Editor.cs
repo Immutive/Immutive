@@ -12,7 +12,7 @@ internal readonly record struct Cell(string Table, int Id, string Field);
 // which replace the session baseline. A checkpoint covers all tabs, including a pending error.
 internal sealed partial class Editor
 {
-    private sealed record State(Draft Working, Draft Committed, Draft Baseline, Draft Valid,
+    private sealed record State(Draft Working, Draft Committed, Draft Baseline, Draft Fallback,
         ImmutableDictionary<Cell, string> Text, ImmutableHashSet<Cell> Invalid);
     private History<State> history;
     private State state => history.Current;
@@ -22,7 +22,7 @@ internal sealed partial class Editor
     public Draft Working => state.Working;
     public Draft Committed => state.Committed;
     public Draft Baseline => state.Baseline;
-    public Draft Valid => state.Valid;
+    public Draft Valid => Held ? state.Fallback : Working;
     public Result Preview { get; private set; }
     public bool Held => Problems.Count != 0;
     public bool Dirty => Pending.Count != 0;
@@ -49,24 +49,18 @@ internal sealed partial class Editor
         .Concat(d.Machines.Select(r => r.Id)).Concat(d.Rates.Select(r => r.Id)).Concat(d.Products.Select(r => r.Id))
         .Concat(d.Shifts.Select(r => r.Id)).Concat(d.Breaks.Select(r => r.Id)));
 
-    private static IReadOnlyList<Problem> Validate(State value) =>
-        [.. value.Invalid.Select(c => new Problem(c.Table, c.Id, c.Field,
-            "数値を入力してください。", "Enter a number.")), .. Factory.Validate(value.Working)];
+    // An invalid edit needs the preview that was valid just before it.
+    private void Update(State value, bool rebuild = true) =>
+        Publish(history.Record(value with { Fallback = Valid }), rebuild);
 
-    private void Update(State value, bool rebuild = true)
-    {
-        var problems = Validate(value);
-        if (problems.Count == 0) value = value with { Valid = value.Working };
-        Publish(history.Record(value), rebuild, problems);
-    }
-
-    private bool Publish(History<State>? next, bool rebuild = true, IReadOnlyList<Problem>? problems = null)
+    private bool Publish(History<State>? next, bool rebuild = true)
     {
         if (next is null) return false;
         history = next;
         pending = null;
         if (rebuild) session = Draft.StructureSchema.BeginEdit(Working);
-        Problems = problems ?? Validate(state);
+        Problems = [.. state.Invalid.Select(c => new Problem(c.Table, c.Id, c.Field,
+            "数値を入力してください。", "Enter a number.")), .. Factory.Validate(Working)];
         Preview = Factory.Calculate(Valid);
         Conflicts = [];
         return true;

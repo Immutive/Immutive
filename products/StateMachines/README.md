@@ -1,6 +1,6 @@
 # Immutive.StateMachines
 
-[日本語](README.ja.md) · .NET 10 · 0.1.0-rc.1 · local release candidate
+[日本語](README.ja.md) · .NET 10 · 0.1.0-rc.2 · local release candidate
 
 Define a decision once in ordinary C# and recover a lost reply only when the receiver’s guarantees allow a safe retry.
 
@@ -48,12 +48,36 @@ foreach (var delta in new[] { 1, 1, 0, -1 })
 
 Omitting `isValid` disables state constraints. Use non-null types and deeply immutable states, inputs and effect descriptions. Keep decisions and predicates pure. Mutations of shared references cannot be detected automatically or undone. Exceptions propagate to the caller.
 
+## Keep redo available when a save falls through
+
+If your application already validates input, pass the accepted values directly to `History<T>`. Undo the change to 12, then propose 8 from the previous value of 10.
+
+```csharp
+using Immutive.StateMachines;
+
+var edits = new History<int>(10, capacity: 20);
+edits = edits.Record(12);
+if (edits.Move(-1) is { } undo) edits = undo;
+
+var proposal = edits.Record(8);
+Console.WriteLine($"{edits.Current} {edits.CanRedo}");
+Console.WriteLine($"{proposal.Current} {proposal.CanRedo}");
+```
+
+```text
+10 True
+8 False
+```
+
+The original history can still redo 12. Assign `edits = proposal` only after a successful save. That branch drops the path to 12. History lives in memory. The application handles persistence and reversal of external operations. See [equal values, capacity and revisions](API.md#edit-history).
+
 ## Run and install
 
 In the [source checkout](https://github.com/Immutive/Immutive/tree/main/products/StateMachines), open `products/StateMachines` and run `dotnet pack src/Immutive.StateMachines -c Release` with .NET SDK 10.0.405 or a later patch in the 10.0.4xx feature band. The last two examples also require Linux and SQLite 3.37 or later.
 
 ```sh
 dotnet run --project samples/Counter -c Release
+dotnet run --project samples/Edits -c Release
 dotnet run --project samples/Operations -c Release
 dotnet run --project samples/Recovery -c Release
 dotnet run --project samples/Local -c Release
@@ -67,7 +91,7 @@ The first program prints the four lines above. The second exercises editing an o
 For an existing .NET 10 project, replace `/path/to/packages` with the absolute directory containing the nupkg. Keep the directory available as a NuGet source for future clean restores. There are no additional NuGet dependencies. The indexed and warehouse samples and full verification require Linux with libsqlite3.so.0 (SQLite 3.37+). Square brackets pin the exact package version.
 
 ```sh
-dotnet add package Immutive.StateMachines --version "[0.1.0-rc.1]" --source /path/to/packages
+dotnet add package Immutive.StateMachines --version "[0.1.0-rc.2]" --source /path/to/packages
 ```
 
 **With only the nupkg**, extract it into a new writable folder. Keep [Directory.Build.props](Directory.Build.props) alongside `samples`. The archive omits feed settings. In the extracted folder, restore from the directory containing the original nupkg. Repeat the restore for each sample you use and run it with `--no-restore`.
@@ -443,12 +467,12 @@ Run these commands in the checkout's `products/StateMachines` directory, which c
 
 ```sh
 python3 -B verify.py
-python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.1.nupkg
+python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.2.nupkg
 python3 -B verify.py --measure artifacts/measurements
 python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 ```
 
-The verifier restores the package into new projects, compares the loaded DLL, checks the bilingual examples and type errors, exercises recovery and cancellation, and runs the generated regression test. Linux runs all six programs shown here and the SQLite failure tests.
+The verifier restores the package into new projects, compares the loaded DLL, checks the bilingual examples and type errors, exercises recovery and cancellation, and runs the generated regression test. Linux runs all seven programs shown here and the SQLite failure tests.
 
 - [Upgrade checks](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Upgrade) read two confirmed requests and one lost reply from an older file, distinguishing historical receipts from the latest state. Pack a trusted copy of the [beta source](https://github.com/Immutive/Immutive/tree/36fef220bc986afcd274f8f60bd410b9677cb7a570a7b6a339c50de3b1a60773/products/StateMachines) separately and run `python3 -B verify.py --upgrade-from /path/to/Immutive.StateMachines.0.1.0-beta.1.nupkg` to write with the beta, then read with both a rebuilt app and the original app binary. Linux also checks indexed storage. When packing from source, the SDK compares public APIs and parameter names against the beta. Review the [upgrade requirements](API.md) before deploying.
 - [Workflow checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) kill a child process after publication in each of the four domains and recover using the receipt for that request. Physical devices and power loss remain untested.
@@ -456,4 +480,4 @@ The verifier restores the package into new projects, compares the loaded DLL, ch
 - [Compile-time checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Static/README.md) use Immutability and Purity to detect mutable references and clock reads. Purity of the typed decisions from an external assembly remains unverified. Code generation is limited to regression tests for observed counterexamples.
 - [Performance and trade-offs](PERFORMANCE.md) compares equivalent handwritten checks, storage choices and limits of the measurements.
 
-This development build targets single-owner .NET 10 applications. Distributed consensus, atomicity across multiple effects, automatic history disposal and automatic storage migration are outside its scope. Resolve outstanding requests with their original version and test migration before upgrading, including to a stable release.
+This development build targets single-owner .NET 10 applications. Distributed consensus, atomicity across multiple effects, automatic journal pruning and automatic storage migration are outside its scope. Resolve outstanding requests with their original version and test migration before upgrading, including to a stable release.

@@ -101,17 +101,11 @@ def check_readmes(path, package, binary):
     check(blocks[0] == blocks[1], "README code or output differs by language")
     examples = [body for lang, body in blocks[0] if lang == "csharp"]
     outputs = [body for lang, body in blocks[0] if lang == "text"]
-    check(len(examples) == len(outputs) == 6, "Expected six documented programs")
-    check(examples[0] == (ROOT / "samples/Counter/Program.cs").read_text(encoding="utf-8").strip(),
-          "Counter source and README disagree")
-    check(examples[1] == (ROOT / "samples/Recovery/Program.cs").read_text(encoding="utf-8").strip(),
-          "Recovery source and README disagree")
-    check(examples[2] == (ROOT / "samples/Local/Program.cs").read_text(encoding="utf-8").strip(),
-          "Local source and README disagree")
-    check(examples[3] == (ROOT / "samples/Indexed/Program.cs").read_text(encoding="utf-8").strip(),
-          "Indexed source and README disagree")
-    check(examples[4] == (ROOT / "samples/Group/Program.cs").read_text(encoding="utf-8").strip(),
-          "Group source and README disagree")
+    programs = ("Counter", "Edits", "Recovery", "Local", "Indexed", "Group")
+    check(len(examples) == len(outputs) == len(programs) + 1, "Expected seven documented programs")
+    for example, name in zip(examples, programs):
+        check(example == (ROOT / "samples" / name / "Program.cs").read_text(encoding="utf-8").strip(),
+              f"{name} source and README disagree")
     reference = f'<PackageReference Include="{NAME}" Version="[{VERSION}]" />'
     project = f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
@@ -138,9 +132,10 @@ def check_readmes(path, package, binary):
             check(restored is not None and restored.get("Version") == f"[{VERSION}]",
                   "NuGet did not pin the documented version")
         (caller / "Program.cs").write_text(example, encoding="utf-8")
-        if index in (1, 3):
+        name = programs[index] if index < len(programs) else None
+        if name in ("Recovery", "Indexed"):
             shutil.copyfile(ROOT / "samples/Operations/Business.cs", caller / "Business.cs")
-        if index in (3, 4) and not sys.platform.startswith("linux"):
+        if name in ("Indexed", "Group") and not sys.platform.startswith("linux"):
             continue
         dll = build(caller, "App", binary)
         check(run(caller, "dotnet", dll) == expected, f"Unexpected README output {index}")
