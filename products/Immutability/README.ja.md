@@ -8,16 +8,16 @@
 
 ## 新しいプロジェクトで試す
 
-公開中の安定版は `1.0.1` です。[この版の検査範囲と互換性](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v101)を確認できます。実行時 DLL や他の Immutive パッケージは不要です。
+Immutive.Immutability 1.1.0 は単独で使えます。実行時 DLL や他の Immutive パッケージは不要です。[この版の検査と制約](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v110)
 
-- [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.1) から添付の `.nupkg` をダウンロードし、リリースノートの SHA-256 と照合します。
-- 既定で型を検査する開発版 `1.1.0-beta.1` を試す場合は、この README と同じコミットの `products/Immutability/` で .NET SDK 11.0.101 を使い、`dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行します。[開発版の検査範囲](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.ja.md#v110-beta1)を確認できます。
+- [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.1.0) の `.nupkg` を取得し、掲載された SHA-256 と照合します。
+- ソースから試す場合は、この版の `products/Immutability/` で .NET SDK 11.0.101 を使い、`dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` を実行します。
 
 新しい属性は専用の名前空間にあります。既定の検査を有効にする前に [1.0.1 と試用版からの移行手順](#101-から更新する)を確認してください。
 
 [公開済みの Alpha 版](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1) を利用する場合は、[Alpha 版の手順](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/ja/) を参照してください。
 
-空の作業フォルダーの `local-feed/` に開発版の `Immutive.Immutability.1.1.0-beta.1.nupkg` をコピーします。安定版を使う場合は `Immutive.Immutability.1.0.1.nupkg` を保存し、下の Version を `1.0.1` にします。
+空の作業フォルダーの `local-feed/` に `Immutive.Immutability.1.1.0.nupkg` をコピーします。
 
 `local-feed/` と同じ階層に次の2ファイルを作ります。SDK 10.0.405 では `net10.0`、SDK 11.0.101 では `net11.0` を指定します。
 
@@ -30,7 +30,7 @@
     <LangVersion>14.0</LangVersion>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Immutability" Version="1.1.0-beta.1" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Immutability" Version="1.1.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>
 ```
@@ -174,7 +174,7 @@ D(IImmutableDictionary<int, byte[]>) = max(OK, IMM001) = IMM001
 | `Immutive.ValueCollections` 1.x | `ValueListBuilder<T>`, `ValueSetBuilder<T>`, `ValueDictionaryBuilder<TKey, TValue>`, `ValueOrderedDictionaryBuilder<TKey, TValue>`, `ValueStackBuilder<T>`, `ValueQueueBuilder<T>`, `ValueDequeBuilder<T>`, `ValueMultiMapBuilder<TKey, TValue>`, `ValuePriorityQueueBuilder<TElement, TPriority>` |
 | `Immutive.ValueCollections` 1.1.0 | `ValueLookupBuilder<TKey, T>`, `ValueMultiSetBuilder<T>` |
 
-ValueLookup と ValueMultiSet には ValueCollections 1.1.0 と Immutability 1.0.1 を組み合わせます。Immutability 1.0.0 は両型を認識しません。標準の `ILookup<TKey, T>` は引き続き未確認です。
+ValueLookup と ValueMultiSet には ValueCollections 1.1.0 と Immutability 1.0.1 以降を組み合わせます。Immutability 1.0.0 は両型を認識しません。標準の `ILookup<TKey, T>` は引き続き未確認です。
 
 ## 自分で確認した型を指定する
 
@@ -211,7 +211,7 @@ using Immutive.Immutability;
 
 ## 新しい型を既定で検査する
 
-開発版 `1.1.0-beta.1` の例です。上の `Models.cs` を次の内容に置き換えてビルドします。モデルを追加するたびに `[Immutable]` を付けなくても、編集用の値を履歴に保存する誤りを検出できます。
+上の `Models.cs` を次の内容に置き換えてビルドします。モデルを追加するたびに `[Immutable]` を付けなくても、編集用の値を履歴に保存する誤りを検出できます。
 
 ```csharp
 using System.Collections.Immutable;
@@ -236,9 +236,11 @@ sealed record Saved(Snapshot Value);                      // OK
 
 ### 1.0.1 から更新する
 
-1. `1.1.0-beta.1` に更新し、既存コードをそのまま再ビルドします。既定指定を加えるまでは従来どおり `[Immutable]` から検査します。従来の名前空間に生成するのは `ImmutableAttribute` と `AssumeImmutableAttribute` です。利用側の同名の `Mutable` や `ImmutableByDefault` は新しい検査を指定しません。
+1. `1.1.0` に更新し、既存コードをそのまま再ビルドします。既定指定を加えるまでは従来どおり `[Immutable]` から検査します。従来の名前空間に生成するのは `ImmutableAttribute` と `AssumeImmutableAttribute` です。利用側の同名の `Mutable` や `ImmutableByDefault` は新しい検査を指定しません。
 2. 新しい検査を試すときは上の例のように新しい名前空間に別名を付けます。`Model` は任意です。別名が既に使われている場合は別の名前を選ぶか、`[assembly: global::Immutive.Immutability.ModelContracts.ByDefault]` と `[global::Immutive.Immutability.ModelContracts.Mutable]` を使います。`Line` と `History` だけに IMM001 が出ることを確認します。
 3. 試用版 `1.1.0-alpha.1` から移行する場合は、Immutive の `[assembly: ImmutableByDefault]` を `[assembly: Model.ByDefault]` に、`[Mutable]` を `[Model.Mutable]` に変更します。別の同名属性があると古い表記でもビルドに成功することがあります。参照先を持つ構成では先に利用側の解析器を更新し、Purity と併用する場合は `1.0.0-beta.7` 以降を使ってください。1.0.1 に戻すときは両指定と別名を外します。
+
+**複数プロジェクトの更新順**　最初に外部型の `AssumeImmutable` を確認し、変更できる値はコピーして保存します。旧 DLL に可変宣言がなく信頼を明示している場合、利用側だけを更新しても直接保持の警告は出ません。Purity を併用する場合は先に beta.7 以降へ更新します。次に DLL を参照する利用側で Immutability を 1.1.0 へ更新し、最後に依存 DLL を更新します。1.1.0-beta.1 の別名はそのまま使えます。旧解析器は新しい除外指定を認識できず、明示的に信頼した型の変更を見逃す場合があります。更新後は下書きを直接保存して IMM001 が出ること、コピーした値を保存すると消えることを確かめます。元に戻すときは逆順にします。
 
 ### 旧属性から移行する
 
@@ -260,16 +262,18 @@ C# 13 のサンプルを Visual Studio 2022 17.14（Windows、net8.0）と VS Co
 
 ### v1 の契約と移行
 
-安定版 1.0.1 で使える属性は次のとおりです。前述の `[assembly: Model.ByDefault]` と `[Model.Mutable]` は開発版で使えます。
+1.0.1 からの指定は有効です。下の最後の 2 行は 1.1.0 から使えます。
 
 | 生成される属性 | 有効な指定 | 効果 |
 |---|---|---|
 | `ImmutableAttribute()` | クラス、構造体（record を含む） | 宣言した型のフィールドを検査します。 |
 | `AssumeImmutableAttribute()` | クラス、構造体、インターフェイス | 内部の状態について利用者が責任を持ちます。 |
 | `AssumeImmutableAttribute(Type)` | アセンブリ | 指定した型をこのコンパイル内で信頼します。 |
+| `ModelContracts.ByDefaultAttribute()` | アセンブリ | 対象の型を既定で検査します。 |
+| `ModelContracts.MutableAttribute()` | クラス、構造体（record を含む） | 型自身の検査を除外します。保持先の検査は残ります。 |
 
 上記の組み合わせを使ってください。例えばアセンブリに引数なしで指定しても信頼は付与されません。生成器と解析器のクラスは Roslyn が読み込みます。利用コードから直接呼び出す必要はありません。
 
-Alpha・Beta からはパッケージの版を更新して再ビルドします。4,096 個の型を数えた後で同じ型を短い経路から再訪しても、上限超過にはなりません。標準コレクションと同じ名前の未署名アセンブリは未確認になります。参照するライブラリの出所は別途確認してください。特に ValueCollections はアセンブリ名、メジャー版、型名で識別します。
+1.0.0 の Alpha・Beta からはパッケージの版を更新して再ビルドします。4,096 個の型を数えた後で同じ型を短い経路から再訪しても、上限超過にはなりません。標準コレクションと同じ名前の未署名アセンブリは未確認になります。参照するライブラリの出所は別途確認してください。特に ValueCollections はアセンブリ名、メジャー版、型名で識別します。
 
 遅延計算を使うときは `Lazy<T>` が保持する処理と外部状態を確認してください。たとえば構築後に変わる為替レートを読み込む場合、同じデータから常に同じ値を得られるとは限りません。値が確定した時点でスナップショットを保存する方が安全です。自動生成コードだけの宣言、診断を無効にしたビルド、任意の getter の動作は保証対象外です。partial 型では診断が表示されるように、手書きの宣言に `[Immutable]` を付けてください。
