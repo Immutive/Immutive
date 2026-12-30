@@ -26,8 +26,9 @@ public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
     internal static ValueArray<T> FromImmutable(ImmutableArray<T> items, IEqualityComparer<T> comparer) => new(items, comparer);
     /// <summary>Creates an immutable snapshot from the supplied input using the selected comparison policies; input objects are not deep-cloned.</summary>
     /// <remarks>An omitted or null comparer inherits an IValueSequence source's comparer, otherwise uses EqualityComparer&lt;T&gt;.Default. Pass the default comparer explicitly to reset the policy.</remarks>
+    /// <exception cref="InvalidOperationException">The input is an uninitialized <see cref="ImmutableArray{T}"/>.</exception>
     public ValueArray(IEnumerable<T> items, IEqualityComparer<T>? comparer = null)
-        : this(items.ToImmutableArray(), comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default) { }
+        : this(ImmutableArray.CreateRange(items), comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default) { }
     /// <summary>Takes ownership of an array without copying its elements and replaces the source variable with an empty array.</summary>
     /// <param name="source">The exclusively owned array to transfer. The variable is empty after a successful transfer.</param>
     /// <param name="comparer">The element equality policy, or null to use the default policy.</param>
