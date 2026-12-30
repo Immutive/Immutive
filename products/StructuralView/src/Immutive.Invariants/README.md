@@ -116,3 +116,26 @@ For each observed category, `--test` saves one example of the **previous** behav
 Use a top-level, non-generic model with the same input names, order and types in both versions. Inputs can be `int`, `bool`, `int?` or `bool?`. The tool samples boundaries, neighbors, nulls where applicable and some integer constants from compiled rules. It can miss values such as a threshold computed in another method. **No observed change does not establish equivalence.** Keep important domain cases and runtime checks.
 
 The default limit is 4,096 inputs per comparison. Adjust it with `--limit N`. Exit 1 indicates observed differences, even when sampling stopped early. Exit 0 means the selected samples completed without a difference. Exit 2 indicates an error, unsupported input or a limit reached without a witness. Normal builds never run this tool.
+
+### Reuse inputs from existing tests
+
+A test may already pass a computed order quantity or time slot to a factory without checking every violation. You can replay those exact calls on both versions. No change to the C# tests or models is required.
+
+Build a separate copy of the tests with the development generator and `tools/CaptureInvariants.rsp`. Run your usual tests against that copy with `IMMUTIVE_INPUTS` set to a fresh, private, absolute directory. For example, from a project with an existing test command, use these steps in a POSIX shell. Point `tools` at the development package's tools directory and replace the project, assembly and model names.
+
+```sh
+work=$(mktemp -d) &&
+dotnet test Tests.csproj --artifacts-path "$work/build" \
+  -p:CompilerResponseFile="$PWD/tools/CaptureInvariants.rsp" \
+  --environment "IMMUTIVE_INPUTS=$work/inputs" &&
+dotnet run --file tools/CompareInvariants.cs.txt -- before/App.dll after/App.dll Window \
+  --inputs "$work/inputs" --explore --test "$work/WindowRegression.cs"
+```
+
+For a console test driver, use `dotnet build` with the same artifacts path and response file, then set `IMMUTIVE_INPUTS` only when running the built driver. Use ordinary builds for the two DLLs being compared. Keep capture builds out of distribution. If your build already uses a compiler response file, preserve its settings when adding the capture symbol.
+
+**Use synthetic test data only.** Capture records supported factory inputs, including rejected calls, across the instrumented projects. Numbers and printed examples can contain sensitive data. Keep the directory and output private and discard them after review. Only a capture build with the variable set writes files. Each model per loaded assembly records up to 4,096 distinct tuples. Check that the tests finished successfully and use a new directory each time.
+
+- `--inputs DIR` first tries recorded values for the old assembly name, model and ordered parameter signature. It then tries the usual samples. Missing or incompatible records for the requested model are errors. A recorded result is never used as an expected outcome.
+- `--explore` also varies integers by one, scans inclusive ranges of at most 128 values and tries equal pairs with matching bounds. It keeps other values from the tests where possible. You can use it alone with default inputs. This can expose a rule such as `start == end && start + end == 34` even if no test passed 17.
+- Each example identifies its source. All stages share `--limit` after deduplication, so a large test set can leave less room for exploration. Reaching either the capture or comparison limit without a difference returns 2. If coverage matters, also run the ordinary comparison separately. Sampling can still miss changes.

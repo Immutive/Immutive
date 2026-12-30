@@ -12,9 +12,10 @@ using System.Text;
 using System.Text.Json;
 
 const string usage = """
-    dotnet run --file CompareInvariants.cs -- BEFORE.dll AFTER.dll Namespace.Model [--test FILE.cs] [--limit N]
+    dotnet run --file CompareInvariants.cs -- BEFORE.dll AFTER.dll Namespace.Model [--test FILE.cs] [--limit N] [--inputs DIR] [--explore]
     Executes trusted C# factories. Samples int, bool and their nullable variants.
     Exit 0: no difference observed (not proof); 1: examples found; 2: incomplete or invalid.
+    --inputs replays captured test calls first. --explore also varies integers around test inputs or defaults.
     --test creates a new C# file that asserts the previous behavior. Review before adopting.
     """;
 if (args is ["--help"] or ["-h"])
@@ -27,15 +28,21 @@ try
 {
     if (args.Length < 3) throw new ArgumentException(usage);
     int limit = 4096;
-    string? output = null;
+    string? output = null, directory = null;
+    bool explore = false;
     var seen = new HashSet<string>();
-    for (int i = 3; i < args.Length; i += 2)
+    for (int i = 3; i < args.Length;)
     {
-        if (i + 1 >= args.Length || !seen.Add(args[i])) throw new ArgumentException(usage);
-        switch (args[i])
+        string option = args[i++];
+        if (!seen.Add(option)) throw new ArgumentException(usage);
+        if (option == "--explore") { explore = true; continue; }
+        if (i == args.Length) throw new ArgumentException(usage);
+        string value = args[i++];
+        switch (option)
         {
-            case "--test": output = args[i + 1]; break;
-            case "--limit" when int.TryParse(args[i + 1], out limit) && limit > 0: break;
+            case "--inputs": directory = value; break;
+            case "--test": output = value; break;
+            case "--limit" when int.TryParse(value, out limit) && limit > 0: break;
             default: throw new ArgumentException(usage);
         }
     }
@@ -48,9 +55,14 @@ try
         before.Hints[p.Name].Concat(after.Hints[p.Name]))).ToArray();
     var examples = new Dictionary<string, Example>();
     int count = 0, differences = 0;
+    var tests = new TestInputs(directory, before);
+    var visited = directory != null || explore ? new HashSet<string>() : null;
     bool truncated = false;
-    foreach (var input in Samples.Product(axes))
+    if (tests.Limited) Console.WriteLine("Capture limit reached. The test inputs are incomplete.");
+    if (directory != null) Console.WriteLine($"Captured {tests.Count} distinct test inputs for {before.ModelName}.");
+    foreach (var (input, source) in tests.Candidates(axes, before, explore))
     {
+        if (visited != null && !visited.Add(TestInputs.Key(input))) continue;
         if (count == limit) { truncated = true; break; }
         var oldResult = before.Call(input);
         var newResult = after.Call(input);
@@ -59,7 +71,7 @@ try
         differences++;
         string kind = oldResult.Accepted ? "Newly rejected" :
             newResult.Accepted ? "Newly accepted" : "Different violations";
-        examples.TryAdd(kind, new(input, oldResult, newResult));
+        examples.TryAdd(kind, new(input, oldResult, newResult, source));
     }
 
     foreach (var (kind, example) in examples)
@@ -69,12 +81,13 @@ try
             throw new InvalidOperationException("Factory results changed on replay. Check determinism.");
         var values = before.Inputs.Select((p, i) => p.Name + " = " + Samples.Literal(example.Input[i]));
         Console.WriteLine($"{kind}: {args[2]}({string.Join(", ", values)})");
+        if (visited != null) Console.WriteLine($"  source: {example.Source}");
         Console.WriteLine($"  before: {example.Before.Description}");
         Console.WriteLine($"  after:  {example.After.Description}");
     }
     Console.WriteLine($"Sampled {count} inputs; {differences} differences; {examples.Count} representative examples. " +
         (truncated ? "Sample limit reached. " : "") + "Sampling does not prove equivalence.");
-    if (examples.Count == 0) return truncated ? 2 : 0;
+    if (examples.Count == 0) return truncated || tests.Limited ? 2 : 0;
     if (output != null)
     {
         var code = Regression.Source(args[2], examples.Values);
@@ -99,7 +112,7 @@ sealed record Observation(bool Accepted, Failure[] Errors)
 
     internal string Description => Accepted ? "accepted" : "rejected " + JsonSerializer.Serialize(Errors);
 }
-sealed record Example(object?[] Input, Observation Before, Observation After);
+sealed record Example(object?[] Input, Observation Before, Observation After, string Source);
 
 // Resolve dependencies separately, even if the two builds have identical assembly names.
 sealed class Build(string path) : AssemblyLoadContext
@@ -116,6 +129,8 @@ sealed class Factory
 {
     readonly MethodInfo create;
     readonly PropertyInfo code, members;
+    internal string? AssemblyName => create.DeclaringType!.Assembly.GetName().Name;
+    internal string? ModelName => create.DeclaringType!.FullName;
     internal (string Name, Type Type)[] Inputs { get; }
     internal (int Min, int Max)?[] Ranges { get; }
 
@@ -204,6 +219,102 @@ static class RuleConstants
                 _ => 4
             }));
         }
+    }
+}
+
+// Captures are suggestions, never expectations. Each candidate is evaluated against
+// both application builds. Use a stable order even with parallel test hosts.
+sealed class TestInputs
+{
+    readonly SortedDictionary<string, object?[]> rows = new(StringComparer.Ordinal);
+    internal bool Limited { get; private set; }
+    internal int Count => rows.Count;
+    internal static string Key(object?[] row) => string.Join(",", row.Select(Samples.Literal));
+
+    public TestInputs(string? directory, Factory before)
+    {
+        if (directory == null) return;
+        string signature = string.Join(",", before.Inputs.Select(p => p.Name + ":" + Tag(p.Type)));
+        foreach (var path in Directory.EnumerateFiles(directory, "immutive-*.jsonl"))
+        {
+            bool matched = false;
+            foreach (string line in File.ReadLines(path))
+            {
+                using var data = JsonDocument.Parse(line);
+                var row = data.RootElement;
+                if (row.ValueKind == JsonValueKind.Null)
+                {
+                    Limited |= matched;
+                    continue;
+                }
+                if (row.GetArrayLength() != 4) throw new InvalidDataException("Invalid input record.");
+                if (row[0].GetString() != before.AssemblyName || row[1].GetString() != before.ModelName) continue;
+                if (row[2].GetString() != signature || row[3].GetArrayLength() != before.Inputs.Length)
+                    throw new InvalidDataException("Recorded parameter names, order or types do not match.");
+                matched = true;
+                var values = before.Inputs.Select((p, i) => Read(row[3][i], p.Type)).ToArray();
+                rows.TryAdd(Key(values), values);
+            }
+        }
+        if (rows.Count == 0)
+            throw new InvalidDataException("No inputs for this assembly and model. Check the capture build and directory.");
+    }
+
+    static string Tag(Type type) => Nullable.GetUnderlyingType(type) is { } inner ? Tag(inner) + "?" :
+        type == typeof(int) ? "int" : type == typeof(bool) ? "bool" : throw new NotSupportedException();
+
+    static object? Read(JsonElement item, Type type)
+    {
+        if (Nullable.GetUnderlyingType(type) is { } inner)
+        {
+            if (item.ValueKind == JsonValueKind.Null) return null;
+            type = inner;
+        }
+        if (type == typeof(int)) return item.GetInt32();
+        return item.GetBoolean();
+    }
+
+    internal IEnumerable<(object?[] Input, string Source)> Candidates(object?[][] axes, Factory before, bool explore)
+    {
+        foreach (var row in rows.Values) yield return (row, "recorded");
+        foreach (var row in Samples.Product(axes)) yield return (row, "standard");
+        if (!explore) yield break;
+
+        var contexts = rows.Values.Where(row => !row.Where((v, i) =>
+            before.Ranges[i] is { } range && v is int n && (n < range.Min || n > range.Max)).Any());
+        // Keep real surrounding values where available. Also provide a control without test data.
+        var fallback = axes.Select((axis, i) => before.Ranges[i] is { } r ? (object)r.Min : axis[0]).ToArray();
+        foreach (var row in contexts.DefaultIfEmpty(fallback))
+        {
+            string source = ReferenceEquals(row, fallback) ? "explored from defaults" : "explored from tests";
+            for (int i = 0; i < row.Length; i++)
+            {
+                if (row[i] is not int n) continue;
+                // Move one input, and try the equality boundary with other integers
+                // while preserving the rest of the original tuple.
+                foreach (int value in Sweep(n, before.Ranges[i]))
+                {
+                    var next = (object?[])row.Clone();
+                    next[i] = value;
+                    yield return (next, source);
+                    for (int j = i + 1; j < row.Length; j++)
+                    {
+                        if (row[j] is not int || before.Ranges[j] != before.Ranges[i]) continue;
+                        var pair = (object?[])next.Clone();
+                        pair[j] = value;
+                        yield return (pair, source);
+                    }
+                }
+            }
+        }
+    }
+
+    static IEnumerable<int> Sweep(int n, (int Min, int Max)? bounds)
+    {
+        if (n > int.MinValue) yield return n - 1;
+        if (n < int.MaxValue) yield return n + 1;
+        if (bounds is { } r && (long)r.Max - r.Min < 128)
+            for (long i = r.Min; i <= r.Max; i++) yield return (int)i;
     }
 }
 

@@ -87,6 +87,8 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
         source.AppendLine($"        [global::System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out {fullName}? {result},");
         source.AppendLine($"        out {Collections}.IReadOnlyList<{Violation}> {violations})");
         source.AppendLine("    {");
+        bool capture = InputCapture.Enabled(type, properties);
+        if (capture) InputCapture.WriteCall(source, type, properties, fullName, arguments);
         source.AppendLine($"        {Collections}.List<{Violation}>? {errors} = null;");
         if (!resources.HasResources)
             source.AppendLine($"        {Failures}? {first} = null;");
@@ -118,6 +120,7 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
             source.AppendLine("    }");
         }
         source.AppendLine("}");
+        if (capture) source.AppendLine(InputCapture.Recorder);
         return source.ToString();
     }
 
