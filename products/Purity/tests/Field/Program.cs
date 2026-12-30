@@ -305,7 +305,15 @@ async Task Transfer()
     using var image = new MemoryStream();
     var emitted = producer.Emit(image);
     if (!emitted.Success) throw new InvalidOperationException(string.Join(", ", emitted.Diagnostics));
-    await Report("DisplayDll", calls, 2, client.AddReferences(MetadataReference.CreateFromImage(image.ToArray())));
+    var dll = ImmutableArray.Create(image.ToArray());
+    await Report("DisplayDll", calls, 2, client.AddReferences(MetadataReference.CreateFromImage(dll)));
+    // Independent inspection, including the very same bytes passed above.
+    // This cannot prove which implementation a consumer loads.
+    var pressed = LeafBody.Inspect(dll, "App", "Pressed");
+    var number = LeafBody.Inspect(dll, "App", "Number");
+    if (pressed != "within-subset" || number != "signature")
+        throw new InvalidOperationException($"Unexpected IL for Pressed={pressed}, Number={number}");
+    Console.WriteLine($"Offline Display.dll Pressed={pressed} Number={number}");
 
     async Task Report(string label, SyntaxTree tree, int count, Compilation consumer)
     {

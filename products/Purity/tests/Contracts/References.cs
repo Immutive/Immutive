@@ -139,10 +139,69 @@ internal static class References
 
             // One call fits in the operation budget. Binding the same producer
             // a second time must still debit the caller for every operation.
-            var repeated = Project("Repeated", "[Pure] public static class Cost { public static int Price(int x) { " +
-                string.Concat(Enumerable.Repeat("if (x > 1) return x;", 450)) + "return x; } }");
+            string budget = "public static class Cost { public static int Price(int x) { " +
+                string.Concat(Enumerable.Repeat("if (x > 1) return x;", 450)) + "return x; } }";
+            var repeated = Project("Repeated", "[Pure] " + budget);
             await Client([repeated]);
             await Client([repeated], "PURE003", "Cost.Price(1) + Cost.Price(2)", location: "Cost.Price(2)");
+
+            // A producer with no Purity generator can still supply its exact
+            // implementation. Recheck each call, including edits and helpers.
+            await PlainProjects();
+
+            async Task PlainProjects()
+            {
+                CSharpCompilation Plain(string text, params MetadataReference[] dependencies) =>
+                    Build("Plain", text, dependencies, markers: false);
+                CompilationReference Cost(string body) =>
+                    Plain($"public static class Cost {{ {body} }}").ToMetadataReference();
+
+                var plain = Plain($"public static class Cost {{ {ordinary} }}");
+                await Client([plain.ToMetadataReference()]);
+                var edit = plain.ReplaceSyntaxTree(plain.SyntaxTrees.Single(), CSharpSyntaxTree.ParseText(
+                    "public static class Cost { public static int Price(int x) => Read(); " +
+                    "static int Read() => System.Environment.TickCount; }", path: "Plain.cs"));
+                await Client([edit.ToMetadataReference()], "PURE001");
+                await Client([plain.ToMetadataReference()]);
+                await Client([plain.ToMetadataReference()], "PURE001", "Cost.Price(System.Environment.TickCount)");
+                await Client([Emit(plain)], "PURE003");
+                await Client([Emit(plain, metadataOnly: true)], "PURE003");
+                await Client([Cost("public static int Rate => 3;")], null, "Cost.Rate");
+                await Client([Cost("public static int State; public static int Price(int x) => x + State;")], "PURE001");
+                await Client([Cost("public static int Price(int x) => Price(x);")], "PURE003");
+                await Client([Cost("public static int Price(int x) => 20 / x;")], "PURE002");
+                await Client([Cost("public static void Price(int x) { if (x < 0) throw new System.ArgumentOutOfRangeException(nameof(x)); }")],
+                    "PURE002", returnsVoid: true);
+                await Client([Cost("static readonly int Stamp = System.Environment.TickCount; " + ordinary)], "PURE003");
+                await Client([Plain("""
+                    public static partial class Cost { public static int Price(int x) => x; }
+                    public static partial class Cost { static Cost() { _ = System.Environment.TickCount; } }
+                    """).ToMetadataReference()], "PURE003");
+                await Client([Plain("""
+                    public static partial class Cost { public static partial int Price(int x); }
+                    public static partial class Cost { public static partial int Price(int x) => System.Environment.TickCount; }
+                    """).ToMetadataReference()], "PURE001");
+                await Client([Plain("""
+                    namespace Immutive.Purity { internal sealed class ImpureAttribute : System.Attribute { } }
+                    public static class Cost { [Immutive.Purity.Impure] public static int Price(int x) => x; }
+                    """).ToMetadataReference()], "PURE001");
+                var raw = Plain("static class Rate { public static int Value => System.Environment.TickCount; }")
+                    .AddSyntaxTrees(shared);
+                await Client([raw.ToMetadataReference(aliases: ["pricing"])], "PURE001", "pricing::Cost.Price(1)", shared);
+
+                var rate = Plain("public static class Rate { public static int Read(int x) => x; }");
+                var other = Plain("public static class Rate { public static int Read(int x) => System.Environment.TickCount; }");
+                var chain = Middle(rate.ToMetadataReference());
+                await Client([chain, rate.ToMetadataReference()]);
+                await Client([chain, other.ToMetadataReference()], "PURE003");
+                await Client([Middle(other.ToMetadataReference()), other.ToMetadataReference()], "PURE001");
+                var indirect = Plain("public static class Cost { public static int Price(int x) => Rate.Read(x); }", dll);
+                await Client([indirect.ToMetadataReference(), dll], "PURE003");
+
+                var heavy = Plain(budget).ToMetadataReference();
+                await Client([heavy]);
+                await Client([heavy], "PURE003", "Cost.Price(1) + Cost.Price(2)", location: "Cost.Price(2)");
+            }
 
             CompilationReference SharedRate(string name, string expression, bool selected)
             {
@@ -200,13 +259,16 @@ internal static class References
             return Build(name, text, reference == null ? [] : [reference]);
         }
 
-        CSharpCompilation Build(string name, string text, MetadataReference[] dependencies)
+        CSharpCompilation Build(string name, string text, MetadataReference[] dependencies, bool markers = true)
         {
             var input = CSharpCompilation.Create(name, [CSharpSyntaxTree.ParseText(text, path: name + ".cs")],
                 framework, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, deterministic: true));
             input = input.AddReferences(dependencies);
-            CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(input,
-                out var result, out var generated);
+            Compilation result = input;
+            ImmutableArray<Diagnostic> generated = [];
+            if (markers)
+                CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(input,
+                    out result, out generated);
             var errors = result.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).Concat(generated);
             if (errors.Any()) throw new Exception(string.Join(", ", errors));
             return (CSharpCompilation)result;

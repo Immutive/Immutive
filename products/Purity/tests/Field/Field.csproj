@@ -4,6 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../tools/CheckBody/LeafBody.cs" Link="LeafBody.cs" />
     <Compile Include="../../../Immutability/src/Immutive.Immutability/MarkerGenerator.cs" Link="ImmutabilityMarkerGenerator.cs" />
     <ProjectReference Include="../../src/Immutive.Purity/Immutive.Purity.csproj" />
     <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
