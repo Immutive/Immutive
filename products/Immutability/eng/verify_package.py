@@ -39,6 +39,28 @@ sealed record Snapshot(ImmutableArray<int> Quantities);   // OK
 sealed record Saved(Snapshot Value);                      // OK
 """
 
+# Remove Immutive's assembly opt-in again, retaining a user's own attributes.
+# The alias and generic collection must not hide an explicitly mutable element.
+QUALIFIED_MARKERS = """using System.Collections.Immutable;
+using Immutive.Immutability;
+using OldApp;
+using Edit = Draft<int>;
+
+[assembly: OldApp.ImmutableByDefault]
+[assembly: AssumeImmutable(typeof(Draft<>))]
+
+[OldApp.Mutable] sealed record UserDraft(int[] Items);
+[global::Immutive.Immutability.MutableAttribute] sealed record Draft<T>(T Value);
+[Immutable] sealed record Archive(ImmutableArray<Edit> Values);
+[Immutable] sealed record Clean(ImmutableArray<int> Values);
+[Immutable] sealed record Preview(UserDraft Value);
+
+namespace OldApp {
+    sealed class MutableAttribute : System.Attribute {}
+    sealed class ImmutableByDefaultAttribute : System.Attribute {}
+}
+"""
+
 # One declaration per line so that both diagnostic name and source location are checked.
 HEADER = """using System;
 using System.Collections.Generic;
@@ -472,16 +494,26 @@ def consume(feed, sha256, sdk, tfm, *, verify_defaults=True):
         check(hashlib.sha256(cached.read_bytes()).hexdigest() == sha256, "Restored package differs")
         run("build", "--no-restore", "-c", "Release", "-tl:off", "-v:minimal")
         actual = parse_sarif(json.loads((root / "compiler.sarif").read_text(encoding="utf-8-sig")))
-        if verify_defaults:
-            (root / "Models.cs").write_text(DEFAULT_EXAMPLE)
+
+        def rebuild(label, source, expected):
+            (root / "Models.cs").write_text(source)
             run("build", "--no-restore", "--no-incremental", "-c", "Release", "-tl:off", "-v:minimal")
             build, = json.loads((root / "compiler.sarif").read_text(encoding="utf-8-sig"))["runs"]
             messages = sorted((item["level"], item["ruleId"], item["message"]["text"]) for item in build["results"]
                               if item.get("level") not in ("note", "none"))
-            expected = [("warning", MUTABLE, "History contains mutable state at History.Editor (declared mutable Draft)"),
-                        ("warning", MUTABLE, "Line contains mutable state at Line.Quantities (array int[])")]
-            check(messages == expected, f"Assembly defaults on {tfm}: {messages}")
+            check(messages == expected, f"{label} on {tfm}: {messages}")
+
+        if verify_defaults:
+            rebuild("Assembly defaults", DEFAULT_EXAMPLE, [
+                ("warning", MUTABLE, "History contains mutable state at History.Editor (declared mutable Draft)"),
+                ("warning", MUTABLE, "Line contains mutable state at Line.Quantities (array int[])"),
+            ])
             print(f"PASS immutable defaults on {tfm} (5 types, 2 warnings)")
+            rebuild("Qualified attributes", QUALIFIED_MARKERS, [
+                ("warning", MUTABLE, "Archive contains mutable state at Archive.Values<T> (declared mutable Draft<int>)"),
+                ("warning", UNKNOWN, "Preview contains state whose immutability is unknown at Preview.Value (unverified type UserDraft)"),
+            ])
+            print(f"PASS qualified attributes on {tfm} (2 warnings)")
         return dict(sdk=sdk, tfm=tfm, expected=EXPECTED, actual=actual, counts=counts(actual))
 
 

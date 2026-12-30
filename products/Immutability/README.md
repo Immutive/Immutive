@@ -13,6 +13,8 @@ The published stable version is `1.0.1`. See [checks and compatibility for this 
 - Download the attached `.nupkg` from [GitHub Release 1.0.1](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.1) and verify its SHA-256 against the release notes.
 - To check types by default, try development version `1.1.0-alpha.1`. From `products/Immutability/` at this commit, run `dotnet pack src/Immutive.Immutability -c Release -o ./bin/feed` using .NET SDK 11.0.101. See the [development checks](https://github.com/Immutive/Immutive/blob/main/products/Immutability/quality/README.md#v110-alpha1).
 
+Before upgrading an existing project, [check for attribute name collisions](#upgrade-from-101). The new names enter scope even when you leave assembly-wide checks off.
+
 For the [published alpha](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.0.0-alpha.1), follow the [alpha instructions](https://immutive.github.io/Immutive/Immutability/v/1.0.0-alpha.1/).
 
 In an empty working directory, copy the development package `Immutive.Immutability.1.1.0-alpha.1.nupkg` into `local-feed/`. For the stable version, save `Immutive.Immutability.1.0.1.nupkg` there and set Version below to `1.0.1`.
@@ -109,7 +111,7 @@ Immutable(T) ⇔ ∀ (x, s₀) ∈ Init(T), ∀ s ∈ Reach(x, s₀),
 
 The analyzer approximates the invariant using declared types and fields. A clean result is conditional on the contracts and assumptions below. It does not prove the formula for all executions.
 
-For each type marked `[Immutable]`, use the first applicable row. The analyzer reports at most one warning per type, on the type name. When mutable and unknown state coexist, IMM001 takes precedence. The message shows one cause. Rebuild after each fix to check for other causes. For very complex types, the diagnostic can omit the expanded type name while retaining the path and reason.
+For each type selected by `[Immutable]` or the [assembly default](#check-new-types-by-default), use the first applicable row. The analyzer reports at most one warning per type, on the type name. When mutable and unknown state coexist, IMM001 takes precedence. The message shows one cause. Rebuild after each fix to check for other causes. For very complex types, the diagnostic can omit the expanded type name while retaining the path and reason.
 
 | Result | Condition |
 |---|---|
@@ -119,7 +121,7 @@ For each type marked `[Immutable]`, use the first applicable row. The analyzer r
 
 Order the outcomes as `OK < IMM002 < IMM001`. For `[Immutable]`, take the maximum of the **type’s own result** and those of its instance fields. A struct or a `sealed` class deriving directly from `object` starts at `OK`. Other types start at `IMM002`, including unsealed classes with no fields. A reassignable `ref readonly` field triggers `IMM001`.
 
-For recognized containers and explicitly trusted types, take the maximum over all type arguments, including those on enclosing types, in place of checking internal fields. With no type arguments the result is `OK`.
+For recognized containers and trusted types outside the selection, take the maximum over all type arguments, including those on enclosing types, in place of checking internal fields. With no type arguments the result is `OK`.
 
 Let `D(T)` denote the result for type `T` within the traversal limits.
 
@@ -231,6 +233,14 @@ IMM001 identifies the paths to `Line.Quantities` and `History.Editor`. Mark an e
 - Remove the assembly attribute to start checks only at types marked `[Immutable]`. The same warning severity settings apply. Use Immutive.Purity separately to check whether calculations read the clock or other external state.
 
 ## Adoption
+
+### Upgrade from 1.0.1
+
+Rebuild after changing just the package to `1.1.0-alpha.1`. Without the new assembly attribute, checks still start at `[Immutable]` types. The generator always adds `MutableAttribute` and `ImmutableByDefaultAttribute` to `Immutive.Immutability`.
+
+1. If you import both `OldApp` and `Immutive.Immutability`, existing uses of `[Mutable]` or `[assembly: ImmutableByDefault]` can fail with CS0104. Keep your original meaning by writing `[OldApp.Mutable]` and `[assembly: OldApp.ImmutableByDefault]`. Rebuild and compare your warnings with 1.0.1.
+2. To try the new checks, use `[assembly: global::Immutive.Immutability.ImmutableByDefaultAttribute]` and `[global::Immutive.Immutability.MutableAttribute]` in the example above. Expect IMM001 on `Line` and `History` only. A short name can bind to a local attribute without a compiler error.
+3. To return to 1.0.1, remove both new attributes before restoring the old package version. Check that your explicit `[Immutable]` types are still covered.
 
 ### Migrate from the prototype
 
