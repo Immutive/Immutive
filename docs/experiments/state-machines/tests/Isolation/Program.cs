@@ -39,6 +39,7 @@ internal static class Program
                 await Gate(root.FullName, i, cancel: true);
             }
             await CancelBefore(root.FullName);
+            foreach (var mode in Enum.GetValues<Mode>()) await InterruptBeforeSend(root.FullName, mode);
             CheckDeadline(root.FullName);
             Console.WriteLine("device_count,mode,problem,position,performed,pending,unattempted_pending,unreturned_success");
             foreach (int n in new[] { 1, 2, 8, 32 })
@@ -124,6 +125,34 @@ internal static class Program
         Require(reopened.Targets[blocked].Resume("A").Status == (cancel ? NeedsReview : Completed));
         Require(reopened.Targets[1 - blocked].Current.Version == 2);
         Require(port.Writes[blocked] == 1 && port.Writes[1 - blocked] == 2);
+    }
+
+    static async Task InterruptBeforeSend(string root, Mode mode)
+    {
+        // Simulate an ambiguous local write response after durable admission, before dispatch.
+        string directory = NewFolder(root);
+        var port = new Device(2);
+        var position = new AsyncLocal<int>();
+        using (var stores = new Stores(directory, 2, mode, port))
+        {
+            IndexedFaults.OnPhase = phase =>
+            {
+                if (position.Value == 0 && phase is "intent-committed" or "batch-intent-committed")
+                    throw new IOException("lost-commit-response");
+            };
+            try
+            {
+                await stores.Dispatch((_, _) => { }, i => position.Value = i);
+                throw new InvalidOperationException("Missed committed intent.");
+            }
+            catch (IOException ex) when (ex.Message == "lost-commit-response") { }
+            finally { IndexedFaults.OnPhase = null; }
+        }
+        using var reopened = new Stores(directory, 2, mode, port, reopen: true);
+        Require(reopened.Targets[0].Resume("A").Status == NeedsReview);
+        var expected = mode switch { Mode.Batch => NeedsReview, Mode.Split => NotFound, _ => Completed };
+        Require(reopened.Targets[1].Resume("A").Status == expected);
+        Require(port.Writes[0] == 0 && port.Writes[1] == (mode == Mode.Isolated ? 1 : 0));
     }
 
     static async Task CancelBefore(string root)
