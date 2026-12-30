@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RestorePackagesPath>$(MSBuildProjectDirectory)/obj/packages</RestorePackagesPath>
+    <VersionToTest Condition="'$(VersionToTest)' == ''">1.2.0</VersionToTest>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(VersionToTest)' != '1.2.0'">
+    <DefineConstants>$(DefineConstants);CANDIDATE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.Invariants" Version="[$(VersionToTest)]" />
+  </ItemGroup>
+</Project>

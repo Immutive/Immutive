@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -6,7 +7,7 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace Immutive.Invariants.Generator;
 
-internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] properties, FactoryResources resources, bool generateRules)
+internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] properties, FactoryResources resources, bool generateRules, bool generatePartial)
 {
     private const string Violation = "global::Immutive.Invariants.Violation";
     private const string Collections = "global::System.Collections.Generic";
@@ -23,25 +24,40 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
 
     private readonly List<string>? rules = generateRules ? new() : null;
 
+    private readonly StringBuilder? partialChecks = generatePartial ? new() : null;
+    private readonly string missing = UniqueName(properties, "missing");
+    private readonly Dictionary<string, string>? slots = generatePartial
+        ? properties.Select((p, i) => (p.Name, Field: UniqueName(properties, "__slot" + i))).ToDictionary(p => p.Name, p => p.Field)
+        : null;
+
     internal void AddPredicate(string guard, string call, string code, string[] members)
         => AddCheckCore(guard.Length == 0 ? $"!{call}" : $"{guard} && !{call}",
             rules == null ? null : guard.Length == 0 ? call : $"{guard} ? {call} : (bool?)null",
             code, "", members);
 
-    internal void AddCheck(string condition, string code, string constraint, params string[] members)
-        => AddCheckCore(condition, rules == null ? null : $"!({condition})", code, constraint, members);
+    internal void AddCheck(string condition, string code, string constraint, string member, (int Min, int Max)? range = null)
+        => AddCheckCore(condition, rules == null ? null : $"!({condition})", code, constraint, new[] { member }, range);
 
-    private void AddCheckCore(string condition, string? satisfied, string code, string constraint, string[] members)
+    private void AddCheckCore(string condition, string? satisfied, string code, string constraint, string[] members, (int Min, int Max)? range = null)
     {
         string targets = string.Join(", ", members.Select(n => SymbolDisplay.FormatLiteral(n, true)));
+        string metadata = range is { } bounds
+            ? FormattableString.Invariant($" {{ DeclaredRange = ({bounds.Min}, {bounds.Max}) }}") : "";
         if (rules != null)
         {
             var input = UniqueName(properties, "input");
             var locals = string.Join(" ", members.Select(n => $"var @{n} = {input}.@{n};"));
-            rules.Add($"new({SymbolDisplay.FormatLiteral(code, true)}, [{targets}], static {input} => {{ {locals} return {satisfied}; }})");
+            rules.Add($"new({SymbolDisplay.FormatLiteral(code, true)}, [{targets}], static {input} => {{ {locals} return {satisfied}; }}){metadata}");
         }
         checks.AppendLine($"        if ({condition})");
-        string value = $"new {Violation}({SymbolDisplay.FormatLiteral(code, true)}, [{targets}]{modelArguments}{constraint})";
+        string value = $"new {Violation}({SymbolDisplay.FormatLiteral(code, true)}, [{targets}]{modelArguments}{constraint}){metadata}";
+        if (partialChecks != null)
+        {
+            var ready = string.Join(" && ", members.Select(n => $"this.{slots![n]}.Present"));
+            var failure = resources.HasResources ? value : $"{cache}.Rule{descriptorCount}.Failure[0]";
+            partialChecks.AppendLine($"            if ({ready} && ({condition}))");
+            partialChecks.AppendLine($"                ({errors} ??= new()).Add({failure});");
+        }
         if (resources.HasResources)
         {
             // Keep resource lookup and user-provided label access on the existing failure path.
@@ -118,6 +134,8 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
         source.AppendLine("    }");
         if (rules != null)
             WriteRules(source, fullName, validated, format);
+        if (partialChecks != null)
+            WritePartial(source, fullName, validated, format);
         if (!resources.HasResources)
         {
             source.AppendLine();
@@ -156,6 +174,41 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
         source.AppendLine("}");
         if (capture) source.AppendLine(InputCapture.Recorder);
         return source.ToString();
+    }
+
+    private void WritePartial(StringBuilder source, string fullName, string validated, SymbolDisplayFormat format)
+    {
+        source.AppendLine("    /// <summary>Unchecked proposal. Omit an initializer to leave an argument unspecified.</summary>");
+        source.AppendLine("    public readonly struct Partial");
+        source.AppendLine("    {");
+        foreach (var p in properties)
+        {
+            var inputType = p.Type.ToDisplayString(format) + (Factory.IsRequiredReference(p) ? "?" : "");
+            var slot = slots![p.Name];
+            source.AppendLine($"        private readonly (bool Present, {inputType} Value) {slot};");
+            source.AppendLine("        /// <summary>Supply this argument, even when its value is null or default.</summary>");
+            source.AppendLine($"        public {inputType} @{p.Name} {{ init => {slot} = (true, value); }}");
+        }
+        source.AppendLine("        /// <summary>Checks supplied arguments. Only a complete, valid proposal produces a model.</summary>");
+        source.AppendLine($"        public ({fullName}? Model, {Failures} Violations, {Collections}.IReadOnlyList<string> Missing) Evaluate()");
+        source.AppendLine("        {");
+        source.AppendLine($"            {Collections}.List<string>? {missing} = null;");
+        foreach (var p in properties)
+        {
+            var slot = slots![p.Name];
+            source.AppendLine($"            var @{p.Name} = this.{slot}.Value;");
+            source.AppendLine($"            if (!this.{slot}.Present) ({missing} ??= new()).Add({SymbolDisplay.FormatLiteral(p.Name, true)});");
+        }
+        source.AppendLine($"            if ({missing} is null)");
+        source.AppendLine("            {");
+        source.AppendLine($"                {fullName}.TryCreate({validated}, out var {result}, out var {violations});");
+        source.AppendLine($"                return ({result}, {violations}, []);");
+        source.AppendLine("            }");
+        source.AppendLine($"            {Collections}.List<{Violation}>? {errors} = null;");
+        source.Append(partialChecks);
+        source.AppendLine($"            return (null, {errors} is null ? [] : {errors}.AsReadOnly(), {missing}.AsReadOnly());");
+        source.AppendLine("        }");
+        source.AppendLine("    }");
     }
 
     private void WriteRules(StringBuilder source, string fullName, string validated, SymbolDisplayFormat format)
