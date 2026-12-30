@@ -5,31 +5,33 @@ Build succeeded.
     0 Warning(s)
     0 Error(s)
 
-Time Elapsed 00:00:10.31
+Time Elapsed 00:00:09.93
 runtime=10.0.16 resolution-lookup journal=True group=False bound=False
-construct us=3802.0 alloc_B=328
-device cases=36 generate_us=20934.2
+device key retention: first at 1, protected at 4, expired at 5
+construct us=3812.7 alloc_B=328
+device cases=36 generate_us=32518.4
 mutant=no-fence local=target B-effects=2
 mutant=foreign local=target B-effects=0
-analysis-Known us=4243.1 alloc_B=304
-analysis-None us=2.4 alloc_B=48
-analysis-UnknownRetention us=0.2 alloc_B=72
-normal n=36 us=10416.1/34484.7/337283.9 mean_alloc_B=23589 mean_db_B=24576
-lookup n=36 us=12445.5/47738.4/307698.3 mean_alloc_B=61834 mean_db_B=24576
-resume n=36 us=7896.7/62356.2/377438.1 mean_alloc_B=61203 mean_db_B=24576
-paired lookup/resume min=0.13 median=0.89 max=18.56
+analysis-Known us=1129.4 alloc_B=304
+analysis-None us=3.4 alloc_B=48
+analysis-UnknownRetention us=0.4 alloc_B=72
+normal n=36 us=12509.8/26622.5/216989.0 mean_alloc_B=23696 mean_db_B=24576
+lookup n=36 us=9864.3/46621.1/110735.6 mean_alloc_B=61834 mean_db_B=24576
+resume n=36 us=6635.4/41990.3/100690.8 mean_alloc_B=61203 mean_db_B=24576
+paired lookup/resume min=0.43 median=1.10 max=2.49
 lookupFirst=True lookups=36 retries=4 repairs=20 auto=4
 lookupFirst=False lookups=30 retries=6 repairs=20 auto=6
-construct us=4071.2 alloc_B=360
-import cases=36 generate_us=1150.0
+import key retention: first at 1, protected at 4, expired at 5
+construct us=1769.7 alloc_B=360
+import cases=36 generate_us=789.8
 mutant=no-fence local=target B-effects=2
 mutant=foreign local=target B-effects=0
-analysis-Known us=5.5 alloc_B=56
-analysis-None us=0.5 alloc_B=48
-analysis-UnknownRetention us=0.1 alloc_B=72
-normal n=36 us=9979.2/22331.7/290704.9 mean_alloc_B=25360 mean_db_B=24576
-lookup n=36 us=9530.7/34020.6/399683.1 mean_alloc_B=64910 mean_db_B=24576
-resume n=36 us=9615.1/34363.2/212366.4 mean_alloc_B=64245 mean_db_B=24576
-paired lookup/resume min=0.06 median=1.04 max=2.95
+analysis-Known us=3.2 alloc_B=56
+analysis-None us=0.4 alloc_B=48
+analysis-UnknownRetention us=0.4 alloc_B=72
+normal n=36 us=11687.7/31568.9/127848.4 mean_alloc_B=25467 mean_db_B=24576
+lookup n=36 us=7932.1/61832.3/265684.2 mean_alloc_B=64910 mean_db_B=24576
+resume n=36 us=15524.9/42633.4/125165.5 mean_alloc_B=64245 mean_db_B=24576
+paired lookup/resume min=0.38 median=1.11 max=4.97
 lookupFirst=True lookups=36 retries=4 repairs=20 auto=4
 lookupFirst=False lookups=30 retries=6 repairs=20 auto=6

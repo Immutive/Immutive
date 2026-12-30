@@ -15,6 +15,20 @@ static void Run<S, I, E>(string name, Func<S, I, Decision<S, E>> decide, S initi
     I input, I changed, S expected, E effect)
     where S : notnull where I : notnull where E : notnull
 {
+    // Drop the first send and apply at tick 1. A retry at tick 4 is still covered.
+    foreach (var key in new[] { new RequestKey("B", "order"), new("A", "order"), new("B", "repair") })
+    {
+        var receiver = new Receiver<E>(new(First.Dropped, Trust.Known, 1, false), effect);
+        if (key == new RequestKey("B", "order"))
+            Require(receiver.Apply(key, effect, default) == EffectOutcome.Unknown && receiver.B == 0);
+        foreach (int tick in new[] { 1, 4, 5 })
+        {
+            receiver.Tick = tick;
+            Require(receiver.Apply(key, effect, default) == EffectOutcome.Confirmed);
+            Require(receiver.A + receiver.B == (tick == 5 ? 2 : 1));
+        }
+    }
+    Console.WriteLine($"{name} key retention: first at 1, protected at 4, expired at 5");
     var setup = Meter.Start();
     var machine = new StateMachine<S, I, E>(initial, decide);
     var operation = new Operation<S, I, E>(machine, name,
@@ -233,6 +247,15 @@ sealed class Receiver<E>(History history, E planned, bool normal = false) : Time
     };
     public int Tick, Calls, A, B, Lookups;
     private bool attempted, fenced, applied;
+    private readonly Dictionary<RequestKey, int> firstApplied = new();
+
+    private bool Fresh(RequestKey key)
+    {
+        if (history.Trust == Trust.None) return true;
+        if (firstApplied.TryGetValue(key, out var since) && Tick - since < 4) return false;
+        firstApplied[key] = Tick;
+        return true;
+    }
 
     public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(Tick);
 
@@ -240,8 +263,8 @@ sealed class Receiver<E>(History history, E planned, bool normal = false) : Time
     {
         Calls++;
         if (!EqualityComparer<E>.Default.Equals(effect, planned)) throw new Exception("Unexpected effect");
-        if (key == new RequestKey("A", "order")) A++;
-        else if (key == new RequestKey("B", "repair")) B++;
+        if (key == new RequestKey("A", "order")) { if (Fresh(key)) A++; }
+        else if (key == new RequestKey("B", "repair")) { if (Fresh(key)) B++; }
         else if (key != new RequestKey("B", "order")) throw new Exception("Wrong request");
         else if (!attempted)
         {
@@ -255,7 +278,7 @@ sealed class Receiver<E>(History history, E planned, bool normal = false) : Time
 
     private void Deliver()
     {
-        if (fenced || (applied && history.Trust != Trust.None && Tick < 4)) return;
+        if (fenced || !Fresh(new("B", "order"))) return;
         applied = true;
         B++;
     }
