@@ -10,6 +10,8 @@
 
 Invariants 1.2.0 で個別に規則を確認するには、モデルと呼び出し側を一緒に再ビルドします。既存のファクトリはそのまま使えます。 [変更した項目に関係する規則を調べる](../src/Immutive.Invariants/README.ja.md#変更した項目に関係する規則を調べる)
 
+[入力途中の検査](../src/Immutive.Invariants/README.ja.md#入力途中で判定できる規則を調べる)や宣言した整数範囲の取得には Invariants の直接参照を 1.3.0 に更新し、モデルと利用側を再ビルドします。旧生成コードも使えますが、宣言範囲を取得できません。GeneratePartial を有効にすると Partial とプロパティ名 Evaluate が予約されます。StructuralView の依存下限は 1.0.0 のままです。
+
 ## Invariants 1.1.0 をビルドして使う場合
 
 StructuralView 1.1.0 は引き続き Invariants 1.0.0 から使えます。[受注可能な数量の提案](../src/Immutive.Invariants/README.ja.md#希望に最も近い受注可能な数量を探す)を試すには、ビルドした `Immutive.Invariants` 1.1.0 を直接参照し、モデルと呼び出し側を一緒に再ビルドします。既存の `Create` と `TryCreate` の呼び出しはそのまま使えます。候補が 0 件で `IsComplete == false` なら、受注できる数量があるかは未確定です。利用者が提案を受け入れ、アプリが在庫を再確認するまで元の注文を維持してください。

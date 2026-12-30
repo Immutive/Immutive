@@ -22,6 +22,8 @@
 
 Invariants 1.2.0 では、属性に `GenerateRules = true` を追加すると `DeliveryWindow.Rules` から `Members` に `Start` を含む規則を選べます。`new DeliveryWindow.Input(30, 20)` を各規則の `IsSatisfied` に渡すと、範囲は true、前後関係は false です。確定時はこの入力の `Evaluate()` で全体を検証します。
 
+Invariants 1.3.0 で `GeneratePartial = true` を指定して `new DeliveryWindow.Partial { Start = 61 }.Evaluate()` を呼ぶと、`Missing` に End が残り、範囲違反の `DeclaredRange` は 0～60 を示します。他の規則でさらに制限される場合もあります。0 や null の代入は指定済みです。全項目がそろい、モデルが null 以外の場合だけ受け付けます。
+
 ## ファクトリを選ぶ {#create}
 
 次は `Main` の抜粋です。終了を 20 分に固定し、開始だけを 10 分から 30 分に変えます。

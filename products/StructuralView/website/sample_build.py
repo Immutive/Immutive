@@ -248,9 +248,10 @@ def check_invariants_readme(project):
     pairs = examples("README.md")
     if pairs != examples("README.ja.md"):
         raise ValueError("Invariants README examples or expected results differ between languages")
-    expected = [["20", "Order"], ["RangeAttribute True", "Order False", "Order"]]
+    expected = [["20", "Order"], ["RangeAttribute True", "Order False", "Order"],
+                ["Missing Count", "1..64", "Automatic"]]
     if [output.splitlines() for _, output in pairs] != expected:
-        raise ValueError("Expected the construction and individual rule examples")
+        raise ValueError("Expected the construction, individual rule and partial input examples")
     first = pairs[0][0]
     if not first.index("class Window") < first.index("static void Main()") < first.index("Window.Create("):
         raise ValueError("Define Window before running the README example")

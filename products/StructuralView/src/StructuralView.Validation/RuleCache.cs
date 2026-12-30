@@ -28,6 +28,15 @@ internal sealed class RuleCache
         entries[(path, rule)] = (args, valid);
     }
 
+    private static bool SameRepresentation(decimal left, decimal right)
+    {
+        Span<int> a = stackalloc int[4];
+        Span<int> b = stackalloc int[4];
+        decimal.GetBits(left, a);
+        decimal.GetBits(right, b);
+        return a.SequenceEqual(b);
+    }
+
     // Distinguish signed zero, NaN payloads and decimal scale. Unknown structs are rechecked.
     // 値等価でも規則から区別できる表現は再評価する。
     internal static bool SameInput(object? left, object? right)
@@ -37,7 +46,7 @@ internal sealed class RuleCache
         {
             (double x, double y) => BitConverter.DoubleToInt64Bits(x) == BitConverter.DoubleToInt64Bits(y),
             (float x, float y) => BitConverter.SingleToInt32Bits(x) == BitConverter.SingleToInt32Bits(y),
-            (decimal x, decimal y) => decimal.GetBits(x).AsSpan().SequenceEqual(decimal.GetBits(y)),
+            (decimal x, decimal y) => SameRepresentation(x, y),
             // Include Kind and the ambiguous local-time flag when two clocks show the same ticks.
             // ticks が同じ場合も Kind と夏時間の重複時刻を区別する。
             (DateTime x, DateTime y) => Unsafe.BitCast<DateTime, ulong>(x) == Unsafe.BitCast<DateTime, ulong>(y),
