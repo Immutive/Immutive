@@ -30,9 +30,10 @@ def affected(pairs):
             return ALL
         if status != "D" and path in OFFLINE_CHECKS:
             continue
-        # Purity is checked independently. There is no published site for it.
+        # Development products have their own checks and no published site.
         if documentation(path) or path.startswith(RESEARCH) or path.startswith(
-                ("checks/Immutability/", "checks/Purity/", "products/Purity/")):
+                ("checks/Immutability/", "checks/Purity/", "products/Purity/",
+                 "checks/Optimize/", "products/Optimize/")):
             continue
         root, _, sub = path.partition("/")
         name, _, item = sub.partition("/")

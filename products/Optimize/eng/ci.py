@@ -1,0 +1,93 @@
+"""Exercise the local NuGet from a separate compiler process and a fresh package cache."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/Version")
+FEED = ROOT / "artifacts/feed"
+PACKAGE = f"Immutive.Optimize.{VERSION}.nupkg"
+
+
+def dotnet(*args, cwd=ROOT):
+    result = subprocess.run(["dotnet", *map(str, args)], cwd=cwd, stdout=subprocess.PIPE,
+                            stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+    print(result.stdout, end="", flush=True)
+    result.check_returncode()
+    return result.stdout
+
+
+def require(ok, reason):
+    if not ok:
+        raise RuntimeError(reason)
+
+
+def consumer(work):
+    # The same business code must compile and run before, during and after the reference.
+    app = work / "consumer"
+    dotnet("new", "console", "-f", "net10.0", "--no-restore", "-o", app)
+    (app / "Program.cs").write_text("""using System.Collections.Immutable;
+var rows = Enumerable.Range(1, 200).ToImmutableList();
+Console.WriteLine(Total(rows));
+Console.WriteLine(Total(rows.SetItem(0, 4)));
+static long Total(ImmutableList<int> values) => values.Sum(x => (long)x);
+""", encoding="utf-8")
+
+    def run(label, generated, *flags):
+        output = work / label
+        # The trim case checks generation only, using the restored app without downloading ILLink.
+        restore = ["--no-restore"] if label == "trim" else ["--source", FEED]
+        dotnet("build", "-c", "Release", "--no-incremental", *restore,
+               "-p:EmitCompilerGeneratedFiles=true", f"-p:CompilerGeneratedFilesOutputPath={output}",
+               "-p:TreatWarningsAsErrors=true", *flags, cwd=app)
+        files = list(output.rglob("Immutive.Optimize.g.cs"))
+        require(len(files) == int(generated), f"Unexpected generated files for {label}")
+        result = dotnet(app / "bin/Release/net10.0/consumer.dll", cwd=app)
+        require(result.splitlines() == ["20100", "20103"], f"Wrong result for {label}")
+
+    run("original", False)
+    dotnet("add", "package", "Immutive.Optimize", "--version", VERSION, "--source", FEED, cwd=app)
+    run("auto", True)
+    run("disabled", False, "-p:ImmutiveOptimize=off")
+    run("legacy", False, "-p:LangVersion=13")
+    run("trim", False, "-p:IsTrimmable=true", "-p:EnableTrimAnalyzer=false")
+    dotnet("remove", "package", "Immutive.Optimize", cwd=app)
+    run("removed", False)
+
+
+def main():
+    dotnet("pack", "src/Immutive.Optimize", "-c", "Release", "-o", FEED)
+    with zipfile.ZipFile(FEED / PACKAGE) as archive:
+        required = {"README.md", "README.ja.md", "LICENSE", "build/Immutive.Optimize.targets",
+                    "lib/net10.0/Immutive.Optimize.dll",
+                    "analyzers/dotnet/roslyn5.0/cs/Immutive.Optimize.Generator.dll"}
+        require(required <= set(archive.namelist()), "Missing package assets")
+        spec = ET.fromstring(archive.read("Immutive.Optimize.nuspec"))
+        require(not spec.findall(".//{*}dependency"), "Unexpected consumer dependency")
+    with tempfile.TemporaryDirectory() as folder:
+        work = Path(folder)
+        shutil.copy(ROOT / "global.json", work)
+        os.environ["NUGET_PACKAGES"] = str(work / "cache")
+        for project in ["tests", "examples/Orders"]:
+            dotnet("build", project, "-c", "Release", "--source", FEED, "--no-incremental",
+                   f"-p:RestorePackagesPath={work / 'cache'}", "-p:UseSharedCompilation=false")
+        generated, = (ROOT / "tests/obj/Release/net10.0/generated").rglob("Immutive.Optimize.g.cs")
+        report = generated.read_text(encoding="utf-8-sig")
+        for expected in ["duplicate files", "query or expression tree", "unsupported generic overload",
+                         "WideSum", "op.Extreme", "op.Count", "op.Exists", "op.Sum"]:
+            require(expected in report, f"Missing explanation or plan: {expected}")
+        require("Excluded.cs" not in report, "File exclusion ignored")
+        result = dotnet("tests/bin/Release/net10.0/Contracts.dll")
+        require("PASS OptimizationCounts" in result, "No contract results")
+        demo = dotnet("examples/Orders/bin/Release/net10.0/Orders.dll")
+        require([line.split()[-4] for line in demo.splitlines()] ==
+                ["200000", "200003", "200003", "200003", "200003"], "Unexpected demo results")
+        consumer(work)
+
+
+if __name__ == "__main__":
+    main()

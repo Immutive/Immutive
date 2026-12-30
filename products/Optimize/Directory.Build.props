@@ -1,0 +1,13 @@
+<Project>
+  <PropertyGroup>
+    <Version>0.2.0-beta.1</Version>
+    <Authors>Immutive</Authors>
+    <RepositoryUrl>https://github.com/Immutive/Immutive</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <LangVersion>14.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

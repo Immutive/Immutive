@@ -85,7 +85,7 @@ class ProductPackages(unittest.TestCase):
         for key, product in ci.check_manifest().items():
             with self.subTest(key=key), patch.object(ci.packages, "pack") as pack:
                 ci.verify_package(key)
-                if key in (ci.IMM, ci.PURITY):
-                    pack.assert_not_called()  # Analyzer already consumes its own package.
+                if key in (ci.IMM, ci.PURITY, ci.OPTIMIZE):
+                    pack.assert_not_called()  # Product already consumes its own package.
                 else:
                     self.assertEqual(pack.call_args.kwargs["only"], product["packages"])

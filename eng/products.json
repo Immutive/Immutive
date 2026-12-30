@@ -37,6 +37,12 @@
       "tagPrefix": null,
       "packages": ["Immutive.Purity"],
       "dependsOn": []
+    },
+    "optimize": {
+      "root": "products/Optimize",
+      "tagPrefix": null,
+      "packages": ["Immutive.Optimize"],
+      "dependsOn": []
     }
   }
 }

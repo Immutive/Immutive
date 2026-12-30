@@ -139,6 +139,8 @@ sleep() { :; }
         self.assertEqual(affected(["M", "products/ValueCollections/eng/test_release.py"]), set())
         self.assertEqual(affected(["M", "checks/Immutability/consumer.py"]), set())
         self.assertEqual(affected(["M", "products/Purity/src/PurityAnalyzer.cs"]), set())
+        self.assertEqual(affected(["M", "products/Optimize/README.md"]), set())
+        self.assertEqual(affected(["D", "products/Optimize/eng/ci.py", "A", "products/Invariants/README.md"]), {INV})
         self.assertEqual(affected(["D", "products/Purity/eng/ci.py", "A", "products/Invariants/README.md"]), {INV})
         self.assertEqual(affected(["M", "products/StructuralView/src/Inputs/X.cs"]), {SV, INV})
         self.assertEqual(affected(["M", "products/StructuralView/src/StructuralView/X.cs"]), {SV})

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageId>Immutive.Optimize</PackageId>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <Description>Reuse integer aggregates across edits to immutable lists in ordinary C# LINQ queries. Includes a C# interceptor generator for .NET 10.</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Immutive.Optimize.Generator/Immutive.Optimize.Generator.csproj" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="../Immutive.Optimize.Generator/bin/$(Configuration)/netstandard2.0/Immutive.Optimize.Generator.dll" Pack="true" PackagePath="analyzers/dotnet/roslyn5.0/cs" />
+    <None Update="build/Immutive.Optimize.targets" Pack="true" PackagePath="build/Immutive.Optimize.targets" />
+    <None Include="../../README.md;../../README.ja.md;../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>

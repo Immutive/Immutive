@@ -36,6 +36,8 @@ class Selection(unittest.TestCase):
             ("products/Purity/tests/Program.cs", [r.PURITY]),
             ("products/Purity/eng/ci.py", [r.PURITY]),
             ("checks/Purity/consumer.py", [r.PURITY]),
+            ("products/Optimize/src/Immutive.Optimize.Generator/Generator.cs", [r.OPTIMIZE]),
+            ("products/Optimize/eng/ci.py", [r.OPTIMIZE]),
             ("eng/products.json", all_products),
             ("products/Unknown/src/X.cs", all_products),
             ("products/ValueCollections/../x", all_products),
@@ -167,17 +169,19 @@ class Boundaries(unittest.TestCase):
         with self.assertRaises(ValueError):
             r.manifest(self.root)
 
-    def test_purity_is_checked_but_not_released(self):
-        products = r.check_manifest()
-        self.assertEqual(products[r.PURITY]["packages"], ["Immutive.Purity"])
-        self.assertEqual(products[r.PURITY]["dependsOn"], [])
-        self.assertNotIn(r.PURITY, self.rules)
-        self.assertFalse(r.tag_version(r.PURITY, "1.0.0"))
-        self.assertFalse(r.candidate_version(r.PURITY, "0.1.0-alpha.1"))
-        # Changing a manifest entry alone cannot enable publication.
-        products[r.PURITY]["tagPrefix"] = "purity/v"
-        with patch.object(r, "read", return_value=products), self.assertRaises(ValueError):
-            r.manifest()
+    def test_development_products_are_checked_but_not_released(self):
+        for key, package in ((r.PURITY, "Immutive.Purity"), (r.OPTIMIZE, "Immutive.Optimize")):
+            with self.subTest(key=key):
+                products = r.check_manifest()
+                self.assertEqual(products[key]["packages"], [package])
+                self.assertEqual(products[key]["dependsOn"], [])
+                self.assertNotIn(key, self.rules)
+                self.assertFalse(r.tag_version(key, "1.0.0"))
+                self.assertFalse(r.candidate_version(key, "0.1.0-alpha.1"))
+                # Changing a manifest entry alone cannot enable publication.
+                products[key]["tagPrefix"] = key + "/v"
+                with patch.object(r, "read", return_value=products), self.assertRaises(ValueError):
+                    r.manifest()
 
     def test_reference_rejected(self):
         products = r.check_manifest()
@@ -194,15 +198,16 @@ class Boundaries(unittest.TestCase):
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(source.read_bytes())
         audit = r.audit(products, self.root)
-        self.assertEqual(audit["packages"], 10)
+        self.assertEqual(audit["packages"], 11)
         self.assertEqual(audit["linkedSources"], [])
         self.assertEqual(len(audit["sharedInputs"]), 4)
-        fixes = self.root / r.ROOTS[r.PURITY] / "src/Immutive.Purity.CodeFixes/Immutive.Purity.CodeFixes.csproj"
-        original = fixes.read_text()
-        fixes.write_text(original.replace("<IsPackable>false", "<IsPackable>true"))
-        with self.assertRaises(ValueError):
-            r.audit(products, self.root)
-        fixes.write_text(original)
+        for key, name in ((r.PURITY, "Immutive.Purity.CodeFixes"), (r.OPTIMIZE, "Immutive.Optimize.Generator")):
+            helper = self.root / r.ROOTS[key] / "src" / name / (name + ".csproj")
+            original = helper.read_text()
+            helper.write_text(original.replace("<IsPackable>false", "<IsPackable>true"))
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                r.audit(products, self.root)
+            helper.write_text(original)
         src = self.root / r.SV_ROOT / "src"
         for project, effect in (
             ("Immutive.Invariants", ("../Inputs/RuleMessage.cs", "../StructuralView/RuleMessage.cs")),
@@ -220,7 +225,7 @@ class Boundaries(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     r.audit(products, self.root)
                 path.write_text(original)
-        for key in (r.IMM, r.PURITY):
+        for key in (r.IMM, r.PURITY, r.OPTIMIZE):
             target = next((self.root / r.ROOTS[key] / "src").glob("*/*.csproj"))
             initial = target.read_text()
             for edge in ('<PackageReference Include="Immutive.ValueCollections" />',
