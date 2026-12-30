@@ -1,0 +1,9 @@
+SDK 10.0.405, reference pack 10.0.16
+Models: no build errors
+Decisions: 4 x PURE003 (Device, Edit, Import, Report)
+HiddenClock: 4 x PURE001 (Device, Edit, Import, Report)
+Mutable: 5 x IMM001 (Catalog.Buffer, Order.Buffer, SaveOrder.Value.Buffer, Station.Buffer, Totals.Buffer)
+Tuple: no build errors
+StrictTuple: 4 x PURE002 (Device, Edit, Import, Report)
+Projection agreed on 271 examples (37 accepted, 234 rejected).
+Expected diagnostics confirmed. Purity of the typed decisions remains unverified.
