@@ -72,6 +72,8 @@ List, set, dictionary, ordered dictionary, stack, and queue interfaces extend th
 
 Use `Equals` or `object.Equals` for interface-typed values. The bundled analyzer reports accidental built-in `==` / `!=` reference comparisons as **VC001**. Use `ReferenceEquals` for intentional identity checks. **VC002** reports discarded immutable updates; **VC003** reports discarded snapshot or builder creation via library methods. All three are errors by default. Retain the result or use an explicit discard when intentional. See [diagnostics](docs/en/package.md#analyzer).
 
+To keep both items, use `ValueList<int> values = [1, 2];`. In `new ValueList<int>(new[] { 1 }) { 2 }`, the initializer discards the result of `Add(2)`. The development analyzer reports VC002 on `2`. Release 1.1.2 silently keeps only `1`.
+
 ### Choose storage for the workload
 
 - Read-mostly arrays and lists: start with `ValueArray<T>` for indexed reads; use `ValueList<T>` when frequent edits or retained versions make whole-array copies expensive.

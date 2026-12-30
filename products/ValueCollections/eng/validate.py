@@ -248,6 +248,7 @@ def check_consumer(version: str, package_source: Path | str = ARTIFACTS, *,
         program = work / "Program.cs"
         packed_contracts = """
 Recipes.Verify();
+AnalyzerValidCases.ValidInitializers();
 System.Collections.Immutable.IImmutableDictionary<int, string> ordered =
     new ValueOrderedDictionary<int, string>([new(2, "two"), new(1, "one")]);
 var orderedUpdate = ordered.SetItems([new(2, "updated"), new(3, "three")])

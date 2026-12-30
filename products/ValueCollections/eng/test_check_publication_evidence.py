@@ -3,7 +3,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
-from check_publication_evidence import DOCS, check_freshness, committed_inputs, load_rows, ratio, render_competitive
+from check_publication_evidence import ANALYZER, DOCS, check_freshness, committed_inputs, load_rows, ratio, render_competitive
 
 
 class PublicationEvidenceTests(unittest.TestCase):
@@ -49,6 +49,8 @@ class PublicationEvidenceTests(unittest.TestCase):
             git("init")
             (root / "src").mkdir()
             (root / "src/code.cs").write_text("original")
+            (root / ANALYZER).mkdir()
+            (root / ANALYZER / "rule.cs").write_text("original")
             (root / "Directory.Build.props").write_text("<Version>1.0.0-rc.1</Version>")
             base = commit()
             reference = committed_inputs(root)
@@ -56,7 +58,9 @@ class PublicationEvidenceTests(unittest.TestCase):
             (root / "Directory.Build.props").write_text("<Version>1.0.0</Version>")
             commit()
             check_freshness(root, reference)
-            for path, content in (("src/code.cs", "changed"), ("Directory.Build.targets", "changed"), ("benchmarks/new.cs", "new experiment"),
+            self.assertIn(ANALYZER, reference)
+            for path, content in (("src/code.cs", "changed"), (ANALYZER + "/rule.cs", "changed"),
+                                  ("Directory.Build.targets", "changed"), ("benchmarks/new.cs", "new experiment"),
                                   ("Directory.Build.props", "<Version>1.0.0</Version><Optimize>false</Optimize>")):
                 git("reset", "--hard", base)
                 target = root / path

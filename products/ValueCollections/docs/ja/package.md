@@ -30,6 +30,10 @@ VC001・VC002・VC003は既定でエラーです。VC001は1.0.0では警告だ�
 
 VC002はライブラリの値コレクション型とライブラリ自身の更新用拡張メソッドに対する不変更新の戻り値を破棄した場合（直接の条件付き呼び出しを含む）のエラーです。戻り値を保持する（`values = values.Add(item)`）か、意図的な破棄を明示（`_ = values.Add(item)`）します。Builderの更新、標準不変インターフェース型からの呼び出し、ref/out引数のあるメソッド、外部メソッド・外部拡張メソッドはこの診断の対象外です。
 
+開発版では、C# のコレクション初期化子が暗黙に呼ぶ不変更新の `Add` も要素ごとに VC002 で検出します。公開済みの 1.1.2 ではこの誤りを検出できません。たとえば `var values = new ValueList<int>(new[] { 1 }) { 2 };` には `1` だけが残ります。初期化子が `Add(2)` の返すスナップショットを破棄するため、エラーは `2` を指します。`Items` が `IValueList<int>` 型の場合の `new Model { Items = { 2 } }` でも同じです。
+
+両方の値をコンストラクターに渡すには `var values = new ValueList<int>(new[] { 1, 2 });` と書きます。C# 12 以降なら `ValueList<int> values = [1, 2];` でも両方の値が残ります。既存の値を編集するときは `values = values.SetItem(0, 3);` として結果の `[3, 2]` を保持します。変更可能な Builder では `var values = new ValueListBuilder<int> { 1, 2 }.Build();` のように初期化子が使えます。
+
 VC003は、ライブラリのスナップショット構築・変換（`Build`、`ToValue*`、`SelectToValueArray`、コレクションファクトリー）と `ToBuilder` の戻り値の直接破棄を検出します。`ToValueLookup`、`ToValueMultiSet`、両方の Builder の `Build()`、`ValueMultiSet` のファクトリーも対象です。戻り値を保持するか意図的な破棄を明示します。直接のコンストラクター式、`MoveToImmutable`、`UnsafeMoveFrom`、ref/out引数のあるメソッド、外部メソッドはVC003の対象外です。Analyzerは所有権の独占や要素の深い不変性を証明しません。移行時には.editorconfigで `dotnet_diagnostic.VC001.severity = warning` などの設定もできますが、明示的に正しい操作を記述することを推奨します。
 
 1.1.0 以降では、条件付きアクセスが続く式でも最後の戻り値を破棄すると VC002 または VC003 が出ます。たとえば `ValueLookup<int, int>?[]? groups` が null または要素数 1 以上のとき、`groups?[0]?.RemoveKey(1);` は元のグループを変更しません。更新結果を使うには `var updated = groups?[0]?.RemoveKey(1);` とし、意図して破棄するときは `_ = groups?[0]?.RemoveKey(1);` と明示します。

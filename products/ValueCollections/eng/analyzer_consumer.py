@@ -23,6 +23,17 @@ internal readonly struct ExternalNumberCollection : IValueCollection<int>
 
 internal static class AnalyzerValidCases
 {
+    internal static void ValidInitializers()
+    {
+        var values = new ValueList<int>(new[] { 1, 2 });
+        values = values.SetItem(0, 3);
+        _ = values.SetItem(0, 4);
+        var nested = new List<ValueList<int>> { values.Add(5) };
+        var built = new ValueListBuilder<int> { 1, 2 }.Build();
+        if (values.Count != 2 || values[0] != 3 || values[1] != 2 ||
+            nested[0].Count != 3 || nested[0][2] != 5 || built.Count != 2 || built[1] != 2)
+            throw new InvalidOperationException("Initializer or immutable update lost an item.");
+    }
     internal static void ValidUpdates(IValueList<int> value, ValueListBuilder<int> builder)
     {
         value = value.Add(1);
@@ -164,6 +175,19 @@ internal static class IgnoredUpdateExtension
 internal static class IgnoredUpdateConditional
 {
     internal static void Update(IValueList<int> value) { value?.Add(1); }
+}
+""",
+    "IgnoredUpdateInitializer.cs": """using Immutive.ValueCollections;
+internal static class IgnoredUpdateInitializer
+{
+    internal static ValueList<int> Create() => new ValueList<int>(new[] { 1 }) { 2 };
+}
+""",
+    "IgnoredUpdateMemberInitializer.cs": """using Immutive.ValueCollections;
+internal sealed class IgnoredUpdateMemberInitializer
+{
+    internal IValueList<int> Items { get; } = ValueList<int>.Empty;
+    internal static IgnoredUpdateMemberInitializer Create() => new IgnoredUpdateMemberInitializer { Items = { 2 } };
 }
 """,
     "IgnoredUpdate.cs": """using Immutive.ValueCollections;
