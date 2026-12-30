@@ -1,0 +1,18 @@
+PASS immutable defaults on net10.0 (5 types, 2 warnings)
+PASS qualified attributes on net10.0 (2 warnings)
+PASS immutable defaults on net11.0 (5 types, 2 warnings)
+PASS qualified attributes on net11.0 (2 warnings)
+{"cases": 284, "expected": 154, "actual": 154, "false_positives": 0, "false_negatives": 0, "wrong_rule": 0}
+10.0.405 control [('warning', 'IMM001', 'History contains mutable state at History.Editor (declared mutable Draft)'), ('warning', 'IMM001', 'Line contains mutable state at Line.Quantities (array int[])')]
+10.0.405 legacy []
+10.0.405 qualified [('warning', 'IMM001', 'History contains mutable state at History.Editor (declared mutable Draft)'), ('warning', 'IMM001', 'Line contains mutable state at Line.Quantities (array int[])')]
+11.0.101 control [('warning', 'IMM001', 'History contains mutable state at History.Editor (declared mutable Draft)'), ('warning', 'IMM001', 'Line contains mutable state at Line.Quantities (array int[])')]
+11.0.101 legacy []
+11.0.101 qualified [('warning', 'IMM001', 'History contains mutable state at History.Editor (declared mutable Draft)'), ('warning', 'IMM001', 'Line contains mutable state at Line.Quantities (array int[])')]
+Immutive.Purity.1.0.0-beta.6.nupkg 82063b522d447a81ff078956ebcda02728ce1b7c1f961fcd289264a07ac92622 c3feb1b6030b9968b5c1870c2428cc2eedd0efed3be0ea317700b3cf5734e090
+Immutive.Immutability.1.0.1.nupkg b7cd01280642c4a7e91a919cf672c6b0dca865d29863626eccbc6fcc8643a1d2 1c888273c1f481a3188894da8c3d171d4844d48c56f134396f66e35da54a693c
+Immutive.Immutability.1.1.0-alpha.1.nupkg e772abbc8078a98c6362660b95b7407229a2029dab6bbee0fa962d88d699b8ca 10115b8ab9565f45a8464a64d2ce9d3867c6478ef3db8b9db9756cb3d982a9cf
+10.0.405 1.1.0-alpha.1 combined []
+10.0.405 1.1.0-alpha.1 combined edits [('error', 'PURE001', 24), ('warning', 'IMM001', 16)]
+11.0.101 1.1.0-alpha.1 combined []
+11.0.101 1.1.0-alpha.1 combined edits [('error', 'PURE001', 24), ('warning', 'IMM001', 16)]
