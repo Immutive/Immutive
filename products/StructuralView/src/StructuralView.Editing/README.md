@@ -20,6 +20,21 @@ With `[GenerateInvariantFactory]`, the generated editor rebuilds through `Create
 
 [Quality report for 1.1.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Editing-1.1.0)
 
+## Identify a single field edit in development builds
+
+When only the shipping fee changes, a displayed total that depends solely on item quantities can stay as it is. Mark the draft used for the previous calculation.
+
+```csharp
+var before = edit.CaptureCheckpoint();
+var fee = edit.Fields.Fee;
+fee.Set(6m);
+bool onlyFee = edit.GetSingleChangedFieldId(before) == fee.Id;
+```
+
+Changing the fee from 5 to 6 makes `onlyFee` true. In a table the ID identifies a column across all rows. Expect `null` for zero or multiple edits, failed conversions, row operations, batches including rollbacks, history navigation, `Refresh()`, starting a save or a different draft. Fall back to the usual calculation in those cases.
+
+Custom bindings must map each slot to a unique field ID within its scope, as generated editors do. The ID describes the draft edit. A factory can change other fields when building the model. A checkpoint keeps neither the model nor the edit history alive. It makes no guarantees about validation results or external data. Use normal validation for saves and call `Refresh()` when external conditions change.
+
 ## Reuse row positions in development builds
 
 Keep calling `edit.Fields.Items.ByKey(7)`. With matching development builds of Core and Editing and C# 14, the generator selects `EditScope.IndexedRows` automatically for eligible tables. You need neither Immutive.Optimize nor the Immutive.Immutability `[Immutable]` attribute. StructuralView 1.1.0 uses ordinary lookups.

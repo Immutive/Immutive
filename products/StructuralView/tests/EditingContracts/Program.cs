@@ -161,7 +161,125 @@ static void CheckInput()
     Reject(() => note.TryGetInputValue(out _));
 }
 
+static async Task CheckCheckpoints()
+{
+    var source = new Shipment(new(10, 20), [new(7, 5m, 1), new(8, 4m, 2)], 5m, "box");
+    var edit = Shipment.StructureSchema.BeginEdit(source);
+    var fee = edit.Fields.Fee;
+    var table = edit.Fields.Parcels;
+    var price = table.ByKey(7).Price;
+    var before = edit.CaptureCheckpoint();
+    var other = Shipment.StructureSchema.BeginEdit(source).CaptureCheckpoint();
+    fee.Set(5.00m);
+    Check(edit.GetSingleChangedFieldId(before) == null, "Equivalent input publishes no change");
+    fee.Set(6m);
+    Check(edit.GetSingleChangedFieldId(before) == fee.Id &&
+        edit.GetSingleChangedFieldId(other) == null && edit.GetSingleChangedFieldId(default) == null,
+        "The checkpoint belongs to this draft, even with a shared baseline");
+    var next = edit.CaptureCheckpoint();
+    price.Set(7m);
+    Check(edit.GetSingleChangedFieldId(next) == table.ByKey(8).Price.Id &&
+        edit.GetSingleChangedFieldId(before) == null, "One column, no row identity or missed edit");
+    before = edit.CaptureCheckpoint();
+    price.Revert();
+    Check(edit.GetSingleChangedFieldId(before) == price.Id, "Single field revert");
+
+    before = edit.CaptureCheckpoint();
+    price.SetInput("-", _ => (false, 0m));
+    var pending = edit.CaptureCheckpoint();
+    fee.Set(7m);
+    Check(edit.GetSingleChangedFieldId(pending) == null, "Pending conversion plus a different edit");
+    pending = edit.CaptureCheckpoint();
+    price.Set(8m);
+    Check(edit.GetSingleChangedFieldId(before) == null && edit.GetSingleChangedFieldId(pending) == null,
+        "Correcting input must not hide changes made while it was invalid");
+
+    void Unknown(Action action)
+    {
+        var mark = edit.CaptureCheckpoint();
+        action();
+        Check(edit.GetSingleChangedFieldId(mark) == null, "Expected full processing");
+    }
+    Unknown(() => table.Move(7, 1));
+    Unknown(() => table.Add(new(9, 1m, 1)));
+    Unknown(() => table.Remove(9));
+    Unknown(() => edit.Batch(f => f.Fee.Set(8m)));
+    before = edit.CaptureCheckpoint();
+    fee.Set(9m);
+    try { edit.Batch(f => { f.Fee.Set(10m); throw new FormatException(); }); }
+    catch (FormatException) { }
+    Check(fee.Value == 9m && edit.GetSingleChangedFieldId(before) == null,
+        "A rollback restores the revision but invalidates earlier evidence");
+    Unknown(() => { fee.Set(10m); edit.Refresh(); });
+    before = edit.CaptureCheckpoint();
+    edit.ObserveExternal(source with { Fee = 100m });
+    edit.ObserveExternal(source);
+    fee.Set(9m);
+    Check(edit.GetSingleChangedFieldId(before) == null, "A withdrawn external update also invalidates a checkpoint");
+    edit.EnableHistory(4);
+    fee.Set(11m);
+    Unknown(() => Check(edit.Undo(), "Undo"));
+    Unknown(() => Check(edit.Redo(), "Redo"));
+    var mark = edit.CaptureCheckpoint();
+    void Reenter(object? sender, EventArgs args)
+    {
+        edit.Changed -= Reenter;
+        Check(edit.GetSingleChangedFieldId(mark) == fee.Id, "Observer sees the published field");
+        price.Set(10m);
+    }
+    edit.Changed += Reenter;
+    fee.Set(12m);
+    Check(edit.GetSingleChangedFieldId(mark) == null, "Reentrant observer published another change");
+
+    before = edit.CaptureCheckpoint();
+    fee.Set(13m);
+    Check(await edit.CommitAsync((value, _) =>
+    {
+        Check(edit.GetSingleChangedFieldId(before) == null, "Saving");
+        return Task.FromResult<Shipment?>(value);
+    }), "Commit");
+    edit.Fields.Fee.Set(14m);
+    Check(edit.GetSingleChangedFieldId(before) == null, "New baseline");
+}
+
+static void CheckWritePaths()
+{
+    var source = new Shipment(new(10, 20), [new(7, 5m, 1), new(8, 4m, 2)], 5m, "box");
+    var edit = Shipment.StructureSchema.BeginEdit(source);
+    var note = edit.Fields.Note;
+    var first = edit.Fields.Parcels.ByKey(7).Quantity;
+    var second = edit.Fields.Parcels.ByKey(8).Quantity;
+
+    static long Allocated(Action<int> write)
+    {
+        for (int i = 0; i < 64; i++) write(i);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 512; i++) write(i);
+        return (GC.GetAllocatedBytesForCurrentThread() - start) / 512;
+    }
+
+    long same = Allocated(i => note.Set(i % 2 == 0 ? "A" : "B"));
+    long rows = Allocated(i => (i % 2 == 0 ? first : second).Set(3 + i % 4));
+    Check(first.Value == 5 && second.Value == 6, "Row bindings keep their own values");
+    Console.WriteLine($"Repeated field {same} B, same column across rows {rows} B");
+    Check(same < 128 && rows < 256, "Repeated writes must not resolve a fresh schema path per edit");
+    edit.Fields.Parcels.Remove(7);
+    try { first.Set(42); throw new Exception("A removed row accepted a write"); }
+    catch (InvalidOperationException) { }
+
+    var pair = WindowPair.StructureSchema;
+    var fields = WindowPair.StructureFields;
+    var restricted = pair.Transform(fields.Second,
+        window => window.Without(window.GetField<int>(nameof(DeliveryWindow.Start))))
+        .BeginEdit(new(new(1, 4), new(2, 5)));
+    restricted.Fields.First.Start.Set(2);
+    try { restricted.Fields.Second.Start.Set(3); throw new Exception("Reused a sibling's binding"); }
+    catch (ArgumentException) { }
+}
+
 CheckInput();
+CheckWritePaths();
+await CheckCheckpoints();
 CheckRowRevert();
 await CheckOrders(args.Contains("--measure-reflection"));
 await ValueListContracts.Run();
@@ -981,3 +1099,6 @@ internal sealed class ValidationReply(Action onRead, EditProblem[] problems) : I
     }
     System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
 }
+
+[GenerateStructureSchema("window-pair"), GenerateStructureEdits]
+internal sealed record WindowPair(DeliveryWindow First, DeliveryWindow Second);

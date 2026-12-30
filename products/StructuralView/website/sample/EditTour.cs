@@ -210,9 +210,18 @@ internal static class EditTour
         if (!edit.HasInvalidInput || edit.Problems.Count != 0)
             throw new InvalidOperationException("Defer the sum until every input converts.");
         first.Set(5);
-        edit.Fields.Capacity.Set(8);
-        if (edit.Problems.Count != 0)
-            throw new InvalidOperationException("Raising capacity should clear all three diagnostics.");
+
+        // <snippet editCheckpoint>
+        var before = edit.CaptureCheckpoint();
+        var capacityField = edit.Fields.Capacity;
+        capacityField.Set(8);
+        bool onlyCapacity = edit.GetSingleChangedFieldId(before) == capacityField.Id;
+        // </snippet>
+        if (!onlyCapacity || edit.Problems.Count != 0)
+            throw new InvalidOperationException("Raising capacity alone should clear all three diagnostics.");
+        first.Set(6);
+        if (edit.GetSingleChangedFieldId(before) != null)
+            throw new InvalidOperationException("Two edits cannot be attributed to a single field.");
     }
 
     private static void CheckUnits()

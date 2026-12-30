@@ -75,7 +75,7 @@ public partial class EditSession<T, TFields> where T : class
         // Keep the session's ID counter monotone across branches of the history.
         // 履歴を戻しても追加行の識別子は再利用しない。
         draft.Root = target.Value?.Copy();
-        draft.Revision++;
+        draft.Advance();
         cleanRows?.Clear();
         previewRules?.Clear();
         InvalidateCheck();
@@ -93,6 +93,7 @@ public partial class EditSession<T, TFields> where T : class
         RequireIdle();
         var next = ReferenceEquals(latest, Original) ? null : latest;
         if (ReferenceEquals(ExternalUpdate, next)) return;
+        draft.Tracking = null;
         ExternalUpdate = next;
         InvalidateCheck();
         Notify();

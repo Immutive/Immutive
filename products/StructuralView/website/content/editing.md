@@ -96,6 +96,16 @@ Queues 41 and 9 need 5 and 3 slots in a pool of 7. Report **one overrun** and ma
 
 When upgrading, rebuild the model project with the matching generator. Older generated fields cannot resolve these paths. If any path fails to resolve, the whole set produces one restricted diagnostic with no message. Skip navigation when you cannot identify an authorized cell.
 
+### Did only the capacity change? {#checkpoint}
+
+In [EditTour.cs]({{github}}/website/sample/EditTour.cs), the queues still need **8 slots**. A display that sums only the allocations can keep that total when the user edits the capacity alone.
+
+{{code:editCheckpoint}}
+
+`onlyCapacity` is **true**. The limit check still needs the new capacity. Changing queue 41’s allocation as well makes [`GetSingleChangedFieldId`](../api/editing-editsession-2/#member-getsinglechangedfieldid) return `null` for the same [checkpoint](../api/editing-editcheckpoint/).
+
+Take a [checkpoint](../api/editing-editsession-2/#member-capturecheckpoint) with the result you plan to reuse. Use the usual calculation when you get `null`, including after no edit, multiple edits, invalid input, a batch, Undo, Redo or `Refresh()`. A table field ID identifies a column across all rows. Check validation and external dependencies separately.
+
 ## Enter seconds and store integer milliseconds {#units}
 
 **1,500 ms appears as 1.5 s. Enter 2.25 s and the draft holds 2,250 ms.** The original still holds 1,500 ms. Register the two typed functions in [EditConversions](../api/editing-editconversions/). Formatting only affects display.

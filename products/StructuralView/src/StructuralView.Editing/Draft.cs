@@ -49,6 +49,12 @@ internal sealed class Node
     };
 }
 
+// A checkpoint can outlive the editor. The identity must never point back to its draft.
+internal sealed class EditTracking
+{
+    internal string? FieldId;
+}
+
 internal sealed class Draft(DefinitionContext context, Action notify)
 {
     internal DefinitionContext Context => context;
@@ -60,6 +66,8 @@ internal sealed class Draft(DefinitionContext context, Action notify)
     internal bool BatchEdited;
     internal bool BatchNotify;
     internal long Revision;
+    internal EditTracking? Tracking;
+    internal DefinitionPath? LastWritePath;
     internal int NextId;
 
     internal void Check(bool write = false)
@@ -68,9 +76,19 @@ internal sealed class Draft(DefinitionContext context, Action notify)
         if (write && Saving) throw new InvalidOperationException("Saving is in progress.");
     }
 
-    internal void Publish()
+    internal void Advance(Engine.FieldDefinition? field = null)
     {
+        if (Tracking != null)
+        {
+            if (field == null || Revision == long.MaxValue) Tracking = null;
+            else Tracking.FieldId = field.Reference.FieldId.Value;
+        }
         Revision++;
+    }
+
+    internal void Publish(Engine.FieldDefinition? field = null)
+    {
+        Advance(field);
         if (Batching) BatchEdited = true;
         else notify();
     }
@@ -143,12 +161,20 @@ internal sealed class Cursor(Draft draft, DefinitionPath path, Cursor? parent = 
         DefinitionPath child = repeated ? new([.. path.Steps, id, null]) : new([.. path.Steps, id]);
         return new(draft, child, this, slot);
     }
-    internal DefinitionPath CheckField(string id)
+    internal (DefinitionPath Path, Engine.FieldDefinition Field) CheckField(string id)
     {
         draft.Check(true);
-        var field = FieldPath(id);
-        draft.Context.Find(field);
-        return field;
+        // DefinitionContext caches resolutions by path identity. Share one definition
+        // across row cursors, never the row guard, slot, key or edited value.
+        var last = draft.LastWritePath;
+        if (id.Length != 0 && last != null && last.Steps.Length == path.Steps.Length + 1 &&
+            last.Steps[^1] == id && last.Steps.AsSpan(0, path.Steps.Length).SequenceEqual(path.Steps))
+            return (last, draft.Context.Find(last));
+
+        var next = FieldPath(id);
+        var field = draft.Context.Find(next);
+        draft.LastWritePath = next;
+        return (next, field);
     }
 
     internal Cursor Child(int id, Action<int, ISequence?>? guard = null) => new(draft, path, this, id, guard);
