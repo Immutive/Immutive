@@ -8,10 +8,10 @@ Two lists can be equal even if they use different storage. They need the same el
 
 ## Quick start
 
-In a new .NET 10 console project, save the `.nupkg` from [GitHub Release 1.1.2](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2) in `./packages`. See the [1.1.2 quality report](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.2) for the matching package and checks.
+In a new .NET 10 console project, save the `.nupkg` from [GitHub Release 1.1.3](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.3) in `./packages`. See the [1.1.3 quality report](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.3) for the matching package and checks.
 
 ```sh
-dotnet package add Immutive.ValueCollections --version 1.1.2 --source ./packages
+dotnet package add Immutive.ValueCollections --version 1.1.3 --source ./packages
 ```
 
 Replace `Program.cs` with the example below. Run `dotnet run` and look for `Immutive.ValueCollections quick start passed.`
@@ -72,7 +72,7 @@ List, set, dictionary, ordered dictionary, stack, and queue interfaces extend th
 
 Use `Equals` or `object.Equals` for interface-typed values. The bundled analyzer reports accidental built-in `==` / `!=` reference comparisons as **VC001**. Use `ReferenceEquals` for intentional identity checks. **VC002** reports discarded immutable updates; **VC003** reports discarded snapshot or builder creation via library methods. All three are errors by default. Retain the result or use an explicit discard when intentional. See [diagnostics](docs/en/package.md#analyzer).
 
-To keep both items, use `ValueList<int> values = [1, 2];`. In `new ValueList<int>(new[] { 1 }) { 2 }`, the initializer discards the result of `Add(2)`. The development analyzer reports VC002 on `2`. Release 1.1.2 silently keeps only `1`.
+To keep both items, use `ValueList<int> values = [1, 2];`. In `new ValueList<int>(new[] { 1 }) { 2 }`, the initializer discards the result of `Add(2)`. The analyzer in 1.1.3 reports VC002 on `2`. Release 1.1.2 silently keeps only `1`.
 
 ### Choose storage for the workload
 

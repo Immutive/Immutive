@@ -8,10 +8,10 @@
 
 ## クイックスタート
 
-新しい .NET 10 コンソールプロジェクトを用意し、[GitHub Release 1.1.2](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2) の `.nupkg` をプロジェクト直下の `./packages` に置きます。[1.1.2 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.2)で対象パッケージと検査内容を確認できます。
+新しい .NET 10 コンソールプロジェクトを用意し、[GitHub Release 1.1.3](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.3) の `.nupkg` をプロジェクト直下の `./packages` に置きます。[1.1.3 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.3)で対象パッケージと検査内容を確認できます。
 
 ```sh
-dotnet package add Immutive.ValueCollections --version 1.1.2 --source ./packages
+dotnet package add Immutive.ValueCollections --version 1.1.3 --source ./packages
 ```
 
 `Program.cs` を次のコードに置き換え、`dotnet run` を実行します。`Immutive.ValueCollections quick start passed.` と表示されれば成功です。
@@ -72,7 +72,7 @@ List、Set、Dictionary、OrderedDictionary、Stack、Queueのインターフェ
 
 インターフェース型の値は `Equals` または `object.Equals` で比較します。同梱Analyzerの **VC001** は、組み込みの `==`／`!=` が参照比較になる場合にエラーを報告します。参照同一性を比較する意図がある場合は `ReferenceEquals` を使います。**VC002** は不変更新結果の破棄、**VC003** はライブラリのメソッドによるスナップショットやBuilderの構築結果の破棄を検出します。いずれも既定でエラーです。戻り値を保持するか、意図的な破棄を明示します。[診断の詳細](docs/ja/package.md#analyzer)を参照してください。
 
-両方の値を残すには `ValueList<int> values = [1, 2];` と書きます。`new ValueList<int>(new[] { 1 }) { 2 }` では初期化子が `Add(2)` の結果を破棄します。開発版の Analyzer は `2` の位置に VC002 を報告します。公開済みの 1.1.2 では診断が出ず、`1` だけが残ります。
+両方の値を残すには `ValueList<int> values = [1, 2];` と書きます。`new ValueList<int>(new[] { 1 }) { 2 }` では初期化子が `Add(2)` の結果を破棄します。1.1.3 の Analyzer は `2` の位置に VC002 を報告します。1.1.2 では診断が出ず、`1` だけが残ります。
 
 ### 利用パターンに応じた実装の選択
 
