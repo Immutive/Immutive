@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsTestProject>true</IsTestProject>
+    <AssemblyName>Quartz.Tests.Unit</AssemblyName>
+    <SignAssembly>true</SignAssembly>
+    <AssemblyOriginatorKeyFile>../up/quartz.net.snk</AssemblyOriginatorKeyFile>
+    <NuGetAudit>false</NuGetAudit>
+    <NoWarn>CS0618;CS8002</NoWarn>
+    <Src>../up/src/Quartz.Tests.Unit</Src>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="NUnit.Framework" />
+    <Using Include="AwesomeAssertions" />
+    <Compile Include="$(Src)/SerializationTestSupport.cs;$(Src)/TestTimeZones.cs" />
+    <Compile Include="$(Src)/Impl/Calendar/HolidayCalendarTest.cs;$(Src)/Impl/Calendar/CalendarChainingTest.cs;$(Src)/Impl/Calendar/CalendarDstTests.cs;$(Src)/Impl/Calendar/CalendarTimeZoneEqualityTest.cs;$(Src)/Impl/Calendar/CalendarBinarySerializationContractTest.cs" />
+    <PackageReference Include="NUnit" Version="5.0.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="AwesomeAssertions" Version="9.6.0" />
+    <PackageReference Include="TimeZoneConverter" Version="7.1.0" />
+    <ProjectReference Include="../base/src/Quartz.Serialization.Newtonsoft/Quartz.Serialization.Newtonsoft.csproj" />
+  </ItemGroup>
+</Project>
