@@ -41,6 +41,7 @@ public sealed class Spec<S,I,E> where S : notnull where I : struct, Enum where E
 {
     internal sealed record Rule(I Input, IntentKind Kind, Func<S,Decision<S,Intent<E>>> Apply);
     private readonly ImmutableArray<Rule> rules;
+    private readonly Dictionary<I,Rule> index;
     private readonly StateMachine<S,I,Intent<E>> machine;
     private static readonly ImmutableArray<I> alphabet = [.. Enum.GetValues<I>()];
 
@@ -50,6 +51,7 @@ public sealed class Spec<S,I,E> where S : notnull where I : struct, Enum where E
             alphabet.Distinct().Count() != alphabet.Length)
             throw new ArgumentException("Declare a nonempty enum without aliases or flags.");
         this.rules = rules;
+        index = rules.ToDictionary(r => r.Input);
         machine = new(initial, Decide);
     }
 
@@ -103,12 +105,7 @@ public sealed class Spec<S,I,E> where S : notnull where I : struct, Enum where E
         return new(Initial, rules.Add(rule));
     }
 
-    private Rule? Find(I input)
-    {
-        foreach (var rule in rules)
-            if (EqualityComparer<I>.Default.Equals(rule.Input, input)) return rule;
-        return null;
-    }
+    private Rule? Find(I input) => index.GetValueOrDefault(input);
 
     // A missing rule must be distinguishable from a locally accepted input.
     public IntentKind KindOf(I input) => Find(input)?.Kind ?? IntentKind.Invalid;

@@ -1,0 +1,11 @@
+Enabled: EditA, EditB, Publish
+Proposed: Document { Phase = Published, Copy = B }, send PublishReport { Copy = B }
+Report: 6 states, 24 steps, AG EF Published: Satisfied
+Invariants: 3 states, 6 steps. Rejected without sending on both boundaries.
+Document: 6 states, 24 observations match handwritten decisions.
+Document switch p50=7.0 p95=29.1 ns/step; 0 bytes/batch
+Document spec p50=63.7 p95=84.2 ns/step; 0 bytes/batch
+Station: 9 states, 45 observations match handwritten decisions.
+Station switch p50=7.5 p95=24.2 ns/step; 0 bytes/batch
+Station spec p50=73.1 p95=113.4 ns/step; 0 bytes/batch
+Impure callback during exploration: 1 unintended call (counter only).
