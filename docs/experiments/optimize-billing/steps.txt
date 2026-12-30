@@ -1,0 +1,8 @@
+SDK 10.0.405
+Immutive.StateMachines.0.1.0-rc.1.nupkg e34055c9bad078d6fff1366fef43529f45a1a37469234efee8c7adf37e6b22ad
+Immutive.Optimize.0.2.0-beta.1.nupkg 4300984cf93469f5889cb135d43737a384e2f4b5365f5be84e213070378d3a9e
+STEP
+steps=512 rejected=64 snapshots=513 units=1516624 amount=7734782.4
+VALUES+IMM+PURE+RULES+EDIT+OPT+CHECK+STEP
+reuse=192 updates=288 scans=32 bypass=0
+steps=512 rejected=64 snapshots=513 units=1516624 amount=7734782.4

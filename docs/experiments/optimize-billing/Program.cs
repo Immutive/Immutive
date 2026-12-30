@@ -20,7 +20,7 @@ sealed record Bill(Rows Rows, decimal Price)
     public Bill WithPrice(decimal price) => this with { Price = price };
 }
 
-static class Program
+static partial class Program
 {
     const int Size = 4096;
     const int Steps = 512;
@@ -144,7 +144,11 @@ static class Program
         if (!Input.Try(0, out var low) || low != 0 || !Input.Try(9999, out var high) || high != 9999 ||
             Input.Try(-1, out _) || Input.Try(10000, out _)) throw new Exception("Input boundary");
         var expected = Expected();
+#if STEP
+        CheckSteps(expected);
+#else
         Run(expected, 64, false);
         Run(expected, Steps, true);
+#endif
     }
 }

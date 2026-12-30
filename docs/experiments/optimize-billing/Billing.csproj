@@ -8,12 +8,14 @@
     <Products Condition="'$(Products)' == ''">$(MSBuildThisFileDirectory)../../../products</Products>
     <SV>$(Products)/StructuralView/src</SV>
     <RestoreAdditionalProjectSources Condition="'$(Feed)' != ''">$(RestoreAdditionalProjectSources);$(Feed)</RestoreAdditionalProjectSources>
+    <DefaultItemExcludes>$(DefaultItemExcludes);artifacts/**</DefaultItemExcludes>
     <Flags>+$(BillingFeatures)+</Flags>
     <DefineConstants Condition="'$(BillingFeatures)' != ''">$(DefineConstants);$(BillingFeatures.Replace('+', ';'))</DefineConstants>
     <ImmutiveOptimize Condition="$(Flags.Contains('+CHECK+'))">explain</ImmutiveOptimize>
     <EmitCompilerGeneratedFiles Condition="$(Flags.Contains('+CHECK+'))">true</EmitCompilerGeneratedFiles>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Condition="$(Flags.Contains('+STEP+'))" Include="Immutive.StateMachines" Version="[0.1.0-rc.1]" />
     <PackageReference Condition="$(Flags.Contains('+OPT+'))" Include="Immutive.Optimize" Version="0.2.0-beta.1" />
     <ProjectReference Condition="$(Flags.Contains('+VALUES+'))"
                       Include="$(Products)/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
