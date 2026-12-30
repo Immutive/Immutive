@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using Immutive.StateMachines;
 using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 
@@ -14,6 +15,7 @@ internal sealed partial class Editor
     private sealed record State(Draft Working, Draft Committed, Draft Baseline, Draft Valid,
         ImmutableDictionary<Cell, string> Text, ImmutableHashSet<Cell> Invalid);
     private State state;
+    private readonly StateMachine<Draft, (Draft Candidate, bool HasErrors)> commit;
     private DraftEditSession session;
     private readonly List<State> undo = [], redo = [];
     private int next;
@@ -35,6 +37,9 @@ internal sealed partial class Editor
     public Editor(Draft initial)
     {
         var model = Factory.Build(initial).Edit();
+        commit = new(model, static (_, edit) => edit.HasErrors
+            ? Decision<Draft>.Reject("invalid-edit")
+            : Decision<Draft>.Accept(Factory.Build(edit.Candidate).Edit()));
         state = Clean(model, model);
         session = Draft.StructureSchema.BeginEdit(model);
         Preview = Factory.Calculate(model);
@@ -268,9 +273,9 @@ internal sealed partial class Editor
     {
         if (scope is not { } root)
         {
-            if (Held) return false;
-            var committed = Factory.Build(Working).Edit();
-            Update(Clean(committed, Baseline));
+            var full = commit.Step(Committed, (Working, Held));
+            if (!full.Accepted) return false;
+            Update(Clean(full.State, Baseline));
             return true;
         }
         bool Matches(Cell c) => Includes(Working, root, c) || Includes(Committed, root, c);
@@ -289,9 +294,9 @@ internal sealed partial class Editor
             candidate = Overlay(Committed, Working, root);
         }
         Conflicts = Factory.Validate(candidate);
-        if (Conflicts.Count != 0) return false;
-        var accepted = Factory.Build(candidate).Edit();
-        Update(state with { Committed = accepted, Text = state.Text.RemoveRange(state.Text.Keys.Where(Matches)) });
+        var selected = commit.Step(Committed, (candidate, Conflicts.Count != 0));
+        if (!selected.Accepted) return false;
+        Update(state with { Committed = selected.State, Text = state.Text.RemoveRange(state.Text.Keys.Where(Matches)) });
         return true;
     }
 

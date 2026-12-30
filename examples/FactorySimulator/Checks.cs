@@ -23,6 +23,7 @@ internal static class Checks
         Json();
         SharedEdits();
         PendingEdits();
+        CommitWhileEditing();
         PartialApplication();
         SubtreeSnapshots();
         DiagnosticTargets();
@@ -460,6 +461,27 @@ internal static class Checks
         e.Rename(1,"B");
         Require(e.Pending.Count == 4 && e.Pending[new("Products",1,"Code")].Before == "A" &&
             e.Touched("Machines",2), "Track all references including programmatic edits");
+    }
+
+    private static void CommitWhileEditing()
+    {
+        var e = new Editor(Factory.Sample());
+        var filling = new Cell("Rates", 1, "Speed");
+        var packing = new Cell("Rates", 2, "Speed");
+        var original = e.Committed;
+        e.Set(filling, "120");
+        Require(e.Preview.Output == 52800m && Factory.Calculate(original).Output == 48000m,
+            "A valid unsaved edit changes only the preview");
+        foreach (var text in new[] { "bad", "-1" })
+        {
+            e.Set(packing, text);
+            Require(!e.Apply() && ReferenceEquals(e.Committed, original) && Factory.Calculate(e.Committed).Output == 48000m &&
+                e.Held && e.Read(packing) == text && e.Preview.Output == 52800m,
+                "A rejected edit keeps both the committed output and the last valid preview");
+        }
+        e.Set(packing, "115");
+        Require(e.Apply() && Factory.Calculate(e.Committed).Output == 55200m && e.Preview.Output == 55200m,
+            "Correcting the speed makes the new production figure committable");
     }
 
     private static void PartialApplication()
