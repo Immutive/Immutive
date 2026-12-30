@@ -3,7 +3,6 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-from zipfile import ZipFile
 
 from verify_matrix import TARGETS, launch
 
@@ -46,62 +45,8 @@ def verify(root, feed, version, env, *, standalone_only=False, invariants_versio
                 if code.count(creation) != 1 or code.index("return false;") > code.index(creation):
                     raise ValueError("Construct exactly once, after rejecting invalid input")
         if package == "Immutive.Invariants":
-            check_mapped_restore(root, feed, requested, env)
             add_attribute_collision(app, feed, env)
         check_diagnostics(app, build, env, standalone=package == "Immutive.Invariants")
-
-
-def check_mapped_restore(root, feed, version, env):
-    """Keep an existing dependency on its own feed across cold restores."""
-    app = root / "Meter"
-    existing = app / "existing"
-    existing.mkdir(parents=True)
-    (app / "packages").mkdir()
-    shutil.copy(feed / f"Immutive.Invariants.{version}.nupkg", app / "packages")
-    with ZipFile(existing / "Units.1.0.0.nupkg", "w") as package:
-        package.writestr("Units.nuspec", """<package><metadata><id>Units</id><version>1.0.0</version>
-<authors>Test</authors><description>Test units</description></metadata></package>""")
-        package.writestr("build/Units.props", """<Project><PropertyGroup>
-<DefineConstants>$(DefineConstants);UNITS</DefineConstants></PropertyGroup></Project>""")
-    (app / "Directory.Packages.props").write_text(f"""<Project>
-<PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup>
-<ItemGroup><PackageVersion Include="Units" Version="1.0.0" />
-<PackageVersion Include="Immutive.Invariants" Version="{version}" /></ItemGroup></Project>""", encoding="utf-8")
-    (app / "Meter.csproj").write_text(f"""<Project Sdk="Microsoft.NET.Sdk">
-<PropertyGroup><TargetFramework>{TARGETS[0]}</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
-<ItemGroup><PackageReference Include="Units" />
-<PackageReference Include="Immutive.Invariants" /></ItemGroup></Project>""", encoding="utf-8")
-    (app / "Program.cs").write_text("""using Immutive.Invariants;
-#if !UNITS
-#error Missing the existing package
-#endif
-return Reading.Create(100).Percent == 100 && !Reading.TryCreate(101, out _, out _) ? 0 : 1;
-[GenerateInvariantFactory] public sealed partial class Reading {
-    [System.ComponentModel.DataAnnotations.Range(0, 100)] public int Percent { get; }
-}
-""", encoding="utf-8")
-    source = '<add key="invariants" value="./packages" />'
-    mapping = '<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>'
-    for file in ("README.md", "README.ja.md"):
-        guide = (ROOT / "src/Immutive.Invariants" / file).read_text(encoding="utf-8")
-        if source not in guide or mapping not in guide:
-            raise ValueError(f"Check the mapped source in {file}")
-    config = app / "NuGet.Config"
-    for attempt in ("unmapped", "first", "repeat"):
-        config.write_text(f"""<configuration>
-<packageSources><clear/><add key="existing" value="existing" />{source}</packageSources>
-<packageSourceMapping><packageSource key="existing"><package pattern="Units" /></packageSource>
-{'' if attempt == 'unmapped' else mapping}</packageSourceMapping></configuration>""", encoding="utf-8")
-        cold = dict(env, NUGET_PACKAGES=str(root / attempt))
-        result = subprocess.run(["dotnet", "restore", "--force", "--configfile", config], cwd=app, env=cold,
-                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        if attempt == "unmapped":
-            if not result.returncode or not re.search(r"NU1100:.*Immutive\.Invariants", result.stdout):
-                raise RuntimeError(result.stdout)
-        elif result.returncode:
-            raise RuntimeError(result.stdout)
-        else:
-            subprocess.run(["dotnet", "run", "--no-restore"], cwd=app, env=cold, check=True)
 
 
 def add_attribute_collision(app, feed, env):

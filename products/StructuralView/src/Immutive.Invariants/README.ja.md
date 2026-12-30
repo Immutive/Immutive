@@ -17,7 +17,7 @@
 **既存のプロジェクトや複数の取得元を使う場合。** 既存の取得元と割り当てを残します。`--source` でフォルダーを一つだけ指定すると、その復元では設定済みの取得元が使われず、他のパッケージを取得できない場合があります。
 
 1. このパッケージだけを置く信頼できるフォルダーを用意します。ここではリポジトリの `NuGet.Config` と同じ階層の `./packages` にファイルを置き、`packageSources` に `<add key="invariants" value="./packages" />` を追加します。
-2. Package Source Mapping が有効なら、`packageSourceMapping` に `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` を追加します。両方で同じ未使用のキーを使います。この ID だけを割り当て、既存の依存は元の許可済みの取得元から復元します。
+2. Package Source Mapping が有効なら、`packageSourceMapping` に `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` を追加します。両方で同じ未使用のキーを使います。この ID だけを割り当て、既存の依存は元の許可済みの取得元から復元します。中央管理で複数の取得元を使い、割り当てがない場合は `NU1507` が発生することがあります。その場合も割り当てを設定し、既存の直接・推移依存を含めて承認済みの取得元に対応付けます。ほかの取得元にも同じ ID が明示されている場合は、どこから復元するかを先に確認してください。
 3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.0.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.0.0" />` だけを追加します。
 4. モデルのプロジェクトで `--source` を付けずに `dotnet restore` を実行します。再復元に備え、ビルド環境にも同じフォルダーとファイルを用意します。`NU1100` に Package Source Mapping と表示されたら、対象フレームワークを変更する前に、表示された ID、取得元のキーとフォルダーを確認します。割り当てを直して再実行します。
 
@@ -140,11 +140,8 @@ dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Win
 
 ```sh
 work=$(mktemp -d) &&
-dotnet test Tests.csproj --artifacts-path "$work/build" \
-  -p:CompilerResponseFile="$PWD/tools/CaptureInvariants.rsp" \
-  --environment "IMMUTIVE_INPUTS=$work/inputs" &&
-dotnet run --file tools/CompareInvariants.cs.txt -- before/App.dll after/App.dll Window \
-  --inputs "$work/inputs" --explore --test "$work/WindowRegression.cs"
+dotnet test Tests.csproj --artifacts-path "$work/build" -p:CompilerResponseFile="$PWD/tools/CaptureInvariants.rsp" --environment "IMMUTIVE_INPUTS=$work/inputs" &&
+dotnet run --file tools/CompareInvariants.cs.txt -- before/App.dll after/App.dll Window --inputs "$work/inputs" --explore --test "$work/WindowRegression.cs"
 ```
 
 コンソールから実行するテストでは、同じ出力先と応答ファイルを `dotnet build` に指定し、ビルドしたテストの実行時だけ `IMMUTIVE_INPUTS` を設定します。比較する DLL は通常ビルドで用意します。記録用ビルドは配布しないでください。既にコンパイラの応答ファイルを使う場合は、その設定を保って記録用のシンボルを追加してください。
