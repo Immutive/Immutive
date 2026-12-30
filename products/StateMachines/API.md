@@ -13,6 +13,27 @@ If a device applied a command but lost the reply, keep its request ID. A new ID 
 | Require progress under assumptions | `Analyze`, then `Bind(..., requireAutomaticCompletion: true)` | Evidence for the receiver contract and the clock, delay, recovery and scheduling bounds. A failed bind reports the missing condition. The host schedules retries. |
 | Resume after process death | `OpenFile` or `OpenIndexed`, then `Pending`, `Resume` | Original definition, authority, start state, model types and storage. Keep ownership until all calls have finished. Dispose the journal or group. |
 | Reduce writes or isolate delays | `IndependentGroup.Execute` or separate journals | Proof of independence, including shared limits, destinations and effects. A whole group shares one writer, even through `For(id).ExecuteAsync`. |
+| Check input sequences | `Explore` | A finite input list, exploration limits and properties derived from requirements. |
+
+## Finite model checking
+
+Import `Immutive.StateMachines.Verification` in your tests. The [report](samples/Verification/Program.cs) requires approval after the latest edit. Each edit invalidates approval, approval cannot be repeated until an edit, and publication is terminal. Approval applies synchronously to the current content. To handle a late reply about another revision, model revisions and replies too.
+
+`var model = machine.Explore(inputs, maxStates: 100);` evaluates the actual `Step` breadth first from `Initial`. A rejection is one step back to the same state. Reuse the graph for multiple questions.
+
+| Question | Method | Shortest input `Trace` |
+| --- | --- | --- |
+| Does a property hold in every reachable state? | `Always(state => ...)` | To a violating state |
+| Are the decisions and results correct, including refusals and self-loops? | `EveryStep((before, input, result) => ...)` | Through the violating step |
+| Is there a path to a target? | `CanReach(state => ...)` | To the target on success |
+| Is there a path to a target from each reachable state? | `CanReachFromEveryState(state => ...)` | To a state with no path to the target |
+
+In [booking](samples/Verification/Booking.cs) the last question asks whether all seats can still be freed. It cannot guarantee that anyone will cancel. The initial state counts and a target can reach itself in zero steps. An empty trace also occurs when no path is reported. Always read `Verdict`. Input order breaks ties.
+
+- **Assumptions**. Supply a fixed, nonempty list. Omitted inputs are outside the model. Use pure, deterministic, terminating functions and deeply immutable values with stable default equality and hashes. Equal states must agree on future behavior, observations and properties. Exceptions propagate.
+- **History**. To detect facts the implementation forgot, supply `initialMemory` and `remember: (memory, input, result) => ...`. This updates even on refusals. The graph distinguishes pairs of `State` and `Memory` while each edge retains the original `StepResult`. The report independently records whether the last accepted command was approval. Retaining the entire history can make the graph infinite.
+- **Results**. Exploration stops before exceeding either positive limit, `maxStates` including the initial state or `maxTransitions` (default 100,000). Read the retained `StateCount` and `TransitionCount`. If `IsComplete`, the checks cover arbitrary finite input sequences in this model. Otherwise a retained counterexample (`Violated`) or a reachability witness (`Satisfied`) is conclusive. Remaining questions return `Inconclusive`. Reachability from every state always requires complete exploration. Limit time and memory separately.
+- **Responsibilities**. Constrain construction with Invariants if needed. Let `Step` decide transitions. A proposal rejected by `isValid` never becomes a reachable state. Independently check required acceptances to expose false refusals. For effectful machines the graph assumes every accepted plan succeeds. Inspect the planned `Effect` on acceptance without sending it. Check external failures, retries and concurrency separately.
 
 ## Edit history
 

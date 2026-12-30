@@ -8,7 +8,7 @@
     <PackageOutputPath>$(MSBuildThisFileDirectory)../../packages</PackageOutputPath>
     <PackageId>Immutive.StateMachines</PackageId>
     <Authors>Immutive</Authors>
-    <Description>Execute a typed C# decision synchronously or asynchronously, recover one external effect, check replay assumptions and reproduce counterexamples. For .NET 10.</Description>
+    <Description>Check finite C# state machines for counterexamples, run typed decisions and recover external effects under explicit assumptions. For .NET 10.</Description>
     <PackageTags>state-machine;immutable;recovery;csharp</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

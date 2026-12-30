@@ -28,7 +28,11 @@ public static class ModelChecker
         int maxTransitions = 100_000) where TState : notnull where TInput : notnull
     {
         ArgumentNullException.ThrowIfNull(machine);
-        return new(machine.Initial, machine.Step, result => result.State, inputs, maxStates, maxTransitions);
+        return new(machine.Initial, (state, input) =>
+        {
+            var step = machine.Step(state, input);
+            return (step.State, step);
+        }, inputs, maxStates, maxTransitions);
     }
 
     /// <summary>Explore plans assuming each accepted effect succeeds. No effect runs.
@@ -38,7 +42,55 @@ public static class ModelChecker
         int maxTransitions = 100_000) where TState : notnull where TInput : notnull where TEffect : notnull
     {
         ArgumentNullException.ThrowIfNull(machine);
-        return new(machine.Initial, machine.Step, result => result.State, inputs, maxStates, maxTransitions);
+        return new(machine.Initial, (state, input) =>
+        {
+            var step = machine.Step(state, input);
+            return (step.State, step);
+        }, inputs, maxStates, maxTransitions);
+    }
+
+    /// <summary>Track a finite observation alongside the state. Update it after every step,
+    /// including refused commands. The limit counts distinct pairs.</summary>
+    public static StateSpace<(TState State, TMemory Memory), TInput, StepResult<TState>>
+        Explore<TState, TInput, TMemory>(this StateMachine<TState, TInput> machine,
+            IReadOnlyList<TInput> inputs, TMemory initialMemory,
+            Func<TMemory, TInput, StepResult<TState>, TMemory> remember,
+            int maxStates, int maxTransitions = 100_000)
+        where TState : notnull where TInput : notnull where TMemory : notnull
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        return Observe(machine.Initial, machine.Step, result => result.State, inputs,
+            initialMemory, remember, maxStates, maxTransitions);
+    }
+
+    /// <summary>Track a finite observation of all plans and refusals, assuming accepted effects succeed.
+    /// The limit counts distinct pairs. No effect runs.</summary>
+    public static StateSpace<(TState State, TMemory Memory), TInput, StepResult<TState, TEffect>>
+        Explore<TState, TInput, TEffect, TMemory>(this StateMachine<TState, TInput, TEffect> machine,
+            IReadOnlyList<TInput> inputs, TMemory initialMemory,
+            Func<TMemory, TInput, StepResult<TState, TEffect>, TMemory> remember,
+            int maxStates, int maxTransitions = 100_000)
+        where TState : notnull where TInput : notnull where TEffect : notnull where TMemory : notnull
+    {
+        ArgumentNullException.ThrowIfNull(machine);
+        return Observe(machine.Initial, machine.Step, result => result.State, inputs,
+            initialMemory, remember, maxStates, maxTransitions);
+    }
+
+    private static StateSpace<(TState State, TMemory Memory), TInput, TResult> Observe<TState, TInput, TResult, TMemory>(
+        TState initial, Func<TState, TInput, TResult> step, Func<TResult, TState> next, IReadOnlyList<TInput> inputs,
+        TMemory initialMemory, Func<TMemory, TInput, TResult, TMemory> remember, int maxStates, int maxTransitions)
+        where TState : notnull where TInput : notnull where TMemory : notnull
+    {
+        ArgumentNullException.ThrowIfNull(initialMemory);
+        ArgumentNullException.ThrowIfNull(remember);
+        return new((initial, initialMemory), (before, input) =>
+        {
+            var result = step(before.State, input);
+            var memory = remember(before.Memory, input, result);
+            ArgumentNullException.ThrowIfNull(memory);
+            return ((next(result), memory), result);
+        }, inputs, maxStates, maxTransitions);
     }
 }
 
@@ -50,7 +102,7 @@ public sealed class StateSpace<TState, TInput, TResult> where TState : notnull w
     private readonly List<Node> nodes = [];
     private readonly List<Edge> edges = [];
 
-    internal StateSpace(TState initial, Func<TState, TInput, TResult> step, Func<TResult, TState> next,
+    internal StateSpace(TState initial, Func<TState, TInput, (TState, TResult)> step,
         IReadOnlyList<TInput> inputs, int maxStates, int maxTransitions)
     {
         ArgumentNullException.ThrowIfNull(inputs);
@@ -69,8 +121,7 @@ public sealed class StateSpace<TState, TInput, TResult> where TState : notnull w
             {
                 if (edges.Count == maxTransitions) return;
                 var input = inputs[i];
-                var result = step(nodes[from].State, input);
-                var state = next(result);
+                var (state, result) = step(nodes[from].State, input);
                 if (!ids.TryGetValue(state, out int to))
                 {
                     if (nodes.Count == maxStates) return;

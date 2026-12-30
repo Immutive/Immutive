@@ -48,6 +48,14 @@ foreach (var delta in new[] { 1, 1, 0, -1 })
 
 Omitting `isValid` disables state constraints. Use non-null types and deeply immutable states, inputs and effect descriptions. Keep decisions and predicates pure. Mutations of shared references cannot be detected automatically or undone. Exceptions propagate to the caller.
 
+## Check a state machine
+
+An edit between approval and publication exposes a stale approval. The [report example](samples/Verification/Program.cs) introduces that error, finds the shortest counterexample `Approve → Edit → Publish` and replays it against both versions. Rejecting everything would satisfy the prohibition, so the example also checks that publication is possible.
+
+For the counter above, add `using Immutive.StateMachines.Verification;` at the top. Use `var model = counter.Explore([-1, 0, 1], maxStates: 4);` to explore just those inputs. Then `model.CanReach(s => s == 0)` returns `Satisfied` with the shortest trace `[-1, -1]`. An undecided question at a limit returns `Inconclusive`. You can run these checks only in your tests.
+
+The [booking example](samples/Verification/Booking.cs) stays within capacity yet can get stuck when full. See [finite model checking](API.md#finite-model-checking) for assumptions, trace interpretation and limits.
+
 ## Keep redo available when a save falls through
 
 If your application already validates input, pass the accepted values directly to `History<T>`. Undo the change to 12, then propose 8 from the previous value of 10.
@@ -78,6 +86,7 @@ In the [source checkout](https://github.com/Immutive/Immutive/tree/main/products
 ```sh
 dotnet run --project samples/Counter -c Release
 dotnet run --project samples/Edits -c Release
+dotnet run --project samples/Verification -c Release
 dotnet run --project samples/Operations -c Release
 dotnet run --project samples/Recovery -c Release
 dotnet run --project samples/Local -c Release

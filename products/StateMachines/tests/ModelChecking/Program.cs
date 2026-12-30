@@ -5,6 +5,7 @@ using static Immutive.StateMachines.Verification.Verdict;
 
 CheckLimits();
 CheckEffects();
+CheckMemory();
 CheckEquality();
 CheckArgumentsAndExceptions();
 
@@ -117,7 +118,7 @@ static void CheckEffects()
         {
             0 => r.Accepted && r.State == s && r.Effect == "stay",
             1 => !r.Accepted && r.State == s && r.Error == "closed",
-            2 => !r.Accepted && r.State == s && r.Error == machine.Step(s, i).Error,
+            2 => !r.Accepted && r.State == s && r.Error == "Invalid target state.",
             _ => r.Accepted && r.State == 6 && r.Effect == "move"
         };
     }), Satisfied);
@@ -133,6 +134,27 @@ static void CheckEquality()
     Require(graph.IsComplete && graph.StateCount == 2 && graph.TransitionCount == 2);
     Expect(graph.CanReach(s => s.On), Satisfied, 7);
     Expect(graph.CanReachFromEveryState(s => !s.On), Satisfied);
+}
+
+static void CheckMemory()
+{
+    // A refusal changes only the observer. Never merge these two histories.
+    var machine = new StateMachine<int, int>(0, (s, _) => Decision<int>.Reject("no"));
+    var seen = machine.Explore([0], false, (_, _, result) => !result.Accepted, maxStates: 2);
+    Require(seen.IsComplete && seen.StateCount == 2 && seen.TransitionCount == 2);
+    Expect(seen.Always(s => !s.Memory), Violated, 0);
+    Expect(seen.EveryStep((s, _, _) => !s.Memory), Violated, 0, 0);
+    Expect(seen.CanReachFromEveryState(s => !s.Memory), Violated, 0);
+    var cut = machine.Explore([0], false, (_, _, _) => true, maxStates: 1);
+    Require(!cut.IsComplete);
+    Expect(cut.Always(s => !s.Memory), Inconclusive);
+    Throws<ArgumentNullException>(() => machine.Explore([0], "", (_, _, _) => null!, 1));
+
+    var plan = new StateMachine<int, int, int>(0, (s, i) => i == 0
+        ? Decision<int, int>.Reject("no") : Decision<int, int>.Accept(s, 7));
+    var plans = plan.Explore([0, 1], 0, (last, _, r) => r.Accepted ? r.Effect : last, maxStates: 2);
+    Expect(plans.CanReach(s => s.Memory == 7), Satisfied, 1);
+    Expect(plans.EveryStep((s, _, r) => !r.Accepted || r.Effect != s.Memory), Violated, 1, 1);
 }
 
 static void CheckArgumentsAndExceptions()

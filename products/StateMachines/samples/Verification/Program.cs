@@ -1,34 +1,40 @@
 using Immutive.StateMachines;
 using Immutive.StateMachines.Verification;
 using static Immutive.StateMachines.Decision<Phase>;
+using static Immutive.StateMachines.Verification.Verdict;
 
-var inputs = Enum.GetValues<Command>();
 var report = new StateMachine<Phase, Command>(Phase.Draft, Decide);
-var model = report.Explore(inputs, maxStates: 3);
-var publish = model.CanReach(s => s == Phase.Published);
-Require(publish.Verdict == Verdict.Satisfied);
-Require(publish.Trace.SequenceEqual([Command.Approve, Command.Publish]));
-Require(model.CanReachFromEveryState(s => s == Phase.Published).Verdict == Verdict.Satisfied);
-Require(model.EveryStep((before, input, result) => before != Phase.Published || !result.Accepted)
-    .Verdict == Verdict.Satisfied);
-Require(CheckApproval(report).Verdict == Verdict.Satisfied);
+var model = Check(report);
+var publish = model.CanReach(s => s.State == Phase.Published);
+Require(publish.Verdict == Satisfied && publish.Trace.SequenceEqual([Command.Approve, Command.Publish]));
+Require(model.CanReachFromEveryState(s => s.State == Phase.Published).Verdict == Satisfied);
+Require(model.EveryStep(ApprovedPublication).Verdict == Satisfied);
+Require(model.EveryStep(AvailableCommands).Verdict == Satisfied);
 Console.WriteLine($"Report: {model.StateCount} states, {model.TransitionCount} steps, {string.Join(" -> ", publish.Trace)}");
 
-// A design error: editing keeps an old approval. Both versions can publish.
+// Editing keeps a stale approval. The phase alone cannot distinguish these histories.
 var stale = new StateMachine<Phase, Command>(Phase.Draft, (phase, input) =>
     (phase, input) == (Phase.Approved, Command.Edit) ? Accept(phase) : Decide(phase, input));
-var failure = CheckApproval(stale);
-Require(failure.Verdict == Verdict.Violated);
+var failure = Check(stale).EveryStep(ApprovedPublication);
+Require(failure.Verdict == Violated);
 Require(failure.Trace.SequenceEqual([Command.Approve, Command.Edit, Command.Publish]));
 Require(Replay(stale, failure.Trace) == Phase.Published);
 Require(Replay(report, failure.Trace) == Phase.Draft);
 Require(Replay(report, [.. failure.Trace, Command.Approve, Command.Publish]) == Phase.Published);
 Console.WriteLine($"Stale approval: {string.Join(" -> ", failure.Trace)}");
 
-// Rejecting everything also satisfies the safety condition.
-var blocked = new StateMachine<Phase, Command>(Phase.Draft, (_, _) => Reject("Blocked"));
-Require(CheckApproval(blocked).Verdict == Verdict.Satisfied);
-Require(blocked.Explore(inputs, maxStates: 3).CanReach(s => s == Phase.Published).Verdict == Verdict.Violated);
+// Rejecting everything satisfies the prohibition but fails both positive requirements.
+var blocked = Check(new(Phase.Draft, (_, _) => Reject("Blocked")));
+Require(blocked.EveryStep(ApprovedPublication).Verdict == Satisfied);
+Require(blocked.CanReach(s => s.State == Phase.Published).Verdict == Violated);
+Require(blocked.EveryStep(AvailableCommands).Verdict == Violated);
+
+// Even a machine that can publish may reject a legitimate edit.
+var frozen = Check(new(Phase.Draft, (phase, input) =>
+    (phase, input) == (Phase.Draft, Command.Edit) ? Reject("Frozen") : Decide(phase, input)));
+Require(frozen.CanReach(s => s.State == Phase.Published).Verdict == Satisfied);
+var unavailable = frozen.EveryStep(AvailableCommands);
+Require(unavailable.Verdict == Violated && unavailable.Trace.SequenceEqual([Command.Edit]));
 
 Booking.Run();
 
@@ -40,19 +46,30 @@ static Decision<Phase> Decide(Phase phase, Command input) => (phase, input) swit
     _ => Reject("Unavailable")
 };
 
-// Track one fact about the accepted commands independently of the machine's phase.
-CheckResult<Command> CheckApproval(StateMachine<Phase, Command> machine)
+// Observe accepted commands independently of the implementation's approval flag.
+static StateSpace<(Phase State, bool Memory), Command, StepResult<Phase>> Check(StateMachine<Phase, Command> machine) =>
+    machine.Explore(Enum.GetValues<Command>(), initialMemory: false,
+        remember: (approved, input, step) => step.Accepted ? input == Command.Approve : approved,
+        maxStates: 6);
+
+static bool ApprovedPublication((Phase State, bool Approved) before, Command input, StepResult<Phase> step)
 {
-    var observed = new StateMachine<(Phase Actual, bool ApprovedSinceEdit), Command>(
-        (machine.Initial, false), (state, input) =>
-        {
-            var step = machine.Step(state.Actual, input);
-            return step.Accepted
-                ? Decision<(Phase, bool)>.Accept((step.State, input == Command.Approve))
-                : Decision<(Phase, bool)>.Reject(step.Error!);
-        });
-    return observed.Explore(inputs, maxStates: 6).EveryStep((before, input, step) =>
-        input != Command.Publish || !step.Accepted || before.ApprovedSinceEdit);
+    bool publishing = step.Accepted && input == Command.Publish;
+    bool entersPublished = before.State != Phase.Published && step.State == Phase.Published;
+    return entersPublished == publishing && (!publishing || before.Approved);
+}
+
+static bool AvailableCommands((Phase State, bool Approved) before, Command input, StepResult<Phase> step)
+{
+    if (before.State == Phase.Published) return !step.Accepted;
+    bool allowed = input switch
+    {
+        Command.Edit => true,
+        Command.Approve => !before.Approved,
+        Command.Publish => before.Approved,
+        _ => false
+    };
+    return step.Accepted == allowed;
 }
 
 static Phase Replay(StateMachine<Phase, Command> machine, IEnumerable<Command> trace) =>
