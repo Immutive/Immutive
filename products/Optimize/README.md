@@ -2,7 +2,7 @@
 
 # Immutive.Optimize
 
-Edit one row of an immutable list and reuse an integer total without writing a cache or an update formula. This local beta recognizes a limited set of LINQ calls in C# 14 on .NET 10.
+Edit one row of an immutable list and reuse an integer total without writing a cache or an update formula. This local beta recognizes a limited set of LINQ calls in C# 14 on .NET 10. With a development build of StructuralView it can also reduce row searches during editing.
 
 ```csharp
 using System.Collections.Immutable;
@@ -37,7 +37,7 @@ dotnet run --project examples/Orders -c Release -- --edit
 In an existing net10.0 project, replace the path below with the local feed. This version has no public release. Reference it directly in the project compiling the calls. Use a fresh package cache when replacing a local build of the same version.
 
 ```sh
-dotnet add package Immutive.Optimize --version 0.2.0-beta.1 --source /path/to/feed
+dotnet add package Immutive.Optimize --version 0.2.0-beta.2 --source /path/to/feed
 dotnet build -c Release
 ```
 
@@ -48,6 +48,39 @@ dotnet build -c Release
 - SetItem, Insert, Add and RemoveAt provide one edit. A second edit before the query can lose the link and cause a scan. There is no persistent history. An edit still costs O(log n) for a tree or O(n) for an array. Reading the aggregate takes O(1) for an identical snapshot, O(log n) on a verified tree edit or O(1) on an array edit, and up to O(n) on fallback.
 - A sum keeps bounds on every intermediate total. When a prefix might overflow, checked addition runs in the original order. Even a final total in range can throw. A count stores one number. Any and All track the first decisive row. Losing that row or an extremum can require another search. Empty inputs retain LINQ behavior.
 - Reference-type rows, captured state, custom getters, method calls, decimal and floating-point arithmetic, unknown overloads and expression trees keep the original behavior. No result objects are shared. The generator does not infer arbitrary purity from attributes or intercept calls inside third-party DLLs.
+
+## Find rows repeatedly during editing
+
+Repeated key lookups in one draft can avoid rescanning the original array. Reference this beta, Immutive.Immutability and matching development builds of Immutive.StructuralView.Editing and Core in the model project. StructuralView 1.1.0 continues to use ordinary lookups.
+
+```csharp
+using System.Collections.Immutable;
+using Immutive.Immutability;
+using Immutive.StructuralView;
+
+[Immutable]
+public sealed record Item([property: StructureSchemaKey] int Id, int Units);
+
+[Immutable, GenerateStructureSchema("cart"), GenerateStructureEdits]
+public sealed record Cart(ImmutableArray<Item> Items);
+
+public static class CartExample
+{
+    public static int Read()
+    {
+        var cart = new Cart([.. Enumerable.Range(1, 100).Select(i => new Item(i, 3))]);
+        var edit = Cart.StructureSchema.BeginEdit(cart);
+        edit.Fields.Items.ByKey(7).Units.Set(5);
+        return edit.Fields.Items.ByKey(7).Units.Value; // 5
+    }
+}
+```
+
+The schema generator checks [Immutable] on both types and the key access itself. It considers root ImmutableArray members with a sealed positional record class in the same project and a compiler-synthesized int key. Derived records, partial rows and custom getters use ordinary lookups. The declarations do not establish validity of pending input.
+
+The first search is ordinary. Once all keys were read successfully, a second lookup with the same backing array and selector can index the original positions for 16–8,192 rows. A span of keys (maximum − minimum + 1) exceeding eight times the count or 16,384 falls back. One draft keeps one table with at most 64 KiB of position data. Building takes O(n), then finding an original row takes O(1). Added rows are still scanned. Deletion, pending input and validation follow the usual rules. Occasional lookups and alternating tables may cost more. A runtime with hot reload enabled uses ordinary lookups.
+
+In explain mode, look for `// Optimize` in the generated `*.Editing.g.cs`. An `IndexedRows` binding is a runtime candidate. LINQ counters exclude these lookups. Apply file exclusions to the file declaring the root schema. [Application comparison](https://github.com/Immutive/Immutive/issues/482)
 
 ## Inspect or disable
 

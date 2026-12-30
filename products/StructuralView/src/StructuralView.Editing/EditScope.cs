@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using System.ComponentModel;
+using System.Reflection.Metadata;
 
 namespace Immutive.StructuralView.Editing;
 
@@ -27,6 +29,18 @@ public sealed class EditScope<T>
     public EditField<V> Field<V>(int index, string id, V original) => new(cursor, index, id, original);
     /// <summary>Create the scope for a nested object.</summary>
     public EditScope<V> Group<V>(int index, string id, V original) => new(original, cursor.Member(index, id));
+    /// <summary>Bind immutable rows with a stable integer key and allow reuse of original positions within the draft.</summary>
+    /// <remarks>The key selector must be deterministic and free of side effects. Repeated lookups may skip calls to it.
+    /// Pending edits and added or removed rows are always checked separately.</remarks>
+    public EditRows<int,V,F> IndexedRows<V,F>(int index, string id, ImmutableArray<V> original,
+        Func<V,int> key, Func<EditScope<V>,F> fields, Func<EditScope<V>,V> build, (int Index, string Id) keyMember)
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        var rows = Rows(index, id, original, key, fields, build, keyMember);
+        rows.SharePositions = !MetadataUpdater.IsSupported && !original.IsDefault && original.Length is >= 16 and <= 8192;
+        return rows;
+    }
+
     /// <summary>Bind a collection and its row reconstruction functions.</summary>
     /// <remarks>A null key selector requires an unkeyed scalar list with K = int.
     /// Its row identities are local to the draft and never used for schema comparison.

@@ -2,7 +2,13 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
 
-## 配布候補 1.1.0-beta.1
+## 1.1.0 の配布条件
+
+[段階更新 #484](https://github.com/Immutive/Immutive/issues/484) では、新しい既定検査を使わない 1.0.1 のソース、試用版からの移行、別プロジェクトの可変型の保持と値コピーを比較する。公開契約は従来の属性と IMM001・IMM002 を維持し、専用の名前空間で既定の検査を選べる。利用側の解析器から更新する。[移行の手順と制約](../products/Immutability/README.ja.md#101-から更新する) と [版別の検査](../products/Immutability/quality/README.ja.md#v110) を参照。
+
+[1.1.0 のリリースノート](../releases/immutability/v1.1.0.md) とパッケージを同じコミットで照合する。推奨の更新順で診断が欠落する場合は配布しない。対象は GitHub Release のみ。対象コミット・公開結果・再取得の記録は #484 に残す。
+
+## 旧候補 1.1.0-beta.1
 
 [同名属性の検証 #445](https://github.com/Immutive/Immutive/issues/445)を受け、既定検査と除外を `Immutive.Immutability.ModelContracts` へ移した。1.0.1 の通常の using と using static に新しい属性を持ち込まずに、[別名で両方を指定できる](../products/Immutability/README.ja.md#101-から更新する)。公開済みの属性と診断契約を保てるため、1.1 系で進める。未公開の alpha.1 の利用者はソースを変更する。
 

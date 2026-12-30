@@ -2,6 +2,12 @@
 
 [日本語](README.ja.md) · [Setup and decision table](../README.md) · [Measurements and release decision in #16](https://github.com/Immutive/Immutive/issues/16)
 
+## v1.1.0
+
+The [migration checks](https://github.com/Immutive/Immutive/issues/484) compare application attributes, opt-in checks, mutable values from a dependency and copies. The 1.0.1 diagnostic contract still applies. [Package checks](../eng/verify_package.py) use clean caches on .NET SDK 10.0.405 and 11.0.101. They compare IDs, severity, identifier locations and paths for 77 warnings across 142 cases on each SDK. The default and fully qualified examples each expect two additional warnings.
+
+[Upgrade consumers first](../README.md#upgrade-from-101). Handwritten declarations in a DLL that match the preview’s names and attribute usage are indistinguishable. Arbitrary getter behavior, runtime enforcement and editor response times are outside this check.
+
 ## v1.1.0-beta.1
 
 **Check new models without changing the meaning of existing attributes.** The [migration example](../README.md#upgrade-from-101) uses an alias for `Immutive.Immutability.ModelContracts`. An ordinary import of the original namespace or a static import of `ImmutableAttribute` leaves the application's names in scope.

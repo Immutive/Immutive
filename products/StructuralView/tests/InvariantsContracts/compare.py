@@ -1,6 +1,7 @@
 """Optional package test. Run with python3 compare.py /path/to/Immutive.Invariants.<version>.nupkg."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,6 +9,68 @@ import sys
 import tempfile
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
+
+
+def check_mapped_restore(root, candidate, version):
+    """Keep an existing dependency on its own feed across cold restores."""
+    app = root / "Meter"
+    existing = app / "existing"
+    existing.mkdir(parents=True)
+    (app / "packages").mkdir()
+    shutil.copy(candidate, app / "packages" / f"Immutive.Invariants.{version}.nupkg")
+    with ZipFile(existing / "Units.1.0.0.nupkg", "w") as package:
+        package.writestr("Units.nuspec", """<package><metadata><id>Units</id><version>1.0.0</version>
+<authors>Test</authors><description>Test units</description></metadata></package>""")
+        package.writestr("build/Units.props", """<Project><PropertyGroup>
+<DefineConstants>$(DefineConstants);UNITS</DefineConstants></PropertyGroup></Project>""")
+    (app / "Directory.Packages.props").write_text(f"""<Project>
+<PropertyGroup><ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally></PropertyGroup>
+<ItemGroup><PackageVersion Include="Units" Version="1.0.0" />
+<PackageVersion Include="Immutive.Invariants" Version="{version}" /></ItemGroup></Project>""", encoding="utf-8")
+    (app / "Meter.csproj").write_text("""<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+<ItemGroup><PackageReference Include="Units" />
+<PackageReference Include="Immutive.Invariants" /></ItemGroup></Project>""", encoding="utf-8")
+    (app / "Program.cs").write_text("""using Immutive.Invariants;
+#if !UNITS
+#error Missing the existing package
+#endif
+return Reading.Create(100).Percent == 100 && !Reading.TryCreate(101, out _, out _) ? 0 : 1;
+[GenerateInvariantFactory] public sealed partial class Reading {
+    [System.ComponentModel.DataAnnotations.Range(0, 100)] public int Percent { get; }
+}
+""", encoding="utf-8")
+    source = '<add key="invariants" value="./packages" />'
+    mapping = '<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>'
+    with ZipFile(candidate) as archive:
+        for file in ("README.md", "README.ja.md"):
+            guide = archive.read(file).decode("utf-8-sig")
+            for entry in (source, mapping):
+                if not any(entry in line and "<clear />" in line for line in guide.splitlines()):
+                    raise ValueError(f"Check the order of {entry} and clear in {file}")
+            # MSBuild may normalize shell line continuations into path separators.
+            for line in guide.splitlines():
+                if line.startswith("dotnet ") and line.endswith(" /"):
+                    raise ValueError(f"Broken shell command in packaged {file}: {line}")
+    config = app / "NuGet.Config"
+    for attempt in ("unmapped", "cleared", "cleared-map", "first", "repeat"):
+        before, after = (source, "") if attempt == "cleared" else ("", source)
+        active_mapping = "" if attempt in ("unmapped", "cleared-map") else mapping
+        config.write_text(f"""<configuration>
+<packageSources>{before}<clear/><add key="existing" value="existing" />{after}</packageSources>
+<packageSourceMapping>{mapping if attempt == 'cleared-map' else ''}<clear/>
+<packageSource key="existing"><package pattern="Units" /></packageSource>
+{active_mapping}</packageSourceMapping></configuration>""", encoding="utf-8")
+        cold = dict(os.environ, NUGET_PACKAGES=str(root / attempt), NuGetAudit="false")
+        result = subprocess.run(["dotnet", "restore", "--force", "--configfile", config], cwd=app, env=cold,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        if attempt in ("unmapped", "cleared", "cleared-map"):
+            if not result.returncode or not re.search(r"NU1100:.*Immutive\.Invariants", result.stdout):
+                raise RuntimeError(result.stdout)
+        elif result.returncode:
+            raise RuntimeError(result.stdout)
+        else:
+            subprocess.run(["dotnet", "run", "--no-restore"], cwd=app, env=cold, check=True)
 
 
 def check(package, root):
@@ -19,6 +82,8 @@ def check(package, root):
         version = ET.fromstring(archive.read("Immutive.Invariants.nuspec")).findtext(".//{*}version")
         rsp = archive.extract("tools/CaptureInvariants.rsp", root)
         tool = archive.extract("tools/CompareInvariants.cs.txt", root)
+
+    check_mapped_restore(root, package, version)
 
     # The application must still build when the NuGet cache is under its source root.
     env = dict(os.environ, NUGET_PACKAGES=str(root / "Contracts" / "packages"), NuGetAudit="false")
@@ -60,6 +125,18 @@ def check(package, root):
         return output / "Contracts.dll"
 
     before = build("before", source, "DiagnosticChecks.Run();")
+    notice = "The two application DLLs have identical bytes."
+    copy = root / "copy"
+    shutil.copytree(before.parent, copy)
+    for target in (before, copy / before.name):
+        report = run("run", "--file", tool, "--", before, target, "Limits")
+        if report.count(notice) != 1 or "Sampled " not in report or " 0 differences;" not in report:
+            raise ValueError(report)
+    # Identical builds can still be intentional controls, including truncated runs.
+    report = run("run", "--file", tool, "--", before, before, "Limits", "--limit", "1", expected=2)
+    if notice not in report or "Sample limit reached" not in report:
+        raise ValueError(report)
+
     inputs = root / "inputs"
     run(before, inputs=inputs)
     if inputs.exists():
@@ -78,6 +155,8 @@ def check(package, root):
     strict = build("strict", source.replace("left <= right;", "left < right;"), "DiagnosticChecks.Run();")
     compare_inputs = ("run", "--file", tool, "--", before, strict, "Limits", "--inputs", inputs)
     report = run(*compare_inputs, "--explore", expected=1)
+    if notice in report:
+        raise ValueError("Different builds share a file name, not their contents")
     note = "  Other samples in this category have different violations. Review those differences too."
     # Multiple equal pairs fail Order, with the same diagnostics within each category.
     if ("Newly rejected: Limits(Left = 2, Right = 2)" not in report or "source: recorded" not in report
@@ -125,6 +204,27 @@ return 0;"""
         raise ValueError(f"Unexpected failure: {failure}")
     run(build("fixed", source, replay))
     print("Existing checks passed twice. Generated test passed, caught the change and passed after repair.")
+
+    # Only a dependency changes. Keep the application bytes and its resolution metadata intact.
+    policy = root / "Policy"
+    policy.mkdir()
+    rules = policy / "Policy.csproj"
+    rules.write_text('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework>'
+                     '</PropertyGroup></Project>', encoding="utf-8")
+    method = 'public static class Policy { public static bool Allows(int x, int y) => x <= y; }'
+    (policy / "Policy.cs").write_text(method, encoding="utf-8")
+    project.write_text(project.read_text(encoding="utf-8").replace(
+        "</ItemGroup>", '<ProjectReference Include="../Policy/Policy.csproj" /></ItemGroup>'), encoding="utf-8")
+    run("restore", project, "--source", feed)
+    original = build("external", source.replace("left <= right;", "Policy.Allows(left, right);"), replay)
+    other = root / "replacement"
+    shutil.copytree(original.parent, other)
+    (policy / "Policy.cs").write_text(method.replace("<=", "<"), encoding="utf-8")
+    run("build", rules, "--no-restore", "-c", "Release", "-o", other, "--disable-build-servers")
+    report = run("run", "--file", tool, "--", original, other / original.name, "Limits", expected=1)
+    if notice not in report or "Newly rejected: Limits(" not in report:
+        raise ValueError(report)
+    print("Identical application bytes still exposed a changed dependency.")
 
 
 if __name__ == "__main__":

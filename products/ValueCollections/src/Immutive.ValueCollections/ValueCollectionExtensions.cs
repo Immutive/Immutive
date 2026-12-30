@@ -7,10 +7,12 @@ namespace Immutive.ValueCollections;
 public static class ValueCollectionExtensions
 {
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
+    /// <exception cref="InvalidOperationException">The input is an uninitialized <see cref="System.Collections.Immutable.ImmutableArray{T}"/>.</exception>
     public static ValueArray<T> ToValueArray<T>(this IEnumerable<T> source)
         => source as ValueArray<T> ?? new(source);
 
     /// <summary>Creates or reuses an immutable snapshot in the requested representation with applicable comparison policies.</summary>
+    /// <exception cref="InvalidOperationException">The input is an uninitialized <see cref="System.Collections.Immutable.ImmutableArray{T}"/>.</exception>
     public static ValueArray<T> ToValueArray<T>(this IEnumerable<T> source, IEqualityComparer<T> comparer)
     {
         Guard.NotNull(comparer, nameof(comparer));

@@ -6,11 +6,24 @@
 
 たとえば「終了日は開始日以降」と決めれば、開始日が 6 月 10 日、終了日が 6 月 9 日の予約は作れません。
 
+予約の作成に成功したら、返された値を保存や後続の処理に使います。設定の読み込み時に可変オブジェクトを検査するだけなら、既存の `IValidateOptions<T>` などで条件を直接判定できます。`TryCreate` は成功時に新しい値を作ります。その値を捨てて元の設定を使い続ける場合、後から変更された内容には再検証が必要です。
+
 .NET 10 以降のモデル定義プロジェクトでこのパッケージを参照します。C# のソース生成器とアナライザーを同梱し、スキーマや UI に依存しません。
 
-[GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) から `.nupkg` をダウンロードし、モデルのプロジェクト直下の `./packages` に置きます。そのプロジェクトで `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages` を実行します。
+## モデルのプロジェクトに導入する
 
-自分でパッケージを作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、作成した `.nupkg` を同じ `./packages` に置きます。
+[GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) から `Immutive.Invariants.1.0.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
+
+**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
+
+**既存のプロジェクトや複数の取得元を使う場合。** 既存の取得元と割り当てを残します。`--source` でフォルダーを一つだけ指定すると、その復元では設定済みの取得元が使われず、他のパッケージを取得できない場合があります。
+
+1. このパッケージだけを置く信頼できるフォルダーを用意します。ここではリポジトリの `NuGet.Config` と同じ階層の `./packages` にファイルを置き、`packageSources` に `<add key="invariants" value="./packages" />` を追加します。この節に `<clear />` があれば、その後に追加します。それより前の取得元は消去されます。
+2. Package Source Mapping が有効なら、`packageSourceMapping` に `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` を追加します。この節でも `<clear />` があれば、その後に追加します。両方で同じ未使用のキーを使います。この ID だけを割り当て、既存の依存は元の許可済みの取得元から復元します。中央管理で複数の取得元を使い、割り当てがない場合は `NU1507` が発生することがあります。その場合も割り当てを設定し、既存の直接・推移依存を含めて承認済みの取得元に対応付けます。ほかの取得元にも同じ ID が明示されている場合は、どこから復元するかを先に確認してください。
+3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.0.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.0.0" />` だけを追加します。
+4. モデルのプロジェクトで `--source` を付けずに `dotnet restore` を実行します。再復元に備え、ビルド環境にも同じフォルダーとファイルを用意します。`NU1100` に Package Source Mapping と表示されたら、対象フレームワークを変更する前に、表示された ID、取得元のキーとフォルダーを確認します。割り当てを直して再実行します。
+
+## 生成されたファクトリを試す
 
 [品質報告](https://immutive.github.io/Immutive/Invariants/ja/#quality)
 
@@ -109,6 +122,8 @@ bool、char、8・16・32・64 ビットの符号付き・符号なし整数、f
 dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Window --test before/WindowRegression.cs
 ```
 
+`The two application DLLs have identical bytes` と表示されたら、変更したソースをビルドしたか、出力先を正しく指定したかを確認します。必要なら変更後のアプリを再ビルドして同じコマンドを実行します。依存先だけが異なる場合もあるため、両方のファクトリの比較は続行します。表示がなくても規則が変わったとは限りません。
+
 `Newly rejected: Window(Start = 0, End = 0)` と、新たな違反 `Order` を確認できます。新しく許可する入力や、両方で拒否する場合に違反コードや対象名の並びが変わる入力も表示します。翻訳文と成功時のインスタンスの内容は比較しません。
 
 種類ごとに最初に見つかった例を表示します。同じ種類の別の入力で、変更前か変更後の違反コード、対象名、またはその順序が代表例と異なるときは、代表例の下に注記が出ます。その差も確認してください。注記だけでは、変更された規則の数は分かりません。
@@ -127,11 +142,8 @@ dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Win
 
 ```sh
 work=$(mktemp -d) &&
-dotnet test Tests.csproj --artifacts-path "$work/build" \
-  -p:CompilerResponseFile="$PWD/tools/CaptureInvariants.rsp" \
-  --environment "IMMUTIVE_INPUTS=$work/inputs" &&
-dotnet run --file tools/CompareInvariants.cs.txt -- before/App.dll after/App.dll Window \
-  --inputs "$work/inputs" --explore --test "$work/WindowRegression.cs"
+dotnet test Tests.csproj --artifacts-path "$work/build" -p:CompilerResponseFile="$PWD/tools/CaptureInvariants.rsp" --environment "IMMUTIVE_INPUTS=$work/inputs" &&
+dotnet run --file tools/CompareInvariants.cs.txt -- before/App.dll after/App.dll Window --inputs "$work/inputs" --explore --test "$work/WindowRegression.cs"
 ```
 
 コンソールから実行するテストでは、同じ出力先と応答ファイルを `dotnet build` に指定し、ビルドしたテストの実行時だけ `IMMUTIVE_INPUTS` を設定します。比較する DLL は通常ビルドで用意します。記録用ビルドは配布しないでください。既にコンパイラの応答ファイルを使う場合は、その設定を保って記録用のシンボルを追加してください。

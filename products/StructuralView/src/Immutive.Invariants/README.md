@@ -6,11 +6,24 @@ Create models only when the data meets your rules.
 
 For example, require a booking to end on or after its start date. A booking that starts on June 10 and ends on June 9 is rejected.
 
+When booking creation succeeds, save or pass on the returned value. If you only need to check mutable settings on load, you can check the rules directly in an existing validator such as `IValidateOptions<T>`. A successful `TryCreate` constructs a new value. If you discard it and keep using the original settings, you must validate them again after changes.
+
 The .NET 10 package includes a C# source generator and analyzer. It works without a StructuralView schema, UI or runtime package dependency.
 
-Download the `.nupkg` from [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) into `./packages` under your model project. From the project directory, run `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages`.
+## Install in the model project
 
-To build the package yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView` and copy the resulting `.nupkg` into the same folder.
+Download `Immutive.Invariants.1.0.0.nupkg` from [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
+
+**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.0.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
+
+**Existing project or multiple sources.** Keep your existing sources and mappings. A single `--source` overrides the configured sources for that restore and can prevent other packages from resolving.
+
+1. Use a trusted folder containing only this package, here `./packages` next to the repository's `NuGet.Config`. Add `<add key="invariants" value="./packages" />` inside its `packageSources`. If this section contains `<clear />`, add the source after it. The directive removes earlier sources.
+2. If Package Source Mapping is enabled, add `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` inside `packageSourceMapping`. Here too, place the entry after any `<clear />` in this section. Use the same unique key in both places. Map only this ID and keep existing dependencies on their approved sources. With central management and multiple sources, missing mappings can cause `NU1507`. In that case, configure mappings too, including approved sources for existing direct and transitive dependencies. If another source explicitly maps the same ID, resolve which source to use first.
+3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.0.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.0.0" />` to the model project.
+4. Run `dotnet restore` in the model project without `--source`. Keep the folder available for future restores, including on build agents. If `NU1100` mentions Package Source Mapping, check the listed package ID, source key and folder before changing the target framework. Correct the mapping and retry.
+
+## Try the generated factory
 
 [Quality reports](https://immutive.github.io/Immutive/Invariants/#quality)
 
@@ -109,6 +122,8 @@ Use `tools/CompareInvariants.cs` from this development checkout. In a locally bu
 dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Window --test before/WindowRegression.cs
 ```
 
+If you see `The two application DLLs have identical bytes`, check whether you built the changed source and selected the right output directories. Rebuild the changed application and rerun the command if needed. The tool still runs both factories because their dependencies can differ. A missing notice does not establish that the rules changed.
+
 Look for `Newly rejected: Window(Start = 0, End = 0)` and the new `Order` violation. The tool also reports newly accepted inputs and changes to ordered codes and members when both versions reject. It skips localized text and the contents of successful instances.
 
 The report shows the first example in each category. If another sample in that category differs from the example in violation codes, members or their order in either version, a note appears below the example. Review those differences too. The note alone does not tell you how many rules changed.
@@ -127,11 +142,8 @@ Build a separate copy of the tests with the development generator and `tools/Cap
 
 ```sh
 work=$(mktemp -d) &&
-dotnet test Tests.csproj --artifacts-path "$work/build" \
-  -p:CompilerResponseFile="$PWD/tools/CaptureInvariants.rsp" \
-  --environment "IMMUTIVE_INPUTS=$work/inputs" &&
-dotnet run --file tools/CompareInvariants.cs.txt -- before/App.dll after/App.dll Window \
-  --inputs "$work/inputs" --explore --test "$work/WindowRegression.cs"
+dotnet test Tests.csproj --artifacts-path "$work/build" -p:CompilerResponseFile="$PWD/tools/CaptureInvariants.rsp" --environment "IMMUTIVE_INPUTS=$work/inputs" &&
+dotnet run --file tools/CompareInvariants.cs.txt -- before/App.dll after/App.dll Window --inputs "$work/inputs" --explore --test "$work/WindowRegression.cs"
 ```
 
 For a console test driver, use `dotnet build` with the same artifacts path and response file, then set `IMMUTIVE_INPUTS` only when running the built driver. Use ordinary builds for the two DLLs being compared. Keep capture builds out of distribution. If your build already uses a compiler response file, preserve its settings when adding the capture symbol.

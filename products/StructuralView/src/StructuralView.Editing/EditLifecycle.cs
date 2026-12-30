@@ -114,6 +114,7 @@ public partial class EditSession<T, TFields> where T : class
         cleanRows?.Clear();
         previewRules?.Clear();
         draft.Expired = true;
+        draft.OriginalIndex = null;
         Original = value;
         draft = new(context, Edited);
         ExternalUpdate = null;

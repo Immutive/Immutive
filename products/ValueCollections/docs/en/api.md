@@ -105,6 +105,8 @@ Search comparison does not change the stored equality domain of the returned sna
 
 ## Lookup, absence, and errors
 
+A missing input and an explicitly empty sequence are distinct. Passing `default(ImmutableArray<int>)` to the `ValueArray<int>` constructor or to `ToValueArray()`, with or without a comparer, throws `InvalidOperationException` during construction. If an omitted input is allowed, check `IsDefault` before converting it. `ImmutableArray<int>.Empty.ToValueArray()` returns a value with zero elements.
+
 - Standard set `TryGetValue` and dictionary `TryGetKey` retrieve the stored representative. On failure the out value is the input representative, as required by those standard contracts. The current fallback scans in O(n).
 - Dictionary `TryGetValue` returns false with a possibly null/default value on failure. Dictionary keys and priority values are non-null.
 - Empty `Peek`, `Pop`, `Dequeue`, and deque removal throw `InvalidOperationException`. Try extensions return false and retain the original snapshot as the remainder.

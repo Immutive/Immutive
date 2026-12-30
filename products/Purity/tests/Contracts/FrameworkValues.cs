@@ -26,6 +26,30 @@ internal static class FrameworkValues
         await Check("double F(double x, int n) => Math.Round(x, n);", risk);
         await Check("double F(double x) => Math.Round(x, (MidpointRounding)99);", risk);
         await Check("bool F(double x, float y) => double.IsFinite(x) && !float.IsNaN(y);");
+        foreach (var type in new[] { "float", "double" })
+        {
+            await Check($"bool F({type} x, {type} y) => x.Equals(y);");
+            await Check($"bool F({type} x) => {type}.NaN.Equals(x);");
+            await Check($"int F({type} x) => {type}.IsNaN(x) ? {type}.NaN.GetHashCode() : x.GetHashCode();");
+            await Check($"bool F({type} x) => x.Equals(({type})Environment.TickCount);", effect, "Environment.TickCount");
+            await Check($"int F() => (({type})Environment.TickCount).GetHashCode();", effect, "Environment.TickCount");
+            await Check($"bool F({type} x, {type} y) => x.Equals((object)y);", unknown);
+            await Check($"bool F({type} x, {type} y) => ((IEquatable<{type}>)x).Equals(y);", unknown);
+            await Check($"int F({type}? x) => x.GetHashCode();", unknown);
+        }
+        await Check("int F(string x) => x.GetHashCode();", unknown);
+        await Check("int F(User x) => x.GetHashCode();", unknown, extra:
+            "readonly struct User { public override int GetHashCode() => Environment.TickCount; }");
+        await Check("string F(char c) => new string(c, 0);");
+        await Check("string F() => new string(' ', 3);");
+        await Check("string F() => new(count: 2, c: 'a');");
+        await Check("string F() => new string(' ', -1);", risk, "new string(' ', -1)");
+        await Check("string F() => new string(' ', int.MaxValue);", risk);
+        await Check("string F(int levels) => new string(' ', levels * 2);", risk, "new string(' ', levels * 2)");
+        await Check("string F(int n) => new string(count: n, c: ' ');", risk);
+        await Check("string F() => new string((char)Environment.TickCount, 1);", effect, "Environment.TickCount");
+        await Check("string F() => new string(' ', Environment.TickCount);", effect, "Environment.TickCount");
+        await Check("string F() => new string(new char[] { 'x' });", unknown);
         await Check("float F(float x) => checked(x * x);");
         await Check("double F(decimal x) => (double)x;");
         await Check("decimal F(double x) => (decimal)x;", risk);

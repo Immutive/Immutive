@@ -1,4 +1,4 @@
-"""Compare clean builds with no Purity, beta.6 and the current candidate."""
+"""Compare clean builds with no Purity, beta.7 and the current candidate."""
 import argparse
 from hashlib import sha256
 from itertools import permutations
@@ -26,9 +26,9 @@ def digest(path):
 
 
 def immutable(temp, companion):
-    # Both versions must see the same alpha.1 syntax and generated symbols.
+    # Both versions must see the same ModelContracts.ByDefault syntax and generated symbols.
     if companion.name != COMPANION + ".Analyzers.dll" or not companion.is_file():
-        raise ValueError("Expected a trusted Immutive.Immutability.Analyzers.dll from 1.1.0-alpha.1")
+        raise ValueError("Expected a trusted Immutive.Immutability.Analyzers.dll from 1.1.0")
     return shutil.copyfile(companion, temp / companion.name)
 
 
@@ -38,7 +38,7 @@ def legacy(root, arm):
     for name in ("Order.cs", "LegacyOrders.csproj"):
         shutil.copyfile(LEGACY / "examples/LegacyOrders" / name, folder / name)
     shutil.copyfile(LEGACY / "Directory.Build.props", folder / "Directory.Build.props")
-    policy = "[assembly: Immutive.Immutability.ImmutableByDefault]\n"
+    policy = "[assembly: Immutive.Immutability.ModelContracts.ByDefault]\n"
     analyzer = ""
     if arm != "control":
         policy += "[assembly: Immutive.Purity.PureByDefault]\n"
@@ -135,7 +135,7 @@ def measure(temp, runners, size, rounds):
 def compare(temp, package, baseline, rounds, companion):
     perf.setup(temp)
     runners, versions = {}, {}
-    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.6")
+    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.7")
     runners["package"], versions["package"] = perf.install(temp, package)
     sibling = immutable(temp, companion)
     fixed = digest(sibling)
@@ -161,7 +161,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, required=True)
-    parser.add_argument("--companion", type=Path, required=True, help="Immutive.Immutability.Analyzers.dll from 1.1.0-alpha.1")
+    parser.add_argument("--companion", type=Path, required=True, help="Immutive.Immutability.Analyzers.dll from 1.1.0")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=6)
     args = parser.parse_args()

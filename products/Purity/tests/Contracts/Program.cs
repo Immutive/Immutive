@@ -12,6 +12,7 @@ var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Sp
 var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(new PurityAnalyzer());
 var passed = 0;
 Compatibility.Run(references);
+BinaryBodies.Run(references);
 await Fixes.Run(references, analyzers);
 await LocalBuilders.Run(references, analyzers);
 await EncodingContracts.Run(references, analyzers);

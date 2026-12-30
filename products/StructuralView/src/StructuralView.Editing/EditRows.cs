@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Immutive.StructuralView.Editing
 {
     internal sealed class MissingRowException : KeyNotFoundException;
@@ -216,6 +218,7 @@ namespace Immutive.StructuralView.Editing
                 throw new StaleEditException("Removed row");
         }
 
+        internal bool SharePositions;
         private bool searched;
         private Dictionary<K, int>? indexByKey;
 
@@ -228,8 +231,15 @@ namespace Immutive.StructuralView.Editing
                 return (id < 0 ? State?.Added.ContainsKey(id) == true : id < original.Count) ? id : null;
             }
             int? match = null;
-            // Removed original keys remain reserved until commit.
-            if (searched && original.Count >= 256)
+            // Only IndexedRows enables this path, with an ImmutableArray and K = int.
+            OriginalKeyIndex<T>? index = null;
+            if (SharePositions && !cursor.Draft.Expired && cursor.Draft.OriginalIndex is OriginalKeyIndex<T> candidate &&
+                candidate.Matches((ImmutableArray<T>)original, (Func<T,int>)(object)key))
+                index = candidate;
+
+            // Removed original keys remain reserved until commit. Never cache the draft delta.
+            bool resolved = index != null && index.TryLookup((int)(object)value, out match);
+            if (!resolved && searched && original.Count >= 256)
             {
                 // Index immutable originals on repeated lookup. Added/deleted rows stay in the delta.
                 if (indexByKey is null)
@@ -245,10 +255,12 @@ namespace Immutive.StructuralView.Editing
                 if (indexByKey.TryGetValue(value, out int found))
                     match = found >= 0 ? found : throw new InvalidOperationException("Duplicate row key");
             }
-            else
+            else if (!resolved)
             {
                 for (var i = 0; i < original.Count; i++) Match(i, original[i]);
                 searched = true;
+                if (SharePositions && index == null && !cursor.Draft.Expired)
+                    cursor.Draft.OriginalIndex = new OriginalKeyIndex<T>((ImmutableArray<T>)original, (Func<T,int>)(object)key);
             }
             if (State is { } state)
                 foreach (var row in state.Added) Match(row.Key, row.Value);

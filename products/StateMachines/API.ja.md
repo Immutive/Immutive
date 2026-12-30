@@ -40,6 +40,20 @@
 
 安定版には、公開 API と保存契約の比較基準のレビュー、移行手順の明文化、対応環境ごとのパッケージ・復旧・回帰検査の合格が必要です。作用の取りこぼしや重複につながる未解決の問題があれば公開を保留します。
 
+### 規則の変更前に保留中の計画と比較する
+
+[更新の検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Upgrade/Program.cs) の依頼 C は13に3を加えて3を送ります。変更案では同じ16になっても6を送ります。隔離したコピーで、`journal.Pending` に値があるときに取り出した記録を `saved`、変更案の `StateMachine<int, int, int>` を `candidate` として、送信せずに比較します。
+
+```csharp
+var proposal = candidate.Step(saved.Before, saved.Input);
+bool matches = proposal.Accepted &&
+    proposal.State == saved.After && proposal.Effect == saved.Effect;
+```
+
+作用が倍になる場合も、3を拒否する規則でも結果は偽です。一致しても確認できたのはその入力と状態だけです。次の入力も試してください。定義 ID を流用しても実装の意味が同じかどうかは検査されません。
+
+元の計画を保ちます。C は旧定義で、作用の内容、適用済みであること、重複の防止を独立した証拠で照合します。根拠が不足すれば保留します。意味を変更した規則には新しい定義 ID を付け、新規依頼に使います。検査では E の後の `Current` が25に進んでも、旧定義で C の結果を読むと16です。この応答を現在値として使わないでください。
+
 ## 運用とトラブルシューティング
 
 | 症状 | 対応 |

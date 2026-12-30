@@ -24,8 +24,7 @@ internal sealed partial class Inspection
             compilation.GetMetadataReference(method.ContainingAssembly) is not CompilationReference project ||
             project.Compilation is not { Language: LanguageNames.CSharp } source ||
             !SymbolEqualityComparer.Default.Equals(source.Assembly, method.ContainingAssembly) ||
-            (!method.ReturnsVoid && !Scalar(method.ReturnType)) || !method.Parameters.All(p => Scalar(p.Type)) ||
-            source.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute") is not { } marker)
+            (!method.ReturnsVoid && !Scalar(method.ReturnType)) || !method.Parameters.All(p => Scalar(p.Type)))
             return false;
 
         // A client can reference a different revision of a dependency with
@@ -33,8 +32,8 @@ internal sealed partial class Inspection
         // both ends of each transitive edge, even if the source text matches.
         if (consumer != null && (consumer.GetMetadataReference(method.ContainingAssembly) is not CompilationReference direct ||
                                  !ReferenceEquals(direct.Compilation, source))) return false;
-        var binding = contracts.Project(source, marker);
-        if (!binding.Policy.Check(method, generated: false)) return false;
+        var binding = contracts.Project(source);
+        if (!binding.Policy.CheckReference(method)) return false;
         // Do not inherit assumptions or suppressions. Each edge consumes
         // the same caller's remaining operation and input budgets.
         var nested = new Inspection(source, token, binding.Policy, binding.NoAssumptions, _ => { })
