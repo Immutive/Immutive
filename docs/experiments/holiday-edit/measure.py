@@ -55,4 +55,3 @@ if sys.argv[1]=='prepare':prep()
 elif sys.argv[1]=='replace':
     for key in sys.argv[2:]:replace(key)
 else:measure(sys.argv[1],sys.argv[2:])
-

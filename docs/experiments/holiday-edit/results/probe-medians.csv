@@ -1,0 +1,17 @@
+kind,version,ns_op,B_op
+date-keys8,before,8689.415,2320.0
+date-keys8,after,833.35,40.0
+int-first,before,224483.875,78000.0
+int-first,after,142.365,40.0
+int-last,before,164156.215,78000.0
+int-last,after,194.15,40.0
+int-miss,before,160148.325,78000.0
+int-miss,after,159.125,40.0
+int-cross,before,167293.67,77992.0
+int-cross,after,254724.935,77992.0
+int-large,before,785868.265,77992.0
+int-large,after,515365.53,77992.0
+stock,before,37975.715,6072.0
+stock,after,333.91,32.0
+custom,before,5924.25,2312.0
+custom,after,6907.535,2312.0
