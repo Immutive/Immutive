@@ -1,0 +1,20 @@
+initial passed 40 cases 7880 errors 0
+changed passed 40 cases 7640 errors 0
+broken passed 0 cases 7640 errors 2820
+repair passed 40 cases 7640 errors 0
+extra passed 40 cases 407500 errors 0
+fault O {'fault_WrongStatus': 140, 'fault_WrongSave': 1160, 'fault_WrongState': 140, 'fault_Exceptions': 140, 'fault_FalseAccept': 0, 'fault_FalseReject': 0}
+fault F {'fault_WrongStatus': 260, 'fault_WrongSave': 1660, 'fault_WrongState': 260, 'fault_Exceptions': 260, 'fault_FalseAccept': 0, 'fault_FalseReject': 0}
+task arm n optional_builds failed_checks compares initial_s total_s builds_s all_builds_s lines spec_regions spec_lines repair_regions repair_lines ns bytes
+both A 10 1 0 0 17.898 28.801 5.97 6.225 56.0 1.0 3.0 1.0 6.0 136.262 60.0
+both B 10 8 0 0 24.046 37.466 6.693 8.802 66.5 1.0 3.0 1.0 6.0 5776.525 4364.0
+both C 10 12 0 0 25.662 42.718 8.154 13.504 67.5 1.0 6.0 1.0 6.0 124.787 124.0
+both D 10 20 0 10 22.372 42.695 8.52 14.002 69.0 1.0 6.0 1.0 6.0 158.65 124.0
+O A 5 1 0 0 16.197 27.065 5.733 5.835 44.0 2.0 3.0 1.0 6.0 56.75 60.0
+O B 5 4 0 0 23.784 36.527 7.186 9.002 60.0 1.0 3.0 1.0 6.0 3872.075 1844.0
+O C 5 5 0 0 23.384 41.069 7.528 10.345 62.0 1.0 6.0 1.0 8.0 87.375 76.0
+O D 5 10 0 5 21.601 39.97 8.058 14.218 65.0 1.0 6.0 1.0 8.0 78.95 76.0
+F A 5 0 0 0 18.97 30.342 6.345 6.345 63.0 1.0 3.0 1.0 6.0 414.8 368.0
+F B 5 4 0 0 26.211 38.406 6.286 8.683 74.0 1.0 2.0 1.0 6.0 12030.725 8548.0
+F C 5 7 0 0 26.771 47.782 10.02 14.999 71.0 1.0 6.0 1.0 6.0 250.35 172.0
+F D 5 10 0 5 23.863 43.861 8.983 13.724 75.0 1.0 6.0 1.0 6.0 545.7 172.0
