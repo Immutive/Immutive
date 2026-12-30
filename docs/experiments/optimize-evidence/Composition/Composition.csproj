@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <SV>../../../../products/StructuralView/src</SV>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Production.cs;Scenario.cs" />
+    <EmbeddedResource Include="Production.cs;Scenario.cs" LogicalName="%(Filename)%(Extension)" />
+    <ProjectReference Include="$(SV)/StructuralView.Editing/StructuralView.Editing.csproj;$(SV)/Immutive.Invariants/Immutive.Invariants.csproj" />
+    <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj" />
+    <ProjectReference Include="../../../../products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj" />
+    <ProjectReference Include="../../../../products/Purity/src/Immutive.Purity/Immutive.Purity.csproj" />
+    <ProjectReference Include="../../../../products/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(MSBuildSDKsPath)/../Roslyn/bincore/Microsoft.CodeAnalysis.CSharp.dll" />
+  </ItemGroup>
+</Project>

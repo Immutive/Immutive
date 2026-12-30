@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <IsPackable>false</IsPackable>
+    <SV>../../../../products/StructuralView/src</SV>
+    <Ex>../../../../examples/FactorySimulator</Ex>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);FactorySimulator</InterceptorsNamespaces>
+    <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+
+    <Compile Include="$(Ex)/Model.cs;$(Ex)/Calculation.cs;$(Ex)/Documents.cs;$(Ex)/Editor.cs;$(Ex)/Pending.cs;$(Ex)/GridEdit.cs" Link="%(Filename)%(Extension)" />
+    <AdditionalFiles Condition="'$(Review)' != 'false'" Include="$(Ex)/Model.cs;$(Ex)/Calculation.cs;$(Ex)/Editor.cs" />
+    <ProjectReference Include="$(SV)/StructuralView.Editing/StructuralView.Editing.csproj;$(SV)/Immutive.Invariants/Immutive.Invariants.csproj" />
+    <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj;../../../../products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../../../products/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <ProjectReference Include="../Compiler/Compiler.csproj;../../../../products/Purity/src/Immutive.Purity/Immutive.Purity.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
