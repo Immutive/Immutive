@@ -1,0 +1,86 @@
+diff --git a/products/StructuralView/src/Immutive.Invariants.Generator/FactorySource.cs b/products/StructuralView/src/Immutive.Invariants.Generator/FactorySource.cs
+index b78ad6ee..48d91c4a 100644
+--- a/products/StructuralView/src/Immutive.Invariants.Generator/FactorySource.cs
++++ b/products/StructuralView/src/Immutive.Invariants.Generator/FactorySource.cs
+@@ -18 +17,0 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
+-    private readonly string first = UniqueName(properties, "firstFailure");
+@@ -43 +42 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
+-        checks.AppendLine($"            {cache}.Add(ref {first}, ref {errors}, {cache}.{field}.Failure);");
++        checks.AppendLine($"            {errors}.Add({cache}.{field}.Failure);");
+@@ -92,3 +91,3 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
+-        source.AppendLine($"        {Collections}.List<{Violation}>? {errors} = null;");
+-        if (!resources.HasResources)
+-            source.AppendLine($"        {Failures}? {first} = null;");
++        source.AppendLine(resources.HasResources
++            ? $"        {Collections}.List<{Violation}>? {errors} = null;"
++            : $"        {cache} {errors} = default;");
+@@ -96,2 +95,3 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
+-        string failure = resources.HasResources ? errors : first;
+-        source.AppendLine($"        if ({failure} is not null)");
++        source.AppendLine(resources.HasResources
++            ? $"        if ({errors} is not null)"
++            : $"        if ({errors}.First is not null)");
+@@ -102 +102 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
+-            : $"            {violations} = {errors} is null ? {first} : {errors}.AsReadOnly();");
++            : $"            {violations} = {errors}.ToReadOnly();");
+@@ -112 +112,3 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
+-            source.AppendLine($"    private static class {cache}");
++            // Keep the common two- and three-rule results local until every rule has run.
++            // Only the descriptors are shared. Never cache a combination or an input.
++            source.AppendLine($"    private struct {cache}");
+@@ -115,6 +117,21 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
+-            source.AppendLine($"        internal static void Add(ref {Failures}? first, ref {Collections}.List<{Violation}>? all, {Failures} next)");
+-            source.AppendLine("        {");
+-            source.AppendLine("            if (first is null) first = next;");
+-            source.AppendLine("            else (all ??= new() { first[0] }).Add(next[0]);");
+-            source.AppendLine("        }");
+-            source.AppendLine("    }");
++            source.AppendLine($$"""
++                        internal {{Failures}}? First;
++                        private {{Violation}}? second, third;
++                        private {{Collections}}.List<{{Violation}}>? many;
++
++                        internal void Add({{Failures}} next)
++                        {
++                            if (First is null) First = next;
++                            else if (second is null) second = next[0];
++                            else if (third is null) third = next[0];
++                            else (many ??= new() { First[0], second, third }).Add(next[0]);
++                        }
++
++                        internal readonly {{Failures}} ToReadOnly()
++                        {
++                            if (second is null) return First!;
++                            if (third is null) return [First![0], second];
++                            return many is null ? [First![0], second, third] : many.AsReadOnly();
++                        }
++                    }
++                """);
+diff --git a/products/StructuralView/src/Immutive.Invariants/InvariantQuery.cs b/products/StructuralView/src/Immutive.Invariants/InvariantQuery.cs
+index c0261e0e..b64671cf 100644
+--- a/products/StructuralView/src/Immutive.Invariants/InvariantQuery.cs
++++ b/products/StructuralView/src/Immutive.Invariants/InvariantQuery.cs
+@@ -52,2 +52,5 @@ public static class InvariantQuery
+-        List<(TInput Input, TModel Model)> matches = [];
+-        int checks = 0;
++        // Keep a single accepted pair locally. Even after reaching a limit the enumerator
++        // must advance once more to distinguish exhaustion, cancellation and a partial scan.
++        (TInput Input, TModel Model) first = default;
++        List<(TInput Input, TModel Model)>? matches = null;
++        int checks = 0, accepted = 0;
+@@ -60,2 +63,7 @@ public static class InvariantQuery
+-            if (!more || checks == maxChecks || matches.Count == maxMatches)
+-                return new([.. matches], checks, isComplete: !more);
++            if (!more || checks == maxChecks || accepted == maxMatches)
++                return new(accepted switch
++                {
++                    0 => [],
++                    1 => [first],
++                    _ => [.. matches!]
++                }, checks, isComplete: !more);
+@@ -67 +75,4 @@ public static class InvariantQuery
+-            if (model is not null) matches.Add((input, model));
++            if (model is null) continue;
++            if (accepted == 0) first = (input, model);
++            else (matches ??= new() { first }).Add((input, model));
++            accepted++;
