@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>true</IsPackable>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <DebugType>embedded</DebugType>
+    <PackageId>Immutive.RollingStatistics</PackageId>
+    <Authors>Immutive</Authors>
+    <Description>Update the mean, sample variance and extrema of the last N double or Int32 samples without rescanning the window.</Description>
+    <PackageTags>statistics;rolling;streaming;variance</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <RepositoryUrl>https://github.com/Immutive/Immutive</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/main/products/RollingStatistics</PackageProjectUrl>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="../../README.md;../../README.ja.md;../../LICENSE" Pack="true" PackagePath="/" />
+  </ItemGroup>
+</Project>
