@@ -14,6 +14,18 @@ internal sealed class DataSession
     public int? ErrorLine { get; private set; }
     public DataError Error { get; private set; }
 
+    // Inspect only the first three values. The complete batch still needs a single decision.
+    public static IEnumerable<(string Reading, long Scaled)> Preview(string lines)
+    {
+        using var reader = new StringReader(lines);
+        for (int i = 0; i < 3 && reader.ReadLine() is { } line; i++)
+        {
+            var step = Machine.Step(Machine.Initial, new(line));
+            if (!step.Accepted) yield break;
+            yield return (line, step.State.Sum);
+        }
+    }
+
     public bool Add(string lines)
     {
         // Match File.ReadLines: a final line terminator does not add an empty row.

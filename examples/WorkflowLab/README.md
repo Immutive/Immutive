@@ -29,7 +29,7 @@ Use the controls at the top to switch examples or languages without losing draft
 
 ### Data processing
 
-1. Enter 10, 20 and 30 on separate lines and select **Add batch**. Each value doubles, so the three readings total **120**.
+1. Enter 10, 20 and 30 on separate lines. Before the first import you can preview up to three transformed values from the start. Select **Add batch** to commit the sum of the doubled readings, **120**.
 2. Replace the input with 5 and -1 on separate lines and import again. The invalid second line keeps both readings out. Correct it to 1 and import. The five readings now total **132**.
 3. Select **Reset this example** and **Replace with 100,000 rows**. The input now repeats 0–99 a thousand times. The total is still zero. Select **Add batch** to bring the total to **9,900,000** across 100,000 rows.
 

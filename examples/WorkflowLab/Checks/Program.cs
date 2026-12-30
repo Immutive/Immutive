@@ -33,6 +33,9 @@ static void CheckDevice()
 static void CheckImport()
 {
     var data = new DataSession();
+    Check(DataSession.Preview("3\r\n7\n0\n9").Select(row => row.Scaled).SequenceEqual([6L, 14L, 0L]));
+    Check(DataSession.Preview("4\n-1\n2").Single() == ("4", 8L));
+    Check(!DataSession.Preview("50000001").Any());
     Check(data.Add("10\r\n20\r\n30\r\n"));
     Check(data.Csv == "count,scaled_sum\n3,120\n");
     foreach (var (input, line) in new[] { ("", 1), ("00000000001", 1), ("3\n\n", 2), ("5\n-1\n6", 2), ("0\n1\n2147483648", 3) })

@@ -85,6 +85,11 @@ def exercise(page, app, sample, lang, screens):
         expect(find("#move")).to_be_enabled()
         download(page, sample, "motion.csv", "tick,position\n0,0\n1,5\n2,10\n3,12\n")
     elif sample == "data":
+        scaled = find(".transformation strong")
+        expect(scaled).to_have_text(["20", "40", "60"])
+        find("#readings").fill("3\n7\n0\n9")
+        expect(scaled).to_have_text(["6", "14", "0"])
+        find("#readings").fill("10\n20\n30")
         find("#add").press("Enter")
         expect(status).to_have_attribute("data-state", "confirmed")
         expect(find("#sum")).to_have_text("120")
@@ -151,10 +156,12 @@ def exercise(page, app, sample, lang, screens):
         expect(find("#position")).to_have_text("12")  # Only the active sample reset.
         find("#generate").click()
         expect(status).to_have_attribute("data-state", "generated")
+        expect(scaled).to_have_text(["0", "2", "4"])
         expect(find("#sum")).to_have_text("0")
         find("#add").click()
         expect(find("#count")).to_have_text("100000")
         expect(find("#sum")).to_have_text("9900000")
+        capture(page, screens, sample, lang, "large")
         download(page, sample, "totals.csv", "count,scaled_sum\n100000,9900000\n")
     if sample == "device":
         page.reload()

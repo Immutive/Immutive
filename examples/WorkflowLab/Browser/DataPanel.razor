@@ -23,7 +23,7 @@
             <div>@T("取込回数", "Batches")<output id="batches">@totals.Batches</output></div>
         </div>
         <div class="row">
-            <h3>@T("直近の取込", "Recent batches")</h3>
+            <h3>@(totals.Batches == 0 ? T("取込前のプレビュー", "Before import") : T("直近の取込", "Recent batches"))</h3>
             @if (totals.Batches > 0)
             {
                 <a id="data-csv" download="totals.csv" href="@Download(totals.Csv)">@T("累計 CSV を保存", "Download totals CSV")</a>
@@ -31,13 +31,18 @@
         </div>
         @if (totals.Batches == 0)
         {
-            <p>@T("入力例を追加すると、3行を一度に変換します。", "Add the sample batch to transform three readings at once.")</p>
-            <div class="transformation" aria-label="@T("変換例", "Example transformation")">
-                @foreach (int value in new[] { 10, 20, 30 })
-                {
-                    <div><span>@value</span><span>× 2</span><span>→</span><strong>@(value * 2)</strong></div>
-                }
-            </div>
+            var preview = DataSession.Preview(lines).ToArray();
+            <p>@T("先頭から変換できる値を最大3行表示します。追加時に全行をまとめて検査します。",
+                  "Preview up to three readings from the start. Adding a batch checks every line together.")</p>
+            @if (preview.Length > 0)
+            {
+                <div class="transformation">
+                    @foreach (var row in preview)
+                    {
+                        <div><span>@row.Reading</span><span>× 2</span><span>→</span><strong>@row.Scaled</strong></div>
+                    }
+                </div>
+            }
         }
         else
         {
