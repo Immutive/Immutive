@@ -3,6 +3,7 @@ from html import escape
 import re
 
 import catalog
+import example_apps
 from shell import brand, header, link
 
 ORDER = """using Immutive.ValueCollections;
@@ -73,7 +74,7 @@ def start(lang, home, other, info, products, demo, choices, apps, report_ids):
                 "Immutable models <span>for .NET</span>")
     intro = t("元の値を残したままデータを編集し、どこが変わったかを確認できます。",
               "Edit data without losing the original, then see exactly what changed.")
-    label = "サンプルアプリ" if "FactorySimulator" in apps else "設定と注文の例"
+    label = "設定と注文の例" if set(apps) <= {"ConfigurationEditor", "BusinessDataManagement"} else "サンプルアプリ"
     jump = link("#examples", t(label, "Sample apps")) if apps else ""
     entries = []
     for name, href in products.items():
@@ -113,6 +114,8 @@ def examples(lang, apps, rel):
     def t(ja, en):
         return ja if lang == "ja" else en
 
+    local = t("この画面内だけで動作します。再読み込みで結果が消えます。",
+              "Runs locally in this tab. Reloading clears the results.")
     descriptions = {
         "ConfigurationEditor": (
             t("設定の変更前と変更後を比べる", "Compare draft and saved settings"),
@@ -135,18 +138,42 @@ def examples(lang, apps, rel):
               "Raise filling speed from 100 to 120 bottles/minute. Daily output rises from 48,000 to 52,800 bottles and packaging becomes the bottleneck. Edit the same settings in a tree and table and compare what changed."),
             t("教育用の簡易モデルです。計算はブラウザー内で行います。再読み込み前に設定を JSON で書き出してください。",
               "An educational model calculated in your browser. Export settings as JSON before reloading.")),
+        "DeviceControl": (
+            t("指示を再送せずに装置の移動を確認する", "Check a move after losing the reply"),
+            t("装置制御を開く", "Open device control"),
+            t("「応答消失を再現する」にチェックを入れ、仮想の装置を速度 5 で位置 12 まで動かします。「装置の記録を照合」を押すと、装置を二度動かさずに位置を確定できます。",
+              "Select Simulate a lost reply and move the simulated device to position 12 at speed 5. Select Check device record to confirm the position without moving twice."),
+            local),
+        "DataProcessing": (
+            t("入力を直してからまとめて集計する", "Correct a batch before adding it to the total"),
+            t("データ処理を開く", "Open data processing"),
+            t("2 行目を文字に変えて「まとめて追加」を押すと、合計は変わりません。10、20、30 の 3 行に直して追加すると、各値を 2 倍した合計は 120 になります。",
+              "Replace the second number with a word and select Add batch. The total stays unchanged. Restore the three lines to 10, 20 and 30 and add them. Doubling each value gives a total of 120."),
+            local),
+        "Reporting": (
+            t("件数が確定したレポートを発行する", "Publish a report when the count is certain"),
+            t("レポーティングを開く", "Open reporting"),
+            t("母集団 10 件のうち選択が 6 件、検証済みが 10 件なら、両方を満たすのは 6 件です。この件数を発行して CSV をダウンロードできます。",
+              "Of 10 records, 6 are selected and all 10 are verified. Exactly 6 meet both conditions. Publish the count and download the CSV."),
+            local),
     }
     rows = []
     for name, url in apps.items():
         title, action, summary, storage = descriptions[name]
-        readme = f"{catalog.REPO}/blob/main/examples/{name}/" + t("README.ja.md", "README.md")
-        server = link(readme, t("使い方と計算の前提", "Guide and calculation assumptions") if name == "FactorySimulator"
-                      else t("Blazor Server 版の手順", "Blazor Server setup"), True)
+        project = name
+        if name in example_apps.WORKFLOWS:
+            project = example_apps.PROJECTS[example_apps.LAB]
+            guide = t("使い方と制約", "Guide and limitations")
+        elif name == "FactorySimulator":
+            guide = t("使い方と計算の前提", "Guide and calculation assumptions")
+        else:
+            guide = t("Blazor Server 版の手順", "Blazor Server setup")
+        readme = f"{catalog.REPO}/blob/main/examples/{project}/" + t("README.ja.md", "README.md")
         rows.append(f'''<article><div><span class="app-name">{catalog.APP_NAMES[name]}</span>
 <h3>{title}</h3><p>{summary}</p><p class="storage">{storage}</p></div>
-<div class="start-links"><a class="button" href="{escape(rel+url)}">{brand.icon("play",16)}{action}</a>{server}</div></article>''')
+<div class="start-links"><a class="button" href="{escape(rel+url)}">{brand.icon("play",16)}{action}</a>{link(readme, guide, True)}</div></article>''')
     return f'''<section class="examples" aria-labelledby="examples">
-<h2 id="examples">{t("サンプルアプリで編集と検証を試す", "Try editing and validation in sample apps")} {catalog.badge(lang, "next")}</h2>
+<h2 id="examples">{t("サンプルアプリを試す", "Try the sample apps")} {catalog.badge(lang, "next")}</h2>
 <p>{t("ブラウザーですぐに操作できます。サンプルデータを使い、実際のデータや秘密情報は入力しないでください。",
       "Run these apps in your browser with sample data. Do not enter real data or secrets.")}</p>
 {"".join(rows)}</section>'''

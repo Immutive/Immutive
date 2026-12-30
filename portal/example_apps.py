@@ -17,21 +17,33 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = "configuration-editor"
 ORDERS = "business-data-management"
 FACTORY = "factory-simulator"
-PROJECTS = {CONFIG: "ConfigurationEditor", ORDERS: "BusinessDataManagement", FACTORY: "FactorySimulator"}
-COMMON = {"index.html", "immutive.png", "tokens.css"} | {
+LAB = "workflow-lab"
+PROJECTS = {CONFIG: "ConfigurationEditor", ORDERS: "BusinessDataManagement", FACTORY: "FactorySimulator",
+            LAB: "WorkflowLab"}
+WORKFLOWS = {"DeviceControl": "device", "DataProcessing": "data", "Reporting": "report"}
+COMMON = {"index.html", "immutive.png", "tokens.css"}
+EDITOR = {
     "_content/Immutive.StructuralView.Blazor/" + name for name in ("editor.css", "grid.js", "report.js")}
 STORAGE = {"storage/" + name for name in (
     "schema.sql", "catalogue.db", "client.mjs", "worker.mjs", "channel.mjs", "database.mjs",
     "sqlite/index.mjs", "sqlite/LICENSE.md", "sqlite/sqlite3.wasm", "sqlite/sqlite3-opfs-async-proxy.js",
     "sqlite/sqlite3-worker1-promiser.mjs", "sqlite/sqlite3-bundler-friendly-CKJF5XEn.mjs")}
-ENTRY = {CONFIG: {"editor.css", "upload.js"}, ORDERS: {"business.css"} | STORAGE,
-         FACTORY: {"factory.css", "factory.js"}}
+ENTRY = {CONFIG: EDITOR | {"editor.css", "upload.js"}, ORDERS: EDITOR | {"business.css"} | STORAGE,
+         FACTORY: EDITOR | {"factory.css", "factory.js"}, LAB: {"workflow.css"}}
 APP_UI = {"app.css", "app.js"}
 
 
 def routes(site, lang):
-    return {name: f"examples/{slug}/?lang={lang}" for slug, name in PROJECTS.items()
-            if (site / "examples" / slug / "index.html").is_file()}
+    apps = {}
+    for slug, project in PROJECTS.items():
+        if not (site / "examples" / slug / "index.html").is_file():
+            continue
+        url = f"examples/{slug}/?lang={lang}"
+        if slug == LAB:
+            apps.update({name: f"{url}&sample={sample}" for name, sample in WORKFLOWS.items()})
+        else:
+            apps[project] = url
+    return apps
 
 
 def require(ok, message):
@@ -95,14 +107,15 @@ def verify(site, files, *, current=False):
     for slug, project in PROJECTS.items():
         folder = "examples/" + slug + "/"
         root = site / folder
-        # Product reuse and rollback must still accept complete two-app snapshots.
-        # Fresh builds require every current app; a partial third app is never accepted.
-        if slug == FACTORY and not current and not root.exists():
+        # Saved snapshots may predate Workflow Lab or both it and Factory Simulator.
+        # Missing or partial projects are never accepted in a fresh build.
+        if not current and not root.exists() and (
+                slug == LAB or (slug == FACTORY and not (site / "examples" / LAB).exists())):
             continue
         require((root / "index.html").is_file(), f"missing {slug}")
         assets = COMMON | ENTRY[slug] | runtime(root, project)
         # Snapshots predating bilingual examples have neither shared asset.
-        if current or slug == FACTORY or 'src="app.js"' in (root / "index.html").read_text(encoding="utf-8"):
+        if current or slug in (FACTORY, LAB) or 'src="app.js"' in (root / "index.html").read_text(encoding="utf-8"):
             assets.update(APP_UI)
         expected.update(folder + key for key in assets)
     actual = {name for name in files if name.startswith("examples/")}
@@ -118,7 +131,7 @@ def publish(site):
         for slug, project in PROJECTS.items():
             app = ROOT / "examples" / project
             output = temp / slug
-            if slug == FACTORY:
+            if slug in (FACTORY, LAB):
                 subprocess.run(["dotnet", "run", "--project", "Checks", "-c", "Release"], cwd=app, check=True)
             subprocess.run(["dotnet", "publish", "Browser", "-c", "Release", "-p:CompressionEnabled=false",
                             "-o", output], cwd=app, check=True)

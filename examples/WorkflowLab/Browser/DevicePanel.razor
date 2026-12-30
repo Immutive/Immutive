@@ -1,0 +1,107 @@
+@inherits Panel
+@implements IDisposable
+
+<div class="workspace">
+    <div class="controls">
+        <h2>@T("移動指示", "Move command")</h2>
+        <div class="fields">
+            <label>@T("目標位置", "Target")
+                <input id="target" inputmode="numeric" @bind="target" @bind:event="oninput" @bind:after="Edit" disabled="@axis.Pending" />
+                <small>0 – 100</small>
+            </label>
+            <label>@T("速度", "Speed")
+                <input id="speed" inputmode="numeric" @bind="speed" @bind:event="oninput" @bind:after="Edit" disabled="@axis.Pending" />
+                <small>@T("1 – 25 / ステップ", "1 – 25 per step")</small>
+            </label>
+        </div>
+        <label class="option"><input type="checkbox" id="guard" @bind="guard" @bind:after="Edit" disabled="@axis.Pending" />@T("安全扉を閉じる", "Guard closed")</label>
+        <label class="option"><input type="checkbox" id="lose-reply" @bind="loseReply" @bind:after="Edit" disabled="@axis.Pending" />@T("応答消失を再現する", "Simulate a lost reply")</label>
+        <button class="primary" id="move" disabled="@axis.Pending" @onclick="Move">@T("移動する", "Move")</button>
+        @if (axis.Pending)
+        {
+            <button class="primary" id="reconcile" @onclick="Reconcile">@T("装置の記録を照合", "Check device record")</button>
+        }
+        <div class="notice" role="status" id="device-status" data-state="@status">@Notice</div>
+    </div>
+    <div class="result">
+        <div class="row">
+            <h2>@T("軸の位置", "Axis position")</h2>
+            <span class="tag">@T("シミュレーション", "Simulation")</span>
+        </div>
+        <div class="metrics">
+            <div>@T("確定位置", "Confirmed")<output id="position">@axis.Position</output></div>
+            <div>@T("装置の位置", "On device")<output id="actual">@axis.ActualPosition</output></div>
+            <div>@T("実行回数", "Moves")<output id="moves">@axis.Moves</output></div>
+        </div>
+        <div class="axis">
+            <svg viewBox="0 0 540 116" role="img" aria-label="@T($"装置の位置 {axis.ActualPosition}", $"Axis at {axis.ActualPosition}")">
+                <path d="M20 57H520" stroke="var(--code-label)" stroke-width="4"/>
+                @for (int i = 0; i <= 100; i += 5)
+                {
+                    int x = 20 + 5 * i;
+                    <line x1="@x" x2="@x" y1="67" y2="@(i % 25 == 0 ? 81 : 73)" stroke="var(--code-label)" />
+                    @if (i % 25 == 0)
+                    {
+                        <g><text x="@x" y="102" text-anchor="middle">@i</text></g>
+                    }
+                }
+                @if (int.TryParse(target, out int goal) && goal is >= 0 and <= 100)
+                {
+                    <path d="@($"M{20 + goal * 5} 10v52")" stroke="var(--syntax-number)" stroke-width="2" stroke-dasharray="4 3"/>
+                    <path d="@($"M{20 + goal * 5} 21l-7 -10h14z")" fill="var(--syntax-number)" />
+                }
+                <circle cx="@(20 + axis.ActualPosition * 5)" cy="57" r="10" fill="var(--syntax-string)" stroke="var(--dark)" stroke-width="3" />
+            </svg>
+            <div><span>● @T("装置", "Device")</span><span>▼ @T("目標", "Target")</span></div>
+        </div>
+        <div class="row">
+            <h3>@T("直近の移動記録", "Last movement")</h3>
+            @if (axis.Csv.Length > 0)
+            {
+                <a id="device-csv" download="motion.csv" href="@Download(axis.Csv)">@T("CSV を保存", "Download CSV")</a>
+            }
+        </div>
+        @if (axis.Csv.Length == 0)
+        {
+            <p>@T("「移動する」で、原点から目標までの各ステップを確認できます。", "Move to inspect each step from the origin to the target.")</p>
+        }
+        else
+        {
+            <p class="trace">@string.Join(" → ", axis.Csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1).Select(line => line.Split(',')[1]))</p>
+        }
+    </div>
+</div>
+
+@code {
+    readonly AxisSession axis = new();
+    string target = "12", speed = "5", status = "ready";
+    bool guard = true, loseReply;
+    string Notice => status switch
+    {
+        "confirmed" => T("移動を確認し、位置を確定しました。", "Movement confirmed. The position is committed."),
+        "reconciled" => T("装置の記録と一致しました。再送せずに確定しました。", "The record matched. Confirmed without another move."),
+        "pending" => T("装置は移動済みですが、応答がありません。記録を照合してください。", "The device moved, but the reply was lost. Check the device record."),
+        "rejected" => T("移動できません。安全扉を閉じ、目標と速度を範囲内の整数にしてください。", "No move. Close the guard and enter whole numbers in range."),
+        _ => T("まずは位置12へ。次に目標を変え、応答消失を試せます。", "Start at target 12. Then change the target and simulate a lost reply.")
+    };
+
+    void Edit() => status = "ready";
+
+    void Move()
+    {
+        status = int.TryParse(target, out var to) && int.TryParse(speed, out var step)
+            ? axis.Move(to, step, guard, loseReply) switch
+            {
+                ExecutionStatus.Completed => "confirmed",
+                ExecutionStatus.Uncertain => "pending",
+                _ => "rejected"
+            } : "rejected";
+    }
+
+    void Reconcile()
+    {
+        if (axis.Reconcile() == ExecutionStatus.Completed) status = "reconciled";
+    }
+
+    public void Dispose() => axis.Dispose();
+}

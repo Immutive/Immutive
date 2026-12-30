@@ -1,0 +1,97 @@
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<header>
+    <div class="wrap row">
+        <a class="brand" href="@Home"><img width="30" height="30" src="immutive.png" alt="" /><strong>Immutive</strong></a>
+        <span class="product">StateMachines</span>
+        <button id="lab-language" lang="@(ja ? "en" : "ja")" @onclick="ChangeLanguage">@(ja ? "English" : "日本語")</button>
+    </div>
+</header>
+<main class="wrap">
+    <nav aria-label="@T("サンプルアプリ", "Sample apps")">
+        @foreach (var item in samples)
+        {
+            <button id="lab-@item" aria-pressed="@(sample == item ? "true" : "false")" @onclick="() => Open(item)">
+                @Label(item)
+            </button>
+        }
+    </nav>
+    <div class="row intro">
+        <div>
+            <h1>@Heading</h1>
+            <p>@Description</p>
+        </div>
+        <button id="lab-reset" @onclick="Reset">@T("この例をリセット", "Reset this example")</button>
+    </div>
+    <CascadingValue Value="ja">
+        <section id="lab-device-panel" hidden="@(sample != "device")" aria-label="@Label("device")">
+            <DevicePanel @key="resets[0]" />
+        </section>
+        <section id="lab-data-panel" hidden="@(sample != "data")" aria-label="@Label("data")">
+            <DataPanel @key="resets[1]" />
+        </section>
+        <section id="lab-report-panel" hidden="@(sample != "report")" aria-label="@Label("report")">
+            <ReportPanel @key="resets[2]" />
+        </section>
+    </CascadingValue>
+    <footer>
+        <span>@T("サンプルデータ専用です。処理はブラウザー内で完結し、再読み込みで初期状態に戻ります。",
+                 "Use sample data only. Everything runs in this tab and resets on reload.")</span>
+        <a href="@Guide">@T("使い方とソース", "Guide and source") ↗</a>
+    </footer>
+</main>
+
+@code {
+    static readonly string[] samples = ["device", "data", "report"];
+    readonly int[] resets = new int[samples.Length];
+    bool ja;
+    string sample = "device";
+    string T(string japanese, string english) => ja ? japanese : english;
+    // The standalone build has no local portal to return to.
+    string Home => (Navigation.BaseUri.EndsWith("/examples/workflow-lab/", StringComparison.Ordinal)
+        ? "../../" : "https://immutive.github.io/Immutive/") + T("ja/#examples", "#examples");
+    string Guide => "https://github.com/Immutive/Immutive/blob/main/examples/WorkflowLab/" + T("README.ja.md", "README.md");
+    string Label(string key) => key switch
+    {
+        "device" => T("装置制御", "Device control"),
+        "data" => T("データ処理", "Data processing"),
+        _ => T("レポーティング", "Reporting")
+    };
+    string Heading => sample switch
+    {
+        "device" => T("模擬装置を動かす", "Move a simulated axis"),
+        "data" => T("測定値を変換・集計する", "Transform and total readings"),
+        _ => T("検証結果を発行する", "Publish a verification report")
+    };
+    string Description => sample switch
+    {
+        "device" => T("安全扉を閉じて移動します。応答を失ったときは、再送せずに装置の記録を照合できます。",
+                      "Close the guard to move. If the reply is lost, check the device record without sending another command."),
+        "data" => T("各行の値を2倍にして合計します。1行でも不正な値があれば、今回の入力全体を保留します。",
+                    "Double each reading and add it to the total. A single invalid line keeps the entire batch out."),
+        _ => T("同じ母集団・版の2つの集計から、選択済みかつ検証済みの件数を確定できるときだけ発行します。",
+               "Publish only when two counts from the same population and revision determine the exact overlap.")
+    };
+
+    protected override void OnInitialized()
+    {
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Navigation.Uri).Query);
+        ja = query["lang"] == "ja";
+        if (query["sample"] is "data" or "report") sample = query["sample"]!;
+    }
+
+    void Reset() => resets[Array.IndexOf(samples, sample)]++;
+    async Task ChangeLanguage()
+    {
+        ja = !ja;
+        await JS.InvokeVoidAsync("setAppLanguage", ja, false);
+        await Open(sample);
+    }
+
+    async Task Open(string key)
+    {
+        sample = key;
+        await JS.InvokeVoidAsync("history.replaceState", null, "", $"?lang={T("ja", "en")}&sample={key}");
+    }
+}

@@ -137,7 +137,7 @@ def hosted(root, commit):
         checks.add(f"examples/{slug}/index.html")
         checks.update(f"examples/{slug}/{asset}" for asset in example_apps.APP_UI
                       if f"examples/{slug}/{asset}" in files)
-        if slug == example_apps.FACTORY:
+        if slug in (example_apps.FACTORY, example_apps.LAB):
             checks.update(name for name in files if name.startswith(f"examples/{slug}/"))
     checks.update(f"examples/{example_apps.ORDERS}/storage/{name}"
                   for name in ("client.mjs", "worker.mjs", "database.mjs", "catalogue.db", "sqlite/sqlite3.wasm"))

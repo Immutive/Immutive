@@ -16,6 +16,7 @@ from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, has_sv, prefix, stage a
 from live import PROJECT_URL
 from status_browser import check_status
 from factory_browser import check_factory
+from workflow_browser import check_workflows, check_workflow_search
 
 
 class PreviewServer(ThreadingHTTPServer):
@@ -35,9 +36,10 @@ class Handler(SimpleHTTPRequestHandler):
         return super().translate_path("/" + path[len(self.server.base_path):])
 
     def send_error(self, code, message=None, explain=None):
-        if code != 404:
+        page = Path(self.directory) / "404.html"
+        if code != 404 or not page.is_file():
             return super().send_error(code, message, explain)
-        data = (Path(self.directory) / "404.html").read_bytes()
+        data = page.read_bytes()
         self.send_response(404)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
@@ -50,12 +52,12 @@ class Handler(SimpleHTTPRequestHandler):
 
 
 @contextmanager
-def serve(site, published=False):
+def serve(site, published=False, *, base_path=PROJECT):
     if published:
         yield PROJECT_URL
         return
     with PreviewServer(("127.0.0.1", 0), partial(Handler, directory=site)) as server:
-        server.base_path = PROJECT
+        server.base_path = base_path
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
@@ -175,6 +177,8 @@ def check_portal(page, base, root, lang, screens):
         check_examples(page, base, home, lang, screens)
     if (root / "examples/factory-simulator/index.html").is_file():
         check_factory(page, base, home, lang, screens)
+    if (root / "examples/workflow-lab/index.html").is_file():
+        check_workflows(page, base, lang, screens)
     expect(page.locator('#quality, a[href$="#quality"], a[href$="report/"]')).to_have_count(0)
     destinations = page.locator(".destination > a")
     expect(destinations).to_have_count(len(PRODUCTS))
@@ -439,6 +443,8 @@ def check_search(page, base, root, lang, screens):
                 continue
             query.fill(name)
             expect(hits.first).to_have_attribute("href", base + f"examples/{slug}/?lang={lang}")
+        if (root / "examples/workflow-lab/index.html").is_file():
+            check_workflow_search(query, hits, base, lang)
     if has_sv(root):
         query.fill("Playground")
         current = read(root / "StructuralView/versions.json")["versions"][0]

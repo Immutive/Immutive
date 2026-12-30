@@ -12,7 +12,8 @@ SOURCES = REPO + "/blob/main/products/"
 VC = SOURCES + "ValueCollections/"
 REPORT = VC + "docs/quality/1.0.2.md"
 APP_NAMES = {"ConfigurationEditor": "Configuration Editor", "BusinessDataManagement": "Business Data Management",
-             "FactorySimulator": "Immutive Factory Simulator"}
+             "FactorySimulator": "Immutive Factory Simulator",
+             "DeviceControl": "Device Control", "DataProcessing": "Data Processing", "Reporting": "Reporting"}
 NAMES = {
     "StructuralView": "StructureSchema 表示 差分 構造 変更点 編集 comparison tree diff edit",
     "Invariants": "TryCreate GenerateInvariantFactory 不変条件 生成 不正な値 検証 construction validation",
@@ -100,9 +101,20 @@ def write_catalog(site, lang, info, versions, apps):
         elif name == "FactorySimulator":
             task = "生産設定と日産量の変化を比較" if ja else "Compare production settings and daily output"
             terms = "工場 生産 工程 設備 速度 律速 電力 シミュレーター factory simulator bottleneck throughput energy"
-        else:
+        elif name == "BusinessDataManagement":
             task = "注文を編集・在庫を確認" if ja else "Edit orders and check inventory"
             terms = "ビジネスデータ管理 業務データ管理 注文と在庫 受注 商品 在庫 SQLite Orders inventory"
+        elif name == "DeviceControl":
+            task = "装置制御で応答消失後に指示と記録を照合" if ja else "Reconcile a lost reply"
+            terms = "StateMachines WorkflowLab 装置制御 外部操作 応答消失 照合 復旧 device recovery"
+        elif name == "DataProcessing":
+            task = "データ処理で入力を訂正して再集計" if ja else "Correct readings and recalculate a total"
+            terms = "StateMachines WorkflowLab データ処理 取り込み 取込 変換 集計 import transform aggregate"
+        elif name == "Reporting":
+            task = "レポーティングで発行条件を確認" if ja else "Check whether a count is ready to publish"
+            terms = "StateMachines WorkflowLab レポーティング レポート 発行 母集団 検証 CSV publish report"
+        else:
+            raise ValueError(f"Unknown sample app: {name}")
         add(APP_NAMES[name] + " · " + task, "サンプルアプリ" if ja else "Sample app", "dev", url, name + " " + terms)
 
     add("ValueCollections 1.0.2", "品質報告" if ja else "Quality report", "archive",

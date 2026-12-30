@@ -1,0 +1,105 @@
+@inherits Panel
+@using static Workflows.Report
+
+<div class="workspace">
+    <div class="controls">
+        <h2>@T("集計の照合", "Compare summaries")</h2>
+        <label>@T("母集団の件数", "Population size")
+            <input id="size" inputmode="numeric" @bind="size" @bind:event="oninput" @bind:after="Edit" />
+        </label>
+        <fieldset>
+            <legend>@T("選択済み", "Selected")</legend>
+            <div class="fields">
+                <label>@T("母集団 ID", "Source ID")<input id="population" inputmode="numeric" @bind="population" @bind:event="oninput" @bind:after="Edit" /></label>
+                <label>@T("版", "Revision")<input id="revision" inputmode="numeric" @bind="revision" @bind:event="oninput" @bind:after="Edit" /></label>
+                <label>@T("件数", "Count")<input id="selected" inputmode="numeric" @bind="selected" @bind:event="oninput" @bind:after="Edit" /></label>
+            </div>
+        </fieldset>
+        <fieldset>
+            <legend>@T("検証済み", "Verified")</legend>
+            <div class="fields">
+                <label>@T("母集団 ID", "Source ID")<input id="verified-population" inputmode="numeric" @bind="other" @bind:event="oninput" @bind:after="Edit" /></label>
+                <label>@T("版", "Revision")<input id="verified-revision" inputmode="numeric" @bind="otherRevision" @bind:event="oninput" @bind:after="Edit" /></label>
+                <label>@T("件数", "Count")<input id="verified" inputmode="numeric" @bind="verified" @bind:event="oninput" @bind:after="Edit" /></label>
+            </div>
+        </fieldset>
+        <button class="primary" id="publish" @onclick="Publish">@T("レポートを発行", "Publish report")</button>
+        <div class="notice" id="report-status" data-state="@status" role="status">@Notice</div>
+    </div>
+    <div class="result">
+        <div class="row">
+            <h2>@T("レポートのプレビュー", "Report preview")</h2>
+            <span class="tag">@T("ブラウザー内のみ", "Local only")</span>
+        </div>
+        <div class="preview">
+            <span>@T("選択済み かつ 検証済み", "Selected and verified")</span>
+            <strong id="preview">@(candidate?.ToString() ?? "—")</strong>
+            <span>@(candidate.HasValue ? T("2つの集計から確定できます。", "The counts determine a unique result.") : Problem)</span>
+        </div>
+        <div class="row">
+            <h3>@T("最後に発行したレポート", "Last published report")</h3>
+            @if (report.Both.HasValue)
+            {
+                <a id="report-csv" download="report.csv" href="@Download(report.Csv)">@T("CSV を保存", "Download CSV")</a>
+            }
+        </div>
+        <div class="metrics">
+            <div>@T("両方に該当", "Overlap")<output id="both">@(report.Both?.ToString() ?? "—")</output></div>
+            <div>@T("発行版", "Revision")<output id="published-revision">@report.Revision</output></div>
+        </div>
+        <p>@T("10件すべてが検証済みなら、選択した6件はすべて両方に該当します。検証済みが8件だと、重なる件数を確定するには明細が必要です。",
+             "When all 10 records are verified, every selected record counts. With 6 selected and only 8 verified out of 10, the overlap needs the source rows.")</p>
+    </div>
+</div>
+
+@code {
+    readonly ReportSession report = new();
+    string population = "1", revision = "1", size = "10", selected = "6", verified = "10", other = "1", otherRevision = "1";
+    string status = "ready";
+    Inputs? draft;
+    int? candidate;
+    string Problem => draft is null ? T("全項目に整数を入力してください。", "Enter a whole number in every field.") : report.Error switch
+    {
+        ReportError.Source => T("同じ正の母集団 ID と同じ版を指定してください。", "Use the same positive source ID and matching revisions."),
+        ReportError.Revision => T("両方の版を発行済みの版より新しくしてください。", "Use a newer revision for both summaries."),
+        ReportError.Counts => T("各件数を0以上、母集団の件数以下にしてください。", "Counts must be between zero and the population size."),
+        _ => T("件数だけでは確定できません。元の明細を確認してください。", "Counts alone are inconclusive. Check the source rows.")
+    };
+
+    string Notice => status switch
+    {
+        "confirmed" => T($"版{report.Revision}を発行しました。CSV を保存できます。", $"Revision {report.Revision} published. The CSV is ready."),
+        "rejected" => T("発行を中止しました。", "Not published. ") + Problem,
+        _ => T("同じ版は1回だけ発行できます。", "Each revision can be published only once.")
+    };
+
+    protected override void OnInitialized() => Edit();
+
+    void Edit()
+    {
+        status = "ready";
+        draft = ReadInputs();
+        candidate = draft is { } input ? report.Preview(input) : null;
+    }
+
+    Inputs? ReadInputs()
+    {
+        if (!int.TryParse(size, out int total) ||
+            !int.TryParse(population, out int id) || !int.TryParse(revision, out int version) ||
+            !int.TryParse(other, out int otherId) || !int.TryParse(otherRevision, out int otherVersion) ||
+            !int.TryParse(selected, out int a) || !int.TryParse(verified, out int b))
+            return null;
+        return new Inputs(new(new(id, version, total), a), new(new(otherId, otherVersion, total), b));
+    }
+
+    void Publish()
+    {
+        if (draft is { } input && report.Publish(input))
+            status = "confirmed";
+        else
+        {
+            candidate = null;
+            status = "rejected";
+        }
+    }
+}

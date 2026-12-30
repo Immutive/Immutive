@@ -70,6 +70,56 @@ class Database(unittest.TestCase):
 
 
 class Assets(unittest.TestCase):
+    def test_workflow_checks_gate_publication_and_staging_filters_private_files(self):
+        def dotnet(command, *, cwd, check):
+            self.assertEqual(apps.ROOT / "examples" / "WorkflowLab", cwd)
+            self.assertTrue(check)
+            commands.append(command[:2])
+            if command[1] == "run":
+                self.assertIn("Checks", command)
+                return
+            output = command[command.index("-o") + 1]
+            fixture(output)
+            root = output / "wwwroot"
+            (output / "examples/workflow-lab").rename(root)
+            (root / "private.csv").touch()
+
+        commands = []
+        with TemporaryDirectory() as folder, patch.dict(apps.PROJECTS, {"workflow-lab": "WorkflowLab"}, clear=True), \
+                patch.object(apps.subprocess, "run", dotnet):
+            site = Path(folder)
+            apps.publish(site)
+            self.assertEqual([["dotnet", "run"], ["dotnet", "publish"]], commands)
+            self.assertTrue((site / "examples/workflow-lab/workflow.css").is_file())
+            self.assertFalse((site / "examples/workflow-lab/private.csv").exists())
+
+    def test_workflows_share_one_runtime_and_only_their_own_assets(self):
+        with TemporaryDirectory() as folder, patch.object(apps, "check_catalogue"):
+            site = Path(folder)
+            fixture(site)
+            root = site / "examples/workflow-lab"
+            self.assertTrue((root / "_framework/WorkflowLab.Browser.test.wasm").is_file())
+
+            def files():
+                return {p.relative_to(site).as_posix() for p in site.rglob("*") if p.is_file()}
+
+            apps.verify(site, files(), current=True)
+            expected = {"index.html", "app.js", "app.css", "workflow.css", "tokens.css", "immutive.png"}
+            self.assertEqual(expected | {"_framework"}, {p.name for p in root.iterdir()})
+            for name in expected:
+                with self.subTest(missing=name), self.assertRaises(ValueError):
+                    apps.verify(site, files() - {"examples/workflow-lab/" + name})
+            (root / "receipts.csv").touch()
+            with self.assertRaisesRegex(ValueError, "unexpected files"):
+                apps.verify(site, files())
+            shutil.rmtree(root)
+            apps.verify(site, files())
+            with self.assertRaisesRegex(ValueError, "missing workflow-lab"):
+                apps.verify(site, files(), current=True)
+            root.mkdir()
+            with self.assertRaisesRegex(ValueError, "missing workflow-lab"):
+                apps.verify(site, files())
+
     def test_factory_requires_exact_assets_and_matching_runtime(self):
         with TemporaryDirectory() as folder, patch.object(apps, "check_catalogue"):
             site = Path(folder)
@@ -100,6 +150,7 @@ class Assets(unittest.TestCase):
         with TemporaryDirectory() as folder, patch.object(apps, "check_catalogue"):
             site = Path(folder)
             fixture(site)
+            shutil.rmtree(site / "examples/workflow-lab")
             root = site / "examples" / apps.FACTORY
             shutil.rmtree(root)
             files = {p.relative_to(site).as_posix() for p in site.rglob("*") if p.is_file()}
