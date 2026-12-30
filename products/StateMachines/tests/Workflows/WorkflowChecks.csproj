@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <StartupObject>Workflows.Checks</StartupObject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.StateMachines" Version="[0.1.0-beta.1]" />
+    <Compile Include="../../samples/Workflows/*.cs" Link="Sample/%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

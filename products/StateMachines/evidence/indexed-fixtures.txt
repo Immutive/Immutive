@@ -1,0 +1,6 @@
+SQLite 3.46.1, seeded 128 pairs in 0.436 s
+Verified review, next command and historical ID after 128 receipts
+SQLite 3.46.1, seeded 100000 pairs in 3.448 s
+Verified review, next command and historical ID after 100000 receipts
+SQLite 3.46.1, seeded 2000000 pairs in 46.179 s
+Verified review, next command and historical ID after 2000000 receipts
