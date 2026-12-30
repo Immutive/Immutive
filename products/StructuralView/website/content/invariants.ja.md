@@ -20,6 +20,8 @@
 
 静的メソッドには [`Invariant`](../api/invariants-invariantattribute/) で指定した順に値が渡ります。範囲外の値でも例外を投げずに判定できる、副作用のない規則を定義します。違反した場合は両方のプロパティが報告されます。
 
+Invariants 1.2.0 では、属性に `GenerateRules = true` を追加すると `DeliveryWindow.Rules` から `Members` に `Start` を含む規則を選べます。`new DeliveryWindow.Input(30, 20)` を各規則の `IsSatisfied` に渡すと、範囲は true、前後関係は false です。確定時はこの入力の `Evaluate()` で全体を検証します。
+
 ## ファクトリを選ぶ {#create}
 
 次は `Main` の抜粋です。終了を 20 分に固定し、開始だけを 10 分から 30 分に変えます。

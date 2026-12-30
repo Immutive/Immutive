@@ -8,6 +8,9 @@ namespace Immutive.Invariants;
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class GenerateInvariantFactoryAttribute : Attribute
 {
+    /// <summary>Also generate the typed Input and the Rules list for individual checks.</summary>
+    public bool GenerateRules { get; init; }
+
     /// <summary>Resource type for member labels and failure messages. Omit it to use the model or assembly display resource, if any.</summary>
     public Type? ResourceType { get; init; }
 }

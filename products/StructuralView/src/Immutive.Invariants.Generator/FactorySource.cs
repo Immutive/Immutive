@@ -6,7 +6,7 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace Immutive.Invariants.Generator;
 
-internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] properties, FactoryResources resources)
+internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] properties, FactoryResources resources, bool generateRules)
 {
     private const string Violation = "global::Immutive.Invariants.Violation";
     private const string Collections = "global::System.Collections.Generic";
@@ -21,9 +21,25 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
     private readonly string result = UniqueName(properties, "result");
     private readonly string violations = UniqueName(properties, "violations");
 
+    private readonly List<string>? rules = generateRules ? new() : null;
+
+    internal void AddPredicate(string guard, string call, string code, string[] members)
+        => AddCheckCore(guard.Length == 0 ? $"!{call}" : $"{guard} && !{call}",
+            rules == null ? null : guard.Length == 0 ? call : $"{guard} ? {call} : (bool?)null",
+            code, "", members);
+
     internal void AddCheck(string condition, string code, string constraint, params string[] members)
+        => AddCheckCore(condition, rules == null ? null : $"!({condition})", code, constraint, members);
+
+    private void AddCheckCore(string condition, string? satisfied, string code, string constraint, string[] members)
     {
         string targets = string.Join(", ", members.Select(n => SymbolDisplay.FormatLiteral(n, true)));
+        if (rules != null)
+        {
+            var input = UniqueName(properties, "input");
+            var locals = string.Join(" ", members.Select(n => $"var @{n} = {input}.@{n};"));
+            rules.Add($"new({SymbolDisplay.FormatLiteral(code, true)}, [{targets}], static {input} => {{ {locals} return {satisfied}; }})");
+        }
         checks.AppendLine($"        if ({condition})");
         string value = $"new {Violation}({SymbolDisplay.FormatLiteral(code, true)}, [{targets}]{modelArguments}{constraint})";
         if (resources.HasResources)
@@ -100,6 +116,8 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
         source.AppendLine($"        {violations} = global::System.Array.Empty<{Violation}>();");
         source.AppendLine("        return true;");
         source.AppendLine("    }");
+        if (rules != null)
+            WriteRules(source, fullName, validated, format);
         if (!resources.HasResources)
         {
             source.AppendLine();
@@ -138,6 +156,43 @@ internal sealed class FactorySource(INamedTypeSymbol type, IPropertySymbol[] pro
         source.AppendLine("}");
         if (capture) source.AppendLine(InputCapture.Recorder);
         return source.ToString();
+    }
+
+    private void WriteRules(StringBuilder source, string fullName, string validated, SymbolDisplayFormat format)
+    {
+        source.AppendLine("    /// <summary>Unchecked arguments. Call Evaluate to run the complete factory.</summary>");
+        source.AppendLine("    public readonly struct Input");
+        source.AppendLine("    {");
+        source.AppendLine("        /// <summary>Stores the proposed values without running any rules.</summary>");
+        // An unchecked proposal (including default(Input)) can contain missing references.
+        string InputType(IPropertySymbol p) => p.Type.ToDisplayString(format) + (Factory.IsRequiredReference(p) ? "?" : "");
+        var signature = string.Join(", ", properties.Select(p => $"{InputType(p)} @{p.Name}"));
+        source.AppendLine($"        public Input({signature})");
+        source.AppendLine("        {");
+        foreach (var p in properties)
+            source.AppendLine($"            this.@{p.Name} = @{p.Name};");
+        source.AppendLine("        }");
+        foreach (var p in properties)
+        {
+            source.AppendLine("        /// <summary>Unchecked input value.</summary>");
+            source.AppendLine($"        public {InputType(p)} @{p.Name} {{ get; }}");
+        }
+        source.AppendLine("        /// <summary>Runs TryCreate once and returns its model and ordered violations.</summary>");
+        source.AppendLine($"        public ({fullName}? Model, {Failures} Violations) Evaluate()");
+        source.AppendLine("        {");
+        source.AppendLine($"            {fullName}.TryCreate({validated}, out var {result}, out var {violations});");
+        source.AppendLine($"            return ({result}, {violations});");
+        source.AppendLine("        }");
+        // Isolate list initialization from user static fields on the partial model.
+        string list = $"{Collections}.IReadOnlyList<global::Immutive.Invariants.InvariantRule<Input>>";
+        source.AppendLine($"        internal static {list} Rules {{ get; }} =");
+        source.AppendLine("        [");
+        foreach (var rule in rules!)
+            source.AppendLine($"            {rule},");
+        source.AppendLine("        ];");
+        source.AppendLine("    }");
+        source.AppendLine("    /// <summary>Rule declarations in factory order. Inspecting them runs no rules.</summary>");
+        source.AppendLine($"    public static {list} Rules => Input.Rules;");
     }
 
     // Emit the checks and the failure branch condition. Return the expression for

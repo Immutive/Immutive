@@ -239,25 +239,30 @@ namespace Checkout { public static class Labels; }
 
 
 def check_invariants_readme(project):
-    """Run the example shared by both package READMEs in the download."""
-    def example(name):
+    """Compile each paired example in isolation. Never join two unrelated code fences."""
+    def examples(name):
         readme = (project.parents[1] / "src/Immutive.Invariants" / name).read_text(encoding="utf-8")
-        pair, = re.findall(r"```csharp\n(.*?)\n```\s+```text\n(.*?)\n```", readme, re.S)
-        return pair
+        return re.findall(r"^```csharp\n((?:(?!^```).)*?)\n```\s+^```text\n((?:(?!^```).)*?)\n```",
+                          readme, re.M | re.S)
 
-    code, output = example("README.md")
-    if (code, output) != example("README.ja.md"):
+    pairs = examples("README.md")
+    if pairs != examples("README.ja.md"):
         raise ValueError("Invariants README examples or expected results differ between languages")
-    if not code.index("class Window") < code.index("static void Main()") < code.index("Window.Create("):
+    expected = [["20", "Order"], ["RangeAttribute True", "Order False", "Order"]]
+    if [output.splitlines() for _, output in pairs] != expected:
+        raise ValueError("Expected the construction and individual rule examples")
+    first = pairs[0][0]
+    if not first.index("class Window") < first.index("static void Main()") < first.index("Window.Create("):
         raise ValueError("Define Window before running the README example")
-    folder = project.parent / "readme"
-    folder.mkdir()
-    shutil.copyfile(project / "Factories.csproj", folder / "Readme.csproj")
-    (folder / "Program.cs").write_text(code, encoding="utf-8")
-    subprocess.run(["dotnet", "build", folder, "-c", "Release", "--disable-build-servers"], cwd=ROOT, check=True)
-    lines = subprocess.check_output(["dotnet", folder / "bin/Release/net10.0/Readme.dll"], cwd=ROOT, text=True)
-    if lines.splitlines() != output.splitlines() or lines.splitlines() != ["20", "Order"]:
-        raise ValueError(f"Unexpected Invariants README result: {lines}")
+    for index, (code, output) in enumerate(pairs):
+        folder = project.parent / f"readme{index}"
+        folder.mkdir()
+        shutil.copyfile(project / "Factories.csproj", folder / "Readme.csproj")
+        (folder / "Program.cs").write_text(code, encoding="utf-8")
+        subprocess.run(["dotnet", "build", folder, "-c", "Release", "--disable-build-servers"], cwd=ROOT, check=True)
+        lines = subprocess.check_output(["dotnet", folder / "bin/Release/net10.0/Readme.dll"], cwd=ROOT, text=True)
+        if lines.splitlines() != output.splitlines():
+            raise ValueError(f"Unexpected Invariants README result in example {index + 1}: {lines}")
 
 
 def build(out: Path, version: str, sha: str, packages: list[str], *, console_only=False, invariants_version=None):
