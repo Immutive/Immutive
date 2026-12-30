@@ -103,7 +103,7 @@ StructuralView users can share these resources with Validation and Editing via `
 
 ## Find the nearest order quantity
 
-**Requires the 1.1.0 build.** To try this before publication, build the package as described above and use version `1.1.0` in a separate console project. Replace `Program.cs` with the example below.
+**Requires 1.1.0.** Use the downloaded `Immutive.Invariants.1.1.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.1.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.1.0`. Replace the console project's `Program.cs` with the example below.
 
 A customer wants 41 units. There are 40 in stock, each unit costs ¥395, the budget is ¥15,548 and packs contain three units. The sales screen can offer the closest valid quantity using the same rule that checks an order at submission.
 
