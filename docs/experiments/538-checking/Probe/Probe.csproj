@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../../products/StateMachines/Directory.Build.props" />
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../../products/StateMachines/src/Immutive.StateMachines/Immutive.StateMachines.csproj" />
+    <Compile Include="../../../../products/StateMachines/samples/Operations/Business.cs" Link="Business.cs" />
+  </ItemGroup>
+</Project>
