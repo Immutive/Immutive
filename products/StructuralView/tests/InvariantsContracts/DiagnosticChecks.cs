@@ -18,14 +18,23 @@ internal static class DiagnosticChecks
         // exposes its backing array. A caller could then change later diagnostics.
         static void Protected<T>(IReadOnlyList<T> list)
         {
+#if !INVARIANTS_1_0
             if (list is ICollection { SyncRoot: IList { IsReadOnly: false } })
                 throw new Exception("A shared diagnostic exposes mutable storage");
+#endif
             if (list is not IList<T> writable) return;
             try { writable[0] = default!; throw new Exception("Mutation succeeded"); }
             catch (NotSupportedException) { }
         }
 
         var first = Reject(0, 1);
+#if INVARIANTS_1_0
+        // The released generator creates fresh wrappers. Their backing storage must stay local to one call.
+        var repeated = Reject(0, 1);
+        if (ReferenceEquals(((ICollection)first).SyncRoot, ((ICollection)repeated).SyncRoot) ||
+            ReferenceEquals(((ICollection)first[0].Members).SyncRoot, ((ICollection)repeated[0].Members).SyncRoot))
+            throw new Exception("The 1.0.0 generator shared mutable diagnostic storage across calls.");
+#endif
         Protected(first);
         Protected(first[0].Members);
         var pair = Reject(3, 2);

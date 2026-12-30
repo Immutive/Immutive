@@ -165,5 +165,31 @@ internal static class Program
             !ReferenceEquals(plan.Shipment, moved.Shipment) ||
             plan is not { Window.End: 20, Deadline: 20 } || moved is not { Window.End: 40, Deadline: 40 })
             throw new InvalidOperationException("Check the window and its deadline together.");
+
+#if !INVARIANTS_1_0
+        // <snippet invariantQuery>
+        DeliveryWindow? TryStart(int start) =>
+            DeliveryWindow.TryCreate(start, window.End, out var result, out _) ? result : null;
+
+        var starts = InvariantQuery.Integers(0, 60, nearestTo: 30);
+        InvariantQueryResult<int, DeliveryWindow> preview =
+            InvariantQuery.Scan(starts, TryStart, maxChecks: 61, maxMatches: 1);
+        // </snippet>
+
+        if (preview.IsFeasible != true || preview.IsComplete || preview.CheckedCount != 20 ||
+            preview.Matches is not [{ Input: 20, Model: { Start: 20, End: 20 } }] ||
+            window is not { Start: 10, End: 20 })
+            throw new InvalidOperationException("Suggest the closest start and preserve the original window.");
+
+        // <snippet invariantChoices>
+        var choices = InvariantQuery.Scan(InvariantQuery.Integers(0, 60), TryStart, maxChecks: 61);
+        var minutes = choices.Matches.Select(match => match.Input).ToArray();
+        // </snippet>
+
+        if (!choices.IsComplete || !minutes.SequenceEqual(Enumerable.Range(0, 21)) ||
+            InvariantQuery.Scan(starts, TryStart, maxChecks: 19).IsFeasible is not null ||
+            InvariantQuery.Scan(InvariantQuery.Integers(21, 30), TryStart, maxChecks: 10).IsFeasible != false)
+            throw new InvalidOperationException("Distinguish an incomplete scan from an impossible change.");
+#endif
     }
 }

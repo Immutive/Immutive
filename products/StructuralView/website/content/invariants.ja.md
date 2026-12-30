@@ -126,6 +126,24 @@ JSON で一部の項目を受け取る場合は、編集前に各項目の有無
 生成エディターで子オブジェクトを必要とする規則を判定するのは親の構築時です。拒否理由を表示するには、`TryBuild` が返す `InvariantException` を確認してください。下書きにエラーがなくても親の構築が失敗する場合があります。
 <!-- /editing -->
 
+<!-- query -->
+## 希望に最も近い開始時刻を提案する {#query}
+
+開始を 30 分後に変更したいという入力に対し、終了を 20 分後に固定したまま、利用者が採用できる修正案を探します。Invariants 1.1 では、既存のファクトリを呼んで失敗時に null を返す関数を [`Scan`](../api/invariants-invariantquery/#member-scan) に渡します。
+
+{{code:invariantQuery}}
+
+[`Integers`](../api/invariants-invariantquery/#member-integers) は 30、29、31、28、32 の順で候補を返します。希望値からの距離が同じなら小さい値が先です。20 回目の検証（`CheckedCount`）で初めて条件を満たし、`Input` に 20、`Model` に検証済みの時間帯 20–20 が入ります。元の時間帯は 10–20 のままです。
+
+`maxMatches: 1` で探索を終えるため、[`IsFeasible`](../api/invariants-invariantqueryresult-2/#member-isfeasible) は `true`、`IsComplete` は `false` です。検証を 19 回で打ち切ると成立するかは未確定（`null`）です。21～30 分の範囲をすべて調べると、その範囲では成立しない（`false`）とわかります。
+
+開始時刻の選択肢をすべて表示するには、範囲全体を昇順に検証します。同じ規則で 0～20 分の値が得られます。
+
+{{code:invariantChoices}}
+
+列挙に副作用のない入力を使ってください。`Scan` は全件を検証したかどうかを判定するため、上限に達した後もファクトリを呼ばずに列挙を 1 回進めることがあります。各検証で `TryCreate` を呼ぶため、入力の記録を有効にすると試した値も記録されることがあります。
+<!-- /query -->
+
 ## 手元で実行する {#run}
 
 [サンプル一式]({{base}}sample.zip)を展開し、そのフォルダーで実行します。

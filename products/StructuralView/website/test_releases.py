@@ -275,6 +275,18 @@ class SampleDownloads(unittest.TestCase):
                 self.assertTrue(all(version == "[2.1.0]" for version in dependencies.values()))
             self.assertNotIn(b"Immutive.Invariants", archive.read("website/quickstart/Sample.props"))
 
+    def test_query_example_follows_the_invariants_package(self):
+        for version, floor, enabled in (("next", None, True), ("2.1.0", "1.0.0", False), ("2.1.0", "1.1.0", True)):
+            with self.subTest(version=version, floor=floor):
+                data = BytesIO()
+                sample_build.download(data, version, SHA, True, True, True, floor)
+                with ZipFile(data) as archive:
+                    source = archive.read("website/invariants/Program.cs").decode()
+                    self.assertNotIn("#if", source)
+                    self.assertIn("DeliveryWindow.TryCreate", source)
+                    self.assertEqual("InvariantQuery.Scan" in source, enabled)
+                    self.assertEqual("// <snippet invariantQuery>" in source, enabled)
+
     def test_download_includes_translations_and_only_the_sources_needed_by_its_projects(self):
         for version, editing in (("next", True), ("next", False), ("1.0.0", True)):
             with self.subTest(version=version, editing=editing):

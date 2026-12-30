@@ -72,7 +72,7 @@ Count each entry in the current result. For `Order`, `errors[0].Members` lists `
 
 Arguments follow property declaration order. Use named arguments when a mix-up would be costly. A failed `TryCreate` returns false, a null model and all applicable violations. Each violation has a code and property names. `Create` throws `InvariantException` with the same violations. To change one value, pass all values through the factory again. Rules must be pure, deterministic and safe for all inputs, including values outside individual ranges.
 
-In the **development build**, a factory without language resources can reuse an immutable `Violation` and a single-item list for each declaration. It checks the applicable rules on every call and caches no inputs or decisions. First use and multiple failures can still allocate. Models with language resources still create diagnostics on failure.
+In the **1.1.0 build**, a factory without language resources can reuse an immutable `Violation` and a single-item list for each declaration. It checks the applicable rules on every call and caches no inputs or decisions. First use and multiple failures can still allocate. Models with language resources still create diagnostics on failure.
 
 ## Translate a violation
 
@@ -101,12 +101,61 @@ Select the first nonblank entry in the neutral .resx in field, model, shared ord
 
 StructuralView users can share these resources with Validation and Editing via `[StructureDisplayResource(typeof(Text))]` on the model. If you specify both attributes, use the same resource type. Define warnings in Validation.
 
+## Find the nearest order quantity
+
+**Requires 1.1.0.** Use the downloaded `Immutive.Invariants.1.1.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.1.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.1.0`. Replace the console project's `Program.cs` with the example below.
+
+A customer wants 41 units. There are 40 in stock, each unit costs ¥395, the budget is ¥15,548 and packs contain three units. The sales screen can offer the closest valid quantity using the same rule that checks an order at submission.
+
+```csharp
+using System;
+using Immutive.Invariants;
+
+var result = InvariantQuery.Scan(
+    InvariantQuery.Integers(1, 100, nearestTo: 41),
+    quantity => OrderLine.TryCreate(quantity, 40, 15_548, out var line, out _) ? line : null,
+    maxChecks: 4, maxMatches: 1);
+
+Console.WriteLine(result.IsFeasible switch
+{
+    true => $"Offer {result.Matches[0].Model.Quantity}",
+    false => "No feasible quantity in this range",
+    null => "More checks needed"
+});
+
+[GenerateInvariantFactory]
+public sealed partial class OrderLine
+{
+    public int Quantity { get; }
+    public int Stock { get; }
+    public int BudgetYen { get; }
+
+    [Invariant(nameof(Quantity), nameof(Stock), nameof(BudgetYen), Code = "OrderLimit")]
+    private static bool CanFill(int quantity, int stock, int budgetYen) =>
+        quantity > 0 && quantity <= stock && quantity % 3 == 0 && quantity * 395L <= budgetYen;
+}
+```
+
+The result is `Offer 39`. The search checks 41, 40, 42 and 39 in that order. Thirteen packs cost ¥15,405. Each match pairs the original `Input` with the accepted `Model`. Returning null rejects that input. With `maxMatches: 1`, the first match wins, so the order of inputs determines the preference.
+
+| Settings for this example | CheckedCount | IsComplete | IsFeasible |
+|---|---:|---|---|
+| Four checks, one match | 4 | false | true |
+| Three checks, one match | 3 | false | null |
+| Only 40 through 42, three checks | 3 | true | false |
+
+`Integers` includes both endpoints and defaults to ascending order. With `nearestTo`, it tries shorter distances first, choosing the smaller number on a tie. The target can lie outside the range. Reversed bounds throw `ArgumentOutOfRangeException` immediately.
+
+`Scan` accepts any input sequence and a factory returning a reference type. Set `maxChecks` to zero or more and `maxMatches` to at least one (default `int.MaxValue`). Each checked input costs one factory call. At either limit, the scanner may advance the iterator once more to determine whether the sequence ended. It never calls the factory on that extra input. Use a side-effect-free sequence, avoid consuming a live queue and set a small match limit to bound retained results. Cancellation via `cancellationToken` throws `OperationCanceledException`.
+
+A complete scan covers only the supplied inputs. The application chooses which fields may change and the range to try. Ask the customer before changing the order and recheck stock and budget when saving.
+
 ## Supported models
 
 - **INV001** — Declare one top-level, non-generic, sealed partial class or non-positional record in a single declaration. Only the type is `partial`. Use public get-only auto-properties without initializers. The generator owns the private constructor. Inheritance, other constructors, mutable state, `init` and `set` are unsupported.
 - **INV002** — Declare at least one uniquely named static bool rule or inclusive `Range(int, int)` on an `int` or `int?` property. Each argument matches a distinct property by position and type. Other validation attributes are rejected.
 - **INV003** — Call the factory even inside the type.
-- **INV004** (information) — A direct integer comparison conflicts with the allowed values. For example, `[Range(1, 64)]` and `static bool Fits(int n) => n > 64;` can never pass together. Check the range, argument order and comparison at the reported expression. The generator checks a single expression-bodied comparison (`<`, `<=`, `>`, `>=`, `==`, `!=`) between non-nullable `int` inputs or integer constants. This includes folded literals and `int.MinValue` or `int.MaxValue`. Other named constants are skipped because another generator could change what the name refers to. It does not combine rules or solve arithmetic on inputs. Silence does not guarantee a valid input exists. To see the diagnostic in CLI builds, set `dotnet_diagnostic.INV004.severity = warning` under `[*.cs]` in `.editorconfig`. Runtime validation is unchanged.
+- **INV004** (information, 1.1.0) — A direct integer comparison conflicts with the allowed values. For example, `[Range(1, 64)]` and `static bool Fits(int n) => n > 64;` can never pass together. Check the range, argument order and comparison at the reported expression. The generator checks a single expression-bodied comparison (`<`, `<=`, `>`, `>=`, `==`, `!=`) between non-nullable `int` inputs or integer constants. This includes folded literals and `int.MinValue` or `int.MaxValue`. Other named constants are skipped because another generator could change what the name refers to. It does not combine rules or solve arithmetic on inputs. Silence does not guarantee a valid input exists. To see the diagnostic in CLI builds, set `dotnet_diagnostic.INV004.severity = warning` under `[*.cs]` in `.editorconfig`. Runtime validation is unchanged.
 
 Supported values are bool, char, signed and unsigned 8/16/32/64-bit integers, float, double, decimal, DateOnly, TimeOnly, DateTime, DateTimeOffset, TimeSpan, Guid, enums, their nullable forms, string and string?. The factory passes values directly to your rule, including null for optional inputs and unnamed enum values. Check allowed codes or flag combinations in the rule. Range accepts null on int?. A null for string produces `RequiredAttribute` and defers rules that need that input. The checks assume ordinary C# with analyzers enabled. They cannot prevent reflection, unsafe code or suppressed diagnostics.
 
@@ -116,7 +165,7 @@ You can also use another model with `[GenerateInvariantFactory]` in the same com
 
 Changing `start <= end` to `start < end` rejects a window that starts and ends at 0. You can find this example and save a regression test without writing a second specification.
 
-Use `tools/CompareInvariants.cs` from this development checkout. In a locally built package use `tools/CompareInvariants.cs.txt` in the same command to keep the source out of project builds. Release 1.0.0 does not contain the tool. Build both versions of your application into separate directories, including their dependencies. From this directory, run the following with .NET SDK 10 or later, substituting your paths and the full model name. **Use trusted builds only.** This executes both factories in the current process. Their assembly loading contexts are separate, with no security isolation.
+Use `tools/CompareInvariants.cs` from the 1.1.0 source tree. In the 1.1.0 package use `tools/CompareInvariants.cs.txt` in the same command to keep the source out of project builds. Release 1.0.0 does not contain the tool. Build both versions of your application into separate directories, including their dependencies. From this directory, run the following with .NET SDK 10 or later, substituting your paths and the full model name. **Use trusted builds only.** This executes both factories in the current process. Their assembly loading contexts are separate, with no security isolation.
 
 ```sh
 dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Window --test before/WindowRegression.cs
@@ -138,7 +187,7 @@ The default limit is 4,096 inputs per comparison. Adjust it with `--limit N`. Ex
 
 A test may already pass a computed order quantity or time slot to a factory without checking every violation. You can replay those exact calls on both versions. No change to the C# tests or models is required.
 
-Build a separate copy of the tests with the development generator and `tools/CaptureInvariants.rsp`. Run your usual tests against that copy with `IMMUTIVE_INPUTS` set to a fresh, private, absolute directory. For example, from a project with an existing test command, use these steps in a POSIX shell. Point `tools` at the development package's tools directory and replace the project, assembly and model names.
+Build a separate copy of the tests with the 1.1.0 generator and `tools/CaptureInvariants.rsp`. Run your usual tests against that copy with `IMMUTIVE_INPUTS` set to a fresh, private, absolute directory. For example, from a project with an existing test command, use these steps in a POSIX shell. Point `tools` at the 1.1.0 package's tools directory and replace the project, assembly and model names.
 
 ```sh
 work=$(mktemp -d) &&
@@ -148,7 +197,7 @@ dotnet run --file tools/CompareInvariants.cs.txt -- before/App.dll after/App.dll
 
 For a console test driver, use `dotnet build` with the same artifacts path and response file, then set `IMMUTIVE_INPUTS` only when running the built driver. Use ordinary builds for the two DLLs being compared. Keep capture builds out of distribution. If your build already uses a compiler response file, preserve its settings when adding the capture symbol.
 
-**Use synthetic test data only.** Capture records supported factory inputs, including rejected calls, across the instrumented projects. Numbers and printed examples can contain sensitive data. Keep the directory and output private and discard them after review. Only a capture build with the variable set writes files. Each model per loaded assembly records up to 4,096 distinct tuples. Check that the tests finished successfully and use a new directory each time.
+**Use synthetic test data only.** Capture records supported factory inputs, including rejected calls, across the instrumented projects. A search can expose many candidate inputs even if it displays only one match. Numbers and printed examples can contain sensitive data. Keep the directory and output private and discard them after review. Only a capture build with the variable set writes files. Each model per loaded assembly records up to 4,096 distinct tuples. Check that the tests finished successfully and use a new directory each time.
 
 - `--inputs DIR` first tries recorded values for the old assembly name, model and ordered parameter signature. It then tries the usual samples. Missing or incompatible records for the requested model are errors. A recorded result is never used as an expected outcome.
 - `--explore` also varies integers by one, scans inclusive ranges of at most 128 values and tries equal pairs with matching bounds. It keeps other values from the tests where possible. You can use it alone with default inputs. This can expose a rule such as `start == end && start + end == 34` even if no test passed 17.

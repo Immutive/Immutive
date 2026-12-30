@@ -18,10 +18,10 @@ ROOT = HERE.parent
 CORE = "Immutive.StructuralView"
 
 
-def specialize(source, editing, validation):
+def specialize(source, editing, validation, *, query=False):
     """Keep only the selected release's example code, including conditional attributes."""
-    pattern = r"^#if (EDITING|VALIDATION)\n(.*?)(?:^#else\n(.*?))?^#endif\n"
-    enabled = {"EDITING": editing, "VALIDATION": validation}
+    pattern = r"^#if (EDITING|VALIDATION|!INVARIANTS_1_0)\n(.*?)(?:^#else\n(.*?))?^#endif\n"
+    enabled = {"EDITING": editing, "VALIDATION": validation, "!INVARIANTS_1_0": query}
     source = re.sub(pattern, lambda m: m[2] if enabled[m[1]] else (m[3] or ""), source, flags=re.M | re.S)
     if re.search(r"^#(if|else|endif)", source, re.M):
         raise ValueError("Unsupported conditional in sample")
@@ -175,7 +175,10 @@ The browser and console hosts share website/sample/Review.cs. All data is fictio
         put(quick / "Program.cs", starter(snippets(HERE / "sample")))
         if invariants:
             folder = Path("website/invariants")
-            put(folder / "Program.cs", (ROOT / folder / "Program.cs").read_bytes())
+            source = (ROOT / folder / "Program.cs").read_text(encoding="utf-8")
+            # A StructuralView release can still target the independent Invariants 1.0 floor.
+            query = not (invariants_version or version).startswith("1.0.")
+            put(folder / "Program.cs", specialize(source, editing, validation, query=query))
             for resource in sorted((ROOT / folder).glob("Text*.resx")):
                 put(resource.relative_to(ROOT), resource.read_bytes())
             path = folder / "Factories.csproj"

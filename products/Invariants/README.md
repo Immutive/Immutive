@@ -6,6 +6,8 @@ Invariants creates models only when their values satisfy your rules. For example
 
 Download the `.nupkg` from [GitHub Release 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0). Follow the [installation and example](../StructuralView/src/Immutive.Invariants/README.md) to try the generated `Create` and `TryCreate` methods without StructuralView.
 
+**Trying the 1.1.0 build?** [Find the nearest acceptable order quantity](../StructuralView/src/Immutive.Invariants/README.md#find-the-nearest-order-quantity) with the same `TryCreate` rules. The example checks four quantities and suggests 39 for a request of 41. With a limit of three checks the answer is still unknown. This build also lets you compare two versions of a rule on synthetic test inputs. Use the locally built package for these features.
+
 ## Run the contracts
 
 Install Python 3.10 or later, the .NET SDK selected by [global.json](../StructuralView/global.json) and the .NET 10 and 11 runtimes. From this directory, run the runtime and generator contracts in isolation.
