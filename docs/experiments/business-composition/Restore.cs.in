@@ -1,0 +1,156 @@
+using BusinessDataManagement;
+using Microsoft.Data.Sqlite;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json;
+
+CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+var temp = Directory.CreateTempSubdirectory("orders-replay-");
+try
+{
+    string root = temp.FullName;
+    string blank = Path.Combine(root, "blank.db");
+    string live = Path.Combine(root, "live.db");
+    Require(new Store(blank).Catalog.Get(52)!.OnHand == 5);
+    string identity = Token(blank);
+    string Branch(int a, int b)
+    {
+        string path = Path.Combine(root, $"orders{a}{b}.db");
+        File.Copy(blank, path);
+        var writer = new Ledger(new Store(path));
+        Require(writer.Save(0, For(a)) == null && writer.Save(0, For(b)) == null);
+        Require(Token(path) == identity && Rows(path) == (a, b, 2));
+        return path;
+    }
+
+    var histories = (from a in new[] { 2, 3 }
+                     from b in new[] { 1, 2 }
+                     select (a, b, file: Branch(a, b))).ToArray();
+    var original = histories.Single(h => (h.a, h.b) == (3, 1)).file;
+    File.Copy(original, live);
+    var store = new Store(live);
+    int stale = 0, mismatched = 0, invalid = 0, falseNoop = 0, fenced = 0, equal = 0;
+    Console.WriteLine("restored-A,B,requested-A,cache-A,B,disk-A,B,disk-revision,full-read-valid");
+    foreach (var (a, b, file) in histories)
+    foreach (int request in new[] { 2, 3, 4 })
+    foreach (bool rotate in new[] { false, true })
+    {
+        // All SQLite connections are closed for each copy. Only a stale Ledger survives.
+        File.Copy(original, live, true);
+        store.Read(out _, force: true);
+        var old = new Ledger(store);
+        Require(old.Version == 2 && old.Current.Reserved[52] == 4);
+        string staged = Path.Combine(root, "stage.db");
+        File.Copy(file, staged, true);
+        if (rotate) Require(Token(staged, change: true) != identity);
+        File.Move(staged, live, true);
+        Require(Rows(live) == (a, b, 2));
+        if (rotate)
+        {
+            // Make a new incarnation part of publishing a restored copy.
+            Require(old.Save(1, For(request)) != null && old.Version == 2 && !old.CanUndo);
+            Require(Rows(live) == (a, b, 2));
+            fenced++;
+            continue;
+        }
+        Require(Token(live) == identity && store.IsCurrent(2));
+        var (warm, version) = store.Read(out int fetched);
+        Require(version == 2 && fetched == 0 && ReferenceEquals(warm, old.Current));
+        var (disk, revision) = store.Read(out fetched, force: true);
+        Require(fetched == 2 && revision == version && disk.Orders[1].Lines[0].Quantity == a &&
+                disk.Orders[2].Lines[0].Quantity == b);
+        bool same = disk.Orders.SequenceEqual(old.Current.Orders);
+        Require(same == ((a, b) == (3, 1)));
+        if (!same) stale++;
+        if (!same && disk.Reserved[52] == old.Current.Reserved[52]) equal++;
+        // Refreshing a shared Store alone leaves the previous Ledger's own basis intact.
+        Require(old.Save(1, For(request)) == null);
+        var actual = Rows(live);
+        int cacheA = old.Current.Orders[1].Lines[0].Quantity;
+        int cacheB = old.Current.Orders[2].Lines[0].Quantity;
+        Require((cacheA, cacheB) == (request, 1));
+        Require(actual == (request == 3 ? a : request, b, request == 3 ? 2 : 3));
+        if (actual.A != cacheA || actual.B != cacheB) mismatched++;
+        if (actual.A != request) falseNoop++;
+        bool valid = actual.A + actual.B <= 5;
+        if (!valid) invalid++;
+        try { store.Read(out _, force: true); Require(valid); }
+        catch (InvalidDataException) { Require(!valid); }
+        Console.WriteLine($"{a},{b},{request},{cacheA},{cacheB},{actual.A},{actual.B},{actual.Version},{valid}");
+    }
+    Require((stale, equal, mismatched, invalid, falseNoop, fenced) == (9, 3, 7, 2, 2, 12));
+    Console.WriteLine($"same-id cases=12 different basis={stale} of which equal totals={equal}; " +
+                      $"cache/disk mismatch={mismatched} invalid={invalid} false no-op={falseNoop}; rotated rejected={fenced}/12");
+
+    // Documented path: start a new process-equivalent store and session after the restore.
+    File.Copy(histories.Single(h => (h.a, h.b) == (2, 2)).file, live, true);
+    var fresh = new Ledger(new Store(live));
+    Require(fresh.Save(1, For(4)) != null && Rows(live) == (2, 2, 2));
+    Require(fresh.Save(1, For(3)) == null && Rows(live) == (3, 2, 3));
+    Console.WriteLine("New Store and Ledger reject A4, accept A3, v3 A3/B2.");
+
+    var (basis, rev) = store.Read(out _, force: true);
+    bool Check(bool full)
+    {
+        if (!full) return store.IsCurrent(rev);
+        var (book, seen) = store.Read(out _, force: true);
+        return rev == seen && book.Orders.SequenceEqual(basis.Orders);
+    }
+    Console.WriteLine("round,read,us/op,B/op");
+    const int n = 32;
+    for (int round = -1; round < 7; round++)
+    for (int i = 0; i < 2; i++)
+    {
+        bool all = (round + i) % 2 == 0;
+        long startBytes = GC.GetAllocatedBytesForCurrentThread(), start = Stopwatch.GetTimestamp();
+        for (int j = 0; j < n; j++) Require(Check(all));
+        double us = Stopwatch.GetElapsedTime(start).TotalMicroseconds / n;
+        long bytes = (GC.GetAllocatedBytesForCurrentThread() - startBytes) / n;
+        if (round >= 0) Console.WriteLine($"{round},{(all ? "orders" : "revision")},{us:F2},{bytes}");
+    }
+}
+finally { temp.Delete(recursive: true); }
+
+static Draft For(int n) => new("West", [new(1, 52, n)]);
+static void Require(bool ok)
+{
+    if (!ok) throw new InvalidOperationException("Unexpected restore result.");
+}
+static SqliteConnection Open(string file)
+{
+    var db = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = file, Pooling = false }.ToString());
+    db.Open();
+    return db;
+}
+static string Token(string file, bool change = false)
+{
+    using var db = Open(file);
+    using var cmd = db.CreateCommand();
+    if (change)
+    {
+        cmd.CommandText = "UPDATE database_id SET token=lower(hex(randomblob(16))) WHERE id=1";
+        Require(cmd.ExecuteNonQuery() == 1);
+    }
+    cmd.CommandText = "SELECT token FROM database_id WHERE id=1";
+    return (string)cmd.ExecuteScalar()!;
+}
+static (int A, int B, long Version) Rows(string file)
+{
+    // Independent checks on SQLite rows, without Ledger, Wire or its validation.
+    using var db = Open(file);
+    using var cmd = db.CreateCommand();
+    cmd.CommandText = "SELECT id,data,(SELECT version FROM revision WHERE id=1) FROM orders ORDER BY id";
+    using var rows = cmd.ExecuteReader();
+    int Quantity(int key)
+    {
+        Require(rows.Read() && rows.GetInt64(0) == key);
+        using var order = JsonDocument.Parse(rows.GetString(1));
+        var line = order.RootElement.GetProperty("Lines").EnumerateArray().Single();
+        Require(line.GetProperty("Product").GetInt32() == 52);
+        return line.GetProperty("Quantity").GetInt32();
+    }
+    int a = Quantity(1), b = Quantity(2);
+    long version = rows.GetInt64(2);
+    Require(!rows.Read());
+    return (a, b, version);
+}

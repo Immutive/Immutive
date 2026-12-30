@@ -1,0 +1,30 @@
+restored-A,B,requested-A,cache-A,B,disk-A,B,disk-revision,full-read-valid
+2,1,2,2,1,2,1,3,True
+2,1,3,3,1,2,1,2,True
+2,1,4,4,1,4,1,3,True
+2,2,2,2,1,2,2,3,True
+2,2,3,3,1,2,2,2,True
+2,2,4,4,1,4,2,3,False
+3,1,2,2,1,2,1,3,True
+3,1,3,3,1,3,1,2,True
+3,1,4,4,1,4,1,3,True
+3,2,2,2,1,2,2,3,True
+3,2,3,3,1,3,2,2,True
+3,2,4,4,1,4,2,3,False
+same-id cases=12 different basis=9 of which equal totals=3; cache/disk mismatch=7 invalid=2 false no-op=2; rotated rejected=12/12
+New Store and Ledger reject A4, accept A3, v3 A3/B2.
+round,read,us/op,B/op
+0,orders,4940.34,9974
+0,revision,299.91,1464
+1,revision,170.14,1464
+1,orders,698.60,9952
+2,orders,545.77,9952
+2,revision,335.90,1464
+3,revision,271.88,1464
+3,orders,1068.40,9952
+4,orders,348.57,9952
+4,revision,279.08,1464
+5,revision,267.01,1464
+5,orders,511.50,9952
+6,orders,487.05,9952
+6,revision,369.84,1464
