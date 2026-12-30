@@ -1,0 +1,23 @@
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+Passed 128 document, history, diagnostic and commit checks.
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+baseline FactorySimulator.Checks 1 644 0 644 2743320
+baseline FactorySimulator.Checks 2 644 0 644 2743320
+baseline FactorySimulator.Checks 3 644 0 644 2792520
+baseline ConfigurationEditor 1 73 0 73 136680
+baseline ConfigurationEditor 2 73 0 73 136680
+baseline ConfigurationEditor 3 73 0 73 136680
+baseline BusinessDataManagement 1 3 0 3 5696
+baseline BusinessDataManagement 2 3 0 3 5696
+baseline BusinessDataManagement 3 3 0 3 5696
+candidate FactorySimulator.Checks 1 644 411 233 983568
+candidate FactorySimulator.Checks 2 644 411 233 983568
+candidate FactorySimulator.Checks 3 644 411 233 983568
+candidate ConfigurationEditor 1 73 42 31 56568
+candidate ConfigurationEditor 2 73 42 31 56568
+candidate ConfigurationEditor 3 73 42 31 56568
+candidate BusinessDataManagement 1 3 1 2 3216
+candidate BusinessDataManagement 2 3 1 2 3216
+candidate BusinessDataManagement 3 3 1 2 3216
