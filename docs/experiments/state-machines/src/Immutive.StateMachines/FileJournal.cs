@@ -57,9 +57,13 @@ public sealed partial class OperationJournal<TState, TInput, TEffect>
                 throw new InvalidDataException("Journal format, resource, model types or initial state do not match.");
 
             // Construction consumes the log synchronously, leaving the stream at the append position.
-            return new OperationJournal<TState, TInput, TEffect>(resourceId, initial,
+            var journal = new OperationJournal<TState, TInput, TEffect>(resourceId, initial,
                 entry => Frames.Append(stream, Frames.Encode(entry)),
                 Frames.Remaining<JournalEntry<TState, TInput, TEffect>>(stream)) { close = stream.Dispose };
+            // A previous owner may have died after a complete write reached the OS but before its
+            // flush returned. Flush validated records before using them for dispatch or confirmation.
+            if (!create) stream.Flush(flushToDisk: true);
+            return journal;
         }
         catch
         {

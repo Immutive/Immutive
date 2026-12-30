@@ -40,8 +40,10 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
         entry.Assumptions == operation.Assumptions && entry.Guarantee == operation.Guarantee &&
         operation.Machine.Valid(entry.Before) && operation.Machine.Valid(entry.After);
 
-    private static Execution<TState> Receipt(in JournalEntry<TState, TInput, TEffect> entry) =>
-        new(entry.Status, entry.Status == ExecutionStatus.Completed ? entry.After : entry.Before);
+    private bool Matches(in OperationJournal<TState, TInput, TEffect>.Closed entry) =>
+        entry.Policy.Definition == operation.Definition && entry.Policy.Receiver == Analysis.Receiver &&
+        entry.Policy.Assumptions == operation.Assumptions && entry.Policy.Guarantee == operation.Guarantee &&
+        operation.Machine.Valid(entry.Before) && operation.Machine.Valid(entry.After);
 
     private Execution<TState> Reconcile(RequestKey key, long version, ResolutionEvidence? evidence)
     {
@@ -49,22 +51,28 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
         if (!journal.Enter()) return Busy();
         try
         {
-            if (key.ResourceId != journal.ResourceId || !journal.Find(key.RequestId, out var entry) ||
-                entry.Version != version || Analysis.Receiver != receiver.Contract || !Matches(entry))
+            if (key.ResourceId != journal.ResourceId || Analysis.Receiver != receiver.Contract)
+                return new(ExecutionStatus.Conflict, default!, "Resource or receiver changed.");
+            if (journal.Source.PendingRequestId != key.RequestId)
+            {
+                if (evidence.HasValue && journal.FindClosed(key.RequestId, out var closed) &&
+                    closed.Version == version && closed.Evidence == evidence && Matches(closed))
+                    return closed.Receipt;
+                return new(ExecutionStatus.Conflict, default!, "No matching review.");
+            }
+            var entry = journal.Outstanding;
+            if (entry.Version != version || !Matches(entry))
                 return new(ExecutionStatus.Conflict, default!, "Review target does not match the saved plan.");
             if (evidence is { } proof)
             {
-                if (entry.Evidence == proof) return Receipt(entry);
                 if (entry.Status != ExecutionStatus.NeedsReview)
                     return new(ExecutionStatus.Conflict, default!, "Only a pending review can be resolved.");
                 var final = entry with { Evidence = proof, Status = proof.Status };
                 journal.Save(final);
-                return Receipt(final);
+                return new(final.Status, final.Status == ExecutionStatus.Completed ? final.After : final.Before);
             }
             if (entry.Status == ExecutionStatus.Uncertain)
                 journal.Save(entry with { Status = ExecutionStatus.NeedsReview });
-            else if (entry.Status != ExecutionStatus.NeedsReview)
-                return new(ExecutionStatus.Conflict, default!, "Request already closed.");
             return new(ExecutionStatus.NeedsReview, entry.Before, "Reconcile externally before resuming work.");
         }
         finally { journal.Exit(); }

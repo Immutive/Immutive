@@ -24,7 +24,28 @@ public readonly record struct JournalEntry<TState, TInput, TEffect>(
 public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposable
     where TState : notnull where TInput : notnull where TEffect : notnull
 {
-    private readonly Dictionary<string, JournalEntry<TState, TInput, TEffect>> history = new(StringComparer.Ordinal);
+    // Only the outstanding plan can be dispatched. Closed IDs need their identity,
+    // original states and receipt, but never the effect or its recovery clock.
+    internal sealed record Policy(string Definition, Assumptions Assumptions, Guarantee Guarantee,
+        ReceiverContract Receiver);
+
+    internal readonly record struct Closed(long Version, TState Before, TInput Input, TState After,
+        Policy Policy, ExecutionStatus Status, string? Reference)
+    {
+        internal ResolutionEvidence? Evidence => Reference is null ? null :
+            new ResolutionEvidence(Status == ExecutionStatus.Completed ? Resolution.Applied :
+                Resolution.NotAppliedAndFenced, Reference);
+        internal Execution<TState> Receipt =>
+            new(Status, Status == ExecutionStatus.Completed ? After : Before);
+    }
+
+    private sealed class Index : Dictionary<string, Closed>
+    {
+        internal JournalEntry<TState, TInput, TEffect> Pending;
+        internal Policy? LastPolicy;
+    }
+
+    private Index? history;
     private readonly Action<JournalEntry<TState, TInput, TEffect>>? append;
     private readonly Lock gate = new();
     private ResourceSnapshot<TState> current;
@@ -102,7 +123,7 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
             lock (gate)
             {
                 CheckOpen();
-                return current.PendingRequestId is { } id ? history[id] : null;
+                return current.PendingRequestId is null ? null : history!.Pending;
             }
         }
     }
@@ -114,15 +135,22 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
         lock (gate)
         {
             CheckOpen();
-            return history.TryGetValue(requestId, out var entry) ? entry.Evidence : null;
+            return FindClosed(requestId, out var entry) ? entry.Evidence : null;
         }
     }
 
     internal void Exit() => Volatile.Write(ref active, 0);
 
-    // Only the exclusive writer reads or mutates the history index.
-    internal bool Find(string id, out JournalEntry<TState, TInput, TEffect> entry) =>
-        history.TryGetValue(id, out entry);
+    // The writer holds Enter across the whole operation. Other readers take gate.
+    internal ResourceSnapshot<TState> Source => current;
+    internal JournalEntry<TState, TInput, TEffect> Outstanding => history!.Pending;
+
+    internal bool FindClosed(string id, out Closed entry)
+    {
+        if (history != null) return history.TryGetValue(id, out entry);
+        entry = default;
+        return false;
+    }
 
     internal void Save(in JournalEntry<TState, TInput, TEffect> entry)
     {
@@ -140,10 +168,23 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
 
     private void Publish(in JournalEntry<TState, TInput, TEffect> entry)
     {
-        history[entry.Key.RequestId] = entry;
-        current = entry.Status is ExecutionStatus.Completed or ExecutionStatus.NotApplied
-            ? new(entry.Version + 1, entry.Status == ExecutionStatus.Completed ? entry.After : entry.Before, null)
-            : new(entry.Version, entry.Before, entry.Key.RequestId);
+        var index = history ??= new();
+        if (entry.Status is ExecutionStatus.Uncertain or ExecutionStatus.NeedsReview)
+        {
+            index.Pending = entry;
+            current = new(entry.Version, entry.Before, entry.Key.RequestId);
+            return;
+        }
+
+        var policy = index.LastPolicy;
+        if (policy == null || policy.Definition != entry.Definition || policy.Assumptions != entry.Assumptions ||
+            policy.Guarantee != entry.Guarantee || policy.Receiver != entry.Receiver)
+            index.LastPolicy = policy = new(entry.Definition, entry.Assumptions, entry.Guarantee, entry.Receiver);
+
+        index.Add(entry.Key.RequestId, new(entry.Version, entry.Before, entry.Input, entry.After,
+            policy, entry.Status, entry.Evidence?.Reference));
+        index.Pending = default;
+        current = new(entry.Version + 1, entry.Status == ExecutionStatus.Completed ? entry.After : entry.Before, null);
     }
 
     private void Validate(in JournalEntry<TState, TInput, TEffect> entry)
@@ -157,10 +198,12 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
         entry.Assumptions.Validate(entry.Guarantee);
         entry.Receiver.Validate();
         if (entry.Status == ExecutionStatus.Uncertain && entry.Evidence == null && current.PendingRequestId == null &&
-            !history.ContainsKey(entry.Key.RequestId)) return;
-        if (current.PendingRequestId == entry.Key.RequestId && history.TryGetValue(entry.Key.RequestId, out var saved)
-            && saved with { Status = entry.Status, Evidence = entry.Evidence } == entry)
+            history?.ContainsKey(entry.Key.RequestId) != true) return;
+        if (current.PendingRequestId == entry.Key.RequestId)
         {
+            var saved = Outstanding;
+            if (saved with { Status = entry.Status, Evidence = entry.Evidence } != entry)
+                throw new InvalidDataException("Changed journal plan.");
             if (saved.Status == ExecutionStatus.Uncertain && entry.Evidence == null &&
                 entry.Status is ExecutionStatus.Completed or ExecutionStatus.NeedsReview) return;
             if (saved.Status == ExecutionStatus.NeedsReview && entry.Evidence is { IsValid: true } evidence &&

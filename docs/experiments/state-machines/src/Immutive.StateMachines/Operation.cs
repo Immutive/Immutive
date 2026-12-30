@@ -130,18 +130,15 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
         out Execution<TState> result)
     {
         result = new(ExecutionStatus.Conflict, default!, "Incompatible definition, endpoint, input or version.");
-        bool found = journal.Find(id, out entry);
+        entry = default;
         if (Analysis.Receiver != receiver.Contract) return false;
-        if (found)
+        var current = journal.Source;
+        if (current.PendingRequestId == id)
         {
+            entry = journal.Outstanding;
             if (!Matches(entry) ||
                 (version.HasValue && (version.Value != entry.Version ||
                     !EqualityComparer<TInput>.Default.Equals(input, entry.Input)))) return false;
-            if (entry.Status is ExecutionStatus.Completed or ExecutionStatus.NotApplied)
-            {
-                result = Receipt(entry);
-                return false;
-            }
             if (entry.Status == ExecutionStatus.Uncertain)
             {
                 if (Analysis.CanReplay(clock.GetUtcNow() - entry.Started)) return true;
@@ -151,12 +148,17 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
             return false;
         }
 
+        if (journal.FindClosed(id, out var closed))
+        {
+            if (Matches(closed) && (!version.HasValue || (version.Value == closed.Version &&
+                EqualityComparer<TInput>.Default.Equals(input, closed.Input)))) result = closed.Receipt;
+            return false;
+        }
         if (!version.HasValue)
         {
             result = new(ExecutionStatus.NotFound, default!, "No such request.");
             return false;
         }
-        var current = journal.Current;
         if (current.PendingRequestId != null)
         {
             result = Busy();
