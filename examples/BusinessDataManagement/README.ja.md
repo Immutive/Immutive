@@ -2,7 +2,7 @@
 
 [English](README.md) · [Configuration Editor](../ConfigurationEditor/README.ja.md) · [測定結果と制約](results.ja.md)
 
-**注文の全明細を一度に保存し、在庫を引き当てます。** 合成データ10万件から商品を探し、明細追加、変更確認、引当の取り消しを試せます。Blazor Server 版と単独で動く WebAssembly 版は、4製品の公開 API を使った同じ編集画面を共有します。
+**注文の全明細を一度に保存し、在庫を引き当てます。** 合成データ10万件から商品を探し、明細追加、変更確認、引当の取り消しを試せます。Blazor Server 版と単独で動く WebAssembly 版は、5製品の公開 API を使った同じ編集画面を共有します。
 
 ## 試す
 

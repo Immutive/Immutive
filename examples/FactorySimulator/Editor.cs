@@ -53,31 +53,27 @@ internal sealed partial class Editor
         [.. value.Invalid.Select(c => new Problem(c.Table, c.Id, c.Field,
             "数値を入力してください。", "Enter a number.")), .. Factory.Validate(value.Working)];
 
-    private void Refresh(bool rebuild = true)
-    {
-        pending = null;
-        if (rebuild) session = Draft.StructureSchema.BeginEdit(Working);
-        Preview = Factory.Calculate(Valid);
-        Conflicts = [];
-    }
-
     private void Update(State value, bool rebuild = true)
     {
-        Problems = Validate(value);
-        history = history.Record(Held ? value : value with { Valid = value.Working });
-        Refresh(rebuild);
+        var problems = Validate(value);
+        if (problems.Count == 0) value = value with { Valid = value.Working };
+        Publish(history.Record(value), rebuild, problems);
     }
 
-    private bool Move(int delta)
+    private bool Publish(History<State>? next, bool rebuild = true, IReadOnlyList<Problem>? problems = null)
     {
-        if (history.Move(delta) is not { } next) return false;
+        if (next is null) return false;
         history = next;
-        Problems = Validate(state);
-        Refresh();
+        pending = null;
+        if (rebuild) session = Draft.StructureSchema.BeginEdit(Working);
+        Problems = problems ?? Validate(state);
+        Preview = Factory.Calculate(Valid);
+        Conflicts = [];
         return true;
     }
-    public bool Undo() => Move(-1);
-    public bool Redo() => Move(1);
+
+    public bool Undo() => Publish(history.Move(-1));
+    public bool Redo() => Publish(history.Move(1));
     public void Cancel() => Update(Clean(Committed, Baseline));
     public void Reset()
     {

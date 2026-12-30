@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Configuration Editor](../ConfigurationEditor/) · [Measurements and trade-offs (Japanese)](results.ja.md)
 
-**Reserve stock for a whole order in one save.** Browse 100,000 synthetic products, add lines, review changes and undo a reservation. The Blazor Server and standalone WebAssembly apps share an editor built with public APIs from the four products.
+**Reserve stock for a whole order in one save.** Browse 100,000 synthetic products, add lines, review changes and undo a reservation. The Blazor Server and standalone WebAssembly apps share an editor built with public APIs from five Immutive libraries.
 
 ## Try it
 

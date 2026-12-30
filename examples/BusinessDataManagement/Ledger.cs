@@ -199,29 +199,24 @@ internal sealed partial class Ledger
             Selected = id;
             return null;
         }
-        return await PublishAsync(id, history.Record((id, next)), creating);
+        return await PublishAsync(history.Record((id, next)), creating);
     }
 
-    internal async ValueTask<string?> DeleteAsync(long id)
-    {
-        if (!Current.Orders.ContainsKey(id)) return "Order not found.";
-        var next = Current.Without(id);
-        return await PublishAsync(id, history.Record((id, next)));
-    }
+    internal ValueTask<string?> DeleteAsync(long id) => Current.Orders.ContainsKey(id)
+        ? PublishAsync(history.Record((id, Current.Without(id))))
+        : ValueTask.FromResult<string?>("Order not found.");
 
-    internal async ValueTask<string?> MoveAsync(int delta)
+    // Undo reverses the current order change. Redo repeats the destination's change.
+    internal ValueTask<string?> MoveAsync(int delta) =>
+        PublishAsync(history.Move(delta), undoKey: delta < 0 ? history.Current.Key : null);
+
+    private async ValueTask<string?> PublishAsync(History<(long Key, Book Book)>? candidate,
+        bool creating = false, long? undoKey = null)
     {
-        var candidate = history.Move(delta);
         if (candidate is null) return "No saved change.";
-        // Each snapshot carries the key of the order that produced it.
-        long id = delta < 0 ? history.Current.Key : candidate.Current.Key;
-        return await PublishAsync(id, candidate);
-    }
-
-    private async ValueTask<string?> PublishAsync(long id, History<(long Key, Book Book)> candidate, bool creating = false)
-    {
         // Reject before SQLite promotes version + 1 to REAL and invalidates future reads.
         if (Version == long.MaxValue) return Exhausted;
+        long id = undoKey ?? candidate.Current.Key;
         var next = candidate.Current.Book;
         try
         {
