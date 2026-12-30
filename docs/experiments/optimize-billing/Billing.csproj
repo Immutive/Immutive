@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Products Condition="'$(Products)' == ''">$(MSBuildThisFileDirectory)../../../products</Products>
+    <SV>$(Products)/StructuralView/src</SV>
+    <RestoreAdditionalProjectSources Condition="'$(Feed)' != ''">$(RestoreAdditionalProjectSources);$(Feed)</RestoreAdditionalProjectSources>
+    <Flags>+$(BillingFeatures)+</Flags>
+    <DefineConstants Condition="'$(BillingFeatures)' != ''">$(DefineConstants);$(BillingFeatures.Replace('+', ';'))</DefineConstants>
+    <ImmutiveOptimize Condition="$(Flags.Contains('+CHECK+'))">explain</ImmutiveOptimize>
+    <EmitCompilerGeneratedFiles Condition="$(Flags.Contains('+CHECK+'))">true</EmitCompilerGeneratedFiles>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Condition="$(Flags.Contains('+OPT+'))" Include="Immutive.Optimize" Version="0.2.0-beta.1" />
+    <ProjectReference Condition="$(Flags.Contains('+VALUES+'))"
+                      Include="$(Products)/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <ProjectReference Condition="$(Flags.Contains('+IMM+'))"
+                      Include="$(Products)/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Condition="$(Flags.Contains('+PURE+'))"
+                      Include="$(Products)/Purity/src/Immutive.Purity/Immutive.Purity.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup Condition="$(Flags.Contains('+RULES+'))">
+    <ProjectReference Include="$(SV)/Immutive.Invariants/Immutive.Invariants.csproj" />
+    <ProjectReference Include="$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <ItemGroup Condition="$(Flags.Contains('+EDIT+'))">
+    <ProjectReference Include="$(SV)/StructuralView.Editing/StructuralView.Editing.csproj" />
+    <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
