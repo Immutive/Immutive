@@ -4,8 +4,7 @@ internal enum PlanStage { Ask, Review, Blocked, Limit, Conflict, Uncertain, Save
 internal sealed record PlannedLine(int Sku, string Name, int Requested, int Proposed, int Free, int UnitCents);
 internal sealed record PlanStep(string Id, string Label, bool Done, bool Active);
 
-// Per circuit. Search is pure. The session owns all observed answers and the
-// sole write boundary. The browser can send a token and an answer, never a draft.
+// A Blazor circuit owns the event tokens and the only SQLite write boundary.
 public sealed partial class PlanSession
 {
     private readonly Store store;
@@ -13,14 +12,10 @@ public sealed partial class PlanSession
     private readonly Draft request;
     private readonly SalesPolicy policy;
     private readonly int limit;
-    private readonly List<(Sale Before, string Id, bool? Accepted)> history = [];
-    private SaleProblem problem;
-    private Sale observed;
-    private Operation<Sale>? pending;
-    private Operation<Sale>? commit;
-    private int writing;
     private readonly bool reusePlan;
-    private IReadOnlyList<Operation<Sale>> remaining = [];
+    private SaleProblem problem;
+    private Interview<Offer, Quote>? interview;
+    private int writing;
 
     internal PlanSession(Store store, Ledger ledger, Draft request, bool japanese, SalesPolicy policy,
         int limit = 512, bool reusePlan = true)
@@ -33,9 +28,8 @@ public sealed partial class PlanSession
         this.reusePlan = reusePlan;
         Japanese = japanese;
         problem = Snapshot();
-        observed = problem.Initial;
         if (ledger.UnconfirmedCreation) Stop(PlanStage.Uncertain);
-        else Replan();
+        else Present();
     }
 
     private SaleProblem Snapshot() => new(store.Catalog, ledger.Current, ledger.Version, request, policy);
@@ -45,103 +39,53 @@ public sealed partial class PlanSession
     internal long Token { get; private set; }
     internal long SavedId { get; private set; }
     internal PlanStage Stage { get; private set; }
-    internal bool CanBack => history.Any(x => x.Accepted.HasValue) &&
+    internal bool CanBack => interview?.CanBack == true &&
         Stage is PlanStage.Ask or PlanStage.Review or PlanStage.Blocked or PlanStage.Limit;
     internal long TotalCents { get; private set; }
     internal IReadOnlyList<PlannedLine> Lines { get; private set; } = [];
     internal IReadOnlyList<PlanStep> Steps { get; private set; } = [];
-    internal int Expanded { get; private set; }
+    internal int Expanded => interview?.Expanded ?? 0;
     internal Draft? Proposal { get; private set; }
 
     private void Stop(PlanStage stage)
     {
         Stage = stage;
-        remaining = [];
-        pending = commit = null;
+        interview = null;
         Proposal = null;
         TotalCents = 0;
-        if (stage is PlanStage.Conflict or PlanStage.Uncertain)
-        {
-            observed = problem.Initial;
-            history.Clear();
-        }
         Lines = problem.Lines(null, ledger.Current);
-        Steps = History().ToArray();
+        Steps = [];
     }
 
-    private void Replan()
+    private void Present()
     {
         Token++;
-        var denied = history.Where(x => x.Accepted == false).Select(x => x.Id).ToHashSet();
-        var route = problem.Find(observed, denied, limit);
-        Expanded = route.Expanded;
-        if (route.Status != SearchStatus.Found)
+        interview ??= new(problem.Derive(), limit, reusePlan);
+        Stage = interview.Status switch
         {
-            Stop(route.Status == SearchStatus.Limit ? PlanStage.Limit : PlanStage.Blocked);
-            return;
-        }
-
-        Present(route.Steps);
-    }
-
-    private void Present(IReadOnlyList<Operation<Sale>> route)
-    {
-        var steps = History().ToList();
-        var preview = observed;
-        pending = commit = null;
-        for (int i = 0; i < route.Count; i++)
-        {
-            var op = route[i];
-            bool run = pending == null && op.Kind == StepKind.Automatic;
-            bool active = pending == null && !run;
-            preview = Planner.Apply(preview, op, SaleProblem.Valid);
-            if (run)
-            {
-                history.Add((observed, op.Id, null));
-                observed = preview;
-            }
-            if (active)
-            {
-                pending = op;
-                remaining = route.Skip(i + 1).ToArray();
-            }
-            if (op.Kind == StepKind.Commit) commit = op;
-            steps.Add(new(op.Id, Label(op.Id), run, active));
-        }
-        // Never promote speculative permission (or a simulated insert) into observed facts.
-        if (pending?.Kind is not (StepKind.Question or StepKind.Review) || commit == null)
-        {
-            Stop(PlanStage.Blocked);
-            return;
-        }
-        Steps = steps;
-        Stage = pending.Kind == StepKind.Review ? PlanStage.Review : PlanStage.Ask;
+            SearchStatus.Limit => PlanStage.Limit,
+            SearchStatus.Unreachable => PlanStage.Blocked,
+            _ => interview.Ready ? PlanStage.Review : PlanStage.Ask
+        };
+        var preview = interview.Preview;
+        Steps = interview.Steps.Select(DescribeStep).ToArray();
         Lines = problem.Lines(preview, ledger.Current);
-        TotalCents = preview.Total!.Value;
-        Proposal = Stage == PlanStage.Review ? problem.DraftFor(observed) : null;
+        TotalCents = preview?.Document?.Total ?? 0;
+        Proposal = interview.Ready ? problem.DraftFor(preview!) : null;
     }
 
     internal void Answer(long token, bool yes)
     {
-        if (Stage != PlanStage.Ask || Token != token || pending == null) return;
-        history.Add((observed, pending.Id, yes));
-        if (yes) observed = Planner.Apply(observed, pending, SaleProblem.Valid);
-        if (!yes || !reusePlan) { Replan(); return; }
-        // Same snapshot, same restrictions, exactly the predicted answer.
-        // A shortest path suffix is still shortest. Recheck every transition
-        // and pause at the next question. Never carry it across a revision.
-        Token++;
-        Expanded = 0;
-        Present(remaining);
+        if (Stage != PlanStage.Ask || Token != token) return;
+        interview!.Answer(yes);
+        Present();
     }
 
     internal void Back(long token)
     {
         if (!CanBack || token != Token) return;
-        int last = history.FindLastIndex(x => x.Accepted.HasValue);
-        observed = history[last].Before;
-        history.RemoveRange(last, history.Count - last);
-        Replan();
+        interview!.Back();
+        Present();
     }
 
     internal async Task ConfirmAsync(long token)
@@ -149,15 +93,12 @@ public sealed partial class PlanSession
         if (Interlocked.Exchange(ref writing, 1) != 0) return;
         try
         {
-            if (Stage != PlanStage.Review || token != Token || Proposal == null ||
-                pending?.Kind != StepKind.Review || commit?.Kind != StepKind.Commit) return;
+            if (Stage != PlanStage.Review || token != Token || Proposal == null) return;
             Token++;
             Stage = PlanStage.Working;
             if (ledger.Version != problem.Version) { Stop(PlanStage.Conflict); return; }
-            var approved = Planner.Apply(observed, pending, SaleProblem.Valid);
-            var expected = Planner.Apply(approved, commit, SaleProblem.Valid);
-            if (!OrderDefinition.Goal(expected, policy) || !problem.CanBook(approved) ||
-                problem.Price(approved) != TotalCents || !problem.DraftFor(approved).Lines.SequenceEqual(Proposal.Lines))
+            if (interview!.Confirm() is not { } agreed || !problem.CanBook(agreed) ||
+                problem.Price(agreed) != TotalCents || !problem.DraftFor(agreed).Lines.SequenceEqual(Proposal.Lines))
             {
                 Stop(PlanStage.Blocked);
                 return;
@@ -167,10 +108,9 @@ public sealed partial class PlanSession
                 Stop(ledger.Conflict ? PlanStage.Conflict : PlanStage.Uncertain);
                 return;
             }
-            observed = expected;
             Stage = PlanStage.Saved;
             SavedId = ledger.Selected;
-            Lines = problem.Lines(observed, ledger.Current);
+            Lines = problem.Lines(agreed, ledger.Current);
             Steps = Steps.Select(s => s with { Done = true, Active = false }).ToArray();
         }
         finally { Volatile.Write(ref writing, 0); }
@@ -185,7 +125,6 @@ public sealed partial class PlanSession
         reloadFailed = await ledger.ReloadAsync(0) != null;
         if (reloadFailed) { Stop(PlanStage.Conflict); return; }
         problem = Snapshot();
-        observed = problem.Initial;
-        Replan();
+        Present();
     }
 }

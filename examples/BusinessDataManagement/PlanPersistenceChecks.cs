@@ -55,7 +55,7 @@ internal static class PlanPersistenceChecks
         var store = new Store(file.Path);
         var observer = new Store(file.Path);
         var request = new Draft("North", [new(10, 1, 13), new(20, 2, 3), new(30, 1, 28)]);
-        var session = new PlanSession(store, new Ledger(store), request, true, OrderDefinition.Standard(1));
+        var session = new PlanSession(store, new Ledger(store), request, true, SalesPolicy.Standard(1));
         Ask(session, "substitute:1:11");
         long first = session.Token;
         await session.ConfirmAsync(first);
@@ -89,7 +89,7 @@ internal static class PlanPersistenceChecks
         var guide = new OrderFlow(observer);
         guide.Begin(demand);
         var reference = guide.Proposal ?? throw new InvalidOperationException("Missing guided proposal");
-        var peer = new PlanSession(observer, new Ledger(observer), demand, true, OrderDefinition.Standard(1));
+        var peer = new PlanSession(observer, new Ledger(observer), demand, true, SalesPolicy.Standard(1));
         Review(peer, (1, 7));
         Read(observer);
         await SaveOnce(peer, 1);
@@ -118,7 +118,7 @@ internal static class PlanPersistenceChecks
         session.Back(session.Token);
         Ask(session, "budget");
         session.Answer(session.Token, true);
-        Check(session.Steps.Count(s => s.Id == "price" && s.Done) == 1, "preserve computed price");
+        Check(session.Steps.Count(s => s.Id == "project" && s.Done) == 1, "preserve computed price");
         var revised = Review(session, (1, 33), (2, 3), (11, 8));
         Check(revised.Customer == request.Customer, "reload changed the customer");
         Read(observer, reference);
@@ -133,7 +133,7 @@ internal static class PlanPersistenceChecks
     private static async Task FailedInsert(string path, Store store, Store observer, params Draft[] before)
     {
         var draft = new Draft("East", [new(1, 2, 1)]);
-        var session = new PlanSession(store, new Ledger(store), draft, true, OrderDefinition.Standard(1));
+        var session = new PlanSession(store, new Ledger(store), draft, true, SalesPolicy.Standard(1));
         Review(session, (2, 1));
         using var db = new SqliteConnection(new SqliteConnectionStringBuilder
             { DataSource = path, Pooling = false }.ToString());

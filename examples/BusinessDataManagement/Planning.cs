@@ -62,6 +62,16 @@ internal static class Planner
             if (actions[i - 1].Id == actions[i].Id)
                 throw new ArgumentException($"Duplicate operation ID: {actions[i].Id}", nameof(operations));
 
+        return Explore(start, goal, _ => actions, valid, limit, estimate);
+    }
+
+    // The synthesis path discovers applicable operations only when visiting
+    // a state. Its generator yields unique IDs in deterministic order.
+    internal static Route<T> Explore<T>(T start, Func<T, bool> goal, Func<T, IEnumerable<Operation<T>>> expand,
+        Func<T, bool> valid, int limit, Func<T, long>? estimate = null) where T : notnull
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(limit);
+        if (!valid(start)) throw new ArgumentException("Invalid initial state.", nameof(start));
         var rule = new Rule<T>(valid);
         var costs = new Dictionary<T, long> { [start] = 0 };
         var via = new Dictionary<T, (T Parent, Operation<T> Action)>();
@@ -99,8 +109,9 @@ internal static class Planner
             // not establish that the goal is unreachable.
             if (expanded == limit) return new(SearchStatus.Limit, [], 0, expanded);
             expanded++;
-            foreach (var op in actions)
+            foreach (var op in expand(state))
             {
+                CheckDefinition(op);
                 var result = rule.Step(state, op);
                 if (!result.Accepted) continue;
                 T next = result.State;

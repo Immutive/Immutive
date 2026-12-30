@@ -200,7 +200,7 @@
     {
         if (flow != null || plan != null) return;
         plan = new PlanSession(Data, workspace.ActiveLedger, draft, workspace.Japanese,
-            OrderDefinition.Standard(Policy.MinimumReplacement));
+            SalesPolicy.Standard(Policy.MinimumReplacement, Policy.ReductionPack));
     }
 
     private void ClosePlan(PlanSession current, bool saved)

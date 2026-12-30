@@ -6,7 +6,7 @@
 
 ## Try it
 
-In the **Server app**, choose **Fill example** and **Plan order** to try the order planner. It computes the next steps from available stock, substitution rules, answers and the quoted price. See the [C# example](OrderDefinition.cs) and [experiment (Japanese)](../../docs/experiments/order-planning/README.ja.md).
+In the **Server app**, choose **Fill example** and **Plan order** to try the order planner. The planner now derives proposals and required questions from factory constraints. See the [C# rules](OrderRules.cs) and [experiment with screenshots (Japanese)](../../docs/experiments/derived-actions/README.ja.md). The previous handwritten operations are only compiled for comparison with `-p:WithReference=true`.
 
 The **Server app on this branch** includes guided entry for new orders. Run it locally and choose **Fill example**, then **Check request**. The guide asks for permission to change quantities before saving. See the [walkthrough and screenshots (Japanese)](../../docs/experiments/order-workflow/README.ja.md). The published browser app does not include this experiment.
 

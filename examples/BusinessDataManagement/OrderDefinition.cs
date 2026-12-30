@@ -1,14 +1,10 @@
-using System.Collections.Immutable;
+// #492 control only. The interactive application builds without this file.
 using Immutive.ValueCollections;
 
 namespace BusinessDataManagement;
 
-internal sealed record Substitute(int Product, int Replacement, int Cost);
-internal sealed record SalesPolicy(ImmutableArray<Substitute> Substitutes, int Minimum,
-    int ReduceCost = 3, int OmitCost = 10, bool RequireAll = false, long BudgetCheckFromCents = long.MaxValue);
-
 internal sealed record Sale(ValueArray<Offer?> Choices, long? Total = null,
-    bool StockChecked = false, bool WithinBudget = false, bool Approved = false, bool Saved = false)
+    bool StockChecked = false, bool WithinBudget = false, bool Approved = false, bool Saved = false) : ISelection<Offer>
 {
     internal bool Complete => !Choices.AsSpan().Contains(null);
 }
@@ -16,9 +12,6 @@ internal sealed record Sale(ValueArray<Offer?> Choices, long? Total = null,
 // The order desk's definitions. None of the operations names its successor.
 internal static class OrderDefinition
 {
-    internal static SalesPolicy Standard(int minimum = 1) =>
-        new([new Substitute(1, 11, Cost: 1)], minimum, BudgetCheckFromCents: 20_000);
-
     internal static bool Goal(Sale s, SalesPolicy policy) =>
         s.Saved && (!policy.RequireAll || s.Choices.All(x => x!.Shortfall == 0));
 
@@ -48,5 +41,35 @@ internal static class OrderDefinition
         yield return new("price", 0, StepKind.Automatic,
             s => s.Complete && s.Total is null,
             s => s with { Total = p.Price(s) });
+    }
+}
+
+internal sealed partial class SaleProblem
+{
+    internal Sale Initial => new(new ValueArray<Offer?>(new Offer?[SlotCount]));
+
+    internal static bool Valid(Sale s) =>
+        (!s.Saved || s.Approved) && (!s.WithinBudget || s.Total.HasValue) && (!s.Approved || (s.StockChecked && s.Total.HasValue)) &&
+        (!(s.StockChecked || s.Total.HasValue) || s.Complete);
+
+    internal Route<Sale> Find(Sale start, IReadOnlySet<string> denied, int limit = 512)
+    {
+        var cheapest = Enumerable.Repeat(long.MaxValue, start.Choices.Count).ToArray();
+        foreach (var (id, offer) in byId)
+            if (!denied.Contains(id)) cheapest[offer.Slot] = Math.Min(cheapest[offer.Slot], offer.Cost);
+        // Even ignoring competition for stock, each unresolved line must use
+        // one offer. This is a lower bound, never an assumption of consent.
+        long Remaining(Sale s)
+        {
+            long total = 0;
+            for (int i = 0; i < cheapest.Length; i++)
+                if (s.Choices[i] == null) total += cheapest[i];
+            return total;
+        }
+        for (int i = 0; i < cheapest.Length; i++)
+            if (start.Choices[i] == null && cheapest[i] == long.MaxValue)
+                return new(SearchStatus.Unreachable, [], 0, 0);
+        return Planner.Find(start, s => OrderDefinition.Goal(s, Policy),
+            OrderDefinition.Actions(this).Where(op => !denied.Contains(op.Id)), Valid, limit, Remaining);
     }
 }

@@ -17,7 +17,7 @@ internal static class OrderPlanningChecks
         var store = new Store(file.Path);
         var catalog = store.Catalog;
         var request = new Draft("North", [new(1, 1, 13), new(2, 1, 28), new(3, 2, 3)]);
-        var standard = OrderDefinition.Standard();
+        var standard = SalesPolicy.Standard();
         var noSub = standard with { Substitutes = [] };
         SaleProblem Problem(SalesPolicy rules, Draft? draft = null) =>
             new(catalog, Book.Empty, 0, draft ?? request, rules);
@@ -178,7 +178,7 @@ internal static class OrderPlanningChecks
                     long begin = Stopwatch.GetTimestamp();
                     long allocated = GC.GetAllocatedBytesForCurrentThread();
                     var session = new PlanSession(store, ledger, draft, true, rules, reusePlan: reuse);
-                    int expanded = session.Expanded;
+                    int initial = session.Expanded, expanded = initial;
                     int accepted = 0;
                     while (session.Stage == PlanStage.Ask && accepted < n)
                     {
@@ -188,7 +188,7 @@ internal static class OrderPlanningChecks
                     }
                     double elapsed = Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
                     long bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
-                    Check(reuse ? expanded == first.Expanded : expanded > first.Expanded, "search reuse");
+                    Check(reuse ? expanded == initial : expanded > initial, "search reuse");
                     Check(accepted == n && session.Stage == PlanStage.Review && ledger.Version == 0 &&
                         session.Proposal!.Lines.All(l => l.Quantity == catalog.Get(l.Product)!.OnHand), "100 answers");
                     Console.WriteLine(FormattableString.Invariant(

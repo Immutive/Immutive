@@ -75,7 +75,7 @@
                     }
                 </fieldset>
                 <section class="plan-panel" id="plan-steps" hidden="@(Session.Steps.Count == 0 || stage == PlanStage.Working)">
-                    <h2>@L("Order steps", "受注の手順")</h2>
+                    <h2>@L("Steps from constraints", "制約から生成した手順")</h2>
                     <ol>
                         @foreach (var step in Session.Steps)
                         {

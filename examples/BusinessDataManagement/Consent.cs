@@ -20,6 +20,7 @@ internal sealed partial class OrderOffer
     public bool Omit { get; }
     public bool CanOmit { get; }
     [Range(1, 100)] public int Minimum { get; }
+    [Range(1, 100)] public int Pack { get; }
 
     [Invariant(nameof(Assigned), nameof(Requested), nameof(Reduce))]
     private static bool WithinRequest(Allocation? a, int requested, bool reduce) =>
@@ -30,9 +31,9 @@ internal sealed partial class OrderOffer
         a is not null || (omit && canOmit);
 
     // The extra minimum applies only to a replacement, never the original order.
-    [Invariant(nameof(Assigned), nameof(Requested), nameof(Minimum))]
-    private static bool Lot(Allocation? a, int requested, int minimum) =>
-        a is null || a.Quantity == requested || a.Quantity >= minimum;
+    [Invariant(nameof(Assigned), nameof(Requested), nameof(Minimum), nameof(Pack))]
+    private static bool Lot(Allocation? a, int requested, int minimum, int pack) =>
+        a is null || a.Quantity == requested || (a.Quantity >= minimum && pack > 0 && a.Quantity % pack == 0);
 }
 
 internal static class Consent
@@ -58,7 +59,7 @@ internal static class Consent
                 if (table[mask].HasValue) continue;
                 bool reduce = (mask & (1 << (int)Permission.Reduce)) != 0;
                 bool omit = (mask & (1 << (int)Permission.Omit)) != 0;
-                if (!OrderOffer.TryCreate(requested, assigned, reduce, omit, canOmit, minimum, out _, out _)) continue;
+                if (!OrderOffer.TryCreate(requested, assigned, reduce, omit, canOmit, minimum, 1, out _, out _)) continue;
                 table[mask] = q;
                 missing--;
             }

@@ -5,19 +5,18 @@ public sealed partial class PlanSession
     private string L(string en, string ja) => Japanese ? ja : en;
     private Offer Find(string id) => problem.Lookup(id);
 
-    private IEnumerable<PlanStep> History() => history.Select(x =>
-        new PlanStep(x.Id, Label(x.Id) + (x.Accepted switch
+    private PlanStep DescribeStep(TraceStep x) =>
+        new(x.Id, Label(x.Id) + (x.Answer switch
         {
             true => L(" · agreed", "・承諾"),
             false => L(" · declined", "・辞退"),
             null => ""
-        }), true, false));
+        }), x.Done, x.Active);
 
     private string Label(string id) => id switch
     {
         "budget" => L("Check customer budget", "お客様の予算を確認"),
-        "price" => L("Calculate total", "金額を計算"),
-        "stock" => L("Check stock for all lines", "全明細の在庫を照合"),
+        "project" => L("Calculate total and check stock", "金額を計算し、全明細の在庫を照合"),
         "confirm" => L("Confirm contents and price", "注文内容と金額を確認"),
         "save" => L("Save and reserve stock", "注文を保存して在庫を確保"),
         _ => Describe(Find(id))
@@ -28,16 +27,16 @@ public sealed partial class PlanSession
         : x.Keep > 0 ? L($"Reduce #{x.Sku} to {x.Keep}", $"#{x.Sku} を {x.Keep} 個に減数")
         : L($"Omit #{x.Sku}", $"#{x.Sku} を除外");
 
-    private Offer Current => Find(pending!.Id);
-    internal string YesLabel => pending!.Id == "budget" ? L("Within budget", "予算内です") :
+    private Offer Current => Find(interview!.Question!);
+    internal string YesLabel => interview!.Question == "budget" ? L("Within budget", "予算内です") :
         Current.Substitute != 0 ? L("Accept substitute", "代替品を使う") :
         Current.Keep > 0 ? L("Accept reduction", "減数する") : L("Remove item", "注文から外す");
-    internal string NoLabel => pending!.Id == "budget" ? L("Over budget", "予算を超えます") :
+    internal string NoLabel => interview!.Question == "budget" ? L("Over budget", "予算を超えます") :
         L("Decline this option", "この案を断る");
 
     internal string Prompt => Stage switch
     {
-        PlanStage.Ask when pending!.Id == "budget" =>
+        PlanStage.Ask when interview!.Question == "budget" =>
             L($"Is the quoted total of {Money(TotalCents)} within the customer's budget?",
               $"見積もりの合計 {Money(TotalCents)} は、お客様の予算内ですか？"),
         PlanStage.Ask => Question(Current),
@@ -70,7 +69,8 @@ public sealed partial class PlanSession
         }
         if (x.Keep > 0)
             return L($"Reduce #{x.Sku} from {x.Requested} to {x.Keep} units? The rest will not ship later.",
-                $"#{x.Sku} の希望数を {x.Requested} 個から {x.Keep} 個に変更しますか？ 不足分の後日発送はありません。");
+                $"#{x.Sku} の希望数を {x.Requested} 個から {x.Keep} 個に変更しますか？ 不足分の後日発送はありません。") +
+                (policy.Pack == 1 ? "" : L($" Reduced orders use packs of {policy.Pack}.", $" 減数時は {policy.Pack} 個単位で受け付けます。"));
         return L($"Remove all {x.Requested} units of #{x.Sku}?", $"#{x.Sku} の {x.Requested} 個すべてを注文から外しますか？");
     }
 }

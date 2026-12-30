@@ -6,7 +6,7 @@
 
 ## 試す
 
-受注プランナーの試作は **Server 版** で「入力例を使う」→「自動で計画」から試せます。代替品の在庫、回答、金額に応じて確認事項と操作列を組み立てます。[利用コードと検証手順](../../docs/experiments/order-planning/README.ja.md) を参照してください。
+**Server 版** で「入力例を使う」→「自動で計画」を選ぶと、制約から数量の提案、必要な質問と操作列を生成します。[今回の利用コード・画面・検証手順](../../docs/experiments/derived-actions/README.ja.md) と [前回の手書き操作との比較元](../../docs/experiments/order-planning/README.ja.md) を参照してください。
 
 このブランチの **Server 版** では、新規注文に「受注ガイド」があります。ローカルで起動し、「入力例を使う」→「希望数で確認」を選ぶと、在庫に応じた質問と数量案を試せます。[画面と再現手順](../../docs/experiments/order-workflow/README.ja.md) を参照してください。公開中のブラウザー版にはこの機能は含まれません。
 

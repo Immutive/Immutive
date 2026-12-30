@@ -1,18 +1,20 @@
-"""Run the order planner in two tabs against one private, disposable SQLite file."""
+"""Run default and pack-constrained orders against separate disposable SQLite files."""
 import argparse
 from contextlib import closing
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
 import tempfile
+from unittest.mock import patch
 
 from playwright.sync_api import expect, sync_playwright
 
 from verify import server
 
 
-def check(browser, url, database, screenshots=None):
+def check(browser, url, database, screenshots=None, *, packed=False):
     context = browser.new_context(viewport={"width": 1400, "height": 920})
     errors = []
     quantities = ".sv-table tbody tr td:last-child input"
@@ -59,7 +61,7 @@ def check(browser, url, database, screenshots=None):
             tab.mouse.move(0, 0)
             tab.screenshot(path=screenshots / f"{capture}.png", full_page=True)
 
-    order, peer = open_tab(), open_tab()
+    order = open_tab()
     find = order.locator
     prompt = find("#plan-prompt")
     substitute = {1: 40, 11: 1, 2: 3}
@@ -69,9 +71,37 @@ def check(browser, url, database, screenshots=None):
     def proposal(action, expected, capture=None):
         stage(order, "Ask", expected, capture)
         expect(find(f"#plan-steps [data-action='{action}']")).to_have_count(1)
+        expect(find("#plan-steps [aria-current='step']")).to_have_attribute("data-action", action)
+        if action == "substitute:1:11":
+            # Derived plans use one projection, including after a stock conflict.
+            expect(find("#plan-steps [data-action='project']")).to_have_count(1)
+            expect(find("#plan-steps [data-action='price'], #plan-steps [data-action='stock']")).to_have_count(0)
         expect(find("#plan-confirm:enabled")).to_have_count(0)
         return prompt.inner_text()
 
+    if packed:
+        find("#sample-guide").click()
+        find("#start-plan").click()
+        proposal("substitute:1:11", substitute)
+        find("#plan-no").click()
+        expect(prompt).to_contain_text("39 個")
+        expect(prompt).to_contain_text("3 個単位")
+        packed_order = {1: 39, 2: 3}
+        proposal("reduce:1", packed_order, "Pack")
+        expect(find("#plan-quote [data-sku='1'] td").nth(1)).to_have_text("40")
+        stored()
+        find("#plan-yes").click()
+        stage(order, "Review", packed_order)
+        stored()
+        find("#plan-confirm").click()
+        stage(order, "Saved", packed_order)
+        stored(packed_order)
+        context.close()
+        assert not errors, errors
+        print("PASS pack of 3, 40 available, 39 proposed and confirmed, SQLite readback")
+        return
+
+    peer = open_tab()
     en = context.new_page()
     en.on("pageerror", lambda e: errors.append(str(e)))
     en.goto(url + "/")
@@ -79,6 +109,7 @@ def check(browser, url, database, screenshots=None):
     en.locator("#sample-guide").click()
     en.locator("#start-plan").click()
     stage(en, "Ask", substitute)
+    expect(en.locator("#plan-steps h2")).to_have_text("Steps from constraints")
     expect(en.locator("#plan-prompt")).to_contain_text("Use 1 of #11")
     en.locator("#plan-no").dblclick(delay=90)
     expect(en.locator("#plan-prompt")).to_contain_text("Reduce #1")
@@ -95,6 +126,7 @@ def check(browser, url, database, screenshots=None):
         expect(find(quantities).nth(i)).to_have_value(units)
     find("#start-plan").click()
     original = proposal("substitute:1:11", substitute, "Substitute")
+    expect(find("#plan-steps h2")).to_have_text("制約から生成した手順")
     expect(prompt).to_contain_text("+$8.90")
     expect(find("#plan-steps [data-action='budget']")).to_have_count(0)
     stored()
@@ -133,7 +165,7 @@ def check(browser, url, database, screenshots=None):
     find("#plan-yes").click()
     stage(order, "Review", substitute)
     stored()
-    print("PASS substitution, refusal, reduction, omission, unreachable, corrections, no premature writes, 1400px")
+    print("PASS derived actions, substitution, refusal, reduction, omission, unreachable, corrections, no premature writes, 1400px")
 
     # A full allocation requires no concessions. It still needs explicit confirmation.
     peer.locator('[aria-label="商品 1 を追加"]').click()
@@ -204,7 +236,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--screenshots", type=Path)
     args = parser.parse_args()
-    with tempfile.TemporaryDirectory() as folder, server(Path(folder)) as (url, _), sync_playwright() as pw:
+    with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
-        check(browser, url, Path(folder) / "shop.db", args.screenshots)
+        with tempfile.TemporaryDirectory() as folder, server(Path(folder)) as (url, _):
+            check(browser, url, Path(folder) / "shop.db", args.screenshots)
+        with patch.dict(os.environ, Intake__ReductionPack="3"), tempfile.TemporaryDirectory() as folder:
+            with server(Path(folder)) as (url, _):
+                check(browser, url, Path(folder) / "shop.db", args.screenshots, packed=True)
         browser.close()
