@@ -1,0 +1,9 @@
+156.0.8078.79
+initial daily=48000 held=False identical report (1312 characters)
+120 daily=52800 held=False identical report (1409 characters)
+bad daily=52800 held=True identical report (1527 characters)
+90 daily=43200 held=False identical report (1408 characters)
+undo daily=52800 held=True identical report (1527 characters)
+redo daily=43200 held=False identical report (1408 characters)
+baseline daily=43200 held=False identical report (1316 characters)
+ja daily=43200 held=False identical report (581 characters)

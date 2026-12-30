@@ -1,0 +1,16 @@
+.NET 10.0.16
+Detected invalid equality for custom Equals, sign/NaN bits, scale, case, iteration order, reference identity, exception. Identity, null, guards, collisions and FIFO passed.
+Detected shallow copy, stale record/JSON, mutable result, external state, position, regrouping, deferred/disposed/faulted results. Snapshot and full-key controls passed.
+Detected stale clock, RNG and current culture observations.
+CWT: simultaneous calls=4 published=1, retry and late failure passed
+identity: simultaneous calls=4 published=1, retry and late failure passed
+value: simultaneous calls=4 published=1, retry and late failure passed
+Identity/value rejected recursion and recovered. Lazy pinned failure and rejected recursion.
+FIFO: earlier publication evicted before late success, equal answer republished.
+GC discard trial=1 passes=2
+GC discard trial=2 passes=2
+GC discard trial=3 passes=2
+GC discard trial=4 passes=2
+GC discard trial=5 passes=2
+GC: 5 passes for back-edge, live key/result, capture, strong, discard table, drop fork, strong/weak representatives including collisions.
+Observed Lazy A->B and B->A blocked after both entered (.NET 10.0.16)

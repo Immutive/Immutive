@@ -1,0 +1,10 @@
+diff --git a/examples/FactorySimulator/Browser/Comparison.razor b/examples/FactorySimulator/Browser/Comparison.razor
+--- a/examples/FactorySimulator/Browser/Comparison.razor
++++ b/examples/FactorySimulator/Browser/Comparison.razor
+@@ -98,5 +98,5 @@
+     {
+         baselineResult = Factory.Calculate(Edit.Baseline);
+-        previewResult = Factory.Calculate(Edit.Valid);
++        previewResult = Edit.Preview;
+         kpis.Clear();
+         kpis.Add(new(T("正味稼働時間", "Net operating time"), T("分/日", "min/day"), baselineResult.Minutes, previewResult.Minutes));
