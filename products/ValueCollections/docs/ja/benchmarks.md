@@ -34,6 +34,12 @@ taskset -c 3 dotnet build benchmarks/Immutive.ValueCollections.BenchmarkDotNet -
 taskset -c 3 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Release/net10.0/Immutive.ValueCollections.BenchmarkDotNet.dll --filter '*CompetitiveSequenceBenchmarks*' --artifacts "$PWD/artifacts/benchmarks/measurement/competitive-sequence" --exporters json --job short --buildTimeout 600
 ```
 
+動作確認は時間の集計に含めません。動作確認の Dry ビルドで時間切れになった場合は、同じ製品ディレクトリで次の手順だけを再実行します。今回の再試行には CPU 4 を使いました。
+
+```sh
+taskset -c 4 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Release/net10.0/Immutive.ValueCollections.BenchmarkDotNet.dll --filter '*PipelineSmokeBenchmarks*' --job Dry --artifacts "$PWD/artifacts/benchmarks/dry" --exporters json --buildTimeout 600
+```
+
 ## 利用上の判断
 
 頻繁な更新と多世代保持には永続型、読み取り中心にはHash/Frozen、連続データにはArrayを候補とする。配列の等価比較および競合比較の測定結果は、それぞれのワークロードで評価する。競合が速い操作もあり、全面的な優位性は主張しない。BuilderのBuildは再編集可能だが競合の終端Buildとは契約が異なる。Moveは排他的所有権が必要（外部UnsafeMoveFrom）。
