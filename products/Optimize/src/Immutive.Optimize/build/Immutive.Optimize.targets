@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <ImmutiveOptimize Condition="'$(ImmutiveOptimize)' == ''">auto</ImmutiveOptimize>
+    <_OptimizeMode Condition="'$(TargetFramework)' == 'net10.0' and '$(Language)' == 'C#' and '$(PublishAot)' != 'true' and '$(PublishTrimmed)' != 'true' and '$(IsTrimmable)' != 'true' and '$(UsingMicrosoftNETSdkBlazorWebAssembly)' != 'true'">$(ImmutiveOptimize)</_OptimizeMode>
+    <InterceptorsNamespaces Condition="'$(_OptimizeMode)' == 'auto' or '$(_OptimizeMode)' == 'explain'">$(InterceptorsNamespaces);Immutive.Optimize.Generated</InterceptorsNamespaces>
+  </PropertyGroup>
+  <ItemGroup>
+    <CompilerVisibleProperty Include="_OptimizeMode" />
+  </ItemGroup>
+  <Target Name="ImmutiveOptimizeSkipGenerator" BeforeTargets="CoreCompile"
+          Condition="'$(_OptimizeMode)' != 'auto' and '$(_OptimizeMode)' != 'explain'">
+    <ItemGroup>
+      <Analyzer Remove="$(MSBuildThisFileDirectory)../analyzers/dotnet/roslyn5.0/cs/Immutive.Optimize.Generator.dll" />
+    </ItemGroup>
+  </Target>
+</Project>

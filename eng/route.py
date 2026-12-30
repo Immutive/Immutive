@@ -20,10 +20,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # Tag, candidate, assurance and Pages readers share the four release units.
 SV, INV, VC, IMM = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability")
 PURITY = "purity"
-CHECK_PRODUCTS = (*PRODUCTS, PURITY)
+OPTIMIZE = "optimize"
+CHECK_PRODUCTS = (*PRODUCTS, PURITY, OPTIMIZE)
 SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability",
-         PURITY: "products/Purity"}
+         PURITY: "products/Purity", OPTIMIZE: "products/Optimize"}
 SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 PRERELEASE_NUMBER = r"[1-9][0-9]*"
@@ -73,7 +74,8 @@ def check_manifest(root=ROOT):
     products = read(root / "eng/products.json")
     require(set(products) == set(CHECK_PRODUCTS), "Unexpected product set")
     expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
-                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], PURITY: ["Immutive.Purity"]}
+                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], PURITY: ["Immutive.Purity"],
+                OPTIMIZE: ["Immutive.Optimize"]}
     for name, product in products.items():
         prefix = name + "/v" if name in PRODUCTS else None
         require(set(product) == {"tagPrefix", "root", "packages", "dependsOn"}
@@ -99,6 +101,8 @@ def scope(path):
         return {IMM}
     if parts[1] == "Purity":
         return {PURITY}
+    if parts[1] == "Optimize":
+        return {OPTIMIZE}
     if parts[1] == "Invariants":
         return {INV}
     if parts[1] != "StructuralView":
@@ -217,9 +221,10 @@ def audit(products, root=ROOT):
             require(xml.findtext("PropertyGroup/IsPackable") != "false", f"Disabled package {package}")
             require(package not in found, f"Duplicate package project {project}")
             found.add(package)
-        elif key == PURITY:
-            # IDE-only Workspaces references must stay outside the compiler extension.
-            require(project.stem == "Immutive.Purity.CodeFixes" and
+        elif key in (PURITY, OPTIMIZE):
+            # The companion assembly ships in the owner's package.
+            companion = {PURITY: "Immutive.Purity.CodeFixes", OPTIMIZE: "Immutive.Optimize.Generator"}
+            require(project.stem == companion[key] and
                     xml.findtext("PropertyGroup/IsPackable") == "false", f"Unregistered project {project}")
         else:
             require(project.stem in {"StructuralView.Generator", "Immutive.Invariants.Generator",

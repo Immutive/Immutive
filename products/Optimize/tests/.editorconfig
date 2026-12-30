@@ -1,0 +1,4 @@
+root = true
+
+[Excluded.cs]
+immutive_optimize = off
