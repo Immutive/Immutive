@@ -128,8 +128,8 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
 
     // Exactly one writer holds the journal through the effect and final append, even over await.
     // A null expected version means recovery only. Never start work from a missing receipt.
-    private bool Prepare(string id, long? version, TInput input, out JournalEntry<TState, TInput, TEffect> entry,
-        out Execution<TState> result)
+    internal bool Prepare(string id, long? version, TInput input, out JournalEntry<TState, TInput, TEffect> entry,
+        out Execution<TState> result, bool batch = false)
     {
         result = new(ExecutionStatus.Conflict, default!, "Incompatible definition, endpoint, input or version.");
         entry = default;
@@ -141,6 +141,12 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
             if (!Matches(entry) ||
                 (version.HasValue && (version.Value != entry.Version ||
                     !EqualityComparer<TInput>.Default.Equals(input, entry.Input)))) return false;
+            if (batch)
+            {
+                // A duplicate in a ready set is an observation, never a queued retry.
+                result = new(entry.Status, entry.Before);
+                return false;
+            }
             if (entry.Status == ExecutionStatus.Uncertain)
             {
                 if (Analysis.CanReplay(clock.GetUtcNow() - entry.Started)) return contract == receiver.Contract;
@@ -176,6 +182,7 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
         entry = new(new(journal.ResourceId, id), operation.Definition, current.Version, current.State,
             input, plan.State, plan.Effect, operation.Assumptions, operation.Guarantee, contract,
             clock.GetUtcNow(), ExecutionStatus.Uncertain);
+        if (batch) return true;
         journal.Save(entry);
         // User callbacks (clock, rule, append) run between admission and dispatch.
         // A visible change leaves the recorded plan pending for reconciliation.

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <StateMachinesVersion Condition="'$(StateMachinesVersion)' == ''">0.1.0-alpha.4</StateMachinesVersion>
+    <StateMachinesVersion Condition="'$(StateMachinesVersion)' == ''">0.1.0-alpha.5</StateMachinesVersion>
     <DefineConstants Condition="'$(CompactHand)' == 'true'">$(DefineConstants);COMPACT_HAND</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

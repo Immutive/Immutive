@@ -89,13 +89,14 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
             lock (gate)
             {
                 CheckOpen();
-                return current;
+                return Source;
             }
         }
     }
 
     internal bool Enter()
     {
+        if (group != null) return group.Enter();
         int previous = Interlocked.CompareExchange(ref active, 1, 0);
         ObjectDisposedException.ThrowIf(previous == -1, this);
         if (previous != 0) return false;
@@ -106,6 +107,7 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
 
     private void CheckOpen()
     {
+        group?.Check();
         ObjectDisposedException.ThrowIf(Volatile.Read(ref active) == -1, this);
         if (faulted) throw new InvalidOperationException("Ambiguous journal write. Reopen from the complete log.");
     }
@@ -130,7 +132,7 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
             lock (gate)
             {
                 CheckOpen();
-                return current.PendingRequestId is null ? null : Outstanding;
+                return Source.PendingRequestId is null ? null : Outstanding;
             }
         }
     }
@@ -146,10 +148,14 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
         }
     }
 
-    internal void Exit() => Volatile.Write(ref active, 0);
+    internal void Exit()
+    {
+        if (group != null) group.Exit();
+        else Volatile.Write(ref active, 0);
+    }
 
     // The writer holds Enter across the whole operation. Other readers take gate.
-    internal ResourceSnapshot<TState> Source => current;
+    internal ResourceSnapshot<TState> Source => group == null ? current : indexed!.Current;
     internal JournalEntry<TState, TInput, TEffect> Outstanding =>
         indexed is null ? history!.Pending : indexed.Pending!.Value;
 

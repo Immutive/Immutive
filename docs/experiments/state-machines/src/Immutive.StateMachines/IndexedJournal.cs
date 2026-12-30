@@ -3,6 +3,9 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("IndexedCrash")]
 [assembly: InternalsVisibleTo("IndexedCost")]
 [assembly: InternalsVisibleTo("IndexedScale")]
+[assembly: InternalsVisibleTo("GroupCrash")]
+[assembly: InternalsVisibleTo("GroupCost")]
+[assembly: InternalsVisibleTo("GroupEdges")]
 
 namespace Immutive.StateMachines;
 
@@ -10,6 +13,15 @@ public sealed partial class OperationJournal<TState, TInput, TEffect>
     where TState : notnull where TInput : notnull where TEffect : notnull
 {
     private IndexedStore<TState, TInput, TEffect>? indexed;
+    private readonly IndexedPair? group;
+
+    internal OperationJournal(IndexedPair group, IndexedStore<TState, TInput, TEffect> store)
+        : this(store.Resource, store.Current.State)
+    {
+        this.group = group;
+        gate = group.Gate;
+        indexed = store;
+    }
 
     /// <summary>Create a new indexed journal and its separately protected freshness record.
     /// Both paths must be new, on a local filesystem supporting SQLite atomic multi-file

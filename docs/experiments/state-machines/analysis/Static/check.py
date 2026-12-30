@@ -62,7 +62,7 @@ def projections(source):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repo", type=Path, default=ROOT.parents[2], help="Immutive checkout root")
-    parser.add_argument("--package", type=Path, default=ROOT / f"packages/{NAME}.0.1.0-alpha.4.nupkg")
+    parser.add_argument("--package", type=Path, default=ROOT / f"packages/{NAME}.0.1.0-alpha.5.nupkg")
     args = parser.parse_args()
     products = args.repo.resolve() / "products"
     require((products / "Purity/src/Immutive.Purity/PurityAnalyzer.cs").is_file(),

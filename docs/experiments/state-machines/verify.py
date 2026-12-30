@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
 NAME = "Immutive.StateMachines"
-VERSION = "0.1.0-alpha.4"
+VERSION = "0.1.0-alpha.5"
 FILE = f"{NAME}.{VERSION}.nupkg"
 DLL = f"{NAME}.dll"
 DOCS = ("README.md", "README.ja.md")

@@ -81,7 +81,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", type=Path, help="Optional alpha 2 .nupkg")
     parser.add_argument("--compact-hand", action="store_true", help="Specialize the handwritten index to counter receipts")
-    parser.add_argument("--candidate", type=Path, default=HERE.parent / "packages" / f"{NAME}.0.1.0-alpha.4.nupkg")
+    parser.add_argument("--candidate", type=Path, default=HERE.parent / "packages" / f"{NAME}.0.1.0-alpha.5.nupkg")
     parser.add_argument("--output", type=Path, default=HERE.parent / "artifacts/study")
     args = parser.parse_args()
     os.environ.update(DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_NOLOGO="1")

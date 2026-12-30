@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Version>0.1.0-alpha.4</Version>
+    <Version>0.1.0-alpha.5</Version>
     <IsPackable>true</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <DebugType>embedded</DebugType>
@@ -13,7 +13,7 @@
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/Immutive/Immutive</RepositoryUrl>
-    <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/spike/417-indexed-restart/docs/experiments/state-machines</PackageProjectUrl>
+    <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/spike/446-independent-commits/docs/experiments/state-machines</PackageProjectUrl>
   </PropertyGroup>
   <ItemGroup>
     <None Include="../../README.md;../../README.ja.md;../../LICENSE" Pack="true" PackagePath="/" />

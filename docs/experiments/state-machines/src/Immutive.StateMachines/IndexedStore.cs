@@ -11,12 +11,13 @@ internal sealed class IndexedStore<S, I, E> : IDisposable where S : notnull wher
         S State, JournalEntry<S, I, E>? Pending);
     private static readonly string Model = $"Immutive/1|{typeof(S).AssemblyQualifiedName}|{typeof(I).AssemblyQualifiedName}|{typeof(E).AssemblyQualifiedName}";
 
-    private readonly FileStream dataLock;
-    private readonly FileStream witnessLock;
-    private readonly Sqlite db;
+    private readonly IndexedPair owner;
+    private readonly long slot;
+    private readonly string? prefix;
+    private Sqlite db => owner.Db;
+    private string Id(string id) => prefix is null ? id : prefix + id;
     private Head head;
     private byte[] seal;
-    private bool poisoned;
 
     internal string Resource => head.Resource;
     internal JournalEntry<S, I, E>? Pending => head.Pending;
@@ -29,130 +30,75 @@ internal sealed class IndexedStore<S, I, E> : IDisposable where S : notnull wher
     internal long Steps { get; private set; }
 
     internal static IndexedStore<S, I, E> Create(string path, string witnessPath, string resourceId, S initial) =>
-        new(path, witnessPath, resourceId, initial, create: true);
+        Single(path, witnessPath, resourceId, initial, true);
 
     internal static IndexedStore<S, I, E> Open(string path, string witnessPath, string resourceId, S initial) =>
-        new(path, witnessPath, resourceId, initial, create: false);
+        Single(path, witnessPath, resourceId, initial, false);
 
-    private IndexedStore(string path, string witnessPath, string resource, S initial, bool create)
+    private static IndexedStore<S, I, E> Single(string path, string witnessPath, string resource, S initial, bool create)
     {
-        if (!OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("Linux SQLite spike.");
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        ArgumentException.ThrowIfNullOrWhiteSpace(witnessPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(resource);
         ArgumentNullException.ThrowIfNull(initial);
-        path = Path.GetFullPath(path);
-        witnessPath = Path.GetFullPath(witnessPath);
-        if (path == witnessPath || Reserved(path) || Reserved(witnessPath))
-            throw new ArgumentException("Use distinct SQLite paths without reserved sidecar suffixes.");
-
-        head = new(Model, resource, initial, Guid.NewGuid(), 0, initial, null);
-        var initialData = Frames.Encode(head);
-        seal = SHA256.HashData(initialData);
-        dataLock = Own(path);
+        var start = Start(resource, initial, false);
+        var owner = new IndexedPair(path, witnessPath, create);
         try
         {
-            witnessLock = Own(witnessPath);
-            if (create)
-            {
-                if (File.Exists(path) || File.Exists(witnessPath))
-                    throw new IOException("Refusing to replace an existing journal or witness.");
-                NewFile(path);
-                NewFile(witnessPath);
-            }
-            else if (!File.Exists(path) || !File.Exists(witnessPath))
-                throw new FileNotFoundException("The authoritative journal and its witness are both required.");
-
-            db = new Sqlite(path);
-            using (var attach = db.Prepare("ATTACH DATABASE ?1 AS guard"))
-            {
-                attach.Bind(1, witnessPath);
-                attach.Step();
-            }
-            // WAL and in-memory journals do not support cross-file atomicity.
-            Configure("main");
-            Configure("guard");
-            if (create) Initialize(initialData);
-            else Load(resource, initial);
+            if (create) owner.BeginCreation();
+            var store = new IndexedStore<S, I, E>(owner, 1, start, create, false);
+            if (create) owner.Db.Exec("COMMIT");
+            return store;
         }
         catch
         {
-            db?.Dispose();
-            witnessLock?.Dispose();
-            dataLock.Dispose();
+            owner.Dispose();
             throw;
         }
     }
 
-    private static bool Reserved(string path) =>
-        path.EndsWith(".owner", StringComparison.Ordinal) || path.EndsWith("-journal", StringComparison.Ordinal) ||
-        path.EndsWith("-wal", StringComparison.Ordinal) || path.EndsWith("-shm", StringComparison.Ordinal);
-
-    // Stable, distinct, private paths with no hard-link aliases are part of the storage
-    // contract. The explicit lease remains active even when .NET implicit locking is off.
-    private static FileStream Own(string path)
+    internal static (Head Value, byte[] Body) Start(string resource, S initial, bool grouped)
     {
-        string owner = path + ".owner";
-        if (new FileInfo(path).LinkTarget != null || new FileInfo(owner).LinkTarget != null)
-            throw new IOException("Use the original journal, witness and owner paths.");
-        var lease = new FileStream(owner, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        const int exclusive = 2, noWait = 4;
-        if (JournalLease.LockFile(lease.SafeFileHandle, exclusive | noWait) == 0) return lease;
-        lease.Dispose();
-        throw new IOException("Cannot exclusively own the journal and witness.");
+        var head = new Head(grouped ? "group/" + Model : Model, resource, initial, Guid.NewGuid(), 0, initial, null);
+        return (head, Frames.Encode(head));
     }
 
-    [System.Runtime.Versioning.SupportedOSPlatform("linux")]
-    private static void NewFile(string path)
+    // Slots are assigned by ordinal resource ID, independent of caller enumeration order.
+    // The model tag prevents a group from ever being opened as a single resource.
+    internal IndexedStore(IndexedPair owner, long slot, (Head Value, byte[] Body) start, bool create, bool grouped)
     {
-        using var file = new FileStream(path, new FileStreamOptions
-        {
-            Mode = FileMode.CreateNew, Access = FileAccess.ReadWrite, Share = FileShare.None,
-            UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite
-        });
-    }
-
-    private void Configure(string schema)
-    {
-        using (var mode = db.Prepare($"PRAGMA {schema}.journal_mode"))
-            if (!mode.Step() || mode.Text(0) != "delete")
-                throw new InvalidDataException("Both files must use SQLite DELETE rollback journals.");
-        db.Exec($"PRAGMA {schema}.synchronous=FULL");
-        using var sync = db.Prepare($"PRAGMA {schema}.synchronous");
-        if (!sync.Step() || sync.Long(0) < 2) throw new IOException("SQLite FULL synchronization unavailable.");
+        this.owner = owner;
+        this.slot = slot;
+        prefix = grouped ? slot.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" : null;
+        head = start.Value;
+        seal = SHA256.HashData(start.Body);
+        if (create) Initialize(start.Body);
+        else Load(head);
     }
 
     private void Initialize(byte[] data)
     {
-        db.Exec("""
-            BEGIN IMMEDIATE;
-            CREATE TABLE main.live(k INTEGER PRIMARY KEY CHECK(k=1), seal BLOB NOT NULL, body BLOB NOT NULL);
-            CREATE TABLE main.receipts(id TEXT PRIMARY KEY, body BLOB NOT NULL, checksum BLOB NOT NULL);
-            CREATE TRIGGER prevent_delete BEFORE DELETE ON receipts
-                BEGIN SELECT RAISE(ABORT,'Closed receipts are immutable'); END;
-            CREATE TRIGGER prevent_update BEFORE UPDATE ON receipts
-                BEGIN SELECT RAISE(ABORT,'Closed receipts are immutable'); END;
-            CREATE TABLE guard.latest(k INTEGER PRIMARY KEY CHECK(k=1), seal BLOB NOT NULL);
-            """);
-        using (var local = db.Prepare("INSERT INTO main.live VALUES(1,?1,?2)"))
+        using (var local = db.Prepare("INSERT INTO main.live VALUES(?3,?1,?2)"))
         {
             local.Bind(1, seal);
             local.Bind(2, data);
+            local.Bind(3, slot);
             local.Step();
         }
-        using (var guard = db.Prepare("INSERT INTO guard.latest VALUES(1,?1)"))
+        using (var guard = db.Prepare("INSERT INTO guard.latest VALUES(?2,?1)"))
         {
             guard.Bind(1, seal);
+            guard.Bind(2, slot);
             guard.Step();
         }
-        db.Exec("COMMIT");
     }
 
-    private void Load(string resource, S initial)
+    private void Load(Head expected)
     {
+        string resource = expected.Resource;
+        S initial = expected.Initial;
         using var read = db.Prepare("""
-            SELECT m.seal, m.body, w.seal FROM main.live m, guard.latest w WHERE m.k=1 AND w.k=1
+            SELECT m.seal, m.body, w.seal FROM main.live m, guard.latest w WHERE m.k=?1 AND w.k=?1
             """);
+        read.Bind(1, slot);
         if (!read.Step()) throw new InvalidDataException("Missing journal head or witness.");
         seal = read.Blob(0);
         var data = read.Blob(1);
@@ -161,7 +107,7 @@ internal sealed class IndexedStore<S, I, E> : IDisposable where S : notnull wher
         if (!seal.AsSpan().SequenceEqual(witness) || !seal.AsSpan().SequenceEqual(SHA256.HashData(data)))
             throw new InvalidDataException("Journal head differs from the protected witness. Stop and reconcile.");
         head = Frames.Decode<Head>(data);
-        if (head.Resource != resource || head.Model != Model || head.Stamp == Guid.Empty ||
+        if (head.Resource != resource || head.Model != expected.Model || head.Stamp == Guid.Empty ||
             !EqualityComparer<S>.Default.Equals(initial, head.Initial) || head.State is null || head.Version < 0 ||
             (head.Version == 0 && !EqualityComparer<S>.Default.Equals(initial, head.State)))
             throw new InvalidDataException("Wrong model, resource, initial state or version.");
@@ -195,9 +141,9 @@ internal sealed class IndexedStore<S, I, E> : IDisposable where S : notnull wher
 
     internal JournalEntry<S, I, E>? Find(string id)
     {
-        if (poisoned) throw new InvalidOperationException("Reopen after failed persistence.");
+        owner.Check();
         using var read = db.Prepare("SELECT body,checksum FROM main.receipts WHERE id=?1");
-        read.Bind(1, id);
+        read.Bind(1, Id(id));
         if (!read.Step())
         {
             Count(read, 0, 0);
@@ -219,9 +165,73 @@ internal sealed class IndexedStore<S, I, E> : IDisposable where S : notnull wher
         ? proof.IsValid && proof.Key == row.Key && proof.Version == row.Version && proof.Status == row.Status
         : row.Status == ExecutionStatus.Completed;
 
+    internal readonly record struct Write(IndexedStore<S, I, E> Store, JournalEntry<S, I, E> Row);
+
+    private readonly record struct Change(IndexedStore<S, I, E> Store, Head Value, byte[] Seal)
+    {
+        internal void Publish()
+        {
+            Store.head = Value;
+            Store.seal = Seal;
+        }
+    }
+
     internal void Save(in JournalEntry<S, I, E> row)
     {
-        if (poisoned) throw new InvalidOperationException("Reopen after failed persistence.");
+        owner.Check();
+        bool intent = row.Status == ExecutionStatus.Uncertain;
+        bool review = row.Status == ExecutionStatus.NeedsReview;
+        try
+        {
+            if (intent) IndexedFaults.OnPhase?.Invoke("before-intent");
+            db.Exec("BEGIN IMMEDIATE");
+            var change = Stage(row);
+            IndexedFaults.OnPhase?.Invoke(intent ? "intent-ready" : review ? "review-ready" : "final-ready");
+            db.Exec("COMMIT");
+            IndexedFaults.OnPhase?.Invoke(intent ? "intent-committed" : review ? "review-committed" : "final-committed");
+            change.Publish();
+        }
+        catch
+        {
+            owner.Fail();
+            throw;
+        }
+    }
+
+    internal static void Commit(IndexedPair owner, List<Write> writes, bool intent)
+    {
+        if (writes.Count == 0) return;
+        var changes = new Change[writes.Count];
+        lock (owner.Gate)
+        {
+            owner.Check();
+            try
+            {
+                owner.Db.Exec("BEGIN IMMEDIATE");
+                for (int i = 0; i < writes.Count; i++)
+                {
+                    var item = writes[i];
+                    if (item.Store.owner != owner ||
+                        item.Row.Status != (intent ? ExecutionStatus.Uncertain : ExecutionStatus.Completed))
+                        throw new InvalidOperationException("Unrelated write in phase.");
+                    changes[i] = item.Store.Stage(item.Row);
+                }
+                IndexedFaults.OnPhase?.Invoke(intent ? "batch-intent-ready" : "batch-final-ready");
+                owner.Db.Exec("COMMIT");
+                IndexedFaults.OnPhase?.Invoke(intent ? "batch-intent-committed" : "batch-final-committed");
+                foreach (var change in changes) change.Publish();
+            }
+            catch
+            {
+                // COMMIT may have reached disk. No publication, dispatch or further work until reopen.
+                owner.Fail();
+                throw;
+            }
+        }
+    }
+
+    private Change Stage(in JournalEntry<S, I, E> row)
+    {
         CheckPlan(row);
         bool intent = row.Status == ExecutionStatus.Uncertain;
         bool review = row.Status == ExecutionStatus.NeedsReview;
@@ -247,54 +257,40 @@ internal sealed class IndexedStore<S, I, E> : IDisposable where S : notnull wher
         };
         byte[] body = Frames.Encode(next);
         byte[] token = SHA256.HashData(body);
-        try
+        if (final)
         {
-            if (intent) IndexedFaults.OnPhase?.Invoke("before-intent");
-            db.Exec("BEGIN IMMEDIATE");
-            if (final)
-            {
-                byte[] receipt = Frames.Encode(row);
-                using var insert = db.Prepare("INSERT INTO main.receipts VALUES(?1,?2,?3)");
-                insert.Bind(1, row.Key.RequestId);
-                insert.Bind(2, receipt);
-                insert.Bind(3, SHA256.HashData(receipt));
-                insert.Step();
-                IndexedFaults.OnPhase?.Invoke("receipt-staged");
-            }
-            // Recheck ID absence inside the admission transaction, before any effect.
-            string sql = "UPDATE main.live SET seal=?1,body=?2 WHERE k=1 AND seal=?3";
-            if (intent) sql += " AND NOT EXISTS(SELECT 1 FROM main.receipts WHERE id=?4)";
-            using (var change = db.Prepare(sql))
-            {
-                change.Bind(1, token);
-                change.Bind(2, body);
-                change.Bind(3, seal);
-                if (intent) change.Bind(4, row.Key.RequestId);
-                change.Step();
-                RequireChange();
-                IndexedFaults.OnPhase?.Invoke("head-changed");
-            }
-            using (var advance = db.Prepare("UPDATE guard.latest SET seal=?1 WHERE k=1 AND seal=?2"))
-            {
-                advance.Bind(1, token);
-                advance.Bind(2, seal);
-                advance.Step();
-                RequireChange();
-                IndexedFaults.OnPhase?.Invoke("witness-changed");
-            }
-            IndexedFaults.OnPhase?.Invoke(intent ? "intent-ready" : review ? "review-ready" : "final-ready");
-            db.Exec("COMMIT");
-            IndexedFaults.OnPhase?.Invoke(intent ? "intent-committed" : review ? "review-committed" : "final-committed");
-            head = next;
-            seal = token;
+            byte[] receipt = Frames.Encode(row);
+            using var insert = db.Prepare("INSERT INTO main.receipts VALUES(?1,?2,?3)");
+            insert.Bind(1, Id(row.Key.RequestId));
+            insert.Bind(2, receipt);
+            insert.Bind(3, SHA256.HashData(receipt));
+            insert.Step();
+            IndexedFaults.OnPhase?.Invoke("receipt-staged");
         }
-        catch
+        // Recheck ID absence inside the admission transaction, before any effect.
+        string sql = "UPDATE main.live SET seal=?1,body=?2 WHERE k=?4 AND seal=?3";
+        if (intent) sql += " AND NOT EXISTS(SELECT 1 FROM main.receipts WHERE id=?5)";
+        using (var change = db.Prepare(sql))
         {
-            // Dispose closes the connection and rolls back an uncommitted transaction.
-            // Never guess whether a failed COMMIT actually reached storage.
-            poisoned = true;
-            throw;
+            change.Bind(1, token);
+            change.Bind(2, body);
+            change.Bind(3, seal);
+            change.Bind(4, slot);
+            if (intent) change.Bind(5, Id(row.Key.RequestId));
+            change.Step();
+            RequireChange();
+            IndexedFaults.OnPhase?.Invoke("head-changed");
         }
+        using (var advance = db.Prepare("UPDATE guard.latest SET seal=?1 WHERE k=?3 AND seal=?2"))
+        {
+            advance.Bind(1, token);
+            advance.Bind(2, seal);
+            advance.Bind(3, slot);
+            advance.Step();
+            RequireChange();
+            IndexedFaults.OnPhase?.Invoke("witness-changed");
+        }
+        return new(this, next, token);
     }
 
     private void RequireChange()
@@ -302,19 +298,5 @@ internal sealed class IndexedStore<S, I, E> : IDisposable where S : notnull wher
         if (db.Changes != 1) throw new InvalidDataException("Head, witness or request ID changed.");
     }
 
-    public void Dispose()
-    {
-        try { db.Dispose(); }
-        finally
-        {
-            witnessLock.Dispose();
-            dataLock.Dispose();
-        }
-    }
-}
-
-internal static class JournalLease
-{
-    [System.Runtime.InteropServices.DllImport("libc", EntryPoint = "flock", SetLastError = true)]
-    internal static extern int LockFile(Microsoft.Win32.SafeHandles.SafeFileHandle file, int operation);
+    public void Dispose() => owner.Dispose();
 }
