@@ -1,0 +1,28 @@
+{
+  "rules": [
+    [
+      "Minimum"
+    ],
+    [
+      "Capacity"
+    ],
+    [
+      "Allocated"
+    ],
+    [
+      "Minimum",
+      "Capacity"
+    ],
+    [
+      "Allocated",
+      "Capacity"
+    ]
+  ],
+  "masks": {
+    "Pool.Capacity": 26,
+    "Pool.Minimum": 9,
+    "Queues.Id": 20,
+    "Queues.Name": 0,
+    "Queues.Slots": 20
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "rules": [
+    [
+      "Start"
+    ],
+    [
+      "End"
+    ],
+    [
+      "BreakMinutes"
+    ],
+    [
+      "Start",
+      "End"
+    ],
+    [
+      "Start",
+      "End",
+      "BreakMinutes"
+    ]
+  ],
+  "masks": {
+    "Breaks.End": 20,
+    "Breaks.Id": 0,
+    "Breaks.ShiftId": 20,
+    "Breaks.Start": 20,
+    "Lines.Id": 0,
+    "Lines.Name": 0,
+    "Lines.Product": 0,
+    "Machines.Id": 0,
+    "Machines.Name": 0,
+    "Machines.Power": 0,
+    "Machines.StepId": 0,
+    "Machines.Uptime": 0,
+    "Price": 0,
+    "Products.Code": 0,
+    "Products.Id": 0,
+    "Products.Name": 0,
+    "Rates.Id": 0,
+    "Rates.MachineId": 0,
+    "Rates.Product": 0,
+    "Rates.Speed": 0,
+    "Shifts.End": 26,
+    "Shifts.Id": 20,
+    "Shifts.Start": 25,
+    "Steps.Id": 0,
+    "Steps.LineId": 0,
+    "Steps.Name": 0
+  }
+}

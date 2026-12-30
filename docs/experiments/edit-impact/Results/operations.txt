@@ -1,0 +1,479 @@
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+Passed 128 document, history, diagnostic and commit checks.
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+run factory original speed 294912
+case factory-price 480
+case factory-break 780
+case factory-pending 480
+case factory-branch 480
+case factory-scaled-price 1184
+case factory-scaled-break 1184
+Application operations passed
+run configuration original speed 163328
+case configuration-name 2
+case configuration-limit 3
+case configuration-pending 3
+case configuration-same-total 2
+case configuration-history 8
+case configuration-name-32 5
+case configuration-minimum-32 1
+case configuration-capacity-32 40
+case configuration-slots-32 1
+Application operations passed
+run business original speed 186368
+case business-customer 2
+case business-repair 27
+case business-sessions 1
+case business-refresh 27
+case business-pending-sku 3
+case business-customer-100 100
+case business-quantity-100 1
+Application operations passed
+run factory prior speed 296960
+case factory-price 480
+case factory-break 780
+case factory-pending 480
+case factory-branch 480
+case factory-scaled-price 1184
+case factory-scaled-break 1184
+Application operations passed
+run configuration prior speed 165888
+case configuration-name 2
+case configuration-limit 3
+case configuration-pending 3
+case configuration-same-total 2
+case configuration-history 8
+case configuration-name-32 5
+case configuration-minimum-32 1
+case configuration-capacity-32 40
+case configuration-slots-32 1
+Application operations passed
+run business prior speed 188416
+case business-customer 2
+case business-repair 27
+case business-sessions 1
+case business-refresh 27
+case business-pending-sku 3
+case business-customer-100 100
+case business-quantity-100 1
+Application operations passed
+run factory narrow suite 296448
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+count suite factory.build 615
+count suite factory.construct 826
+count suite factory.construct.skip 134
+count suite factory.validate 1605
+count suite factory.validate.skip 270
+run factory narrow trace 300544
+case factory-price 480
+count factory-price factory.build 4
+count factory-price factory.construct 4
+count factory-price factory.construct.skip 4
+count factory-price factory.validate 8
+count factory-price factory.validate.skip 8
+case factory-break 780
+count factory-break factory.build 4
+count factory-break factory.construct 4
+count factory-break factory.validate 8
+case factory-pending 480
+count factory-pending factory.build 10
+count factory-pending factory.construct 10
+count factory-pending factory.construct.skip 2
+count factory-pending factory.validate 20
+count factory-pending factory.validate.skip 4
+case factory-branch 480
+count factory-branch factory.build 8
+count factory-branch factory.construct 8
+count factory-branch factory.validate 16
+case factory-scaled-price 1184
+count factory-scaled-price factory.build 4
+count factory-scaled-price factory.construct 128
+count factory-scaled-price factory.construct.skip 128
+count factory-scaled-price factory.validate 256
+count factory-scaled-price factory.validate.skip 256
+case factory-scaled-break 1184
+count factory-scaled-break factory.build 4
+count factory-scaled-break factory.construct 128
+count factory-scaled-break factory.validate 256
+Application operations passed
+run factory narrow speed 300032
+case factory-price 480
+case factory-break 780
+case factory-pending 480
+case factory-branch 480
+case factory-scaled-price 1184
+case factory-scaled-break 1184
+Application operations passed
+run configuration narrow suite 163840
+Passed 128 document, history, diagnostic and commit checks.
+count suite configuration.called 83
+count suite configuration.fallback 83
+count suite configuration.request 83
+count suite configuration.row 163
+count suite configuration.totals 83
+run configuration narrow trace 166400
+case configuration-name 2
+count configuration-name configuration.called 1
+count configuration-name configuration.factories-skipped 3
+count configuration-name configuration.fallback 1
+count configuration-name configuration.request 4
+count configuration-name configuration.row 2
+count configuration-name configuration.rows-skipped 6
+count configuration-name configuration.rules-direct 0
+count configuration-name configuration.rules-skipped 15
+count configuration-name configuration.skip 3
+count configuration-name configuration.totals 1
+count configuration-name configuration.totals-skipped 3
+case configuration-limit 3
+count configuration-limit configuration.called 6
+count configuration-limit configuration.fallback 6
+count configuration-limit configuration.request 6
+count configuration-limit configuration.row 12
+count configuration-limit configuration.totals 6
+case configuration-pending 3
+count configuration-pending configuration.called 6
+count configuration-pending configuration.fallback 6
+count configuration-pending configuration.request 6
+count configuration-pending configuration.row 12
+count configuration-pending configuration.totals 6
+case configuration-same-total 2
+count configuration-same-total configuration.called 8
+count configuration-same-total configuration.fallback 8
+count configuration-same-total configuration.request 8
+count configuration-same-total configuration.row 16
+count configuration-same-total configuration.totals 8
+case configuration-history 8
+count configuration-history configuration.called 10
+count configuration-history configuration.fallback 10
+count configuration-history configuration.request 10
+count configuration-history configuration.row 20
+count configuration-history configuration.totals 10
+case configuration-name-32 5
+count configuration-name-32 configuration.factories-skipped 4
+count configuration-name-32 configuration.request 4
+count configuration-name-32 configuration.rows-skipped 128
+count configuration-name-32 configuration.rules-direct 0
+count configuration-name-32 configuration.rules-skipped 20
+count configuration-name-32 configuration.skip 4
+count configuration-name-32 configuration.totals-skipped 4
+case configuration-minimum-32 1
+count configuration-minimum-32 configuration.called 4
+count configuration-minimum-32 configuration.fallback 4
+count configuration-minimum-32 configuration.request 4
+count configuration-minimum-32 configuration.row 128
+count configuration-minimum-32 configuration.totals 4
+case configuration-capacity-32 40
+count configuration-capacity-32 configuration.called 4
+count configuration-capacity-32 configuration.fallback 4
+count configuration-capacity-32 configuration.request 4
+count configuration-capacity-32 configuration.row 128
+count configuration-capacity-32 configuration.totals 4
+case configuration-slots-32 1
+count configuration-slots-32 configuration.called 4
+count configuration-slots-32 configuration.fallback 4
+count configuration-slots-32 configuration.request 4
+count configuration-slots-32 configuration.row 128
+count configuration-slots-32 configuration.totals 4
+Application operations passed
+run configuration narrow speed 165888
+case configuration-name 2
+case configuration-limit 3
+case configuration-pending 3
+case configuration-same-total 2
+case configuration-history 8
+case configuration-name-32 5
+case configuration-minimum-32 1
+case configuration-capacity-32 40
+case configuration-slots-32 1
+Application operations passed
+run business narrow suite 186880
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+count suite business.called 3
+run business narrow trace 188928
+case business-customer 2
+count business-customer business.called 1
+count business-customer business.factories-skipped 3
+count business-customer business.fallback 1
+count business-customer business.request 4
+count business-customer business.row 8
+count business-customer business.rules-skipped 12
+count business-customer business.skip 3
+count business-customer business.totals 4
+case business-repair 27
+count business-repair business.called 4
+count business-repair business.fallback 4
+count business-repair business.request 4
+count business-repair business.row 8
+count business-repair business.totals 4
+case business-sessions 1
+count business-sessions business.called 2
+count business-sessions business.factories-skipped 4
+count business-sessions business.fallback 2
+count business-sessions business.request 6
+count business-sessions business.row 12
+count business-sessions business.rules-skipped 16
+count business-sessions business.skip 4
+count business-sessions business.totals 6
+case business-refresh 27
+count business-refresh business.called 4
+count business-refresh business.fallback 4
+count business-refresh business.request 4
+count business-refresh business.row 8
+count business-refresh business.totals 4
+case business-pending-sku 3
+count business-pending-sku business.called 18
+count business-pending-sku business.fallback 10
+count business-pending-sku business.request 10
+count business-pending-sku business.row 30
+count business-pending-sku business.totals 10
+case business-customer-100 100
+count business-customer-100 business.factories-skipped 400
+count business-customer-100 business.request 4
+count business-customer-100 business.row 400
+count business-customer-100 business.rules-skipped 1600
+count business-customer-100 business.skip 4
+count business-customer-100 business.totals 4
+case business-quantity-100 1
+count business-quantity-100 business.called 400
+count business-quantity-100 business.fallback 4
+count business-quantity-100 business.request 4
+count business-quantity-100 business.row 400
+count business-quantity-100 business.totals 4
+Application operations passed
+run business narrow speed 188416
+case business-customer 2
+case business-repair 27
+case business-sessions 1
+case business-refresh 27
+case business-pending-sku 3
+case business-customer-100 100
+case business-quantity-100 1
+Application operations passed
+run factory wide suite 296448
+PASS 367 factory calculation, validation, JSON, identity, partial application and history checks
+PASS 203 grid TSV, selection, atomic validation and history checks
+PASS 118 rate card assertions (mapping, comparers, identity, duplicates, rename, deletion/re-add, constraints, history, cancellation, order).
+count suite factory.build 615
+count suite factory.construct 826
+count suite factory.construct.skip 134
+count suite factory.validate 1605
+count suite factory.validate.skip 270
+run factory wide trace 300544
+case factory-price 480
+count factory-price factory.build 4
+count factory-price factory.build.skip 4
+count factory-price factory.construct 4
+count factory-price factory.construct.skip 4
+count factory-price factory.scalar 4
+count factory-price factory.validate 8
+count factory-price factory.validate.skip 8
+case factory-break 780
+count factory-break factory.build 4
+count factory-break factory.construct 4
+count factory-break factory.validate 8
+case factory-pending 480
+count factory-pending factory.build 10
+count factory-pending factory.build.skip 2
+count factory-pending factory.construct 10
+count factory-pending factory.construct.skip 2
+count factory-pending factory.scalar 2
+count factory-pending factory.validate 20
+count factory-pending factory.validate.skip 4
+case factory-branch 480
+count factory-branch factory.build 8
+count factory-branch factory.construct 8
+count factory-branch factory.validate 16
+case factory-scaled-price 1184
+count factory-scaled-price factory.build 4
+count factory-scaled-price factory.build.skip 4
+count factory-scaled-price factory.construct 128
+count factory-scaled-price factory.construct.skip 128
+count factory-scaled-price factory.scalar 4
+count factory-scaled-price factory.validate 256
+count factory-scaled-price factory.validate.skip 256
+case factory-scaled-break 1184
+count factory-scaled-break factory.build 4
+count factory-scaled-break factory.construct 128
+count factory-scaled-break factory.validate 256
+Application operations passed
+run factory wide speed 300032
+case factory-price 480
+case factory-break 780
+case factory-pending 480
+case factory-branch 480
+case factory-scaled-price 1184
+case factory-scaled-break 1184
+Application operations passed
+run configuration wide suite 164352
+Passed 128 document, history, diagnostic and commit checks.
+count suite configuration.called 82
+count suite configuration.factories-skipped 1
+count suite configuration.fallback 82
+count suite configuration.request 83
+count suite configuration.row 161
+count suite configuration.rows-skipped 2
+count suite configuration.rules-direct 3
+count suite configuration.rules-extra 12
+count suite configuration.rules-skipped 2
+count suite configuration.skip 1
+count suite configuration.totals 82
+count suite configuration.totals-skipped 1
+run configuration wide trace 166912
+case configuration-name 2
+count configuration-name configuration.called 1
+count configuration-name configuration.factories-skipped 3
+count configuration-name configuration.fallback 1
+count configuration-name configuration.request 4
+count configuration-name configuration.row 2
+count configuration-name configuration.rows-skipped 6
+count configuration-name configuration.rules-direct 0
+count configuration-name configuration.rules-skipped 15
+count configuration-name configuration.skip 3
+count configuration-name configuration.totals 1
+count configuration-name configuration.totals-skipped 3
+case configuration-limit 3
+count configuration-limit configuration.called 6
+count configuration-limit configuration.fallback 6
+count configuration-limit configuration.request 6
+count configuration-limit configuration.row 12
+count configuration-limit configuration.rules-extra 6
+count configuration-limit configuration.totals 6
+case configuration-pending 3
+count configuration-pending configuration.called 6
+count configuration-pending configuration.fallback 6
+count configuration-pending configuration.request 6
+count configuration-pending configuration.row 12
+count configuration-pending configuration.totals 6
+case configuration-same-total 2
+count configuration-same-total configuration.called 8
+count configuration-same-total configuration.fallback 8
+count configuration-same-total configuration.request 8
+count configuration-same-total configuration.row 16
+count configuration-same-total configuration.rules-extra 6
+count configuration-same-total configuration.totals 8
+case configuration-history 8
+count configuration-history configuration.called 8
+count configuration-history configuration.factories-skipped 2
+count configuration-history configuration.fallback 8
+count configuration-history configuration.request 10
+count configuration-history configuration.row 16
+count configuration-history configuration.rows-skipped 4
+count configuration-history configuration.rules-direct 6
+count configuration-history configuration.rules-extra 6
+count configuration-history configuration.rules-skipped 4
+count configuration-history configuration.skip 2
+count configuration-history configuration.totals 8
+count configuration-history configuration.totals-skipped 2
+case configuration-name-32 5
+count configuration-name-32 configuration.factories-skipped 4
+count configuration-name-32 configuration.request 4
+count configuration-name-32 configuration.rows-skipped 128
+count configuration-name-32 configuration.rules-direct 0
+count configuration-name-32 configuration.rules-skipped 20
+count configuration-name-32 configuration.skip 4
+count configuration-name-32 configuration.totals-skipped 4
+case configuration-minimum-32 1
+count configuration-minimum-32 configuration.factories-skipped 4
+count configuration-minimum-32 configuration.request 4
+count configuration-minimum-32 configuration.rows-skipped 128
+count configuration-minimum-32 configuration.rules-direct 8
+count configuration-minimum-32 configuration.rules-skipped 12
+count configuration-minimum-32 configuration.skip 4
+count configuration-minimum-32 configuration.totals-skipped 4
+case configuration-capacity-32 40
+count configuration-capacity-32 configuration.factories-skipped 4
+count configuration-capacity-32 configuration.request 4
+count configuration-capacity-32 configuration.rows-skipped 128
+count configuration-capacity-32 configuration.rules-direct 12
+count configuration-capacity-32 configuration.rules-skipped 8
+count configuration-capacity-32 configuration.skip 4
+count configuration-capacity-32 configuration.totals-skipped 4
+case configuration-slots-32 1
+count configuration-slots-32 configuration.called 4
+count configuration-slots-32 configuration.fallback 4
+count configuration-slots-32 configuration.request 4
+count configuration-slots-32 configuration.row 128
+count configuration-slots-32 configuration.totals 4
+Application operations passed
+run configuration wide speed 166400
+case configuration-name 2
+case configuration-limit 3
+case configuration-pending 3
+case configuration-same-total 2
+case configuration-history 8
+case configuration-name-32 5
+case configuration-minimum-32 1
+case configuration-capacity-32 40
+case configuration-slots-32 1
+Application operations passed
+run business wide suite 187392
+PASS 1566 catalogue, ordering, isolation, history and comparison checks
+count suite business.called 3
+run business wide trace 189440
+case business-customer 2
+count business-customer business.called 1
+count business-customer business.factories-skipped 3
+count business-customer business.fallback 1
+count business-customer business.request 4
+count business-customer business.row 2
+count business-customer business.rows-skipped 6
+count business-customer business.rules-skipped 12
+count business-customer business.skip 3
+count business-customer business.totals 1
+count business-customer business.totals-skipped 3
+case business-repair 27
+count business-repair business.called 4
+count business-repair business.fallback 4
+count business-repair business.request 4
+count business-repair business.row 8
+count business-repair business.totals 4
+case business-sessions 1
+count business-sessions business.called 2
+count business-sessions business.factories-skipped 4
+count business-sessions business.fallback 2
+count business-sessions business.request 6
+count business-sessions business.row 4
+count business-sessions business.rows-skipped 8
+count business-sessions business.rules-skipped 16
+count business-sessions business.skip 4
+count business-sessions business.totals 2
+count business-sessions business.totals-skipped 4
+case business-refresh 27
+count business-refresh business.called 4
+count business-refresh business.fallback 4
+count business-refresh business.request 4
+count business-refresh business.row 8
+count business-refresh business.totals 4
+case business-pending-sku 3
+count business-pending-sku business.called 18
+count business-pending-sku business.fallback 10
+count business-pending-sku business.request 10
+count business-pending-sku business.row 30
+count business-pending-sku business.totals 10
+case business-customer-100 100
+count business-customer-100 business.factories-skipped 400
+count business-customer-100 business.request 4
+count business-customer-100 business.rows-skipped 400
+count business-customer-100 business.rules-skipped 1600
+count business-customer-100 business.skip 4
+count business-customer-100 business.totals-skipped 4
+case business-quantity-100 1
+count business-quantity-100 business.called 400
+count business-quantity-100 business.fallback 4
+count business-quantity-100 business.request 4
+count business-quantity-100 business.row 400
+count business-quantity-100 business.totals 4
+Application operations passed
+run business wide speed 188416
+case business-customer 2
+case business-repair 27
+case business-sessions 1
+case business-refresh 27
+case business-pending-sku 3
+case business-customer-100 100
+case business-quantity-100 1
+Application operations passed

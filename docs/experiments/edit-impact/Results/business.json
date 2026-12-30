@@ -1,0 +1,24 @@
+{
+  "rules": [
+    [
+      "OnHand"
+    ],
+    [
+      "Reserved"
+    ],
+    [
+      "Quantity"
+    ],
+    [
+      "Reserved",
+      "Quantity",
+      "OnHand"
+    ]
+  ],
+  "masks": {
+    "Customer": 0,
+    "Lines.Id": 15,
+    "Lines.Product": 15,
+    "Lines.Quantity": 12
+  }
+}

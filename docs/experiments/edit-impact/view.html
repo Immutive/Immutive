@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>編集から再検証まで ｜ Immutive #542</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5f4;color:#142f38;font:15px/1.6 system-ui,sans-serif;margin:0}main{max-width:1120px;margin:auto;padding:20px}header{background:#103543;color:#fff;padding:26px;border-radius:16px}header b{letter-spacing:.09em;color:#a7edcc}h1{font-size:clamp(24px,4vw,36px);margin:.3em 0}h2{font-size:21px;margin:25px 0 9px}p{margin:8px 0}aside,.panel{border-radius:14px;background:#fff;padding:16px;margin:12px 0}.flex{display:flex;align-items:center;gap:10px;flex-wrap:wrap}select{font:inherit;border:1px solid #9cb5b6;padding:7px 12px;border-radius:6px;color:#133f44;background:white;max-width:100%}#impact span{font:14px/1.5 ui-monospace,monospace;padding:6px 10px;border-radius:6px;background:#e9f0ef;color:#375058}#impact .active{color:#8d3102;background:#ffe3c7}#impact{margin:14px 0}.scroll{overflow:auto}table{border-collapse:collapse;font-size:14px;width:100%;font-variant-numeric:tabular-nums;text-align:right;background:white;white-space:nowrap}th,td{padding:12px 9px;border-bottom:1px solid #dde5e4}th:first-child{text-align:left;position:sticky;left:0;background:white;min-width:140px;max-width:235px;white-space:normal}thead th,thead th:first-child{background:#deebe9}.gain{color:#006948}.loss{color:#a33a05}.mixed{color:#674c8b}small,footer{font-size:13px;color:#4c6267;font-weight:400}small{display:block}summary{cursor:pointer;text-decoration:underline}details{font-size:13px}#result{padding:12px 0;font-weight:600}footer{padding:18px 0}a{color:#005f64} @media(max-width:670px){main{padding:10px}header{padding:18px}.panel{padding:10px}th:first-child{max-width:145px}th,td{padding:10px 7px}}
+</style>
+<main><header><b>IMMUTIVE　／　研究試作 #542</b>
+<h1>どの編集なら集計を省けるか</h1>
+<p>編集項目から影響する規則を選び、前回成功した処理の一部を省きます。アプリ別の処理を含む試作です。公開版には入っていません。</p></header>
+<noscript>条件の切り替えと操作表には JavaScript が必要です。</noscript>
+<h2>編集項目と規則の関係</h2>
+<aside><div class="flex"><select aria-label="アプリ" id="app"></select><select id="field" aria-label="編集項目"></select><b id="hit"></b></div>
+<div class="flex" id="impact" aria-live="polite"></div>
+<small>色の付いた規則が選択した項目に依存します。ここに表示するのは Invariants の入力だけです。名称の妥当性や外部の引当も別に確認し、変更が不明な場合は全件検査に戻ります。</small></aside>
+<h2>実際の編集操作での比較</h2>
+<div class="panel"><div class="flex"><select id="jit" aria-label="段階コンパイル"><option value="0">段階コンパイル無効</option><option value="1">段階コンパイル有効</option></select><select id="pick" aria-label="通常版と比較する方式"><option value="3">広範囲の省略</option><option value="2">限定的な省略</option><option value="1">前回の実引数比較</option></select>
+<select id="size" aria-label="規模"><option value="all">全22操作</option><option value="small">既存の14操作</option><option value="large">大きい入力の8操作</option></select>
+<select id="trend" aria-label="測定傾向"><option value="all">すべての傾向</option><option value="gain">毎回短縮</option><option value="loss">毎回延長</option><option value="mixed">方向が変動</option></select></div>
+<div id="result" aria-live="polite"></div>
+<div class="scroll" tabindex="0"><table><thead><tr><th>操作</th><th>通常 µs</th><th>前回 µs</th><th>限定 µs</th><th>広範囲 µs</th><th>速度比</th><th>割り当て B</th><th>詳細</th></tr></thead><tbody id="rows"></tbody></table></div>
+<small>速度比は通常版の時間を選択した方式の時間で割った値。1倍より大きいほど短縮。割り当ては通常版 → 選択方式。各行の詳細から4試行の所要時間と、別の計数実行で省いた処理を確認できます。</small></div>
+<p>工場の限定版は勤務時間の検証と構築を再利用し、広範囲版は価格だけの変更で工場の再構築も省きます。設定では名称変更に加え、広範囲版なら最低数と容量の変更でも必要な規則だけを判定します。受注の限定版は明細を集計した後で在庫を検証する処理を、広範囲版は集計から省きます。</p>
+<!--INDIVIDUAL-->
+<h2>ほかの3アプリ</h2>
+<p>Device、Import、Report は StateMachines を使用。20、55、239回の状態判定をすべて実行しました。対象の編集経路がなく、速度の比較対象には含めていません。</p>
+<footer>Linux x64 · .NET 10.0.16 · CPU固定 · 描画とDB保存を含まない操作。4回の起動順を入れ替え、各7区間の中央値をさらに4試行で中央値にしました。段階コンパイル有効時は、最適化される途中の時間も含みます。小さな差は共有環境の揺れを含みます。<a href="https://github.com/Immutive/Immutive/issues/542">検証記録</a></footer>
+</main>
+<script>
+const data=/*DATA*/, plans=/*RULES*/;
+const get=id=>document.getElementById(id);
+const fill=(id,items)=>{get(id).replaceChildren(...items.map(t=>new Option(t,t)))};
+fill('app',Object.keys(plans));
+function draw(){
+ const p=plans[get('app').value],m=p.masks[get('field').value],chosen=p.rules.filter((_,i)=>m&(1<<i)).length;
+ get('hit').textContent='影響する規則 '+chosen+' / '+p.rules.length;
+ get('impact').innerHTML=p.rules.map((r,i)=>'<span class="'+((m&(1<<i))?'active':'')+'">'+(i<3?'範囲 ':'関係 ')+r.join(' + ')+'</span>').join('');
+}
+function change(){const a=get('app').value;fill('field',Object.keys(plans[a].masks));get('field').value={'工場':'Price','設定':'Pool.Minimum','受注':'Customer'}[a];draw()}
+function display(){
+ const mode=Number(get('pick').value),size=get('size').value,trend=get('trend').value;
+ const status=r=>r.wins[mode]===4?'gain':r.wins[mode]===0?'loss':'mixed';
+ const list=data[Number(get("jit").value)].filter(r=>size==='all'||r.scale===(size==='large'));
+ const count=t=>list.filter(r=>status(r)===t).length;
+ get('result').textContent=list.length+'操作のうち毎回短縮 '+count('gain')+'　毎回延長 '+count('loss')+'　方向が変動 '+count('mixed');
+ const shown=list.filter(r=>trend==='all'||trend===status(r));
+ const fmt=v=>v.toLocaleString('ja-JP');
+ get('rows').innerHTML=shown.map(r=>'<tr><th>'+r.app+'　'+r.label+'</th>'+r.times.map((n,i)=>'<td>'+(mode===i?'<b>'+n.toFixed(2)+'</b>':n.toFixed(2))+'</td>').join('')+
+ '<td class="'+status(r)+'"><b>'+(r.times[0]/r.times[mode]).toFixed(2)+'倍</b><small>'+r.wins[mode]+'/4回短縮</small></td><td>'+fmt(r.alloc[0])+' → '+fmt(r.alloc[mode])+'</td><td><details><summary>内訳</summary>'+
+ r.detail[0].map((t,i)=>t+' → '+r.detail[mode][i]+' µs').join('<br>')+'<br>'+(mode===1?'前回は実引数を比較':r.skip[mode-2]+'を記録（操作2回分）')+'</details></td></tr>').join('')||'<tr><td colspan="8">該当なし</td></tr>';
+}
+get('app').onchange=change;get('field').onchange=draw;for(const id of ['jit','pick','size','trend'])get(id).onchange=display;
+change();display();
+</script></html>

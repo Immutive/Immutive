@@ -1,0 +1,119 @@
+run configuration rules suite 165888
+Passed 128 document, history, diagnostic and commit checks.
+count suite configuration.called 82
+count suite configuration.factories-skipped 1
+count suite configuration.fallback 82
+count suite configuration.request 83
+count suite configuration.row 161
+count suite configuration.rows-skipped 2
+count suite configuration.rules-direct 3
+count suite configuration.rules-extra 12
+count suite configuration.rules-skipped 2
+count suite configuration.skip 1
+count suite configuration.totals 82
+count suite configuration.totals-skipped 1
+run configuration rules trace 168448
+count setup configuration.called 18
+count setup configuration.factories-skipped 3
+count setup configuration.fallback 39
+count setup configuration.request 42
+count setup configuration.row 78
+count setup configuration.rows-skipped 6
+count setup configuration.rules-direct 0
+count setup configuration.rules-extra 3
+count setup configuration.rules-skipped 15
+count setup configuration.skip 3
+count setup configuration.totals 39
+count setup configuration.totals-skipped 3
+case configuration-name 2
+count configuration-name configuration.called 1
+count configuration-name configuration.factories-skipped 3
+count configuration-name configuration.fallback 1
+count configuration-name configuration.request 4
+count configuration-name configuration.row 2
+count configuration-name configuration.rows-skipped 6
+count configuration-name configuration.rules-direct 0
+count configuration-name configuration.rules-skipped 15
+count configuration-name configuration.skip 3
+count configuration-name configuration.totals 1
+count configuration-name configuration.totals-skipped 3
+case configuration-limit 3
+count configuration-limit configuration.called 6
+count configuration-limit configuration.fallback 6
+count configuration-limit configuration.request 6
+count configuration-limit configuration.row 12
+count configuration-limit configuration.rules-extra 6
+count configuration-limit configuration.totals 6
+case configuration-pending 3
+count configuration-pending configuration.called 6
+count configuration-pending configuration.fallback 6
+count configuration-pending configuration.request 6
+count configuration-pending configuration.row 12
+count configuration-pending configuration.totals 6
+case configuration-same-total 2
+count configuration-same-total configuration.called 8
+count configuration-same-total configuration.fallback 8
+count configuration-same-total configuration.request 8
+count configuration-same-total configuration.row 16
+count configuration-same-total configuration.rules-extra 6
+count configuration-same-total configuration.totals 8
+case configuration-history 8
+count configuration-history configuration.called 8
+count configuration-history configuration.factories-skipped 2
+count configuration-history configuration.fallback 8
+count configuration-history configuration.request 10
+count configuration-history configuration.row 16
+count configuration-history configuration.rows-skipped 4
+count configuration-history configuration.rules-direct 6
+count configuration-history configuration.rules-extra 6
+count configuration-history configuration.rules-skipped 4
+count configuration-history configuration.skip 2
+count configuration-history configuration.totals 8
+count configuration-history configuration.totals-skipped 2
+count setup configuration.called 1
+count setup configuration.fallback 1
+count setup configuration.request 1
+count setup configuration.row 32
+count setup configuration.totals 1
+case configuration-name-32 5
+count configuration-name-32 configuration.factories-skipped 4
+count configuration-name-32 configuration.request 4
+count configuration-name-32 configuration.rows-skipped 128
+count configuration-name-32 configuration.rules-direct 0
+count configuration-name-32 configuration.rules-skipped 20
+count configuration-name-32 configuration.skip 4
+count configuration-name-32 configuration.totals-skipped 4
+case configuration-minimum-32 1
+count configuration-minimum-32 configuration.factories-skipped 4
+count configuration-minimum-32 configuration.request 4
+count configuration-minimum-32 configuration.rows-skipped 128
+count configuration-minimum-32 configuration.rules-direct 8
+count configuration-minimum-32 configuration.rules-skipped 12
+count configuration-minimum-32 configuration.skip 4
+count configuration-minimum-32 configuration.totals-skipped 4
+case configuration-capacity-32 40
+count configuration-capacity-32 configuration.factories-skipped 4
+count configuration-capacity-32 configuration.request 4
+count configuration-capacity-32 configuration.rows-skipped 128
+count configuration-capacity-32 configuration.rules-direct 12
+count configuration-capacity-32 configuration.rules-skipped 8
+count configuration-capacity-32 configuration.skip 4
+count configuration-capacity-32 configuration.totals-skipped 4
+case configuration-slots-32 1
+count configuration-slots-32 configuration.called 4
+count configuration-slots-32 configuration.fallback 4
+count configuration-slots-32 configuration.request 4
+count configuration-slots-32 configuration.row 128
+count configuration-slots-32 configuration.totals 4
+Application operations passed
+run configuration rules speed 167936
+case configuration-name 2
+case configuration-limit 3
+case configuration-pending 3
+case configuration-same-total 2
+case configuration-history 8
+case configuration-name-32 5
+case configuration-minimum-32 1
+case configuration-capacity-32 40
+case configuration-slots-32 1
+Application operations passed
