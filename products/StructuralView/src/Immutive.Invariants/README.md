@@ -109,6 +109,8 @@ Use `tools/CompareInvariants.cs` from this development checkout. In a locally bu
 dotnet run --file tools/CompareInvariants.cs -- before/App.dll after/App.dll Window --test before/WindowRegression.cs
 ```
 
+If you see `The two application DLLs have identical bytes`, check whether you built the changed source and selected the right output directories. Rebuild the changed application and rerun the command if needed. The tool still runs both factories because their dependencies can differ. A missing notice does not establish that the rules changed.
+
 Look for `Newly rejected: Window(Start = 0, End = 0)` and the new `Order` violation. The tool also reports newly accepted inputs and changes to ordered codes and members when both versions reject. It skips localized text and the contents of successful instances.
 
 The report shows the first example in each category. If another sample in that category differs from the example in violation codes, members or their order in either version, a note appears below the example. Review those differences too. The note alone does not tell you how many rules changed.
