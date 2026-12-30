@@ -6,6 +6,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("GroupCrash")]
 [assembly: InternalsVisibleTo("GroupCost")]
 [assembly: InternalsVisibleTo("GroupEdges")]
+[assembly: InternalsVisibleTo("Isolation")]
 
 namespace Immutive.StateMachines;
 
