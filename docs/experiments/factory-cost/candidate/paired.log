@@ -1,0 +1,15 @@
+{'before': 'obj/before-site/wwwroot', 'after': 'obj/after-site/wwwroot'}
+Chromium 156.0.8078.79 Release, 1280x900. MutationObserver and forced layout, two rAF. ms
+loaded before 256 16 ms 2115.9 daily 6144000
+loaded after 256 16 ms 3842.56 daily 6144000
+sample before 256 16 daily 6912000 6924800 dom 295.9 frame 302.4 dom samples [289.9, 315.3, 297.2, 288.2, 362.9, 384.3, 294.6, 249.4] frame samples [291.6, 322.9, 299.9, 304.9, 367.3, 388.5, 297.5, 251.6]
+sample after 256 16 daily 6912000 6924800 dom 111.8 frame 115.25 dom samples [96.7, 63.6, 95.1, 111.1, 117.2, 181.8, 123.4, 112.5] frame samples [100.7, 66.1, 102.3, 116, 122, 184.6, 127.4, 114.5]
+passed before 256 16 held,undo,redo,correct,apply,export 6937600
+passed after 256 16 held,undo,redo,correct,apply,export 6937600
+loaded after 1024 4 ms 1652.81 daily 24576000
+loaded before 1024 4 ms 4283.64 daily 24576000
+sample after 1024 4 daily 27648000 27699200 dom 89.9 frame 92.9 dom samples [90.8, 122.5, 89, 122.2, 87.8, 119, 87.2, 81.9] frame samples [93, 134.9, 91.3, 125.1, 92.8, 121.3, 88.9, 83.7]
+sample before 1024 4 daily 27648000 27699200 dom 760.0 frame 762.95 dom samples [747.5, 843.5, 931.5, 912.1, 733.1, 734.5, 767.9, 752.1] frame samples [752.4, 854, 945.5, 917.6, 735.5, 737.2, 769.9, 756]
+passed after 1024 4 held,undo,redo,correct,apply,export 27750400
+passed before 1024 4 held,undo,redo,correct,apply,export 27750400
+PASS no browser errors
