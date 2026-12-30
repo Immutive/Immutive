@@ -1,0 +1,92 @@
+#planned-order { background: var(--soft); min-height: 100vh }
+#planned-order header { background: var(--paper) }
+#planned-order :is(.bar, main) { max-width: var(--page) }
+#planned-order .bar span:not(.local) { display: inline-flex }
+#planned-order .brand { border: 0; padding: 0; margin: 0 }
+#planned-order main { padding-block: clamp(24px, 4vw, 48px); overflow-wrap: anywhere }
+#planned-order .plan-title {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: var(--space-2); margin-bottom: var(--space-5)
+}
+#planned-order h1 { font-size: clamp(24px, 3vw, 34px); letter-spacing: -.03em }
+#planned-order h1:focus { outline: none }
+#planned-order .plan-title strong { color: var(--success); font-size: var(--text) }
+#planned-order .plan-grid {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.28fr);
+    align-items: start; gap: var(--space-5)
+}
+#planned-order .plan-guide { display: grid; gap: var(--space-5); grid-template-columns: minmax(0, 1fr) }
+#planned-order .plan-panel {
+    min-inline-size: 0; margin: 0; padding: clamp(18px, 2.3vw, 28px); background: var(--paper);
+    border: var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow)
+}
+#planned-order h2 { font-size: 18px; margin: 0 0 var(--space-4) }
+#planned-order #plan-prompt {
+    margin: 0; font-size: clamp(17px, 1.65vw, 20px); line-height: 1.65;
+    font-weight: var(--semibold); color: var(--ink); white-space: pre-line
+}
+#planned-order fieldset > :not(:first-child) { margin-top: var(--space-5) }
+#planned-order a { display: inline-block; color: var(--blue) }
+#planned-order button { padding: 10px var(--space-4); min-height: 44px; font-weight: var(--semibold) }
+#planned-order .plan-actions { display: flex; flex-wrap: wrap; gap: var(--space-3) }
+#planned-order .plan-secondary {
+    padding-top: var(--space-1); margin-bottom: -10px; border-top: var(--border); gap: var(--space-5)
+}
+#planned-order .plan-secondary button {
+    padding: 0; color: var(--blue); background: none; border: 0; text-decoration: underline;
+    text-underline-offset: 4px; font-size: var(--small); font-weight: var(--medium)
+}
+#plan-steps ol { list-style: none; margin: 0; padding: 0; counter-reset: step }
+#plan-steps li {
+    position: relative; display: grid; grid-template-columns: 24px 1fr auto; gap: var(--space-3);
+    align-items: baseline; counter-increment: step; color: var(--muted)
+}
+#plan-steps li:not(:last-child) { padding-bottom: var(--space-4) }
+#plan-steps li:not(:last-child)::after {
+    position: absolute; top: 24px; bottom: 0; left: 12px; content: ''; border-left: var(--border)
+}
+#plan-steps li::before {
+    content: counter(step); display: grid; place-items: center; width: 24px; height: 24px;
+    border: var(--border); border-radius: 50%; box-sizing: border-box; font-size: var(--caption)
+}
+#plan-steps .complete::before { content: '✓'; color: var(--success); background: var(--success-bg); border: 0 }
+#plan-steps .complete small { color: var(--success) }
+#plan-steps [aria-current]::before { border: 0; color: var(--paper); background: var(--blue) }
+#plan-steps [aria-current], #plan-steps [aria-current] small { color: var(--blue); font-weight: var(--semibold) }
+#plan-steps > small { border-top: var(--border); padding-top: var(--space-3); margin-top: var(--space-4) }
+#plan-quote p { margin: -6px 0 var(--space-4) }
+#plan-quote :is(th, td) { text-align: right; padding: var(--space-3) var(--space-2); border-bottom: var(--border) }
+#plan-quote th:first-child { text-align: left; padding-left: 0; width: 46% }
+#plan-quote :is(th, td):last-child { padding-right: 0; white-space: nowrap }
+#plan-quote thead th { font-size: var(--small); font-weight: var(--medium); color: var(--muted); white-space: nowrap }
+#plan-quote tbody th { color: var(--ink); font-weight: var(--semibold) }
+#plan-quote th small { font-weight: 400; font-size: var(--caption) }
+#plan-quote th b { margin-left: var(--space-1); color: var(--blue) }
+#plan-quote td.changed { color: var(--warning); font-weight: var(--bold); background: var(--warning-bg) }
+#plan-quote td:last-child { color: var(--ink); font-weight: var(--semibold) }
+#plan-quote dl {
+    display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: var(--space-1) var(--space-3);
+    color: var(--muted); margin: var(--space-4) 0 0
+}
+#plan-quote dd { text-align: right; margin: 0 }
+#plan-quote dl > :nth-last-child(-n+2) { color: var(--ink); font-weight: var(--bold) }
+#plan-quote dl dd:last-child { font-size: var(--section); letter-spacing: -.025em }
+#planned-order #plan-confirm { display: block; margin: var(--space-5) 0 0 auto }
+@media (max-width: 890px) {
+    #planned-order .plan-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-4) }
+    #planned-order .plan-guide { display: contents }
+    #plan-steps { order: 1 }
+    #planned-order #plan-confirm { width: 100% }
+}
+@media (max-width: 570px) {
+    #planned-order .bar span { font-size: var(--caption); margin-left: 0; padding-inline-start: var(--space-2) }
+    #planned-order .bar .brand { padding: 0 }
+    #planned-order .bar strong { font-size: var(--text) }
+    #planned-order .bar .local { margin-left: auto; padding: 0 }
+    #planned-order .plan-title { margin-bottom: var(--space-4) }
+    #planned-order .plan-actions:not(.plan-secondary) button { flex: 1 1 auto }
+    #planned-order #plan-quote { padding: var(--space-4) var(--space-3) }
+    #plan-quote :is(th, td) { padding: 9px var(--space-1); font-size: var(--small) }
+    #plan-quote thead th { font-size: var(--caption) }
+    #plan-quote th:first-child { width: auto }
+}

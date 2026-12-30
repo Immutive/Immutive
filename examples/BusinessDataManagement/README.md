@@ -6,6 +6,8 @@
 
 ## Try it
 
+In the **Server app**, choose **Fill example** and **Plan order** to try the order planner. It computes the next steps from available stock, substitution rules, answers and the quoted price. See the [C# example](OrderDefinition.cs) and [experiment (Japanese)](../../docs/experiments/order-planning/README.ja.md).
+
 The **Server app on this branch** includes guided entry for new orders. Run it locally and choose **Fill example**, then **Check request**. The guide asks for permission to change quantities before saving. See the [walkthrough and screenshots (Japanese)](../../docs/experiments/order-workflow/README.ja.md). The published browser app does not include this experiment.
 
 [Open orders in your browser](https://immutive.github.io/Immutive/examples/business-data-management/?lang=en). On your first visit, add product #1 and set Quantity to 41. Leave the field to check stock. Only 40 are available, so you cannot save. Change the quantity to 1, leave the field and save to see 39 left in stock. Orders stay in this browser. Use sample data only and open one tab at a time.

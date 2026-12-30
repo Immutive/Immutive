@@ -1,0 +1,207 @@
+@using System.Globalization
+@using Microsoft.AspNetCore.Components.Web
+
+@{
+    long token = Session.Token;
+    var stage = Session.Stage;
+    bool saved = stage == PlanStage.Saved;
+    bool quoted = stage is PlanStage.Ask or PlanStage.Review or PlanStage.Saved;
+}
+<div id="planned-order" data-stage="@stage" lang="@(Session.Japanese ? "ja" : "en")">
+    <header>
+        <div class="bar">
+            <span class="brand"><img alt="" src="immutive.png" width="30" height="30" /><strong>Immutive</strong></span>
+            <span>@L("Order planner", "受注プランナー")</span>
+            <span class="local">@L("Revision", "更新番号") @Session.Version</span>
+        </div>
+    </header>
+    <main>
+        <div class="plan-title">
+            <h1 @ref="heading" tabindex="-1" aria-describedby="plan-prompt">@Heading(stage)</h1>
+            @if (saved)
+            {
+                <strong>@L($"Order #{Session.SavedId}", $"注文番号 #{Session.SavedId}")</strong>
+            }
+            else if (stage is not (PlanStage.Uncertain or PlanStage.Working))
+            {
+                <small>@L("Unsaved · No stock reserved", "未保存 · 在庫はまだ確保していません")</small>
+            }
+        </div>
+        <div class="plan-grid">
+            <div class="plan-guide">
+                <fieldset class="plan-panel" disabled="@switching" @key="token" aria-labelledby="plan-prompt">
+                    <p id="plan-prompt">@Session.Prompt</p>
+                    @if (stage == PlanStage.Ask)
+                    {
+                        <div class="plan-actions">
+                            <button id="plan-yes" class="primary"
+                                    @onclick="(MouseEventArgs e) => Choose(token, e, () => Session.Answer(token, true))">@Session.YesLabel</button>
+                            <button id="plan-no"
+                                    @onclick="(MouseEventArgs e) => Choose(token, e, () => Session.Answer(token, false))">@Session.NoLabel</button>
+                        </div>
+                    }
+                    else if (stage == PlanStage.Conflict)
+                    {
+                        <button id="plan-reload" class="primary"
+                                @onclick="(MouseEventArgs e) => Act(token, e, () => Session.ReloadAsync(token))">
+                            @L("Reload stock and replan", "最新の在庫で計画し直す")
+                        </button>
+                    }
+                    else if (stage == PlanStage.Uncertain)
+                    {
+                        <a href="/?lang=@(Session.Japanese ? "ja" : "en")" target="_blank" rel="noopener">
+                            @L("Check orders in a new tab", "別のタブで注文履歴を確認する")
+                        </a>
+                    }
+                    else if (saved)
+                    {
+                        <button id="plan-done" class="primary" @onclick="(MouseEventArgs e) => Act(token, e, () => Close.InvokeAsync(true))">
+                            @L("Open saved order", "保存した注文を開く")
+                        </button>
+                    }
+                    @if (stage is PlanStage.Ask or PlanStage.Review or PlanStage.Blocked or PlanStage.Limit)
+                    {
+                        <div class="plan-actions plan-secondary">
+                            @if (Session.CanBack)
+                            {
+                                <button id="plan-back" @onclick="(MouseEventArgs e) => Choose(token, e, () => Session.Back(token))">
+                                    @L("Previous answer", "前の回答を見直す")
+                                </button>
+                            }
+                            <button id="plan-edit" @onclick="(MouseEventArgs e) => Act(token, e, () => Close.InvokeAsync(false))">
+                                @L("Edit request", "入力に戻る")
+                            </button>
+                        </div>
+                    }
+                </fieldset>
+                <section class="plan-panel" id="plan-steps" hidden="@(Session.Steps.Count == 0 || stage == PlanStage.Working)">
+                    <h2>@L("Order steps", "受注の手順")</h2>
+                    <ol>
+                        @foreach (var step in Session.Steps)
+                        {
+                            <li data-action="@step.Id" class="@(step.Done ? "complete" : null)" aria-current="@(step.Active ? "step" : null)">
+                                <span>@step.Label</span>
+                                <small>@(step.Done ? L("Done", "完了") : step.Active ? L("Now", "現在") : L("Next", "予定"))</small>
+                            </li>
+                        }
+                    </ol>
+                    @if (stage == PlanStage.Ask)
+                    {
+                        <small>@L("The plan updates with each answer.", "回答に合わせて、この先の手順が変わります。")</small>
+                    }
+                </section>
+            </div>
+            <section class="plan-panel" id="plan-quote" aria-label="@L("Order details", "注文の明細")">
+                <h2>@Session.Customer</h2>
+                @if (stage == PlanStage.Ask)
+                {
+                    <p>@L("This estimate assumes the customer accepts all remaining changes.",
+                          "これからの変更案にすべて同意した場合の見積もりです。")</p>
+                }
+                @if (Session.Lines.Count > 0)
+                {
+                    <table>
+                        <thead><tr>
+                            <th>@L("Product", "商品")</th>
+                            <th>@L("Request", "希望数")</th>
+                            <th>@(saved ? L("Left", "残り") : L("Free", "在庫"))</th>
+                            @if (quoted)
+                            {
+                                <th>@(saved ? L("Saved", "確定数") : L("Plan", "予定数"))</th>
+                                <th>@L("Subtotal", "小計")</th>
+                            }
+                        </tr></thead>
+                        <tbody>
+                            @foreach (var line in Session.Lines)
+                            {
+                                <tr data-sku="@line.Sku" data-units="@(quoted ? line.Proposed : (int?)null)">
+                                    <th scope="row">
+                                        <small>
+                                            #@line.Sku
+                                            @if (quoted && line.Proposed > line.Requested) { <b>@L("Substitute", "代替品")</b> }
+                                        </small>
+                                        @line.Name
+                                        <small>@L("Unit price", "単価") @Money(line.UnitCents)</small>
+                                    </th>
+                                    <td>@(line.Requested == 0 ? "—" : line.Requested.ToString())</td>
+                                    <td>@(stage is PlanStage.Conflict or PlanStage.Uncertain or PlanStage.Working ? "—" : line.Free.ToString())</td>
+                                    @if (quoted)
+                                    {
+                                        <td class="@(line.Requested == line.Proposed ? null : "changed")">
+                                            @(line.Proposed == 0 ? L("Omit", "除外") : line.Proposed.ToString())
+                                        </td>
+                                        <td>@Money((long)line.UnitCents * line.Proposed)</td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                @if (quoted)
+                {
+                    long requested = Session.Lines.Sum(x => (long)x.Requested * x.UnitCents);
+                    long delta = Session.TotalCents - requested;
+                    <dl>
+                        <dt>@L("Original request", "当初の希望額")</dt><dd>@Money(requested)</dd>
+                        <dt>@L("Difference", "差額")</dt><dd>@(delta > 0 ? "+" : "")@Money(delta)</dd>
+                        <dt>@(saved ? L("Order total", "確定金額") : L("Estimated total", "予定合計"))</dt><dd>@Money(Session.TotalCents)</dd>
+                    </dl>
+                }
+                @if (stage == PlanStage.Review)
+                {
+                    <button id="plan-confirm" class="primary" disabled="@switching"
+                            @onclick="(MouseEventArgs e) => Act(token, e, () => Session.ConfirmAsync(token))">
+                        @L("Save order and reserve stock", "この内容で注文を保存し、在庫を確保")
+                    </button>
+                }
+            </section>
+        </div>
+    </main>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public PlanSession Session { get; set; } = null!;
+    [Parameter] public EventCallback<bool> Close { get; set; }
+    private ElementReference heading;
+    private bool focus = true, switching = true;
+    private string L(string en, string ja) => Session.Japanese ? ja : en;
+    private static string Money(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-US"));
+    private string Heading(PlanStage stage) => stage switch
+    {
+        PlanStage.Ask => L("Check with the customer", "お客様の希望を確認"),
+        PlanStage.Review => L("Review the order", "注文内容を確認"),
+        PlanStage.Blocked => L("Cannot fulfill this request", "このままでは注文できません"),
+        PlanStage.Limit => L("Planning limit reached", "計画の探索上限に達しました"),
+        PlanStage.Conflict => L("Stock has changed", "在庫が更新されました"),
+        PlanStage.Uncertain => L("Check the saved orders", "保存結果の確認が必要です"),
+        PlanStage.Saved => L("Order saved", "注文を保存しました"),
+        _ => L("Updating…", "処理中です…")
+    };
+
+    private Task Choose(long token, MouseEventArgs e, Action choice) =>
+        Act(token, e, () => { choice(); return Task.CompletedTask; });
+
+    private async Task Act(long token, MouseEventArgs e, Func<Task> action)
+    {
+        if (switching || e.Detail > 1 || token != Session.Token) return;
+        switching = true;
+        await action();
+        focus = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!focus) return;
+        focus = false;
+        // Guard the new controls from a second tap after they reach the browser.
+        var shown = Session;
+        long token = shown.Token;
+        await heading.FocusAsync();
+        await Task.Delay(450);
+        if (Session == shown && Session.Token == token)
+        {
+            switching = false;
+            StateHasChanged();
+        }
+    }
+}

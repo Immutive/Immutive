@@ -161,19 +161,30 @@
                     <button id="remove" disabled="@Busy" @onclick="() => Remove(key)">@L("Remove", "行を削除")</button>
                 }
             </div>
-            @if (Intake.HasDelegate && order == 0 && !ledger.UnconfirmedCreation)
+            @if ((Intake.HasDelegate || Plan.HasDelegate) && order == 0 && !ledger.UnconfirmedCreation)
             {
                 <div class="line intake-entry">
                     <div>
                         <strong>@L("Guided order", "受注ガイド")</strong>
-                        <small>@L("Review available quantities without retyping.", "在庫が足りないときは、数量を打ち直さずに調整できます。")</small>
+                        <small>@(Plan.HasDelegate ?
+                            L("Check quantities or choose Plan order to consider substitutes too.",
+                              "「自動で計画」では、数量の調整に加えて代替品も検討します。") :
+                            L("Review available quantities without retyping.", "在庫が足りないときは、数量を打ち直さずに調整できます。"))</small>
                     </div>
                     @if (edit.Fields.Lines.Count == 0)
                     {
                         <button id="sample-guide" disabled="@Dirty" @onclick="Sample">@L("Fill example", "入力例を使う")</button>
                     }
-                    <button id="start-guide" class="primary" disabled="@(Busy || edit.Fields.Lines.Count == 0)"
-                            @onclick="StartIntake">@L("Check request", "希望数で確認")</button>
+                    @if (Intake.HasDelegate)
+                    {
+                        <button id="start-guide" disabled="@(Busy || edit.Fields.Lines.Count == 0)"
+                                @onclick="() => StartIntake(Intake)">@L("Check request", "希望数で確認")</button>
+                    }
+                    @if (Plan.HasDelegate)
+                    {
+                        <button id="start-plan" class="primary" disabled="@(Busy || edit.Fields.Lines.Count == 0)"
+                                @onclick="() => StartIntake(Plan)">@L("Plan order", "自動で計画")</button>
+                    }
                 </div>
             }
             @if (!Dirty)
@@ -198,6 +209,7 @@
     private static readonly CultureInfo Ja = CultureInfo.GetCultureInfo("ja-JP");
     private ElementReference orderTitle, orderNotice;
     [Parameter] public EventCallback<Draft> Intake { get; set; }
+    [Parameter] public EventCallback<Draft> Plan { get; set; }
     internal Ledger ActiveLedger => ledger;
     internal bool Japanese => ja;
 
@@ -211,9 +223,9 @@
 
     // A stock violation is a valid request for renegotiation. Malformed input
     // must not fall back to the last successfully parsed edit value.
-    private async Task StartIntake()
+    private async Task StartIntake(EventCallback<Draft> open)
     {
-        if (Busy || order != 0 || ledger.UnconfirmedCreation || !Intake.HasDelegate || edit.Fields.Lines.Count == 0) return;
+        if (Busy || order != 0 || ledger.UnconfirmedCreation || !open.HasDelegate || edit.Fields.Lines.Count == 0) return;
         var fields = edit.Fields;
         if (!fields.Customer.TryGetInputValue(out var customer) || !Book.ValidCustomer(customer))
         {
@@ -234,7 +246,7 @@
         }
         notice = null;
         pending = true;
-        await Intake.InvokeAsync(new Draft(customer!, [.. lines]));
+        await open.InvokeAsync(new Draft(customer!, [.. lines]));
     }
 
     internal void ReturnFromIntake(bool saved)

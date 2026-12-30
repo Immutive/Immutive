@@ -1,0 +1,94 @@
+Immutive #492 · BusinessDataManagement · Release net10.0 · Linux x64
+main 4d4df3a94ef6065d312bbe28e2fd49e9b24a27acf5a02a90a4619a3828c864ba
+#466 915737334ba0e6b1e8f50aa7637557d82dd57adae208962e3a0e1175756da383
+
+dotnet --version / dotnet --list-runtimes (target)
+11.0.101
+Microsoft.AspNetCore.App 10.0.16
+Microsoft.NETCore.App 10.0.16
+Python 3.12.14
+Version 1.66.1
+Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)
+
+dotnet restore -m:1
+dotnet build --no-restore --disable-build-servers -m:1 -c Release
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:13.41
+
+dotnet bin/Release/net10.0/BusinessDataManagement.dll --check-planning
+PASS planner: Dijkstra and A* on 6561 pairs on 729 graphs, reversed declarations, replay, costs, guards and limits
+full: Found price -> stock -> confirm -> save (cost=0, expanded=5)
+sample: Found substitute:1:11 -> price -> stock -> confirm -> save (cost=1, expanded=6)
+refuse replacement: Found reduce:1 -> price -> stock -> confirm -> save (cost=3, expanded=6)
+refuse both: Found omit:1 -> price -> stock -> confirm -> save (cost=10, expanded=6)
+refuse all: Unreachable  (cost=0, expanded=0)
+disable replacement: Found reduce:1 -> price -> stock -> confirm -> save (cost=3, expanded=6)
+minimum 41: Found omit:1 -> price -> stock -> confirm -> save (cost=10, expanded=6)
+do not empty order: Unreachable  (cost=0, expanded=0)
+replacement itself ordered: Found reduce:1 -> price -> budget -> stock -> confirm -> save (cost=3, expanded=8)
+prefer reduction: Found reduce:1 -> price -> stock -> confirm -> save (cost=0, expanded=6)
+require all units: Found substitute:1:11 -> price -> stock -> confirm -> save (cost=1, expanded=11)
+require all, no replacement: Unreachable  (cost=0, expanded=11)
+budget threshold: Found substitute:1:11 -> price -> budget -> stock -> confirm -> save (cost=1, expanded=8)
+without budget action: reduce:1 -> price -> stock -> confirm -> save
+PASS changing actions, costs, constraints, goal, refusals, reverse declarations and Limit
+shared substitute: substitute:2:11 -> substitute:1:21 -> price -> stock -> confirm -> save (cost=3)
+PASS 1280 stock / minimum / goal / refusal combinations, 737 feasible, oracle quantities and costs
+shortages=1 unguided=Found guided=Found expanded=6 median_ms=0.113
+shortages=5 unguided=Found guided=Found expanded=10 median_ms=0.300
+shortages=10 unguided=Limit guided=Found expanded=15 median_ms=0.942
+shortages=25 unguided=skipped guided=Found expanded=30 median_ms=5.839
+shortages=50 unguided=skipped guided=Found expanded=55 median_ms=32.757
+session reuse=False answers=100 total_expanded=5555 single_ms=1190.74 allocated=468270256
+session reuse=True answers=100 total_expanded=105 single_ms=26.46 allocated=30996576
+shortages=100 unguided=skipped guided=Found expanded=105 median_ms=35.505
+PASS planned orders: refusal, stale events, guided equivalence, conflict, reapproval, duplicate confirmation and failed SQLite insert
+
+dotnet bin/Release/net10.0/BusinessDataManagement.dll --check-flow
+Consent: 8976 trees matched hand oracle, 35904 answer combinations. 0/1/2 questions = 22800/10292/2812, total 15916 vs 71808 always asking both.
+Available 2 of 5: ask reduce, then omit only if refused. Minimum lot 3: ask omit only.
+Consent construction, 2000 trees, median of 5: hand 0.10 ms / 138112 B, generated 5.41 ms / 2107992 B
+PASS 3 products, 27 stock layouts, 2 policies, 64 answer vectors: 1150/3456 feasible
+PASS 100 SKUs: plan and 99 positive answers, median of 5: 4.67 ms / 696256 B
+PASS 100 SKUs: one omission and 98 reductions in two decisions, undo and individual replay
+PASS order flow: grouped demand, consent, correction, stale and duplicate confirmation, SQLite conflict, reapproval and failed insert
+
+dotnet bin/Release/net10.0/BusinessDataManagement.dll --check
+PASS 1525 catalogue, ordering, isolation, history and comparison checks
+
+python -B -u verify_planning.py --screenshots /tmp/plan-492
+PASS English planner, double clicks do not answer the next question or save
+PASS substitution, refusal, reduction, omission, unreachable, corrections, no premature writes, 1400px
+PASS full order, two-tab conflict, renewed consent, budget question, SQLite readback, normal editor, 390px
+PASS failed insert, uncertain result without retry, both saved orders and revision preserved
+
+python -B -u verify_flow.py
+PASS two reductions, group acceptance, undo and separate approval
+PASS double-click cannot consent to a second change or save, 1400px
+PASS guided orders, correction, conflict and reapproval, SQLite, 390px
+PASS changed minimum, no unusable offer, authorized removal only, 1200px
+
+python -B -u verify.py (PASS lines)
+PASS Japanese launch, mobile jump, stock error, language switch with draft and history
+PASS draft stock uses current quantities and SKUs, independent errors, undo/redo, deletion, English and Japanese
+PASS Server conflict, draft history through stock reload, successful retry
+PASS catalogue, summary, editing, rejected save, undo, redo, reopen, delete, four widths
+
+obj/project.assets.json net10.0
+Immutive.Invariants/1.0.0
+Immutive.StateMachines/0.1.0-rc.1
+Immutive.StructuralView.Blazor/1.1.0
+Immutive.StructuralView.Editing/1.1.0
+Immutive.StructuralView.Validation/1.1.0
+Immutive.StructuralView/1.1.0
+Immutive.ValueCollections/1.1.1
+Microsoft.AspNetCore.App.Internal.Assets/10.0.16
+Microsoft.Data.Sqlite.Core/10.0.16
+Microsoft.Data.Sqlite/10.0.16
+SQLitePCLRaw.bundle_e_sqlite3/2.1.14
+SQLitePCLRaw.core/2.1.14
+SQLitePCLRaw.lib.e_sqlite3/2.1.14
+SQLitePCLRaw.provider.e_sqlite3/2.1.14

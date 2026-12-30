@@ -4,6 +4,7 @@ if (args is ["--compare", "orders", var path]) { Comparison.Readers(path); retur
 if (args is ["--compare", "collections"]) { OrderIndexes.Run(); return; }
 if (args is ["--compare", "snapshots"]) { Comparison.Snapshots(); return; }
 if (args is ["--compare"]) { Comparison.Run(); return; }
+if (args is ["--check-planning"]) { PlanningChecks.Run(); OrderPlanningChecks.Run(); await PlanPersistenceChecks.Run(); return; }
 if (args is ["--check-flow"]) { ConsentTests.Run(); await WorkflowTests.Run(); return; }
 if (args is ["--check"]) { await Checks.Run(); return; }
 

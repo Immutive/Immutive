@@ -3,9 +3,13 @@
 @inject Store Data
 @inject IntakePolicy Policy
 
-<div hidden="@(flow != null)">
-    <Workspace @ref="workspace" Intake="Start" />
+<div hidden="@(flow != null || plan != null)">
+    <Workspace @ref="workspace" Intake="Start" Plan="StartPlan" />
 </div>
+@if (plan is { } activePlan)
+{
+    <PlannedOrder @key="activePlan" Session="activePlan" Close="(bool saved) => ClosePlan(activePlan, saved)" />
+}
 @if (flow is { } current)
 {
     long token = current.Token;
@@ -173,6 +177,7 @@
 @code {
     private Workspace workspace = null!;
     private OrderFlow? flow;
+    private PlanSession? plan;
     private ElementReference heading;
     private string customer = "";
     private bool focus, switching;
@@ -191,9 +196,24 @@
     private static string Money(long cents) => (cents / 100m).ToString("C2", CultureInfo.GetCultureInfo("en-US"));
     private static long Total(OrderFlow f) => f.Items.Sum(x => (long)x.Product.Price * (f.Chosen(x.Product.Id) ?? 0));
 
+    private void StartPlan(Draft draft)
+    {
+        if (flow != null || plan != null) return;
+        plan = new PlanSession(Data, workspace.ActiveLedger, draft, workspace.Japanese,
+            OrderDefinition.Standard(Policy.MinimumReplacement));
+    }
+
+    private void ClosePlan(PlanSession current, bool saved)
+    {
+        if (current != plan || saved != (current.Stage == PlanStage.Saved) ||
+            current.Stage is PlanStage.Conflict or PlanStage.Uncertain or PlanStage.Working) return;
+        plan = null;
+        workspace.ReturnFromIntake(saved);
+    }
+
     private void Start(Draft draft)
     {
-        if (flow != null) return;
+        if (flow != null || plan != null) return;
         flow = new OrderFlow(Data, workspace.ActiveLedger, Policy.MinimumReplacement);
         customer = draft.Customer;
         flow.Begin(draft);
