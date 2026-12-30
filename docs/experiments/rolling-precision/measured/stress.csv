@@ -1,0 +1,11 @@
+arm,case,width,expected,outputs,status,errors,first_error,negative_variance,mean_errors,mean_special_errors,mean_max_ulp,mean_max_abs,mean_max_rel,variance_errors,variance_special_errors,variance_max_ulp,variance_max_abs,variance_max_rel,min_errors,min_special_errors,min_max_ulp,min_max_abs,min_max_rel,max_errors,max_special_errors,max_max_ulp,max_max_abs,max_max_rel
+real,ticks_max,65536,131073,131073,pass,0,,0,0,0,0,0.0,0.0,0,0,0,127.998882213548,1.1063834584533747e-16,0,0,0,0.0,0.0,0,0,0,0.0,0.0
+tick,ticks_max,65536,131073,131073,pass,0,,0,0,0,0,0.0,0.0,0,0,0,127.998882213548,1.1063834584533747e-16,0,0,0,0.0,0.0,0,0,0,0.0,0.0
+real,max_recovery,65536,65540,65540,pass,0,,0,0,0,0,1.5227053142812499e+288,8.47097575670413e-21,0,0,0,0.0,,0,0,0,0.0,0.0,0,0,0,0.0,0.0
+tick,max_recovery,65536,65540,0,missing,0,,0,0,0,,,,0,0,,,,0,0,,,,0,0,,,
+real,ticks_edge,513,14343,14343,pass,0,,0,0,0,0,9.934107462565104e-09,9.714451759506987e-17,0,0,0,170.0,9.641856460998325e-17,0,0,0,0.0,0.0,0,0,0,0.0,0.0
+tick,ticks_edge,513,14343,14343,pass,0,,0,0,0,0,9.934107462565104e-09,9.714451759506987e-17,0,0,0,170.0,9.641856460998325e-17,0,0,0,0.0,0.0,0,0,0,0.0,0.0
+real,wide,511,8192,8192,pass,0,,0,0,0,0,6.643320589160428e+134,1.0322263795031264e-16,0,0,0,1.2073142171266344e+288,1.0665761846379253e-16,0,0,0,0.0,0.0,0,0,0,0.0,0.0
+tick,wide,511,8192,0,missing,0,,0,0,0,,,,0,0,,,,0,0,,,,0,0,,,
+real,special,17,4125,4125,pass,0,,0,0,0,0,4.6960948459640466e+291,1.0,0,0,0,0.0,1.0,0,0,0,0.0,0.0,0,0,0,0.0,0.0
+tick,special,17,4125,0,missing,0,,0,0,0,,,,0,0,,,,0,0,,,,0,0,,,
