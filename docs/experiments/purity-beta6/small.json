@@ -1,0 +1,1950 @@
+{
+  "sdk": "10.0.405",
+  "immutability_sha256": "1a743b207aadebe5dd4e19de0ac59e74ed9a8180e3e1187db6cf4d40c2bc2368",
+  "versions": {
+    "baseline": {
+      "version": "1.0.0-beta.5",
+      "package_sha256": "b898bd8300cbe1d1467a8b957c978c03a517462d7b2659a9a5a58bf74df592a7",
+      "commit": "903f3e5529286c4ccb6ac16f1e0ba128e994d1a3cadff8f13ea1599cec6f1d14"
+    },
+    "package": {
+      "version": "1.0.0-beta.6",
+      "package_sha256": "82063b522d447a81ff078956ebcda02728ce1b7c1f961fcd289264a07ac92622",
+      "commit": "c3feb1b6030b9968b5c1870c2428cc2eedd0efed3be0ea317700b3cf5734e090"
+    }
+  },
+  "workloads": {
+    "8": {
+      "pairs": [
+        {
+          "order": [
+            "baseline",
+            "package"
+          ],
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 602.714,
+              "document_allocated_bytes": 387424,
+              "subsequent_build_ms": 123.9341,
+              "subsequent_build_allocated_bytes": 1143136,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 14.9872,
+                "document_allocated_bytes": 196992,
+                "subsequent_build_ms": 54.7829,
+                "subsequent_build_allocated_bytes": 1192480,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 17.9497,
+                "document_allocated_bytes": 189184,
+                "subsequent_build_ms": 79.8543,
+                "subsequent_build_allocated_bytes": 1176400,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 16.1546,
+                "document_allocated_bytes": 193960,
+                "subsequent_build_ms": 67.3485,
+                "subsequent_build_allocated_bytes": 1188440,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 25.7463,
+                "document_allocated_bytes": 186064,
+                "subsequent_build_ms": 62.9613,
+                "subsequent_build_allocated_bytes": 1177200,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 23.5127,
+                "document_allocated_bytes": 199728,
+                "subsequent_build_ms": 71.4731,
+                "subsequent_build_allocated_bytes": 1166496,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 131.0162,
+                "document_allocated_bytes": 188680,
+                "subsequent_build_ms": 66.8972,
+                "subsequent_build_allocated_bytes": 1177784,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 4154763265,
+              "cpu_ns": 7710687000,
+              "max_rss_kib": 184752
+            }
+          },
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 697.823,
+              "document_allocated_bytes": 385592,
+              "subsequent_build_ms": 93.0924,
+              "subsequent_build_allocated_bytes": 1143064,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 20.6349,
+                "document_allocated_bytes": 193936,
+                "subsequent_build_ms": 58.1513,
+                "subsequent_build_allocated_bytes": 1163096,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 18.345,
+                "document_allocated_bytes": 184656,
+                "subsequent_build_ms": 78.9189,
+                "subsequent_build_allocated_bytes": 1170008,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 38.4748,
+                "document_allocated_bytes": 190904,
+                "subsequent_build_ms": 56.9559,
+                "subsequent_build_allocated_bytes": 1160792,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 21.622,
+                "document_allocated_bytes": 184680,
+                "subsequent_build_ms": 70.7899,
+                "subsequent_build_allocated_bytes": 1129400,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 25.2279,
+                "document_allocated_bytes": 193080,
+                "subsequent_build_ms": 67.2634,
+                "subsequent_build_allocated_bytes": 1163056,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 15.8241,
+                "document_allocated_bytes": 191856,
+                "subsequent_build_ms": 58.9196,
+                "subsequent_build_allocated_bytes": 1155960,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 4099446247,
+              "cpu_ns": 7937759000,
+              "max_rss_kib": 183424
+            }
+          }
+        },
+        {
+          "order": [
+            "package",
+            "baseline"
+          ],
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 473.8375,
+              "document_allocated_bytes": 338080,
+              "subsequent_build_ms": 74.7878,
+              "subsequent_build_allocated_bytes": 1187048,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 25.7398,
+                "document_allocated_bytes": 189536,
+                "subsequent_build_ms": 49.9336,
+                "subsequent_build_allocated_bytes": 1159112,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 18.2662,
+                "document_allocated_bytes": 183536,
+                "subsequent_build_ms": 44.2278,
+                "subsequent_build_allocated_bytes": 1117960,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 21.0432,
+                "document_allocated_bytes": 193112,
+                "subsequent_build_ms": 43.2535,
+                "subsequent_build_allocated_bytes": 1173552,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 17.6865,
+                "document_allocated_bytes": 188432,
+                "subsequent_build_ms": 45.5671,
+                "subsequent_build_allocated_bytes": 1147512,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 15.4435,
+                "document_allocated_bytes": 189576,
+                "subsequent_build_ms": 63.3979,
+                "subsequent_build_allocated_bytes": 1175824,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 14.4811,
+                "document_allocated_bytes": 187296,
+                "subsequent_build_ms": 53.0608,
+                "subsequent_build_allocated_bytes": 1120160,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 4103298195,
+              "cpu_ns": 7264310000,
+              "max_rss_kib": 183712
+            }
+          },
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 654.6501,
+              "document_allocated_bytes": 388920,
+              "subsequent_build_ms": 69.7037,
+              "subsequent_build_allocated_bytes": 1136424,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 18.1766,
+                "document_allocated_bytes": 190656,
+                "subsequent_build_ms": 91.7261,
+                "subsequent_build_allocated_bytes": 1157072,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 21.3367,
+                "document_allocated_bytes": 191800,
+                "subsequent_build_ms": 49.1402,
+                "subsequent_build_allocated_bytes": 1133448,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 21.5205,
+                "document_allocated_bytes": 193696,
+                "subsequent_build_ms": 72.7757,
+                "subsequent_build_allocated_bytes": 1179008,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 29.1804,
+                "document_allocated_bytes": 193368,
+                "subsequent_build_ms": 61.5966,
+                "subsequent_build_allocated_bytes": 1117760,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 38.2828,
+                "document_allocated_bytes": 197504,
+                "subsequent_build_ms": 56.7383,
+                "subsequent_build_allocated_bytes": 1132944,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 15.5541,
+                "document_allocated_bytes": 187944,
+                "subsequent_build_ms": 47.24,
+                "subsequent_build_allocated_bytes": 1127832,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 4161992922,
+              "cpu_ns": 7801622000,
+              "max_rss_kib": 182992
+            }
+          }
+        },
+        {
+          "order": [
+            "baseline",
+            "package"
+          ],
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 593.5132,
+              "document_allocated_bytes": 389576,
+              "subsequent_build_ms": 76.5927,
+              "subsequent_build_allocated_bytes": 1156536,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 24.7877,
+                "document_allocated_bytes": 193280,
+                "subsequent_build_ms": 34.4919,
+                "subsequent_build_allocated_bytes": 1168616,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 31.4286,
+                "document_allocated_bytes": 188216,
+                "subsequent_build_ms": 68.129,
+                "subsequent_build_allocated_bytes": 1133824,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 11.7901,
+                "document_allocated_bytes": 189744,
+                "subsequent_build_ms": 80.0995,
+                "subsequent_build_allocated_bytes": 1148352,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 18.1732,
+                "document_allocated_bytes": 184528,
+                "subsequent_build_ms": 53.1987,
+                "subsequent_build_allocated_bytes": 1151656,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 19.369,
+                "document_allocated_bytes": 189592,
+                "subsequent_build_ms": 55.451,
+                "subsequent_build_allocated_bytes": 1155520,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 12.8144,
+                "document_allocated_bytes": 184440,
+                "subsequent_build_ms": 55.536,
+                "subsequent_build_allocated_bytes": 1155256,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 3928521572,
+              "cpu_ns": 7595221000,
+              "max_rss_kib": 183716
+            }
+          },
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 564.4529,
+              "document_allocated_bytes": 339896,
+              "subsequent_build_ms": 55.4571,
+              "subsequent_build_allocated_bytes": 1199112,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 17.1631,
+                "document_allocated_bytes": 197168,
+                "subsequent_build_ms": 38.5511,
+                "subsequent_build_allocated_bytes": 1183952,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 8.4339,
+                "document_allocated_bytes": 188240,
+                "subsequent_build_ms": 22.4608,
+                "subsequent_build_allocated_bytes": 1127000,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 15.0516,
+                "document_allocated_bytes": 193176,
+                "subsequent_build_ms": 22.6152,
+                "subsequent_build_allocated_bytes": 1158800,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 8.5687,
+                "document_allocated_bytes": 188504,
+                "subsequent_build_ms": 31.7751,
+                "subsequent_build_allocated_bytes": 1147080,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 8.7973,
+                "document_allocated_bytes": 196832,
+                "subsequent_build_ms": 32.6591,
+                "subsequent_build_allocated_bytes": 1171144,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 20.7387,
+                "document_allocated_bytes": 189072,
+                "subsequent_build_ms": 29.4893,
+                "subsequent_build_allocated_bytes": 1154640,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2981802197,
+              "cpu_ns": 5327121000,
+              "max_rss_kib": 180024
+            }
+          }
+        },
+        {
+          "order": [
+            "package",
+            "baseline"
+          ],
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 405.1292,
+              "document_allocated_bytes": 340640,
+              "subsequent_build_ms": 55.5438,
+              "subsequent_build_allocated_bytes": 1169416,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 9.8607,
+                "document_allocated_bytes": 190440,
+                "subsequent_build_ms": 88.1938,
+                "subsequent_build_allocated_bytes": 1149504,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 35.2987,
+                "document_allocated_bytes": 188408,
+                "subsequent_build_ms": 38.9183,
+                "subsequent_build_allocated_bytes": 1157856,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 17.3011,
+                "document_allocated_bytes": 198040,
+                "subsequent_build_ms": 34.159,
+                "subsequent_build_allocated_bytes": 1198144,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 37.4664,
+                "document_allocated_bytes": 185264,
+                "subsequent_build_ms": 61.6915,
+                "subsequent_build_allocated_bytes": 1125288,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 16.759,
+                "document_allocated_bytes": 238920,
+                "subsequent_build_ms": 40.9469,
+                "subsequent_build_allocated_bytes": 1158112,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 11.429,
+                "document_allocated_bytes": 188264,
+                "subsequent_build_ms": 35.837,
+                "subsequent_build_allocated_bytes": 1121568,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 3238669858,
+              "cpu_ns": 5957478000,
+              "max_rss_kib": 184788
+            }
+          },
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 453.9553,
+              "document_allocated_bytes": 341440,
+              "subsequent_build_ms": 47.0971,
+              "subsequent_build_allocated_bytes": 1186176,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 10.7498,
+                "document_allocated_bytes": 189888,
+                "subsequent_build_ms": 25.5027,
+                "subsequent_build_allocated_bytes": 1164392,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 17.4642,
+                "document_allocated_bytes": 193512,
+                "subsequent_build_ms": 56.3746,
+                "subsequent_build_allocated_bytes": 1164624,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 10.7748,
+                "document_allocated_bytes": 197064,
+                "subsequent_build_ms": 41.1948,
+                "subsequent_build_allocated_bytes": 1150984,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 15.3076,
+                "document_allocated_bytes": 191184,
+                "subsequent_build_ms": 38.1045,
+                "subsequent_build_allocated_bytes": 1143888,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 15.6102,
+                "document_allocated_bytes": 190424,
+                "subsequent_build_ms": 46.4699,
+                "subsequent_build_allocated_bytes": 1152432,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 23.2378,
+                "document_allocated_bytes": 193712,
+                "subsequent_build_ms": 29.819,
+                "subsequent_build_allocated_bytes": 1126560,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2968101589,
+              "cpu_ns": 5260690000,
+              "max_rss_kib": 182072
+            }
+          }
+        },
+        {
+          "order": [
+            "baseline",
+            "package"
+          ],
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 602.6497,
+              "document_allocated_bytes": 340064,
+              "subsequent_build_ms": 64.2498,
+              "subsequent_build_allocated_bytes": 1153184,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 11.8885,
+                "document_allocated_bytes": 197376,
+                "subsequent_build_ms": 39.8932,
+                "subsequent_build_allocated_bytes": 1142912,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 15.2891,
+                "document_allocated_bytes": 188776,
+                "subsequent_build_ms": 28.7824,
+                "subsequent_build_allocated_bytes": 1144976,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 11.6042,
+                "document_allocated_bytes": 196984,
+                "subsequent_build_ms": 84.4221,
+                "subsequent_build_allocated_bytes": 1148256,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 19.5408,
+                "document_allocated_bytes": 191936,
+                "subsequent_build_ms": 53.4168,
+                "subsequent_build_allocated_bytes": 1147488,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 13.0916,
+                "document_allocated_bytes": 193160,
+                "subsequent_build_ms": 44.1228,
+                "subsequent_build_allocated_bytes": 1148984,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 11.0653,
+                "document_allocated_bytes": 188280,
+                "subsequent_build_ms": 39.4805,
+                "subsequent_build_allocated_bytes": 1144448,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 3140618232,
+              "cpu_ns": 5695435000,
+              "max_rss_kib": 182560
+            }
+          },
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 397.6621,
+              "document_allocated_bytes": 340200,
+              "subsequent_build_ms": 89.1358,
+              "subsequent_build_allocated_bytes": 1183608,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 8.4662,
+                "document_allocated_bytes": 189992,
+                "subsequent_build_ms": 23.6134,
+                "subsequent_build_allocated_bytes": 1149264,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 12.4733,
+                "document_allocated_bytes": 185528,
+                "subsequent_build_ms": 28.2948,
+                "subsequent_build_allocated_bytes": 1114768,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 63.1964,
+                "document_allocated_bytes": 197024,
+                "subsequent_build_ms": 34.5137,
+                "subsequent_build_allocated_bytes": 1146968,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 23.7956,
+                "document_allocated_bytes": 192728,
+                "subsequent_build_ms": 61.7954,
+                "subsequent_build_allocated_bytes": 1116696,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 17.2662,
+                "document_allocated_bytes": 193248,
+                "subsequent_build_ms": 27.6956,
+                "subsequent_build_allocated_bytes": 1177760,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 11.8432,
+                "document_allocated_bytes": 190216,
+                "subsequent_build_ms": 40.4199,
+                "subsequent_build_allocated_bytes": 1154224,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2907216835,
+              "cpu_ns": 5403979000,
+              "max_rss_kib": 183612
+            }
+          }
+        },
+        {
+          "order": [
+            "package",
+            "baseline"
+          ],
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 410.7445,
+              "document_allocated_bytes": 339144,
+              "subsequent_build_ms": 51.8771,
+              "subsequent_build_allocated_bytes": 1143096,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 12.3992,
+                "document_allocated_bytes": 197456,
+                "subsequent_build_ms": 34.3302,
+                "subsequent_build_allocated_bytes": 1142704,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 17.7176,
+                "document_allocated_bytes": 188656,
+                "subsequent_build_ms": 25.879,
+                "subsequent_build_allocated_bytes": 1117664,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 9.9916,
+                "document_allocated_bytes": 193696,
+                "subsequent_build_ms": 96.8408,
+                "subsequent_build_allocated_bytes": 1149240,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 15.6958,
+                "document_allocated_bytes": 191096,
+                "subsequent_build_ms": 41.7914,
+                "subsequent_build_allocated_bytes": 1155624,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 20.4357,
+                "document_allocated_bytes": 193320,
+                "subsequent_build_ms": 37.7002,
+                "subsequent_build_allocated_bytes": 1169928,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 16.9261,
+                "document_allocated_bytes": 191328,
+                "subsequent_build_ms": 126.0762,
+                "subsequent_build_allocated_bytes": 1147936,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 3110354773,
+              "cpu_ns": 5735938000,
+              "max_rss_kib": 184560
+            }
+          },
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 399.7171,
+              "document_allocated_bytes": 388952,
+              "subsequent_build_ms": 43.8823,
+              "subsequent_build_allocated_bytes": 1159896,
+              "diagnostics": 0
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 10.0599,
+                "document_allocated_bytes": 189400,
+                "subsequent_build_ms": 28.6491,
+                "subsequent_build_allocated_bytes": 1167640,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 12.2857,
+                "document_allocated_bytes": 184424,
+                "subsequent_build_ms": 107.2224,
+                "subsequent_build_allocated_bytes": 1146800,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 17.9598,
+                "document_allocated_bytes": 197448,
+                "subsequent_build_ms": 45.3008,
+                "subsequent_build_allocated_bytes": 1143200,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 14.747,
+                "document_allocated_bytes": 189008,
+                "subsequent_build_ms": 44.0256,
+                "subsequent_build_allocated_bytes": 1144744,
+                "diagnostics": 0
+              },
+              {
+                "clock": true,
+                "document_ms": 21.8852,
+                "document_allocated_bytes": 194272,
+                "subsequent_build_ms": 66.4705,
+                "subsequent_build_allocated_bytes": 1157704,
+                "diagnostics": 9
+              },
+              {
+                "clock": false,
+                "document_ms": 18.0818,
+                "document_allocated_bytes": 192448,
+                "subsequent_build_ms": 38.4277,
+                "subsequent_build_allocated_bytes": 1169048,
+                "diagnostics": 0
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 3207871557,
+              "cpu_ns": 5852036000,
+              "max_rss_kib": 182440
+            }
+          }
+        }
+      ],
+      "summary": {
+        "process": {
+          "elapsed_ns": {
+            "baseline": 3568196564.5,
+            "candidate": 3174512315.5,
+            "paired_percent": -2.2250885215111094,
+            "pairs_lower": 5
+          },
+          "cpu_ns": {
+            "baseline": 6723628500.0,
+            "candidate": 5846708000.0,
+            "paired_percent": -3.5506261354086854,
+            "pairs_lower": 4
+          },
+          "max_rss_kib": {
+            "baseline": 182776.0,
+            "candidate": 183662.0,
+            "paired_percent": 0.4848543639250025,
+            "pairs_lower": 2
+          }
+        },
+        "initial": {
+          "document_ms": {
+            "baseline": 598.08145,
+            "candidate": 442.291,
+            "paired_percent": -7.826012817487871,
+            "pairs_lower": 4
+          },
+          "subsequent_build_ms": {
+            "baseline": 66.97675,
+            "candidate": 65.1658,
+            "paired_percent": 12.614261915241244,
+            "pairs_lower": 2
+          },
+          "document_allocated_bytes": {
+            "baseline": 388172.0,
+            "candidate": 340048.0,
+            "paired_percent": -6.612596270878224,
+            "pairs_lower": 5
+          },
+          "subsequent_build_allocated_bytes": {
+            "baseline": 1154860.0,
+            "candidate": 1176512.0,
+            "paired_percent": 1.3159811066759675,
+            "pairs_lower": 3
+          }
+        },
+        "edits": {
+          "document_ms": {
+            "baseline": 17.56225,
+            "candidate": 16.670500000000004,
+            "paired_percent": 0.8283074507172472,
+            "pairs_lower": 3
+          },
+          "subsequent_build_ms": {
+            "baseline": 50.07835,
+            "candidate": 39.839200000000005,
+            "paired_percent": -15.1531052763225,
+            "pairs_lower": 5
+          },
+          "document_allocated_bytes": {
+            "baseline": 191960.0,
+            "candidate": 191252.0,
+            "paired_percent": -0.32952255555172005,
+            "pairs_lower": 4
+          },
+          "subsequent_build_allocated_bytes": {
+            "baseline": 1151980.0,
+            "candidate": 1153496.0,
+            "paired_percent": 0.16779429365807452,
+            "pairs_lower": 2
+          }
+        }
+      }
+    },
+    "LegacyOrders": {
+      "pairs": [
+        {
+          "order": [
+            "baseline",
+            "package"
+          ],
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 425.4922,
+              "document_allocated_bytes": 428736,
+              "subsequent_build_ms": 36.73,
+              "subsequent_build_allocated_bytes": 499880,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 14.9334,
+                "document_allocated_bytes": 203680,
+                "subsequent_build_ms": 16.482,
+                "subsequent_build_allocated_bytes": 487496,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 8.9171,
+                "document_allocated_bytes": 202624,
+                "subsequent_build_ms": 14.03,
+                "subsequent_build_allocated_bytes": 498328,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 9.0403,
+                "document_allocated_bytes": 200032,
+                "subsequent_build_ms": 16.1578,
+                "subsequent_build_allocated_bytes": 482208,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 11.0493,
+                "document_allocated_bytes": 201336,
+                "subsequent_build_ms": 15.3972,
+                "subsequent_build_allocated_bytes": 495152,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 35.7451,
+                "document_allocated_bytes": 202072,
+                "subsequent_build_ms": 29.7405,
+                "subsequent_build_allocated_bytes": 496344,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 12.6691,
+                "document_allocated_bytes": 210936,
+                "subsequent_build_ms": 20.7338,
+                "subsequent_build_allocated_bytes": 512632,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2352181645,
+              "cpu_ns": 3859058000,
+              "max_rss_kib": 165828
+            }
+          },
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 515.8834,
+              "document_allocated_bytes": 570552,
+              "subsequent_build_ms": 45.8177,
+              "subsequent_build_allocated_bytes": 489608,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 17.6455,
+                "document_allocated_bytes": 198488,
+                "subsequent_build_ms": 22.3415,
+                "subsequent_build_allocated_bytes": 506864,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 18.0328,
+                "document_allocated_bytes": 209432,
+                "subsequent_build_ms": 15.2444,
+                "subsequent_build_allocated_bytes": 482904,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 16.7214,
+                "document_allocated_bytes": 199552,
+                "subsequent_build_ms": 24.0171,
+                "subsequent_build_allocated_bytes": 497200,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 14.5115,
+                "document_allocated_bytes": 200784,
+                "subsequent_build_ms": 21.8453,
+                "subsequent_build_allocated_bytes": 488024,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 14.7699,
+                "document_allocated_bytes": 201016,
+                "subsequent_build_ms": 32.9388,
+                "subsequent_build_allocated_bytes": 517248,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 11.9002,
+                "document_allocated_bytes": 199944,
+                "subsequent_build_ms": 28.3268,
+                "subsequent_build_allocated_bytes": 525704,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2557707546,
+              "cpu_ns": 4370965000,
+              "max_rss_kib": 169416
+            }
+          }
+        },
+        {
+          "order": [
+            "package",
+            "baseline"
+          ],
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 466.5524,
+              "document_allocated_bytes": 437392,
+              "subsequent_build_ms": 39.2208,
+              "subsequent_build_allocated_bytes": 489808,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 11.7044,
+                "document_allocated_bytes": 204328,
+                "subsequent_build_ms": 17.6829,
+                "subsequent_build_allocated_bytes": 479512,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 8.7991,
+                "document_allocated_bytes": 199832,
+                "subsequent_build_ms": 16.2168,
+                "subsequent_build_allocated_bytes": 522312,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 12.6329,
+                "document_allocated_bytes": 200480,
+                "subsequent_build_ms": 20.6721,
+                "subsequent_build_allocated_bytes": 478992,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 12.9876,
+                "document_allocated_bytes": 202752,
+                "subsequent_build_ms": 14.3571,
+                "subsequent_build_allocated_bytes": 499168,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 7.4465,
+                "document_allocated_bytes": 200960,
+                "subsequent_build_ms": 16.3531,
+                "subsequent_build_allocated_bytes": 486296,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 11.6314,
+                "document_allocated_bytes": 205120,
+                "subsequent_build_ms": 15.5795,
+                "subsequent_build_allocated_bytes": 485064,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2336910071,
+              "cpu_ns": 3685625000,
+              "max_rss_kib": 164792
+            }
+          },
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 470.4948,
+              "document_allocated_bytes": 403456,
+              "subsequent_build_ms": 43.7171,
+              "subsequent_build_allocated_bytes": 494000,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 14.3307,
+                "document_allocated_bytes": 206104,
+                "subsequent_build_ms": 18.2756,
+                "subsequent_build_allocated_bytes": 491832,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 8.4156,
+                "document_allocated_bytes": 206656,
+                "subsequent_build_ms": 12.0732,
+                "subsequent_build_allocated_bytes": 485288,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 10.0099,
+                "document_allocated_bytes": 205640,
+                "subsequent_build_ms": 14.4889,
+                "subsequent_build_allocated_bytes": 487712,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 12.7195,
+                "document_allocated_bytes": 211112,
+                "subsequent_build_ms": 12.9835,
+                "subsequent_build_allocated_bytes": 493456,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 13.2711,
+                "document_allocated_bytes": 200232,
+                "subsequent_build_ms": 17.5592,
+                "subsequent_build_allocated_bytes": 484696,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 16.3326,
+                "document_allocated_bytes": 206136,
+                "subsequent_build_ms": 31.5066,
+                "subsequent_build_allocated_bytes": 485008,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2209896752,
+              "cpu_ns": 3551457000,
+              "max_rss_kib": 164948
+            }
+          }
+        },
+        {
+          "order": [
+            "baseline",
+            "package"
+          ],
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 459.1704,
+              "document_allocated_bytes": 428680,
+              "subsequent_build_ms": 36.0334,
+              "subsequent_build_allocated_bytes": 496520,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 12.3413,
+                "document_allocated_bytes": 202408,
+                "subsequent_build_ms": 12.7001,
+                "subsequent_build_allocated_bytes": 484336,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 23.6185,
+                "document_allocated_bytes": 210408,
+                "subsequent_build_ms": 24.0086,
+                "subsequent_build_allocated_bytes": 486992,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 8.7982,
+                "document_allocated_bytes": 203344,
+                "subsequent_build_ms": 22.9369,
+                "subsequent_build_allocated_bytes": 482328,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 12.7634,
+                "document_allocated_bytes": 201416,
+                "subsequent_build_ms": 16.3277,
+                "subsequent_build_allocated_bytes": 484008,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 9.1001,
+                "document_allocated_bytes": 201424,
+                "subsequent_build_ms": 18.4529,
+                "subsequent_build_allocated_bytes": 480016,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 95.6583,
+                "document_allocated_bytes": 202152,
+                "subsequent_build_ms": 24.7558,
+                "subsequent_build_allocated_bytes": 487056,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2382904834,
+              "cpu_ns": 3784947000,
+              "max_rss_kib": 167480
+            }
+          },
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 699.8797,
+              "document_allocated_bytes": 573512,
+              "subsequent_build_ms": 35.6809,
+              "subsequent_build_allocated_bytes": 483720,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 11.3338,
+                "document_allocated_bytes": 199888,
+                "subsequent_build_ms": 17.1295,
+                "subsequent_build_allocated_bytes": 480032,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 39.8797,
+                "document_allocated_bytes": 199728,
+                "subsequent_build_ms": 33.0479,
+                "subsequent_build_allocated_bytes": 490024,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 12.7115,
+                "document_allocated_bytes": 198176,
+                "subsequent_build_ms": 24.1965,
+                "subsequent_build_allocated_bytes": 480288,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 11.7218,
+                "document_allocated_bytes": 203000,
+                "subsequent_build_ms": 17.1664,
+                "subsequent_build_allocated_bytes": 492304,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 12.3795,
+                "document_allocated_bytes": 197536,
+                "subsequent_build_ms": 25.8606,
+                "subsequent_build_allocated_bytes": 485688,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 13.0061,
+                "document_allocated_bytes": 211192,
+                "subsequent_build_ms": 28.3769,
+                "subsequent_build_allocated_bytes": 480024,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2876072916,
+              "cpu_ns": 4548725000,
+              "max_rss_kib": 169232
+            }
+          }
+        },
+        {
+          "order": [
+            "package",
+            "baseline"
+          ],
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 553.7514,
+              "document_allocated_bytes": 377744,
+              "subsequent_build_ms": 43.3561,
+              "subsequent_build_allocated_bytes": 553800,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 15.8972,
+                "document_allocated_bytes": 198584,
+                "subsequent_build_ms": 25.0312,
+                "subsequent_build_allocated_bytes": 484640,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 14.2559,
+                "document_allocated_bytes": 199872,
+                "subsequent_build_ms": 34.9203,
+                "subsequent_build_allocated_bytes": 516048,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 11.2875,
+                "document_allocated_bytes": 203960,
+                "subsequent_build_ms": 18.0754,
+                "subsequent_build_allocated_bytes": 479240,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 19.1641,
+                "document_allocated_bytes": 203928,
+                "subsequent_build_ms": 29.9593,
+                "subsequent_build_allocated_bytes": 503440,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 29.923,
+                "document_allocated_bytes": 200112,
+                "subsequent_build_ms": 24.7503,
+                "subsequent_build_allocated_bytes": 504264,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 20.4687,
+                "document_allocated_bytes": 206296,
+                "subsequent_build_ms": 36.5984,
+                "subsequent_build_allocated_bytes": 483832,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2949213205,
+              "cpu_ns": 4982534000,
+              "max_rss_kib": 167908
+            }
+          },
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 495.3641,
+              "document_allocated_bytes": 473672,
+              "subsequent_build_ms": 55.0208,
+              "subsequent_build_allocated_bytes": 497672,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 12.8602,
+                "document_allocated_bytes": 202400,
+                "subsequent_build_ms": 16.221,
+                "subsequent_build_allocated_bytes": 504912,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 15.4762,
+                "document_allocated_bytes": 204032,
+                "subsequent_build_ms": 23.5228,
+                "subsequent_build_allocated_bytes": 490192,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 11.9457,
+                "document_allocated_bytes": 207120,
+                "subsequent_build_ms": 14.893,
+                "subsequent_build_allocated_bytes": 491672,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 10.6163,
+                "document_allocated_bytes": 206768,
+                "subsequent_build_ms": 49.0284,
+                "subsequent_build_allocated_bytes": 492472,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 23.0354,
+                "document_allocated_bytes": 207048,
+                "subsequent_build_ms": 31.8972,
+                "subsequent_build_allocated_bytes": 485048,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 20.3379,
+                "document_allocated_bytes": 205728,
+                "subsequent_build_ms": 26.2207,
+                "subsequent_build_allocated_bytes": 494824,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2691983305,
+              "cpu_ns": 4223736000,
+              "max_rss_kib": 169268
+            }
+          }
+        },
+        {
+          "order": [
+            "baseline",
+            "package"
+          ],
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 523.2739,
+              "document_allocated_bytes": 379168,
+              "subsequent_build_ms": 35.3427,
+              "subsequent_build_allocated_bytes": 493104,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 13.5526,
+                "document_allocated_bytes": 199872,
+                "subsequent_build_ms": 19.4692,
+                "subsequent_build_allocated_bytes": 506712,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 11.714,
+                "document_allocated_bytes": 202128,
+                "subsequent_build_ms": 17.2817,
+                "subsequent_build_allocated_bytes": 487632,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 11.9064,
+                "document_allocated_bytes": 199736,
+                "subsequent_build_ms": 19.6,
+                "subsequent_build_allocated_bytes": 484408,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 12.3557,
+                "document_allocated_bytes": 202136,
+                "subsequent_build_ms": 16.3241,
+                "subsequent_build_allocated_bytes": 510088,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 5.5609,
+                "document_allocated_bytes": 201000,
+                "subsequent_build_ms": 15.2698,
+                "subsequent_build_allocated_bytes": 511544,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 9.6231,
+                "document_allocated_bytes": 208832,
+                "subsequent_build_ms": 19.277,
+                "subsequent_build_allocated_bytes": 506240,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2290833560,
+              "cpu_ns": 3689165000,
+              "max_rss_kib": 164996
+            }
+          },
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 633.1928,
+              "document_allocated_bytes": 424760,
+              "subsequent_build_ms": 51.2542,
+              "subsequent_build_allocated_bytes": 495296,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 14.2285,
+                "document_allocated_bytes": 196384,
+                "subsequent_build_ms": 28.1013,
+                "subsequent_build_allocated_bytes": 486968,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 26.9248,
+                "document_allocated_bytes": 198744,
+                "subsequent_build_ms": 19.712,
+                "subsequent_build_allocated_bytes": 536896,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 18.5084,
+                "document_allocated_bytes": 199096,
+                "subsequent_build_ms": 26.7209,
+                "subsequent_build_allocated_bytes": 478736,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 13.0759,
+                "document_allocated_bytes": 203232,
+                "subsequent_build_ms": 27.4331,
+                "subsequent_build_allocated_bytes": 493784,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 20.1721,
+                "document_allocated_bytes": 204864,
+                "subsequent_build_ms": 35.8425,
+                "subsequent_build_allocated_bytes": 526632,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 17.2506,
+                "document_allocated_bytes": 202928,
+                "subsequent_build_ms": 18.7928,
+                "subsequent_build_allocated_bytes": 483368,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2706492698,
+              "cpu_ns": 4585512000,
+              "max_rss_kib": 168708
+            }
+          }
+        },
+        {
+          "order": [
+            "package",
+            "baseline"
+          ],
+          "package": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 568.7469,
+              "document_allocated_bytes": 425472,
+              "subsequent_build_ms": 47.993,
+              "subsequent_build_allocated_bytes": 486560,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 12.2716,
+                "document_allocated_bytes": 204984,
+                "subsequent_build_ms": 15.4233,
+                "subsequent_build_allocated_bytes": 478432,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 17.6143,
+                "document_allocated_bytes": 202656,
+                "subsequent_build_ms": 22.3147,
+                "subsequent_build_allocated_bytes": 503616,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 17.8697,
+                "document_allocated_bytes": 204352,
+                "subsequent_build_ms": 17.639,
+                "subsequent_build_allocated_bytes": 482000,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 12.5344,
+                "document_allocated_bytes": 200360,
+                "subsequent_build_ms": 27.5257,
+                "subsequent_build_allocated_bytes": 488184,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 11.3852,
+                "document_allocated_bytes": 208960,
+                "subsequent_build_ms": 20.8523,
+                "subsequent_build_allocated_bytes": 481304,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 11.2973,
+                "document_allocated_bytes": 205608,
+                "subsequent_build_ms": 23.6708,
+                "subsequent_build_allocated_bytes": 503952,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2979873927,
+              "cpu_ns": 4532343000,
+              "max_rss_kib": 164056
+            }
+          },
+          "baseline": {
+            "roslyn": "5.9.0.0",
+            "runtime": "10.0.16",
+            "processors": 4,
+            "warmup_edits": 3,
+            "initial": {
+              "clock": false,
+              "document_ms": 487.3109,
+              "document_allocated_bytes": 378008,
+              "subsequent_build_ms": 35.9006,
+              "subsequent_build_allocated_bytes": 544752,
+              "diagnostics": 2
+            },
+            "edits": [
+              {
+                "clock": true,
+                "document_ms": 10.0233,
+                "document_allocated_bytes": 199144,
+                "subsequent_build_ms": 16.3176,
+                "subsequent_build_allocated_bytes": 484520,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 7.6102,
+                "document_allocated_bytes": 203392,
+                "subsequent_build_ms": 22.5257,
+                "subsequent_build_allocated_bytes": 487072,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 14.1617,
+                "document_allocated_bytes": 202016,
+                "subsequent_build_ms": 13.3326,
+                "subsequent_build_allocated_bytes": 487304,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 11.0361,
+                "document_allocated_bytes": 201824,
+                "subsequent_build_ms": 14.8419,
+                "subsequent_build_allocated_bytes": 506872,
+                "diagnostics": 2
+              },
+              {
+                "clock": true,
+                "document_ms": 7.9203,
+                "document_allocated_bytes": 203936,
+                "subsequent_build_ms": 22.5871,
+                "subsequent_build_allocated_bytes": 485304,
+                "diagnostics": 2
+              },
+              {
+                "clock": false,
+                "document_ms": 9.5699,
+                "document_allocated_bytes": 208880,
+                "subsequent_build_ms": 12.95,
+                "subsequent_build_allocated_bytes": 487520,
+                "diagnostics": 2
+              }
+            ],
+            "precancelled": true,
+            "concurrent_snapshots": 4,
+            "process": {
+              "elapsed_ns": 2185424963,
+              "cpu_ns": 3556674000,
+              "max_rss_kib": 163564
+            }
+          }
+        }
+      ],
+      "summary": {
+        "process": {
+          "elapsed_ns": {
+            "baseline": 2321507602.5,
+            "candidate": 2791282807.0,
+            "paired_percent": 13.849927104707426,
+            "pairs_lower": 0
+          },
+          "cpu_ns": {
+            "baseline": 3737056000.0,
+            "candidate": 4540534000.0,
+            "paired_percent": 19.07222424137207,
+            "pairs_lower": 0
+          },
+          "max_rss_kib": {
+            "baseline": 165412.0,
+            "candidate": 168308.0,
+            "paired_percent": 0.6734473715493738,
+            "pairs_lower": 2
+          }
+        },
+        "initial": {
+          "document_ms": {
+            "baseline": 478.90285,
+            "candidate": 561.24915,
+            "paired_percent": 18.858649917407043,
+            "pairs_lower": 1
+          },
+          "subsequent_build_ms": {
+            "baseline": 36.381699999999995,
+            "candidate": 44.5869,
+            "paired_percent": 11.88182064714196,
+            "pairs_lower": 3
+          },
+          "document_allocated_bytes": {
+            "baseline": 416068.0,
+            "candidate": 431432.0,
+            "paired_percent": 12.290284733542922,
+            "pairs_lower": 1
+          },
+          "subsequent_build_allocated_bytes": {
+            "baseline": 497096.0,
+            "candidate": 489708.0,
+            "paired_percent": -1.4517380851566397,
+            "pairs_lower": 4
+          }
+        },
+        "edits": {
+          "document_ms": {
+            "baseline": 12.205775000000001,
+            "candidate": 14.145575000000001,
+            "paired_percent": 25.16876061061062,
+            "pairs_lower": 2
+          },
+          "subsequent_build_ms": {
+            "baseline": 17.299625,
+            "candidate": 24.103925,
+            "paired_percent": 29.738132818005457,
+            "pairs_lower": 0
+          },
+          "document_allocated_bytes": {
+            "baseline": 202526.0,
+            "candidate": 201434.0,
+            "paired_percent": -1.1012787392328027,
+            "pairs_lower": 5
+          },
+          "subsequent_build_allocated_bytes": {
+            "baseline": 489630.0,
+            "candidate": 488028.0,
+            "paired_percent": -0.20654603484535627,
+            "pairs_lower": 4
+          }
+        }
+      }
+    }
+  }
+}
