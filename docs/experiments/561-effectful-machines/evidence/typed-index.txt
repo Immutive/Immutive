@@ -1,0 +1,11 @@
+Plan: Publication { Destination = 社内, Content = 月次報告 }
+Typed input, plan and receipt survived restart; changed destination conflicted.
+Report: 24 typed steps match handwritten decisions.
+Report switch p50=94.1 p95=181.2 ns/step; 1792000 bytes/batch
+Report spec p50=126.4 p95=238.7 ns/step; 1792000 bytes/batch
+Station: 45 typed steps match handwritten decisions.
+Station switch p50=34.5 p95=51.4 ns/step; 0 bytes/batch
+Station spec p50=94.9 p95=110.7 ns/step; 0 bytes/batch
+Typed vs enum: 24 report and 45 device steps matched. Ticket 43 succeeded, stale 42 refused.
+All types present but Ready(2) omitted: closed graph misses a reachable state.
+Device file reopened twice: stale reply rejected, started once with ticket 2.

@@ -34,7 +34,7 @@ public readonly record struct Intent<E> where E : notnull
 public static class Machine
 {
     public static Commands<S,I,E> Commands<S,I,E>(S initial, Func<S,bool>? isValid = null)
-        where S : notnull where I : class where E : notnull => new(initial, ImmutableDictionary<Type,Commands<S,I,E>.Case>.Empty, isValid);
+        where S : notnull where I : class where E : notnull => new(initial, [], isValid);
 
     public static Spec<S,I,E> Define<S,I,E>(S initial, Func<S,bool>? isValid = null)
         where S : notnull where I : struct, Enum where E : notnull => new(initial, [], isValid);
