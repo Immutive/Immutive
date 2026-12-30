@@ -20,6 +20,7 @@ await References.Run(references, analyzers);
 await FrameworkValues.Run(references, analyzers);
 await Flow.Run(references, analyzers);
 await GenericCalls.Run(references, analyzers, Intercept);
+await DecisionValues.Run(references, analyzers);
 await Editing.Run(references, analyzers);
 await Defaults.Run(references, analyzers);
 await Members.Run(references, analyzers);

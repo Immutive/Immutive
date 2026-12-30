@@ -1,4 +1,4 @@
-"""Compare clean builds with no Purity, beta.4 and the current candidate."""
+"""Compare clean builds with no Purity, beta.5 and the current candidate."""
 import argparse
 from hashlib import sha256
 from itertools import permutations
@@ -25,7 +25,13 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def immutable(temp):
+def immutable(temp, companion=None):
+    if companion is not None:
+        # Use the same analyzer and generator even across separate invocations.
+        if companion.name != COMPANION + ".Analyzers.dll" or not companion.is_file():
+            raise ValueError("Expected a trusted Immutive.Immutability.Analyzers.dll")
+        return shutil.copyfile(companion, temp / companion.name)
+
     # Resolve the same sibling source used by the snapshot tests once, outside
     # the measurements. The three builds all load this analyzer and generator.
     output = temp / "sibling"
@@ -136,24 +142,28 @@ def measure(temp, runners, size, rounds):
             "within_10_percent": stats["elapsed_ns"]["package_over_control"]["median"] <= 1.10, "roslyn": roslyn}
 
 
-def compare(temp, package, baseline, rounds):
+def compare(temp, package, baseline, rounds, companion=None):
     perf.setup(temp)
     runners, versions = {}, {}
-    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.4")
+    runners["baseline"], versions["baseline"] = perf.install(temp, baseline, "baseline", "1.0.0-beta.5")
     runners["package"], versions["package"] = perf.install(temp, package)
-    sibling = immutable(temp)
+    sibling = immutable(temp, companion)
+    fixed = digest(sibling)
     workloads = []
     for size in (*perf.SIZES, None):
         workload = measure(temp, runners, size, rounds)
         workloads.append(workload)
         report = workload["summary"]["elapsed_ns"]
         print(workload["name"], {k: round(v["median"], 4) for k, v in report.items() if "_over_" in k}, flush=True)
+    if fixed != digest(sibling) or (companion is not None and fixed != digest(companion)):
+        raise ValueError("Companion changed during measurement")
     if digest(package) != versions["package"]["package_sha256"] or digest(baseline) != versions["baseline"]["package_sha256"]:
         raise ValueError("Package changed during measurement")
     return {"id": perf.PRODUCT, "versions": versions, "sdk": perf.SDK, "os": platform.platform(),
             "architecture": platform.machine(), "rounds": rounds, "warmups": 1, "build": ["dotnet", *perf.BUILD],
             "legacy": {"source_sha256": digest(LEGACY / "examples/LegacyOrders/Order.cs"),
-                       "immutability_sha256": digest(sibling), "PURE003_build_severity": "default"},
+                       "immutability_sha256": fixed, "provided": companion is not None,
+                       "PURE003_build_severity": "default"},
             "workloads": workloads}
 
 
@@ -161,15 +171,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--companion", type=Path, help="Reuse a trusted Immutive.Immutability.Analyzers.dll")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--rounds", type=int, default=6)
     args = parser.parse_args()
     if not sys.platform.startswith("linux") or args.rounds < 6 or args.rounds % len(ORDERS):
         parser.error("Use Linux and a positive multiple of six rounds")
-    if args.out.resolve() in (args.package.resolve(), args.baseline.resolve()):
+    if any(args.out.resolve() == path.resolve() for path in (args.package, args.baseline, args.companion) if path):
         parser.error("Choose a separate report path")
     os.environ.update(DOTNET_CLI_UI_LANGUAGE="en-US", DOTNET_NOLOGO="1", DOTNET_CLI_TELEMETRY_OPTOUT="1",
                       DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE="1", DOTNET_CLI_USE_MSBUILD_SERVER="0")
     with tempfile.TemporaryDirectory() as directory:
-        result = compare(Path(directory), args.package.resolve(), args.baseline.resolve(), args.rounds)
+        result = compare(Path(directory), args.package.resolve(), args.baseline.resolve(), args.rounds, args.companion)
     args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

@@ -18,7 +18,7 @@ Immutive は、利用者が目的を安全かつ高効率に達成できるソ�
 | Invariants | 条件を満たすモデルだけを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/Immutive/Invariants/ja/) |
 | ValueCollections | 不変コレクションを中身で比べる | [ガイド](https://immutive.github.io/Immutive/ValueCollections/ja/) ・ [API](https://immutive.github.io/Immutive/ValueCollections/ja/api/) ・ [実行例](products/ValueCollections/examples/QuickStart/) |
 | Immutability | データ構造の不変性をビルドの合格条件にする | [ガイド](https://immutive.github.io/Immutive/Immutability/ja/) ・ [診断一覧](products/Immutability/README.ja.md) ・ [試作との対応](docs/immutability-gap.md) |
-| Purity（alpha） | C# の計算に隠れた入力や副作用を見つける | [ローカルで試す](products/Purity/README.ja.md) ・ [実行例](products/Purity/examples/QuickStart/) |
+| Purity（ローカル検証用 beta） | C# の計算に隠れた入力や副作用を見つける | [ローカルで試す](products/Purity/README.ja.md) ・ [実行例](products/Purity/examples/QuickStart/) |
 
 **5製品の開発先はこのリポジトリです。** Purity はソースから試せる開発版です。 [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。旧 StructuralView 0.4.0 と ValueCollections 1.0.1・1.0.2 は NuGet.org で一覧非表示・非推奨です。次の安定版は [製品別の GitHub Releases](https://github.com/Immutive/Immutive/releases) で案内します。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
 

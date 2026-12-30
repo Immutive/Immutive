@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 The example prints `Tax: 800 cents`, `Duration: 480 minutes`, `Name: Ada Lovelace` and `Code and unit check: True`. For another C# project, restore from your local feed and include this reference in an ItemGroup. The package contains a Roslyn analyzer and a generator for internal attributes. It adds no runtime DLL or dependency on other Immutive products.
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.5" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.6" PrivateAssets="all" />
 ```
 
 The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.
@@ -335,6 +335,14 @@ Eligible: True
 - A constructor can initialize its own readonly fields and automatic properties. An object initializer can assign an automatic `init` property on the fresh instance. The assigned expressions are checked too. Writing an external mutable static field produces PURE001. Custom `init` accessors, collection initializers, unverified base classes and types with finalizers remain unverified (PURE003).
 - Verified models and supported `ImmutableArray<T>` and `ImmutableList<T>` values can be locals and results. A custom getter may return an array, but separate reads cannot be assumed to identify the same array for LINQ guards. Reference types require a sealed class or sealed record in this compilation, the immutability selection above and verified storage. Each allocation has a distinct identity. Comparisons that rely on reference identity remain unverified. Sharing the returned instance may change behavior.
 
+### Return a typed decision in beta.6
+
+For example, a method returning `Decision<Order, SaveOrder>` can describe both the next order and the change to save. Mark the decision method with `[Pure]`. Let the caller perform the write.
+
+- For a `readonly struct` defined in this compilation with one to eight type arguments and no enclosing generic type, Purity checks the actual type arguments and the stored values. It can follow a factory that forwards its type arguments directly to another type and inspect the constructor it invokes. Reading a clock during construction produces PURE001.
+- Unavailable storage in a separate DLL, unresolved type arguments and mutable references can still produce PURE003. A call with concrete arguments can pass even when checking the generic factory itself under `[PureByDefault]` remains inconclusive.
+- Check whether `default` is a valid decision in your application. A pure operation can still throw. Enable PURE002 to see potential exceptions the analyzer can identify.
+
 ## Return updated line items as an immutable collection
 
 [ProjectionRules](examples/ProjectionRules/Program.cs) keeps lines with positive quantities and adds three to each quantity. The original order stays intact. This example treats an uninitialized input as an empty order. It uses Purity alone.
@@ -391,7 +399,7 @@ Review diagnostic changes when upgrading from alpha.7. Replace `extra` inside th
 
 Arbitrary `IEnumerable<T>` inputs, supplied arrays or spans, builders, indexed lambdas, custom comparers and escaping deferred results remain unverified. For PURE003, try enumerating external data at the caller and passing an immutable collection. Read a custom getter once into a local and check that same local before using it.
 
-## Count deliveries by date with 1.0.0-beta.5
+## Count deliveries by date with 1.0.0-beta.6
 
 [DeliveryRules](examples/DeliveryRules/Program.cs) counts two parcels per box on the requested day. Three and two boxes on February 29 give ten parcels. The four boxes on the next day do not contribute. An invalid index returns missing. The example uses Purity alone.
 
@@ -471,7 +479,7 @@ The analyzer recognizes direct construction of System.Exception, InvalidOperatio
 ## Scope and verification
 
 - Apply `Immutive.Purity.PureAttribute` to ordinary methods, instance constructors, properties, getters, lambdas, classes or structs. Other attributes with the same short name are ignored. The analyzer follows source helpers and supported getters in the current compilation even without the attribute.
-- Supported results include bool, the numeric and framework values above, string, enums and verified models. The analyzer accepts by-value scalars and the inputs described above. User-defined generic or cyclic models and unsupported field types remain unverified. The input check allows up to 256 model types and fields combined. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.
+- Supported results include bool, the numeric and framework values above, string, enums and verified models. The analyzer accepts by-value scalars and the inputs described above. Other generic models, cyclic models and unsupported field types remain unverified. The input check allows up to 256 model types, type arguments and fields combined. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.
 - Unsupported signatures, unrecognized external implementations, type initialization, recursive calls and exhausted analysis budgets produce PURE003. The limit per selected member or lambda is 4,096 visited operations and 128 levels of traversal. Each guard check follows by-value parameters with a budget of 256 traversal steps and 64 levels of logical nesting. An unproved condition can leave a diagnostic.
 - A clean result depends on running the analyzer without suppressions. It does not establish business correctness, justify caching or allow evaluation order to change. Keep runtime validation and tests.
 - Run `python3 -B eng/ci.py` from this directory to check diagnostics, the package contents and isolated consumers. The package targets Roslyn 4.14 or later. Use a fresh NuGet cache when rebuilding the same development version.
@@ -518,8 +526,8 @@ public static class Shipping
 
 This development candidate tests attribute names, arguments and targets, along with the IDs and default severities of PURE001 through PURE006. Diagnostic wording and analysis precision can change. Use IDs for automation. Tests cover Roslyn workspaces and an automated Linux VS Code session with the Microsoft C# extension, including unsaved edits, undo and the overflow fix. Other IDEs have yet to be tested.
 
-On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.5.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
+On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.6.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
 
-Add `--baseline /path/to/Immutive.Purity.1.0.0-beta.4.nupkg` with a trusted local build to run six balanced rounds with no Purity, beta.4 and beta.5. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
+Add `--baseline /path/to/Immutive.Purity.1.0.0-beta.5.nupkg` with a trusted local build to run six balanced rounds with no Purity, beta.5 and beta.6. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. To repeat a trial with the same binary, supply `--companion /path/to/Immutive.Immutability.Analyzers.dll` from a trusted build. Check `legacy.immutability_sha256` in both performance reports. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
 
 The quality report includes `census.json` for ordinary methods across four products. With a baseline, it compares the same inputs and writes `baseline-census.json`. Read primary reasons separately from overlapping signature features. These counts include methods that deliberately perform I/O or mutate state.

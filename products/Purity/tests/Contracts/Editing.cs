@@ -56,6 +56,7 @@ internal static class Editing
             throw new Exception("Fresh diagnostics failed after cancellation");
         Console.WriteLine("PASS Purity cancellation and retry");
         await SelectionEdits(framework, analyzers);
+        await StorageEdits(framework, analyzers);
         await SharedCalls(framework, analyzers);
         await MixedDocument(framework, analyzers);
 
@@ -142,6 +143,59 @@ internal static class Editing
             if (results.Any(d => d.Id != "PURE001") || !sites.SequenceEqual(expected))
                 throw new Exception($"Unexpected selection {selected}/{mutable}: {string.Join(", ", results)}");
         }
+    }
+
+    // Under the assembly default a plain stored value has no separate
+    // obligation, but a marker on the property or getter still opts in.
+    // Replace the policy file while keeping the generated tree identical.
+    private static async Task StorageEdits(PortableExecutableReference[] framework,
+        ImmutableArray<DiagnosticAnalyzer> analyzers)
+    {
+        var generated = CSharpSyntaxTree.ParseText("""
+            using Verify = Immutive.Purity.PureAttribute;
+            partial class Draft
+            {
+                public int Plain { get; set; }
+                [Verify] public int Price { get; set; }
+                public int Quantity { [Verify] get; set; }
+                public static int Time => System.Environment.TickCount;
+            }
+            static class Other { public static long Live() => System.Environment.TickCount64; }
+            """, path: "Model.g.cs");
+        var source = CSharpCompilation.Create("Storage", [generated], framework,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
+            source, out var template, out _);
+        foreach (bool selected in new[] { false, true, false })
+        {
+            var policy = CSharpSyntaxTree.ParseText($$"""
+                using Immutive.Purity;
+                [assembly: PureByDefault]
+                {{(selected ? "[Pure]" : "")}} partial class Draft
+                {
+                    public int Stored { get; set; }
+                }
+                """, path: "Draft.cs");
+            var compilation = template.AddSyntaxTrees(policy);
+            if (compilation.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+                throw new Exception("Invalid storage fixture");
+            var analysis = compilation.WithAnalyzers(analyzers);
+            var live = await analysis.GetAnalyzerSemanticDiagnosticsAsync(compilation.GetSemanticModel(generated),
+                null, CancellationToken.None);
+            var full = await analysis.GetAnalyzerDiagnosticsAsync();
+            string[] expected = selected
+                ? ["PURE003 Price", "PURE003 Quantity", "PURE001 System.Environment.TickCount"]
+                : ["PURE003 Price", "PURE003 Quantity"];
+            foreach (var results in new[] { live, full })
+            {
+                var sites = results.OrderBy(d => d.Location.SourceSpan.Start)
+                    .Select(d => d.Id + " " + d.Location.SourceTree?.GetText().ToString(d.Location.SourceSpan));
+                if (results.Any(d => d.Location.SourceTree != generated || d.Severity != DiagnosticSeverity.Error) ||
+                    !sites.SequenceEqual(expected))
+                    throw new Exception($"Unexpected storage selection for {selected}: {string.Join(", ", results)}");
+            }
+        }
+        Console.WriteLine("PASS Purity stored getters and edited partial markers in generated code");
     }
 
     // Encounter a completed helper on both edges of a diamond, then the

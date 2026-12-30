@@ -155,13 +155,13 @@ internal sealed partial class Inspection
         var type = target.Member.ContainingType;
         bool own = owner.MethodKind == MethodKind.Constructor &&
             receiver.ReferenceKind == InstanceReferenceKind.ContainingTypeInstance &&
-            SymbolEqualityComparer.Default.Equals(type, owner.ContainingType);
+            SymbolEqualityComparer.Default.Equals(type, owner.ContainingType.OriginalDefinition);
         bool fresh = receiver.ReferenceKind == InstanceReferenceKind.ImplicitReceiver &&
             assignment.Parent is IObjectOrCollectionInitializerOperation { Parent: IObjectCreationOperation or IWithOperation } init &&
             SymbolEqualityComparer.Default.Equals(type, init.Type);
         if (!own && !fresh) return false;
         if (target.Member is IFieldSymbol field)
-            return own && field.IsReadOnly && !field.IsStatic && Row(type);
+            return own && field.IsReadOnly && !field.IsStatic && Row(owner.ContainingType);
         if (target.Member is not IPropertySymbol { IsIndexer: false } property) return false;
         if (property.SetMethod is not { } setter) return own && StoredProperty(property);
 
@@ -177,7 +177,7 @@ internal sealed partial class Inspection
     }
 
     // No user Deconstruct, conversion, setter or receiver may be hidden by
-    // skipping the left side. Visit the entire tuple on the right as usual.
+    // skipping the left side. Visit each expression on the right.
     private bool InitializeTuple(IDeconstructionAssignmentOperation assignment, IMethodSymbol owner)
     {
         // Roslyn inserts an identity conversion to erase inferred tuple
@@ -194,7 +194,7 @@ internal sealed partial class Inspection
         {
             if (targets.Elements[i] is not IMemberReferenceOperation
                     { Instance: IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } } slot ||
-                !SymbolEqualityComparer.Default.Equals(slot.Member.ContainingType, owner.ContainingType) ||
+                !SymbolEqualityComparer.Default.Equals(slot.Member.ContainingType, owner.ContainingType.OriginalDefinition) ||
                 !SymbolEqualityComparer.Default.Equals(slot.Type, values.Elements[i].Type) ||
                 slot.Member is not IFieldSymbol { IsStatic: false, IsReadOnly: true, RefKind: RefKind.None } &&
                 !(slot.Member is IPropertySymbol { IsIndexer: false, SetMethod: null } property && StoredProperty(property)))
@@ -205,6 +205,11 @@ internal sealed partial class Inspection
 
     private static IOperation.OperationList.Enumerator SkipTarget(IAssignmentOperation assignment)
     {
+        // InitializeTuple already checked exact field types and excluded
+        // element conversions. The tuple itself can still contain open type
+        // parameters, so visit each bound expression directly.
+        if (assignment is IDeconstructionAssignmentOperation tuple)
+            return (tuple.Value is IConversionOperation cast ? cast.Operand : tuple.Value).ChildOperations.GetEnumerator();
         var children = assignment.ChildOperations.GetEnumerator();
         children.MoveNext(); // Target, then Value (including the bound conversion).
         return children;
