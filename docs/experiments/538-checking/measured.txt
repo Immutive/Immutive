@@ -1,0 +1,13 @@
+Blind proposal: 3 states, 9 steps, safety=Satisfied, availability=Satisfied, recovery=Satisfied
+Closed graphs, without Edit=Satisfied, with Edit=Violated
+Edit 6 inputs, 3 states, 18 steps, 2 accepted
+Import 5 inputs, 3 states, 15 steps, 2 accepted
+Device 22 inputs, 9 states, 198 steps, 36 accepted
+Report 113 inputs, 3 states, 339 steps, 123 accepted
+states,method,p50_us,p95_us,bytes
+10,dense,0.80,0.90,320
+10,general,7.40,17.30,6496
+1000,dense,88.30,311.80,20120
+1000,general,361.30,2671.50,745568
+10000,dense,1076.80,4248.30,200120
+10000,general,8281.90,14909.00,6178912
