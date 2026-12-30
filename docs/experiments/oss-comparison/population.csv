@@ -1,0 +1,1114 @@
+repository,number,merged_at,files,cs,eligible,reason
+umbraco/Umbraco-CMS,23650,2026-09-01T00:41:32Z,31,0,0,no C# changes
+umbraco/Umbraco-CMS,23664,2026-09-01T10:22:19Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23795,2026-09-01T10:27:51Z,5,5,0,results or ordering only
+umbraco/Umbraco-CMS,23685,2026-09-01T12:50:57Z,19,17,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23046,2026-09-01T14:26:34Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23803,2026-09-02T05:52:50Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,23802,2026-09-02T06:32:44Z,21,0,0,no C# changes
+umbraco/Umbraco-CMS,23800,2026-09-02T09:35:29Z,4,4,1,Decimal facet parsing across cultures
+umbraco/Umbraco-CMS,23801,2026-09-02T09:35:37Z,21,21,1,Boot-time role check before database writes
+umbraco/Umbraco-CMS,23333,2026-09-02T10:46:01Z,75,0,0,no C# changes
+umbraco/Umbraco-CMS,23690,2026-09-02T14:21:47Z,21,21,0,storage or representation only
+umbraco/Umbraco-CMS,23817,2026-09-03T05:36:39Z,19,18,1,Accept explicit database command timeout
+umbraco/Umbraco-CMS,23825,2026-09-03T09:27:00Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,23837,2026-09-03T12:48:17Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23836,2026-09-03T12:59:27Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23833,2026-09-03T13:56:09Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,23708,2026-09-03T15:25:02Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,23834,2026-09-04T03:28:17Z,5,5,1,Reject connection timeout as command timeout fallback
+umbraco/Umbraco-CMS,23844,2026-09-04T05:54:22Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,23848,2026-09-04T11:10:18Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23832,2026-09-04T12:47:39Z,31,0,0,no C# changes
+umbraco/Umbraco-CMS,23819,2026-09-04T13:05:15Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,23797,2026-09-04T13:16:52Z,20,0,0,no C# changes
+umbraco/Umbraco-CMS,23849,2026-09-05T10:48:33Z,5,5,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23842,2026-09-07T03:52:33Z,6,6,1,Report lock timeout via lock-specific failure
+umbraco/Umbraco-CMS,23857,2026-09-07T05:55:46Z,3,2,0,build or maintenance
+umbraco/Umbraco-CMS,23858,2026-09-07T06:15:07Z,3,2,0,duplicate of #23857
+umbraco/Umbraco-CMS,23850,2026-09-07T08:07:31Z,11,11,1,Honor culture selection in branch publishing
+umbraco/Umbraco-CMS,23694,2026-09-07T08:38:20Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23845,2026-09-07T08:52:42Z,10,10,0,lifecycle or concurrency only
+umbraco/Umbraco-CMS,23854,2026-09-07T10:19:02Z,6,6,1,Allow database creation with dot-prefixed LocalDB directories
+umbraco/Umbraco-CMS,23859,2026-09-07T14:49:43Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23870,2026-09-08T07:03:41Z,7,7,1,Recognize block markup carrying data-key
+umbraco/Umbraco-CMS,23723,2026-09-08T10:24:37Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23725,2026-09-08T10:44:03Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,23722,2026-09-08T10:57:15Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23856,2026-09-08T11:18:03Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,23860,2026-09-08T11:57:27Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,23873,2026-09-08T14:35:30Z,3,3,0,internal processing or performance
+umbraco/Umbraco-CMS,23667,2026-09-08T14:57:10Z,22,3,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23883,2026-09-09T09:06:24Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23874,2026-09-09T10:20:45Z,24,0,0,no C# changes
+umbraco/Umbraco-CMS,23878,2026-09-09T11:17:21Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,23876,2026-09-10T07:21:43Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,23812,2026-09-10T11:35:33Z,19,0,0,no C# changes
+umbraco/Umbraco-CMS,23855,2026-09-11T08:00:25Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,23666,2026-09-11T09:29:31Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,23899,2026-09-11T10:12:26Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,23594,2026-09-11T11:22:40Z,6,5,0,presentation or interaction without acceptance change
+umbraco/Umbraco-CMS,23796,2026-09-11T11:29:42Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23904,2026-09-11T15:05:55Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23891,2026-09-11T18:05:37Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23377,2026-09-14T05:25:08Z,51,0,0,no C# changes
+umbraco/Umbraco-CMS,23882,2026-09-14T06:00:52Z,4,4,1,Support dictionary key match mode setting
+umbraco/Umbraco-CMS,23888,2026-09-14T06:03:15Z,1,1,0,storage or representation only
+umbraco/Umbraco-CMS,23918,2026-09-14T06:10:06Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,23919,2026-09-14T06:11:10Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,23791,2026-09-14T06:48:57Z,3,3,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,23808,2026-09-14T06:49:28Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,23916,2026-09-14T10:00:49Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23910,2026-09-14T11:18:29Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23924,2026-09-14T14:40:43Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,23840,2026-09-15T09:02:32Z,11,2,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,22930,2026-09-15T10:07:49Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,23811,2026-09-15T11:17:26Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23805,2026-09-15T11:58:48Z,25,8,0,presentation or interaction without acceptance change
+umbraco/Umbraco-CMS,23915,2026-09-16T06:18:00Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,23880,2026-09-16T08:12:34Z,56,0,0,no C# changes
+umbraco/Umbraco-CMS,23929,2026-09-16T08:25:17Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23793,2026-09-16T13:01:37Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,23566,2026-09-16T13:05:43Z,7,7,1,Accept segment variants for publication on culture-varying documents
+umbraco/Umbraco-CMS,23712,2026-09-17T20:18:48Z,73,0,0,no C# changes
+umbraco/Umbraco-CMS,23949,2026-09-18T10:34:47Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,23952,2026-09-18T10:39:00Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,23953,2026-09-18T10:59:47Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23962,2026-09-18T17:47:03Z,1,1,0,only test or template C#
+umbraco/Umbraco-CMS,23961,2026-09-18T18:19:14Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,23943,2026-09-20T07:10:31Z,6,5,1,Permit URL writes across server roles
+umbraco/Umbraco-CMS,23960,2026-09-20T07:48:55Z,8,7,0,lifecycle or concurrency only
+umbraco/Umbraco-CMS,23965,2026-09-22T05:11:08Z,2,2,1,Reject stale block values at publication
+umbraco/Umbraco-CMS,23972,2026-09-22T07:47:27Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,23911,2026-09-23T08:29:05Z,609,371,0,internal processing or instrumentation
+umbraco/Umbraco-CMS,23195,2026-09-23T15:02:21Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,23872,2026-09-23T15:53:42Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23989,2026-09-24T00:24:19Z,5,5,0,internal processing or instrumentation
+umbraco/Umbraco-CMS,23990,2026-09-24T00:52:28Z,2,2,0,storage or representation only
+umbraco/Umbraco-CMS,23982,2026-09-24T09:59:39Z,15,0,0,no C# changes
+umbraco/Umbraco-CMS,23993,2026-09-24T10:28:00Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23992,2026-09-25T09:31:26Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,23994,2026-09-25T09:43:20Z,17,0,0,no C# changes
+umbraco/Umbraco-CMS,24002,2026-09-25T09:43:21Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,23974,2026-09-25T12:29:24Z,2,2,1,Reject legacy routes with unpublished ancestors
+umbraco/Umbraco-CMS,23871,2026-09-25T13:15:56Z,17,0,0,no C# changes
+umbraco/Umbraco-CMS,24004,2026-09-25T13:19:05Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,23970,2026-09-27T06:42:27Z,104,104,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24005,2026-09-28T07:16:46Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24007,2026-09-28T07:57:33Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23975,2026-09-28T08:10:50Z,64,0,0,no C# changes
+umbraco/Umbraco-CMS,24000,2026-09-28T08:16:43Z,21,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24008,2026-09-28T08:29:37Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24009,2026-09-28T09:00:47Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23966,2026-09-28T12:32:15Z,28,5,1,Report actual cause of unroutable publication
+umbraco/Umbraco-CMS,23557,2026-09-28T12:35:45Z,24,20,1,Accept image memory and concurrency settings
+umbraco/Umbraco-CMS,23755,2026-09-28T12:52:51Z,14,11,1,Diagnose unavailable in-memory models mode
+umbraco/Umbraco-CMS,24012,2026-09-28T14:27:15Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,23983,2026-09-28T15:09:33Z,29,0,0,no C# changes
+umbraco/Umbraco-CMS,23652,2026-09-28T15:14:06Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24018,2026-09-29T08:38:10Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23984,2026-09-29T09:19:55Z,6,6,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23706,2026-09-29T09:35:09Z,125,0,0,no C# changes
+umbraco/Umbraco-CMS,24001,2026-09-29T11:17:41Z,433,431,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23419,2026-09-29T12:26:38Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24013,2026-09-29T13:05:10Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,23980,2026-09-29T13:40:29Z,3,3,1,Accept URL upgrades and reject downgrades during detection
+umbraco/Umbraco-CMS,23865,2026-09-29T15:50:53Z,13,0,0,no C# changes
+umbraco/Umbraco-CMS,23973,2026-09-29T22:33:49Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,23170,2026-09-30T10:13:32Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,24019,2026-09-30T15:05:54Z,30,0,0,no C# changes
+umbraco/Umbraco-CMS,24029,2026-09-30T15:59:42Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24026,2026-09-30T16:26:22Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24015,2026-10-01T02:32:18Z,433,398,0,build or maintenance
+umbraco/Umbraco-CMS,24040,2026-10-01T06:54:44Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24030,2026-10-01T13:57:55Z,19,0,0,no C# changes
+umbraco/Umbraco-CMS,24031,2026-10-01T13:58:14Z,14,0,0,no C# changes
+umbraco/Umbraco-CMS,24051,2026-10-01T14:33:53Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24043,2026-10-01T15:53:18Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,23830,2026-10-02T01:56:41Z,17,17,0,storage or representation only
+umbraco/Umbraco-CMS,24060,2026-10-02T07:27:56Z,1,1,0,only test or template C#
+umbraco/Umbraco-CMS,23967,2026-10-02T07:57:31Z,5,5,1,Exclude aliases of unpublished documents
+umbraco/Umbraco-CMS,24044,2026-10-02T08:41:55Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24063,2026-10-02T10:29:20Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24057,2026-10-02T10:58:41Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,24069,2026-10-02T12:53:25Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24054,2026-10-02T13:48:39Z,13,4,0,only test or template C#
+umbraco/Umbraco-CMS,24038,2026-10-02T14:56:16Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,23996,2026-10-02T14:59:56Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24077,2026-10-02T15:52:32Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24056,2026-10-02T18:06:53Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24089,2026-10-05T02:03:03Z,64,63,0,internal processing or instrumentation
+umbraco/Umbraco-CMS,24086,2026-10-05T05:41:02Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24087,2026-10-05T05:41:40Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24092,2026-10-05T06:01:33Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24067,2026-10-05T06:03:21Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23060,2026-10-05T07:15:53Z,192,76,1,Scope segment input by culture and property
+umbraco/Umbraco-CMS,24010,2026-10-05T07:21:20Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24091,2026-10-05T08:08:07Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24034,2026-10-05T08:28:00Z,28,27,0,internal processing or performance
+umbraco/Umbraco-CMS,24059,2026-10-05T09:32:18Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,23853,2026-10-05T09:33:44Z,317,143,0,storage or representation only
+umbraco/Umbraco-CMS,24081,2026-10-05T09:39:35Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24097,2026-10-05T09:43:17Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24079,2026-10-05T12:13:10Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24082,2026-10-05T15:28:35Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24085,2026-10-05T16:04:51Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24090,2026-10-05T17:04:15Z,6,6,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23739,2026-10-05T18:07:01Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,23752,2026-10-05T19:55:49Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24076,2026-10-06T02:30:17Z,4,4,0,internal processing or performance
+umbraco/Umbraco-CMS,24102,2026-10-06T05:23:08Z,2,2,1,Accept cleared element picker as empty
+umbraco/Umbraco-CMS,24075,2026-10-06T06:52:49Z,16,0,0,no C# changes
+umbraco/Umbraco-CMS,23955,2026-10-06T07:37:33Z,62,25,0,build or maintenance
+umbraco/Umbraco-CMS,24111,2026-10-06T08:30:13Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24053,2026-10-06T08:54:26Z,15,15,0,internal processing or performance
+umbraco/Umbraco-CMS,23613,2026-10-06T09:35:15Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24105,2026-10-06T09:41:23Z,54,0,0,no C# changes
+umbraco/Umbraco-CMS,23826,2026-10-06T09:51:47Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23778,2026-10-06T10:15:37Z,2,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24110,2026-10-06T11:29:35Z,1,1,0,only test or template C#
+umbraco/Umbraco-CMS,23997,2026-10-06T11:40:16Z,13,0,0,no C# changes
+umbraco/Umbraco-CMS,23699,2026-10-06T11:50:16Z,34,29,1,Report both save and publication outcomes
+umbraco/Umbraco-CMS,24113,2026-10-06T12:30:39Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24106,2026-10-06T13:35:39Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,23353,2026-10-06T14:25:31Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,23995,2026-10-06T15:39:31Z,2,2,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24068,2026-10-06T15:41:21Z,4,4,0,results or ordering only
+umbraco/Umbraco-CMS,23676,2026-10-06T17:32:58Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,24109,2026-10-07T02:54:59Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23756,2026-10-07T05:25:16Z,13,10,1,Resolve default models mode by installed package
+umbraco/Umbraco-CMS,24120,2026-10-07T08:21:34Z,5,4,1,Adapt no-auth response to endpoint
+umbraco/Umbraco-CMS,24099,2026-10-07T11:06:27Z,7,7,1,Validate segments before publish
+umbraco/Umbraco-CMS,24101,2026-10-07T13:07:52Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24047,2026-10-07T13:31:07Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24100,2026-10-07T14:06:27Z,11,11,0,storage or representation only
+umbraco/Umbraco-CMS,24125,2026-10-07T14:12:01Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24121,2026-10-07T14:19:52Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23818,2026-10-07T14:53:53Z,10,5,0,results or ordering only
+umbraco/Umbraco-CMS,23522,2026-10-07T14:58:03Z,29,4,1,Allow child type choices beyond first page
+umbraco/Umbraco-CMS,23348,2026-10-07T14:59:40Z,36,7,1,Accept user type filter
+umbraco/Umbraco-CMS,23935,2026-10-07T15:02:29Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24128,2026-10-07T15:04:40Z,2,2,1,Permit backoffice boot without website rendering
+umbraco/Umbraco-CMS,24114,2026-10-07T17:10:34Z,146,146,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24108,2026-10-08T09:29:17Z,67,0,0,no C# changes
+umbraco/Umbraco-CMS,24135,2026-10-08T13:12:28Z,15,0,0,no C# changes
+umbraco/Umbraco-CMS,23938,2026-10-08T14:01:33Z,70,8,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24042,2026-10-08T14:09:55Z,28,20,1,Diagnose unavailable email service
+umbraco/Umbraco-CMS,23646,2026-10-08T14:16:53Z,15,6,1,Honor server debug flag for profiling
+umbraco/Umbraco-CMS,24136,2026-10-08T14:45:48Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24142,2026-10-08T14:57:38Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24070,2026-10-08T15:14:45Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24093,2026-10-08T16:18:56Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24055,2026-10-08T20:18:12Z,85,0,0,no C# changes
+umbraco/Umbraco-CMS,24137,2026-10-09T07:24:05Z,9,5,0,only test or template C#
+umbraco/Umbraco-CMS,24143,2026-10-09T08:43:12Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,23375,2026-10-09T10:14:29Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,24147,2026-10-09T10:53:24Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24155,2026-10-09T11:51:59Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24154,2026-10-09T11:56:45Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24151,2026-10-09T11:59:33Z,221,33,0,branch integration
+umbraco/Umbraco-CMS,24144,2026-10-09T12:01:53Z,25,25,1,Accept single block and block list data interchangeably
+umbraco/Umbraco-CMS,24126,2026-10-09T12:05:24Z,7,7,0,storage or representation only
+umbraco/Umbraco-CMS,24152,2026-10-09T12:24:42Z,9,9,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,23422,2026-10-12T05:39:59Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24148,2026-10-12T07:05:03Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24156,2026-10-12T07:19:33Z,19,16,0,branch integration
+umbraco/Umbraco-CMS,24022,2026-10-12T07:32:03Z,191,67,1,Add group permission for invariant edits
+umbraco/Umbraco-CMS,23788,2026-10-12T07:44:16Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,23736,2026-10-12T08:45:01Z,14,8,1,Support batch element requests
+umbraco/Umbraco-CMS,24169,2026-10-12T12:43:37Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,23933,2026-10-12T14:00:01Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24167,2026-10-12T15:45:20Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24172,2026-10-12T16:06:59Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24166,2026-10-12T16:33:11Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24165,2026-10-12T16:49:35Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24178,2026-10-12T17:09:27Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24164,2026-10-13T06:55:40Z,10,10,1,Ignore value order in pending publication detection
+umbraco/Umbraco-CMS,24158,2026-10-13T08:05:14Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24159,2026-10-13T08:11:07Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24185,2026-10-13T09:14:35Z,2,2,1,Allow deletion of languages with pending schedules
+umbraco/Umbraco-CMS,24177,2026-10-13T11:16:34Z,27,27,0,build or maintenance
+umbraco/Umbraco-CMS,24161,2026-10-13T13:52:49Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24134,2026-10-13T15:55:31Z,23,23,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23675,2026-10-14T09:21:51Z,11,6,1,Allow version retrieval for segment-only content
+umbraco/Umbraco-CMS,24171,2026-10-14T09:57:41Z,9,8,0,storage or representation only
+umbraco/Umbraco-CMS,23999,2026-10-14T14:09:08Z,18,0,0,no C# changes
+umbraco/Umbraco-CMS,24175,2026-10-14T17:09:42Z,9,9,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24094,2026-10-14T17:18:53Z,3,3,0,storage or representation only
+umbraco/Umbraco-CMS,24212,2026-10-15T07:36:10Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24213,2026-10-15T07:36:24Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24205,2026-10-15T08:04:42Z,12,12,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24214,2026-10-15T11:19:02Z,10,4,0,build or maintenance
+umbraco/Umbraco-CMS,24216,2026-10-15T12:59:15Z,2,2,1,Treat absent facet bounds as unbounded
+umbraco/Umbraco-CMS,24119,2026-10-15T15:32:05Z,9,5,1,Handle discriminated sort and facet inputs
+umbraco/Umbraco-CMS,23625,2026-10-15T15:33:56Z,40,0,0,no C# changes
+umbraco/Umbraco-CMS,23436,2026-10-15T17:35:15Z,23,8,0,duplicate of #23736
+umbraco/Umbraco-CMS,23905,2026-10-16T09:45:00Z,38,28,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23906,2026-10-16T09:45:02Z,174,94,1,Gate blueprint operations by user and group
+umbraco/Umbraco-CMS,23907,2026-10-16T09:45:04Z,18,9,1,Allow target folder selection for blueprints
+umbraco/Umbraco-CMS,23908,2026-10-16T09:45:05Z,39,13,1,Enforce blueprint document type eligibility
+umbraco/Umbraco-CMS,24021,2026-10-16T09:45:07Z,13,0,0,no C# changes
+umbraco/Umbraco-CMS,24080,2026-10-17T07:29:07Z,29,22,1,Configure extraction of text from indexed file types
+umbraco/Umbraco-CMS,24215,2026-10-17T12:32:07Z,5,5,0,duplicate of #23967
+umbraco/Umbraco-CMS,24204,2026-10-17T13:16:50Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,24195,2026-10-17T13:30:03Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,24226,2026-10-17T13:34:46Z,2,2,1,Allow referenced DTO in ForUpdate query
+umbraco/Umbraco-CMS,24209,2026-10-17T16:18:28Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24208,2026-10-17T17:05:56Z,2,2,0,results or ordering only
+umbraco/Umbraco-CMS,24233,2026-10-19T07:36:46Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24017,2026-10-19T07:50:29Z,41,31,0,storage or representation only
+umbraco/Umbraco-CMS,24232,2026-10-19T07:51:10Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,23841,2026-10-19T08:09:34Z,3,3,0,storage or representation only
+umbraco/Umbraco-CMS,24206,2026-10-19T08:38:39Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23637,2026-10-19T13:05:26Z,120,58,1,Accept folder moves across supported trees
+umbraco/Umbraco-CMS,24240,2026-10-19T15:02:35Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,24242,2026-10-19T15:25:09Z,32,0,0,no C# changes
+umbraco/Umbraco-CMS,24241,2026-10-19T16:25:48Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24221,2026-10-20T07:24:44Z,15,0,0,no C# changes
+umbraco/Umbraco-CMS,24140,2026-10-20T07:26:58Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24180,2026-10-20T07:29:06Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24181,2026-10-20T07:29:07Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24020,2026-10-20T07:31:10Z,13,0,0,no C# changes
+umbraco/Umbraco-CMS,24203,2026-10-20T08:14:16Z,20,20,0,build or maintenance
+umbraco/Umbraco-CMS,24220,2026-10-20T11:03:46Z,6,6,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24194,2026-10-20T18:35:51Z,15,0,0,no C# changes
+umbraco/Umbraco-CMS,24248,2026-10-20T19:55:28Z,16,0,0,no C# changes
+umbraco/Umbraco-CMS,24227,2026-10-21T08:54:21Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24189,2026-10-21T12:20:41Z,211,0,0,no C# changes
+umbraco/Umbraco-CMS,23665,2026-10-21T12:28:01Z,60,0,0,no C# changes
+umbraco/Umbraco-CMS,24251,2026-10-21T14:06:56Z,13,0,0,no C# changes
+umbraco/Umbraco-CMS,24197,2026-10-21T14:14:18Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,24275,2026-10-21T14:28:37Z,2,2,0,results or ordering only
+umbraco/Umbraco-CMS,24239,2026-10-21T14:29:32Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24222,2026-10-21T16:07:18Z,94,0,0,no C# changes
+umbraco/Umbraco-CMS,24269,2026-10-21T16:42:43Z,34,33,0,storage or representation only
+umbraco/Umbraco-CMS,23693,2026-10-21T16:47:34Z,75,27,1,Apply minimum item count only to populated lists
+umbraco/Umbraco-CMS,24270,2026-10-21T16:56:42Z,4,2,1,Report refused save as 403
+umbraco/Umbraco-CMS,23470,2026-10-21T17:54:02Z,118,77,1,Support range configuration for item limits
+umbraco/Umbraco-CMS,24282,2026-10-21T18:21:03Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24285,2026-10-21T20:21:26Z,7,7,0,build or maintenance
+umbraco/Umbraco-CMS,24083,2026-10-22T07:46:43Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,24257,2026-10-22T09:53:26Z,9,9,1,Resolve publication state after runtime language changes
+umbraco/Umbraco-CMS,24297,2026-10-22T17:51:00Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,23917,2026-10-23T05:41:36Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24293,2026-10-23T07:41:25Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24295,2026-10-23T12:52:38Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24302,2026-10-23T13:53:59Z,3,3,0,internal processing or performance
+umbraco/Umbraco-CMS,24104,2026-10-23T15:57:13Z,27,16,1,Allow segment variants in elements
+umbraco/Umbraco-CMS,24311,2026-10-26T08:42:57Z,2,2,1,Preserve supplied tab and group aliases and ensure uniqueness
+umbraco/Umbraco-CMS,24315,2026-10-26T09:09:33Z,4,4,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24286,2026-10-26T09:16:06Z,19,0,0,no C# changes
+umbraco/Umbraco-CMS,24314,2026-10-26T11:41:21Z,15,15,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24313,2026-10-26T12:00:23Z,11,0,0,no C# changes
+umbraco/Umbraco-CMS,24305,2026-10-26T12:48:14Z,2,2,0,storage or representation only
+umbraco/Umbraco-CMS,24306,2026-10-26T13:28:05Z,4,4,0,storage or representation only
+umbraco/Umbraco-CMS,23619,2026-10-26T16:24:12Z,42,9,1,Accept multiple roots in dynamic queries
+umbraco/Umbraco-CMS,24247,2026-10-27T06:11:05Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24327,2026-10-27T09:05:34Z,2,2,0,presentation or interaction without acceptance change
+umbraco/Umbraco-CMS,24298,2026-10-27T09:16:39Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24219,2026-10-27T10:25:00Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24330,2026-10-27T10:31:23Z,20,0,0,no C# changes
+umbraco/Umbraco-CMS,24338,2026-10-27T10:47:15Z,2,2,1,Require startup rebuild despite intervening additions
+umbraco/Umbraco-CMS,24316,2026-10-27T11:35:22Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,24339,2026-10-27T11:36:53Z,10,5,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24344,2026-10-27T12:05:06Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24317,2026-10-27T13:53:56Z,1,1,0,lifecycle or concurrency only
+umbraco/Umbraco-CMS,23894,2026-10-27T14:21:00Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24332,2026-10-27T14:47:58Z,8,8,0,lifecycle or concurrency only
+umbraco/Umbraco-CMS,24342,2026-10-27T15:11:49Z,83,73,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,22795,2026-10-27T16:43:05Z,14,0,0,no C# changes
+umbraco/Umbraco-CMS,24352,2026-10-27T16:51:39Z,10,4,0,build or maintenance
+umbraco/Umbraco-CMS,24037,2026-10-27T18:35:18Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,24346,2026-10-28T11:03:52Z,4,4,1,Restrict element type choices outside library
+umbraco/Umbraco-CMS,24345,2026-10-28T14:36:53Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,24064,2026-10-28T14:38:11Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24190,2026-10-28T14:40:03Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,22956,2026-10-28T14:42:52Z,9,0,0,no C# changes
+umbraco/Umbraco-CMS,24174,2026-10-29T10:08:25Z,9,0,0,no C# changes
+umbraco/Umbraco-CMS,24382,2026-10-29T13:29:36Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,23998,2026-10-29T15:08:12Z,30,0,0,no C# changes
+umbraco/Umbraco-CMS,24376,2026-10-29T19:55:53Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24375,2026-10-29T19:58:50Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24078,2026-10-30T14:13:54Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24408,2026-11-02T07:08:42Z,1,1,0,only test or template C#
+umbraco/Umbraco-CMS,24400,2026-11-02T08:58:06Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24401,2026-11-02T08:59:00Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24351,2026-11-02T10:04:03Z,4,4,1,Restrict media upload matching to configured formats
+umbraco/Umbraco-CMS,24362,2026-11-02T10:42:43Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24262,2026-11-02T11:07:50Z,17,5,0,only test or template C#
+umbraco/Umbraco-CMS,24397,2026-11-02T12:49:21Z,2,2,0,lifecycle or concurrency only
+umbraco/Umbraco-CMS,24399,2026-11-02T12:53:19Z,7,7,0,lifecycle or concurrency only
+umbraco/Umbraco-CMS,24398,2026-11-02T13:19:50Z,2,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24396,2026-11-02T13:22:48Z,4,4,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24411,2026-11-02T14:45:58Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24130,2026-11-02T14:56:58Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,24425,2026-11-02T18:52:22Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24406,2026-11-03T06:28:52Z,2,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23895,2026-11-03T06:41:55Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24419,2026-11-03T08:17:13Z,24,0,0,no C# changes
+umbraco/Umbraco-CMS,24263,2026-11-03T08:19:06Z,12,3,0,internal processing or performance
+umbraco/Umbraco-CMS,24354,2026-11-03T09:17:48Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24378,2026-11-03T10:11:37Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24392,2026-11-03T10:56:42Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24264,2026-11-03T12:00:37Z,21,21,1,Support selective index loading setting
+umbraco/Umbraco-CMS,24417,2026-11-03T12:18:24Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23286,2026-11-03T13:09:02Z,11,0,0,no C# changes
+umbraco/Umbraco-CMS,24440,2026-11-03T15:45:52Z,4,4,1,Accept content headers and report delivery failures
+umbraco/Umbraco-CMS,24441,2026-11-03T17:02:52Z,5,5,1,Drop queued requests for deleted webhooks
+umbraco/Umbraco-CMS,24413,2026-11-03T20:18:36Z,3,3,0,results or ordering only
+umbraco/Umbraco-CMS,24448,2026-11-03T21:43:12Z,81,45,0,branch integration
+umbraco/Umbraco-CMS,24450,2026-11-04T07:48:22Z,80,35,0,branch integration
+umbraco/Umbraco-CMS,24432,2026-11-04T11:09:19Z,4,4,1,Resolve invariant numeric user IDs in all cultures
+umbraco/Umbraco-CMS,24439,2026-11-04T12:36:29Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24453,2026-11-04T14:44:05Z,4,1,0,only test or template C#
+umbraco/Umbraco-CMS,24452,2026-11-04T14:51:10Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24460,2026-11-04T14:58:41Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24458,2026-11-04T16:53:10Z,1,1,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24445,2026-11-04T17:59:26Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24456,2026-11-04T18:23:17Z,16,16,0,internal processing or performance
+umbraco/Umbraco-CMS,24444,2026-11-05T07:49:27Z,3,3,1,Return not found for unpublished public access pages
+umbraco/Umbraco-CMS,24467,2026-11-05T08:36:55Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,24421,2026-11-05T08:37:27Z,99,0,0,no C# changes
+umbraco/Umbraco-CMS,24466,2026-11-05T08:38:18Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,24470,2026-11-05T08:39:31Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24471,2026-11-05T08:42:39Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24245,2026-11-05T09:13:26Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24465,2026-11-05T10:29:04Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,24468,2026-11-05T11:59:50Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,24292,2026-11-05T12:18:18Z,42,42,0,lifecycle or concurrency only
+umbraco/Umbraco-CMS,24486,2026-11-05T18:36:13Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,24480,2026-11-06T06:26:24Z,3,3,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24349,2026-11-06T08:38:21Z,10,10,0,internal processing or instrumentation
+umbraco/Umbraco-CMS,24422,2026-11-06T08:54:45Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24489,2026-11-06T09:53:52Z,8,5,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24487,2026-11-06T12:00:37Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24493,2026-11-06T15:14:36Z,21,21,0,internal processing or performance
+umbraco/Umbraco-CMS,24505,2026-11-06T16:50:58Z,3,3,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24504,2026-11-06T16:51:20Z,2,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24502,2026-11-09T06:54:17Z,2,2,1,Resolve requested order by declared column case
+umbraco/Umbraco-CMS,24503,2026-11-09T07:57:15Z,2,2,0,results or ordering only
+umbraco/Umbraco-CMS,24512,2026-11-09T08:08:05Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24442,2026-11-09T09:25:57Z,6,6,1,Validate webhook header names and values on save
+umbraco/Umbraco-CMS,24518,2026-11-09T09:55:43Z,3,3,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24520,2026-11-09T11:08:44Z,8,7,1,Allow replacement credentials in configured providers
+umbraco/Umbraco-CMS,24515,2026-11-09T11:52:42Z,2,2,0,storage or representation only
+umbraco/Umbraco-CMS,24514,2026-11-09T12:44:06Z,3,3,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24521,2026-11-09T14:03:18Z,30,30,0,duplicate of #24493
+umbraco/Umbraco-CMS,24340,2026-11-09T14:05:48Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24501,2026-11-09T14:09:48Z,2,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24517,2026-11-09T15:49:23Z,6,4,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24532,2026-11-09T18:34:25Z,96,55,0,branch integration
+umbraco/Umbraco-CMS,24533,2026-11-09T22:44:21Z,104,55,0,branch integration
+umbraco/Umbraco-CMS,24522,2026-11-10T08:45:13Z,5,5,0,internal processing or performance
+umbraco/Umbraco-CMS,24357,2026-11-10T09:10:11Z,2,2,0,storage or representation only
+umbraco/Umbraco-CMS,24534,2026-11-10T09:13:49Z,6,6,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24365,2026-11-10T09:31:21Z,4,3,1,Recognize SQL Server versions 2022 and 2025
+umbraco/Umbraco-CMS,24336,2026-11-10T10:27:32Z,2,2,1,Normalize empty cropper input to null
+umbraco/Umbraco-CMS,24381,2026-11-10T11:56:12Z,22,0,0,no C# changes
+umbraco/Umbraco-CMS,24366,2026-11-10T12:33:06Z,43,3,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24484,2026-11-10T13:26:31Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24537,2026-11-10T13:54:05Z,6,6,0,duplicate of #24522
+umbraco/Umbraco-CMS,24544,2026-11-10T14:53:21Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24530,2026-11-10T15:11:06Z,2,2,0,results or ordering only
+umbraco/Umbraco-CMS,24540,2026-11-10T15:28:04Z,26,0,0,no C# changes
+umbraco/Umbraco-CMS,24237,2026-11-11T06:57:30Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24370,2026-11-11T07:19:17Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24371,2026-11-11T07:28:50Z,9,0,0,no C# changes
+umbraco/Umbraco-CMS,24058,2026-11-11T08:51:01Z,27,0,0,no C# changes
+umbraco/Umbraco-CMS,24554,2026-11-11T09:44:35Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24557,2026-11-11T10:14:29Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,24563,2026-11-11T12:52:01Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,24353,2026-11-11T13:50:04Z,52,0,0,no C# changes
+umbraco/Umbraco-CMS,24535,2026-11-11T14:20:18Z,16,0,0,no C# changes
+umbraco/Umbraco-CMS,24571,2026-11-11T14:20:18Z,10,4,0,build or maintenance
+umbraco/Umbraco-CMS,24561,2026-11-11T14:20:50Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24549,2026-11-11T15:40:07Z,15,15,0,results or ordering only
+umbraco/Umbraco-CMS,24572,2026-11-11T15:44:48Z,52,0,0,branch integration
+umbraco/Umbraco-CMS,24576,2026-11-11T16:10:16Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24575,2026-11-11T16:11:39Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24574,2026-11-11T16:12:20Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24569,2026-11-11T16:12:35Z,1,1,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24372,2026-11-11T16:16:56Z,78,77,1,Let installation rules reject schema operations
+umbraco/Umbraco-CMS,24389,2026-11-11T17:07:44Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,24578,2026-11-11T18:28:19Z,80,77,0,branch integration
+umbraco/Umbraco-CMS,24562,2026-11-11T19:38:35Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24580,2026-11-11T20:17:32Z,132,77,0,branch integration
+umbraco/Umbraco-CMS,24579,2026-11-11T20:18:49Z,3,3,1,Require both create and update for type import
+umbraco/Umbraco-CMS,24577,2026-11-11T20:22:07Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24565,2026-11-12T08:36:14Z,15,15,0,internal processing or performance
+umbraco/Umbraco-CMS,24581,2026-11-12T09:57:49Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24568,2026-11-12T10:34:37Z,39,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24573,2026-11-12T15:15:46Z,24,23,0,internal processing or performance
+umbraco/Umbraco-CMS,24510,2026-11-12T16:23:17Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24586,2026-11-13T08:29:15Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,21752,2026-11-13T08:39:01Z,57,0,0,no C# changes
+umbraco/Umbraco-CMS,24599,2026-11-13T08:43:04Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24587,2026-11-13T09:12:50Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24551,2026-11-13T10:05:38Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,24552,2026-11-13T11:54:01Z,5,5,0,results or ordering only
+umbraco/Umbraco-CMS,24604,2026-11-13T11:58:10Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24597,2026-11-13T14:28:31Z,7,7,1,Accept numeric migration expressions in different cultures
+umbraco/Umbraco-CMS,24600,2026-11-13T14:49:25Z,28,27,0,duplicate of #24573
+umbraco/Umbraco-CMS,24605,2026-11-13T16:33:25Z,262,109,0,branch integration
+umbraco/Umbraco-CMS,24606,2026-11-13T18:14:02Z,214,72,0,branch integration
+umbraco/Umbraco-CMS,24559,2026-11-14T09:37:24Z,4,4,1,Validate segments across additional publishing paths
+umbraco/Umbraco-CMS,24358,2026-11-14T13:48:09Z,1,1,0,storage or representation only
+umbraco/Umbraco-CMS,24612,2026-11-16T07:39:58Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,24607,2026-11-16T08:37:30Z,4,4,0,internal processing or performance
+umbraco/Umbraco-CMS,24611,2026-11-16T08:44:16Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24616,2026-11-16T08:44:31Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24472,2026-11-16T08:52:50Z,2,2,0,internal processing or instrumentation
+umbraco/Umbraco-CMS,24583,2026-11-16T09:36:20Z,11,11,0,internal processing or performance
+umbraco/Umbraco-CMS,24542,2026-11-16T09:37:03Z,5,5,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24619,2026-11-16T09:45:24Z,1,1,0,branch integration
+umbraco/Umbraco-CMS,24617,2026-11-16T10:21:45Z,10,2,0,only test or template C#
+umbraco/Umbraco-CMS,24543,2026-11-16T10:52:50Z,19,19,1,Enforce entity kind in shared cache lookup
+umbraco/Umbraco-CMS,24516,2026-11-16T11:32:01Z,5,5,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24621,2026-11-16T12:03:04Z,26,26,0,branch integration
+umbraco/Umbraco-CMS,24624,2026-11-16T12:15:49Z,5,5,1,Diagnose missing content type by ID
+umbraco/Umbraco-CMS,24623,2026-11-16T13:09:59Z,3,3,0,storage or representation only
+umbraco/Umbraco-CMS,24308,2026-11-16T13:52:15Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24634,2026-11-16T13:54:15Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24361,2026-11-16T15:02:55Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24483,2026-11-16T15:15:40Z,2,2,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24636,2026-11-16T17:08:25Z,20,8,0,branch integration
+umbraco/Umbraco-CMS,24644,2026-11-17T05:14:19Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24646,2026-11-17T05:46:10Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24548,2026-11-17T08:48:03Z,4,3,1,Allow provider-specific EF Core configurators
+umbraco/Umbraco-CMS,24603,2026-11-17T10:01:07Z,3,3,0,lifecycle or concurrency only
+umbraco/Umbraco-CMS,24550,2026-11-17T10:01:29Z,2,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24647,2026-11-17T10:15:51Z,8,8,0,results or ordering only
+umbraco/Umbraco-CMS,24485,2026-11-17T16:21:14Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,24622,2026-11-17T19:24:50Z,3,3,0,storage or representation only
+umbraco/Umbraco-CMS,24653,2026-11-18T09:03:47Z,16,16,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24642,2026-11-18T10:24:39Z,2,2,1,Retry failed read-only check without stopping host
+umbraco/Umbraco-CMS,24329,2026-11-18T10:45:54Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24496,2026-11-18T10:46:11Z,10,10,0,lifecycle or concurrency only
+umbraco/Umbraco-CMS,24672,2026-11-18T11:33:52Z,1,1,0,only test or template C#
+umbraco/Umbraco-CMS,24641,2026-11-18T11:50:45Z,18,18,0,internal processing or performance
+umbraco/Umbraco-CMS,24643,2026-11-18T11:54:36Z,2,2,0,storage or representation only
+umbraco/Umbraco-CMS,24618,2026-11-18T11:56:23Z,8,8,0,internal processing or performance
+umbraco/Umbraco-CMS,24671,2026-11-18T11:56:39Z,4,4,0,build or maintenance
+umbraco/Umbraco-CMS,24679,2026-11-18T12:29:44Z,19,1,0,only test or template C#
+umbraco/Umbraco-CMS,24596,2026-11-18T12:30:50Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24676,2026-11-18T13:52:44Z,2,2,0,only test or template C#
+umbraco/Umbraco-CMS,24673,2026-11-18T14:24:48Z,5,5,0,storage or representation only
+umbraco/Umbraco-CMS,24665,2026-11-18T14:25:52Z,3,3,0,storage or representation only
+umbraco/Umbraco-CMS,24662,2026-11-18T14:28:28Z,4,4,1,Reject variant creation without variants as bad request
+umbraco/Umbraco-CMS,24683,2026-11-18T15:09:44Z,2,2,0,only test or template C#
+umbraco/Umbraco-CMS,24684,2026-11-18T16:10:11Z,73,62,0,branch integration
+umbraco/Umbraco-CMS,24685,2026-11-18T16:11:31Z,96,72,0,branch integration
+umbraco/Umbraco-CMS,24687,2026-11-18T16:16:59Z,9,9,0,branch integration
+umbraco/Umbraco-CMS,24688,2026-11-18T16:29:41Z,11,10,0,branch integration
+umbraco/Umbraco-CMS,24689,2026-11-18T16:49:08Z,6,6,0,branch integration
+umbraco/Umbraco-CMS,24691,2026-11-18T16:50:44Z,23,22,0,branch integration
+umbraco/Umbraco-CMS,24355,2026-11-19T07:58:29Z,3,3,1,Stop expanding cyclic element references
+umbraco/Umbraco-CMS,24657,2026-11-19T08:10:30Z,7,7,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24555,2026-11-19T08:49:24Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,24680,2026-11-19T09:04:24Z,3,3,1,Recognize renamed media paths while indexing
+umbraco/Umbraco-CMS,24658,2026-11-19T09:23:48Z,22,22,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24651,2026-11-19T10:20:43Z,2,2,1,Mark thrown long-running operations failed
+umbraco/Umbraco-CMS,24700,2026-11-19T10:40:53Z,22,22,0,branch integration
+umbraco/Umbraco-CMS,24656,2026-11-19T11:08:51Z,3,3,0,storage or representation only
+umbraco/Umbraco-CMS,24659,2026-11-19T11:33:10Z,2,2,0,duplicate of #24658
+umbraco/Umbraco-CMS,24704,2026-11-19T11:57:12Z,29,29,0,branch integration
+umbraco/Umbraco-CMS,24652,2026-11-19T12:03:32Z,2,2,1,Accept repeated invariant culture as publish all
+umbraco/Umbraco-CMS,24703,2026-11-19T12:28:47Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24324,2026-11-19T12:30:49Z,49,0,0,no C# changes
+umbraco/Umbraco-CMS,24678,2026-11-19T12:46:13Z,20,20,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24663,2026-11-19T13:45:43Z,11,0,0,no C# changes
+umbraco/Umbraco-CMS,24640,2026-11-19T15:32:59Z,25,0,0,no C# changes
+umbraco/Umbraco-CMS,24713,2026-11-19T16:04:25Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24584,2026-11-19T16:09:20Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24368,2026-11-19T17:05:19Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24696,2026-11-19T17:33:01Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24711,2026-11-20T08:42:04Z,4,4,1,Accept Giphy embed URLs
+umbraco/Umbraco-CMS,24682,2026-11-20T10:29:56Z,3,3,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24420,2026-11-20T12:54:25Z,22,7,1,Accept batch tree requests for documents
+umbraco/Umbraco-CMS,24638,2026-11-20T13:33:05Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24710,2026-11-20T15:17:10Z,3,3,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24726,2026-11-20T15:41:09Z,2,2,1,Restrict upgrade cleanup to known indexes
+umbraco/Umbraco-CMS,24706,2026-11-20T16:38:46Z,2,2,0,internal processing or performance
+umbraco/Umbraco-CMS,24724,2026-11-20T16:42:58Z,15,15,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24729,2026-11-20T17:21:23Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24645,2026-11-20T17:26:15Z,14,0,0,no C# changes
+umbraco/Umbraco-CMS,24720,2026-11-20T17:36:57Z,3,3,0,internal processing or performance
+umbraco/Umbraco-CMS,24454,2026-11-20T18:02:08Z,43,22,1,Accept batch tree requests across other entity types
+umbraco/Umbraco-CMS,24721,2026-11-20T18:32:57Z,7,7,0,sensitive access or vulnerability scenario
+umbraco/Umbraco-CMS,24716,2026-11-20T19:40:39Z,2,2,0,results or ordering only
+umbraco/Umbraco-CMS,24149,2026-11-20T19:50:31Z,16,0,0,no C# changes
+umbraco/Umbraco-CMS,24733,2026-11-20T22:13:18Z,108,42,0,branch integration
+umbraco/Umbraco-CMS,24734,2026-11-20T22:14:18Z,108,42,0,branch integration
+umbraco/Umbraco-CMS,24735,2026-11-20T22:14:57Z,100,20,0,branch integration
+umbraco/Umbraco-CMS,24736,2026-11-23T07:36:47Z,2,2,1,Resolve request paths irrespective of server culture
+umbraco/Umbraco-CMS,24738,2026-11-23T08:04:32Z,2,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24728,2026-11-23T08:17:24Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24727,2026-11-23T08:17:42Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24751,2026-11-23T09:42:44Z,2,2,0,duplicate of #24738
+umbraco/Umbraco-CMS,24756,2026-11-23T10:43:26Z,1,1,0,only test or template C#
+umbraco/Umbraco-CMS,24755,2026-11-23T10:44:24Z,1,1,0,only test or template C#
+umbraco/Umbraco-CMS,24469,2026-11-23T11:59:43Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,24752,2026-11-23T12:16:39Z,2,0,0,branch integration
+umbraco/Umbraco-CMS,24753,2026-11-23T12:21:05Z,20,2,0,branch integration
+umbraco/Umbraco-CMS,24585,2026-11-23T12:24:03Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24725,2026-11-23T12:41:28Z,3,3,1,Gate distributed jobs by server role
+umbraco/Umbraco-CMS,24761,2026-11-23T13:33:48Z,8,0,0,no C# changes
+umbraco/Umbraco-CMS,23923,2026-11-23T13:46:36Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,24737,2026-11-23T13:47:48Z,2,2,1,Normalize addresses consistently for duplicate checks
+umbraco/Umbraco-CMS,24360,2026-11-23T14:25:34Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24766,2026-11-23T14:34:58Z,2,2,1,Report external provider form error
+umbraco/Umbraco-CMS,24431,2026-11-23T15:43:26Z,5,0,0,no C# changes
+umbraco/Umbraco-CMS,24763,2026-11-23T15:47:18Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24769,2026-11-23T16:00:51Z,15,15,0,duplicate of #24543
+umbraco/Umbraco-CMS,24191,2026-11-23T16:25:00Z,6,0,0,no C# changes
+umbraco/Umbraco-CMS,24767,2026-11-23T16:28:53Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24760,2026-11-23T17:41:24Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,24742,2026-11-23T18:13:09Z,4,4,1,Skip unpublished ancestors when seeding
+umbraco/Umbraco-CMS,24268,2026-11-23T18:52:30Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24758,2026-11-24T07:58:38Z,16,14,0,internal processing or instrumentation
+umbraco/Umbraco-CMS,24748,2026-11-24T08:53:44Z,41,1,0,only test or template C#
+umbraco/Umbraco-CMS,24762,2026-11-24T09:42:51Z,19,19,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,23892,2026-11-24T11:09:13Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,23659,2026-11-24T11:15:20Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24768,2026-11-24T11:33:57Z,2,2,1,Reject conflicting aliases on composing types
+umbraco/Umbraco-CMS,24294,2026-11-24T11:38:11Z,32,0,0,no C# changes
+umbraco/Umbraco-CMS,23968,2026-11-24T11:40:23Z,3,3,1,Configure additional OpenIddict paths
+umbraco/Umbraco-CMS,24782,2026-11-24T12:10:18Z,41,1,0,only test or template C#
+umbraco/Umbraco-CMS,24783,2026-11-25T08:56:12Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24787,2026-11-25T09:47:22Z,2,2,1,Skip unroutable document picker entries
+umbraco/Umbraco-CMS,24754,2026-11-25T13:32:32Z,22,4,0,branch integration
+umbraco/Umbraco-CMS,24757,2026-11-25T13:32:38Z,22,4,0,branch integration
+umbraco/Umbraco-CMS,24779,2026-11-26T10:03:08Z,2,2,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24495,2026-11-26T10:17:01Z,7,0,0,no C# changes
+umbraco/Umbraco-CMS,24759,2026-11-26T10:35:05Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24780,2026-11-26T11:25:34Z,16,16,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24776,2026-11-26T11:25:46Z,5,5,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24773,2026-11-26T13:03:35Z,6,6,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24791,2026-11-26T15:08:20Z,1,0,0,no C# changes
+umbraco/Umbraco-CMS,24694,2026-11-27T12:10:56Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24712,2026-11-27T13:11:36Z,34,8,0,presentation or interaction without acceptance change
+umbraco/Umbraco-CMS,24455,2026-11-28T21:03:44Z,12,0,0,no C# changes
+umbraco/Umbraco-CMS,24631,2026-11-28T21:44:24Z,3,0,0,no C# changes
+umbraco/Umbraco-CMS,24740,2026-11-30T08:12:08Z,7,7,1,Allow restored descendants in published cache
+umbraco/Umbraco-CMS,24808,2026-11-30T08:27:50Z,5,5,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24813,2026-11-30T08:54:30Z,3,3,1,Reject culture status on unpublished documents
+umbraco/Umbraco-CMS,24794,2026-11-30T09:29:22Z,6,3,1,Accept backoffice favicon setting
+umbraco/Umbraco-CMS,24788,2026-11-30T10:55:58Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,24841,2026-11-30T11:23:48Z,3,3,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24792,2026-11-30T11:37:09Z,15,0,0,no C# changes
+umbraco/Umbraco-CMS,24764,2026-11-30T12:15:02Z,4,0,0,no C# changes
+umbraco/Umbraco-CMS,24840,2026-11-30T12:35:06Z,2,2,1,Skip failing telemetry provider and log warning
+umbraco/Umbraco-CMS,24824,2026-11-30T12:40:48Z,99,99,0,no change to acceptance or diagnostics
+umbraco/Umbraco-CMS,24774,2026-11-30T12:41:30Z,9,0,0,no C# changes
+umbraco/Umbraco-CMS,24844,2026-11-30T12:55:43Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,24845,2026-11-30T12:56:05Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,24846,2026-11-30T12:57:43Z,10,0,0,no C# changes
+umbraco/Umbraco-CMS,24842,2026-11-30T13:06:27Z,11,11,1,Resolve case variants after cache round trip
+umbraco/Umbraco-CMS,24819,2026-11-30T13:13:08Z,2,0,0,no C# changes
+umbraco/Umbraco-CMS,24850,2026-11-30T14:58:50Z,226,54,0,branch integration
+umbraco/Umbraco-CMS,24851,2026-11-30T14:59:04Z,237,55,0,branch integration
+umbraco/Umbraco-CMS,23700,2026-11-30T19:26:17Z,2,0,0,no C# changes
+microsoft/PowerToys,48592,2026-09-01T02:31:31Z,2,2,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50254,2026-09-01T02:54:23Z,6,6,0,internal processing or instrumentation
+microsoft/PowerToys,50201,2026-09-01T07:19:24Z,1,0,0,no C# changes
+microsoft/PowerToys,50213,2026-09-01T08:32:49Z,8,6,1,Report scan failures in folder previews
+microsoft/PowerToys,48769,2026-09-02T04:00:14Z,4,4,0,sensitive access or vulnerability scenario
+microsoft/PowerToys,49926,2026-09-02T04:53:36Z,1,0,0,no C# changes
+microsoft/PowerToys,48602,2026-09-02T05:00:10Z,4,4,0,sensitive access or vulnerability scenario
+microsoft/PowerToys,50289,2026-09-02T05:42:23Z,15,5,1,Report active language filters
+microsoft/PowerToys,50203,2026-09-02T11:46:13Z,15,14,0,internal processing or performance
+microsoft/PowerToys,49093,2026-09-02T11:46:37Z,11,10,1,Accept week-number clock option
+microsoft/PowerToys,48746,2026-09-02T11:46:56Z,3,3,1,Recognize Store-only installed extension
+microsoft/PowerToys,49400,2026-09-02T12:45:57Z,2,0,0,no C# changes
+microsoft/PowerToys,50320,2026-09-02T14:39:55Z,3,0,0,no C# changes
+microsoft/PowerToys,49786,2026-09-02T14:58:31Z,17,12,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50343,2026-09-02T22:05:18Z,6,5,0,only test or template C#
+microsoft/PowerToys,49287,2026-09-02T23:00:21Z,11,7,1,Accept remapping filters and bulk selection
+microsoft/PowerToys,50233,2026-09-03T01:28:52Z,19,17,0,presentation or interaction without acceptance change
+microsoft/PowerToys,49736,2026-09-03T03:13:36Z,2,0,0,no C# changes
+microsoft/PowerToys,50265,2026-09-03T10:10:44Z,2,2,1,Detect edit conflicts by identity
+microsoft/PowerToys,50043,2026-09-03T19:41:53Z,2,2,0,results or ordering only
+microsoft/PowerToys,50044,2026-09-03T20:28:29Z,2,1,1,Accept Enter or Space on focused dock item
+microsoft/PowerToys,50363,2026-09-03T21:46:41Z,3,3,1,Honor pending display flags on new dock items
+microsoft/PowerToys,49174,2026-09-04T15:27:40Z,118,85,0,presentation or interaction without acceptance change
+microsoft/PowerToys,49288,2026-09-04T19:40:52Z,46,45,1,Support per-clock zones and formats
+microsoft/PowerToys,50344,2026-09-05T17:47:53Z,2,0,0,no C# changes
+microsoft/PowerToys,50390,2026-09-05T18:16:03Z,1,1,1,Contain exceptions in dynamic page notifications
+microsoft/PowerToys,50387,2026-09-06T08:52:12Z,18,4,0,only test or template C#
+microsoft/PowerToys,50381,2026-09-06T09:51:15Z,1,0,0,no C# changes
+microsoft/PowerToys,50370,2026-09-06T18:48:23Z,9,3,0,only test or template C#
+microsoft/PowerToys,50428,2026-09-06T23:09:49Z,1,0,0,no C# changes
+microsoft/PowerToys,50427,2026-09-06T23:10:44Z,2,1,1,Restrict shortcut invocation to action notifications
+microsoft/PowerToys,49709,2026-09-07T03:46:33Z,2,0,0,no C# changes
+microsoft/PowerToys,49388,2026-09-07T04:38:38Z,9,6,1,Allow screen off while locked
+microsoft/PowerToys,50273,2026-09-07T04:45:41Z,1,0,0,no C# changes
+microsoft/PowerToys,50433,2026-09-07T05:57:40Z,8,8,1,Accept JSON mode and format CLI failures
+microsoft/PowerToys,50419,2026-09-07T08:35:56Z,1,0,0,no C# changes
+microsoft/PowerToys,50429,2026-09-07T14:34:54Z,17,7,0,only test or template C#
+microsoft/PowerToys,50431,2026-09-07T14:35:28Z,24,11,0,only test or template C#
+microsoft/PowerToys,50448,2026-09-08T02:48:35Z,1,1,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50452,2026-09-08T07:13:00Z,1,0,0,no C# changes
+microsoft/PowerToys,50444,2026-09-09T14:18:36Z,9,0,0,no C# changes
+microsoft/PowerToys,50364,2026-09-09T14:54:18Z,27,24,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50334,2026-09-09T17:06:34Z,3,3,1,Route modified navigation keys to search editing
+microsoft/PowerToys,50494,2026-09-09T23:33:06Z,3,0,0,no C# changes
+microsoft/PowerToys,49431,2026-09-10T01:17:51Z,97,78,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50469,2026-09-10T04:20:02Z,17,16,0,internal processing or performance
+microsoft/PowerToys,50470,2026-09-10T05:39:57Z,33,18,0,only test or template C#
+microsoft/PowerToys,50392,2026-09-10T20:47:48Z,5,5,0,lifecycle or concurrency only
+microsoft/PowerToys,50480,2026-09-11T02:36:57Z,8,8,0,sensitive access or vulnerability scenario
+microsoft/PowerToys,49427,2026-09-11T05:50:20Z,26,18,1,Validate DSC keyboard profiles
+microsoft/PowerToys,50352,2026-09-11T06:19:12Z,1,1,0,only test or template C#
+microsoft/PowerToys,50212,2026-09-11T09:32:36Z,2,0,0,no C# changes
+microsoft/PowerToys,50271,2026-09-12T02:17:14Z,48,18,1,Support timed and keyboard-based cursor hiding settings
+microsoft/PowerToys,50504,2026-09-12T20:31:34Z,27,20,0,output or presentation only
+microsoft/PowerToys,50534,2026-09-13T03:47:12Z,32,16,0,only test or template C#
+microsoft/PowerToys,50510,2026-09-13T05:58:59Z,2,2,1,Restrict persisted changes to monitor preferences
+microsoft/PowerToys,50453,2026-09-14T05:15:59Z,12,9,0,results or ordering only
+microsoft/PowerToys,50375,2026-09-14T14:49:44Z,1,0,0,no C# changes
+microsoft/PowerToys,50082,2026-09-15T15:57:52Z,5,2,0,no change to acceptance or diagnostics
+microsoft/PowerToys,50580,2026-09-16T06:03:20Z,1,1,0,only test or template C#
+microsoft/PowerToys,50593,2026-09-16T08:00:32Z,3,0,0,no C# changes
+microsoft/PowerToys,50391,2026-09-16T16:13:01Z,15,0,0,no C# changes
+microsoft/PowerToys,50596,2026-09-17T03:12:57Z,3,3,0,only test or template C#
+microsoft/PowerToys,50606,2026-09-17T05:46:28Z,21,13,0,only test or template C#
+microsoft/PowerToys,49662,2026-09-18T06:08:58Z,2,2,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50027,2026-09-18T06:09:24Z,6,6,1,Permit startup with localized window titles
+microsoft/PowerToys,50252,2026-09-18T06:52:02Z,180,1,0,only test or template C#
+microsoft/PowerToys,50414,2026-09-18T07:49:48Z,2,2,1,Recognize degree tokens across cultures
+microsoft/PowerToys,50651,2026-09-18T23:58:57Z,8,7,0,no change to acceptance or diagnostics
+microsoft/PowerToys,50098,2026-09-19T17:40:58Z,6,6,0,presentation or interaction without acceptance change
+microsoft/PowerToys,49793,2026-09-19T20:42:31Z,65,57,1,Accept command deep links
+microsoft/PowerToys,50585,2026-09-20T06:59:40Z,6,4,1,Identify normalized duplicate PATH entries for removal
+microsoft/PowerToys,50472,2026-09-20T07:07:44Z,3,1,1,Route scrolling and keyboard input to interactive preview
+microsoft/PowerToys,50508,2026-09-21T02:43:39Z,48,15,0,sensitive access or vulnerability scenario
+microsoft/PowerToys,50654,2026-09-21T05:29:14Z,25,16,0,only test or template C#
+microsoft/PowerToys,49860,2026-09-21T07:34:01Z,11,0,0,no C# changes
+microsoft/PowerToys,50485,2026-09-21T18:18:25Z,11,11,1,Continue dispatch after subscriber failure
+microsoft/PowerToys,50688,2026-09-22T02:58:47Z,4,3,1,Allow startup on UTF-8 system page
+microsoft/PowerToys,50636,2026-09-22T03:54:16Z,1,1,0,lifecycle or concurrency only
+microsoft/PowerToys,50625,2026-09-22T06:58:09Z,2,0,0,no C# changes
+microsoft/PowerToys,50509,2026-09-22T07:29:20Z,7,5,0,storage or representation only
+microsoft/PowerToys,49759,2026-09-22T09:05:28Z,4,1,1,Reject Win+L in shortcut chords
+microsoft/PowerToys,50696,2026-09-22T09:53:59Z,2,2,1,Allow secondary DPI unit selection
+microsoft/PowerToys,50093,2026-09-22T10:03:34Z,2,0,0,no C# changes
+microsoft/PowerToys,50706,2026-09-22T10:05:47Z,1,0,0,no C# changes
+microsoft/PowerToys,50672,2026-09-22T10:14:23Z,2,2,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50689,2026-09-22T11:10:38Z,1,0,0,no C# changes
+microsoft/PowerToys,49769,2026-09-22T21:02:19Z,16,15,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50495,2026-09-23T01:04:08Z,2,0,0,no C# changes
+microsoft/PowerToys,50693,2026-09-23T01:56:06Z,1,1,1,Accept owned app windows for activation
+microsoft/PowerToys,50702,2026-09-23T02:48:04Z,14,14,0,build or maintenance
+microsoft/PowerToys,49571,2026-09-23T08:01:19Z,6,0,0,no C# changes
+microsoft/PowerToys,50742,2026-09-23T08:24:45Z,1,1,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50218,2026-09-23T08:57:43Z,23,1,0,only test or template C#
+microsoft/PowerToys,50741,2026-09-23T10:00:06Z,8,7,0,build or maintenance
+microsoft/PowerToys,50731,2026-09-23T10:00:28Z,7,7,0,build or maintenance
+microsoft/PowerToys,49751,2026-09-23T17:38:04Z,4,0,0,no C# changes
+microsoft/PowerToys,50680,2026-09-23T21:32:31Z,31,21,1,Allow app-specific language choice
+microsoft/PowerToys,50054,2026-09-23T21:54:11Z,4,3,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50707,2026-09-23T21:59:48Z,5,0,0,no C# changes
+microsoft/PowerToys,50458,2026-09-24T15:13:57Z,31,26,1,Restrict supported VCP options per monitor
+microsoft/PowerToys,50713,2026-09-24T22:06:54Z,19,14,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50755,2026-09-24T22:07:32Z,1,1,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50629,2026-09-25T21:53:19Z,2,2,1,Clear stale placeholder inputs after launch
+microsoft/PowerToys,50525,2026-09-26T22:01:39Z,20,18,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50181,2026-09-26T22:09:03Z,46,29,0,internal processing or instrumentation
+microsoft/PowerToys,50764,2026-09-26T22:28:18Z,2,1,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50502,2026-09-26T22:29:44Z,2,2,1,Recognize reconnected Miracast monitor
+microsoft/PowerToys,50182,2026-09-27T00:00:56Z,15,13,0,internal processing or instrumentation
+microsoft/PowerToys,50799,2026-09-27T00:06:35Z,2,2,1,Enable built-in fallback defaults without opening settings
+microsoft/PowerToys,50183,2026-09-27T01:27:51Z,8,7,0,internal processing or performance
+microsoft/PowerToys,50184,2026-09-27T20:33:09Z,26,25,0,internal processing or performance
+microsoft/PowerToys,50489,2026-09-28T01:44:10Z,6,6,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50630,2026-09-28T09:01:52Z,1,0,0,no C# changes
+microsoft/PowerToys,50726,2026-09-28T13:03:33Z,16,16,0,build or maintenance
+microsoft/PowerToys,50185,2026-09-28T13:35:28Z,18,9,0,internal processing or instrumentation
+microsoft/PowerToys,50810,2026-09-28T15:20:42Z,4,4,1,Set initial dock configuration for new monitors
+microsoft/PowerToys,49915,2026-09-28T16:03:15Z,16,12,0,no change to acceptance or diagnostics
+microsoft/PowerToys,50846,2026-09-28T16:47:30Z,3,1,1,Accept Copilot key for activation
+microsoft/PowerToys,50186,2026-09-28T17:58:30Z,4,4,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50843,2026-09-28T18:38:30Z,42,36,1,Guard shortcut dispatch against duplicate invocation
+microsoft/PowerToys,50187,2026-09-28T19:08:56Z,13,12,0,internal processing or performance
+microsoft/PowerToys,50832,2026-09-28T19:24:57Z,3,2,0,internal processing or instrumentation
+microsoft/PowerToys,50831,2026-09-28T20:21:20Z,1,1,1,Defer monitor removal during resume
+microsoft/PowerToys,50188,2026-09-28T20:23:52Z,24,23,1,Validate icon protocol prefixes and accept app requests
+microsoft/PowerToys,50847,2026-09-28T20:26:07Z,7,5,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50812,2026-09-28T21:04:23Z,14,11,1,Handle dock focus hotkey
+microsoft/PowerToys,50825,2026-09-28T21:07:32Z,8,7,1,Resolve saved monitor identities after renumbering
+microsoft/PowerToys,50753,2026-09-28T21:37:20Z,35,26,1,Accept settings deep links
+microsoft/PowerToys,50189,2026-09-28T21:47:45Z,11,5,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50851,2026-09-28T23:56:56Z,5,3,1,Recognize focus shortcut settings link
+microsoft/PowerToys,50849,2026-09-29T00:58:15Z,1,1,1,Gate hotkey registration by dock state
+microsoft/PowerToys,50190,2026-09-29T01:14:20Z,22,21,1,Accept color and initials icon requests
+microsoft/PowerToys,50842,2026-09-29T02:00:31Z,14,11,1,Allow custom display names
+microsoft/PowerToys,50747,2026-09-29T10:00:49Z,1,0,0,no C# changes
+microsoft/PowerToys,50191,2026-09-29T13:50:21Z,18,14,1,Accept SVG source and theme protocols
+microsoft/PowerToys,50192,2026-09-29T16:05:13Z,76,73,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50211,2026-09-29T16:57:32Z,24,13,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50727,2026-09-29T18:08:31Z,9,9,0,build or maintenance
+microsoft/PowerToys,50487,2026-09-29T18:09:07Z,7,7,0,lifecycle or concurrency only
+microsoft/PowerToys,50868,2026-09-29T18:11:08Z,10,7,1,Report overridden dock settings
+microsoft/PowerToys,50526,2026-09-29T18:13:36Z,7,7,0,output or presentation only
+microsoft/PowerToys,49916,2026-09-29T18:24:46Z,32,28,1,Accept recent section settings
+microsoft/PowerToys,49932,2026-09-29T20:06:00Z,14,12,1,Validate shelf drag and drop operations
+microsoft/PowerToys,50885,2026-09-29T20:58:14Z,10,8,1,Gate pin command by taskbar support
+microsoft/PowerToys,49933,2026-09-29T22:56:31Z,7,5,1,Route shortcuts for shelf selection
+microsoft/PowerToys,49943,2026-09-30T01:44:57Z,6,4,1,Accept numbered shelf shortcuts
+microsoft/PowerToys,50891,2026-09-30T05:00:01Z,3,0,0,no C# changes
+microsoft/PowerToys,50100,2026-09-30T05:33:37Z,2,1,1,Parse multi-executable manifest filters
+microsoft/PowerToys,49947,2026-09-30T11:55:03Z,30,22,1,Accept numbered list shortcuts
+microsoft/PowerToys,50501,2026-09-30T14:57:03Z,17,16,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50865,2026-09-30T15:29:37Z,15,11,1,Gate reverse shortcut and support cycling
+microsoft/PowerToys,49988,2026-09-30T15:31:21Z,28,23,1,Disable incompatible shelf option
+microsoft/PowerToys,50893,2026-09-30T18:17:26Z,4,4,0,no change to acceptance or diagnostics
+microsoft/PowerToys,50889,2026-09-30T18:18:48Z,2,2,1,Accept language mappings under NativeAOT
+microsoft/PowerToys,50921,2026-09-30T22:35:59Z,1,1,0,only test or template C#
+microsoft/PowerToys,50923,2026-09-30T22:37:57Z,1,1,0,only test or template C#
+microsoft/PowerToys,50917,2026-09-30T23:57:00Z,1,0,0,no C# changes
+microsoft/PowerToys,50497,2026-10-01T11:04:34Z,5,4,1,Skip malformed or unavailable shortcut manifests
+microsoft/PowerToys,50649,2026-10-01T11:04:42Z,33,24,0,lifecycle or concurrency only
+microsoft/PowerToys,49291,2026-10-01T11:06:15Z,31,3,1,Configure mouse-wheel layout switching
+microsoft/PowerToys,50803,2026-10-01T12:00:06Z,2,1,0,only test or template C#
+microsoft/PowerToys,50377,2026-10-01T12:08:51Z,1,0,0,no C# changes
+microsoft/PowerToys,50514,2026-10-01T13:20:08Z,1,0,0,no C# changes
+microsoft/PowerToys,50520,2026-10-01T17:03:27Z,3,0,0,no C# changes
+microsoft/PowerToys,50894,2026-10-01T19:02:56Z,17,12,1,Accept settings search queries
+microsoft/PowerToys,50903,2026-10-02T13:27:41Z,1738,1069,0,branch integration
+microsoft/PowerToys,50872,2026-10-02T18:52:39Z,9,5,1,Toggle running palette on repeated activation
+microsoft/PowerToys,50997,2026-10-05T11:30:50Z,2,2,0,internal processing or instrumentation
+microsoft/PowerToys,50938,2026-10-05T19:44:26Z,10,6,0,results or ordering only
+microsoft/PowerToys,50935,2026-10-05T19:46:31Z,28,20,1,Normalize administrator shortcut eligibility
+microsoft/PowerToys,50988,2026-10-05T19:54:33Z,4,3,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50994,2026-10-05T19:56:13Z,4,4,1,Suppress queued focus when hidden
+microsoft/PowerToys,50996,2026-10-05T19:59:38Z,4,3,1,Dispatch double-click only to clicked result
+microsoft/PowerToys,51002,2026-10-06T14:51:54Z,13,0,0,no C# changes
+microsoft/PowerToys,50899,2026-10-06T14:52:32Z,10,0,0,no C# changes
+microsoft/PowerToys,51039,2026-10-06T15:48:38Z,21,18,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51043,2026-10-06T16:18:52Z,1,1,0,only test or template C#
+microsoft/PowerToys,51049,2026-10-06T16:20:07Z,1,1,0,only test or template C#
+microsoft/PowerToys,51036,2026-10-06T16:37:32Z,4,4,0,lifecycle or concurrency only
+microsoft/PowerToys,51034,2026-10-07T10:58:14Z,20,20,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51007,2026-10-07T19:12:19Z,12,9,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51031,2026-10-07T19:15:34Z,6,6,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50974,2026-10-07T20:21:24Z,25,3,0,internal processing or instrumentation
+microsoft/PowerToys,51070,2026-10-07T21:27:05Z,1,1,0,output or presentation only
+microsoft/PowerToys,51066,2026-10-08T00:56:03Z,2,1,0,build or maintenance
+microsoft/PowerToys,51101,2026-10-08T04:05:55Z,7,0,0,no C# changes
+microsoft/PowerToys,51111,2026-10-08T06:15:14Z,1,0,0,no C# changes
+microsoft/PowerToys,50507,2026-10-08T07:03:18Z,21,11,1,Accept settings CLI requests
+microsoft/PowerToys,51057,2026-10-08T07:06:24Z,51,2,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50924,2026-10-08T07:08:57Z,5,3,0,no change to acceptance or diagnostics
+microsoft/PowerToys,50519,2026-10-08T08:04:35Z,1,0,0,no C# changes
+microsoft/PowerToys,49279,2026-10-08T14:30:20Z,71,17,1,Configure mouse button locking
+microsoft/PowerToys,51108,2026-10-08T14:54:07Z,10,0,0,no C# changes
+microsoft/PowerToys,51018,2026-10-08T16:10:33Z,6,4,1,Accept dropped packaged apps as bookmarks
+microsoft/PowerToys,50609,2026-10-08T16:21:49Z,15,12,1,Tolerate startup during index generation
+microsoft/PowerToys,51061,2026-10-09T05:31:12Z,1,1,0,build or maintenance
+microsoft/PowerToys,51073,2026-10-09T05:32:07Z,1,0,0,no C# changes
+microsoft/PowerToys,50880,2026-10-09T05:34:32Z,1,0,0,no C# changes
+microsoft/PowerToys,51085,2026-10-09T05:37:10Z,18,17,0,only test or template C#
+microsoft/PowerToys,50459,2026-10-09T05:47:21Z,76,24,1,Accept CLI theme commands
+microsoft/PowerToys,51099,2026-10-09T05:57:50Z,73,47,0,build or maintenance
+microsoft/PowerToys,51056,2026-10-09T05:58:19Z,6,0,0,no C# changes
+microsoft/PowerToys,51090,2026-10-09T05:58:45Z,6,0,0,no C# changes
+microsoft/PowerToys,51067,2026-10-09T05:58:56Z,8,5,0,build or maintenance
+microsoft/PowerToys,50551,2026-10-09T06:06:15Z,5,3,1,Recognize ZoomIt setting types in DSC
+microsoft/PowerToys,50883,2026-10-09T06:49:38Z,4,0,0,no C# changes
+microsoft/PowerToys,51065,2026-10-09T07:17:13Z,1,0,0,no C# changes
+microsoft/PowerToys,50934,2026-10-09T10:36:28Z,16,0,0,no C# changes
+microsoft/PowerToys,49394,2026-10-10T11:35:40Z,29,16,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51179,2026-10-12T02:57:42Z,3,1,0,no change to acceptance or diagnostics
+microsoft/PowerToys,50732,2026-10-12T08:54:59Z,10,10,0,build or maintenance
+microsoft/PowerToys,51011,2026-10-12T16:33:19Z,15,9,1,Configure initial compact window position
+microsoft/PowerToys,50834,2026-10-13T02:33:22Z,94,62,1,Accept headless Advanced Paste commands
+microsoft/PowerToys,51152,2026-10-13T02:36:37Z,8,0,0,no C# changes
+microsoft/PowerToys,51142,2026-10-13T03:39:29Z,3,0,0,no C# changes
+microsoft/PowerToys,50897,2026-10-13T05:41:50Z,10,0,0,no C# changes
+microsoft/PowerToys,50884,2026-10-13T06:36:54Z,69,62,0,storage or representation only
+microsoft/PowerToys,51062,2026-10-13T07:03:21Z,25,0,0,no C# changes
+microsoft/PowerToys,51098,2026-10-13T08:26:23Z,2,0,0,no C# changes
+microsoft/PowerToys,51230,2026-10-13T11:14:35Z,3,2,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51235,2026-10-13T16:29:30Z,1,1,0,storage or representation only
+microsoft/PowerToys,51232,2026-10-13T20:20:10Z,1,0,0,no C# changes
+microsoft/PowerToys,51231,2026-10-13T20:22:53Z,2,2,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51150,2026-10-14T05:18:57Z,8,5,1,Allow key selection and restrict input capture
+microsoft/PowerToys,51060,2026-10-14T05:54:00Z,6,6,0,lifecycle or concurrency only
+microsoft/PowerToys,50020,2026-10-14T05:55:58Z,16,12,1,Allow plain text fallback
+microsoft/PowerToys,51260,2026-10-14T06:32:38Z,1,1,0,only test or template C#
+microsoft/PowerToys,51280,2026-10-14T06:32:47Z,1,1,0,only test or template C#
+microsoft/PowerToys,51282,2026-10-14T06:33:53Z,1,0,0,no C# changes
+microsoft/PowerToys,51258,2026-10-14T06:34:18Z,13,13,0,only test or template C#
+microsoft/PowerToys,51257,2026-10-14T06:36:20Z,21,21,0,only test or template C#
+microsoft/PowerToys,51063,2026-10-14T06:36:54Z,2,0,0,no C# changes
+microsoft/PowerToys,51281,2026-10-14T06:47:09Z,1,1,0,only test or template C#
+microsoft/PowerToys,51126,2026-10-14T07:02:29Z,1,0,0,no C# changes
+microsoft/PowerToys,51266,2026-10-14T07:32:13Z,1,1,0,only test or template C#
+microsoft/PowerToys,51115,2026-10-14T07:51:07Z,12,2,1,Suppress writes on startup and read-only refresh
+microsoft/PowerToys,51291,2026-10-14T08:22:38Z,3,1,0,build or maintenance
+microsoft/PowerToys,49724,2026-10-14T08:41:29Z,8,5,1,Parse multiple file and folder CLI inputs
+microsoft/PowerToys,51267,2026-10-14T11:17:53Z,1,1,0,only test or template C#
+microsoft/PowerToys,51265,2026-10-14T11:18:01Z,4,4,0,only test or template C#
+microsoft/PowerToys,51038,2026-10-14T11:30:28Z,74,69,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51298,2026-10-14T14:06:37Z,2,2,1,Allow root version option without subcommand
+microsoft/PowerToys,51091,2026-10-14T16:15:26Z,7,6,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51123,2026-10-14T17:21:56Z,21,8,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51285,2026-10-14T21:50:59Z,4,4,1,Allow further loading for underfilled results
+microsoft/PowerToys,51290,2026-10-14T21:55:24Z,5,4,1,Route Ctrl+Enter in context submenus
+microsoft/PowerToys,51272,2026-10-15T01:46:54Z,1,1,0,only test or template C#
+microsoft/PowerToys,51271,2026-10-15T01:47:09Z,1,1,0,only test or template C#
+microsoft/PowerToys,51270,2026-10-15T01:47:44Z,1,1,0,only test or template C#
+microsoft/PowerToys,51269,2026-10-15T01:47:51Z,1,1,0,only test or template C#
+microsoft/PowerToys,51268,2026-10-15T01:48:26Z,2,2,0,only test or template C#
+microsoft/PowerToys,51264,2026-10-15T01:48:44Z,5,5,0,only test or template C#
+microsoft/PowerToys,51263,2026-10-15T01:49:08Z,2,2,0,only test or template C#
+microsoft/PowerToys,51262,2026-10-15T01:49:27Z,3,3,0,only test or template C#
+microsoft/PowerToys,51277,2026-10-15T02:00:06Z,1,1,0,only test or template C#
+microsoft/PowerToys,51275,2026-10-15T02:00:21Z,1,1,0,only test or template C#
+microsoft/PowerToys,51276,2026-10-15T02:00:41Z,1,1,0,only test or template C#
+microsoft/PowerToys,51273,2026-10-15T02:00:59Z,1,1,0,only test or template C#
+microsoft/PowerToys,51259,2026-10-15T04:15:23Z,19,19,0,only test or template C#
+microsoft/PowerToys,51278,2026-10-15T04:15:47Z,1,1,0,only test or template C#
+microsoft/PowerToys,51279,2026-10-15T04:16:07Z,1,1,0,only test or template C#
+microsoft/PowerToys,50873,2026-10-15T04:17:58Z,21,14,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51274,2026-10-15T04:19:27Z,2,2,0,only test or template C#
+microsoft/PowerToys,51261,2026-10-15T05:25:57Z,1,1,0,only test or template C#
+microsoft/PowerToys,51315,2026-10-15T07:14:28Z,8,4,0,internal processing or instrumentation
+microsoft/PowerToys,51204,2026-10-15T11:15:30Z,8,7,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51287,2026-10-15T16:06:07Z,5,5,1,Trigger loading at keyboard navigation boundary
+microsoft/PowerToys,51340,2026-10-15T17:28:40Z,1,1,0,only test or template C#
+microsoft/PowerToys,51286,2026-10-15T19:49:08Z,56,2,1,Configure snip dictation
+microsoft/PowerToys,51334,2026-10-15T23:55:11Z,1,0,0,no C# changes
+microsoft/PowerToys,51355,2026-10-16T01:13:52Z,9,9,0,only test or template C#
+microsoft/PowerToys,51353,2026-10-16T01:15:09Z,8,8,1,Skip unchanged settings writes on load
+microsoft/PowerToys,50738,2026-10-16T07:08:38Z,19,19,0,build or maintenance
+microsoft/PowerToys,51357,2026-10-16T07:52:43Z,4,0,0,no C# changes
+microsoft/PowerToys,51356,2026-10-16T07:52:52Z,2,2,1,Enforce configured color history limit
+microsoft/PowerToys,51359,2026-10-16T08:58:15Z,13,12,1,Honor explicit encoder options
+microsoft/PowerToys,51346,2026-10-16T09:32:53Z,1,1,0,only test or template C#
+microsoft/PowerToys,51304,2026-10-16T14:58:45Z,2,2,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50981,2026-10-16T16:03:53Z,23,5,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51343,2026-10-16T16:18:50Z,1,1,0,only test or template C#
+microsoft/PowerToys,51345,2026-10-16T16:20:20Z,1,1,0,only test or template C#
+microsoft/PowerToys,51362,2026-10-16T17:53:10Z,3,3,0,internal processing or performance
+microsoft/PowerToys,51344,2026-10-17T04:03:12Z,2,1,0,only test or template C#
+microsoft/PowerToys,51395,2026-10-18T21:26:51Z,2,1,0,only test or template C#
+microsoft/PowerToys,51367,2026-10-19T03:12:21Z,2,2,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51373,2026-10-19T05:46:32Z,1,1,0,only test or template C#
+microsoft/PowerToys,51092,2026-10-19T11:46:46Z,37,31,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51305,2026-10-20T03:14:25Z,36,29,0,sensitive access or vulnerability scenario
+microsoft/PowerToys,51431,2026-10-20T10:34:01Z,5,3,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51427,2026-10-20T17:08:57Z,1,0,0,no C# changes
+microsoft/PowerToys,51437,2026-10-21T03:26:27Z,3,2,1,Ignore stale navigation after window closure
+microsoft/PowerToys,51432,2026-10-21T03:28:39Z,2,0,0,no C# changes
+microsoft/PowerToys,51396,2026-10-21T12:59:26Z,2,0,0,no C# changes
+microsoft/PowerToys,51443,2026-10-21T18:45:03Z,21,21,1,Report unavailable extension on invocation
+microsoft/PowerToys,51469,2026-10-21T20:50:43Z,2,0,0,no C# changes
+microsoft/PowerToys,51476,2026-10-22T04:58:55Z,1,0,0,no C# changes
+microsoft/PowerToys,51402,2026-10-22T05:17:54Z,1,0,0,no C# changes
+microsoft/PowerToys,51433,2026-10-22T08:08:52Z,6,0,0,no C# changes
+microsoft/PowerToys,51457,2026-10-22T15:51:23Z,9,0,0,no C# changes
+microsoft/PowerToys,51505,2026-10-23T10:59:14Z,2,2,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51041,2026-10-24T12:47:26Z,157,74,1,Configure acceptance of non-console desktop sessions
+microsoft/PowerToys,51283,2026-10-25T22:39:57Z,30,2,0,only test or template C#
+microsoft/PowerToys,51507,2026-10-26T03:53:06Z,4,0,0,no C# changes
+microsoft/PowerToys,49953,2026-10-26T05:08:31Z,14,7,0,only test or template C#
+microsoft/PowerToys,51552,2026-10-26T06:15:24Z,12,3,0,only test or template C#
+microsoft/PowerToys,51527,2026-10-26T10:29:46Z,8,8,0,internal processing or instrumentation
+microsoft/PowerToys,51588,2026-10-26T19:41:11Z,2,2,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51598,2026-10-26T20:34:12Z,15,11,1,Support extended hotkey combinations
+microsoft/PowerToys,51582,2026-10-27T02:49:15Z,13,0,0,no C# changes
+microsoft/PowerToys,50132,2026-10-27T02:49:47Z,3,0,0,no C# changes
+microsoft/PowerToys,51583,2026-10-27T03:25:29Z,2,2,1,Defer selection of unavailable accent items
+microsoft/PowerToys,51114,2026-10-27T03:29:50Z,91,17,1,Accept workspace CLI requests
+microsoft/PowerToys,51603,2026-10-27T09:32:20Z,1,0,0,no C# changes
+microsoft/PowerToys,51556,2026-10-27T15:27:54Z,1,1,1,Ignore foreground request for hidden dock
+microsoft/PowerToys,51575,2026-10-27T15:30:11Z,16,15,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51619,2026-10-27T18:34:59Z,3,3,0,build or maintenance
+microsoft/PowerToys,51470,2026-10-27T19:50:35Z,7,6,1,Configure dock materials
+microsoft/PowerToys,51323,2026-10-27T22:24:18Z,2,0,0,no C# changes
+microsoft/PowerToys,51631,2026-10-27T22:24:43Z,1,0,0,no C# changes
+microsoft/PowerToys,51206,2026-10-28T00:25:57Z,4,4,0,output or presentation only
+microsoft/PowerToys,51370,2026-10-28T06:00:12Z,4,0,0,no C# changes
+microsoft/PowerToys,51325,2026-10-28T06:45:35Z,13,0,0,no C# changes
+microsoft/PowerToys,51320,2026-10-28T06:46:19Z,3,3,1,Honor initial filename argument
+microsoft/PowerToys,51593,2026-10-28T06:46:33Z,1,0,0,no C# changes
+microsoft/PowerToys,51605,2026-10-28T06:49:18Z,3,2,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51511,2026-10-28T08:29:40Z,10,6,0,sensitive access or vulnerability scenario
+microsoft/PowerToys,51513,2026-10-28T11:20:13Z,26,26,0,no change to acceptance or diagnostics
+microsoft/PowerToys,50954,2026-10-28T12:08:24Z,1,0,0,no C# changes
+microsoft/PowerToys,50513,2026-10-28T12:08:59Z,1,0,0,no C# changes
+microsoft/PowerToys,50955,2026-10-28T12:09:07Z,1,0,0,no C# changes
+microsoft/PowerToys,51644,2026-10-28T17:25:31Z,1,0,0,no C# changes
+microsoft/PowerToys,51363,2026-10-28T19:09:29Z,4,4,1,Diagnose palette exit source
+microsoft/PowerToys,51604,2026-10-28T23:09:10Z,3,0,0,no C# changes
+microsoft/PowerToys,50539,2026-10-29T01:51:44Z,82,82,0,internal processing or instrumentation
+microsoft/PowerToys,51512,2026-10-29T04:59:41Z,4,1,0,only test or template C#
+microsoft/PowerToys,50626,2026-10-29T05:30:37Z,2,1,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51621,2026-10-29T05:31:59Z,8,8,0,build or maintenance
+microsoft/PowerToys,51480,2026-10-29T05:39:39Z,2,2,0,lifecycle or concurrency only
+microsoft/PowerToys,51322,2026-10-29T05:53:08Z,4,4,1,Diagnose malformed numeric CLI options
+microsoft/PowerToys,50757,2026-10-29T06:25:03Z,3,0,0,no C# changes
+microsoft/PowerToys,50736,2026-10-29T06:26:46Z,2,2,0,build or maintenance
+microsoft/PowerToys,51297,2026-10-29T06:42:15Z,5,0,0,no C# changes
+microsoft/PowerToys,51537,2026-10-29T06:42:42Z,1,1,0,storage or representation only
+microsoft/PowerToys,50637,2026-10-29T08:11:12Z,2,2,1,Recognize square-mile abbreviation
+microsoft/PowerToys,51197,2026-10-29T08:12:00Z,4,3,0,storage or representation only
+microsoft/PowerToys,51195,2026-10-29T08:41:54Z,3,1,0,only test or template C#
+microsoft/PowerToys,51665,2026-10-29T15:10:37Z,9,0,0,no C# changes
+microsoft/PowerToys,51726,2026-10-29T16:58:57Z,3,1,0,only test or template C#
+microsoft/PowerToys,51689,2026-10-29T17:44:00Z,3,3,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51729,2026-10-30T00:55:16Z,3,0,0,no C# changes
+microsoft/PowerToys,51674,2026-10-30T05:59:47Z,1,0,0,no C# changes
+microsoft/PowerToys,51653,2026-10-30T06:03:43Z,4,1,0,only test or template C#
+microsoft/PowerToys,51599,2026-10-30T15:57:58Z,4,4,0,lifecycle or concurrency only
+microsoft/PowerToys,51634,2026-10-30T17:56:33Z,45,8,0,only test or template C#
+microsoft/PowerToys,51778,2026-10-30T20:26:41Z,8,0,0,no C# changes
+microsoft/PowerToys,51781,2026-10-30T20:41:29Z,8,0,0,no C# changes
+microsoft/PowerToys,51749,2026-10-31T05:26:54Z,2,0,0,no C# changes
+microsoft/PowerToys,51746,2026-10-31T06:25:35Z,1,0,0,no C# changes
+microsoft/PowerToys,51748,2026-10-31T06:26:00Z,1,0,0,no C# changes
+microsoft/PowerToys,51747,2026-10-31T18:00:01Z,1,0,0,no C# changes
+microsoft/PowerToys,51784,2026-10-31T23:22:30Z,10,2,0,only test or template C#
+microsoft/PowerToys,49862,2026-11-02T00:03:06Z,1,0,0,no C# changes
+microsoft/PowerToys,51815,2026-11-02T08:39:38Z,6,3,0,only test or template C#
+microsoft/PowerToys,51657,2026-11-02T19:28:40Z,11,0,0,no C# changes
+microsoft/PowerToys,51814,2026-11-02T21:03:22Z,11,5,0,only test or template C#
+microsoft/PowerToys,51782,2026-11-02T23:41:01Z,1,1,0,only test or template C#
+microsoft/PowerToys,51645,2026-11-03T02:28:39Z,6,0,0,no C# changes
+microsoft/PowerToys,50222,2026-11-03T05:24:05Z,1,0,0,no C# changes
+microsoft/PowerToys,50531,2026-11-03T05:25:40Z,4,4,1,Reject normalized empty searches
+microsoft/PowerToys,50708,2026-11-03T05:26:22Z,2,0,0,no C# changes
+microsoft/PowerToys,50909,2026-11-03T06:24:34Z,1,1,0,output or presentation only
+microsoft/PowerToys,51097,2026-11-03T07:05:13Z,12,0,0,no C# changes
+microsoft/PowerToys,50739,2026-11-03T07:15:45Z,10,10,0,build or maintenance
+microsoft/PowerToys,50740,2026-11-03T07:27:10Z,14,11,0,build or maintenance
+microsoft/PowerToys,51147,2026-11-03T07:44:38Z,1,1,1,Honor app language setting in keyboard editor
+microsoft/PowerToys,51208,2026-11-03T14:41:33Z,46,37,1,Accept line chart card elements
+microsoft/PowerToys,51205,2026-11-03T18:36:54Z,4,4,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51624,2026-11-03T18:43:54Z,1,0,0,no C# changes
+microsoft/PowerToys,51525,2026-11-03T18:58:39Z,1,0,0,no C# changes
+microsoft/PowerToys,51646,2026-11-03T23:48:09Z,4,3,0,only test or template C#
+microsoft/PowerToys,51647,2026-11-03T23:48:11Z,6,6,0,only test or template C#
+microsoft/PowerToys,51648,2026-11-03T23:48:12Z,8,7,0,only test or template C#
+microsoft/PowerToys,51898,2026-11-04T00:27:50Z,5,5,0,only test or template C#
+microsoft/PowerToys,51899,2026-11-04T07:27:40Z,1,1,0,only test or template C#
+microsoft/PowerToys,51855,2026-11-04T07:32:56Z,66,17,0,only test or template C#
+microsoft/PowerToys,51295,2026-11-04T07:53:19Z,9,0,0,no C# changes
+microsoft/PowerToys,51896,2026-11-04T11:45:23Z,3,1,0,no change to acceptance or diagnostics
+microsoft/PowerToys,51625,2026-11-04T11:57:29Z,6,6,1,Qualify fallback identity by provider
+microsoft/PowerToys,51789,2026-11-04T15:58:19Z,2,2,0,sensitive access or vulnerability scenario
+microsoft/PowerToys,51940,2026-11-05T13:19:26Z,1,0,0,no C# changes
+microsoft/PowerToys,51933,2026-11-05T17:32:16Z,8,1,0,only test or template C#
+microsoft/PowerToys,51895,2026-11-06T03:30:58Z,4,3,0,presentation or interaction without acceptance change
+microsoft/PowerToys,49950,2026-11-06T05:11:31Z,20,8,1,Handle thumbnail generation limits and supported file formats
+microsoft/PowerToys,51209,2026-11-09T19:36:53Z,13,11,1,Accept additional adaptive card elements
+microsoft/PowerToys,50081,2026-11-10T02:26:17Z,30,23,1,Accept configured JPEG quality
+microsoft/PowerToys,50948,2026-11-10T03:19:24Z,15,7,1,Allow distinct remapping scopes
+microsoft/PowerToys,51844,2026-11-10T03:23:53Z,2,0,0,no C# changes
+microsoft/PowerToys,51466,2026-11-10T03:27:31Z,3,1,0,duplicate of #51726
+microsoft/PowerToys,52009,2026-11-10T04:28:02Z,1,0,0,no C# changes
+microsoft/PowerToys,51857,2026-11-10T05:30:56Z,1,0,0,no C# changes
+microsoft/PowerToys,51321,2026-11-10T06:24:40Z,4,0,0,no C# changes
+microsoft/PowerToys,51210,2026-11-10T11:31:23Z,12,10,1,Support adaptive bar chart elements
+microsoft/PowerToys,51211,2026-11-10T12:34:39Z,28,22,0,output or presentation only
+microsoft/PowerToys,51695,2026-11-10T18:22:40Z,3,0,0,no C# changes
+microsoft/PowerToys,51934,2026-11-10T22:01:41Z,7,0,0,no C# changes
+microsoft/PowerToys,52052,2026-11-10T23:07:46Z,3,0,0,no C# changes
+microsoft/PowerToys,51880,2026-11-11T08:58:18Z,13,10,1,Allow screen-on setting during lock
+microsoft/PowerToys,51324,2026-11-11T12:01:36Z,27,0,0,no C# changes
+microsoft/PowerToys,51654,2026-11-11T12:02:54Z,39,33,0,build or maintenance
+microsoft/PowerToys,52072,2026-11-11T18:01:08Z,1,0,0,no C# changes
+microsoft/PowerToys,52060,2026-11-11T19:39:19Z,2,0,0,no C# changes
+microsoft/PowerToys,52071,2026-11-11T23:06:54Z,4,3,0,only test or template C#
+microsoft/PowerToys,51127,2026-11-12T04:12:59Z,2,2,1,Honor policy rules without user mappings
+microsoft/PowerToys,51236,2026-11-12T04:17:12Z,4,1,0,only test or template C#
+microsoft/PowerToys,51213,2026-11-12T07:30:17Z,6,3,0,lifecycle or concurrency only
+microsoft/PowerToys,51786,2026-11-12T11:28:17Z,16,14,1,Support multi-result fallback providers
+microsoft/PowerToys,50947,2026-11-12T20:03:51Z,27,14,0,only test or template C#
+microsoft/PowerToys,52099,2026-11-12T20:35:05Z,24,8,0,only test or template C#
+microsoft/PowerToys,52084,2026-11-13T06:55:17Z,2,0,0,no C# changes
+microsoft/PowerToys,49077,2026-11-13T07:11:26Z,98,71,0,presentation or interaction without acceptance change
+microsoft/PowerToys,48700,2026-11-13T09:13:03Z,69,44,0,presentation or interaction without acceptance change
+microsoft/PowerToys,52059,2026-11-13T23:13:44Z,13,10,0,no change to acceptance or diagnostics
+microsoft/PowerToys,52058,2026-11-13T23:51:49Z,10,7,0,no change to acceptance or diagnostics
+microsoft/PowerToys,52055,2026-11-14T06:33:14Z,3,1,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51212,2026-11-14T06:34:11Z,8,4,0,output or presentation only
+microsoft/PowerToys,52107,2026-11-14T17:03:35Z,1,0,0,no C# changes
+microsoft/PowerToys,52108,2026-11-14T17:03:39Z,1,0,0,no C# changes
+microsoft/PowerToys,51957,2026-11-14T17:04:51Z,1,0,0,no C# changes
+microsoft/PowerToys,50669,2026-11-15T14:01:39Z,18,15,0,presentation or interaction without acceptance change
+microsoft/PowerToys,50479,2026-11-16T05:38:55Z,4,1,0,output or presentation only
+microsoft/PowerToys,51853,2026-11-16T09:30:07Z,3,2,0,only test or template C#
+microsoft/PowerToys,51944,2026-11-16T16:49:37Z,2,2,1,Honor accepted fallback rows despite title changes
+microsoft/PowerToys,51945,2026-11-16T16:49:58Z,4,4,0,results or ordering only
+microsoft/PowerToys,51214,2026-11-16T19:46:26Z,7,5,0,output or presentation only
+microsoft/PowerToys,51998,2026-11-16T20:05:59Z,2,2,0,no change to acceptance or diagnostics
+microsoft/PowerToys,52013,2026-11-16T20:07:33Z,4,0,0,no C# changes
+microsoft/PowerToys,51926,2026-11-16T21:08:14Z,2,2,0,presentation or interaction without acceptance change
+microsoft/PowerToys,52038,2026-11-17T03:19:25Z,12,0,0,no C# changes
+microsoft/PowerToys,51215,2026-11-17T22:12:19Z,12,8,0,output or presentation only
+microsoft/PowerToys,51218,2026-11-17T22:12:21Z,12,10,0,output or presentation only
+microsoft/PowerToys,51072,2026-11-18T05:05:30Z,24,20,1,Restrict refresh-rate choices to supported modes
+microsoft/PowerToys,52201,2026-11-18T11:18:35Z,2,2,0,internal processing or performance
+microsoft/PowerToys,52156,2026-11-19T04:39:22Z,1,0,0,no C# changes
+microsoft/PowerToys,51690,2026-11-19T12:11:42Z,30,25,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51928,2026-11-19T16:46:02Z,298,156,1,Diagnose clipboard validation and gate OCR start on rendering
+microsoft/PowerToys,51925,2026-11-19T20:43:41Z,3,3,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51219,2026-11-19T21:20:25Z,11,9,1,Accept circular chart card elements
+microsoft/PowerToys,51220,2026-11-19T21:20:26Z,5,3,0,output or presentation only
+microsoft/PowerToys,51221,2026-11-19T21:20:28Z,8,5,0,output or presentation only
+microsoft/PowerToys,51222,2026-11-19T21:20:30Z,7,4,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51964,2026-11-19T22:30:19Z,10,8,1,Accept gallery fit setting
+microsoft/PowerToys,52037,2026-11-20T19:19:53Z,1,1,1,Ignore stale callback after image disposal
+microsoft/PowerToys,51655,2026-11-22T20:45:22Z,1,0,0,no C# changes
+microsoft/PowerToys,51656,2026-11-22T20:45:47Z,1,0,0,no C# changes
+microsoft/PowerToys,52187,2026-11-23T03:54:27Z,8,6,1,Handle missing layout files on first listing
+microsoft/PowerToys,52110,2026-11-23T06:52:23Z,23,12,1,Gate cancellation on acknowledgement
+microsoft/PowerToys,51965,2026-11-23T07:10:27Z,5,2,1,Accept deletion and information shortcuts
+microsoft/PowerToys,52054,2026-11-23T11:10:48Z,109,25,0,build or maintenance
+microsoft/PowerToys,52129,2026-11-23T14:08:34Z,8,6,0,internal processing or instrumentation
+microsoft/PowerToys,52214,2026-11-23T14:40:50Z,5,1,0,no change to acceptance or diagnostics
+microsoft/PowerToys,52152,2026-11-23T14:40:57Z,3,2,0,only test or template C#
+microsoft/PowerToys,52241,2026-11-23T14:41:03Z,1,0,0,no C# changes
+microsoft/PowerToys,52169,2026-11-23T15:31:07Z,3,0,0,no C# changes
+microsoft/PowerToys,51860,2026-11-23T15:32:14Z,2,0,0,no C# changes
+microsoft/PowerToys,51807,2026-11-23T15:33:30Z,5,3,1,Handle refused foreground activation
+microsoft/PowerToys,52105,2026-11-23T15:34:41Z,2,2,0,no change to acceptance or diagnostics
+microsoft/PowerToys,49825,2026-11-23T15:37:34Z,1,0,0,no C# changes
+microsoft/PowerToys,50011,2026-11-23T15:37:41Z,1,0,0,no C# changes
+microsoft/PowerToys,48904,2026-11-23T16:05:41Z,8,7,0,sensitive access or vulnerability scenario
+microsoft/PowerToys,50029,2026-11-23T16:25:00Z,6,3,1,Disable wrapping based on game mode
+microsoft/PowerToys,50905,2026-11-23T16:26:43Z,1,1,0,presentation or interaction without acceptance change
+microsoft/PowerToys,52317,2026-11-24T03:30:58Z,1,0,0,no C# changes
+microsoft/PowerToys,52113,2026-11-24T05:23:31Z,88,50,1,Allow retry after failed workspace read
+microsoft/PowerToys,52310,2026-11-24T12:14:54Z,4,4,0,no change to acceptance or diagnostics
+microsoft/PowerToys,52306,2026-11-24T12:41:48Z,42,27,1,Accept Windows palette command providers
+microsoft/PowerToys,51861,2026-11-24T15:18:43Z,24,22,1,Support new fallback command invocations
+microsoft/PowerToys,52094,2026-11-24T15:31:32Z,4,4,0,results or ordering only
+microsoft/PowerToys,52090,2026-11-24T16:08:13Z,3,3,0,output or presentation only
+microsoft/PowerToys,52092,2026-11-24T17:28:02Z,51,48,0,results or ordering only
+microsoft/PowerToys,52335,2026-11-24T18:15:27Z,3,0,0,no C# changes
+microsoft/PowerToys,52220,2026-11-24T19:43:03Z,144,0,0,no C# changes
+microsoft/PowerToys,52330,2026-11-24T20:53:10Z,1,0,0,no C# changes
+microsoft/PowerToys,52337,2026-11-24T23:23:26Z,6,0,0,no C# changes
+microsoft/PowerToys,52326,2026-11-25T02:10:03Z,1,0,0,no C# changes
+microsoft/PowerToys,52207,2026-11-25T02:37:53Z,31,19,0,presentation or interaction without acceptance change
+microsoft/PowerToys,51649,2026-11-25T04:48:33Z,14,8,0,only test or template C#
+microsoft/PowerToys,52323,2026-11-25T07:04:37Z,1,0,0,no C# changes
+microsoft/PowerToys,52250,2026-11-25T19:02:30Z,7,6,0,no change to acceptance or diagnostics
+microsoft/PowerToys,52346,2026-11-25T23:29:31Z,8,0,0,no C# changes
+microsoft/PowerToys,52242,2026-11-26T03:25:26Z,22,13,1,Adjust diagnostic output for report copies
+microsoft/PowerToys,52324,2026-11-26T04:33:45Z,5,4,0,internal processing or instrumentation
+microsoft/PowerToys,52352,2026-11-26T04:33:54Z,5,4,0,storage or representation only
+microsoft/PowerToys,52370,2026-11-26T10:02:54Z,5,1,0,build or maintenance
+microsoft/PowerToys,52374,2026-11-26T10:34:15Z,2,2,1,Resolve preferred OCR language setting
+microsoft/PowerToys,52095,2026-11-26T11:34:44Z,5,4,0,results or ordering only
+microsoft/PowerToys,52360,2026-11-27T02:31:46Z,9,0,0,no C# changes
+microsoft/PowerToys,52367,2026-11-27T03:22:59Z,11,2,1,Handle exit from startup warning
+microsoft/PowerToys,52394,2026-11-27T08:32:25Z,1,0,0,no C# changes
+microsoft/PowerToys,52371,2026-11-27T08:39:25Z,5,0,0,no C# changes
+microsoft/PowerToys,52401,2026-11-27T12:17:18Z,2,0,0,no C# changes
+microsoft/PowerToys,52389,2026-11-27T23:49:59Z,16,5,1,Accept cleared file paths and preserve cancelled selections
+microsoft/PowerToys,52339,2026-11-30T11:38:27Z,390,246,0,lifecycle or concurrency only
+microsoft/PowerToys,52442,2026-11-30T21:24:36Z,1,0,0,no C# changes
