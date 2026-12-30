@@ -1,0 +1,24 @@
+strict samples=729 differences=153
+  Different violations: rows=137 pairs=15 otherRows=132 notice=True
+    (0, 0, 0): RangeAttribute/Minimum RangeAttribute/Capacity RangeAttribute/Allocated -> RangeAttribute/Minimum RangeAttribute/Capacity RangeAttribute/Allocated Order/Minimum/Capacity Total/Allocated/Capacity
+    (0, 0, -1): RangeAttribute/Minimum RangeAttribute/Capacity RangeAttribute/Allocated -> RangeAttribute/Minimum RangeAttribute/Capacity RangeAttribute/Allocated Order/Minimum/Capacity
+  Newly rejected: rows=16 pairs=3 otherRows=12 notice=True
+    (1, 1, 1): accepted -> Order/Minimum/Capacity Total/Allocated/Capacity
+    (1, 2, 2): accepted -> Total/Allocated/Capacity
+  exit=1; stdout except notices and generated tests identical
+fields samples=1089 differences=360
+  Different violations: rows=327 pairs=31 otherRows=315 notice=True
+    (1, 0, 0): RangeAttribute/Capacity RangeAttribute/Allocated Order/Minimum/Capacity -> RangeAttribute/Minimum RangeAttribute/Capacity RangeAttribute/Allocated Order/Minimum/Capacity
+    (0, 0, 1): RangeAttribute/Minimum RangeAttribute/Capacity Total/Allocated/Capacity -> RangeAttribute/Minimum RangeAttribute/Capacity RangeAttribute/Allocated Total/Allocated/Capacity
+  Newly rejected: rows=33 pairs=3 otherRows=26 notice=True
+    (1, 1, 1): accepted -> RangeAttribute/Minimum RangeAttribute/Allocated
+    (1, 2, 2): accepted -> RangeAttribute/Minimum
+  exit=1; stdout except notices and generated tests identical
+capacity samples=891 differences=162
+  Different violations: rows=145 pairs=15 otherRows=127 notice=True
+    (0, 1, 0): RangeAttribute/Minimum RangeAttribute/Allocated -> RangeAttribute/Minimum RangeAttribute/Capacity RangeAttribute/Allocated
+    (0, 1, 1): RangeAttribute/Minimum -> RangeAttribute/Minimum RangeAttribute/Capacity
+  Newly rejected: rows=17 pairs=1 otherRows=0 notice=False
+    (1, 1, 1): accepted -> RangeAttribute/Capacity
+    capacity=1,64: [1, 16]
+  exit=1; stdout except notices and generated tests identical

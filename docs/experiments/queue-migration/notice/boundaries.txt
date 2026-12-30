@@ -1,0 +1,25 @@
+Standard
+Newly rejected: ConfigurationEditor.Budget(Minimum = 1, Capacity = 1, Allocated = 1)
+  before: accepted
+  after:  rejected [{"Code":"RangeAttribute","Members":["Capacity"]}]
+Different violations: ConfigurationEditor.Budget(Minimum = 0, Capacity = 1, Allocated = 0)
+  before: rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Allocated"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Minimum"]},{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"RangeAttribute","Members":["Allocated"]}]
+  Other samples in this category have different violations. Review those differences too.
+Sampled 891 inputs; 162 differences; 2 representative examples. Sampling does not prove equivalence.
+Recorded
+Captured 32 distinct test inputs for ConfigurationEditor.Budget.
+Newly rejected: ConfigurationEditor.Budget(Minimum = 1, Capacity = 64, Allocated = 64)
+  source: recorded
+  before: accepted
+  after:  rejected [{"Code":"RangeAttribute","Members":["Capacity"]}]
+Different violations: ConfigurationEditor.Budget(Minimum = 5, Capacity = 1, Allocated = 5)
+  source: recorded
+  before: rejected [{"Code":"Order","Members":["Minimum","Capacity"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  after:  rejected [{"Code":"RangeAttribute","Members":["Capacity"]},{"Code":"Order","Members":["Minimum","Capacity"]},{"Code":"Total","Members":["Allocated","Capacity"]}]
+  Other samples in this category have different violations. Review those differences too.
+Sampled 921 inputs; 166 differences; 2 representative examples. Sampling does not prove equivalence.
+Capacity [1, 64] detected (standard, recorded) False False
+Capacity [2, 64] detected (standard, recorded) True True
+Capacity [1, 63] detected (standard, recorded) False True
+Capacity [2, 63] detected (standard, recorded) True True
