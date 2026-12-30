@@ -157,20 +157,24 @@ public sealed class DoubleWindow
         for (int i = 0; i < s.Length; ++i)
         {
             if (s[i] == 0) continue;
-            UInt128 carry = 0;
+            // With B = 2^64, carry <= B-1. The product including carry
+            // is at most B*(B-1). If its high digit is B-1, its low
+            // digit is zero, so the subtraction cannot add a borrow.
+            ulong carry = 0;
+            ulong digit = s[i];
             int k = i;
             foreach (ulong factor in s)
             {
-                UInt128 product = (UInt128)s[i] * factor + carry;
+                UInt128 product = unchecked((UInt128)digit * factor + carry);
                 ulong before = result[k];
                 result[k++] = unchecked(before - (ulong)product);
-                carry = (product >> 64) + (before < unchecked((ulong)product) ? 1u : 0u);
+                carry = unchecked((ulong)(product >> 64) + (before < (ulong)product ? 1u : 0u));
             }
             while (carry != 0)
             {
                 ulong before = result[k];
-                result[k++] = unchecked(before - (ulong)carry);
-                carry = before < unchecked((ulong)carry) ? 1u : 0u;
+                result[k++] = unchecked(before - carry);
+                carry = before < carry ? 1u : 0u;
             }
         }
     }
