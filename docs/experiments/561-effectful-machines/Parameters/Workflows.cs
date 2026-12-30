@@ -14,6 +14,10 @@ public sealed record Publish(string Destination) : ReportInput;
 public sealed record Report(Phase Phase, string Content);
 public sealed record Publication(string Destination, string Content);
 
+[JsonDerivedType(typeof(Prepare), "prepare")]
+[JsonDerivedType(typeof(Cancel), "cancel")]
+[JsonDerivedType(typeof(Ready), "ready")]
+[JsonDerivedType(typeof(Start), "start")]
 public abstract record DeviceInput;
 public sealed record Prepare : DeviceInput;
 public sealed record Cancel : DeviceInput;

@@ -58,7 +58,7 @@ try
     Console.WriteLine("Typed input, plan and receipt survived restart; changed destination conflicted.");
 }
 finally { File.Delete(path); folder.Delete(); }
-Checks.Run();
+Checks.Run(args.Contains("--measure"));
 DeviceRecovery.Run();
 
 sealed class Endpoint : IReceiver<Publication>

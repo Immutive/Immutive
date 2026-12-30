@@ -3,5 +3,6 @@
   <ItemGroup>
     <ProjectReference Include="../Prototype/Prototype.csproj" />
     <Compile Include="../Runtime/Binding.cs" Link="Binding.cs" />
+    <Compile Include="../Examples/Measurement.cs" Link="Measurement.cs" />
   </ItemGroup>
 </Project>
