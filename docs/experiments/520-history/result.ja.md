@@ -74,3 +74,22 @@ python3 -B -m unittest discover -s portal
 - [契約試験](../../../products/StateMachines/tests/Contracts/HistoryChecks.cs) は上限0〜3で値0・1の記録と前後1件の移動を深さ8までたどった。2つのスタックから独立に求めた25,018件の途中状態と一致した。別途、無効な移動、null、負の上限、同値で別オブジェクトの記録と分岐後の参照を確認した。全入力・任意の深さの証明はしていない。
 - 設定128、受注1,566、工場367＋203＋118、計2,382件。比較プロジェクトは同じ設定・受注に加えて2,458件。共通検査は eng 207件、portal 75件。検査数には基準版からあるものも含む。
 - [初回の検査](https://github.com/Immutive/Immutive/actions/runs/52748226859) と [ブラウザー検査](https://github.com/Immutive/Immutive/actions/runs/52748226878) は不変リスト版。アプリ側のコードはその後も同一。最終の配列版は [パッケージ検査](https://github.com/Immutive/Immutive/actions/runs/52750209156) と [画面の統合試験](https://github.com/Immutive/Immutive/actions/runs/52750209194) を別に実行する。実施結果・統合先は [#520](https://github.com/Immutive/Immutive/issues/520) で追跡する。
+
+## 統合後の確認
+
+2026-12-30 UTC。PR #523 の配列版は Windows と Linux のパッケージ検査、日英の画面検査、独立レビューを経て [main に統合](https://github.com/Immutive/Immutive/commit/cc6d912214184dff33fa7682d828063ee5dd3fb102617182e3f3cf7d5ed17e61)。#522 と組み合わせた作業ツリーで3例と比較プロジェクトを実行し、統合後のツリーと一致した。設定128、受注1,566、工場688の計2,382件に成功。注文では応答消失後の再試行、保存失敗、複数タブ排他、再起動を Chromium でも検査した。
+
+- 配布前のローカル候補は `Immutive.StateMachines.0.1.0-rc.2.nupkg`。検査したファイルの SHA-256 は `35915fe0bb88b6d66ac3a4b58e68bb4d3c620dbd66520317ca56e4098b7f4e41`。再ビルドで DLL と XML が一致した。DLL は配列版の計測と同じ。新規プロジェクトで日英の説明に載せた7例を実行した。既存の再送条件に対する Z3 の照合は504件。履歴の検査は有限であり、Purity で既存の4つの業務判断の純粋性は証明できていない。NuGet.org への配布は行っていない。
+- [統合直後のジョブ](https://github.com/Immutive/Immutive/actions/runs/52752051940) は新しい main に配信を引き継いだ。実際に [配信されたのは #530 を含む後続版](https://github.com/Immutive/Immutive/actions/runs/52752417009)。#523 の統合コミットを祖先に持ち、examples、portal、products/StateMachines には追加の差分がない。
+- [公開先の検査](https://github.com/Immutive/Immutive/actions/runs/52752417009/job/163276863416) は230ファイル、2種類の404応答、日英のアプリ操作を確認。別途 [#487 の追試コード](https://github.com/Immutive/Immutive/tree/a413ac52345f8fdd6dc827cace46adde9027caf8e8de3d47826909756ad9d059/docs/experiments/workflow-lab) で17ファイルのサイズと SHA-256、日英の一覧と検索先を照合し、検索から全12入口で操作・一覧への復帰を確認した。上限7の拒否と8の確定、10への取消と8へのやり直し、在庫40への41個注文の拒否、1個保存後の再読込で在庫39・版1、工場の48,000本から52,800本への変更、装置の照合、取込の訂正、レポートと CSV を確認した。合成データと一時プロファイルを用いた。
+
+以下は当時の配信を照合する手順。版が変わると停止する。新しい版の追試では配信物に含まれる変更を確認してから対象コミットを指定する。
+
+```sh
+git fetch origin spike/487-published-samples
+checks=$(mktemp -d)
+git archive a413ac52345f8fdd6dc827cace46adde9027caf8e8de3d47826909756ad9d059 docs/experiments/workflow-lab | tar -xf - -C "$checks"
+commit=6600cdd6537dc54b4ba1cb45bfe48b6999eef026908a1743d201134ca5a82544
+python3 -B "$checks/docs/experiments/workflow-lab/check_files.py" --commit "$commit"
+python3 -B -u "$checks/docs/experiments/workflow-lab/check_apps.py" --published --commit "$commit" --via search --lang both
+```
