@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Immutive.StateMachines;
 using Immutive.ValueCollections;
 
 namespace ConfigurationEditor;
@@ -64,8 +65,17 @@ internal static partial class Documents
 // History belongs to a single editor. Import, restore and commit share one publication path.
 internal sealed class Revisions
 {
-    private readonly List<Settings> entries = [Settings.Accept(new(new(2, 10),
-        [new(1, "Exports", 5), new(2, "Notifications", 3)]))!];
+    internal static readonly StateMachine<Settings, (Draft Draft, bool Japanese)> Save = new(
+        Settings.Accept(new(new(2, 10), [new(1, "Exports", 5), new(2, "Notifications", 3)]))!,
+        static (_, input) =>
+        {
+            var (value, issues) = Settings.Evaluate(input.Draft);
+            return value is null
+                ? Decision<Settings>.Reject(DraftRules.Describe(issues[0], input.Japanese))
+                : Decision<Settings>.Accept(value);
+        });
+
+    private readonly List<Settings> entries = [Save.Initial];
     private int index;
     // A → B → A can recover the very same object while a file is being read.
     public long Revision { get; private set; }

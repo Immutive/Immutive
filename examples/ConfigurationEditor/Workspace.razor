@@ -191,13 +191,13 @@
     private Task<Draft?> Commit(Draft draft, CancellationToken token)
     {
         if (token.IsCancellationRequested) return Task.FromResult<Draft?>(null);
-        var (value, issues) = Settings.Evaluate(draft);
-        if (value is null)
+        var change = Revisions.Save.Step(current, (draft, ja));
+        if (change.Error is { } message)
         {
-            notice = DraftRules.Describe(issues[0], ja);
+            notice = message;
             return Task.FromResult<Draft?>(null);
         }
-        history.Apply(value);
+        history.Apply(change.State);
         Export();
         return Task.FromResult<Draft?>(draft);
     }

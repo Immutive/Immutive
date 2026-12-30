@@ -15,6 +15,29 @@ internal static class Checks
             passed++;
         }
 
+        var committed = new Revisions();
+        var initial = committed.Current;
+        var draft = initial.Edit();
+        Draft WithLimit(int limit) => draft with { Pool = draft.Pool with { Capacity = limit } };
+        foreach (bool ja in new[] { false, true })
+        {
+            var denied = Revisions.Save.Step(initial, (WithLimit(7), ja));
+            Require(!denied.Accepted && ReferenceEquals(denied.State, initial), "Rejected draft keeps saved settings");
+            Require(denied.Error == (ja ? "上限は 7 枠です。8 枠以上にしてください。" :
+                "Capacity is 7. The queues need at least 8 slots."), "Keep the localized diagnostic");
+        }
+        var corrected = Revisions.Save.Step(initial, (WithLimit(8), true));
+        Require(corrected.Accepted && corrected.State.Pool.Capacity == 8 && corrected.State.Pool.Allocated == 8,
+            "Corrected draft fits exactly");
+        Require(ReferenceEquals(committed.Current, initial) && committed.Revision == 0, "Preview does not commit");
+        Require(committed.Apply(corrected.State) && committed.Revision == 1, "Publish once");
+        committed.Move(-1);
+        Require(ReferenceEquals(committed.Current, initial) && committed.CanRedo, "Undo publication");
+        var unchanged = Revisions.Save.Step(initial, (draft, false));
+        Require(unchanged.Accepted && !committed.Apply(unchanged.State) && committed.CanRedo, "No-op keeps redo");
+        committed.Move(1);
+        Require(committed.Current == corrected.State && committed.Revision == 3, "Redo publication");
+
         var book = new Revisions();
         var original = book.Current;
         const string old = """{"version":1,"capacity":5,"queues":[{"id":7,"name":"Jobs","slots":4}]}""";
