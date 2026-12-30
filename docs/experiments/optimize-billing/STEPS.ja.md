@@ -10,12 +10,16 @@
 
 併用時には ValueCollections で行を保持し、StructuralView で入力の下書きを作り、Invariants で0〜9,999の範囲を確認。Immutability は Reading、Purity は金額の乗算を検査する。Optimize の説明モードは合計の再利用192回、差分288回、再走査32回、バイパス0回。手順全体の純粋性、任意の業務入力、永続化、実行速度はこの検査から判断できない。
 
+隔離コピーの単独版で、不正な隣の行を拒否する箇所を `Decision<Bill>.Accept(bill with { Rows = rows })` に替え、1行目だけ反映する誤りを入れると、`Partial update leaked` で検査が失敗した。
+
 ## 再現
 
-Linux x64、.NET SDK 10.0.405、Python 3、Git、tar と依存パッケージの復元環境を使う。[#481 の固定版](https://github.com/Immutive/Immutive/tree/249108d0c177bcab21d2e95a2109e8445f57ecb057c4c9575cea673e508550eb/products/StateMachines) で `dotnet pack src/Immutive.StateMachines -c Release` を実行。この調査ブランチの新しい作業ツリーで docs/experiments/optimize-billing に移る。[準備スクリプト](prepare-steps.sh) の2つのコミットがローカルに必要。
+Linux x64、.NET SDK 10.0.405、Python 3、Git、tar と依存パッケージの復元環境を使う。[#481 の固定版](https://github.com/Immutive/Immutive/tree/4df04164d85bd814c40b3ea1b7193d40797cac9af387b91788b475610e8170c9/products/StateMachines) で `dotnet pack src/Immutive.StateMachines -c Release` を実行。この調査ブランチの新しい作業ツリーで docs/experiments/optimize-billing に移る。[準備スクリプト](prepare-steps.sh) の2つのコミットがローカルに必要。
 
 ```sh
 sh prepare-steps.sh /path/to/Immutive.StateMachines.0.1.0-rc.1.nupkg
 ```
 
 [検査](check-steps.py) は専用の復元先で2つのパッケージ内容と使用 DLL を照合する。Optimize は #478 が指定したソースから再ビルドした。アーカイブのバイト列が過去の計測版と同じとは仮定しない。
+
+[249108d での初回記録](https://github.com/Immutive/Immutive/blob/f39dea3781a8bcab2119fec6455ec2fdf1b3938728e34b15839a432e814b2302/docs/experiments/optimize-billing/steps.txt) と 4df0416 の確認では、同じ候補版名で別々の復元先を使った。

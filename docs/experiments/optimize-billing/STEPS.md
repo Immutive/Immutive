@@ -10,12 +10,16 @@ The [consumer](Step.cs) passes price changes and one- or two-row corrections thr
 
 The combined build stores rows in ValueCollections, edits a draft through StructuralView and checks the 0–9,999 range with Invariants. Immutability checks Reading and Purity checks the multiplication. Optimize reported 192 reuses, 288 incremental updates, 32 full scans and zero bypasses. This test does not establish purity of the entire transition, correctness for arbitrary inputs, persistence or performance.
 
+In an isolated standalone build, changing the adjacent-row rejection to `Decision<Bill>.Accept(bill with { Rows = rows })` incorrectly kept only the first edit. The check caught it with `Partial update leaked`.
+
 ## Reproduction
 
-Use Linux x64, .NET SDK 10.0.405, Python 3, Git, tar and access to restore dependencies. Run `dotnet pack src/Immutive.StateMachines -c Release` in the [pinned #481 product](https://github.com/Immutive/Immutive/tree/249108d0c177bcab21d2e95a2109e8445f57ecb057c4c9575cea673e508550eb/products/StateMachines). In a fresh checkout of this branch, enter docs/experiments/optimize-billing. Both commits used by the [setup script](prepare-steps.sh) must be available locally.
+Use Linux x64, .NET SDK 10.0.405, Python 3, Git, tar and access to restore dependencies. Run `dotnet pack src/Immutive.StateMachines -c Release` in the [pinned #481 product](https://github.com/Immutive/Immutive/tree/4df04164d85bd814c40b3ea1b7193d40797cac9af387b91788b475610e8170c9/products/StateMachines). In a fresh checkout of this branch, enter docs/experiments/optimize-billing. Both commits used by the [setup script](prepare-steps.sh) must be available locally.
 
 ```sh
 sh prepare-steps.sh /path/to/Immutive.StateMachines.0.1.0-rc.1.nupkg
 ```
 
 The [checks](check-steps.py) use a private cache and verify both package digests and the loaded StateMachines DLL. Optimize was rebuilt from the source revision specified in #478. Its archive bytes can differ from the earlier benchmark build.
+
+The [initial run at 249108d](https://github.com/Immutive/Immutive/blob/f39dea3781a8bcab2119fec6455ec2fdf1b3938728e34b15839a432e814b2302/docs/experiments/optimize-billing/steps.txt) and the run at 4df0416 used separate package caches because both carry the same candidate version.
