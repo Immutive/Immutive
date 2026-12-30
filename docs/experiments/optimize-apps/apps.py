@@ -21,9 +21,13 @@ CASES = [
 ]
 
 
-def check(root, package):
+def check(root, package, ref):
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "--verify", "--end-of-options", ref + "^{commit}"],
+        cwd=HERE.parents[2], text=True).strip()
+    print("Testing", revision, flush=True)
     archive = root / "app.zip"
-    subprocess.run(["git", "archive", "--format=zip", "-o", archive, BASE,
+    subprocess.run(["git", "archive", "--format=zip", "-o", archive, revision,
                     "products", "examples", "design"], cwd=HERE.parents[2], check=True)
     with zipfile.ZipFile(archive) as snapshot:
         snapshot.extractall(root)
@@ -72,6 +76,7 @@ def check(root, package):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", nargs="?", type=Path, help="Path to the trusted local Optimize nupkg")
+    parser.add_argument("--ref", default=BASE, help="Trusted repository revision to test (default: first replay)")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="optimize-apps-") as work:
-        check(Path(work), args.package.resolve(strict=True) if args.package else None)
+        check(Path(work), args.package.resolve(strict=True) if args.package else None, args.ref)

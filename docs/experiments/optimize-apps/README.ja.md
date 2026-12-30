@@ -1,3 +1,5 @@
+[English](README.md)
+
 # 実アプリで変更後の計算をどこまで省けるか
 
 [研究 #464](https://github.com/Immutive/Immutive/issues/464) では旧試作の再現と、別に実装したパッケージを現行アプリへ追加した時の検査を分ける。基準は [main の検証版](https://github.com/Immutive/Immutive/tree/c708e0e6abc4820ae434fae2c8305ed5c0670f538edac3cfe6b9925513ba56f5)。Linux x64、SDK 10.0.405、ランタイム 10.0.16、Release。機能検査を並行実行したため、その際の経過時間は性能の比較に使わない。
@@ -107,3 +109,17 @@ static int Total(ValueList<DailyLoad> days) => days.Sum(day => day.Units);
 
 1. `ImmutableList<Line>` を使い、`readonly record struct Line(int N);` と `rows.Min<Line, int>(row => row.N)` または `rows.Max<Line, int>(row => row.N)` を書く。明示した型引数2個に対し、生成された処理には型引数が1個しかなく CS9177。
 2. 次の1行を A.cs と B.cs の両方に置く。`using System.Collections.Immutable; file static class Example { public static int Total() => ImmutableList.Create(1).Sum(x => x); }`。各型はファイルローカルだが呼出し位置を区別できず CS9233。片側だけにコメントを加えればビルドできる。
+
+### 修正版の追試
+
+[#468 統合後](https://github.com/Immutive/Immutive/tree/e8fac8d1d176239be5a54808ffcdef26114244f0ca1c83d7a82d3c198e4a07f7) の工場では、部分適用の対象を確定済みの版と下書きでそれぞれ探索する。上と同じディレクトリから、次の版を指定して実行する。`--ref` を省けば最初の追試版を使う。
+
+```bash
+ref=e8fac8d1d176239be5a54808ffcdef26114244f0ca1c83d7a82d3c198e4a07f7
+python3 -B apps.py --ref "$ref" /path/to/Immutive.Optimize.0.2.0-beta.1.nupkg
+python3 -B apps.py --ref "$ref"
+```
+
+修正版のローカル 0.2.0-beta.1（39,471 B、SHA-512 `a85f523a4d3ec8b8cfe424475704edeee45d00fb26baf63a17dae11b37d2fa364e91488e9f8593f004996e8daa99cdd336280f544d9325cf4a46d6c955101839`）で型引数を明示した呼出しと同じ内容の2ファイルを同時にビルドできた。説明モードの出力で各対象の見送りと別の Sum の生成を確認。実行時の8個の出力は生成停止時と一致した。
+
+3アプリの通常版・修正版ともに計2,232件が合格し、アプリ DLL のサイズは工場287,232 B、設定159,744 B、受注184,832 B で一致した。工場277＋203＋118件（確定と下書きの2つの版を使う検査が12件増加）、設定124件、受注1,510件で、Optimize の生成は0ファイル。出荷例は全走査2回、再利用1回、差分1回、通常経路1回を維持した。生成は1ファイル2,745 B、アプリ DLL は25,600 B。
