@@ -89,28 +89,32 @@ internal sealed class QueueValidation(int? minimum, int? capacity, int count)
     private List<SettingsIssue>? issues = count == 0 ? [new("Shape", EditTargets.At(Queues))] : null;
     private int? sum = count == 0 ? null : 0;
 
-    private static EditTargets Slots(int key) => EditTargets.Rows(Queues, [key], nameof(QueueRule.Slots));
-
     internal void Add(int key, string? name, int? slots)
     {
-        if (key < 1 || !ids.Add(key))
+        bool identified = key > 0 && ids.Add(key);
+        if (!identified)
         {
-            // A duplicate key cannot identify a unique cell.
+            // A later duplicate also invalidates the first occurrence's cell targets.
+            if (key > 0 && issues != null)
+                for (int i = 0; i < issues.Count; i++)
+                    if (issues[i].Paths[0] is [_, { Key: int id }, _] && id == key)
+                        issues[i] = issues[i] with { Paths = EditTargets.At(Queues) };
             (issues ??= []).Add(new("QueueId", EditTargets.At(Queues), key));
             sum = null;
-            return;
         }
+        EditTargets Target(string member) => identified
+            ? EditTargets.Rows(Queues, [key], member) : EditTargets.At(Queues);
         if (!Settings.ValidName(name))
-            (issues ??= []).Add(new("QueueName", EditTargets.Rows(Queues, [key], nameof(QueueRule.Name))));
+            (issues ??= []).Add(new("QueueName", Target(nameof(QueueRule.Name))));
         if (slots is < 1 or > 64)
         {
-            (issues ??= []).Add(new("Slots", Slots(key), slots));
+            (issues ??= []).Add(new("Slots", Target(nameof(QueueRule.Slots)), slots));
             sum = null;
             return;
         }
         sum += slots;
         if (ValidCapacity && slots > capacity)
-            (issues ??= []).Add(new("QueueCapacity", Slots(key), slots, capacity));
+            (issues ??= []).Add(new("QueueCapacity", Target(nameof(QueueRule.Slots)), slots, capacity));
     }
 
     internal readonly record struct Inputs(int? Minimum, int? Capacity, int? Total)

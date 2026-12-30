@@ -65,9 +65,45 @@ internal static class Checks
         Require(!book.CanUndo && book.PlanRuns == 3, "History capacity");
 
         QueueReasons(Require);
+        DuplicateQueueKeys(Require);
         await Reallocate(Require);
         await ParentChanges(Require);
         Console.WriteLine($"Passed {passed} document, history, diagnostic and commit checks.");
+    }
+
+    private static void DuplicateQueueKeys(Action<bool, string> require)
+    {
+        var table = StructurePath.Root.AppendMember("Queues");
+        var unique = table.AppendKey(9).AppendMember("Slots");
+        const string bad = """{"id":7,"name":"","slots":65}""";
+        const string other = """{"id":7,"name":"B","slots":1}""";
+        const string independent = """{"id":9,"name":"C","slots":0}""";
+        foreach (var header in new[] { """{"version":1,"capacity":5""",
+                                       """{"version":2,"pool":{"minimum":1,"capacity":5}""" })
+        foreach (var pair in new[] { $"{bad},{other}", $"{other},{bad}" })
+        {
+            var json = header + ",\"queues\":[" + pair + "," + independent + "]}";
+            require(Documents.Import(Encoding.UTF8.GetBytes(json), out var issues) is null &&
+                issues.Count == 4 && issues.Count(i => i.Code == "QueueId") == 1 &&
+                issues.Count(i => i.Code == "QueueName") == 1 &&
+                issues.Count(i => i is { Code: "Slots", Value: 65 }) == 1 &&
+                issues.Take(3).All(i => i.Paths.SequenceEqual([table])) &&
+                issues[3] is { Code: "Slots", Value: 0 } && issues[3].Paths.SequenceEqual([unique]),
+                "Ambiguous queue numbers retain the causes without targeting a cell");
+        }
+
+        var fixedKeys = new Draft(new(1, 5), [new(7, "B", 1), new(8, "", 65), new(9, "C", 0)]);
+        var (rejected, errors) = Settings.Evaluate(fixedKeys);
+        var row = table.AppendKey(8);
+        require(rejected is null && errors is [{ Code: "QueueName" } name, { Code: "Slots" } slots, { Code: "Slots" }] &&
+            name.Paths.SequenceEqual([row.AppendMember("Name")]) &&
+            slots.Paths.SequenceEqual([row.AppendMember("Slots")]) && errors[2].Paths.SequenceEqual([unique]),
+            "Fixing only the number restores both cell targets");
+        require(Settings.Evaluate(new(new(1, 5), [new(7, "A", 6), new(7, "B", 1)])).Issues is
+            [{ Code: "QueueCapacity" } over, { Code: "QueueId" }] && over.Paths.SequenceEqual([table]),
+            "A queue above capacity also needs a unique key");
+        require(Settings.Accept(fixedKeys with { Queues = [new(7, "A", 1), new(8, "A", 4)] }) != null,
+            "Different queues can share a name");
     }
 
     private static void QueueReasons(Action<bool, string> require)

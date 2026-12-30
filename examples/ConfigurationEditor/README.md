@@ -56,6 +56,8 @@ Import this version 1 file to set a minimum of one worker. Export writes version
 
 Import rejects files over 32 KiB, unknown versions, missing, duplicate or unknown fields and invalid configurations. Keys are case-sensitive. When the total exceeds capacity, the import message shows how many slots the queues need. Failed imports and equal values leave history unchanged.
 
+If two queues share an ID and one requests 65 slots, `Settings.Evaluate` reports both the duplicate ID and the invalid slot count against the queue list. Once you correct the ID, the remaining slot error points to its row.
+
 ## Read the implementation
 
 - [Model.cs](Model.cs) separates incomplete edits in `Draft` from accepted `Settings`. Immutability warnings fail the build. Invariants generates `Budget.TryCreate` for the limits and total. ValueCollections supplies ordered equality through `ValueArray`.
