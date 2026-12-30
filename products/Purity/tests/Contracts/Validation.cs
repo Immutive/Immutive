@@ -93,7 +93,7 @@ internal static class Validation
         await Check("unknown is stronger than throw", """
             [Pure] static void Parse(string text) { ArgumentException.ThrowIfNullOrEmpty(text); int.Parse(text); }
             """, unknown, "int.Parse(text)");
-        await Check("by reference", "[Pure] static void Change(ref int n) { n = 1; }", unknown, "Change");
+        await Check("by reference", "[Pure] static void Change(ref int n) { n = 1; }", effect, "n");
         await Check("asynchronous", "[Pure] static async void Later() { }", unknown, "Later");
         await Check("custom exception argument", """
             [Pure] static void Bad(string name, int n) => throw new Custom(name, n, null);

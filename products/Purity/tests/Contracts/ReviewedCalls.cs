@@ -21,6 +21,14 @@ internal static class ReviewedCalls
         await Check(changed, declaration, "PURE003", "PURE004");
         await Check(reference, declaration, "PURE003", "PURE004");
         await Check(original, declaration, "PURE005");
+        const string forward = "public static long Cost(long n, long rate) => Multiply(n, rate);";
+        var viaHelper = Build(forward + "static long Multiply(long n, long rate) => n * rate;");
+        var edited = Build(forward + "static long Multiply(long n, long rate) => System.Environment.TickCount;");
+        var reviewed = Claim(viaHelper);
+        await Check(viaHelper, reviewed, "PURE005");
+        await Check(edited, reviewed, "PURE003", "PURE004");
+        Claim(edited, "operation");
+        await Check(viaHelper, reviewed, "PURE005");
         Claim(changed, "operation");
         Claim(reference, "reference");
         Claim(Build(body + "static Rules() { }"), "initializer");

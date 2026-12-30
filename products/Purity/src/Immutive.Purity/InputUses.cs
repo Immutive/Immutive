@@ -52,6 +52,19 @@ internal sealed partial class Inspection
              parent is IPropertyReferenceOperation && read.Type is INamedTypeSymbol { IsRecord: false }) &&
             ReceiverUse(read)) return true;
         if (parent is IIsTypeOperation test) return ConcreteTest(test.TypeOperand);
+        if (parent is ISwitchExpressionOperation choice && choice.Value == read)
+        {
+            // Only type tags and a fallback. Property tests, deconstruction,
+            // interface casts and bindings may expose or execute user code.
+            foreach (var arm in choice.Arms)
+            {
+                token.ThrowIfCancellationRequested();
+                if (--useBudget < 0 || arm.Pattern is not IDiscardPatternOperation &&
+                    !(arm.Pattern is ITypePatternOperation testPattern && ConcreteTest(testPattern.MatchedType)))
+                    return false;
+            }
+            return true;
+        }
         if (parent is IIsPatternOperation pattern)
         {
             foreach (var part in pattern.Pattern.DescendantsAndSelf())
@@ -69,6 +82,7 @@ internal sealed partial class Inspection
         if (parent is IConversionOperation cast && GuardConversion(cast)) parent = cast.Parent;
         if (parent is IArgumentOperation { Parameter.Ordinal: 0, Parent: IInvocationOperation call } && NullGuard(call))
             return true;
+        if (ProjectedArgument(read)) return true;
         if (parent is IPropertyReferenceOperation)
         {
             IOperation current = read;
@@ -76,7 +90,7 @@ internal sealed partial class Inspection
                    ProjectedStorage(access.Property))
             {
                 (limitedReads ??= []).Add(access);
-                if (Scalar(access.Type)) return true;
+                if (Scalar(access.Type) || ProjectedArgument(access)) return true;
                 current = access;
             }
         }
@@ -90,18 +104,37 @@ internal sealed partial class Inspection
         return parent is INameOfOperation;
     }
 
+    // A source helper can complete a projection. This only authorizes
+    // the exact operand at that argument slot. The normal call visitor
+    // must follow the helper and verify all uses of its own parameter.
+    private bool ProjectedArgument(IOperation value) =>
+        value.Type is INamedTypeSymbol { IsRecord: true, IsGenericType: false, IsSealed: true,
+            TypeKind: TypeKind.Class } type &&
+        value.Parent is IArgumentOperation
+        {
+            ArgumentKind: ArgumentKind.Explicit, Parameter: { RefKind: RefKind.None } parameter,
+            InConversion.IsIdentity: true,
+            Parent: IInvocationOperation { IsVirtual: false, TargetMethod:
+                { IsStatic: true, IsGenericMethod: false, MethodKind: MethodKind.Ordinary,
+                    IsExtern: false, RefKind: RefKind.None } target }
+        } argument && argument.Value == value &&
+        SymbolEqualityComparer.Default.Equals(parameter.Type, type) &&
+        SymbolEqualityComparer.Default.Equals(target.ContainingAssembly, compilation.Assembly) &&
+        Scalar(target.ReturnType) && ProjectionOwner(type);
+
     // A get-only scalar path on a source record needs no permission to copy
     // or return the record. For closed generic models require Immutability
     // opt-in and check the substituted storage, including unrelated fields.
     private bool ProjectedStorage(IPropertySymbol property)
     {
         var type = property.ContainingType;
-        if (type is not { IsSealed: true, TypeKind: TypeKind.Class, BaseType.SpecialType: SpecialType.System_Object,
-                StaticConstructors.IsEmpty: true } || !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly)
+        if (type is not { IsSealed: true, TypeKind: TypeKind.Class } ||
+            !SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, compilation.Assembly)
             || contracts.Mutable(type) || !AutomaticProperty(property)) return false;
         bool optedIn = contracts.Immutable(type);
-        if (optedIn ? property.SetMethod is { IsInitOnly: false } :
-            type.IsGenericType || !type.IsRecord || property.SetMethod != null) return false;
+        if (optedIn ? property.SetMethod is { IsInitOnly: false } ||
+                       type.BaseType?.SpecialType != SpecialType.System_Object || !SafeTypeInitialization(type) :
+            type.IsGenericType || !type.IsRecord || property.SetMethod != null || !ProjectionOwner(type)) return false;
 
         // Explicit layout could alias a readonly backing field with a writable one.
         // Don't infer independent storage from accessor syntax in that case.

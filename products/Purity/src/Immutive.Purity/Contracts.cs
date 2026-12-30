@@ -38,6 +38,17 @@ internal sealed class Contracts
         return model;
     }
 
+    // Successful primitive-only proofs. One immutable entry per kind in
+    // this compilation. Races can lose a hit but never mix cost and symbol.
+    internal sealed class Proof<T>(T symbol, int cost) where T : class, ISymbol
+    {
+        internal readonly T Symbol = symbol;
+        internal readonly int Cost = cost;
+    }
+
+    internal volatile Proof<IMethodSymbol>? ScalarHelper;
+    internal volatile Proof<INamedTypeSymbol>? ScalarStorage;
+
     // Two bounded hints for repeated calls from different entry points.
     // Only syntax binding and backing storage are shared. Each search still
     // checks the entire body, limits, arguments and receiver independently.
@@ -89,8 +100,11 @@ internal sealed class Contracts
         }
     }
 
-    public Contracts(IAssemblySymbol assembly, INamedTypeSymbol? pure)
+    internal bool IncludeBlockers { get; }
+
+    public Contracts(IAssemblySymbol assembly, INamedTypeSymbol? pure, bool includeBlockers = false)
     {
+        IncludeBlockers = includeBlockers;
         this.assembly = assembly;
         this.pure = pure;
         impure = assembly.GetTypeByMetadataName("Immutive.Purity.ImpureAttribute");

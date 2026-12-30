@@ -28,6 +28,15 @@ internal static class ExternalBody
         Test("Read()", Result.Unsupported, $"static SyntaxKind Read() => {clock};");
         Test(clean, Result.Initializer, state + "static SyntaxFacts() => State = System.Environment.TickCount;");
         Test(clean, Result.Initializer, "public static int Stamp = System.Environment.TickCount;");
+        const string slot = "static System.Collections.Generic.IEqualityComparer<int> Comparer { get; } = new Same();";
+        const string helper = "sealed class Same : System.Collections.Generic.IEqualityComparer<int> { " +
+            "public bool Equals(int a, int b) => a == b; public int GetHashCode(int n) => n; }";
+        Test(clean, Result.WithinSubset, slot + helper);
+        Test(clean, Result.Initializer, slot.Replace("get;", "get; set;") + helper);
+        Test(clean, Result.Initializer, slot + helper.Replace("{ public bool",
+            "{ public Same() { _ = System.Environment.TickCount; } public bool"));
+        Test(clean, Result.Initializer, slot + helper.Replace("{ public bool",
+            "{ static Same() { _ = System.Environment.TickCount; } public bool"));
         Test(clean, Result.Unsupported,
             "[System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.Synchronized)]");
         Test(clean, Result.ModuleInitializer, state +
@@ -70,8 +79,8 @@ internal static class ExternalBody
     {
         using var image = File.OpenRead(typeof(SyntaxFacts).Assembly.Location);
         var actual = Inspect(image, "Microsoft.CodeAnalysis.CSharp", new Version(5, 12, 0, 0), 4096);
-        if (actual != Result.Initializer) throw new InvalidOperationException($"SDK keyword lookup changed: {actual}");
-        Console.WriteLine("PASS External IL keywordBody=within-subset keywordType=initializer");
+        if (actual != Result.WithinSubset) throw new InvalidOperationException($"SDK keyword lookup changed: {actual}");
+        Console.WriteLine("PASS External IL keywordBody=within-subset keywordType=within-subset");
     }
 
     private static Result Inspect(Stream image, string name, Version version, int budget)
@@ -112,7 +121,7 @@ internal static class ExternalBody
         if (!body.ExceptionRegions.IsEmpty || !Scan(md, il)) return Result.Unsupported;
         if (Initializer(md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1))))
             return Result.ModuleInitializer;
-        return Initializer(owner) ? Result.Initializer : Result.WithinSubset;
+        return LeafBody.SafeInitializer(pe, md, owner) ? Result.WithinSubset : Result.Initializer;
     }
 
     // Inspect every branch, including unreachable calls. The input is valid

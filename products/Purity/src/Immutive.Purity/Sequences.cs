@@ -43,7 +43,7 @@ internal sealed partial class Inspection
             if (!LibraryType(type, "System.Collections.Immutable", metadataName)) return false;
             last = type;
         }
-        return Value(type.TypeArguments[0]);
+        return Value(type.TypeArguments[0]) || OpenElement(type.TypeArguments[0]);
     }
 
     private bool Sequence(ITypeSymbol? type) => ArrayType(type) || ListType(type);
@@ -164,11 +164,9 @@ internal sealed partial class Inspection
         var argument = QueryArgument(call, 1);
         if (call.TargetMethod.Name is "Take" or "Skip" && argument?.Type?.SpecialType == SpecialType.System_Int32)
             Visit(argument, owner, depth);
-        else if (argument is IDelegateCreationOperation { Target: IAnonymousFunctionOperation { Symbol.Parameters.Length: 1 } inline })
-            VisitLambda(inline, owner, depth);
-        else
+        else if (!VisitCallback(argument, owner, depth, 1))
         {
-            Report(PurityAnalyzer.Unknown, (argument ?? call).Syntax.GetLocation(), "use an inline one-parameter lambda or a supported count");
+            Report(PurityAnalyzer.Unknown, (argument ?? call).Syntax.GetLocation(), "expected a one-parameter callback or a supported count");
             if (argument != null) Visit(argument, owner, depth);
         }
     }
@@ -233,7 +231,7 @@ internal sealed partial class Inspection
     private bool ValueParameters(IMethodSymbol method)
     {
         foreach (var p in method.Parameters)
-            if (p.RefKind != RefKind.None || !Value(p.Type)) return false;
+            if (p.RefKind != RefKind.None || !(Value(p.Type) || OpenElement(p.Type))) return false;
         return true;
     }
 
@@ -247,12 +245,9 @@ internal sealed partial class Inspection
             Report(PurityAnalyzer.Effect, lambda.Syntax.GetLocation(), "evaluates an [Impure] lambda");
             return;
         }
-        if (method.IsAsync || method.RefKind != RefKind.None || !Input(method.ReturnType) ||
+        if (method.IsAsync || method.RefKind != RefKind.None || !(Input(method.ReturnType) || OpenElement(method.ReturnType)) ||
             !ValueParameters(method))
-        {
             Report(PurityAnalyzer.Unknown, lambda.Syntax.GetLocation(), "unsupported lambda signature");
-            return;
-        }
 
         var previous = captureOwner;
         captureOwner = owner;

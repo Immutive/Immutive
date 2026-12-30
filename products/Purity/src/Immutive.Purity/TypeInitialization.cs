@@ -53,12 +53,9 @@ internal sealed partial class Inspection
     {
         var model = Model(initializer.SyntaxTree);
         var slot = model.GetDeclaredSymbol(initializer.Parent!, token);
-        if (slot == null) return false;
-        bool scalar = ScalarSlot(slot);
-        // Avoid binding unsupported factories (e.g. a collection's Empty
-        // property) once the slot alone already rules out verification.
-        if (!scalar && (slot is not IFieldSymbol { IsReadOnly: true } fieldSlot ||
-            !fieldSlot.GetAttributes().IsEmpty || initializer.Value is not BaseObjectCreationExpressionSyntax))
+        if (slot == null || !StaticStorage(slot)) return false;
+        bool scalar = ScalarType(slot);
+        if (!scalar && initializer.Value is not (BaseObjectCreationExpressionSyntax or MemberAccessExpressionSyntax))
             return false;
         var value = model.GetOperation(initializer, token) switch
         {
@@ -67,7 +64,7 @@ internal sealed partial class Inspection
             _ => null
         };
         if (value == null) return false;
-        if (!scalar) return EmptyAllocation(value, type);
+        if (!scalar) return StorageInitialization(type, value);
         if (value.ConstantValue.HasValue && Scalar(value.Type)) return true;
 
         // Do not accept a potentially throwing expression. The runtime wraps
@@ -114,7 +111,13 @@ internal sealed partial class Inspection
         }
     }
 
-    private bool ScalarSlot(ISymbol member)
+    private static bool ScalarType(ISymbol member) =>
+        member is IFieldSymbol field && Scalar(field.Type) ||
+        member is IPropertySymbol property && Scalar(property.Type);
+
+    private bool ScalarSlot(ISymbol member) => ScalarType(member) && StaticStorage(member);
+
+    private bool StaticStorage(ISymbol member)
     {
         if (!member.IsStatic || member.DeclaringSyntaxReferences is not { Length: 1 } sources ||
             !SymbolEqualityComparer.Default.Equals(member.ContainingAssembly, compilation.Assembly) ||
@@ -122,12 +125,12 @@ internal sealed partial class Inspection
         return member switch
         {
             IFieldSymbol { IsReadOnly: true, RefKind: RefKind.None } field =>
-                Scalar(field.Type) && field.GetAttributes().IsEmpty &&
+                field.GetAttributes().IsEmpty &&
                 contracts.Declared(field.ContainingType) is not (Selection.Impure or Selection.Conflict) &&
                 sources[0].GetSyntax(token) is VariableDeclaratorSyntax { Initializer: not null },
             IPropertySymbol { IsIndexer: false, RefKind: RefKind.None, SetMethod: null, GetMethod: { IsExtern: false } getter,
                 PartialImplementationPart: null, PartialDefinitionPart: null } property =>
-                Scalar(property.Type) && !contracts.Boundary(getter) &&
+                !contracts.Boundary(getter) &&
                 (getter.MethodImplementationFlags & MethodImplAttributes.Synchronized) == 0 &&
                 sources[0].GetSyntax(token) is PropertyDeclarationSyntax { Initializer: not null,
                     AccessorList.Accessors: { Count: 1 } accessors } declaration &&

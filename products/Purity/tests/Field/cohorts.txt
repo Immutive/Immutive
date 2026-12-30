@@ -1,0 +1,17 @@
+StructuralView M:Immutive.StructuralView.Engine.DisplayResourcePattern.Key(System.String,System.String,System.String,System.String,System.String) local
+StructuralView M:Immutive.StructuralView.Engine.FieldPathEncoding.Encode(System.String) local
+StructuralView M:Immutive.StructuralView.Engine.FieldSelectionSnapshot.RequireText(System.String) local
+StructuralView M:Immutive.StructuralView.Engine.KnownScalarTypes.IsReportValueDefinition(System.String) local
+StructuralView M:Immutive.StructuralView.Engine.KnownScalarTypes.Contains(System.String) local
+StructuralView M:Immutive.StructuralView.Engine.MarkdownCellEncoding.Escape(System.String) local
+StructuralView M:Immutive.StructuralView.Engine.InspectionDebugView.Clip(System.String) local
+StructuralView M:Immutive.StructuralView.Engine.SharedCatalogGraph.Append(System.String,System.String) local
+StructuralView M:Immutive.StructuralView.StructureLayout.Validate(Immutive.StructuralView.StructureTableShape) local
+Immutive.Immutability M:Immutive.Immutability.ImmutabilityAnalyzer.Finding.Identifier(System.String) Microsoft.CodeAnalysis.CSharp/M:Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(System.String)
+BusinessDataManagement M:Model.Fits(System.Int32,System.Int32,System.Int32) local
+ConfigurationEditor M:Model.Ordered(System.Int32,System.Int32) local
+ConfigurationEditor M:Model.Fits(System.Int32,System.Int32) local
+ConfigurationEditor M:Model.ValidName(System.String) local
+FactorySimulator M:Model.Ordered(System.Int32,System.Int32) local
+FactorySimulator M:Model.Fits(System.Int32,System.Int32,System.Int32) local
+FactorySimulator M:Model.ValidText(System.String,System.Int32) local

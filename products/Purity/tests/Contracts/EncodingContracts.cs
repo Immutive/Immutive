@@ -59,7 +59,7 @@ internal static class EncodingContracts
         await Check("ordinary field", "internal static readonly string Prefix = \"safe\";",
             "[Pure] static int Read() => 1;", null);
         await Check("unchecked byte format", field, encode.Replace("X2", "Q"), risk);
-        await Check("ambient format", field, encode.Replace("CultureInfo.InvariantCulture", "CultureInfo.CurrentCulture"), unknown);
+        await Check("ambient format", field, encode.Replace("CultureInfo.InvariantCulture", "CultureInfo.CurrentCulture"), effect, "CultureInfo.CurrentCulture");
         await Check("effect in loop", field, encode.Replace("(char)b", "(char)Environment.TickCount"), effect, "Environment.TickCount");
         await Check("effect in input", field, encode.Replace("GetBytes(text)", "GetBytes(State.Text)"), effect, "State.Text");
         await Check("wrong element conversion", field, encode.Replace("byte b", "int b"), unknown);

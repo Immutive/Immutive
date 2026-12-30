@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Operations;
 using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 using static ProductCensus;
 
@@ -15,6 +16,12 @@ using static ProductCensus;
 var repo = new DirectoryInfo(Environment.CurrentDirectory);
 while (repo != null && !File.Exists(Path.Combine(repo.FullName, "eng/products.json"))) repo = repo.Parent;
 if (repo == null) throw new InvalidOperationException("Run in the Immutive checkout.");
+Prevention? prevention = null;
+if (args is ["--prevention", var probesPath, .. var next])
+{
+    prevention = new Prevention(probesPath);
+    args = next;
+}
 ProductCensus? report = null;
 if (args is ["--census", var path, .. var rest])
 {
@@ -55,6 +62,13 @@ foreach (var project in new[]
     var trees = ProjectSources.Read(folder).Select(Load).ToArray();
     await Measure(Path.GetFileName(project), trees,
         project == "StructuralView/src/StructuralView" ? [markers, JsonGenerator()] : [markers], report);
+}
+
+if (prevention != null)
+{
+    prevention.Save();
+    report?.Write(analyzer.GetType().Assembly);
+    return;
 }
 
 // The separate sample cohort includes all static Boolean model rules,
@@ -109,16 +123,24 @@ async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generato
     var census = files.SelectMany(Methods).Where(m =>
         models[m.SyntaxTree].GetDeclaredSymbol(m)?.MethodKind == MethodKind.Ordinary).ToArray();
     var eligible = census.Where(m => Eligible(models[m.SyntaxTree].GetDeclaredSymbol(m)!)).ToArray();
-    var diagnostics = await Inspect(clean);
+    // Record the call boundary from the compilation before observing Purity.
+    var scopes = eligible.ToDictionary(m => m, m => DirectCalls(models[m.SyntaxTree], m));
+    var diagnostics = await Inspect(clean, explain: products != null);
     if (products != null)
         foreach (var m in census)
             products.Add(label, m, models[m.SyntaxTree].GetDeclaredSymbol(m)!, diagnostics.GetValueOrDefault(m));
+    if (prevention != null)
+    {
+        await prevention.Run(label, clean, census, diagnostics, changed => Inspect(changed));
+        return;
+    }
     if (label == "Immutive.Immutability")
         await CheckReview(clean, eligible.Single(m => m.Identifier.ValueText == "Identifier"), diagnostics);
     Console.WriteLine($"{label} methods={census.Length} {Counts(census)} eligible={eligible.Length} {Counts(eligible)}");
     foreach (var m in eligible)
     {
         var diagnostic = diagnostics.GetValueOrDefault(m);
+        Console.WriteLine($"Scope {label} {scopes[m]} {diagnostic?.Id ?? "clean"}");
         Console.WriteLine($"  {m.SyntaxTree.FilePath} {(m.Parent is TypeDeclarationSyntax t ? t.Identifier.Text : "")}.{m.Identifier}" +
             $" {diagnostic?.Id ?? "clean"} {diagnostic?.GetMessage(System.Globalization.CultureInfo.InvariantCulture)}");
     }
@@ -160,22 +182,25 @@ async Task Measure(string label, SyntaxTree[] files, ISourceGenerator[] generato
     covered += eligible.Length;
 }
 
-async Task<ImmutableArray<Diagnostic>> Analyze(Compilation input)
+async Task<ImmutableArray<Diagnostic>> Analyze(Compilation input, bool explain = false)
 {
     var errors = input.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error).ToArray();
     if (errors.Length > 0)
         throw new InvalidOperationException($"{errors.Length} compiler errors:\n" + string.Join("\n", errors.Take(10)));
-    var diagnostics = await input.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
+    var checks = explain
+        ? input.WithAnalyzers(analyzers, new AnalyzerOptions([], new ExplainOptions()))
+        : input.WithAnalyzers(analyzers);
+    var diagnostics = await checks.GetAnalyzerDiagnosticsAsync();
     foreach (var d in diagnostics)
         if (d.Id is not ("PURE001" or "PURE002" or "PURE003" or "PURE004" or "PURE005"))
             throw new InvalidOperationException(d.ToString());
     return diagnostics;
 }
 
-async Task<Dictionary<MethodDeclarationSyntax, Diagnostic>> Inspect(Compilation input)
+async Task<Dictionary<MethodDeclarationSyntax, Diagnostic>> Inspect(Compilation input, bool explain = false)
 {
     var map = new Dictionary<MethodDeclarationSyntax, Diagnostic>();
-    foreach (var d in await Analyze(input))
+    foreach (var d in await Analyze(input, explain))
     {
         if (d.Id is "PURE004" or "PURE005") throw new InvalidOperationException(d.ToString());
         var owner = d.Location.SourceTree!.GetRoot().FindToken(d.Location.SourceSpan.Start).Parent?
@@ -194,6 +219,21 @@ static bool Eligible(IMethodSymbol m) =>
     m is { IsStatic: true, IsGenericMethod: false, IsAsync: false, ContainingType.IsGenericType: false,
         RefKind: RefKind.None } && Scalar(m.ReturnType) &&
     m.Parameters.All(p => p.RefKind == RefKind.None && Scalar(p.Type));
+
+// This is a fixed study of direct calls, not a proof about transitive dependencies.
+static string DirectCalls(SemanticModel model, MethodDeclarationSyntax method)
+{
+    var core = model.Compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly;
+    var id = model.GetDeclaredSymbol(method)!.GetDocumentationCommentId();
+    var body = model.GetOperation(method) ?? throw new InvalidOperationException($"Cannot bind {id}");
+    var external = body.DescendantsAndSelf().OfType<IInvocationOperation>()
+        .Where(call => !call.IsImplicit).Select(call => call.TargetMethod.OriginalDefinition)
+        .Where(target => !SymbolEqualityComparer.Default.Equals(target.ContainingAssembly, model.Compilation.Assembly)
+            && !SymbolEqualityComparer.Default.Equals(target.ContainingAssembly, core))
+        .Select(target => $"{target.ContainingAssembly.Name}/{target.GetDocumentationCommentId()}")
+        .Order(StringComparer.Ordinal).ToArray();
+    return id + " " + (external.Length == 0 ? "local" : string.Join(";", external));
+}
 
 static MethodDeclarationSyntax Inject(MethodDeclarationSyntax method, string condition)
 {

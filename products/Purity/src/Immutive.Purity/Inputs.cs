@@ -25,6 +25,14 @@ internal sealed partial class Inspection
         if (row.IsGenericType && !GenericStorage(row)) return false;
         if (rows.TryGetValue(row, out bool known)) return known;
         if (--inputBudget < 0 || !HasStack()) return false;
+        token.ThrowIfCancellationRequested();
+        if (contracts.ScalarStorage is { } proof && ReferenceEquals(proof.Symbol, row) &&
+            inputBudget >= proof.Cost)
+        {
+            inputBudget -= proof.Cost;
+            return rows.Set(row, true);
+        }
+        int budget = inputBudget;
         rows.Set(row, false); // Cyclic models stay unverified.
         // Validate even unused type arguments. GetMembers on a constructed
         // type then exposes the actual types in all nested storage slots.
@@ -33,6 +41,9 @@ internal sealed partial class Inspection
         if (contracts.Mutable(row) || !SafeTypeInitialization(row) || row.DeclaringSyntaxReferences.IsEmpty ||
             row.IsReferenceType && (!row.IsSealed || row.BaseType?.SpecialType != SpecialType.System_Object ||
                                     !contracts.Immutable(row))) return false;
+        // Only scalar fields. Even a single nested value could depend on
+        // the caller's generic bindings, cycle detection or initialization.
+        bool simple = !row.IsGenericType && row.StaticConstructors.IsEmpty;
         foreach (var member in row.GetMembers())
         {
             token.ThrowIfCancellationRequested();
@@ -40,10 +51,12 @@ internal sealed partial class Inspection
             if (member is IEventSymbol or IPropertySymbol { ReturnsByRef: true } or
                 IMethodSymbol { ReturnsByRef: true } or IMethodSymbol { MethodKind: MethodKind.Destructor })
                 return false;
-            if (member is IFieldSymbol field &&
-                (--inputBudget < 0 || !field.IsReadOnly || field.RefKind != RefKind.None ||
-                 field.IsFixedSizeBuffer || !StorageInput(field.Type))) return false;
+            if (member is not IFieldSymbol field) continue;
+            if (--inputBudget < 0 || !field.IsReadOnly || field.RefKind != RefKind.None ||
+                field.IsFixedSizeBuffer || !StorageInput(field.Type)) return false;
+            simple &= Scalar(field.Type);
         }
+        if (simple) contracts.ScalarStorage = new(row, budget - inputBudget);
         return rows.Set(row, true);
     }
 
@@ -137,8 +150,7 @@ internal sealed partial class Inspection
         if (method.IsAsync || method.RefKind != RefKind.None || !Input(method.ReturnType) ||
             method.Parameters.Any(p => p.RefKind != RefKind.None || !Input(p.Type)))
             Report(PurityAnalyzer.Unknown, entry, "unsupported lambda signature");
-        else
-            Visit(lambda.Body, method, 0);
+        Visit(lambda.Body, method, 0);
         return result;
     }
 }

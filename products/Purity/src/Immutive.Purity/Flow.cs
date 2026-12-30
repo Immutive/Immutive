@@ -13,7 +13,8 @@ internal sealed partial class Inspection
     // A recursive pattern can invoke a getter or Deconstruct and is not covered.
     private bool FlowOperation(IOperation operation)
     {
-        if (operation is ISwitchExpressionOperation expression && Input(expression.Value.Type))
+        if (operation is ISwitchExpressionOperation expression &&
+            (Input(expression.Value.Type) || limitedReads?.Contains(expression.Value) == true))
         {
             if (!expression.IsExhaustive)
                 Report(PurityAnalyzer.MayThrow, operation.Syntax.GetLocation(), "non-exhaustive switch expression");
