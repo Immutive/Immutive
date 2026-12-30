@@ -1,0 +1,20 @@
+off off rebuild 8.544 2 10588 23552
+Total analyzer execution time: 0.421 seconds.
+Total generator execution time: 2.226 seconds.
+0.734   32      Immutive.StructuralView.Generator.StructureSchemaGenerator
+off off nochange 3.157 2 10588 23552
+off kit rebuild 8.42 2 10573 23552
+Total analyzer execution time: 0.247 seconds.
+Total generator execution time: 2.214 seconds.
+1.268   57      Immutive.StructuralView.Generator.StructureSchemaGenerator
+off kit nochange 3.248 2 10573 23552
+kit kit rebuild 5.433 2 10573 23552
+Total analyzer execution time: 0.173 seconds.
+Total generator execution time: 1.680 seconds.
+0.594   35      Immutive.StructuralView.Generator.StructureSchemaGenerator
+kit kit nochange 1.744 2 10573 23552
+kit off rebuild 6.213 2 10588 23552
+Total analyzer execution time: 0.315 seconds.
+Total generator execution time: 2.090 seconds.
+0.858   41      Immutive.StructuralView.Generator.StructureSchemaGenerator
+kit off nochange 1.482 2 10588 23552

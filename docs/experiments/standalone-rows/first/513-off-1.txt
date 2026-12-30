@@ -1,0 +1,32 @@
+edited  item 7   draft 99   original 7
+undo    item 7   draft  7   original 7
+redo    item 7   draft 99   original 7
+Fields 4096 rows 169449.300 us [149352.200, 228747.700] 2686976 B
+Handle 4096 rows 368.700 us [341.600, 1013.600] 720896 B
+Manual setup after handle warm-up 2131.900 us 857288 B
+Manual 4096 rows 81.700 us [81.400, 416.800] 0 B
+rows stride reads/op median_us min_us max_us allocated_B/op
+2 1 1 0.340 0.317 1.750 1392
+2 1 2 0.617 0.530 2.701 2048
+2 1 32 8.347 7.765 9.517 21728
+heap rows=2 stride=1 sessions=128 delta_B=74752 last_alive=False
+16 1 1 0.490 0.469 1.627 1392
+16 1 2 0.954 0.880 1.996 2048
+16 1 32 13.449 11.477 181.123 21728
+heap rows=16 stride=1 sessions=128 delta_B=74752 last_alive=False
+4096 1 1 38.789 35.369 52.111 1392
+4096 1 2 112.420 77.156 183.620 2048
+4096 1 32 1435.025 1364.500 2397.394 21728
+heap rows=4096 stride=1 sessions=128 delta_B=74752 last_alive=False
+4096 2 1 37.728 33.756 45.779 1392
+4096 2 2 70.738 67.508 121.277 2048
+4096 2 32 1174.581 1071.875 1472.375 21728
+heap rows=4096 stride=2 sessions=128 delta_B=74752 last_alive=False
+4096 100 1 40.143 33.185 68.328 1392
+4096 100 2 74.166 65.269 79.351 2048
+4096 100 32 1179.075 1129.994 1420.775 21728
+heap rows=4096 stride=100 sessions=128 delta_B=74752 last_alive=False
+8192 2 1 84.108 74.590 110.911 1392
+8192 2 2 205.030 167.147 223.330 2048
+8192 2 32 2615.412 2380.381 2817.619 21728
+heap rows=8192 stride=2 sessions=128 delta_B=74752 last_alive=False
