@@ -1,0 +1,14 @@
+raw same_bytes False same_output True build_s 1.898 1.59
+fixed same_bytes True same_output True build_s 2.114 1.627
+debug same_bytes False same_output True build_s 1.647 1.551
+mapped same_bytes True same_output True build_s 1.599 1.61
+differentSource same_bytes False same_output True build_s 1.474 1.471
+callerPath same_bytes False same_output False build_s 1.283 1.251
+twoMappedRoots same_bytes True same_output True build_s 1.251 1.455
+O raw same_bytes False build_s 1.966 1.929
+O fixed same_bytes True build_s 1.371 1.913
+O all_results_match 80
+F raw same_bytes False build_s 2.962 1.449
+F fixed same_bytes True build_s 1.311 1.165
+changedExpectation same_bytes False
+F all_results_match 80
