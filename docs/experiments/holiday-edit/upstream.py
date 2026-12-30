@@ -21,4 +21,3 @@ for key in sys.argv[1:]:
     with (folder/'upstream.csv').open('w') as f:
         csv.writer(f,lineterminator='\n').writerow([key,len(results),passed,len(results)-passed,results==reference,p.returncode])
     if results!=reference:print('differences',list(set(results)-set(reference))[:4])
-

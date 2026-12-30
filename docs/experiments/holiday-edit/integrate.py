@@ -50,7 +50,7 @@ def build(key,full=False):
     start=time.perf_counter()
     gen=(out/'generated').resolve()
     run(['dotnet','build',str(src),'--no-restore','--no-dependencies','-c','Release','-f','net10.0','-m:1',
-         '-p:RunAnalyzers='+str(full),'-p:TreatWarningsAsErrors=false','-p:UseSharedCompilation=true',
+         '-p:RunAnalyzers='+str(full),'-p:TreatWarningsAsErrors=false','-p:UseSharedCompilation=false',
          '-p:EmitCompilerGeneratedFiles=true','-p:CompilerGeneratedFilesOutputPath='+str(gen)],out/'build.log')
     elapsed=round(time.perf_counter()-start,3)
     files=list(gen.rglob('*.cs'))
@@ -76,7 +76,7 @@ def build(key,full=False):
 </ItemGroup></Project>""")
     shutil.copy(lab/'Checks.cs',check)
     (check/'Program.cs').write_text('return Checks.Run();')
-    run(['dotnet','build',str(check),'-c','Release','-m:1'],out/'driver.log')
+    run(['dotnet','build',str(check),'-p:UseSharedCompilation=false','-c','Release','-m:1'],out/'driver.log')
     with (out/'checks.txt').open('w') as record:
         p=sp.run(['dotnet',str(check/'bin/Release/net10.0/Run.dll')],stdout=record,stderr=sp.STDOUT)
     lines=(out/'checks.txt').read_text().splitlines()
