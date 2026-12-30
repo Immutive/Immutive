@@ -73,3 +73,44 @@ dotnet run --project Cart -c Release -p:ImmutiveOptimize=off -- 4096 --compare
 dotnet run --project Cart -c Release -p:ImmutiveOptimize=auto -- 4096 --compare
 dotnet run --project Cart -c Release -- 256 --edit
 ```
+
+## 追試 1.1.0 との混在とセッションの寿命
+
+開発版のビルドに使う3パッケージと、旧版の3パッケージを一つのローカルソースに置く。旧版は [StructuralView 1.1.0 のタグのソース](https://github.com/Immutive/Immutive/tree/5c37431a122fba0f3ef36a1fd84262979115e223119a5b356651c14d46ea8f20/products/StructuralView) を SDK 10.0.405 で組み立てた。公開バイナリの再取得や、ビルド後の DLL 差し替えの試験はしていない。開発版の検証点、キットの版番号と Cart は上記と同じ。キットの中身を別のディレクトリに展開し、以下の kit をその絶対パスにする。調査ブランチのルートから実行する。
+
+```sh
+export DOTNET_PROCESSOR_COUNT=1
+here=$PWD/docs/experiments/optimize-rows
+product=$PWD/../row-product
+work=$(mktemp -d)
+git archive 5c37431a122fba0f3ef36a1fd84262979115e223119a5b356651c14d46ea8f20 products/StructuralView | tar -xC "$work"
+cp -R "$kit/feed" "$work/feed"
+for p in StructuralView StructuralView.Validation StructuralView.Editing; do
+    dotnet pack "$work/products/StructuralView/src/$p" -c Release -o "$work/feed" -m:1
+done
+python3 -B "$here/compatibility.py" "$work/feed" "$product"
+mkdir "$work/lifetime"
+cp "$here/Cart/Cart.csproj" "$work/lifetime/"
+cp "$here/Lifetime.cs" "$work/lifetime/Program.cs"
+cd "$work/lifetime"
+export NUGET_PACKAGES="$work/cache"
+for mode in off auto; do
+    dotnet build -c Release -p:ImmutiveOptimize="$mode" --source "$work/feed" -o "../check-$mode"
+done
+for mode in off auto auto off; do
+    DOTNET_TieredCompilation=0 dotnet "../check-$mode/Cart.dll" "$mode"
+done
+```
+
+[組合せの検査](compatibility.py) は各構成で別のプロジェクトを作り、同じ256行の入力、保留中の別行の変更、訂正、Undo、Redo を実行する。旧版のみ、新しい Core と古い Editing、Optimize を外した開発版、off は既存の Rows を選択。開発版で explain を指定すると IndexedRows を選択。混在時の説明は「Editing does not provide IndexedRows」。すべて標準出力が一致し、訂正後と Redo 後の合計は769。日英で共通の README のカート例は Optimize、Editing、Immutability の直接参照でビルドでき、5を返した。
+
+[保持量の試験](Lifetime.cs) と [2試行の結果](lifetime.txt)。Linux x64、.NET 10.0.16。検査用にだけリフレクションで位置配列の弱参照を得る。原本1個を共有する128セッションで同一の2行を検索した後、強制 GC 後のマネージドヒープ増分を比べた。モデルは基準測定前から存在する。観測用の弱参照と一時的な測定誤差を含み、実プロセスの常駐量は測っていない。
+
+| 行数 | キー間隔 | off の増分 B | 自動の増分 B | 128 セッションの差 B |
+|---:|---:|---:|---:|---:|
+| 16 | 1 | 77,824 | 98,304 | 20,480 |
+| 4,096 | 1 | 77,800 | 2,187,240 | 2,109,440 |
+| 8,192 | 2 | 77,800 | 8,478,696 | 8,400,896 |
+
+- 1表の上限はプロセスの上限にならない。4,096行で1セッション当たり約16.1 KiB増。新しい原本を読み込み、失効した入力欄を保持したまま強制 GC を行うと、自動版の位置配列は128個から0個になった。一方、セッションそのものは両構成とも128個残る。古い欄を手放すとどちらも0個だった。
+- 4,096行で128セッションずつ開いて原本を入れ替え、合計12,800セッションを終了した。1,280セッションごとに強制 GC。区間内の自然な第0世代回収は off で全区間0回、自動で各1回、合計10回に増えた。第1・第2世代は両方0回。最後の強制回収後は両試行とも off 223,144 B、自動226,248 B。強制回収のない長時間運転、同時書き込み、異なる原本を保持する画面での増加率には換算できない。
