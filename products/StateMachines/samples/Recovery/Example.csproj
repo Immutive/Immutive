@@ -3,7 +3,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.StateMachines" Version="[0.1.0-beta.1]" />
+    <PackageReference Include="Immutive.StateMachines" Version="[$(StateMachinesVersion)]" />
     <Compile Include="../Operations/Business.cs" Link="Business.cs" />
   </ItemGroup>
 </Project>

@@ -4,6 +4,8 @@
 
 For a million small numeric updates the struct rule came close to the handwritten median. For durable work, reducing the number of storage commits made the largest difference. Both conclusions depend on the workload.
 
+These measurements use the [beta implementation](https://github.com/Immutive/Immutive/tree/6635ccfe3e7297115f2c8b2afdc795281831e8cda590b5bad53a58455d0d24fd/products/StateMachines). A later change checks space for resolution evidence before writing. Large records incur extra serialization.
+
 ## In-memory transitions
 
 [Stream comparison](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/CostProfile/README.md), 100 passes of 1,000,000 adjustments. Each path checks source, input, checked arithmetic and target. All resulting states, errors and acceptance flags agree. Times cover a complete pass on precomputed data. The [measurements](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/profile.csv) exclude reading and parsing the input file.

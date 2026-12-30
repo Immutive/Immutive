@@ -1,5 +1,6 @@
 <Project>
   <PropertyGroup>
+    <StateMachinesVersion>0.1.0-rc.1</StateMachinesVersion>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

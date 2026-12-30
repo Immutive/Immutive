@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.StateMachines" Version="[$(StateMachinesVersion)]" />
+    <None Update="beta1.log.b64" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

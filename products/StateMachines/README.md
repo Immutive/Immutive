@@ -1,6 +1,6 @@
 # Immutive.StateMachines
 
-[日本語](README.ja.md) · .NET 10 · 0.1.0-beta.1 · local preview
+[日本語](README.ja.md) · .NET 10 · 0.1.0-rc.1 · local release candidate
 
 Define a decision once in ordinary C# and recover a lost reply only when the receiver’s guarantees allow a safe retry.
 
@@ -50,7 +50,7 @@ Omitting `isValid` disables state constraints. Use non-null types and deeply imm
 
 ## Run and install
 
-In the [source checkout](https://github.com/Immutive/Immutive/tree/main/products/StateMachines), open `products/StateMachines` and run `dotnet pack src/Immutive.StateMachines -c Release` with the .NET 10 SDK. The last two examples also require Linux and SQLite 3.37 or later.
+In the [source checkout](https://github.com/Immutive/Immutive/tree/main/products/StateMachines), open `products/StateMachines` and run `dotnet pack src/Immutive.StateMachines -c Release` with .NET SDK 10.0.405 or a later patch in the 10.0.4xx feature band. The last two examples also require Linux and SQLite 3.37 or later.
 
 ```sh
 dotnet run --project samples/Counter -c Release
@@ -64,10 +64,10 @@ dotnet run --project samples/Group -c Release
 
 The first program prints the four lines above. The second exercises editing an order line, dispensing from a device, importing a batch and publishing a report. Each example checks the normal and lost-reply paths, rejection without dispatch and repeat submissions. All four use the same `ReconcileFromFile` procedure to verify an external receipt and check that the dispatch count stays at one after reopening.
 
-For an existing .NET 10 project, replace `/path/to/packages` with the absolute directory containing the nupkg. Keep the directory available as a NuGet source for future clean restores. There are no additional NuGet dependencies. The indexed and warehouse samples and full verification require Linux with libsqlite3.so.0 (SQLite 3.37+).
+For an existing .NET 10 project, replace `/path/to/packages` with the absolute directory containing the nupkg. Keep the directory available as a NuGet source for future clean restores. There are no additional NuGet dependencies. The indexed and warehouse samples and full verification require Linux with libsqlite3.so.0 (SQLite 3.37+). Square brackets pin the exact package version.
 
 ```sh
-dotnet add package Immutive.StateMachines --version 0.1.0-beta.1 --source /path/to/packages
+dotnet add package Immutive.StateMachines --version "[0.1.0-rc.1]" --source /path/to/packages
 ```
 
 **With only the nupkg**, extract it into a new writable folder. Keep [Directory.Build.props](Directory.Build.props) alongside `samples`. The archive omits feed settings. In the extracted folder, restore from the directory containing the original nupkg. Repeat the restore for each sample you use and run it with `--no-restore`.
@@ -156,7 +156,7 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 `release.Analyze(device.Contract)` checks the declaration against the requirement. Let W be the maximum time to a retry decision, D the maximum time from a decision to atomic application and R the retention period starting at the first application. To cover the full window, **R > W + D**. The key expires at equality. `RequiredRetention` gives W + D + 1 tick if representable. D includes local suspension, initial logging and network delays.
 
 - By default each retry is restricted to a safe interval. `CanReplay` checks elapsed time E against 0 ≤ E ≤ W and E < R − D. Unknown retention or delay disables reliance on deduplication. `Idempotent` only works with `SameOutcome` when even late writes and secondary effects are harmless.
-- `CoversWindow` checks coverage. `CompletionSupported` additionally assumes the host can resume, communicate reliably and persist the result within that window. `Bind(..., requireAutomaticCompletion: true)` rejects insufficient contracts before dispatch with a `Limitation` message. That would reject the 24-hour receiver here. Actual compliance and the time of recovery cannot be established from declarations alone.
+- `CoversWindow` is true if the entire configured window is safe for retries. `CompletionSupported` additionally assumes the host can resume, communicate reliably and persist the result within that window. `Bind(..., requireAutomaticCompletion: true)` rejects insufficient contracts before dispatch with a `Limitation` message. That would reject the 24-hour receiver here. Actual compliance and the time of recovery cannot be established from declarations alone.
 - `OperationJournal` defaults to memory. For custom storage supply an `append` callback that atomically persists one record before returning and the entire `history` from the same starting value. Reopen the authoritative log after a write exception. [Restart tests](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/RestartV2) kill processes between writes. Torn media and physical power failures are outside this test.
 - Use one owner and one log per resource across all processes. Runners share one live journal. Never truncate history or reuse IDs. Preserve value equality of states, inputs and effects through storage. Change the definition ID for changes in rules, device identity or encoding. Resolve pending work under its original definition. History grows linearly with accepted requests.
 - Key and effect must be atomic on a deduplicating receiver. Hidden duplicate sends must be excluded and elapsed time must never be underestimated across restarts. A negative interval is rejected, but `TimeProvider.System` alone cannot prevent clock skew. Hardware interlocks and guard checks at the time of motion remain the receiver's responsibility.
@@ -439,17 +439,18 @@ readonly struct CounterRule : ITransitionRule<int, int>
 
 ## Verification and performance
 
-Run these commands in the checkout's `products/StateMachines` directory, which contains [verify.py](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/verify.py) and its test data. Use the .NET 10 SDK and Python 3.10+ to verify a source build, verify the local package or measure again. The optional fourth command requires Z3 and an Immutive checkout for the analyzers.
+Run these commands in the checkout's `products/StateMachines` directory, which contains [verify.py](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/verify.py) and its test data. Use the SDK above and Python 3.10+ to verify a source build, verify the local package or measure again. The optional fourth command requires Z3 and an Immutive checkout for the analyzers.
 
 ```sh
 python3 -B verify.py
-python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-beta.1.nupkg
+python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.1.nupkg
 python3 -B verify.py --measure artifacts/measurements
 python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 ```
 
 The verifier restores the package into new projects, compares the loaded DLL, checks the bilingual examples and type errors, exercises recovery and cancellation, and runs the generated regression test. Linux runs all six programs shown here and the SQLite failure tests.
 
+- [Upgrade checks](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Upgrade) read two confirmed requests and one lost reply from an older file, distinguishing historical receipts from the latest state. Pack a trusted copy of the [beta source](https://github.com/Immutive/Immutive/tree/36fef220bc986afcd274f8f60bd410b9677cb7a570a7b6a339c50de3b1a60773/products/StateMachines) separately and run `python3 -B verify.py --upgrade-from /path/to/Immutive.StateMachines.0.1.0-beta.1.nupkg` to write with the beta, then read with both a rebuilt app and the original app binary. Linux also checks indexed storage. When packing from source, the SDK compares public APIs and parameter names against the beta. Review the [upgrade requirements](API.md) before deploying.
 - [Workflow checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) kill a child process after publication in each of the four domains and recover using the receipt for that request. Physical devices and power loss remain untested.
 - [Admission and replay](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Assumptions/README.md) compare the implementation with independent models across 10,000 command sequences and 1,008 timing cases. [Z3 checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Proof/README.md) cover a mathematical model of delivery order and delay and compare 504 runtime decisions.
 - [Compile-time checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Static/README.md) use Immutability and Purity to detect mutable references and clock reads. Purity of the typed decisions from an external assembly remains unverified. Code generation is limited to regression tests for observed counterexamples.

@@ -1,5 +1,6 @@
 """Check the exact package and the two READMEs from clean, local-only restores."""
 import argparse
+import base64
 import csv
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parent
 NAME = "Immutive.StateMachines"
-VERSION = "0.1.0-beta.1"
+VERSION = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/StateMachinesVersion")
 FILE = f"{NAME}.{VERSION}.nupkg"
 DLL = f"{NAME}.dll"
 DOCS = ("README.md", "README.ja.md")
@@ -34,9 +35,9 @@ def run(folder, *args, **options):
     return subprocess.check_output(args, cwd=folder, text=True, timeout=180, **options).strip()
 
 
-def build(folder, project, binary):
+def build(folder, project, binary, *properties):
     start = perf_counter()
-    subprocess.run(["dotnet", "build", "-c", "Release", "-v", "quiet"],
+    subprocess.run(["dotnet", "build", "-c", "Release", "-v", "quiet", *properties],
                    cwd=folder, check=True, timeout=180)
     print(f"Build {project} incl. restore {(perf_counter()-start)*1000:.0f} ms", flush=True)
     output = folder / "bin/Release/net10.0"
@@ -93,6 +94,9 @@ def check_readmes(path, package, binary):
     (path / "packages").mkdir()
     shutil.copyfile(package, path / "packages" / FILE)
     texts = [(ROOT / f).read_text(encoding="utf-8") for f in DOCS]
+    for text in texts:
+        check(f'dotnet add package {NAME} --version "[{VERSION}]" --source' in text and FILE in text,
+              "Installation instructions name a different package")
     blocks = [re.findall(r"```(\w+)\n(.*?)\n```", text, re.S) for text in texts]
     check(blocks[0] == blocks[1], "README code or output differs by language")
     examples = [body for lang, body in blocks[0] if lang == "csharp"]
@@ -108,6 +112,7 @@ def check_readmes(path, package, binary):
           "Indexed source and README disagree")
     check(examples[4] == (ROOT / "samples/Group/Program.cs").read_text(encoding="utf-8").strip(),
           "Group source and README disagree")
+    reference = f'<PackageReference Include="{NAME}" Version="[{VERSION}]" />'
     project = f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -118,13 +123,20 @@ def check_readmes(path, package, binary):
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="{NAME}" Version="[{VERSION}]" />
+    {reference}
   </ItemGroup>
 </Project>"""
     for index, (example, expected) in enumerate(zip(examples, outputs)):
         caller = path / f"example{index}"
         caller.mkdir()
-        (caller / "App.csproj").write_text(project, encoding="utf-8")
+        csproj = caller / "App.csproj"
+        csproj.write_text(project if index else project.replace(reference, ""), encoding="utf-8")
+        if index == 0:
+            run(caller, "dotnet", "add", "package", NAME, "--version", f"[{VERSION}]",
+                "--source", path / "packages")
+            restored = ET.parse(csproj).find(f".//PackageReference[@Include='{NAME}']")
+            check(restored is not None and restored.get("Version") == f"[{VERSION}]",
+                  "NuGet did not pin the documented version")
         (caller / "Program.cs").write_text(example, encoding="utf-8")
         if index in (1, 3):
             shutil.copyfile(ROOT / "samples/Operations/Business.cs", caller / "Business.cs")
@@ -145,6 +157,63 @@ Decision<int, string>.Accept(1, 42);
         check(failure.returncode and re.search(rf"Program.cs\({line},\d+\): error CS1503", failure.stdout),
               failure.stdout + failure.stderr)
     print("Both READMEs matched. Standalone apps passed. Wrong command and effect rejected.")
+
+
+def check_unpacked(folder, package, binary):
+    # Exercise the documented download-only path without the source tree's NuGet.Config.
+    with ZipFile(package) as archive:
+        for name in archive.namelist():
+            if name == "Directory.Build.props" or name.startswith("samples/"):
+                archive.extract(name, folder)
+    env = dict(os.environ, NUGET_PACKAGES=str(folder / "cache"))
+    run(folder, "dotnet", "restore", "samples/Workflows", "--source", package.parent, env=env)
+    result = run(folder, "dotnet", "run", "-c", "Release", "--no-restore", "--project",
+                 "samples/Workflows", "--", "grid", "first-plan", "new", "20", "1", "5", env=env)
+    check(result == "grid completed 1, current version 1", "Packaged workflow did not commit")
+    check((folder / "samples/Workflows/bin/Release/net10.0" / DLL).read_bytes() == binary,
+          "Restored workflow loaded a different DLL")
+    print("Unpacked workflow restored and ran with just the local package.")
+
+
+def check_rebuild(work, package, binary):
+    # A fresh directory must not change embedded debug paths or the public XML contract.
+    folder = work.parent / "second-checkout"
+    folder.mkdir()
+    for name in ("Directory.Build.props", "NuGet.Config"):
+        shutil.copyfile(work / name, folder / name)
+    shutil.copytree(work / "src", folder / "src", ignore=shutil.ignore_patterns("bin", "obj"))
+    output = build(folder / "src" / NAME, NAME, binary)
+    with ZipFile(package) as archive:
+        check(output.with_suffix(".xml").read_bytes() == archive.read(f"lib/net10.0/{NAME}.xml"),
+              "API documentation changed on rebuild")
+    print("DLL and XML matched a clean build in a different directory.")
+
+
+def check_upgrade(work, previous, binary, rebuilt):
+    beta = "0.1.0-beta.1"
+    with ZipFile(previous) as archive:
+        metadata = ET.fromstring(archive.read(NAME + ".nuspec")).find("{*}metadata")
+        check(metadata.findtext("{*}id") == NAME and metadata.findtext("{*}version") == beta,
+              f"Expected {NAME} {beta}")
+        original = archive.read(f"lib/net10.0/{DLL}")
+    check(original != binary, "Both package versions have identical assemblies")
+    shutil.copyfile(previous, work / "packages" / f"{NAME}.{beta}.nupkg")
+    caller = work / "old-client"
+    shutil.copytree(work / "tests/Upgrade", caller, ignore=shutil.ignore_patterns("bin", "obj"))
+    old = build(caller, "Upgrade", original, f"-p:StateMachinesVersion={beta}")
+    swapped = work / "old-client-with-new-library"
+    shutil.copytree(old.parent, swapped)
+    (swapped / DLL).write_bytes(binary)
+    stores = ["file", "indexed"] if sys.platform.startswith("linux") else ["file"]
+    for store in stores:
+        for mode, reader in (("rebuilt", rebuilt), ("binary", swapped / old.name)):
+            target = work / f"{mode}-{store}"
+            run(work, "dotnet", old, "write", store, target)
+            if store == "file":
+                expected = base64.b64decode((caller / "beta1.log.b64").read_bytes())
+                check((target / "host.log").read_bytes() == expected, "Beta file fixture changed")
+            run(work, "dotnet", reader, "read", store, target)
+            print(f"{store} {mode}: {beta} -> {VERSION} passed.")
 
 
 def measure(folder, dll):
@@ -181,6 +250,7 @@ def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--package", type=Path, help="Use this local .nupkg instead of building one")
     args.add_argument("--output", type=Path, help="Copy the verified package into this folder")
+    args.add_argument("--upgrade-from", type=Path, help="Also run a trusted local beta.1 writer and its unchanged client")
     args.add_argument("--measure", type=Path, help="Write benchmark samples and medians to this folder")
     args.add_argument("--z3", help="Also check symbolic claims and all exported replay decisions with Z3")
     args.add_argument("--repo", type=Path, help="Also check the samples with the analyzers in this Immutive checkout")
@@ -203,16 +273,25 @@ def main():
         package.parent.mkdir()
         if options.package is None:
             start = perf_counter()
-            subprocess.run(["dotnet", "pack", "src/" + NAME, "-c", "Release"], cwd=work,
-                           check=True, timeout=180)
+            pack = ["dotnet", "pack", "src/" + NAME, "-c", "Release"]
+            if options.upgrade_from:
+                baseline = work / "baseline.nupkg"
+                shutil.copyfile(options.upgrade_from, baseline)
+                pack.extend(["-p:EnablePackageValidation=true", "-p:ApiCompatEnableRuleCannotChangeParameterName=true",
+                             f"-p:PackageValidationBaselinePath={baseline}"])
+            subprocess.run(pack, cwd=work, check=True, timeout=180)
             print(f"Pack incl. restore {(perf_counter()-start)*1000:.0f} ms")
         else:
             shutil.copyfile(options.package, package)
         binary = inspect_package(package)
+        if options.package is None:
+            check_rebuild(work, package, binary)
         check_readmes(work.parent / "standalone", package, binary)
-        workflows = build(work / "samples/Workflows", "Workflows", binary)
-        check(run(work, "dotnet", workflows, "grid", "orders", "new", "20", "1", "5") ==
-              "grid completed 1, current version 1", "Grid command did not commit")
+        check_unpacked(work.parent / "unpacked", package, binary)
+        upgraded = build(work / "tests/Upgrade", "Upgrade", binary)
+        subprocess.run(["dotnet", upgraded], cwd=work, check=True, timeout=60)
+        if options.upgrade_from:
+            check_upgrade(work, options.upgrade_from, binary, upgraded)
         independent = build(work / "samples/Independent", "Independent", binary)
         check(run(work, "dotnet", independent) == "east Completed 2\nwest NeedsReview",
               "Expected progress while another receiver was stopped")
