@@ -1,0 +1,109 @@
+{
+  "sources": [
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/MainWindow.xaml.cs",
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Messages/HotkeySummonMessage.cs",
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Package-Dev.appxmanifest",
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Package.appxmanifest",
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Pages/ShellPage.xaml.cs",
+    "src/modules/cmdpal/Tests/Microsoft.CmdPal.UITests/BasicTests.cs"
+  ],
+  "files": {
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/MainWindow.xaml.cs": {
+      "sha256": "f8b8139ab26406e99056b06c275994f494d7fc176b15995f2286d0a1ebad7b3a",
+      "edits": [
+        [1498, 0,
+          ["        else if (!", [0, 135, 16, 31], ")"],
+          "        {",
+          "            // The Copilot key can activate our existing, cloaked HWND without a launch request.",
+          ["         ", [0, 245, 5, 48], [1, 7, 14, 40], ".Empty, _hwnd) { OnlyIfHidden = true });"],
+          "        }"]
+      ]
+    },
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Messages/HotkeySummonMessage.cs": {
+      "sha256": "2c80b20a1c62bbf23418dbeada99889955c2d8de93314d761b8087b59eea0fee",
+      "edits": [
+        [8, 0,
+          "    internal bool OnlyIfHidden { get; init; }"]
+      ]
+    },
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Package-Dev.appxmanifest": {
+      "sha256": "602368e090068453664e32256e16c0d709ccece4161e7af755e08b2b4bca33b3",
+      "edits": [
+        [65, 0,
+          ["     ", [2, 60, 5, 54], "\">"],
+          ["       ", [2, 61, 7, 28]],
+          ["            Name=\"", [2, 62, 23, 37], "windows.copilotkeyprovider\""],
+          ["            Id", [2, 22, 8, 39]],
+          "            PublicFolder=\"Public\"",
+          ["         ", [2, 49, 5, 44]],
+          ["         ", [2, 50, 5, 51], " />"],
+          [[2, 64]],
+          ""]
+      ]
+    },
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Package.appxmanifest": {
+      "sha256": "387619b61051d4754476a5c95f97149729d15bdb46ba7dd9687e44b2867a14ea",
+      "edits": [
+        [65, 0,
+          ["     ", [2, 60, 5, 54], "\">"],
+          ["       ", [2, 61, 7, 28]],
+          ["            Name=\"", [2, 62, 23, 37], "windows.copilotkeyprovider\""],
+          ["            Id", [3, 22, 8, 35]],
+          "            PublicFolder=\"Public\"",
+          ["         ", [3, 49, 5, 41]],
+          ["         ", [3, 50, 5, 48], " />"],
+          [[2, 64]],
+          ""]
+      ]
+    },
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Pages/ShellPage.xaml.cs": {
+      "sha256": "3040078cdff8bd71726a42e74154fbac8e70653afe5b6c5f79d50bf18b0cb064",
+      "edits": [
+        [562, 0,
+          ["     ", [0, 717, 9, 23], " can itself raise Activated before it marks", [0, 395, 12, 25], "visible."],
+          "        // Recheck here, after dispatch, before starting a session or changing the search.",
+          ["     ", [0, 1026, 5, 20], "OnlyIfHidden", [4, 670, 23, 63]],
+          "        {",
+          [[0, 265]],
+          "        }",
+          ""]
+      ]
+    },
+    "src/modules/cmdpal/Tests/Microsoft.CmdPal.UITests/BasicTests.cs": {
+      "sha256": "4b94b7aaca53197b72c8ea29cf811947b9c4a89c275b35db3480b3cc9d926e7a",
+      "edits": [
+        [5, 0,
+          [[0, 7]],
+          [[5, 6, 0, 22], ";"]],
+        [18, 0,
+          [[5, 19]],
+          [" ", [0, 974, 1, 16], "ActivatingCloakedPaletteRestoresSearchInput()"],
+          "    {",
+          ["        const string windowTitle = \"", [0, 1224, 77, 93], ";"],
+          ["     ", [0, 841, 5, 19], "Session.Attach(windowTitle).MainWindowHandler;"],
+          "        SendKeys(Key.Esc);",
+          ["        Assert.IsTrue(SpinWait.SpinUntil(() => IsCloaked(hwnd), ", [0, 1220, 31, 55], ", \"Palette did not hide.\");"],
+          "",
+          ["        // Attach sets the existing", [0, 396, 57, 70], "foreground without sending a launch or hotkey."],
+          ["     ", [5, 25, 5, 24], "hwnd, Session.Attach(windowTitle).MainWindowHandler);"],
+          ["        Assert.IsTrue(SpinWait.SpinUntil(() => !IsCloaked(hwnd), ", [0, 1220, 31, 55], ", \"Palette stayed cloaked after activation.\");"],
+          "",
+          ["        // Type without clicking", [0, 414, 52, 69], "r giving it focus", [4, 498, 26, 39], "driver."],
+          "        SendKeys(Key.Num1);",
+          ["     ", [5, 25, 5, 25], "1\", Find<TextBox>(By.", [4, 985, 34, 47], "Id(\"MainSearchBox\")).Text);"],
+          "    }",
+          "",
+          [" ", [0, 437, 1, 27], "loake", [0, 765, 24, 37], ")"],
+          "    {",
+          "        const int dwmwaCloaked = 14;",
+          ["        Marshal.ThrowExceptionForHR(", [0, 1720, 20, 42], "hwnd, dwmwaCloaked, out var cloaked, sizeof(int)));"],
+          "        return cloaked != 0;",
+          "    }",
+          "",
+          [" ", [0, 1434, 1, 16], "dwmapi.dll\")]"],
+          [" ", [0, 1435, 1, 30], [0, 1720, 20, 42], "IntPtr hwnd, int attribute, out int value, int size);"],
+          ""]
+      ]
+    }
+  }
+}

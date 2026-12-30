@@ -1,0 +1,124 @@
+{
+  "sources": [
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/MainWindow.xaml.cs",
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Package-Dev.appxmanifest",
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Package.appxmanifest",
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Pages/ShellPage.xaml.cs"
+  ],
+  "files": {
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/MainWindow.xaml.cs": {
+      "sha256": "c2aa7a6aaa60fd9fde2dcb1fb7f8eba59903a3a52faecb9f7cd16a0ce8e2b650",
+      "edits": [
+        [1498, 0,
+          ["        else if (!", [0, 135, 16, 31], ")"],
+          "        {",
+          ["            // Windows can activate our", [0, 1716, 66, 82], "directly (e.g. via the Copilot key)."],
+          ["         ", [0, 717, 9, 23], " also raises Activated before it finishes show", [0, 479, 94, 109], " Let it"],
+          ["            // finish first, and don't reclaim focus", [0, 561, 20, 37], "already switched away."],
+          ["         ", [0, 970, 9, 44]],
+          "            {",
+          ["                if (!", [0, 135, 16, 32], "&&", [0, 934, 44, 74], " == _hwnd &&", [0, 1272, 11, 25], "MainContent is ShellPage shellPage)"],
+          "                {",
+          ["                 ", [3, 1136, 13, 26], [3, 557, 93, 110], "new", [0, 228, 18, 31], ", _hwnd));"],
+          "                }",
+          "            });",
+          "        }"]
+      ]
+    },
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Package-Dev.appxmanifest": {
+      "sha256": "602368e090068453664e32256e16c0d709ccece4161e7af755e08b2b4bca33b3",
+      "edits": [
+        [65, 0,
+          ["     ", [1, 60, 5, 54], "\">"],
+          ["       ", [1, 61, 7, 28]],
+          ["            Name=\"", [1, 62, 23, 37], "windows.copilotkeyprovider\""],
+          ["            Id", [1, 22, 8, 39]],
+          "            PublicFolder=\"Public\"",
+          ["         ", [1, 49, 5, 44]],
+          ["         ", [1, 50, 5, 51], " />"],
+          [[1, 64]],
+          ""]
+      ]
+    },
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Package.appxmanifest": {
+      "sha256": "387619b61051d4754476a5c95f97149729d15bdb46ba7dd9687e44b2867a14ea",
+      "edits": [
+        [65, 0,
+          ["     ", [1, 60, 5, 54], "\">"],
+          ["       ", [1, 61, 7, 28]],
+          ["            Name=\"", [1, 62, 23, 37], "windows.copilotkeyprovider\""],
+          ["            Id", [2, 22, 8, 35]],
+          "            PublicFolder=\"Public\"",
+          ["         ", [2, 49, 5, 41]],
+          ["         ", [2, 50, 5, 48], " />"],
+          [[1, 64]],
+          ""]
+      ]
+    },
+    "src/modules/cmdpal/Microsoft.CmdPal.UI/Pages/ShellPage.xaml.cs": {
+      "sha256": "b30cb8722194f9c4e93b27f45dfcaf4501f28735d5ecda702eecec76e12b059b",
+      "edits": [
+        [560, 1,
+          ["    internal", [3, 561, 11, 62]]]
+      ]
+    },
+    "src/modules/cmdpal/Tests/Microsoft.CmdPal.UITests/ActivationTests.cs": {
+      "sha256": "bbee42a372bb96ae3de49e9a72e7b6cc5f28a0e1d2ccd643279c2a46e3b3b864",
+      "edits": [
+        [0, 0,
+          ["﻿", [0, 1, 0, 38]],
+          [[0, 2]],
+          [[0, 3]],
+          "",
+          "using System;",
+          [[0, 7]],
+          [[3, 7, 0, 14], "hreading;"],
+          [[0, 25, 0, 26], "UITest;"],
+          [[0, 11, 0, 16], "VisualStudio.TestTools.UnitTesting;"],
+          "",
+          [[0, 44, 0, 29], "Tests;"],
+          "",
+          "[TestClass]",
+          ["public class ActivationTests :", [0, 159, 11, 26], "TestBase"],
+          "{",
+          "    [TestMethod]",
+          [" ", [0, 974, 1, 16], "ActivatingCloakedPaletteRestoresVisibilityAndSearchFocus()"],
+          "    {",
+          ["     ", [0, 418, 5, 18], "Box = this.Find<TextBox>(By.", [3, 985, 34, 47], "Id(\"MainSearchBox\"));"],
+          "        searchBox.Click();",
+          ["     ", [0, 841, 5, 19], [0, 934, 53, 75]],
+          ["        Assert.AreNotEqual(", [0, 913, 31, 44], "hwnd);"],
+          "",
+          "        SendKeys(Key.Esc);",
+          ["        var timeout = ", [0, 1220, 31, 54], ";"],
+          ["        Assert.IsTrue(SpinWait.SpinUntil(() => IsCloaked(hwnd) && ", [0, 934, 53, 74], " != hwnd, timeout), \"The palette did not hide.\");"],
+          "",
+          "        // Simulate the shell giving focus to the existing HWND without launching a second instance.",
+          ["        Assert.IsTrue(", [0, 881, 16, 41], ", \"Windows did not allow foreground activation.\");"],
+          ["        Assert.IsTrue(SpinWait.SpinUntil(() => !IsCloaked(hwnd) && ", [0, 934, 53, 74], " == hwnd, timeout), \"The palette stayed cloaked or lost focus.\");"],
+          "",
+          "        SendKeys(Key.X);",
+          ["        Assert.AreEqual(\"x\", this.Find<TextBox>(By.", [3, 985, 34, 47], "Id(\"MainSearchBox\")).Text);"],
+          "    }",
+          "",
+          [" ", [0, 437, 1, 27], "loake", [0, 765, 24, 37], ")"],
+          "    {",
+          "        const int DwmwaCloaked = 14;",
+          ["        Marshal.ThrowExceptionForHR(", [0, 1720, 20, 42], "hwnd, DwmwaCloaked, out var cloaked, sizeof(int)));"],
+          "        return cloaked != 0;",
+          "    }",
+          "",
+          [" ", [0, 1434, 1, 16], "dwmapi.dll\")]"],
+          [" ", [0, 1435, 1, 30], [0, 1720, 20, 42], "IntPtr hwnd, int attribute, out int value, int size);"],
+          "",
+          [" ", [0, 1434, 1, 27], ")]"],
+          [" ", [0, 1438, 1, 33], [0, 934, 53, 75]],
+          "",
+          [" ", [0, 1434, 1, 27], ")]"],
+          [[0, 1441]],
+          [" ", [0, 1442, 1, 31], [0, 881, 16, 36], "IntPtr hwnd);"],
+          "}"]
+      ]
+    }
+  }
+}

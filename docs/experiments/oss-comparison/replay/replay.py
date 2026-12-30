@@ -1,4 +1,4 @@
-"""Reconstruct an initial or repaired #501 submission from the pinned Umbraco tree."""
+"""Reconstruct a #501 or #502 submission from its pinned upstream Git tree."""
 import argparse
 import csv
 import hashlib
@@ -39,12 +39,12 @@ def reconstruct(recipe, originals):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", type=Path)
-    parser.add_argument("pr", choices=["23127", "23834", "23967", "24441"])
-    parser.add_argument("arm", choices=["A", "B", "A2"], help="A2 is the repair for 23967")
+    parser.add_argument("pr", choices=["23127", "23834", "23967", "24441", "49854", "50846", "51353", "51928"])
+    parser.add_argument("arm", choices=["A", "B", "A2", "B2"], help="2 denotes a repair where available")
     parser.add_argument("--apply", action="store_true", help="write files in a disposable checkout")
     args = parser.parse_args()
-    if args.arm == "A2" and args.pr != "23967":
-        parser.error("A2 is available only for 23967")
+    if not (HERE / f"{args.pr}-{args.arm}.json").is_file():
+        parser.error("No such trial")
     root = args.repo.resolve()
 
     def git(*command):
@@ -62,14 +62,19 @@ def main():
             parser.error("Wrong HEAD tree")
         for path in result:
             target = root / path
-            if target.resolve() != target or not target.parent.is_dir():
+            if target.resolve() != target or root not in target.parents:
                 parser.error(f"Unexpected path: {path}")
             if path in originals:
-                if target.read_bytes() != originals[path]:
+                baseline = originals[path]
+                disk = target.read_bytes()
+                is_powertoys = args.pr in {"49854", "50846", "51353", "51928"}
+                crlf_copy = is_powertoys and b"\r" not in baseline and disk == baseline.replace(b"\n", b"\r\n")
+                if disk != baseline and not crlf_copy:
                     parser.error(f"Modified file: {path}")
             elif target.exists():
                 parser.error(f"File already exists: {path}")
         for path, content in result.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_bytes(content)
     print(args.pr, args.arm, len(result), f"+{added}", f"-{removed}", "applied" if args.apply else "verified")
 

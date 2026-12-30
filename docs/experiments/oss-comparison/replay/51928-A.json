@@ -1,0 +1,228 @@
+{
+  "sources": [
+    "src/modules/AdvancedPaste/AdvancedPaste.UITests.Next/AdvancedPasteSettingsTests.cs",
+    "src/modules/AdvancedPaste/AdvancedPaste/AdvancedPasteXAML/Controls/ClipboardHistoryItemPreviewControl.xaml",
+    "src/modules/AdvancedPaste/AdvancedPaste/Helpers/ClipboardHelper.cs",
+    "src/modules/PowerOCR/PowerOCR.UITests.Next/PowerOCRTests.cs",
+    "src/modules/PowerOCR/PowerOCR/PowerOCRXAML/OCROverlay.xaml.cs",
+    "src/modules/PowerOCR/PowerOCR/PowerOCRXAML/Views/OverlayPage.NativeSelection.cs",
+    "src/modules/PowerOCR/PowerOCR/PowerOCRXAML/Views/OverlayPage.xaml.cs",
+    "src/modules/poweraccent/PowerAccent.Core/PowerAccent.cs",
+    "src/modules/registrypreview/RegistryPreviewUILib/Controls/MonacoEditor/MonacoEditorControl.xaml.cs",
+    "src/settings-ui/Settings.UI/SettingsXAML/Views/LightSwitchPage.xaml.cs"
+  ],
+  "files": {
+    "src/modules/AdvancedPaste/AdvancedPaste.UITests.Next/AdvancedPasteSettingsTests.cs": {
+      "sha256": "56eea21322fb7a56f91a96feb26436a5087a757cb3733a674781f58e1da38c2f",
+      "edits": [
+        [224, 1,
+          ["                    () => HasPreview", [0, 225, 29, 49]]],
+        [231, 1,
+          ["                    () => HasPreview", [0, 232, 29, 57], "Preview", [0, 225, 29, 49]]],
+        [237, 1,
+          ["                 ", [0, 238, 17, 30], "Preview", [0, 238, 30, 51]]],
+        [244, 1,
+          ["                    () => HasPreview", [0, 238, 30, 51]]],
+        [765, 2,
+          [" ", [0, 766, 1, 27], "Preview", [0, 766, 27, 63]],
+          ["     ", [0, 767, 5, 37], [3, 161, 46, 64], [0, 29, 60, 75], "Text\"", [0, 767, 46, 89]]]
+      ]
+    },
+    "src/modules/AdvancedPaste/AdvancedPaste.UnitTests/HelpersTests/ClipboardHelperTests.cs": {
+      "sha256": "b6e9f9f4cb63264f3f4abac179438957b12d5890568b2d1f3854d60cceca41a1",
+      "edits": [
+        [0, 0,
+          [[0, 1]],
+          [[0, 2]],
+          [[0, 3]],
+          "",
+          [[2, 7]],
+          "",
+          ["using", [2, 14, 9, 32]],
+          [[0, 8]],
+          [[0, 9]],
+          "",
+          [[0, 19, 0, 25], "nitTests.HelpersTests;"],
+          "",
+          [[0, 21]],
+          [[0, 24, 0, 13], [2, 16, 15, 37], "Tests"],
+          "{",
+          [[0, 39]],
+          ["    publ", [2, 18, 17, 48], "_EmptyPackageSkipsCopyNotification()"],
+          "    {",
+          ["     ", [0, 816, 9, 27], "Helper.", [2, 18, 31, 49]],
+          ["           ", [0, 829, 29, 47], ","],
+          "            () => Assert.Fail(\"An empty package should not signal a completed copy.\"));",
+          "    }",
+          "}"]
+      ]
+    },
+    "src/modules/AdvancedPaste/AdvancedPaste/AdvancedPasteXAML/Controls/ClipboardHistoryItemPreviewControl.xaml": {
+      "sha256": "1fcaf571f6f2dce9e2bc2a298e0068ecc532ca5d519865433ce0f91534309480",
+      "edits": [
+        [52, 0,
+          ["                    ", [6, 466, 49, 82], "=\"", [0, 29, 59, 75], "Text\""]]
+      ]
+    },
+    "src/modules/AdvancedPaste/AdvancedPaste/Helpers/ClipboardHelper.cs": {
+      "sha256": "eb28081a024ed25ec2eb47d3ca22d9994527c16422a9fee30bc61b5378a569d9",
+      "edits": [
+        [21, 1,
+          ["        bool hasUsableData = ", [2, 22, 12, 60], ";"],
+          ["     ", [9, 190, 13, 33], "Paste output has usable data: {hasUsableData}\");"],
+          "        if (!hasUsableData)"],
+        [23, 4,
+          [[0, 744]]],
+        [28, 0,
+          "",
+          ["     ", [2, 24, 9, 46]],
+          ["     ", [2, 108, 5, 24], "C", [0, 239, 75, 91], " set. Start", [0, 239, 27, 41], "flush.\");"],
+          ["        bool flushed =", [2, 25, 11, 31]],
+          ["     ", [9, 190, 13, 33], "Clipboard flush completed. Success: {flushed}\");"],
+          "",
+          ["     ", [2, 26, 9, 23]],
+          ["     ", [2, 27, 9, 38]]]
+      ]
+    },
+    "src/modules/PowerOCR/PowerOCR.UITests.Next/PowerOCRTests.cs": {
+      "sha256": "c04bdf4ce9c88ec7f2250f88da84b31e77544c2eab5e20f37d70ed66b40b4e50",
+      "edits": [
+        [318, 0,
+          ["        Step(\"Check", [3, 430, 55, 72], "s soon as", [3, 304, 45, 67], " is active\");"],
+          ["     ", [3, 422, 9, 55]],
+          "        {",
+          ["         ", [3, 424, 13, 76]],
+          ["         ", [3, 425, 13, 38], [3, 667, 45, 58], [3, 425, 30, 85], "be visible on first activation.\");"],
+          "        }",
+          ""]
+      ]
+    },
+    "src/modules/PowerOCR/PowerOCR/PowerOCRXAML/OCROverlay.xaml.cs": {
+      "sha256": "03ecda2518fd323582395f140344f89ea80a54e1e95d9bc28b7307d4fe268bd1",
+      "edits": [
+        [117, 0,
+          [[4, 99]]]
+      ]
+    },
+    "src/modules/PowerOCR/PowerOCR/PowerOCRXAML/Views/OverlayPage.NativeSelection.cs": {
+      "sha256": "7aa1e048842704b4fa1e91a2596e5082ce258be94fcd35582a1362d07cf88549",
+      "edits": [
+        [11, 0,
+          [[6, 9, 0, 24], "Media;"]],
+        [34, 1,
+          ["     ", [5, 35, 5, 53], " || ", [6, 180, 12, 47]]],
+        [39, 0,
+          ["     ", [5, 92, 5, 25], "false;"]],
+        [58, 0,
+          "",
+          ["            // The transparent WinUI host must paint its toolbar", [7, 105, 39, 58], "surface covers it."],
+          ["            CompositionTarget.Render", [5, 51, 23, 37], "FrameRendered;"]],
+        [67, 1,
+          [" ", [5, 197, 1, 25], "FrameRender", [5, 211, 36, 55], "Render", [5, 199, 69, 86]]],
+        [69, 1,
+          ["     ", [5, 70, 5, 91], ")"]],
+        [76, 0,
+          ["            if (", [5, 290, 23, 58], "!= true || Toolbar", [5, 322, 39, 72]],
+          ["                || !(", [5, 70, 95, 115], "> 0 &&", [5, 70, 122, 144], "> 0))"],
+          "            {",
+          [[5, 130]],
+          "            }",
+          "",
+          ["            CompositionTarget.Render", [5, 103, 19, 33], "FrameRendered;"]],
+        [80, 0,
+          ["         ", [2, 108, 5, 24], "Started", [3, 636, 14, 32], "after", [3, 670, 69, 82], "toolbar rendered.\");"]],
+        [92, 0,
+          ["        CompositionTarget.Render", [5, 103, 19, 33], "FrameRendered;"]],
+        [96, 1,
+          ["       ", [5, 90, 17, 41], ";"]],
+        [101, 0,
+          ["       ", [5, 26, 23, 69]],
+          [[5, 246]],
+          [[5, 258]]],
+        [215, 1]
+      ]
+    },
+    "src/modules/PowerOCR/PowerOCR/PowerOCRXAML/Views/OverlayPage.xaml.cs": {
+      "sha256": "98bd52b580775a647b9d863b2226de3b34aee9899e63c7de656db59b608368cf",
+      "edits": [
+        [98, 1]
+      ]
+    },
+    "src/modules/poweraccent/PowerAccent.Core.UnitTests/CharacterDescriptionTests.cs": {
+      "sha256": "91fcfcbe170956f9effaf3cf49e38229ca9ef0b59d2c318f866c5c3e171bcf2b",
+      "edits": [
+        [0, 0,
+          [[0, 1]],
+          [[0, 2]],
+          [[0, 3]],
+          "",
+          [[0, 8]],
+          ["using Accent =", [7, 9, 5, 23], "PowerAccent;"],
+          "",
+          [[7, 15, 0, 26], ".UnitTests;"],
+          "",
+          [[0, 21]],
+          [[0, 24, 0, 19], [7, 36, 19, 40], "Tests"],
+          "{",
+          [[0, 39]],
+          [" ", [3, 178, 1, 23], "d_SkipsCodePointConversion()"],
+          "    {",
+          ["        // An unpaired surrogate would throw if", [7, 161, 37, 54], "builder tried to decode it."],
+          ["        var d", [7, 27, 32, 47], "ccent.", [7, 132, 33, 58], "[\"\\uD800\"], ", [7, 29, 18, 40], ": false);"],
+          "",
+          ["     ", [0, 94, 13, 32], "0, descriptions.Length);"],
+          "    }",
+          "",
+          [[0, 39]],
+          [" ", [3, 84, 1, 16], "Enabled_PreservesCandidateOrderAndMultiCodePoint", [7, 132, 45, 58], ")"],
+          "    {",
+          ["        var d", [7, 27, 32, 47], "ccent.", [7, 132, 33, 58], "[\"é\", \"°C\", \"à\"], ", [7, 29, 18, 40], ": true);"],
+          "",
+          ["     ", [0, 94, 13, 32], "3, descriptions.Length);"],
+          "        StringAssert.StartsWith(descriptions[0], \"(U+00E9) \");",
+          "        StringAssert.StartsWith(descriptions[1], \"°: (U+00B0) - C: (U+0043): \");",
+          "        StringAssert.StartsWith(descriptions[2], \"(U+00E0) \");",
+          "    }",
+          "}"]
+      ]
+    },
+    "src/modules/poweraccent/PowerAccent.Core/PowerAccent.cs": {
+      "sha256": "c8348fcbd075acb1faf82dcd2a70095e66493028637d7b582de813809989b8d8",
+      "edits": [
+        [131, 1],
+        [133, 0,
+          ["     ", [7, 132, 5, 69], ",", [7, 29, 16, 40], ");"]],
+        [157, 1,
+          [" ", [0, 34, 1, 18], [7, 158, 11, 60]]],
+        [197, 2,
+          [" ", [2, 18, 1, 19], [7, 198, 11, 65], ", bool ", [7, 29, 18, 40], ") =>"],
+          ["        ", [7, 133, 9, 32], "?", [7, 199, 7, 61], " :", [7, 26, 34, 57]]]
+      ]
+    },
+    "src/modules/registrypreview/RegistryPreviewUILib/Controls/MonacoEditor/MonacoEditorControl.xaml.cs": {
+      "sha256": "10670d7bd999daa514731ea24abee41ccdf91fc8e9dbf09253763c1f923b8650",
+      "edits": [
+        [37, 1],
+        [66, 1,
+          ["            if (", [8, 54, 22, 42], " is null)"],
+          "            {",
+          ["                var environment = await", [8, 69, 55, 68], "Environment.CreateWithOptionsAsync("],
+          "                    null,",
+          ["                   ", [8, 38, 75, 104]],
+          ["                    new", [8, 69, 55, 68], "EnvironmentOptions());"],
+          ["             ", [8, 67, 9, 50], "environment);"],
+          "            }",
+          ""]
+      ]
+    },
+    "src/settings-ui/Settings.UI/SettingsXAML/Views/LightSwitchPage.xaml.cs": {
+      "sha256": "5989fd34d881eeabf12f9f67372718f386a8df87cb000d463209493cff01c010",
+      "edits": [
+        [150, 0,
+          ["                 ", [2, 20, 5, 18], "Warning($\"Location access was not granted during location detection. Status: {accessStatus}\");"]],
+        [357, 0,
+          ["             ", [2, 20, 5, 18], "Warning($\"Location access was not granted during the location dialog pre-check. Status: {accessStatus}\");"]]
+      ]
+    }
+  }
+}

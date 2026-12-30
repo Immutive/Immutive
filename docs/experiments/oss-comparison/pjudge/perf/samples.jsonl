@@ -1,0 +1,12 @@
+{"variant":"A","first":{"n":1,"errors":0,"ns":83420500,"bytes":153168,"live_delta":32752},"repeat":{"n":12000,"errors":6000,"ns":105295.7,"bytes":18056.544666666665,"live_delta":24}}
+{"variant":"B","first":{"n":1,"errors":0,"ns":104713800,"bytes":159952,"live_delta":35952},"repeat":{"n":12000,"errors":6000,"ns":85186.34166666666,"bytes":18089.203333333335,"live_delta":24}}
+{"variant":"R","first":{"n":1,"errors":0,"ns":56459400,"bytes":157584,"live_delta":34024},"repeat":{"n":12000,"errors":6000,"ns":70360.40833333334,"bytes":17166.812,"live_delta":24}}
+{"variant":"R","first":{"n":1,"errors":0,"ns":79699100,"bytes":163776,"live_delta":37096},"repeat":{"n":12000,"errors":6000,"ns":68814.05,"bytes":17166.812,"live_delta":24}}
+{"variant":"B","first":{"n":1,"errors":0,"ns":110122000,"bytes":153760,"live_delta":32880},"repeat":{"n":12000,"errors":6000,"ns":102205.225,"bytes":18063.643333333333,"live_delta":24}}
+{"variant":"A","first":{"n":1,"errors":0,"ns":78040200,"bytes":159360,"live_delta":35824},"repeat":{"n":12000,"errors":6000,"ns":82181.875,"bytes":18114.812,"live_delta":24}}
+{"variant":"A","first":{"n":1,"errors":0,"ns":68915500,"bytes":153168,"live_delta":32752},"repeat":{"n":12000,"errors":6000,"ns":103963,"bytes":18114.812,"live_delta":24}}
+{"variant":"B","first":{"n":1,"errors":0,"ns":84872300,"bytes":153760,"live_delta":32880},"repeat":{"n":12000,"errors":6000,"ns":83477.55,"bytes":18098.812,"live_delta":24}}
+{"variant":"R","first":{"n":1,"errors":0,"ns":82731800,"bytes":157584,"live_delta":34024},"repeat":{"n":12000,"errors":6000,"ns":78838.55833333333,"bytes":17166.812,"live_delta":3096}}
+{"variant":"R","first":{"n":1,"errors":0,"ns":70408200,"bytes":163776,"live_delta":37096},"repeat":{"n":12000,"errors":6000,"ns":49454.275,"bytes":17166.812,"live_delta":24}}
+{"variant":"B","first":{"n":1,"errors":0,"ns":82578100,"bytes":159952,"live_delta":35952},"repeat":{"n":12000,"errors":6000,"ns":98785.60833333334,"bytes":18055.218,"live_delta":24}}
+{"variant":"A","first":{"n":1,"errors":0,"ns":76606500,"bytes":159360,"live_delta":35824},"repeat":{"n":12000,"errors":6000,"ns":74265.85,"bytes":18114.812,"live_delta":24}}
