@@ -1,0 +1,8 @@
+One confirmed publication of B, no calls for edit and approval.
+Sync and async passed 16 schedules covering late replies, contention, loss and retry limits.
+Single-policy control: local approval stranded in NeedsReview without a physical send.
+8 simulated write failures: before/after both records, local and external.
+File reopened twice: plan B, changed definition refused, review confirmed, one publication.
+False promise control: Completed, two physical publications despite one ID.
+Device: late Ready1 and premature Start rejected, one start for ticket 2.
+Recovered B by receipt, without resending.
