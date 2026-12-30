@@ -11,6 +11,7 @@ keys = ["R3","A3","B3","C3","X3","Q3"]
 os.environ.update(DOTNET_TieredCompilation='0', DOTNET_PROCESSOR_COUNT='2')
 with open('cadence.csv','w') as out:
     out.write("arm,round,width,every,ns_update,bytes_update,sum\n")
+    out.flush()
     for i in range(len(keys)):
         for key in keys[i:]+keys[:i]:
             path = Path(key)/"checks/bin/Release/net8.0"
