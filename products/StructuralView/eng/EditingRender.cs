@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using System.Text.RegularExpressions;
 using EditingDomain;
 using Immutive.StructuralView;
@@ -18,6 +19,7 @@ await CheckDiagnostics();
 await CheckValueList();
 await CheckGrid();
 await CheckGridSearch();
+await CheckGridChoice();
 await CheckSupplement();
 await CheckBindingParity();
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
@@ -215,6 +217,48 @@ async Task CheckGridSearch()
         await renderer.Click("sv-next");
         ExpectKeys("1");
     });
+}
+
+async Task CheckGridChoice()
+{
+    var edit = Routes.StructureSchema.BeginEdit(new Routes([
+        .. Enumerable.Range(0, 11).Select(i => new Trip(40 + i, "Osaka", "Tokyo", 20 + i))]));
+    var query = edit.RowView(f => f.Trips);
+    string zone = edit.Fields.Trips.ByKey(40).Zone.Id;
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = edit, ["WarnOnLeave"] = false, ["Culture"] = CultureInfo.InvariantCulture,
+        ["Layout"] = new EditorLayout<Routes> { Tabs = false, RowViews = [query] }
+    });
+    await using var renderer = new GridRenderer(services);
+    await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var root = renderer.BeginRenderingComponent(typeof(StructureEditor<Routes, RoutesStructureEditing.Fields0>), parameters);
+        await root.QuiescenceTask;
+        var previous = CultureInfo.CurrentCulture;
+        try
+        {
+            foreach (var (positive, negative) in new[] { ("+", "-"), ("1", "-"), ("+", "1") })
+            {
+                var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+                culture.NumberFormat.PositiveSign = positive;
+                culture.NumberFormat.NegativeSign = negative;
+                CultureInfo.CurrentCulture = culture;
+                await renderer.Click("sv-browse-values", zone);
+                if (!root.ToHtmlString().Contains("<option value=\"10\">30 (1)</option>"))
+                    throw new Exception("Missing zone 30 at option 10.");
+                await renderer.Choose("");
+                await renderer.Choose("99");
+                if (query.FilterText(zone) != "") throw new Exception("Invalid option changed the filter.");
+                await renderer.Choose("10");
+                if (query.FilterText(zone) != "=30" || !query.Rows().Select(r => r.Key).SequenceEqual([50]) || edit.HasChanges)
+                    throw new Exception($"Signs {positive}/{negative} mapped option 10 to {query.FilterText(zone)}.");
+                query.Clear();
+            }
+        }
+        finally { CultureInfo.CurrentCulture = previous; }
+    });
+    Console.WriteLine("Blazor grid choice mapped to the displayed row regardless of current culture signs.");
 }
 
 async Task CheckGrid()
@@ -596,12 +640,15 @@ async Task CheckValueList()
 public sealed record Routes(System.Collections.Immutable.ImmutableArray<Trip> Trips);
 public sealed record Trip([property: StructureSchemaKey] int Id, string Origin, string Destination, int Zone);
 
-// Dispatch the actual buttons from this test's single root component.
+// Dispatch the actual controls from this test's single root component.
 #pragma warning disable BL0006
 sealed class GridRenderer(IServiceProvider services)
     : StaticHtmlRenderer(services, services.GetRequiredService<ILoggerFactory>())
 {
-    public Task Click(string button, string? column = null)
+    public Task Click(string button, string? column = null) => Dispatch(button, column, "onclick", new MouseEventArgs());
+    public Task Choose(string value) => Dispatch("sv-values", null, "onchange", new ChangeEventArgs { Value = value });
+
+    private Task Dispatch(string control, string? column, string attribute, EventArgs args)
     {
         var frames = GetCurrentRenderTreeFrames(0);
         string? current = null;
@@ -612,11 +659,11 @@ sealed class GridRenderer(IServiceProvider services)
             if (frame.FrameType != RenderTreeFrameType.Attribute) { match = false; continue; }
             if (frame.AttributeName == "data-sv-column") current = frame.AttributeValue as string;
             if (frame.AttributeName == "class")
-                match = Equals(frame.AttributeValue, button) && (column == null || current == column);
-            if (match && frame.AttributeName == "onclick")
-                return DispatchEventAsync(frame.AttributeEventHandlerId, null, new MouseEventArgs());
+                match = Equals(frame.AttributeValue, control) && (column == null || current == column);
+            if (match && frame.AttributeName == attribute)
+                return DispatchEventAsync(frame.AttributeEventHandlerId, null, args);
         }
-        throw new Exception($"Missing button {button} for {column}.");
+        throw new Exception($"Missing {control} for {column}.");
     }
 }
 #pragma warning restore BL0006
