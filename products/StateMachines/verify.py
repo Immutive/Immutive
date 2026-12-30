@@ -95,7 +95,7 @@ def check_readmes(path, package, binary):
     shutil.copyfile(package, path / "packages" / FILE)
     texts = [(ROOT / f).read_text(encoding="utf-8") for f in DOCS]
     for text in texts:
-        check(f"dotnet add package {NAME} --version {VERSION} --source" in text and FILE in text,
+        check(f'dotnet add package {NAME} --version "[{VERSION}]" --source' in text and FILE in text,
               "Installation instructions name a different package")
     blocks = [re.findall(r"```(\w+)\n(.*?)\n```", text, re.S) for text in texts]
     check(blocks[0] == blocks[1], "README code or output differs by language")
@@ -112,6 +112,7 @@ def check_readmes(path, package, binary):
           "Indexed source and README disagree")
     check(examples[4] == (ROOT / "samples/Group/Program.cs").read_text(encoding="utf-8").strip(),
           "Group source and README disagree")
+    reference = f'<PackageReference Include="{NAME}" Version="[{VERSION}]" />'
     project = f"""<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -122,13 +123,20 @@ def check_readmes(path, package, binary):
     <NuGetAudit>false</NuGetAudit>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="{NAME}" Version="[{VERSION}]" />
+    {reference}
   </ItemGroup>
 </Project>"""
     for index, (example, expected) in enumerate(zip(examples, outputs)):
         caller = path / f"example{index}"
         caller.mkdir()
-        (caller / "App.csproj").write_text(project, encoding="utf-8")
+        csproj = caller / "App.csproj"
+        csproj.write_text(project if index else project.replace(reference, ""), encoding="utf-8")
+        if index == 0:
+            run(caller, "dotnet", "add", "package", NAME, "--version", f"[{VERSION}]",
+                "--source", path / "packages")
+            restored = ET.parse(csproj).find(f".//PackageReference[@Include='{NAME}']")
+            check(restored is not None and restored.get("Version") == f"[{VERSION}]",
+                  "NuGet did not pin the documented version")
         (caller / "Program.cs").write_text(example, encoding="utf-8")
         if index in (1, 3):
             shutil.copyfile(ROOT / "samples/Operations/Business.cs", caller / "Business.cs")

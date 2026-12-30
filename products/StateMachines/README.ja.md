@@ -50,7 +50,7 @@ foreach (var delta in new[] { 1, 1, 0, -1 })
 
 ## 実行と導入
 
-[ソースツリー](https://github.com/Immutive/Immutive/tree/main/products/StateMachines) の `products/StateMachines` で .NET 10 SDK を使い、`dotnet pack src/Immutive.StateMachines -c Release` でローカルパッケージを作ります。最後の2例には Linux と SQLite 3.37 以降も必要です。
+[ソースツリー](https://github.com/Immutive/Immutive/tree/main/products/StateMachines) の `products/StateMachines` で .NET SDK 10.0.405（または同じ 10.0.4xx 帯の新しいパッチ）を使い、`dotnet pack src/Immutive.StateMachines -c Release` でローカルパッケージを作ります。最後の2例には Linux と SQLite 3.37 以降も必要です。
 
 ```sh
 dotnet run --project samples/Counter -c Release
@@ -64,10 +64,10 @@ dotnet run --project samples/Group -c Release
 
 最初の実行結果は上の4行です。次のプログラムでは、注文の明細編集、装置への払出し依頼、データの取込み、レポートの発行を試します。各例は通常時と応答喪失時の状態、拒否時の無送信、同じ依頼の再提出を検査します。4業務とも同じ `ReconcileFromFile` で外部の記録を照合し、再オープン後も送信が1回であることを確かめます。
 
-既存の .NET 10 プロジェクトでは、`/path/to/packages` を nupkg のあるディレクトリの絶対パスに置き換えます。今後の新規復元でもそのフォルダーを NuGet のソースに含めてください。NuGet の追加依存はありません。索引版と倉庫の例、一括検証は Linux と libsqlite3.so.0（SQLite 3.37 以降）を使います。
+既存の .NET 10 プロジェクトでは、`/path/to/packages` を nupkg のあるディレクトリの絶対パスに置き換えます。今後の新規復元でもそのフォルダーを NuGet のソースに含めてください。角括弧でパッケージの版を固定します。NuGet の追加依存はありません。索引版と倉庫の例、一括検証は Linux と libsqlite3.so.0（SQLite 3.37 以降）を使います。
 
 ```sh
-dotnet add package Immutive.StateMachines --version 0.1.0-rc.1 --source /path/to/packages
+dotnet add package Immutive.StateMachines --version "[0.1.0-rc.1]" --source /path/to/packages
 ```
 
 **nupkg だけで試す場合** は、書き込み可能な新しいフォルダーに展開し、[Directory.Build.props](Directory.Build.props) と `samples` の位置関係を保ちます。パッケージには復元元の設定がないため、展開したフォルダーで元の nupkg の保存先を指定します。別の例を試すときも、プロジェクトごとに復元して `--no-restore` で実行します。
@@ -156,7 +156,7 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 `release.Analyze(device.Contract)` で、相手の自己申告と要件を比較できます。再送判断までの上限を W、各判断から相手が操作を確定するまでの最大時間を D、初回適用からキーを保持する時間を R とすると、全期間を覆う条件は **R > W + D** です。期限ちょうどでキーが失効するため、`RequiredRetention` は表現可能なら W + D + 1 tick を返します。D にはローカルの停止、初回記録、通信も含みます。
 
 - 既定は安全な範囲でだけ再送します。`CanReplay` は実際の経過時間 E について 0 ≤ E ≤ W かつ E < R − D を検査します。未申告の保持期間や遅延上限では重複排除に頼りません。`Idempotent` は遅延した上書きや二次的影響まで無害な場合に限り、`SameOutcome` で使えます。
-- `CoversWindow` は安全に再送できる期間、`CompletionSupported` は期限内にホストが再開し、正常な送受信と永続化ができるという追加の仮定を含む判定です。`Bind(..., requireAutomaticCompletion: true)` は条件不足なら送信前に `Limitation` の理由で拒否します。この例の24時間の装置では拒否します。実装が宣言通り動くことや、復旧時刻を証明する機能はありません。
+- `CoversWindow` は設定した期間全体で安全に再送できるかを示す真偽値です。`CompletionSupported` は期限内にホストが再開し、正常な送受信と永続化ができるという追加の仮定を含む判定です。`Bind(..., requireAutomaticCompletion: true)` は条件不足なら送信前に `Limitation` の理由で拒否します。この例の24時間の装置では拒否します。実装が宣言通り動くことや、復旧時刻を証明する機能はありません。
 - `OperationJournal` の既定はメモリ上です。組み込みのファイル以外の保存先を使う場合は、記録を不可分に永続化してから返す `append` と、同じ初期値からの全履歴 `history` が必要です。書き込み例外後は利用を禁止し、正本から再構築します。[再起動テスト](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/RestartV2) は書き込みの間でプロセスを終了します。途中で壊れた媒体や実機の電源断は対象外です。
 - 対象ごとに全プロセスを通じて1つの所有者だけが同じログを使います。複数ランナーは同じジャーナルを共有します。ログを途中で切らず、ID を再利用せず、状態・入力・作用は永続化前後で値の等価性を保ちます。規則、機器や保存形式の変更時は定義 ID を変え、以前の未完了分を元の定義で解決します。履歴使用量は依頼数に比例します。
 - 同一キーと効果を相手が原子的に記録し、1回の呼び出しに隠れた重複送信がなく、再起動をまたいで経過時間を過小評価しないことが必要です。負の経過時間は拒否しますが、`TimeProvider.System` だけでは時計のずれを防げません。安全装置や作業直前の物理的なガードは受け手が別途保証します。
@@ -439,7 +439,7 @@ readonly struct CounterRule : ITransitionRule<int, int>
 
 ## 検証と性能
 
-ソースツリーの `products/StateMachines` で [verify.py](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/verify.py) を実行します。必要な環境は .NET 10 SDK と Python 3.10 以降です。ソースからの検証、ローカル版の検証、再計測ができます。4行目は任意で、Z3 と Immutive リポジトリの解析器を使います。
+ソースツリーの `products/StateMachines` で [verify.py](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/verify.py) を実行します。必要な環境は 上記の SDK と Python 3.10 以降です。ソースからの検証、ローカル版の検証、再計測ができます。4行目は任意で、Z3 と Immutive リポジトリの解析器を使います。
 
 ```sh
 python3 -B verify.py
