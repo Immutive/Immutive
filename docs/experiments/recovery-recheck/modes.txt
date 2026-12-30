@@ -1,0 +1,4 @@
+repeat trials 40 changed_verdict 0 binary_only_wrong 0 recheck 0 payload_bytes 6953144 initial_read_ms 8.98 compare_ms 8.39 replay_s 8.516
+broken trials 40 changed_verdict 40 binary_only_wrong 40 recheck 40 payload_bytes 6953144 initial_read_ms 7.59 compare_ms 9.2 replay_s 13.222
+rebuild trials 40 changed_verdict 0 binary_only_wrong 0 recheck 40 payload_bytes 6953144 initial_read_ms 7.52 compare_ms 9.24 replay_s 13.821
+judge trials 20 changed_verdict 20 binary_only_wrong 0 recheck 20 payload_bytes 3477084 initial_read_ms 3.83 compare_ms 4.0 replay_s 6.717

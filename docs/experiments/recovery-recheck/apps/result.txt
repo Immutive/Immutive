@@ -1,0 +1,22 @@
+SKU identical DLL name, rollback wrong=136/864 hidden_by_hit=44 single_wrong_id=36 multiple=8
+Factory PASS 265 203 118
+Factory PASS 277 203 118
+snapshot files, payload B 41 36377849
+snapshot files, payload B 15 2754960
+3 rounds, 30 comparisons with full stdout matched. Unknown scope selects both.
+step method select_ms total_ms individual_total_ms
+initial full 0.002 4076.79 4076.79 4058.52 8801.95
+initial manual 0.002 5988.22 2536.93 5988.22 7400.19
+initial bytes 32.088 6478.24 3435.03 7128.30 6478.24
+same full 0.002 5762.07 5762.07 8262.58 4995.54
+same manual 0.002 0.00 0.00 0.00 0.00
+same bytes 122.392 122.60 388.32 72.54 122.60
+sku-revert full 0.002 5510.84 8146.03 4338.48 5510.84
+sku-revert manual 0.002 4629.36 5107.64 4629.36 2999.08
+sku-revert bytes 169.138 5113.59 6544.32 5113.59 5049.36
+factory-revert full 0.002 5071.13 14904.41 3339.12 5071.13
+factory-revert manual 0.002 1338.74 4853.18 1076.72 1338.74
+factory-revert bytes 150.011 2900.94 2954.98 1495.36 2900.94
+both full 0.002 2893.27 2893.27 7250.46 2847.16
+both manual 0.002 3360.24 5188.37 2828.24 3360.24
+both bytes 34.856 4238.08 4238.08 4275.75 3037.85
