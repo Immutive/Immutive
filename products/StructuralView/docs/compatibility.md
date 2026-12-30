@@ -12,6 +12,8 @@ To inspect rules with Invariants 1.2.0, rebuild models and consumers together. E
 
 For [partial checks](../src/Immutive.Invariants/README.md#check-incomplete-input) and declared integer bounds, update the direct Invariants reference to 1.3.0 and rebuild models and callers. Old generated code still works but supplies no bounds. Enabling GeneratePartial reserves Partial and the property name Evaluate. The StructuralView dependency floor stays at 1.0.0.
 
+Invariants 1.4.0 adds [INV005 for conflicting rules](../src/Immutive.Invariants/README.md#find-conflicting-rules). Rebuild the model project and review any severity overrides in .editorconfig. The default is informational. Existing factory calls, runtime checks and the StructuralView dependency floor stay the same.
+
 ## Using the Invariants 1.1.0 build
 
 StructuralView 1.1.0 still accepts Invariants 1.0.0. For [quantity suggestions](../src/Immutive.Invariants/README.md#find-the-nearest-order-quantity), reference the 1.1.0 build of `Immutive.Invariants` directly and rebuild models and callers together. Existing `Create` and `TryCreate` calls need no changes. A search with no matches and `IsComplete == false` leaves feasibility unknown. Keep the original order until the user accepts a suggestion and the application rechecks stock.

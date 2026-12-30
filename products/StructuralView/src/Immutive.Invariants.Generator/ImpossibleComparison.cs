@@ -8,8 +8,18 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace Immutive.Invariants.Generator;
 
+internal readonly struct IntegerBound(string? member, int minimum, int maximum)
+{
+    internal readonly string? Member = member;
+    internal readonly int Min = minimum;
+    internal readonly int Max = maximum;
+
+    internal string Text => Member == null ? FormattableString.Invariant($"{Min}")
+        : FormattableString.Invariant($"{Member} [{Min}, {Max}]");
+}
+
 // Check a single comparison against the exact property ranges used by the factory.
-// No inference across rules, conversions, nullable inputs or user-defined operators.
+// Share only the same checked operands with the cross-rule analysis.
 internal static class ImpossibleComparison
 {
     private static readonly DiagnosticDescriptor Impossible = new("INV004", "Unsatisfiable integer comparison",
@@ -17,7 +27,7 @@ internal static class ImpossibleComparison
         "Invariants", DiagnosticSeverity.Info, true);
 
     internal static void Check(SourceProductionContext output, Compilation compilation,
-        IMethodSymbol method, string[] names, Dictionary<string, (int Min, int Max)> ranges)
+        IMethodSymbol method, string[] names, Dictionary<string, (int Min, int Max)> ranges, ComparisonSet comparisons)
     {
         if (method.DeclaringSyntaxReferences.Length != 1 ||
             method.DeclaringSyntaxReferences[0].GetSyntax(output.CancellationToken) is not
@@ -29,7 +39,7 @@ internal static class ImpossibleComparison
                 is not IBinaryOperation { OperatorMethod: null, IsLifted: false } comparison)
             return;
 
-        (int Min, int Max, string Text)? Bounds(IOperation operand)
+        IntegerBound? Bounds(IOperation operand)
         {
             if (operand.Type?.SpecialType != SpecialType.System_Int32) return null;
             if (operand is IParameterReferenceOperation parameter &&
@@ -37,7 +47,7 @@ internal static class ImpossibleComparison
             {
                 var name = names[parameter.Parameter.Ordinal];
                 if (!ranges.TryGetValue(name, out var range)) range = (int.MinValue, int.MaxValue);
-                return (range.Min, range.Max, FormattableString.Invariant($"{name} [{range.Min}, {range.Max}]"));
+                return new IntegerBound(name, range.Min, range.Max);
             }
             // A sibling generator can introduce a member that shadows a constant
             // imported with "using static". Only built-in type qualifiers are stable.
@@ -45,7 +55,7 @@ internal static class ImpossibleComparison
                 operand.Syntax.DescendantNodesAndSelf().OfType<SimpleNameSyntax>().All(name =>
                     name.Parent is MemberAccessExpressionSyntax { Expression: PredefinedTypeSyntax type } &&
                     type.Keyword.IsKind(SyntaxKind.IntKeyword) && name.Identifier.ValueText is "MinValue" or "MaxValue"))
-                return (n, n, FormattableString.Invariant($"{n}"));
+                return new IntegerBound(null, n, n);
             return null;
         }
 
@@ -70,5 +80,7 @@ internal static class ImpossibleComparison
         if (impossible)
             output.ReportDiagnostic(Diagnostic.Create(Impossible, expression.GetLocation(),
                 method.Name, left.Text, expression.OperatorToken.Text, right.Text));
+        else if (!sameInput && (left.Member != null || right.Member != null))
+            comparisons.Add(left, right, comparison.OperatorKind, method.Name, expression);
     }
 }

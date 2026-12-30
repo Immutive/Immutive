@@ -125,10 +125,11 @@ class ReferenceTests(unittest.TestCase):
         for lang in ("ja", "en"):
             core = api.generator(lang, [api.CORE])[3]
             factories = api.generator(lang, [api.CORE, api.INVARIANTS])[3]
-            for name in ("Create", "TryCreate", "INV001", "INV002", "INV003", "INV004"):
+            for name in ("Create", "TryCreate", "INV001", "INV002", "INV003", "INV004", "INV005"):
                 self.assertIn(f'id="{name}"', factories)
                 self.assertNotIn(f'id="{name}"', core)
             self.assertIn("INV004 · Info", factories)
+            self.assertIn("INV005 · Info", factories)
             self.assertNotIn("BeginEdit", factories)
         self.assertEqual("invariants-violation", api.slug({"id": "T:Immutive.Invariants.Violation"}))
         self.assertEqual("Invariants.Violation.Code", api.local_id("P:Immutive.Invariants.Violation.Code"))

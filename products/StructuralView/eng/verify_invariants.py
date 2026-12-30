@@ -92,11 +92,12 @@ def check_diagnostics(app, build, env, *, standalone, floor=False):
         "DynamicNew": ("INV003", model("public static Sample Bypass(dynamic x) => new Sample(x);")),
     }
     if standalone and not floor:
-        # INV004 was introduced after the 1.0.0 release.
+        # INV004 and INV005 were introduced after the 1.0.0 release.
         # Promote only for the package probes. Keep satisfiable controls in
         # a separate file so a false positive cannot replace a missed error.
         (app / ".editorconfig").write_text(
-            "root = true\n[*.cs]\ndotnet_diagnostic.INV004.severity = error\n", encoding="utf-8")
+            "root = true\n[*.cs]\ndotnet_diagnostic.INV004.severity = error\n"
+            "dotnet_diagnostic.INV005.severity = error\n", encoding="utf-8")
         controls = model(
             "[Range(10, 20)] public int Requested { get; }"
             "[Range(9, 9)] public int Bound { get; }"
@@ -107,6 +108,58 @@ def check_diagnostics(app, build, env, *, standalone, floor=False):
             "[Invariant(nameof(Value), nameof(Requested))] static bool Reverse(int x, int y) => x <= y;"
             "[Invariant(nameof(Bound))] static bool Same(int n) => n == 9;"
             "[Invariant(nameof(Bound))] static bool Exact(int n) => 9 == n;")
+        # Separate methods may share a code. Check decisions at the integer limits
+        # and the per-model analysis cap, including cases that must stay silent.
+        order = (
+            '[Invariant(nameof(Value), Code = "Limit")] static bool Lot(int x) => x >= 8;'
+            '[Invariant(nameof(Value), Code = "Limit")] static bool Quota(int y) => 7 >= y;')
+        queue = (
+            '[Range(0,9)] public int Capacity { get; }'
+            '[Invariant(nameof(Capacity),nameof(Value))] static bool Fits(int x,int y) => y <= x;'
+            '[Invariant(nameof(Value))] static bool Min(int x) => x >= 8;'
+            '[Invariant(nameof(Capacity))] static bool Cap(int x) => x <= 7;')
+        cycle = (
+            'public int A { get; } public int B { get; } public int C { get; }'
+            '[Invariant(nameof(A),nameof(B))] static bool First(int a,int b) => a <= b;'
+            '[Invariant(nameof(C),nameof(B))] static bool Second(int c,int b) => c >= b;'
+            '[Invariant(nameof(C),nameof(A))] static bool Last(int c,int a) => c < a;')
+        chain = (
+            '[Range(0,1)] public int Left { get; } [Range(0,1)] public int Right { get; }'
+            '[Invariant(nameof(Left),nameof(Value))] static bool Start(int a,int b) => a < b;'
+            '[Invariant(nameof(Value),nameof(Right))] static bool End(int a,int b) => a < b;')
+        extremes = (
+            'public int X { get; } public int Y { get; }'
+            '[Invariant(nameof(X))] static bool Top(int x) => x >= int.MaxValue;'
+            '[Invariant(nameof(X),nameof(Y))] static bool Next(int x,int y) => x < y;')
+
+        def at_limit(n):
+            return "".join(f'[Invariant(nameof(Value))] static bool R{i}(int x) => x >= 8;'
+                           for i in range(n - 1)) + '[Invariant(nameof(Value))] static bool Cap(int x) => x <= 7;'
+
+        allowed = [
+            order.replace("7 >=", "8 >="),
+            queue.replace("x <= 7", "x <= 8"),
+            cycle.replace("c < a", "c <= a"),
+            chain.replace("Range(0,1)", "Range(0,2)"),
+            extremes.replace("x < y", "x <= y"),
+            at_limit(129),
+            order.replace("x >= 8", "x + 0 >= 8"),
+            order.replace("int x", "int? x").replace("int y", "int? y"),
+            order.replace("x >= 8", "x == 8").replace("7 >= y", "y != 8"),
+        ]
+        for i, body in enumerate(allowed):
+            sample = model(body, prop="public int? Value { get; }" if "int? x" in body else "public int Value { get; }")
+            controls += "\n" + sample.replace("class Sample ", f"class Control{i} ")
+        cases.update({
+            "OrderConflict": ("INV005", model(order)),
+            "CapacityConflict": ("INV005", model(queue)),
+            "EqualConflict": ("INV005", model(queue.replace("y <= x", "y == x"))),
+            "StrictChain": ("INV005", model(chain)),
+            "StrictCycle": ("INV005", model(cycle)),
+            "LastInt": ("INV005", model(extremes)),
+            "FirstInt": ("INV005", model(extremes.replace(">= int.MaxValue", "<= int.MinValue").replace("x < y", "x > y"))),
+            "ComparisonLimit": ("INV005", model(at_limit(128))),
+        })
         (app / "Allowed.cs").write_text(
             "using Immutive.Invariants; using System.ComponentModel.DataAnnotations;\n"
             f"namespace Allowed;\n{controls}\n", encoding="utf-8")

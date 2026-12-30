@@ -12,15 +12,15 @@
 
 ## モデルのプロジェクトに導入する
 
-[GitHub Release 1.3.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.3.0) から `Immutive.Invariants.1.3.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
+[GitHub Release 1.4.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.4.0) から `Immutive.Invariants.1.4.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
 
-**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.3.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
+**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.4.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
 
 **既存のプロジェクトや複数の取得元を使う場合。** 既存の取得元と割り当てを残します。`--source` でフォルダーを一つだけ指定すると、その復元では設定済みの取得元が使われず、他のパッケージを取得できない場合があります。
 
 1. このパッケージだけを置く信頼できるフォルダーを用意します。ここではリポジトリの `NuGet.Config` と同じ階層の `./packages` にファイルを置き、`packageSources` に `<add key="invariants" value="./packages" />` を追加します。この節に `<clear />` があれば、その後に追加します。それより前の取得元は消去されます。
 2. Package Source Mapping が有効なら、`packageSourceMapping` に `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` を追加します。この節でも `<clear />` があれば、その後に追加します。両方で同じ未使用のキーを使います。この ID だけを割り当て、既存の依存は元の許可済みの取得元から復元します。中央管理で複数の取得元を使い、割り当てがない場合は `NU1507` が発生することがあります。その場合も割り当てを設定し、既存の直接・推移依存を含めて承認済みの取得元に対応付けます。ほかの取得元にも同じ ID が明示されている場合は、どこから復元するかを先に確認してください。
-3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.3.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.3.0" />` だけを追加します。
+3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.4.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.4.0" />` だけを追加します。
 4. モデルのプロジェクトで `--source` を付けずに `dotnet restore` を実行します。再復元に備え、ビルド環境にも同じフォルダーとファイルを用意します。`NU1100` に Package Source Mapping と表示されたら、対象フレームワークを変更する前に、表示された ID、取得元のキーとフォルダーを確認します。割り当てを直して再実行します。
 
 ## 生成されたファクトリを試す
@@ -103,7 +103,7 @@ StructuralView ではモデルの `[StructureDisplayResource(typeof(Text))]` で
 
 ## 希望に最も近い受注可能な数量を探す
 
-**1.1.0 以降で使えます。** 入手した `Immutive.Invariants.1.3.0.nupkg` か、上の手順でビルドしたファイルを使います。バージョンの集中管理やソースのマッピングがない新しいコンソールプロジェクトでは、ファイルを `./packages` に置いて `dotnet package add Immutive.Invariants --version 1.3.0 --source ./packages` を実行します。既存プロジェクトでは上の導入手順で版を `1.3.0` に読み替えます。コンソールプロジェクトの `Program.cs` を次のコードに置き換えてください。
+**1.1.0 以降で使えます。** 入手した `Immutive.Invariants.1.4.0.nupkg` か、上の手順でビルドしたファイルを使います。バージョンの集中管理やソースのマッピングがない新しいコンソールプロジェクトでは、ファイルを `./packages` に置いて `dotnet package add Immutive.Invariants --version 1.4.0 --source ./packages` を実行します。既存プロジェクトでは上の導入手順で版を `1.4.0` に読み替えます。コンソールプロジェクトの `Program.cs` を次のコードに置き換えてください。
 
 希望は 41 個、在庫は 40 個、単価は 395 円、予算は 15,548 円です。3 個単位で販売します。受注時の判定と同じ規則を使い、受注画面で希望に最も近い数量を提案できます。
 
@@ -238,11 +238,40 @@ Automatic
 - **INV001** — 最上位にジェネリックでない sealed partial class または位置指定のない sealed partial record を 1 回だけ宣言します。型にだけ `partial` を付け、プロパティは初期値のない public get 専用の自動プロパティにします。生成器が private コンストラクターを作ります。継承、追加のコンストラクター、可変状態、`init`、`set` は使用できません。
 - **INV002** — 名前が重複しない static bool の規則、または `int` か `int?` のプロパティに両端を含む `Range(int, int)` を 1 つ以上指定します。規則の引数は属性に列挙した異なるプロパティの順序・型に合わせます。ほかの検証属性は診断の対象です。
 - **INV003** — 型の内部でもコンストラクターを直接呼び出さず、ファクトリを使います。
-- **INV004**（情報、1.1.0）— 整数の比較が許容範囲と矛盾しています。例えば `[Range(1, 64)]` と `static bool Fits(int n) => n > 64;` を同時に満たす値はありません。診断が示す箇所の範囲、引数順、比較演算子を確認します。対象は式形式で書いた、非 null の `int` 引数や整数定数の直接比較（`<`、`<=`、`>`、`>=`、`==`、`!=`）1つです。リテラルの定数畳み込みと `int.MinValue`、`int.MaxValue` も含みます。他の生成器により参照先が変わりうる名前付き定数は除外します。規則どうしの組合せや入力を使った算術式は解析しません。診断が出なくても有効な入力の存在は保証されません。コマンドラインでも表示するには `.editorconfig` の `[*.cs]` で `dotnet_diagnostic.INV004.severity = warning` を指定します。実行時の検証は変わりません。
+- **INV004**（情報、1.1.0）— 整数の比較が許容範囲と矛盾しています。例えば `[Range(1, 64)]` と `static bool Fits(int n) => n > 64;` を同時に満たす値はありません。診断が示す箇所の範囲、引数順、比較演算子を確認します。対象は式形式で書いた、非 null の `int` 引数や整数定数の直接比較（`<`、`<=`、`>`、`>=`、`==`、`!=`）1つです。リテラルの定数畳み込みと `int.MinValue`、`int.MaxValue` も含みます。他の生成器により参照先が変わりうる名前付き定数は除外します。INV004 は規則ごとの検査です。組合せについては後述の INV005 を参照してください。診断が出なくても有効な入力の存在は保証されません。コマンドラインでも表示するには `.editorconfig` の `[*.cs]` で `dotnet_diagnostic.INV004.severity = warning` を指定します。実行時の検証は変わりません。
 
 bool、char、8・16・32・64 ビットの符号付き・符号なし整数、float、double、decimal、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid、列挙型と、それぞれの null 許容型を使えます。string と string? にも対応します。省略した値の null や列挙型の未定義値もそのまま規則に渡すので、許可する値やフラグの組み合わせを規則で判定します。int? の Range は null を許可します。string に null を渡すと `RequiredAttribute` 違反となり、その値を必要とする規則のみ保留します。Reflection、unsafe、診断の抑止による迂回は保証対象外です。
 
 同じコンパイルで `[GenerateInvariantFactory]` を指定する別のモデルを子として使えます。部分更新では、変更した子と変更しない子を一緒に親のファクトリへ渡します。ファクトリは子を再検証せずに使い、親の規則を判定します。必須の子が null なら `RequiredAttribute` 違反となり、任意の子なら null も規則に渡ります。コレクション、自分自身の型、別アセンブリの子モデルは対象外です。[配送計画の例](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/website/invariants/Program.cs)で試せます。
+
+## 同時に満たせない規則を調べる
+
+最小枠数を 8 以上にすると、容量の上限が 7 のキューには収まりません。個々の規則は成立しても、同時に満たせないときは Invariants 1.4.0 が **INV005** を通知します。パッケージを参照するプロジェクトに次の例を追加します。
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using Immutive.Invariants;
+
+[GenerateInvariantFactory]
+public sealed partial class QueueLimits
+{
+    [Range(1, 64)] public int Minimum { get; }
+    [Range(1, 64)] public int Capacity { get; }
+
+    [Invariant(nameof(Minimum))]
+    private static bool Required(int n) => n >= 8;
+
+    [Invariant(nameof(Minimum), nameof(Capacity))]
+    private static bool Fits(int min, int cap) => min <= cap;
+
+    [Invariant(nameof(Capacity))]
+    private static bool Ceiling(int n) => n <= 7;
+}
+```
+
+コマンドラインで確認するには `.editorconfig` の `[*.cs]` に `dotnet_diagnostic.INV005.severity = warning` を設定し、`dotnet build` を実行します。既定の重大度は情報です。診断には Required、Fits、Ceiling と比較対象の項目が表示されます。業務上、容量 8 を許可できるなら Ceiling を `n <= 8` に直して再ビルドします。診断が消え、`QueueLimits.Create(8, 8)` が成功します。どの要件を見直すかは利用側で判断します。
+
+モデルごとに宣言順で先頭 128 件の対象比較を組み合わせ、矛盾を最大 1 件通知します。INV004 と同じ非 null の int 引数同士、または引数と整数定数を式形式のメソッドで直接比較します。演算子は `<`、`<=`、`==`、`>=`、`>` です。単独で不成立の比較は INV004 が扱います。同じ引数同士の比較、`!=`、入力を使った算術式、null 許容の引数、複合条件、ブロック形式は INV005 の対象外です。対象外の規則が混ざっていても、対象の規則だけで矛盾すれば通知します。診断がなくても解の存在は保証されません。実行時の検証や構築は変わりません。外部ソルバーは不要です。
 
 ## 変更前後の規則を比較する
 
