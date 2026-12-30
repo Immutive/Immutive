@@ -1,0 +1,27 @@
+source 4d4df3a94ef6065d312bbe28e2fd49e9b24a27acf5a02a90a4619a3828c864ba
+10.0.405
+pack 10.304 s
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:06.89
+consumer 7.328 s
+candidate    id    step-C       A           resume-C    resolve-C
+control      v1    16/3         Completed   NeedsReview Completed
+minimum      v1    amount       Completed   NeedsReview Completed
+maximum      v1    amount       Completed   NeedsReview Completed
+scale        v1    19/6         Completed   NeedsReview Completed
+effect       v1    16/6         Completed   NeedsReview Completed
+state        v1    17/3         Completed   NeedsReview Completed
+target       v1    rejected     Completed   Conflict    Conflict
+source       v1    rejected     bind rejected
+new-id       v2    19/6         Conflict    Conflict    Conflict
+future       v1    16/3         Completed   NeedsReview Completed
+future: D rejected, counter remains 16
+8 v1 mutations: bind/receipt=2 accepted=4 +state=6 +effect=7 +next=8
+minimum at 13: correction=4
+maximum at 13: correction=2
+migration: v1/C=16 v2/D=24 current=24 sends=D+8
+run 0.677 s
