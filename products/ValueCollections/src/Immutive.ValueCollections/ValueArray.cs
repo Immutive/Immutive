@@ -119,6 +119,14 @@ public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
 #else
         if (Count != array.Count) return false;
         var comparer = ElementComparer;
+        // Expose the default value-type comparison to the JIT on the portable target,
+        // where the comparer overload of span SequenceEqual is unavailable.
+        if (typeof(T).IsValueType && ReferenceEquals(comparer, EqualityComparer<T>.Default))
+        {
+            for (int i = 0; i < Count; i++)
+                if (!EqualityComparer<T>.Default.Equals(items[i], array.items[i])) return false;
+            return true;
+        }
         for (int i = 0; i < Count; i++) if (!comparer.Equals(items[i], array.items[i])) return false;
         return true;
 #endif
@@ -126,7 +134,17 @@ public sealed class ValueArray<T> : IValueList<T>, IEquatable<ValueArray<T>>
     /// <summary>Tests value equality within the semantic collection domain, including comparer identity.</summary>
     public override bool Equals(object? obj) => obj is IValueList<T> other && Equals(other);
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>
-    public override int GetHashCode() => hashCache.TryGet(out int hash) ? hash : hashCache.Store(ValueEquality.OrderedHash(this));
+    public override int GetHashCode() => hashCache.TryGet(out int hash) ? hash : hashCache.Store(ComputeHash());
+
+    private int ComputeHash()
+    {
+        // Keep ValueEquality.OrderedHash semantics without boxing the enumerator.
+        var comparer = ElementComparer;
+        var builder = ValueEquality.StartOrderedHash(Count, comparer);
+        foreach (var item in items)
+            builder.Add(item is null ? 0 : comparer.GetHashCode(item));
+        return builder.ToHashCode();
+    }
     /// <summary>Tests value equality of two snapshots, including null.</summary>
     public static bool operator ==(ValueArray<T>? left, ValueArray<T>? right) => object.Equals(left, right);
     /// <summary>Tests inequality of two snapshots, including null.</summary>
