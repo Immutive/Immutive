@@ -11,6 +11,19 @@ from verify_matrix import TARGETS
 
 
 class DiagnosticTests(TestCase):
+    def test_floor_omits_only_the_new_diagnostic(self):
+        def expected(floor):
+            with TemporaryDirectory() as folder, redirect_stdout(StringIO()), \
+                    patch("verify_invariants.subprocess.run"), patch("verify_invariants.verify_errors") as verify:
+                check_diagnostics(Path(folder), ["dotnet", "build"], {}, standalone=True, floor=floor)
+                self.assertEqual(verify.call_count, len(TARGETS))
+                return {(path.name, code) for path, code in verify.call_args.args[-1]}
+
+        current = expected(False)
+        self.assertIn(("Slots.cs", "INV004"), current)
+        self.assertIn(("NewInside.cs", "INV003"), current)
+        self.assertEqual(expected(True), {case for case in current if case[1] != "INV004"})
+
     def check_editing(self, extra="", *, omit=None):
         with TemporaryDirectory() as folder, redirect_stdout(StringIO()):
             app = Path(folder)

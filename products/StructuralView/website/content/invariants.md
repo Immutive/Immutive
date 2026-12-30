@@ -126,6 +126,24 @@ The factory checks the parent rules against the supplied children. It reuses eac
 In a generated editor, a rule that needs a child object runs when the parent is built. To show the reason for rejection, inspect the `InvariantException` returned by `TryBuild`. A clean draft alone does not establish that the parent can be built.
 <!-- /editing -->
 
+<!-- query -->
+## Suggest the closest valid start time {#query}
+
+The user asked for a start at minute 30. Keep the end at minute 20 and let the user choose whether to accept a change. In Invariants 1.1, pass the original factory to [`Scan`](../api/invariants-invariantquery/#member-scan) through a function that returns null on rejection.
+
+{{code:invariantQuery}}
+
+[`Integers`](../api/invariants-invariantquery/#member-integers) tries 30, 29, 31, 28, 32 and so on. Ties go to the smaller value. After 20 calls (`CheckedCount`), the first match pairs `Input` 20 with the checked 20–20 `Model`. The original window is still 10–20.
+
+`maxMatches: 1` stops the search there. [`IsFeasible`](../api/invariants-invariantqueryresult-2/#member-isfeasible) is `true`, but `IsComplete` is `false`. A limit of 19 checks would leave the answer unknown (`null`). Testing every minute from 21 to 30 would give `false` for that range.
+
+To populate a list of start times, check the entire range in ascending order. The same rules accept minutes 0 through 20.
+
+{{code:invariantChoices}}
+
+Use a sequence without side effects. To tell whether the scan is complete, `Scan` may advance the sequence once past a limit without calling the factory. Each check still calls `TryCreate`, so input capture, if enabled, can record attempted values.
+<!-- /query -->
+
 ## Run the example {#run}
 
 Unzip the [sample]({{base}}sample.zip) and run it from the extracted folder.

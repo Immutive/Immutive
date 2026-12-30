@@ -15,6 +15,8 @@ def verify(root, feed, version, env, *, standalone_only=False, invariants_versio
         if standalone_only and package != "Immutive.Invariants":
             continue
         requested = invariants_version if invariants_version and package == "Immutive.Invariants" else version
+        # StructuralView still exercises the original contracts against its 1.0.0 dependency floor.
+        floor = package == "Immutive.Invariants" and requested == "1.0.0"
         app = root / name
         app.mkdir()
         for file in (ROOT / "tests" / name).iterdir():
@@ -27,6 +29,7 @@ def verify(root, feed, version, env, *, standalone_only=False, invariants_versio
   <Nullable>enable</Nullable><ImplicitUsings>enable</ImplicitUsings>
   <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   <EmitCompilerGeneratedFiles>true</EmitCompilerGeneratedFiles>
+  {"<DefineConstants>$(DefineConstants);INVARIANTS_1_0</DefineConstants>" if floor else ""}
 </PropertyGroup>
 <ItemGroup><PackageReference Include="{package}" Version="[{requested}]" /></ItemGroup>
 </Project>""", encoding="utf-8")
@@ -46,7 +49,7 @@ def verify(root, feed, version, env, *, standalone_only=False, invariants_versio
                     raise ValueError("Construct exactly once, after rejecting invalid input")
         if package == "Immutive.Invariants":
             add_attribute_collision(app, feed, env)
-        check_diagnostics(app, build, env, standalone=package == "Immutive.Invariants")
+        check_diagnostics(app, build, env, standalone=package == "Immutive.Invariants", floor=floor)
 
 
 def add_attribute_collision(app, feed, env):
@@ -70,7 +73,7 @@ internal sealed class GenerateInvariantFactoryAttribute : System.Attribute {}
 </Project>""", encoding="utf-8")
 
 
-def check_diagnostics(app, build, env, *, standalone):
+def check_diagnostics(app, build, env, *, standalone, floor=False):
     # One file per scenario so an unrelated error cannot satisfy a negative check.
     def model(body="", prop="public int Value { get; }", kind="class"):
         return f"""[GenerateInvariantFactory] public sealed partial {kind} Sample {{
@@ -88,7 +91,8 @@ def check_diagnostics(app, build, env, *, standalone):
                                            body="public partial int Value { get => -field; }")),
         "DynamicNew": ("INV003", model("public static Sample Bypass(dynamic x) => new Sample(x);")),
     }
-    if standalone:
+    if standalone and not floor:
+        # INV004 was introduced after the 1.0.0 release.
         # Promote only for the package probes. Keep satisfiable controls in
         # a separate file so a false positive cannot replace a missed error.
         (app / ".editorconfig").write_text(
@@ -117,6 +121,9 @@ def check_diagnostics(app, build, env, *, standalone):
                 "[Invariant(nameof(Bound))] static bool Different(int n) => n != 9;")),
             "CheckOrder": ("INV004", model(
                 "[Invariant(nameof(Value))] static bool TooSmall(int n) => 0 > n;")),
+        })
+    if standalone:
+        cases.update({
             "MissingResource": ("INV002", model().replace("Factory]", "Factory(ResourceType = null)]")),
             "OpenResource": ("INV002", model().replace("Factory]", "Factory(ResourceType = typeof(List<>))]")),
             "NewOutside": ("CS0122", model() + " class Use { Sample Make() => new Sample(-1); }"),

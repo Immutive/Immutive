@@ -932,3 +932,24 @@ Enumerate full schema paths in target order.	スキーマ上の完全な経路�
 Bind to current generated fields. An unresolved location produces a restricted problem without its message.	生成された現在の編集項目に対応付けます。特定できない位置があると、本文を伏せた診断を返します。
 Recompute the contributors inside ValidateWith. Keys identify current rows, not earlier incarnations of a deleted row.	対象の行は ValidateWith の中で毎回求めます。キーは現在の行を識別します。削除前に同じキーを持っていた行と区別できません。
 Describe a generated member for a visitor, skipping unrelated diagnostic targets.	生成された項目の情報を訪問者に渡します。診断の対象を探す際は関係のない項目を省きます。
+Finds inputs that a checked factory accepts and keeps the models it created.	検証付きファクトリが受け付ける入力を探し、生成したモデルを保持します。
+Enumerates an inclusive integer range in ascending order or by distance from a preferred value.	両端を含む範囲の整数を、昇順または希望値に近い順に列挙します。
+The smallest input to consider.	調べる入力の最小値です。
+The largest input to consider.	調べる入力の最大値です。
+Try the closest input first, breaking ties in favor of the smaller input. May be outside the range.	この値に近い入力から試し、距離が同じなら小さい方を先に試します。範囲外の値も指定できます。
+The maximum is less than the minimum.	最大値が最小値を下回っています。
+Tests inputs in order and returns each accepted input with the model created for it.	入力を順に検証し、受け付けた入力と生成したモデルの組を返します。
+Possible values or combinations, including any duplicates, in preference order.	試したい値または値の組み合わせを優先順に並べたものです。重複もそのまま扱います。
+Returns a model on success or null on rejection. Use the same fixed facts for every attempt.	成功時にモデルを、失敗時に null を返します。固定した条件は毎回同じものを使ってください。
+Maximum number of calls to the factory, including rejections. Zero permits no calls.	失敗を含むファクトリの呼び出し回数の上限です。0 を指定すると呼び出しません。
+Maximum number of accepted inputs to keep. Use one to find the first acceptable change.	受け付けた入力を保持する件数の上限です。最初に条件を満たす修正案を探すには 1 を指定します。
+Cancels the scan between steps. Does not interrupt a running iterator or factory.	処理の合間に探索を中止します。実行中の列挙処理やファクトリは中断しません。
+The scan may advance the enumerator once beyond either limit to distinguish exhaustion from a partial result. Use a side-effect-free sequence and factory. Exceptions propagate. A result only describes the supplied inputs.	全件を検証したかを判定するため、いずれかの上限に達した後も列挙を 1 回進めることがあります。列挙とファクトリには副作用のないものを使ってください。例外は呼び出し元に伝わります。結果は指定した入力に対するものです。
+The input sequence or factory is null.	入力列またはファクトリが null です。
+The check limit is negative or the match limit is less than one.	検証回数の上限が負の値か、受け付ける件数の上限が 1 未満です。
+Cancellation was requested.	キャンセルが要求されました。
+Describes which inputs were accepted and whether the scan covered the entire sequence.	受け付けた入力と、入力列の全件を検証したかどうかを示します。
+Accepted inputs in scan order with the corresponding models. Input and model objects are not cloned.	受け付けた入力と対応するモデルを検証順に格納します。入力とモデルのオブジェクトは複製しません。
+Number of factory calls, including rejected inputs.	失敗を含むファクトリの呼び出し回数です。
+Whether every input in the supplied sequence was tested.	指定した入力列の全件を検証したかどうかを示します。
+True if any input succeeded, false if all inputs were ruled out, or null if the scan stopped without a match.	成功した入力があれば true、すべての入力が不成立なら false、成功した入力がないまま探索を打ち切った場合は null です。

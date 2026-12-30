@@ -69,6 +69,7 @@ def guide(ctx):
     lang, route, version = (ctx[x] for x in ["lang", "route", "version"])
     text = (HERE / "content" / (route + (".ja" if lang == "ja" else "") + ".md")).read_text("utf-8")
     flags = {"next": version == "next", "stable": version != "next", "ui": bool(UI.intersection(ctx["packages"]))}
+    flags["query"] = "invariantQuery" in ctx["snippets"]
     for package, label in LABEL.items():
         flags[label.lower()] = package in ctx["packages"]
     for key, enabled in flags.items():
@@ -104,7 +105,7 @@ def guide(ctx):
                        "repozip": ctx["repo"] + "/archive/" + ctx["sha"] + ".zip",
                        "tree": ctx["tree"], "install": code_block("dotnet run --project website/sample", "sh")}.items():
         text = text.replace("{{" + key + "}}", value)
-    if re.search(r"{{|<!-- /?(?:next|stable|ui|core|invariants|editing|validation|blazor|winforms|wpf) -->", text):
+    if re.search(r"{{|<!-- /?(?:next|stable|ui|core|invariants|query|editing|validation|blazor|winforms|wpf) -->", text):
         raise ValueError(f"{route}: unexpanded template")
     return heading[2:], markdown(text, extensions=["tables", "fenced_code", "attr_list"])
 
