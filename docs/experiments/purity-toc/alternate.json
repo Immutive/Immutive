@@ -1,0 +1,121 @@
+{
+  "original": {
+    "rc1": {
+      "methods": 1972,
+      "diagnostics": {
+        "PURE003": 1935,
+        "PURE002": 20,
+        "clean": 17
+      },
+      "generic": {
+        "PURE003": 481,
+        "clean": 1
+      },
+      "multiple": 1761,
+      "version": "1.0.0-rc.1+7b4085b6d8bf61ef12ad0310bbf4e0bbe24f1b97c19f289e05de2c09a6ad3bff"
+    },
+    "rc2": {
+      "methods": 1972,
+      "diagnostics": {
+        "PURE003": 1932,
+        "PURE002": 21,
+        "clean": 19
+      },
+      "generic": {
+        "PURE003": 481,
+        "clean": 1
+      },
+      "multiple": 1758,
+      "version": "1.0.0-rc.2+26f6875470a52ff474ab5974cfa486cdc37900901156bfbed0a196d65adf8ef2"
+    },
+    "changed": [
+      {
+        "method": "Immutive.StructuralView.Engine.MountedElements.BindComparison(Immutive.StructuralView.Engine.ITypedElements, Immutive.StructuralView.Engine.StructurePath, int, System.Func<int, (int Before, int After)>?)",
+        "file": "products/StructuralView/src/StructuralView/Engine/MountedElements.cs",
+        "line": 34,
+        "rc1": "PURE003",
+        "rc2": "clean"
+      },
+      {
+        "method": "Immutive.StructuralView.Engine.StructureNode.Group.OriginalMembers.BindComparison(Immutive.StructuralView.Engine.ITypedElements, Immutive.StructuralView.Engine.StructurePath, int, System.Func<int, (int Before, int After)>?)",
+        "file": "products/StructuralView/src/StructuralView/Engine/Runtime/StructureNode.cs",
+        "line": 537,
+        "rc1": "PURE003",
+        "rc2": "clean"
+      },
+      {
+        "method": "Immutive.StructuralView.StructureChange.KindOf(Immutive.StructuralView.Engine.Change)",
+        "file": "products/StructuralView/src/StructuralView/StructureTree.cs",
+        "line": 335,
+        "rc1": "PURE003",
+        "rc2": "PURE002"
+      }
+    ]
+  },
+  "other": {
+    "rc1": {
+      "methods": 1973,
+      "diagnostics": {
+        "PURE003": 1936,
+        "PURE002": 20,
+        "clean": 17
+      },
+      "generic": {
+        "PURE003": 481,
+        "clean": 1
+      },
+      "multiple": 1762,
+      "version": "1.0.0-rc.1+7b4085b6d8bf61ef12ad0310bbf4e0bbe24f1b97c19f289e05de2c09a6ad3bff"
+    },
+    "rc2": {
+      "methods": 1973,
+      "diagnostics": {
+        "PURE003": 1933,
+        "PURE002": 21,
+        "clean": 19
+      },
+      "generic": {
+        "PURE003": 481,
+        "clean": 1
+      },
+      "multiple": 1759,
+      "version": "1.0.0-rc.2+26f6875470a52ff474ab5974cfa486cdc37900901156bfbed0a196d65adf8ef2"
+    },
+    "changed": [
+      {
+        "method": "Immutive.StructuralView.Engine.MountedElements.BindComparison(Immutive.StructuralView.Engine.ITypedElements, Immutive.StructuralView.Engine.StructurePath, int, System.Func<int, (int Before, int After)>?)",
+        "file": "products/StructuralView/src/StructuralView/Engine/MountedElements.cs",
+        "line": 34,
+        "rc1": "PURE003",
+        "rc2": "clean"
+      },
+      {
+        "method": "Immutive.StructuralView.Engine.StructureNode.Group.OriginalMembers.BindComparison(Immutive.StructuralView.Engine.ITypedElements, Immutive.StructuralView.Engine.StructurePath, int, System.Func<int, (int Before, int After)>?)",
+        "file": "products/StructuralView/src/StructuralView/Engine/Runtime/StructureNode.cs",
+        "line": 537,
+        "rc1": "PURE003",
+        "rc2": "clean"
+      },
+      {
+        "method": "Immutive.StructuralView.StructureChange.KindOf(Immutive.StructuralView.Engine.Change)",
+        "file": "products/StructuralView/src/StructuralView/StructureTree.cs",
+        "line": 335,
+        "rc1": "PURE003",
+        "rc2": "PURE002"
+      }
+    ]
+  },
+  "changed_sources": [
+    "Immutive.Invariants/products/StructuralView/src/Immutive.Invariants/InvariantQuery.cs",
+    "Immutive.ValueCollections/products/ValueCollections/src/Immutive.ValueCollections/ValueSortedSet.cs"
+  ],
+  "signatures_removed": [],
+  "signatures_added": [
+    [
+      "Immutive.ValueCollections",
+      "products/ValueCollections/src/Immutive.ValueCollections/ValueSortedSet.cs",
+      "Immutive.ValueCollections.ValueSortedSet<T>.WithPrefix(int, T, System.Collections.Generic.IEnumerator<T>)",
+      "System.Collections.Generic.IEnumerable<T>"
+    ]
+  ]
+}

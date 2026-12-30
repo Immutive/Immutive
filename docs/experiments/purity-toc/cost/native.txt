@@ -1,0 +1,20 @@
+rjit.log IL 45834 native 265483
+Examine 33890 183582
+TryFrameworkValue 3660 19497
+TryValidation 8284 62404
+tjit.log IL 7993 native 47513
+Examine 2957 22115
+ExamineCall 558 3766
+ExamineProperty 434 2471
+FrameworkProperty 1558 2789
+TryFrameworkValue 1514 10397
+TryValidation 759 5308
+ValidateProperty 213 667
+rc2jit.log IL 7993 native 47513
+Examine 2957 22115
+ExamineCall 558 3766
+ExamineProperty 434 2471
+FrameworkProperty 1558 2789
+TryFrameworkValue 1514 10397
+TryValidation 759 5308
+ValidateProperty 213 667

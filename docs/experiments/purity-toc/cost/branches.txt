@@ -1,0 +1,24 @@
+rc.1
+all 7231 11822
+TryFrameworkValue 254 401
+Examine 844 3914
+TryValidation 470 1084
+dispatch 1568 5399
+rc.2
+all 6954 8092
+TryFrameworkValue 156 169
+FrameworkProperty 57 188
+FrameworkCreation 43 46
+Examine 234 398
+ExaminePattern 32 34
+ExamineField 33 38
+ExamineProperty 42 50
+ExamineCall 47 48
+ExamineConversion 87 135
+Unsupported 3 4
+TryValidation 86 95
+ValidationConversion 35 36
+ValidateProperty 30 30
+ValidateText 64 64
+ValidateLoop 68 70
+dispatch 1017 1405

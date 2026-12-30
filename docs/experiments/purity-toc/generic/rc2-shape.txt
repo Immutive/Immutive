@@ -1,0 +1,20 @@
+Analyzer 1.0.0-rc.2+26f6875470a52ff474ab5974cfa486cdc37900901156bfbed0a196d65adf8ef2
+generic methods 482 [('PURE003', 481), ('clean', 1)]
+  generic owner 193
+  first reasons [('clean', 1), ('generic method constraints or shape', 262), ('parameter', 205), ('result is not a verified value', 2), ('type initialization may have effects', 12)]
+direct Func 179 [('PURE003', 179)]
+  generic owner 99
+  first reasons [('generic method constraints or shape', 123), ('parameter', 50), ('type initialization may have effects', 6)]
+direct Func and bool 10 [('PURE003', 10)]
+  generic owner 3
+  first reasons [('generic method constraints or shape', 4), ('parameter', 5), ('type initialization may have effects', 1)]
+products/StructuralView/src/StructuralView/Engine/CatalogAddition.cs 52 Immutive.StructuralView.Engine.CatalogAddition.Batch<T>.Add<TValue> ['generic', 'parameter:0', 'parameter:1', 'parameter:2', 'receiver', 'result']
+products/StructuralView/src/StructuralView/Engine/CatalogDefinition.cs 199 Immutive.StructuralView.Engine.FieldCatalog<TSource>.ExtendDeclaration<TView> ['generic', 'parameter:0', 'parameter:1', 'parameter:2', 'parameter:5', 'parameter:6', 'receiver', 'result']
+products/StructuralView/src/StructuralView/Engine/GeneratedSchema.cs 281 Immutive.StructuralView.Engine.Generated.GeneratedMember<T>.Create<TValue> ['generic', 'parameter:0', 'parameter:1', 'parameter:2', 'parameter:5', 'result']
+products/StructuralView/src/StructuralView/Engine/InspectionRuntime.Collections.cs 15 Immutive.StructuralView.Engine.InspectionRuntime.InspectSequence<T> ['parameter:0', 'parameter:1', 'parameter:2', 'parameter:3', 'parameter:4', 'parameter:5', 'result']
+products/StructuralView/src/StructuralView/Engine/InspectionRuntime.Collections.cs 44 Immutive.StructuralView.Engine.InspectionRuntime.InspectKeyed<T, K> ['parameter:0', 'parameter:1', 'parameter:2', 'parameter:5', 'parameter:6', 'parameter:7', 'parameter:8', 'parameter:10', 'result']
+products/StructuralView/src/StructuralView/Engine/InspectionRuntime.Collections.cs 81 Immutive.StructuralView.Engine.InspectionRuntime.InspectConfiguredKeyedSequence<T, K> ['parameter:0', 'parameter:1', 'parameter:2', 'parameter:3', 'parameter:5', 'parameter:7', 'parameter:8', 'parameter:9', 'parameter:10', 'result']
+products/StructuralView/src/StructuralView/Engine/InspectionRuntime.Collections.cs 129 Immutive.StructuralView.Engine.InspectionRuntime.InspectMap<K, V> ['parameter:0', 'parameter:1', 'parameter:2', 'parameter:3', 'parameter:4', 'parameter:6', 'parameter:7', 'parameter:8', 'result']
+products/StructuralView/src/StructuralView/Engine/InspectionRuntime.Collections.cs 145 Immutive.StructuralView.Engine.InspectionRuntime.InspectSet<T> ['parameter:0', 'parameter:1', 'parameter:2', 'parameter:3', 'parameter:4', 'parameter:5', 'parameter:6', 'parameter:7', 'result']
+products/StructuralView/src/StructuralView/StructureStyle.Items.cs 58 Immutive.StructuralView.StructureItemStyle.Format<T> ['initializer', 'parameter:0', 'parameter:1', 'result']
+products/StructuralView/src/StructuralView/StructureStyle.Items.cs 138 Immutive.StructuralView.StructureStyle.SetType<T> ['generic', 'parameter:0', 'receiver', 'result']

@@ -1,0 +1,18 @@
+Compiler 5.12.0.0 Runtime 11.0.1
+Common constraints, by filename: [('CatalogPlan.cs', 36), ('Definitions.Selection.cs', 20), ('FieldCatalog.cs', 19), ('CatalogDefinition.cs', 13), ('StructureNode.cs', 13), ('GeneratedSchema.cs', 11), ('PreparedFieldSelection.cs', 8), ('Definitions.Rules.cs', 7)]
+Group overlap 0
+Ordinary 1973
+  Before [('PURE002', 20), ('PURE003', 1936), ('clean', 17)]
+  After  [('PURE002', 21), ('PURE003', 1933), ('clean', 19)]
+  Primary result transitions [(('PURE003', 'PURE002'), 1), (('PURE003', 'clean'), 2)]
+Only parameter, receiver and result 303
+  Before [('PURE003', 303)]
+  After  [('PURE003', 301), ('clean', 2)]
+  Primary result transitions [(('PURE003', 'clean'), 2)]
+Method type parameters 482
+  Before [('PURE003', 481), ('clean', 1)]
+  After  [('PURE003', 481), ('clean', 1)]
+  Primary result transitions []
+products/StructuralView/src/StructuralView/Engine/MountedElements.cs:34 Immutive.StructuralView.Engine.MountedElements.BindComparison(Immutive.StructuralView.Engine.ITypedElements, Immutive.StructuralView.Engine.StructurePath, int, System.Func<int, (int Before, int After)>?) PURE003 -> clean
+products/StructuralView/src/StructuralView/Engine/Runtime/StructureNode.cs:537 Immutive.StructuralView.Engine.StructureNode.Group.OriginalMembers.BindComparison(Immutive.StructuralView.Engine.ITypedElements, Immutive.StructuralView.Engine.StructurePath, int, System.Func<int, (int Before, int After)>?) PURE003 -> clean
+products/StructuralView/src/StructuralView/StructureTree.cs:335 Immutive.StructuralView.StructureChange.KindOf(Immutive.StructuralView.Engine.Change) PURE003 -> PURE002 StructureChange.KindOf may throw (explicit throw)

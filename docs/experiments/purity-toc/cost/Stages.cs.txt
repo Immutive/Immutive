@@ -1,0 +1,43 @@
+using System.Runtime;
+using System.Runtime.CompilerServices;
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+internal sealed class Scaffold(bool bind) : DiagnosticAnalyzer
+{
+    static readonly DiagnosticDescriptor Rule = new("TIME01", "Probe", "Probe", "Timing", DiagnosticSeverity.Warning, true);
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => [Rule];
+    public override void Initialize(AnalysisContext context)
+    {
+        context.EnableConcurrentExecution();
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics);
+        context.RegisterCompilationStartAction(start =>
+        {
+            if (start.Compilation.Assembly.GetTypeByMetadataName("Immutive.Purity.PureAttribute") == null)
+                throw new Exception("Missing generator");
+            start.RegisterSyntaxNodeAction(c =>
+            {
+                if (bind && c.Node.Kind() is SyntaxKind.MethodDeclaration or SyntaxKind.ConstructorDeclaration or SyntaxKind.PropertyDeclaration)
+                {
+                    _ = c.SemanticModel.GetDeclaredSymbol(c.Node, c.CancellationToken);
+                    _ = c.SemanticModel.GetOperation(c.Node, c.CancellationToken);
+                }
+            }, SyntaxKind.MethodDeclaration, SyntaxKind.Attribute, SyntaxKind.ParenthesizedLambdaExpression,
+                SyntaxKind.ConstructorDeclaration, SyntaxKind.PropertyDeclaration, SyntaxKind.IndexerDeclaration,
+                SyntaxKind.ClassDeclaration, SyntaxKind.StructDeclaration, SyntaxKind.RecordDeclaration,
+                SyntaxKind.RecordStructDeclaration, SyntaxKind.InterfaceDeclaration);
+        });
+    }
+}
+
+internal readonly record struct Jit(long Compiles, long Bytes, double Ms)
+{
+    public static Jit Start() => new(JitInfo.GetCompiledMethodCount(),JitInfo.GetCompiledILBytes(),JitInfo.GetCompilationTime().TotalMilliseconds);
+    public Jit Diff()
+    {
+        var end = Start();
+        return new(end.Compiles-Compiles,end.Bytes-Bytes,end.Ms-Ms);
+    }
+}

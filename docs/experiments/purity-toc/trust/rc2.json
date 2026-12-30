@@ -1,0 +1,78 @@
+{
+  "total": 17,
+  "clean": 8,
+  "effect": 0,
+  "risk": 8,
+  "unknown": 1,
+  "verified": 16,
+  "transfers": {
+    "LegacyOrders": {
+      "total": 5,
+      "clean": 1,
+      "effect": 0,
+      "risk": 1,
+      "unknown": 3,
+      "verified": 2
+    },
+    "LegacyOrdersOptIn": {
+      "total": 5,
+      "clean": 3,
+      "effect": 0,
+      "risk": 2,
+      "unknown": 0,
+      "verified": 5
+    },
+    "Playground": {
+      "total": 2,
+      "clean": 2,
+      "effect": 0,
+      "risk": 0,
+      "unknown": 0,
+      "verified": 2
+    },
+    "DisplaySource": {
+      "total": 2,
+      "clean": 2,
+      "effect": 0,
+      "risk": 0,
+      "unknown": 0,
+      "verified": 2
+    },
+    "DisplayDll": {
+      "total": 2,
+      "clean": 0,
+      "effect": 0,
+      "risk": 0,
+      "unknown": 2,
+      "verified": 0
+    }
+  },
+  "syntax_facts": "PASS SyntaxFacts reviewed=1 stale=1 assumed=1 mvid=a5ad2489-3eb3-4320-a49e-7699aa8cc747",
+  "controls": 68,
+  "cohorts": {
+    "local": {
+      "total": 16,
+      "clean": 8,
+      "risk": 8,
+      "effect": 0,
+      "unknown": 0,
+      "verified": 16
+    },
+    "external": {
+      "total": 1,
+      "clean": 0,
+      "risk": 0,
+      "effect": 0,
+      "unknown": 1,
+      "verified": 0
+    }
+  },
+  "trust": {
+    "offline": "within-subset",
+    "valid_pin": "PURE005",
+    "stale_pin": [
+      "PURE004",
+      "PURE003"
+    ]
+  }
+}

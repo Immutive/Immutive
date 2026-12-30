@@ -1,0 +1,6902 @@
+[
+ {
+  "example": "8",
+  "stage": "empty",
+  "rep": 0,
+  "position": 0,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 123.8429,
+  "genMs": 72.2497,
+  "compilerMs": 1158.7989,
+  "initial": {
+   "documentJit": {
+    "Compiles": 716,
+    "Bytes": 33933,
+    "Ms": 163.10810000000004
+   },
+   "fullJit": {
+    "Compiles": 76,
+    "Bytes": 3486,
+    "Ms": 22.660600000000045
+   },
+   "clock": false,
+   "document_ms": 214.7263,
+   "document_allocated_bytes": 296768,
+   "subsequent_build_ms": 72.6642,
+   "subsequent_build_allocated_bytes": 1015400,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 16,
+     "Bytes": 2159,
+     "Ms": 32.89469999999994
+    },
+    "fullJit": {
+     "Compiles": 89,
+     "Bytes": 5705,
+     "Ms": 52.91740000000004
+    },
+    "clock": false,
+    "document_ms": 18.7142,
+    "document_allocated_bytes": 168392,
+    "subsequent_build_ms": 64.0975,
+    "subsequent_build_allocated_bytes": 987160,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 8,
+     "Ms": 0.30149999999991905
+    },
+    "clock": false,
+    "document_ms": 9.0887,
+    "document_allocated_bytes": 168760,
+    "subsequent_build_ms": 53.8326,
+    "subsequent_build_allocated_bytes": 1002936,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 17.7232,
+    "document_allocated_bytes": 165360,
+    "subsequent_build_ms": 32.5074,
+    "subsequent_build_allocated_bytes": 1023240,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.4406,
+    "document_allocated_bytes": 164496,
+    "subsequent_build_ms": 26.8193,
+    "subsequent_build_allocated_bytes": 1040808,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 5,
+     "Bytes": 1768,
+     "Ms": 20.59960000000001
+    },
+    "fullJit": {
+     "Compiles": 2,
+     "Bytes": 240,
+     "Ms": 8.09069999999997
+    },
+    "clock": false,
+    "document_ms": 19.0788,
+    "document_allocated_bytes": 168320,
+    "subsequent_build_ms": 39.6215,
+    "subsequent_build_allocated_bytes": 1033224,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 19,
+     "Bytes": 2276,
+     "Ms": 13.814499999999953
+    },
+    "fullJit": {
+     "Compiles": 37,
+     "Bytes": 2193,
+     "Ms": 77.75189999999998
+    },
+    "clock": false,
+    "document_ms": 11.5068,
+    "document_allocated_bytes": 167944,
+    "subsequent_build_ms": 79.6341,
+    "subsequent_build_allocated_bytes": 987840,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "bind",
+  "rep": 0,
+  "position": 1,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 107.8998,
+  "genMs": 72.5507,
+  "compilerMs": 1155.4132,
+  "initial": {
+   "documentJit": {
+    "Compiles": 719,
+    "Bytes": 34002,
+    "Ms": 196.00889999999993
+   },
+   "fullJit": {
+    "Compiles": 76,
+    "Bytes": 3486,
+    "Ms": 15.745199999999954
+   },
+   "clock": false,
+   "document_ms": 262.2311,
+   "document_allocated_bytes": 266736,
+   "subsequent_build_ms": 53.7448,
+   "subsequent_build_allocated_bytes": 1063552,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.157,
+    "document_allocated_bytes": 176344,
+    "subsequent_build_ms": 27.8675,
+    "subsequent_build_allocated_bytes": 1048368,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 5,
+     "Bytes": 186,
+     "Ms": 11.397499999999923
+    },
+    "fullJit": {
+     "Compiles": 39,
+     "Bytes": 1549,
+     "Ms": 53.334100000000035
+    },
+    "clock": false,
+    "document_ms": 14.1346,
+    "document_allocated_bytes": 172128,
+    "subsequent_build_ms": 72.687,
+    "subsequent_build_allocated_bytes": 1083120,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 20.2845,
+    "document_allocated_bytes": 171856,
+    "subsequent_build_ms": 37.7546,
+    "subsequent_build_allocated_bytes": 1060888,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.1184,
+    "document_allocated_bytes": 175456,
+    "subsequent_build_ms": 41.0918,
+    "subsequent_build_allocated_bytes": 1043720,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 11,
+     "Bytes": 1758,
+     "Ms": 13.614700000000084
+    },
+    "fullJit": {
+     "Compiles": 35,
+     "Bytes": 1479,
+     "Ms": 48.05659999999989
+    },
+    "clock": false,
+    "document_ms": 14.7184,
+    "document_allocated_bytes": 172032,
+    "subsequent_build_ms": 53.2378,
+    "subsequent_build_allocated_bytes": 1042536,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 44,
+     "Bytes": 2872,
+     "Ms": 80.50540000000001
+    },
+    "fullJit": {
+     "Compiles": 57,
+     "Bytes": 2375,
+     "Ms": 51.11400000000003
+    },
+    "clock": false,
+    "document_ms": 95.5448,
+    "document_allocated_bytes": 175856,
+    "subsequent_build_ms": 54.2757,
+    "subsequent_build_allocated_bytes": 1041256,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc1",
+  "rep": 0,
+  "position": 2,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 109.685,
+  "genMs": 71.3773,
+  "compilerMs": 819.3549,
+  "initial": {
+   "documentJit": {
+    "Compiles": 899,
+    "Bytes": 112785,
+    "Ms": 498.06890000000004
+   },
+   "fullJit": {
+    "Compiles": 93,
+    "Bytes": 5232,
+    "Ms": 65.06349999999998
+   },
+   "clock": false,
+   "document_ms": 624.7422,
+   "document_allocated_bytes": 378744,
+   "subsequent_build_ms": 224.7043,
+   "subsequent_build_allocated_bytes": 1103536,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 17,
+     "Bytes": 528,
+     "Ms": 13.942900000000009
+    },
+    "clock": false,
+    "document_ms": 11.3073,
+    "document_allocated_bytes": 182056,
+    "subsequent_build_ms": 78.2756,
+    "subsequent_build_allocated_bytes": 1110376,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 3,
+     "Bytes": 158,
+     "Ms": 6.09739999999988
+    },
+    "clock": false,
+    "document_ms": 12.0398,
+    "document_allocated_bytes": 185888,
+    "subsequent_build_ms": 40.842,
+    "subsequent_build_allocated_bytes": 1138248,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.5104,
+    "document_allocated_bytes": 186168,
+    "subsequent_build_ms": 41.9406,
+    "subsequent_build_allocated_bytes": 1123296,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 8,
+     "Bytes": 357,
+     "Ms": 11.373400000000174
+    },
+    "fullJit": {
+     "Compiles": 64,
+     "Bytes": 2419,
+     "Ms": 41.003299999999854
+    },
+    "clock": false,
+    "document_ms": 13.2652,
+    "document_allocated_bytes": 185384,
+    "subsequent_build_ms": 54.1271,
+    "subsequent_build_allocated_bytes": 1117472,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.1678,
+    "document_allocated_bytes": 182048,
+    "subsequent_build_ms": 34.5286,
+    "subsequent_build_allocated_bytes": 1130960,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 9,
+     "Bytes": 721,
+     "Ms": 8.659600000000182
+    },
+    "fullJit": {
+     "Compiles": 31,
+     "Bytes": 1287,
+     "Ms": 20.372899999999845
+    },
+    "clock": false,
+    "document_ms": 11.5687,
+    "document_allocated_bytes": 186688,
+    "subsequent_build_ms": 50.5633,
+    "subsequent_build_allocated_bytes": 1092800,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "split",
+  "rep": 0,
+  "position": 3,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 126.6293,
+  "genMs": 63.8478,
+  "compilerMs": 1390.9492,
+  "initial": {
+   "documentJit": {
+    "Compiles": 903,
+    "Bytes": 74944,
+    "Ms": 248.18079999999998
+   },
+   "fullJit": {
+    "Compiles": 93,
+    "Bytes": 5232,
+    "Ms": 23.31129999999996
+   },
+   "clock": false,
+   "document_ms": 319.9261,
+   "document_allocated_bytes": 426336,
+   "subsequent_build_ms": 58.0964,
+   "subsequent_build_allocated_bytes": 1115312,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.5518,
+    "document_allocated_bytes": 181352,
+    "subsequent_build_ms": 31.2196,
+    "subsequent_build_allocated_bytes": 1124640,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 6,
+     "Bytes": 791,
+     "Ms": 18.205799999999954
+    },
+    "fullJit": {
+     "Compiles": 39,
+     "Bytes": 1404,
+     "Ms": 26.71860000000015
+    },
+    "clock": false,
+    "document_ms": 14.6373,
+    "document_allocated_bytes": 185744,
+    "subsequent_build_ms": 57.7943,
+    "subsequent_build_allocated_bytes": 1153104,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 25,
+     "Bytes": 1101,
+     "Ms": 10.748299999999972
+    },
+    "fullJit": {
+     "Compiles": 65,
+     "Bytes": 3763,
+     "Ms": 38.516000000000076
+    },
+    "clock": false,
+    "document_ms": 13.0675,
+    "document_allocated_bytes": 181744,
+    "subsequent_build_ms": 46.8199,
+    "subsequent_build_allocated_bytes": 1131432,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 28,
+     "Bytes": 2498,
+     "Ms": 19.57770000000005
+    },
+    "fullJit": {
+     "Compiles": 32,
+     "Bytes": 2063,
+     "Ms": 52.69769999999994
+    },
+    "clock": false,
+    "document_ms": 23.7954,
+    "document_allocated_bytes": 181376,
+    "subsequent_build_ms": 50.7012,
+    "subsequent_build_allocated_bytes": 1145112,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 9,
+     "Bytes": 828,
+     "Ms": 22.94510000000014
+    },
+    "clock": false,
+    "document_ms": 32.618,
+    "document_allocated_bytes": 185128,
+    "subsequent_build_ms": 51.7403,
+    "subsequent_build_allocated_bytes": 1133872,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 25,
+     "Bytes": 1273,
+     "Ms": 21.133100000000013
+    },
+    "fullJit": {
+     "Compiles": 42,
+     "Bytes": 2176,
+     "Ms": 40.17509999999993
+    },
+    "clock": false,
+    "document_ms": 21.4436,
+    "document_allocated_bytes": 185136,
+    "subsequent_build_ms": 46.2026,
+    "subsequent_build_allocated_bytes": 1138096,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc2",
+  "rep": 0,
+  "position": 4,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 97.2847,
+  "genMs": 56.0271,
+  "compilerMs": 848.3669,
+  "initial": {
+   "documentJit": {
+    "Compiles": 904,
+    "Bytes": 75389,
+    "Ms": 215.64840000000004
+   },
+   "fullJit": {
+    "Compiles": 93,
+    "Bytes": 5232,
+    "Ms": 24.663200000000074
+   },
+   "clock": false,
+   "document_ms": 312.0896,
+   "document_allocated_bytes": 341656,
+   "subsequent_build_ms": 41.4472,
+   "subsequent_build_allocated_bytes": 1199664,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 25,
+     "Bytes": 1359,
+     "Ms": 15.276200000000017
+    },
+    "fullJit": {
+     "Compiles": 51,
+     "Bytes": 2239,
+     "Ms": 37.673599999999965
+    },
+    "clock": false,
+    "document_ms": 19.6,
+    "document_allocated_bytes": 181824,
+    "subsequent_build_ms": 54.9593,
+    "subsequent_build_allocated_bytes": 1099432,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 10,
+     "Bytes": 688,
+     "Ms": 8.755499999999984
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 15.5043,
+    "document_allocated_bytes": 182112,
+    "subsequent_build_ms": 31.1465,
+    "subsequent_build_allocated_bytes": 1122512,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.0253,
+    "document_allocated_bytes": 185800,
+    "subsequent_build_ms": 34.4096,
+    "subsequent_build_allocated_bytes": 1117616,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 19,
+     "Bytes": 1969,
+     "Ms": 14.85719999999992
+    },
+    "clock": false,
+    "document_ms": 11.3921,
+    "document_allocated_bytes": 186768,
+    "subsequent_build_ms": 38.0522,
+    "subsequent_build_allocated_bytes": 1111464,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 11,
+     "Bytes": 318,
+     "Ms": 4.824999999999932
+    },
+    "clock": false,
+    "document_ms": 10.2246,
+    "document_allocated_bytes": 182176,
+    "subsequent_build_ms": 37.2311,
+    "subsequent_build_allocated_bytes": 1164784,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.4372,
+    "document_allocated_bytes": 186816,
+    "subsequent_build_ms": 36.0962,
+    "subsequent_build_allocated_bytes": 1104392,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "empty",
+  "rep": 0,
+  "position": 0,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 157.5287,
+  "genMs": 68.669,
+  "compilerMs": 724.1282,
+  "initial": {
+   "documentJit": {
+    "Compiles": 716,
+    "Bytes": 33724,
+    "Ms": 151.21139999999997
+   },
+   "fullJit": {
+    "Compiles": 76,
+    "Bytes": 3477,
+    "Ms": 11.212800000000016
+   },
+   "clock": false,
+   "document_ms": 198.4743,
+   "document_allocated_bytes": 300280,
+   "subsequent_build_ms": 21.7008,
+   "subsequent_build_allocated_bytes": 416592,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.8529,
+    "document_allocated_bytes": 170448,
+    "subsequent_build_ms": 10.5106,
+    "subsequent_build_allocated_bytes": 413768,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 18.8718,
+    "document_allocated_bytes": 174504,
+    "subsequent_build_ms": 15.9066,
+    "subsequent_build_allocated_bytes": 434352,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.286,
+    "document_allocated_bytes": 166264,
+    "subsequent_build_ms": 16.8328,
+    "subsequent_build_allocated_bytes": 406184,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.4209,
+    "document_allocated_bytes": 171328,
+    "subsequent_build_ms": 16.7803,
+    "subsequent_build_allocated_bytes": 444664,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.5304,
+    "document_allocated_bytes": 166816,
+    "subsequent_build_ms": 17.2292,
+    "subsequent_build_allocated_bytes": 448104,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 8,
+     "Bytes": 278,
+     "Ms": 12.025100000000066
+    },
+    "fullJit": {
+     "Compiles": 5,
+     "Bytes": 482,
+     "Ms": 4.9343000000000075
+    },
+    "clock": false,
+    "document_ms": 14.6565,
+    "document_allocated_bytes": 172288,
+    "subsequent_build_ms": 19.9625,
+    "subsequent_build_allocated_bytes": 433208,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "bind",
+  "rep": 0,
+  "position": 1,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 189.1094,
+  "genMs": 54.8734,
+  "compilerMs": 700.0942,
+  "initial": {
+   "documentJit": {
+    "Compiles": 719,
+    "Bytes": 33851,
+    "Ms": 179.21119999999996
+   },
+   "fullJit": {
+    "Compiles": 76,
+    "Bytes": 3477,
+    "Ms": 20.09609999999998
+   },
+   "clock": false,
+   "document_ms": 231.6776,
+   "document_allocated_bytes": 271368,
+   "subsequent_build_ms": 25.3221,
+   "subsequent_build_allocated_bytes": 480896,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.2248,
+    "document_allocated_bytes": 176152,
+    "subsequent_build_ms": 10.3576,
+    "subsequent_build_allocated_bytes": 418216,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.5866,
+    "document_allocated_bytes": 180376,
+    "subsequent_build_ms": 22.4275,
+    "subsequent_build_allocated_bytes": 437840,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.157,
+    "document_allocated_bytes": 174008,
+    "subsequent_build_ms": 12.3475,
+    "subsequent_build_allocated_bytes": 434200,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.1156,
+    "document_allocated_bytes": 174240,
+    "subsequent_build_ms": 15.8246,
+    "subsequent_build_allocated_bytes": 421088,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.8474,
+    "document_allocated_bytes": 174696,
+    "subsequent_build_ms": 15.3649,
+    "subsequent_build_allocated_bytes": 423840,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.5918,
+    "document_allocated_bytes": 179184,
+    "subsequent_build_ms": 9.9486,
+    "subsequent_build_allocated_bytes": 446872,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc1",
+  "rep": 0,
+  "position": 2,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 92.1083,
+  "genMs": 55.6347,
+  "compilerMs": 904.4697,
+  "initial": {
+   "documentJit": {
+    "Compiles": 966,
+    "Bytes": 109600,
+    "Ms": 338.89510000000007
+   },
+   "fullJit": {
+    "Compiles": 79,
+    "Bytes": 3798,
+    "Ms": 14.667599999999993
+   },
+   "clock": false,
+   "document_ms": 392.7508,
+   "document_allocated_bytes": 348376,
+   "subsequent_build_ms": 24.7436,
+   "subsequent_build_allocated_bytes": 536408,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.8502,
+    "document_allocated_bytes": 197344,
+    "subsequent_build_ms": 15.5471,
+    "subsequent_build_allocated_bytes": 479648,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 13,
+     "Bytes": 419,
+     "Ms": 12.850999999999999
+    },
+    "clock": false,
+    "document_ms": 5.8925,
+    "document_allocated_bytes": 197096,
+    "subsequent_build_ms": 67.4695,
+    "subsequent_build_allocated_bytes": 481048,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 19,
+     "Bytes": 528,
+     "Ms": 13.807899999999904
+    },
+    "fullJit": {
+     "Compiles": 35,
+     "Bytes": 1798,
+     "Ms": 27.26660000000004
+    },
+    "clock": false,
+    "document_ms": 24.495,
+    "document_allocated_bytes": 196248,
+    "subsequent_build_ms": 30.1551,
+    "subsequent_build_allocated_bytes": 479696,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 21,
+     "Bytes": 1179,
+     "Ms": 7.816499999999905
+    },
+    "fullJit": {
+     "Compiles": 44,
+     "Bytes": 2755,
+     "Ms": 26.18170000000009
+    },
+    "clock": false,
+    "document_ms": 10.1843,
+    "document_allocated_bytes": 199560,
+    "subsequent_build_ms": 29.802,
+    "subsequent_build_allocated_bytes": 478536,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.4695,
+    "document_allocated_bytes": 200312,
+    "subsequent_build_ms": 21.5314,
+    "subsequent_build_allocated_bytes": 479584,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 5,
+     "Bytes": 299,
+     "Ms": 7.33420000000001
+    },
+    "clock": false,
+    "document_ms": 10.216,
+    "document_allocated_bytes": 197240,
+    "subsequent_build_ms": 26.7146,
+    "subsequent_build_allocated_bytes": 478800,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "split",
+  "rep": 0,
+  "position": 3,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 126.6674,
+  "genMs": 67.844,
+  "compilerMs": 737.5824,
+  "initial": {
+   "documentJit": {
+    "Compiles": 975,
+    "Bytes": 73793,
+    "Ms": 264.2429
+   },
+   "fullJit": {
+    "Compiles": 80,
+    "Bytes": 3806,
+    "Ms": 20.92739999999992
+   },
+   "clock": false,
+   "document_ms": 294.7893,
+   "document_allocated_bytes": 348648,
+   "subsequent_build_ms": 29.8232,
+   "subsequent_build_allocated_bytes": 533216,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.7112,
+    "document_allocated_bytes": 196704,
+    "subsequent_build_ms": 13.2691,
+    "subsequent_build_allocated_bytes": 485336,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.3953,
+    "document_allocated_bytes": 200848,
+    "subsequent_build_ms": 14.7213,
+    "subsequent_build_allocated_bytes": 478376,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.6737,
+    "document_allocated_bytes": 197568,
+    "subsequent_build_ms": 15.3925,
+    "subsequent_build_allocated_bytes": 480536,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 5.062,
+    "document_allocated_bytes": 196848,
+    "subsequent_build_ms": 12.5073,
+    "subsequent_build_allocated_bytes": 483008,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.1736,
+    "document_allocated_bytes": 197112,
+    "subsequent_build_ms": 15.7641,
+    "subsequent_build_allocated_bytes": 484184,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 12,
+     "Bytes": 286,
+     "Ms": 6.381600000000049
+    },
+    "fullJit": {
+     "Compiles": 45,
+     "Bytes": 2538,
+     "Ms": 57.02189999999996
+    },
+    "clock": false,
+    "document_ms": 56.9931,
+    "document_allocated_bytes": 200456,
+    "subsequent_build_ms": 52.0221,
+    "subsequent_build_allocated_bytes": 504072,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc2",
+  "rep": 0,
+  "position": 4,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 107.7849,
+  "genMs": 53.0273,
+  "compilerMs": 655.0652,
+  "initial": {
+   "documentJit": {
+    "Compiles": 976,
+    "Bytes": 74281,
+    "Ms": 254.3191
+   },
+   "fullJit": {
+    "Compiles": 82,
+    "Bytes": 3900,
+    "Ms": 17.489199999999983
+   },
+   "clock": false,
+   "document_ms": 301.4557,
+   "document_allocated_bytes": 447872,
+   "subsequent_build_ms": 29.9073,
+   "subsequent_build_allocated_bytes": 479312,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.2128,
+    "document_allocated_bytes": 200984,
+    "subsequent_build_ms": 17.2335,
+    "subsequent_build_allocated_bytes": 482416,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.1469,
+    "document_allocated_bytes": 200064,
+    "subsequent_build_ms": 91.7447,
+    "subsequent_build_allocated_bytes": 485072,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.8127,
+    "document_allocated_bytes": 196512,
+    "subsequent_build_ms": 16.9961,
+    "subsequent_build_allocated_bytes": 484944,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 57.2733,
+    "document_allocated_bytes": 198936,
+    "subsequent_build_ms": 32.0535,
+    "subsequent_build_allocated_bytes": 481984,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 9,
+     "Bytes": 255,
+     "Ms": 6.987099999999941
+    },
+    "fullJit": {
+     "Compiles": 16,
+     "Bytes": 1223,
+     "Ms": 16.0548
+    },
+    "clock": false,
+    "document_ms": 13.3836,
+    "document_allocated_bytes": 199216,
+    "subsequent_build_ms": 44.132,
+    "subsequent_build_allocated_bytes": 486344,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.8557,
+    "document_allocated_bytes": 195776,
+    "subsequent_build_ms": 14.8081,
+    "subsequent_build_allocated_bytes": 487288,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "bind",
+  "rep": 1,
+  "position": 0,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 110.9386,
+  "genMs": 65.0937,
+  "compilerMs": 718.5367,
+  "initial": {
+   "documentJit": {
+    "Compiles": 719,
+    "Bytes": 33851,
+    "Ms": 176.6461
+   },
+   "fullJit": {
+    "Compiles": 76,
+    "Bytes": 3477,
+    "Ms": 12.082899999999995
+   },
+   "clock": false,
+   "document_ms": 234.501,
+   "document_allocated_bytes": 321408,
+   "subsequent_build_ms": 35.5817,
+   "subsequent_build_allocated_bytes": 449752,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.7003,
+    "document_allocated_bytes": 175200,
+    "subsequent_build_ms": 16.3949,
+    "subsequent_build_allocated_bytes": 430928,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.6425,
+    "document_allocated_bytes": 175808,
+    "subsequent_build_ms": 18.4118,
+    "subsequent_build_allocated_bytes": 479664,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.9314,
+    "document_allocated_bytes": 175696,
+    "subsequent_build_ms": 11.4306,
+    "subsequent_build_allocated_bytes": 427032,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 1,
+     "Bytes": 83,
+     "Ms": 2.1984999999999673
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 17.1154,
+    "document_allocated_bytes": 178600,
+    "subsequent_build_ms": 34.3965,
+    "subsequent_build_allocated_bytes": 435296,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 16.2955,
+    "document_allocated_bytes": 178864,
+    "subsequent_build_ms": 17.4413,
+    "subsequent_build_allocated_bytes": 442928,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 26,
+     "Bytes": 761,
+     "Ms": 11.594100000000026
+    },
+    "fullJit": {
+     "Compiles": 34,
+     "Bytes": 1577,
+     "Ms": 20.76240000000007
+    },
+    "clock": false,
+    "document_ms": 9.8022,
+    "document_allocated_bytes": 179920,
+    "subsequent_build_ms": 24.168,
+    "subsequent_build_allocated_bytes": 450336,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc1",
+  "rep": 1,
+  "position": 1,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 97.5515,
+  "genMs": 54.7128,
+  "compilerMs": 622.5388,
+  "initial": {
+   "documentJit": {
+    "Compiles": 967,
+    "Bytes": 109608,
+    "Ms": 332.9884
+   },
+   "fullJit": {
+    "Compiles": 43,
+    "Bytes": 2245,
+    "Ms": 9.877500000000055
+   },
+   "clock": false,
+   "document_ms": 376.4366,
+   "document_allocated_bytes": 398600,
+   "subsequent_build_ms": 24.2262,
+   "subsequent_build_allocated_bytes": 481672,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.0666,
+    "document_allocated_bytes": 199200,
+    "subsequent_build_ms": 13.0416,
+    "subsequent_build_allocated_bytes": 482016,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.0583,
+    "document_allocated_bytes": 198432,
+    "subsequent_build_ms": 16.9107,
+    "subsequent_build_allocated_bytes": 483704,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 32,
+     "Bytes": 1428,
+     "Ms": 17.413400000000024
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 29.6607,
+    "document_allocated_bytes": 201816,
+    "subsequent_build_ms": 21.2414,
+    "subsequent_build_allocated_bytes": 484864,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 15.5737,
+    "document_allocated_bytes": 196232,
+    "subsequent_build_ms": 20.425,
+    "subsequent_build_allocated_bytes": 506328,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.4086,
+    "document_allocated_bytes": 198288,
+    "subsequent_build_ms": 24.7906,
+    "subsequent_build_allocated_bytes": 488472,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 10,
+     "Bytes": 992,
+     "Ms": 12.138300000000072
+    },
+    "fullJit": {
+     "Compiles": 11,
+     "Bytes": 277,
+     "Ms": 17.28219999999999
+    },
+    "clock": false,
+    "document_ms": 25.3342,
+    "document_allocated_bytes": 196576,
+    "subsequent_build_ms": 26.5801,
+    "subsequent_build_allocated_bytes": 479960,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "split",
+  "rep": 1,
+  "position": 2,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 121.4701,
+  "genMs": 85.8951,
+  "compilerMs": 895.0776,
+  "initial": {
+   "documentJit": {
+    "Compiles": 975,
+    "Bytes": 73793,
+    "Ms": 306.66179999999997
+   },
+   "fullJit": {
+    "Compiles": 44,
+    "Bytes": 2253,
+    "Ms": 7.0978000000000065
+   },
+   "clock": false,
+   "document_ms": 367.6661,
+   "document_allocated_bytes": 447336,
+   "subsequent_build_ms": 33.9898,
+   "subsequent_build_allocated_bytes": 482000,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.4855,
+    "document_allocated_bytes": 201600,
+    "subsequent_build_ms": 28.0437,
+    "subsequent_build_allocated_bytes": 481488,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.4445,
+    "document_allocated_bytes": 195824,
+    "subsequent_build_ms": 25.054,
+    "subsequent_build_allocated_bytes": 481184,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 7,
+     "Bytes": 595,
+     "Ms": 8.837300000000027
+    },
+    "clock": false,
+    "document_ms": 6.4497,
+    "document_allocated_bytes": 200888,
+    "subsequent_build_ms": 47.674,
+    "subsequent_build_allocated_bytes": 483616,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 52,
+     "Bytes": 2093,
+     "Ms": 24.953000000000088
+    },
+    "fullJit": {
+     "Compiles": 69,
+     "Bytes": 4342,
+     "Ms": 37.92509999999993
+    },
+    "clock": false,
+    "document_ms": 34.4991,
+    "document_allocated_bytes": 196144,
+    "subsequent_build_ms": 47.1637,
+    "subsequent_build_allocated_bytes": 478912,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.7696,
+    "document_allocated_bytes": 200752,
+    "subsequent_build_ms": 24.6626,
+    "subsequent_build_allocated_bytes": 479576,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 13,
+     "Bytes": 938,
+     "Ms": 22.680399999999963
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 2770,
+     "Ms": 25.017399999999952
+    },
+    "clock": false,
+    "document_ms": 23.1976,
+    "document_allocated_bytes": 197016,
+    "subsequent_build_ms": 28.8433,
+    "subsequent_build_allocated_bytes": 479656,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc2",
+  "rep": 1,
+  "position": 3,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 113.7124,
+  "genMs": 72.562,
+  "compilerMs": 867.1085,
+  "initial": {
+   "documentJit": {
+    "Compiles": 976,
+    "Bytes": 74281,
+    "Ms": 354.1470999999999
+   },
+   "fullJit": {
+    "Compiles": 43,
+    "Bytes": 2245,
+    "Ms": 9.84559999999999
+   },
+   "clock": false,
+   "document_ms": 420.0162,
+   "document_allocated_bytes": 446576,
+   "subsequent_build_ms": 46.8583,
+   "subsequent_build_allocated_bytes": 498256,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.2947,
+    "document_allocated_bytes": 196448,
+    "subsequent_build_ms": 22.783,
+    "subsequent_build_allocated_bytes": 485696,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 7,
+     "Bytes": 384,
+     "Ms": 5.447599999999966
+    },
+    "clock": false,
+    "document_ms": 12.3247,
+    "document_allocated_bytes": 201072,
+    "subsequent_build_ms": 42.4002,
+    "subsequent_build_allocated_bytes": 482728,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.8661,
+    "document_allocated_bytes": 196504,
+    "subsequent_build_ms": 34.789,
+    "subsequent_build_allocated_bytes": 477976,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 17.0047,
+    "document_allocated_bytes": 196168,
+    "subsequent_build_ms": 32.1212,
+    "subsequent_build_allocated_bytes": 480896,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 16.0654,
+    "document_allocated_bytes": 200008,
+    "subsequent_build_ms": 21.354,
+    "subsequent_build_allocated_bytes": 492360,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 1,
+     "Bytes": 66,
+     "Ms": 2.7865000000000464
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 15.1113,
+    "document_allocated_bytes": 197040,
+    "subsequent_build_ms": 20.251,
+    "subsequent_build_allocated_bytes": 485136,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "empty",
+  "rep": 1,
+  "position": 4,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 99.4651,
+  "genMs": 55.3387,
+  "compilerMs": 696.1529,
+  "initial": {
+   "documentJit": {
+    "Compiles": 716,
+    "Bytes": 33724,
+    "Ms": 149.95609999999994
+   },
+   "fullJit": {
+    "Compiles": 78,
+    "Bytes": 3551,
+    "Ms": 7.740799999999922
+   },
+   "clock": false,
+   "document_ms": 192.0884,
+   "document_allocated_bytes": 250696,
+   "subsequent_build_ms": 18.969,
+   "subsequent_build_allocated_bytes": 485144,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.2451,
+    "document_allocated_bytes": 165720,
+    "subsequent_build_ms": 25.1174,
+    "subsequent_build_allocated_bytes": 407688,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 8,
+     "Bytes": 378,
+     "Ms": 5.02920000000006
+    },
+    "clock": false,
+    "document_ms": 6.9477,
+    "document_allocated_bytes": 167536,
+    "subsequent_build_ms": 42.3478,
+    "subsequent_build_allocated_bytes": 427400,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.5536,
+    "document_allocated_bytes": 170168,
+    "subsequent_build_ms": 17.1212,
+    "subsequent_build_allocated_bytes": 408432,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 1,
+     "Bytes": 8,
+     "Ms": 0.21219999999993888
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 5.7108,
+    "document_allocated_bytes": 169976,
+    "subsequent_build_ms": 11.8581,
+    "subsequent_build_allocated_bytes": 415392,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.6799,
+    "document_allocated_bytes": 170288,
+    "subsequent_build_ms": 13.6263,
+    "subsequent_build_allocated_bytes": 409648,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.1988,
+    "document_allocated_bytes": 166160,
+    "subsequent_build_ms": 10.3554,
+    "subsequent_build_allocated_bytes": 441760,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "bind",
+  "rep": 1,
+  "position": 0,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 103.7145,
+  "genMs": 65.0688,
+  "compilerMs": 881.1087,
+  "initial": {
+   "documentJit": {
+    "Compiles": 719,
+    "Bytes": 34002,
+    "Ms": 131.48219999999998
+   },
+   "fullJit": {
+    "Compiles": 78,
+    "Bytes": 3522,
+    "Ms": 22.113200000000006
+   },
+   "clock": false,
+   "document_ms": 204.1683,
+   "document_allocated_bytes": 315120,
+   "subsequent_build_ms": 49.7198,
+   "subsequent_build_allocated_bytes": 1046968,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.4861,
+    "document_allocated_bytes": 175152,
+    "subsequent_build_ms": 29.2646,
+    "subsequent_build_allocated_bytes": 1046088,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 15.109,
+    "document_allocated_bytes": 171600,
+    "subsequent_build_ms": 34.3917,
+    "subsequent_build_allocated_bytes": 1049296,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 8,
+     "Bytes": 160,
+     "Ms": 3.818200000000047
+    },
+    "fullJit": {
+     "Compiles": 7,
+     "Bytes": 147,
+     "Ms": 5.400300000000016
+    },
+    "clock": false,
+    "document_ms": 29.3814,
+    "document_allocated_bytes": 175328,
+    "subsequent_build_ms": 32.9712,
+    "subsequent_build_allocated_bytes": 1072168,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 1,
+     "Bytes": 450,
+     "Ms": 21.142400000000066
+    },
+    "fullJit": {
+     "Compiles": 73,
+     "Bytes": 3022,
+     "Ms": 44.688600000000065
+    },
+    "clock": false,
+    "document_ms": 16.8469,
+    "document_allocated_bytes": 171328,
+    "subsequent_build_ms": 46.535,
+    "subsequent_build_allocated_bytes": 1048728,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 13,
+     "Bytes": 1071,
+     "Ms": 17.521299999999997
+    },
+    "fullJit": {
+     "Compiles": 37,
+     "Bytes": 2025,
+     "Ms": 16.763900000000035
+    },
+    "clock": false,
+    "document_ms": 14.2094,
+    "document_allocated_bytes": 176176,
+    "subsequent_build_ms": 49.158,
+    "subsequent_build_allocated_bytes": 1081544,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 18.8608,
+    "document_allocated_bytes": 172424,
+    "subsequent_build_ms": 40.0918,
+    "subsequent_build_allocated_bytes": 1066368,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc1",
+  "rep": 1,
+  "position": 1,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 108.7084,
+  "genMs": 62.3484,
+  "compilerMs": 859.2421,
+  "initial": {
+   "documentJit": {
+    "Compiles": 898,
+    "Bytes": 112777,
+    "Ms": 348.2957
+   },
+   "fullJit": {
+    "Compiles": 92,
+    "Bytes": 5224,
+    "Ms": 22.222999999999956
+   },
+   "clock": false,
+   "document_ms": 407.3016,
+   "document_allocated_bytes": 328296,
+   "subsequent_build_ms": 51.6587,
+   "subsequent_build_allocated_bytes": 1161200,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.0633,
+    "document_allocated_bytes": 184688,
+    "subsequent_build_ms": 38.948,
+    "subsequent_build_allocated_bytes": 1102616,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.2427,
+    "document_allocated_bytes": 184800,
+    "subsequent_build_ms": 34.662,
+    "subsequent_build_allocated_bytes": 1096984,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 1,
+     "Bytes": 8,
+     "Ms": 0.2058999999999287
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 23.3257,
+    "document_allocated_bytes": 181520,
+    "subsequent_build_ms": 99.8051,
+    "subsequent_build_allocated_bytes": 1095816,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 1,
+     "Bytes": 600,
+     "Ms": 9.40969999999993
+    },
+    "fullJit": {
+     "Compiles": 68,
+     "Bytes": 3481,
+     "Ms": 68.19330000000014
+    },
+    "clock": false,
+    "document_ms": 19.5745,
+    "document_allocated_bytes": 185120,
+    "subsequent_build_ms": 59.6122,
+    "subsequent_build_allocated_bytes": 1095816,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 55,
+     "Bytes": 2274,
+     "Ms": 49.61979999999994
+    },
+    "clock": false,
+    "document_ms": 12.5651,
+    "document_allocated_bytes": 184688,
+    "subsequent_build_ms": 56.8194,
+    "subsequent_build_allocated_bytes": 1093712,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 9,
+     "Bytes": 1316,
+     "Ms": 30.48980000000006
+    },
+    "fullJit": {
+     "Compiles": 6,
+     "Bytes": 809,
+     "Ms": 9.331900000000132
+    },
+    "clock": false,
+    "document_ms": 15.9336,
+    "document_allocated_bytes": 184688,
+    "subsequent_build_ms": 39.6506,
+    "subsequent_build_allocated_bytes": 1097272,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "split",
+  "rep": 1,
+  "position": 2,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 94.8406,
+  "genMs": 57.0848,
+  "compilerMs": 1104.4809,
+  "initial": {
+   "documentJit": {
+    "Compiles": 903,
+    "Bytes": 74944,
+    "Ms": 297.6326
+   },
+   "fullJit": {
+    "Compiles": 93,
+    "Bytes": 5232,
+    "Ms": 25.542899999999918
+   },
+   "clock": false,
+   "document_ms": 390.5325,
+   "document_allocated_bytes": 379288,
+   "subsequent_build_ms": 67.5539,
+   "subsequent_build_allocated_bytes": 1145912,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 15,
+     "Bytes": 525,
+     "Ms": 7.283400000000029
+    },
+    "fullJit": {
+     "Compiles": 76,
+     "Bytes": 3009,
+     "Ms": 40.83350000000007
+    },
+    "clock": false,
+    "document_ms": 34.0827,
+    "document_allocated_bytes": 182160,
+    "subsequent_build_ms": 63.7224,
+    "subsequent_build_allocated_bytes": 1140480,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.2683,
+    "document_allocated_bytes": 181768,
+    "subsequent_build_ms": 44.0657,
+    "subsequent_build_allocated_bytes": 1093064,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 15.126,
+    "document_allocated_bytes": 186976,
+    "subsequent_build_ms": 44.524,
+    "subsequent_build_allocated_bytes": 1120224,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 31,
+     "Bytes": 1297,
+     "Ms": 15.30989999999997
+    },
+    "fullJit": {
+     "Compiles": 14,
+     "Bytes": 2988,
+     "Ms": 31.784400000000005
+    },
+    "clock": false,
+    "document_ms": 18.1491,
+    "document_allocated_bytes": 182288,
+    "subsequent_build_ms": 43.6348,
+    "subsequent_build_allocated_bytes": 1143208,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 30,
+     "Bytes": 1077,
+     "Ms": 13.45939999999996
+    },
+    "fullJit": {
+     "Compiles": 50,
+     "Bytes": 2500,
+     "Ms": 42.91370000000006
+    },
+    "clock": false,
+    "document_ms": 14.1166,
+    "document_allocated_bytes": 185328,
+    "subsequent_build_ms": 52.5208,
+    "subsequent_build_allocated_bytes": 1104600,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 15.5697,
+    "document_allocated_bytes": 182280,
+    "subsequent_build_ms": 35.6079,
+    "subsequent_build_allocated_bytes": 1111792,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc2",
+  "rep": 1,
+  "position": 3,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 108.9737,
+  "genMs": 142.9335,
+  "compilerMs": 921.5896,
+  "initial": {
+   "documentJit": {
+    "Compiles": 904,
+    "Bytes": 75389,
+    "Ms": 251.18150000000003
+   },
+   "fullJit": {
+    "Compiles": 93,
+    "Bytes": 5232,
+    "Ms": 19.842300000000023
+   },
+   "clock": false,
+   "document_ms": 306.0555,
+   "document_allocated_bytes": 343192,
+   "subsequent_build_ms": 49.18,
+   "subsequent_build_allocated_bytes": 1178952,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.8434,
+    "document_allocated_bytes": 186032,
+    "subsequent_build_ms": 37.8164,
+    "subsequent_build_allocated_bytes": 1095792,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.9705,
+    "document_allocated_bytes": 182472,
+    "subsequent_build_ms": 46.255,
+    "subsequent_build_allocated_bytes": 1113824,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.8509,
+    "document_allocated_bytes": 186952,
+    "subsequent_build_ms": 39.4555,
+    "subsequent_build_allocated_bytes": 1120760,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 14.3373,
+    "document_allocated_bytes": 186912,
+    "subsequent_build_ms": 48.2356,
+    "subsequent_build_allocated_bytes": 1097680,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 4,
+     "Bytes": 284,
+     "Ms": 6.649400000000014
+    },
+    "fullJit": {
+     "Compiles": 4,
+     "Bytes": 668,
+     "Ms": 24.092300000000023
+    },
+    "clock": false,
+    "document_ms": 14.4853,
+    "document_allocated_bytes": 186080,
+    "subsequent_build_ms": 55.7246,
+    "subsequent_build_allocated_bytes": 1096160,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 15,
+     "Bytes": 1119,
+     "Ms": 10.948200000000043
+    },
+    "fullJit": {
+     "Compiles": 32,
+     "Bytes": 2428,
+     "Ms": 54.27409999999986
+    },
+    "clock": false,
+    "document_ms": 11.3637,
+    "document_allocated_bytes": 186024,
+    "subsequent_build_ms": 54.7257,
+    "subsequent_build_allocated_bytes": 1099192,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "empty",
+  "rep": 1,
+  "position": 4,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 98.3101,
+  "genMs": 72.3686,
+  "compilerMs": 960.2203,
+  "initial": {
+   "documentJit": {
+    "Compiles": 716,
+    "Bytes": 33933,
+    "Ms": 150.53790000000004
+   },
+   "fullJit": {
+    "Compiles": 77,
+    "Bytes": 3494,
+    "Ms": 15.693100000000072
+   },
+   "clock": false,
+   "document_ms": 185.8337,
+   "document_allocated_bytes": 248000,
+   "subsequent_build_ms": 41.8953,
+   "subsequent_build_allocated_bytes": 1129064,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.4986,
+    "document_allocated_bytes": 167736,
+    "subsequent_build_ms": 27.9147,
+    "subsequent_build_allocated_bytes": 1038200,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.5629,
+    "document_allocated_bytes": 168368,
+    "subsequent_build_ms": 44.0504,
+    "subsequent_build_allocated_bytes": 997216,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.4184,
+    "document_allocated_bytes": 164064,
+    "subsequent_build_ms": 34.876,
+    "subsequent_build_allocated_bytes": 1044840,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 36,
+     "Bytes": 1325,
+     "Ms": 16.401399999999967
+    },
+    "fullJit": {
+     "Compiles": 45,
+     "Bytes": 1995,
+     "Ms": 24.164499999999975
+    },
+    "clock": false,
+    "document_ms": 16.3989,
+    "document_allocated_bytes": 167208,
+    "subsequent_build_ms": 52.6399,
+    "subsequent_build_allocated_bytes": 1000000,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.7145,
+    "document_allocated_bytes": 167512,
+    "subsequent_build_ms": 59.1578,
+    "subsequent_build_allocated_bytes": 1003552,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 9,
+     "Bytes": 257,
+     "Ms": 15.525999999999954
+    },
+    "fullJit": {
+     "Compiles": 67,
+     "Bytes": 2629,
+     "Ms": 36.2115
+    },
+    "clock": false,
+    "document_ms": 9.5978,
+    "document_allocated_bytes": 167800,
+    "subsequent_build_ms": 39.1671,
+    "subsequent_build_allocated_bytes": 987816,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc1",
+  "rep": 2,
+  "position": 0,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 104.1077,
+  "genMs": 55.92,
+  "compilerMs": 915.4597,
+  "initial": {
+   "documentJit": {
+    "Compiles": 899,
+    "Bytes": 112785,
+    "Ms": 295.3318
+   },
+   "fullJit": {
+    "Compiles": 93,
+    "Bytes": 5232,
+    "Ms": 26.084500000000048
+   },
+   "clock": false,
+   "document_ms": 355.1901,
+   "document_allocated_bytes": 329080,
+   "subsequent_build_ms": 51.568,
+   "subsequent_build_allocated_bytes": 1114088,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 21,
+     "Bytes": 721,
+     "Ms": 9.550800000000095
+    },
+    "clock": false,
+    "document_ms": 11.127,
+    "document_allocated_bytes": 186648,
+    "subsequent_build_ms": 105.1577,
+    "subsequent_build_allocated_bytes": 1133104,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 14.0813,
+    "document_allocated_bytes": 183280,
+    "subsequent_build_ms": 41.2077,
+    "subsequent_build_allocated_bytes": 1141536,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 31.3887,
+    "document_allocated_bytes": 187424,
+    "subsequent_build_ms": 39.5579,
+    "subsequent_build_allocated_bytes": 1102808,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 2,
+     "Bytes": 459,
+     "Ms": 18.525999999999954
+    },
+    "fullJit": {
+     "Compiles": 37,
+     "Bytes": 1808,
+     "Ms": 54.15090000000009
+    },
+    "clock": false,
+    "document_ms": 19.2305,
+    "document_allocated_bytes": 186104,
+    "subsequent_build_ms": 55.2932,
+    "subsequent_build_allocated_bytes": 1114704,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.2928,
+    "document_allocated_bytes": 182304,
+    "subsequent_build_ms": 30.668,
+    "subsequent_build_allocated_bytes": 1126336,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.068,
+    "document_allocated_bytes": 186736,
+    "subsequent_build_ms": 36.989,
+    "subsequent_build_allocated_bytes": 1147104,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "split",
+  "rep": 2,
+  "position": 1,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 198.0873,
+  "genMs": 69.1473,
+  "compilerMs": 937.5678,
+  "initial": {
+   "documentJit": {
+    "Compiles": 892,
+    "Bytes": 74453,
+    "Ms": 280.0438
+   },
+   "fullJit": {
+    "Compiles": 103,
+    "Bytes": 5715,
+    "Ms": 39.5856
+   },
+   "clock": false,
+   "document_ms": 360.9049,
+   "document_allocated_bytes": 328776,
+   "subsequent_build_ms": 61.1266,
+   "subsequent_build_allocated_bytes": 1155072,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 47,
+     "Bytes": 1548,
+     "Ms": 16.962800000000016
+    },
+    "fullJit": {
+     "Compiles": 69,
+     "Bytes": 1830,
+     "Ms": 39.34170000000006
+    },
+    "clock": false,
+    "document_ms": 22.7632,
+    "document_allocated_bytes": 182832,
+    "subsequent_build_ms": 65.4703,
+    "subsequent_build_allocated_bytes": 1137160,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 8,
+     "Ms": 0.34969999999998436
+    },
+    "clock": false,
+    "document_ms": 16.2057,
+    "document_allocated_bytes": 185832,
+    "subsequent_build_ms": 50.7344,
+    "subsequent_build_allocated_bytes": 1093032,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 12,
+     "Bytes": 473,
+     "Ms": 16.862300000000005
+    },
+    "fullJit": {
+     "Compiles": 23,
+     "Bytes": 1706,
+     "Ms": 25.42600000000016
+    },
+    "clock": false,
+    "document_ms": 16.8492,
+    "document_allocated_bytes": 181792,
+    "subsequent_build_ms": 52.398,
+    "subsequent_build_allocated_bytes": 1119552,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 21.2116,
+    "document_allocated_bytes": 186272,
+    "subsequent_build_ms": 33.5502,
+    "subsequent_build_allocated_bytes": 1118504,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 1,
+     "Bytes": 7,
+     "Ms": 8.029800000000023
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 18.5375,
+    "document_allocated_bytes": 181656,
+    "subsequent_build_ms": 50.7606,
+    "subsequent_build_allocated_bytes": 1092976,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 2,
+     "Bytes": 1887,
+     "Ms": 74.10770000000002
+    },
+    "fullJit": {
+     "Compiles": 23,
+     "Bytes": 2925,
+     "Ms": 50.5462
+    },
+    "clock": false,
+    "document_ms": 41.646,
+    "document_allocated_bytes": 185480,
+    "subsequent_build_ms": 52.499,
+    "subsequent_build_allocated_bytes": 1098512,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc2",
+  "rep": 2,
+  "position": 2,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 108.0609,
+  "genMs": 74.3386,
+  "compilerMs": 995.857,
+  "initial": {
+   "documentJit": {
+    "Compiles": 903,
+    "Bytes": 75381,
+    "Ms": 241.1526
+   },
+   "fullJit": {
+    "Compiles": 92,
+    "Bytes": 5224,
+    "Ms": 18.16280000000006
+   },
+   "clock": false,
+   "document_ms": 321.3231,
+   "document_allocated_bytes": 377896,
+   "subsequent_build_ms": 57.4538,
+   "subsequent_build_allocated_bytes": 1108368,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.8326,
+    "document_allocated_bytes": 186256,
+    "subsequent_build_ms": 26.5158,
+    "subsequent_build_allocated_bytes": 1140056,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.9305,
+    "document_allocated_bytes": 185736,
+    "subsequent_build_ms": 28.0409,
+    "subsequent_build_allocated_bytes": 1134784,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 37,
+     "Bytes": 1019,
+     "Ms": 17.134100000000103
+    },
+    "fullJit": {
+     "Compiles": 64,
+     "Bytes": 3299,
+     "Ms": 60.67750000000001
+    },
+    "clock": false,
+    "document_ms": 45.0149,
+    "document_allocated_bytes": 181576,
+    "subsequent_build_ms": 75.0468,
+    "subsequent_build_allocated_bytes": 1153136,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 15,
+     "Bytes": 724,
+     "Ms": 6.393700000000081
+    },
+    "fullJit": {
+     "Compiles": 15,
+     "Bytes": 1202,
+     "Ms": 21.091499999999996
+    },
+    "clock": false,
+    "document_ms": 9.8255,
+    "document_allocated_bytes": 185360,
+    "subsequent_build_ms": 39.1447,
+    "subsequent_build_allocated_bytes": 1100272,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 21.1757,
+    "document_allocated_bytes": 186248,
+    "subsequent_build_ms": 50.974,
+    "subsequent_build_allocated_bytes": 1108920,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 14,
+     "Bytes": 754,
+     "Ms": 14.46120000000019
+    },
+    "clock": false,
+    "document_ms": 20.1569,
+    "document_allocated_bytes": 185312,
+    "subsequent_build_ms": 42.4717,
+    "subsequent_build_allocated_bytes": 1152896,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "empty",
+  "rep": 2,
+  "position": 3,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 98.1356,
+  "genMs": 57.0991,
+  "compilerMs": 716.2131,
+  "initial": {
+   "documentJit": {
+    "Compiles": 717,
+    "Bytes": 33941,
+    "Ms": 253.22789999999998
+   },
+   "fullJit": {
+    "Compiles": 77,
+    "Bytes": 3494,
+    "Ms": 54.108799999999974
+   },
+   "clock": false,
+   "document_ms": 324.1868,
+   "document_allocated_bytes": 249752,
+   "subsequent_build_ms": 74.2573,
+   "subsequent_build_allocated_bytes": 997120,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.2596,
+    "document_allocated_bytes": 164064,
+    "subsequent_build_ms": 35.1143,
+    "subsequent_build_allocated_bytes": 983240,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.1344,
+    "document_allocated_bytes": 168856,
+    "subsequent_build_ms": 36.5478,
+    "subsequent_build_allocated_bytes": 978008,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 24,
+     "Bytes": 1156,
+     "Ms": 12.175799999999981
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 715,
+     "Ms": 21.911499999999933
+    },
+    "clock": false,
+    "document_ms": 14.9548,
+    "document_allocated_bytes": 168792,
+    "subsequent_build_ms": 39.5422,
+    "subsequent_build_allocated_bytes": 984408,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.8916,
+    "document_allocated_bytes": 167992,
+    "subsequent_build_ms": 35.1531,
+    "subsequent_build_allocated_bytes": 1042728,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.3082,
+    "document_allocated_bytes": 168592,
+    "subsequent_build_ms": 27.756,
+    "subsequent_build_allocated_bytes": 1011720,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.3739,
+    "document_allocated_bytes": 164568,
+    "subsequent_build_ms": 41.5397,
+    "subsequent_build_allocated_bytes": 991744,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "bind",
+  "rep": 2,
+  "position": 4,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 97.3865,
+  "genMs": 63.7749,
+  "compilerMs": 1043.6977,
+  "initial": {
+   "documentJit": {
+    "Compiles": 719,
+    "Bytes": 34002,
+    "Ms": 189.73160000000007
+   },
+   "fullJit": {
+    "Compiles": 76,
+    "Bytes": 3486,
+    "Ms": 14.125099999999975
+   },
+   "clock": false,
+   "document_ms": 254.4426,
+   "document_allocated_bytes": 265496,
+   "subsequent_build_ms": 38.2934,
+   "subsequent_build_allocated_bytes": 1056112,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 17.4112,
+    "document_allocated_bytes": 171168,
+    "subsequent_build_ms": 30.8385,
+    "subsequent_build_allocated_bytes": 1080064,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.2445,
+    "document_allocated_bytes": 174720,
+    "subsequent_build_ms": 27.3983,
+    "subsequent_build_allocated_bytes": 1087024,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.5151,
+    "document_allocated_bytes": 174744,
+    "subsequent_build_ms": 38.986,
+    "subsequent_build_allocated_bytes": 1067728,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.5688,
+    "document_allocated_bytes": 175440,
+    "subsequent_build_ms": 23.3545,
+    "subsequent_build_allocated_bytes": 1039680,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.1719,
+    "document_allocated_bytes": 223920,
+    "subsequent_build_ms": 35.8433,
+    "subsequent_build_allocated_bytes": 1098600,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 20,
+     "Bytes": 887,
+     "Ms": 24.151200000000017
+    },
+    "fullJit": {
+     "Compiles": 10,
+     "Bytes": 869,
+     "Ms": 21.230300000000057
+    },
+    "clock": false,
+    "document_ms": 25.5966,
+    "document_allocated_bytes": 175624,
+    "subsequent_build_ms": 38.5901,
+    "subsequent_build_allocated_bytes": 1072544,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc1",
+  "rep": 2,
+  "position": 0,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 109.4509,
+  "genMs": 142.3938,
+  "compilerMs": 664.7761,
+  "initial": {
+   "documentJit": {
+    "Compiles": 967,
+    "Bytes": 109608,
+    "Ms": 335.6751
+   },
+   "fullJit": {
+    "Compiles": 44,
+    "Bytes": 2253,
+    "Ms": 5.738299999999981
+   },
+   "clock": false,
+   "document_ms": 365.0097,
+   "document_allocated_bytes": 398800,
+   "subsequent_build_ms": 28.8825,
+   "subsequent_build_allocated_bytes": 481968,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.4674,
+    "document_allocated_bytes": 202616,
+    "subsequent_build_ms": 17.7613,
+    "subsequent_build_allocated_bytes": 488104,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.593,
+    "document_allocated_bytes": 201288,
+    "subsequent_build_ms": 18.2284,
+    "subsequent_build_allocated_bytes": 484000,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 28,
+     "Bytes": 1282,
+     "Ms": 13.075500000000034
+    },
+    "fullJit": {
+     "Compiles": 43,
+     "Bytes": 1811,
+     "Ms": 23.913900000000012
+    },
+    "clock": false,
+    "document_ms": 12.3439,
+    "document_allocated_bytes": 197648,
+    "subsequent_build_ms": 31.808,
+    "subsequent_build_allocated_bytes": 503480,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 1,
+     "Bytes": 66,
+     "Ms": 0.5203999999999951
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.5108,
+    "document_allocated_bytes": 200248,
+    "subsequent_build_ms": 33.8744,
+    "subsequent_build_allocated_bytes": 480128,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.5802,
+    "document_allocated_bytes": 201416,
+    "subsequent_build_ms": 28.1695,
+    "subsequent_build_allocated_bytes": 477488,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.1532,
+    "document_allocated_bytes": 197376,
+    "subsequent_build_ms": 21.2438,
+    "subsequent_build_allocated_bytes": 488776,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "split",
+  "rep": 2,
+  "position": 1,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 107.0346,
+  "genMs": 51.1226,
+  "compilerMs": 665.2823,
+  "initial": {
+   "documentJit": {
+    "Compiles": 975,
+    "Bytes": 73793,
+    "Ms": 265.8143
+   },
+   "fullJit": {
+    "Compiles": 80,
+    "Bytes": 3806,
+    "Ms": 17.99159999999995
+   },
+   "clock": false,
+   "document_ms": 291.4371,
+   "document_allocated_bytes": 398472,
+   "subsequent_build_ms": 36.9704,
+   "subsequent_build_allocated_bytes": 490968,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.8639,
+    "document_allocated_bytes": 202312,
+    "subsequent_build_ms": 13.6372,
+    "subsequent_build_allocated_bytes": 489432,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.3468,
+    "document_allocated_bytes": 200104,
+    "subsequent_build_ms": 16.6376,
+    "subsequent_build_allocated_bytes": 498008,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.9567,
+    "document_allocated_bytes": 196816,
+    "subsequent_build_ms": 14.0749,
+    "subsequent_build_allocated_bytes": 492976,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.9504,
+    "document_allocated_bytes": 196136,
+    "subsequent_build_ms": 14.3439,
+    "subsequent_build_allocated_bytes": 497912,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 22,
+     "Ms": 0.5095000000000027
+    },
+    "clock": false,
+    "document_ms": 8.1083,
+    "document_allocated_bytes": 196168,
+    "subsequent_build_ms": 31.3751,
+    "subsequent_build_allocated_bytes": 491272,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.9325,
+    "document_allocated_bytes": 200440,
+    "subsequent_build_ms": 23.6539,
+    "subsequent_build_allocated_bytes": 490992,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc2",
+  "rep": 2,
+  "position": 2,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 210.8207,
+  "genMs": 59.0694,
+  "compilerMs": 650.6436,
+  "initial": {
+   "documentJit": {
+    "Compiles": 976,
+    "Bytes": 74281,
+    "Ms": 255.20500000000004
+   },
+   "fullJit": {
+    "Compiles": 81,
+    "Bytes": 3814,
+    "Ms": 14.299600000000055
+   },
+   "clock": false,
+   "document_ms": 293.6464,
+   "document_allocated_bytes": 398840,
+   "subsequent_build_ms": 27.5823,
+   "subsequent_build_allocated_bytes": 480168,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 5.3981,
+    "document_allocated_bytes": 201056,
+    "subsequent_build_ms": 15.4799,
+    "subsequent_build_allocated_bytes": 476744,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.4585,
+    "document_allocated_bytes": 200392,
+    "subsequent_build_ms": 11.7551,
+    "subsequent_build_allocated_bytes": 507864,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.4523,
+    "document_allocated_bytes": 196176,
+    "subsequent_build_ms": 15.9465,
+    "subsequent_build_allocated_bytes": 488600,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.0629,
+    "document_allocated_bytes": 196872,
+    "subsequent_build_ms": 15.5421,
+    "subsequent_build_allocated_bytes": 482488,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.913,
+    "document_allocated_bytes": 196864,
+    "subsequent_build_ms": 15.5523,
+    "subsequent_build_allocated_bytes": 480800,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.3986,
+    "document_allocated_bytes": 196224,
+    "subsequent_build_ms": 21.2167,
+    "subsequent_build_allocated_bytes": 481808,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "empty",
+  "rep": 2,
+  "position": 3,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 105.8674,
+  "genMs": 145.787,
+  "compilerMs": 755.4214,
+  "initial": {
+   "documentJit": {
+    "Compiles": 717,
+    "Bytes": 33790,
+    "Ms": 152.73919999999998
+   },
+   "fullJit": {
+    "Compiles": 78,
+    "Bytes": 3513,
+    "Ms": 14.482500000000073
+   },
+   "clock": false,
+   "document_ms": 187.0461,
+   "document_allocated_bytes": 251776,
+   "subsequent_build_ms": 24.684,
+   "subsequent_build_allocated_bytes": 475216,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.026,
+    "document_allocated_bytes": 171864,
+    "subsequent_build_ms": 15.6927,
+    "subsequent_build_allocated_bytes": 430360,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.1598,
+    "document_allocated_bytes": 167432,
+    "subsequent_build_ms": 14.5095,
+    "subsequent_build_allocated_bytes": 416320,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.9165,
+    "document_allocated_bytes": 166736,
+    "subsequent_build_ms": 11.5082,
+    "subsequent_build_allocated_bytes": 476032,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 22,
+     "Bytes": 1086,
+     "Ms": 8.801099999999906
+    },
+    "fullJit": {
+     "Compiles": 36,
+     "Bytes": 1183,
+     "Ms": 15.502100000000041
+    },
+    "clock": false,
+    "document_ms": 14.0405,
+    "document_allocated_bytes": 167000,
+    "subsequent_build_ms": 25.8637,
+    "subsequent_build_allocated_bytes": 423368,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.3558,
+    "document_allocated_bytes": 170632,
+    "subsequent_build_ms": 26.4094,
+    "subsequent_build_allocated_bytes": 417416,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.8455,
+    "document_allocated_bytes": 166344,
+    "subsequent_build_ms": 23.9837,
+    "subsequent_build_allocated_bytes": 417544,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "bind",
+  "rep": 2,
+  "position": 4,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 92.9563,
+  "genMs": 57.0098,
+  "compilerMs": 742.586,
+  "initial": {
+   "documentJit": {
+    "Compiles": 718,
+    "Bytes": 33785,
+    "Ms": 136.34929999999997
+   },
+   "fullJit": {
+    "Compiles": 76,
+    "Bytes": 3477,
+    "Ms": 14.04729999999995
+   },
+   "clock": false,
+   "document_ms": 193.2021,
+   "document_allocated_bytes": 317432,
+   "subsequent_build_ms": 29.9033,
+   "subsequent_build_allocated_bytes": 428392,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.2461,
+    "document_allocated_bytes": 180128,
+    "subsequent_build_ms": 15.2771,
+    "subsequent_build_allocated_bytes": 454336,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 4.3628,
+    "document_allocated_bytes": 174584,
+    "subsequent_build_ms": 13.1101,
+    "subsequent_build_allocated_bytes": 417976,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 5.6166,
+    "document_allocated_bytes": 177632,
+    "subsequent_build_ms": 15.3237,
+    "subsequent_build_allocated_bytes": 455720,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 17,
+     "Bytes": 786,
+     "Ms": 10.959100000000035
+    },
+    "clock": false,
+    "document_ms": 6.0503,
+    "document_allocated_bytes": 173688,
+    "subsequent_build_ms": 45.0834,
+    "subsequent_build_allocated_bytes": 482664,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 8,
+     "Ms": 0.22369999999989432
+    },
+    "clock": false,
+    "document_ms": 8.7716,
+    "document_allocated_bytes": 177960,
+    "subsequent_build_ms": 17.7365,
+    "subsequent_build_allocated_bytes": 449272,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.5204,
+    "document_allocated_bytes": 178992,
+    "subsequent_build_ms": 18.802,
+    "subsequent_build_allocated_bytes": 457688,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "split",
+  "rep": 3,
+  "position": 0,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 107.7801,
+  "genMs": 53.8048,
+  "compilerMs": 812.2295,
+  "initial": {
+   "documentJit": {
+    "Compiles": 975,
+    "Bytes": 73793,
+    "Ms": 352.61250000000007
+   },
+   "fullJit": {
+    "Compiles": 82,
+    "Bytes": 3900,
+    "Ms": 18.541500000000042
+   },
+   "clock": false,
+   "document_ms": 430.4897,
+   "document_allocated_bytes": 401056,
+   "subsequent_build_ms": 40.5591,
+   "subsequent_build_allocated_bytes": 483472,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.9339,
+    "document_allocated_bytes": 197640,
+    "subsequent_build_ms": 23.5472,
+    "subsequent_build_allocated_bytes": 478296,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.5275,
+    "document_allocated_bytes": 196304,
+    "subsequent_build_ms": 23.578,
+    "subsequent_build_allocated_bytes": 486648,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 21.3066,
+    "document_allocated_bytes": 200768,
+    "subsequent_build_ms": 19.2638,
+    "subsequent_build_allocated_bytes": 493584,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 14.2992,
+    "document_allocated_bytes": 200088,
+    "subsequent_build_ms": 21.0515,
+    "subsequent_build_allocated_bytes": 511848,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 25.5081,
+    "document_allocated_bytes": 196064,
+    "subsequent_build_ms": 24.9246,
+    "subsequent_build_allocated_bytes": 490152,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.4076,
+    "document_allocated_bytes": 196064,
+    "subsequent_build_ms": 19.9298,
+    "subsequent_build_allocated_bytes": 484480,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc2",
+  "rep": 3,
+  "position": 1,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 131.5708,
+  "genMs": 55.3389,
+  "compilerMs": 734.0941,
+  "initial": {
+   "documentJit": {
+    "Compiles": 976,
+    "Bytes": 74281,
+    "Ms": 343.55009999999993
+   },
+   "fullJit": {
+    "Compiles": 82,
+    "Bytes": 3900,
+    "Ms": 20.7962
+   },
+   "clock": false,
+   "document_ms": 390.0798,
+   "document_allocated_bytes": 398600,
+   "subsequent_build_ms": 32.1368,
+   "subsequent_build_allocated_bytes": 501456,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.6463,
+    "document_allocated_bytes": 200528,
+    "subsequent_build_ms": 20.3066,
+    "subsequent_build_allocated_bytes": 480352,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 62,
+     "Bytes": 3567,
+     "Ms": 21.807700000000068
+    },
+    "clock": false,
+    "document_ms": 10.8972,
+    "document_allocated_bytes": 200192,
+    "subsequent_build_ms": 63.6745,
+    "subsequent_build_allocated_bytes": 480464,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.3388,
+    "document_allocated_bytes": 199544,
+    "subsequent_build_ms": 30.0563,
+    "subsequent_build_allocated_bytes": 478688,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 5,
+     "Bytes": 546,
+     "Ms": 9.508300000000077
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.6294,
+    "document_allocated_bytes": 198384,
+    "subsequent_build_ms": 20.5135,
+    "subsequent_build_allocated_bytes": 477048,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 37.645,
+    "document_allocated_bytes": 200520,
+    "subsequent_build_ms": 30.2554,
+    "subsequent_build_allocated_bytes": 479360,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 11,
+     "Bytes": 707,
+     "Ms": 11.248300000000086
+    },
+    "fullJit": {
+     "Compiles": 29,
+     "Bytes": 1684,
+     "Ms": 22.08960000000002
+    },
+    "clock": false,
+    "document_ms": 11.3342,
+    "document_allocated_bytes": 195208,
+    "subsequent_build_ms": 23.4694,
+    "subsequent_build_allocated_bytes": 480072,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "empty",
+  "rep": 3,
+  "position": 2,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 116.515,
+  "genMs": 60.0386,
+  "compilerMs": 710.8234,
+  "initial": {
+   "documentJit": {
+    "Compiles": 715,
+    "Bytes": 33716,
+    "Ms": 141.40209999999996
+   },
+   "fullJit": {
+    "Compiles": 77,
+    "Bytes": 3485,
+    "Ms": 13.92470000000003
+   },
+   "clock": false,
+   "document_ms": 174.4539,
+   "document_allocated_bytes": 250112,
+   "subsequent_build_ms": 29.4832,
+   "subsequent_build_allocated_bytes": 463280,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.382,
+    "document_allocated_bytes": 169800,
+    "subsequent_build_ms": 15.3706,
+    "subsequent_build_allocated_bytes": 411176,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 4.9815,
+    "document_allocated_bytes": 167272,
+    "subsequent_build_ms": 16.7357,
+    "subsequent_build_allocated_bytes": 409936,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 5.6783,
+    "document_allocated_bytes": 165584,
+    "subsequent_build_ms": 14.6929,
+    "subsequent_build_allocated_bytes": 418480,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.4093,
+    "document_allocated_bytes": 172904,
+    "subsequent_build_ms": 16.646,
+    "subsequent_build_allocated_bytes": 432368,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.9142,
+    "document_allocated_bytes": 166888,
+    "subsequent_build_ms": 12.2136,
+    "subsequent_build_allocated_bytes": 403832,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.3818,
+    "document_allocated_bytes": 171176,
+    "subsequent_build_ms": 14.1789,
+    "subsequent_build_allocated_bytes": 430376,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "bind",
+  "rep": 3,
+  "position": 3,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 97.2871,
+  "genMs": 50.6301,
+  "compilerMs": 705.5257,
+  "initial": {
+   "documentJit": {
+    "Compiles": 718,
+    "Bytes": 33785,
+    "Ms": 214.31880000000007
+   },
+   "fullJit": {
+    "Compiles": 77,
+    "Bytes": 3543,
+    "Ms": 17.06389999999999
+   },
+   "clock": false,
+   "document_ms": 285.1697,
+   "document_allocated_bytes": 271312,
+   "subsequent_build_ms": 27.6339,
+   "subsequent_build_allocated_bytes": 513456,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.8036,
+    "document_allocated_bytes": 175208,
+    "subsequent_build_ms": 12.2547,
+    "subsequent_build_allocated_bytes": 432536,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.4004,
+    "document_allocated_bytes": 175872,
+    "subsequent_build_ms": 9.0126,
+    "subsequent_build_allocated_bytes": 421208,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.1351,
+    "document_allocated_bytes": 174664,
+    "subsequent_build_ms": 10.4391,
+    "subsequent_build_allocated_bytes": 435848,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.7697,
+    "document_allocated_bytes": 175504,
+    "subsequent_build_ms": 11.56,
+    "subsequent_build_allocated_bytes": 445128,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 14.2837,
+    "document_allocated_bytes": 179648,
+    "subsequent_build_ms": 10.0859,
+    "subsequent_build_allocated_bytes": 417240,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 35,
+     "Bytes": 2133,
+     "Ms": 27.014299999999935
+    },
+    "fullJit": {
+     "Compiles": 23,
+     "Bytes": 1162,
+     "Ms": 14.042400000000043
+    },
+    "clock": false,
+    "document_ms": 29.5166,
+    "document_allocated_bytes": 176664,
+    "subsequent_build_ms": 21.3974,
+    "subsequent_build_allocated_bytes": 459000,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc1",
+  "rep": 3,
+  "position": 4,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 144.0548,
+  "genMs": 65.6294,
+  "compilerMs": 787.0408,
+  "initial": {
+   "documentJit": {
+    "Compiles": 967,
+    "Bytes": 109608,
+    "Ms": 483.4825
+   },
+   "fullJit": {
+    "Compiles": 44,
+    "Bytes": 2253,
+    "Ms": 7.417700000000082
+   },
+   "clock": false,
+   "document_ms": 546.8844,
+   "document_allocated_bytes": 398600,
+   "subsequent_build_ms": 36.4909,
+   "subsequent_build_allocated_bytes": 481848,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 2,
+     "Bytes": 94,
+     "Ms": 0.18659999999999854
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 5.4211,
+    "document_allocated_bytes": 201016,
+    "subsequent_build_ms": 20.9362,
+    "subsequent_build_allocated_bytes": 481024,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.9014,
+    "document_allocated_bytes": 200912,
+    "subsequent_build_ms": 14.0317,
+    "subsequent_build_allocated_bytes": 480008,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.462,
+    "document_allocated_bytes": 196400,
+    "subsequent_build_ms": 14.7902,
+    "subsequent_build_allocated_bytes": 486344,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 16.2749,
+    "document_allocated_bytes": 199528,
+    "subsequent_build_ms": 19.4095,
+    "subsequent_build_allocated_bytes": 481120,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 15.8309,
+    "document_allocated_bytes": 200224,
+    "subsequent_build_ms": 28.4904,
+    "subsequent_build_allocated_bytes": 489056,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 20,
+     "Bytes": 1187,
+     "Ms": 14.811000000000035
+    },
+    "clock": false,
+    "document_ms": 15.2856,
+    "document_allocated_bytes": 197112,
+    "subsequent_build_ms": 43.8848,
+    "subsequent_build_allocated_bytes": 479552,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "split",
+  "rep": 3,
+  "position": 0,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 88.322,
+  "genMs": 70.2375,
+  "compilerMs": 921.5909,
+  "initial": {
+   "documentJit": {
+    "Compiles": 903,
+    "Bytes": 74944,
+    "Ms": 266.5195
+   },
+   "fullJit": {
+    "Compiles": 93,
+    "Bytes": 5232,
+    "Ms": 23.862799999999993
+   },
+   "clock": false,
+   "document_ms": 357.3287,
+   "document_allocated_bytes": 342120,
+   "subsequent_build_ms": 48.2556,
+   "subsequent_build_allocated_bytes": 1160416,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 29,
+     "Bytes": 752,
+     "Ms": 6.2712999999999965
+    },
+    "fullJit": {
+     "Compiles": 6,
+     "Bytes": 155,
+     "Ms": 1.9140999999999622
+    },
+    "clock": false,
+    "document_ms": 47.263,
+    "document_allocated_bytes": 186536,
+    "subsequent_build_ms": 48.5222,
+    "subsequent_build_allocated_bytes": 1143920,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 20,
+     "Bytes": 947,
+     "Ms": 13.794999999999959
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 17.811,
+    "document_allocated_bytes": 185912,
+    "subsequent_build_ms": 41.0693,
+    "subsequent_build_allocated_bytes": 1104304,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 7,
+     "Bytes": 2928,
+     "Ms": 23.093399999999974
+    },
+    "clock": false,
+    "document_ms": 10.8933,
+    "document_allocated_bytes": 182656,
+    "subsequent_build_ms": 44.3933,
+    "subsequent_build_allocated_bytes": 1119656,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 9,
+     "Bytes": 404,
+     "Ms": 9.822000000000003
+    },
+    "fullJit": {
+     "Compiles": 83,
+     "Bytes": 4387,
+     "Ms": 46.01150000000007
+    },
+    "clock": false,
+    "document_ms": 11.3378,
+    "document_allocated_bytes": 186088,
+    "subsequent_build_ms": 61.2843,
+    "subsequent_build_allocated_bytes": 1149936,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.5095,
+    "document_allocated_bytes": 182240,
+    "subsequent_build_ms": 34.5817,
+    "subsequent_build_allocated_bytes": 1151280,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 22,
+     "Bytes": 1005,
+     "Ms": 13.61590000000001
+    },
+    "clock": false,
+    "document_ms": 12.2084,
+    "document_allocated_bytes": 186304,
+    "subsequent_build_ms": 42.3191,
+    "subsequent_build_allocated_bytes": 1103744,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc2",
+  "rep": 3,
+  "position": 1,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 88.6012,
+  "genMs": 54.3185,
+  "compilerMs": 1086.3595,
+  "initial": {
+   "documentJit": {
+    "Compiles": 904,
+    "Bytes": 75389,
+    "Ms": 222.56819999999993
+   },
+   "fullJit": {
+    "Compiles": 93,
+    "Bytes": 5232,
+    "Ms": 20.20110000000011
+   },
+   "clock": false,
+   "document_ms": 277.6405,
+   "document_allocated_bytes": 329112,
+   "subsequent_build_ms": 44.6117,
+   "subsequent_build_allocated_bytes": 1151520,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 35,
+     "Bytes": 1630,
+     "Ms": 27.815699999999993
+    },
+    "fullJit": {
+     "Compiles": 40,
+     "Bytes": 1881,
+     "Ms": 40.26840000000004
+    },
+    "clock": false,
+    "document_ms": 31.1085,
+    "document_allocated_bytes": 184912,
+    "subsequent_build_ms": 46.8832,
+    "subsequent_build_allocated_bytes": 1126176,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.2683,
+    "document_allocated_bytes": 185880,
+    "subsequent_build_ms": 36.2878,
+    "subsequent_build_allocated_bytes": 1093520,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 42,
+     "Bytes": 1346,
+     "Ms": 18.444600000000037
+    },
+    "fullJit": {
+     "Compiles": 2,
+     "Bytes": 157,
+     "Ms": 2.4956999999999425
+    },
+    "clock": false,
+    "document_ms": 16.6993,
+    "document_allocated_bytes": 185264,
+    "subsequent_build_ms": 36.3891,
+    "subsequent_build_allocated_bytes": 1135120,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 49,
+     "Bytes": 3581,
+     "Ms": 45.40480000000002
+    },
+    "clock": false,
+    "document_ms": 28.4739,
+    "document_allocated_bytes": 185208,
+    "subsequent_build_ms": 80.1805,
+    "subsequent_build_allocated_bytes": 1098616,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 14.7403,
+    "document_allocated_bytes": 184952,
+    "subsequent_build_ms": 35.4198,
+    "subsequent_build_allocated_bytes": 1110992,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 3,
+     "Bytes": 579,
+     "Ms": 9.51520000000005
+    },
+    "clock": false,
+    "document_ms": 11.2062,
+    "document_allocated_bytes": 181936,
+    "subsequent_build_ms": 41.4277,
+    "subsequent_build_allocated_bytes": 1117704,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "empty",
+  "rep": 3,
+  "position": 2,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 149.8402,
+  "genMs": 71.6745,
+  "compilerMs": 907.6567,
+  "initial": {
+   "documentJit": {
+    "Compiles": 717,
+    "Bytes": 33941,
+    "Ms": 153.61459999999994
+   },
+   "fullJit": {
+    "Compiles": 78,
+    "Bytes": 3502,
+    "Ms": 11.015999999999963
+   },
+   "clock": false,
+   "document_ms": 197.2936,
+   "document_allocated_bytes": 250216,
+   "subsequent_build_ms": 43.4113,
+   "subsequent_build_allocated_bytes": 990952,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.9057,
+    "document_allocated_bytes": 164360,
+    "subsequent_build_ms": 22.1471,
+    "subsequent_build_allocated_bytes": 1021216,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.385,
+    "document_allocated_bytes": 168136,
+    "subsequent_build_ms": 27.1894,
+    "subsequent_build_allocated_bytes": 995192,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 2,
+     "Bytes": 516,
+     "Ms": 16.32759999999996
+    },
+    "fullJit": {
+     "Compiles": 71,
+     "Bytes": 3355,
+     "Ms": 45.44200000000001
+    },
+    "clock": false,
+    "document_ms": 13.9652,
+    "document_allocated_bytes": 164944,
+    "subsequent_build_ms": 50.6351,
+    "subsequent_build_allocated_bytes": 999144,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.1009,
+    "document_allocated_bytes": 164160,
+    "subsequent_build_ms": 23.7701,
+    "subsequent_build_allocated_bytes": 1045304,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 21,
+     "Bytes": 829,
+     "Ms": 13.50490000000002
+    },
+    "fullJit": {
+     "Compiles": 9,
+     "Bytes": 138,
+     "Ms": 4.667599999999993
+    },
+    "clock": false,
+    "document_ms": 13.7935,
+    "document_allocated_bytes": 170568,
+    "subsequent_build_ms": 24.646,
+    "subsequent_build_allocated_bytes": 1001920,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 9,
+     "Bytes": 430,
+     "Ms": 10.274599999999964
+    },
+    "fullJit": {
+     "Compiles": 24,
+     "Bytes": 865,
+     "Ms": 52.698800000000006
+    },
+    "clock": false,
+    "document_ms": 12.3043,
+    "document_allocated_bytes": 164032,
+    "subsequent_build_ms": 53.1993,
+    "subsequent_build_allocated_bytes": 1028936,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "bind",
+  "rep": 3,
+  "position": 3,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 99.3719,
+  "genMs": 61.5608,
+  "compilerMs": 860.3314,
+  "initial": {
+   "documentJit": {
+    "Compiles": 685,
+    "Bytes": 32193,
+    "Ms": 159.9447
+   },
+   "fullJit": {
+    "Compiles": 112,
+    "Bytes": 5557,
+    "Ms": 24.302799999999934
+   },
+   "clock": false,
+   "document_ms": 222.7668,
+   "document_allocated_bytes": 264744,
+   "subsequent_build_ms": 56.1372,
+   "subsequent_build_allocated_bytes": 1054864,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 6.777,
+    "document_allocated_bytes": 175984,
+    "subsequent_build_ms": 27.5832,
+    "subsequent_build_allocated_bytes": 1077648,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 15.7062,
+    "document_allocated_bytes": 176016,
+    "subsequent_build_ms": 43.2905,
+    "subsequent_build_allocated_bytes": 1048056,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 22,
+     "Bytes": 654,
+     "Ms": 8.04480000000001
+    },
+    "fullJit": {
+     "Compiles": 33,
+     "Bytes": 1538,
+     "Ms": 33.240099999999984
+    },
+    "clock": false,
+    "document_ms": 11.4271,
+    "document_allocated_bytes": 172216,
+    "subsequent_build_ms": 40.8609,
+    "subsequent_build_allocated_bytes": 1071608,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.5989,
+    "document_allocated_bytes": 176472,
+    "subsequent_build_ms": 41.683,
+    "subsequent_build_allocated_bytes": 1064712,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.483,
+    "document_allocated_bytes": 171800,
+    "subsequent_build_ms": 40.5107,
+    "subsequent_build_allocated_bytes": 1045376,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 8,
+     "Ms": 0.22690000000000055
+    },
+    "clock": false,
+    "document_ms": 13.0967,
+    "document_allocated_bytes": 175960,
+    "subsequent_build_ms": 43.5395,
+    "subsequent_build_allocated_bytes": 1061040,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc1",
+  "rep": 3,
+  "position": 4,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 99.7441,
+  "genMs": 66.4216,
+  "compilerMs": 818.882,
+  "initial": {
+   "documentJit": {
+    "Compiles": 899,
+    "Bytes": 112785,
+    "Ms": 341.1897
+   },
+   "fullJit": {
+    "Compiles": 92,
+    "Bytes": 5224,
+    "Ms": 18.155599999999936
+   },
+   "clock": false,
+   "document_ms": 404.6187,
+   "document_allocated_bytes": 329168,
+   "subsequent_build_ms": 40.1045,
+   "subsequent_build_allocated_bytes": 1147080,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 21,
+     "Bytes": 830,
+     "Ms": 10.316500000000019
+    },
+    "clock": false,
+    "document_ms": 7.9036,
+    "document_allocated_bytes": 181712,
+    "subsequent_build_ms": 67.8007,
+    "subsequent_build_allocated_bytes": 1141888,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 57,
+     "Bytes": 2444,
+     "Ms": 38.13830000000007
+    },
+    "clock": false,
+    "document_ms": 10.6912,
+    "document_allocated_bytes": 185272,
+    "subsequent_build_ms": 58.2834,
+    "subsequent_build_allocated_bytes": 1156280,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 26,
+     "Bytes": 1364,
+     "Ms": 12.540700000000015
+    },
+    "clock": false,
+    "document_ms": 10.8273,
+    "document_allocated_bytes": 186568,
+    "subsequent_build_ms": 62.5856,
+    "subsequent_build_allocated_bytes": 1101808,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 16,
+     "Bytes": 998,
+     "Ms": 14.64160000000004
+    },
+    "fullJit": {
+     "Compiles": 19,
+     "Bytes": 4687,
+     "Ms": 44.01389999999992
+    },
+    "clock": false,
+    "document_ms": 15.0353,
+    "document_allocated_bytes": 186424,
+    "subsequent_build_ms": 52.8526,
+    "subsequent_build_allocated_bytes": 1103632,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 9,
+     "Bytes": 353,
+     "Ms": 7.260999999999967
+    },
+    "fullJit": {
+     "Compiles": 21,
+     "Bytes": 1919,
+     "Ms": 41.28610000000003
+    },
+    "clock": false,
+    "document_ms": 8.0278,
+    "document_allocated_bytes": 181712,
+    "subsequent_build_ms": 45.5505,
+    "subsequent_build_allocated_bytes": 1102704,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 21,
+     "Bytes": 1025,
+     "Ms": 15.401499999999942
+    },
+    "fullJit": {
+     "Compiles": 68,
+     "Bytes": 4396,
+     "Ms": 39.683899999999994
+    },
+    "clock": false,
+    "document_ms": 15.5234,
+    "document_allocated_bytes": 185320,
+    "subsequent_build_ms": 41.995,
+    "subsequent_build_allocated_bytes": 1100400,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc2",
+  "rep": 4,
+  "position": 0,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 89.2449,
+  "genMs": 66.9199,
+  "compilerMs": 938.4999,
+  "initial": {
+   "documentJit": {
+    "Compiles": 904,
+    "Bytes": 75389,
+    "Ms": 216.59180000000003
+   },
+   "fullJit": {
+    "Compiles": 92,
+    "Bytes": 5224,
+    "Ms": 18.27940000000001
+   },
+   "clock": false,
+   "document_ms": 279.9744,
+   "document_allocated_bytes": 328792,
+   "subsequent_build_ms": 48.1714,
+   "subsequent_build_allocated_bytes": 1158176,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.1996,
+    "document_allocated_bytes": 184744,
+    "subsequent_build_ms": 32.4823,
+    "subsequent_build_allocated_bytes": 1096448,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.5069,
+    "document_allocated_bytes": 184856,
+    "subsequent_build_ms": 27.9163,
+    "subsequent_build_allocated_bytes": 1093664,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 15,
+     "Bytes": 1266,
+     "Ms": 12.353700000000003
+    },
+    "fullJit": {
+     "Compiles": 23,
+     "Bytes": 1551,
+     "Ms": 34.924499999999966
+    },
+    "clock": false,
+    "document_ms": 11.0323,
+    "document_allocated_bytes": 185096,
+    "subsequent_build_ms": 35.4074,
+    "subsequent_build_allocated_bytes": 1107712,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 31,
+     "Bytes": 1923,
+     "Ms": 24.64110000000005
+    },
+    "clock": false,
+    "document_ms": 9.7878,
+    "document_allocated_bytes": 185328,
+    "subsequent_build_ms": 40.6081,
+    "subsequent_build_allocated_bytes": 1094056,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.8608,
+    "document_allocated_bytes": 185024,
+    "subsequent_build_ms": 21.9949,
+    "subsequent_build_allocated_bytes": 1131552,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 10,
+     "Bytes": 356,
+     "Ms": 6.343200000000024
+    },
+    "fullJit": {
+     "Compiles": 64,
+     "Bytes": 3059,
+     "Ms": 44.87109999999984
+    },
+    "clock": false,
+    "document_ms": 10.6942,
+    "document_allocated_bytes": 181376,
+    "subsequent_build_ms": 53.4441,
+    "subsequent_build_allocated_bytes": 1092712,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "empty",
+  "rep": 4,
+  "position": 1,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 88.6973,
+  "genMs": 57.5764,
+  "compilerMs": 757.8195,
+  "initial": {
+   "documentJit": {
+    "Compiles": 717,
+    "Bytes": 33941,
+    "Ms": 220.36809999999997
+   },
+   "fullJit": {
+    "Compiles": 76,
+    "Bytes": 3486,
+    "Ms": 14.041799999999967
+   },
+   "clock": false,
+   "document_ms": 284.0316,
+   "document_allocated_bytes": 249664,
+   "subsequent_build_ms": 39.5261,
+   "subsequent_build_allocated_bytes": 995360,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 30,
+     "Bytes": 1292,
+     "Ms": 16.276000000000067
+    },
+    "clock": false,
+    "document_ms": 5.1968,
+    "document_allocated_bytes": 167888,
+    "subsequent_build_ms": 58.0369,
+    "subsequent_build_allocated_bytes": 1005792,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.0899,
+    "document_allocated_bytes": 168856,
+    "subsequent_build_ms": 39.6839,
+    "subsequent_build_allocated_bytes": 1033496,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.9791,
+    "document_allocated_bytes": 169232,
+    "subsequent_build_ms": 39.8431,
+    "subsequent_build_allocated_bytes": 1001400,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 4,
+     "Bytes": 216,
+     "Ms": 7.640099999999961
+    },
+    "clock": false,
+    "document_ms": 9.6973,
+    "document_allocated_bytes": 164288,
+    "subsequent_build_ms": 38.5524,
+    "subsequent_build_allocated_bytes": 994824,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 2,
+     "Bytes": 108,
+     "Ms": 3.647699999999986
+    },
+    "clock": false,
+    "document_ms": 9.2686,
+    "document_allocated_bytes": 167472,
+    "subsequent_build_ms": 32.3842,
+    "subsequent_build_allocated_bytes": 995488,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 23,
+     "Bytes": 1295,
+     "Ms": 24.672800000000052
+    },
+    "clock": false,
+    "document_ms": 15.3506,
+    "document_allocated_bytes": 168944,
+    "subsequent_build_ms": 62.923,
+    "subsequent_build_allocated_bytes": 1002344,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "bind",
+  "rep": 4,
+  "position": 2,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 82.9214,
+  "genMs": 66.4247,
+  "compilerMs": 744.8274,
+  "initial": {
+   "documentJit": {
+    "Compiles": 719,
+    "Bytes": 34002,
+    "Ms": 154.24280000000005
+   },
+   "fullJit": {
+    "Compiles": 77,
+    "Bytes": 3494,
+    "Ms": 12.827099999999973
+   },
+   "clock": false,
+   "document_ms": 219.7427,
+   "document_allocated_bytes": 325888,
+   "subsequent_build_ms": 35.614,
+   "subsequent_build_allocated_bytes": 1047168,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 8,
+     "Ms": 0.24139999999999873
+    },
+    "clock": false,
+    "document_ms": 8.7731,
+    "document_allocated_bytes": 176464,
+    "subsequent_build_ms": 22.7756,
+    "subsequent_build_allocated_bytes": 1061064,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 18,
+     "Bytes": 827,
+     "Ms": 13.482600000000048
+    },
+    "fullJit": {
+     "Compiles": 41,
+     "Bytes": 1780,
+     "Ms": 37.357099999999946
+    },
+    "clock": false,
+    "document_ms": 15.0533,
+    "document_allocated_bytes": 177112,
+    "subsequent_build_ms": 54.5624,
+    "subsequent_build_allocated_bytes": 1046352,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.6257,
+    "document_allocated_bytes": 176656,
+    "subsequent_build_ms": 38.0332,
+    "subsequent_build_allocated_bytes": 1092400,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 10,
+     "Bytes": 395,
+     "Ms": 8.639999999999986
+    },
+    "clock": false,
+    "document_ms": 15.2201,
+    "document_allocated_bytes": 172032,
+    "subsequent_build_ms": 44.1931,
+    "subsequent_build_allocated_bytes": 1049192,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 12,
+     "Bytes": 367,
+     "Ms": 19.31580000000008
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 112,
+     "Ms": 3.6614999999999327
+    },
+    "clock": false,
+    "document_ms": 20.8274,
+    "document_allocated_bytes": 176064,
+    "subsequent_build_ms": 39.833,
+    "subsequent_build_allocated_bytes": 1141104,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 16,
+     "Bytes": 445,
+     "Ms": 13.837099999999964
+    },
+    "fullJit": {
+     "Compiles": 21,
+     "Bytes": 1116,
+     "Ms": 33.9713999999999
+    },
+    "clock": false,
+    "document_ms": 14.0983,
+    "document_allocated_bytes": 172304,
+    "subsequent_build_ms": 47.3487,
+    "subsequent_build_allocated_bytes": 1093448,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "rc1",
+  "rep": 4,
+  "position": 3,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 76.2941,
+  "genMs": 53.1096,
+  "compilerMs": 820.6149,
+  "initial": {
+   "documentJit": {
+    "Compiles": 899,
+    "Bytes": 112785,
+    "Ms": 346.73679999999996
+   },
+   "fullJit": {
+    "Compiles": 93,
+    "Bytes": 5232,
+    "Ms": 30.860799999999927
+   },
+   "clock": false,
+   "document_ms": 438.7608,
+   "document_allocated_bytes": 390528,
+   "subsequent_build_ms": 65.3125,
+   "subsequent_build_allocated_bytes": 1108656,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 22.4436,
+    "document_allocated_bytes": 186384,
+    "subsequent_build_ms": 42.6174,
+    "subsequent_build_allocated_bytes": 1093608,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 81,
+     "Ms": 14.972500000000082
+    },
+    "clock": false,
+    "document_ms": 33.5158,
+    "document_allocated_bytes": 186328,
+    "subsequent_build_ms": 68.081,
+    "subsequent_build_allocated_bytes": 1154640,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 28,
+     "Bytes": 1878,
+     "Ms": 18.588399999999865
+    },
+    "fullJit": {
+     "Compiles": 57,
+     "Bytes": 2936,
+     "Ms": 46.546600000000126
+    },
+    "clock": false,
+    "document_ms": 18.0633,
+    "document_allocated_bytes": 182232,
+    "subsequent_build_ms": 55.1527,
+    "subsequent_build_allocated_bytes": 1104072,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 37,
+     "Bytes": 4716,
+     "Ms": 60.45170000000007
+    },
+    "clock": false,
+    "document_ms": 28.5097,
+    "document_allocated_bytes": 185384,
+    "subsequent_build_ms": 73.4249,
+    "subsequent_build_allocated_bytes": 1097512,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 12,
+     "Bytes": 721,
+     "Ms": 10.702999999999975
+    },
+    "fullJit": {
+     "Compiles": 60,
+     "Bytes": 3045,
+     "Ms": 49.50160000000005
+    },
+    "clock": false,
+    "document_ms": 15.9059,
+    "document_allocated_bytes": 185160,
+    "subsequent_build_ms": 76.2691,
+    "subsequent_build_allocated_bytes": 1093504,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 16.2581,
+    "document_allocated_bytes": 181600,
+    "subsequent_build_ms": 39.0613,
+    "subsequent_build_allocated_bytes": 1096432,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "8",
+  "stage": "split",
+  "rep": 4,
+  "position": 4,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 98.0451,
+  "genMs": 78.9333,
+  "compilerMs": 1141.8591,
+  "initial": {
+   "documentJit": {
+    "Compiles": 902,
+    "Bytes": 74936,
+    "Ms": 333.3995
+   },
+   "fullJit": {
+    "Compiles": 92,
+    "Bytes": 5224,
+    "Ms": 24.947599999999966
+   },
+   "clock": false,
+   "document_ms": 455.4958,
+   "document_allocated_bytes": 377152,
+   "subsequent_build_ms": 66.569,
+   "subsequent_build_allocated_bytes": 1106056,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 35,
+     "Bytes": 1772,
+     "Ms": 28.235000000000014
+    },
+    "clock": false,
+    "document_ms": 15.5319,
+    "document_allocated_bytes": 181472,
+    "subsequent_build_ms": 118.0647,
+    "subsequent_build_allocated_bytes": 1111584,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 8,
+     "Bytes": 121,
+     "Ms": 2.675299999999993
+    },
+    "fullJit": {
+     "Compiles": 29,
+     "Bytes": 1386,
+     "Ms": 33.2589999999999
+    },
+    "clock": false,
+    "document_ms": 22.401,
+    "document_allocated_bytes": 185576,
+    "subsequent_build_ms": 37.9063,
+    "subsequent_build_allocated_bytes": 1142656,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 18.5355,
+    "document_allocated_bytes": 185960,
+    "subsequent_build_ms": 38.7995,
+    "subsequent_build_allocated_bytes": 1104248,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 28,
+     "Bytes": 913,
+     "Ms": 21.088899999999967
+    },
+    "clock": false,
+    "document_ms": 14.525,
+    "document_allocated_bytes": 185096,
+    "subsequent_build_ms": 42.6008,
+    "subsequent_build_allocated_bytes": 1099752,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 14,
+     "Ms": 0.8973999999998341
+    },
+    "clock": false,
+    "document_ms": 18.2426,
+    "document_allocated_bytes": 185312,
+    "subsequent_build_ms": 46.2116,
+    "subsequent_build_allocated_bytes": 1138072,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 42,
+     "Bytes": 1770,
+     "Ms": 22.597299999999905
+    },
+    "fullJit": {
+     "Compiles": 44,
+     "Bytes": 2029,
+     "Ms": 49.59570000000008
+    },
+    "clock": false,
+    "document_ms": 27.4159,
+    "document_allocated_bytes": 182032,
+    "subsequent_build_ms": 58.35,
+    "subsequent_build_allocated_bytes": 1120592,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc2",
+  "rep": 4,
+  "position": 0,
+  "sha256": "a47d01f0eddd86f67d8106c8573efb6174b05c5c89b9e1edbceeef0c2e66a1cb",
+  "setupMs": 135.7321,
+  "genMs": 74.1106,
+  "compilerMs": 776.2893,
+  "initial": {
+   "documentJit": {
+    "Compiles": 976,
+    "Bytes": 74281,
+    "Ms": 318.0838
+   },
+   "fullJit": {
+    "Compiles": 43,
+    "Bytes": 2245,
+    "Ms": 9.429100000000062
+   },
+   "clock": false,
+   "document_ms": 360.6711,
+   "document_allocated_bytes": 348448,
+   "subsequent_build_ms": 33.6833,
+   "subsequent_build_allocated_bytes": 481136,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.4028,
+    "document_allocated_bytes": 197464,
+    "subsequent_build_ms": 11.6411,
+    "subsequent_build_allocated_bytes": 482464,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 8,
+     "Ms": 0.18190000000004147
+    },
+    "clock": false,
+    "document_ms": 17.0064,
+    "document_allocated_bytes": 199320,
+    "subsequent_build_ms": 41.3645,
+    "subsequent_build_allocated_bytes": 485192,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 15.8515,
+    "document_allocated_bytes": 201736,
+    "subsequent_build_ms": 23.1331,
+    "subsequent_build_allocated_bytes": 483024,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 13,
+     "Bytes": 695,
+     "Ms": 14.799599999999941
+    },
+    "clock": false,
+    "document_ms": 14.1759,
+    "document_allocated_bytes": 196200,
+    "subsequent_build_ms": 41.5918,
+    "subsequent_build_allocated_bytes": 483488,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 12,
+     "Bytes": 748,
+     "Ms": 21.514999999999986
+    },
+    "fullJit": {
+     "Compiles": 7,
+     "Bytes": 408,
+     "Ms": 8.581900000000019
+    },
+    "clock": false,
+    "document_ms": 19.9114,
+    "document_allocated_bytes": 195568,
+    "subsequent_build_ms": 39.0666,
+    "subsequent_build_allocated_bytes": 525352,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.656,
+    "document_allocated_bytes": 196000,
+    "subsequent_build_ms": 15.9959,
+    "subsequent_build_allocated_bytes": 496816,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "empty",
+  "rep": 4,
+  "position": 1,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 109.9448,
+  "genMs": 76.8254,
+  "compilerMs": 866.8389,
+  "initial": {
+   "documentJit": {
+    "Compiles": 716,
+    "Bytes": 33782,
+    "Ms": 204.1091
+   },
+   "fullJit": {
+    "Compiles": 75,
+    "Bytes": 3469,
+    "Ms": 17.497299999999996
+   },
+   "clock": false,
+   "document_ms": 267.3452,
+   "document_allocated_bytes": 301824,
+   "subsequent_build_ms": 41.0168,
+   "subsequent_build_allocated_bytes": 440336,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 7.3169,
+    "document_allocated_bytes": 173320,
+    "subsequent_build_ms": 18.2372,
+    "subsequent_build_allocated_bytes": 427288,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 8,
+     "Ms": 1.405399999999986
+    },
+    "clock": false,
+    "document_ms": 15.6594,
+    "document_allocated_bytes": 173016,
+    "subsequent_build_ms": 30.8153,
+    "subsequent_build_allocated_bytes": 437024,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.1225,
+    "document_allocated_bytes": 167552,
+    "subsequent_build_ms": 17.3467,
+    "subsequent_build_allocated_bytes": 450056,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 33,
+     "Bytes": 786,
+     "Ms": 14.27290000000005
+    },
+    "fullJit": {
+     "Compiles": 1,
+     "Bytes": 117,
+     "Ms": 1.2590999999999894
+    },
+    "clock": false,
+    "document_ms": 14.1158,
+    "document_allocated_bytes": 170696,
+    "subsequent_build_ms": 17.548,
+    "subsequent_build_allocated_bytes": 448984,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.084,
+    "document_allocated_bytes": 165840,
+    "subsequent_build_ms": 15.9888,
+    "subsequent_build_allocated_bytes": 489296,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.5212,
+    "document_allocated_bytes": 167112,
+    "subsequent_build_ms": 13.8167,
+    "subsequent_build_allocated_bytes": 447240,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "bind",
+  "rep": 4,
+  "position": 2,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 131.1236,
+  "genMs": 81.7789,
+  "compilerMs": 850.4656,
+  "initial": {
+   "documentJit": {
+    "Compiles": 718,
+    "Bytes": 33785,
+    "Ms": 134.03299999999996
+   },
+   "fullJit": {
+    "Compiles": 78,
+    "Bytes": 3493,
+    "Ms": 9.850500000000011
+   },
+   "clock": false,
+   "document_ms": 201.2513,
+   "document_allocated_bytes": 329624,
+   "subsequent_build_ms": 22.0739,
+   "subsequent_build_allocated_bytes": 430712,
+   "diagnostics": 0
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 4.3481,
+    "document_allocated_bytes": 174992,
+    "subsequent_build_ms": 10.4698,
+    "subsequent_build_allocated_bytes": 438944,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.2706,
+    "document_allocated_bytes": 174136,
+    "subsequent_build_ms": 20.334,
+    "subsequent_build_allocated_bytes": 431504,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.3309,
+    "document_allocated_bytes": 173320,
+    "subsequent_build_ms": 11.9027,
+    "subsequent_build_allocated_bytes": 455608,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 32,
+     "Bytes": 1328,
+     "Ms": 8.293300000000045
+    },
+    "fullJit": {
+     "Compiles": 39,
+     "Bytes": 1487,
+     "Ms": 19.055599999999913
+    },
+    "clock": false,
+    "document_ms": 9.5821,
+    "document_allocated_bytes": 178200,
+    "subsequent_build_ms": 16.7134,
+    "subsequent_build_allocated_bytes": 442312,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 9.07,
+    "document_allocated_bytes": 177344,
+    "subsequent_build_ms": 18.0583,
+    "subsequent_build_allocated_bytes": 462328,
+    "diagnostics": 0
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.671,
+    "document_allocated_bytes": 178344,
+    "subsequent_build_ms": 19.711,
+    "subsequent_build_allocated_bytes": 492656,
+    "diagnostics": 0
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "rc1",
+  "rep": 4,
+  "position": 3,
+  "sha256": "2c00b6ac73edea1cb34867f981726181c8bba36e11688e5712bbd95d6850d812",
+  "setupMs": 96.9334,
+  "genMs": 54.6035,
+  "compilerMs": 602.9473,
+  "initial": {
+   "documentJit": {
+    "Compiles": 967,
+    "Bytes": 109608,
+    "Ms": 363.444
+   },
+   "fullJit": {
+    "Compiles": 61,
+    "Bytes": 2696,
+    "Ms": 11.900800000000004
+   },
+   "clock": false,
+   "document_ms": 403.3036,
+   "document_allocated_bytes": 349040,
+   "subsequent_build_ms": 24.934,
+   "subsequent_build_allocated_bytes": 530704,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.0194,
+    "document_allocated_bytes": 198032,
+    "subsequent_build_ms": 22.1633,
+    "subsequent_build_allocated_bytes": 478664,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 8.2377,
+    "document_allocated_bytes": 196168,
+    "subsequent_build_ms": 18.8855,
+    "subsequent_build_allocated_bytes": 479720,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 19,
+     "Bytes": 1373,
+     "Ms": 15.913700000000063
+    },
+    "fullJit": {
+     "Compiles": 52,
+     "Bytes": 2050,
+     "Ms": 24.874499999999898
+    },
+    "clock": false,
+    "document_ms": 16.6189,
+    "document_allocated_bytes": 203096,
+    "subsequent_build_ms": 32.2936,
+    "subsequent_build_allocated_bytes": 504544,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 11.1074,
+    "document_allocated_bytes": 199680,
+    "subsequent_build_ms": 27.7167,
+    "subsequent_build_allocated_bytes": 483488,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 8,
+     "Bytes": 186,
+     "Ms": 2.578300000000013
+    },
+    "clock": false,
+    "document_ms": 15.4447,
+    "document_allocated_bytes": 202072,
+    "subsequent_build_ms": 32.0014,
+    "subsequent_build_allocated_bytes": 481144,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.1884,
+    "document_allocated_bytes": 201792,
+    "subsequent_build_ms": 33.8139,
+    "subsequent_build_allocated_bytes": 478288,
+    "diagnostics": 2
+   }
+  ]
+ },
+ {
+  "example": "orders",
+  "stage": "split",
+  "rep": 4,
+  "position": 4,
+  "sha256": "f055162d25819425f526e7edbed58b82265c17f11004f95e9ee9df85979970b4",
+  "setupMs": 126.969,
+  "genMs": 58.4693,
+  "compilerMs": 825.8521,
+  "initial": {
+   "documentJit": {
+    "Compiles": 975,
+    "Bytes": 73793,
+    "Ms": 240.27849999999995
+   },
+   "fullJit": {
+    "Compiles": 82,
+    "Bytes": 3900,
+    "Ms": 15.523300000000063
+   },
+   "clock": false,
+   "document_ms": 295.0877,
+   "document_allocated_bytes": 349816,
+   "subsequent_build_ms": 36.7188,
+   "subsequent_build_allocated_bytes": 481744,
+   "diagnostics": 2
+  },
+  "hot": [
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.5168,
+    "document_allocated_bytes": 202072,
+    "subsequent_build_ms": 13.3724,
+    "subsequent_build_allocated_bytes": 480320,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 10.9227,
+    "document_allocated_bytes": 199664,
+    "subsequent_build_ms": 19.6567,
+    "subsequent_build_allocated_bytes": 487704,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.8826,
+    "document_allocated_bytes": 202208,
+    "subsequent_build_ms": 31.4676,
+    "subsequent_build_allocated_bytes": 478352,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 1,
+     "Bytes": 66,
+     "Ms": 1.0997999999999593
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 13.308,
+    "document_allocated_bytes": 201720,
+    "subsequent_build_ms": 33.5937,
+    "subsequent_build_allocated_bytes": 477696,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 14.5825,
+    "document_allocated_bytes": 202112,
+    "subsequent_build_ms": 22.745,
+    "subsequent_build_allocated_bytes": 509464,
+    "diagnostics": 2
+   },
+   {
+    "documentJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "fullJit": {
+     "Compiles": 0,
+     "Bytes": 0,
+     "Ms": 0
+    },
+    "clock": false,
+    "document_ms": 12.831,
+    "document_allocated_bytes": 197632,
+    "subsequent_build_ms": 23.1415,
+    "subsequent_build_allocated_bytes": 484160,
+    "diagnostics": 2
+   }
+  ]
+ }
+]

@@ -1,0 +1,26 @@
+PASS External IL controls=21
+Purity 1.0.0-rc.1+7b4085b6d8bf61ef12ad0310bbf4e0bbe24f1b97c19f289e05de2c09a6ad3bff / Roslyn 5.12.0.0 / .NET 11.0.1
+Scope StructuralView M:Immutive.StructuralView.Engine.DisplayResourcePattern.Key(System.String,System.String,System.String,System.String,System.String) local PURE002
+Scope StructuralView M:Immutive.StructuralView.Engine.FieldPathEncoding.Encode(System.String) local PURE002
+Scope StructuralView M:Immutive.StructuralView.Engine.FieldSelectionSnapshot.RequireText(System.String) local PURE002
+Scope StructuralView M:Immutive.StructuralView.Engine.KnownScalarTypes.IsReportValueDefinition(System.String) local clean
+Scope StructuralView M:Immutive.StructuralView.Engine.KnownScalarTypes.Contains(System.String) local clean
+Scope StructuralView M:Immutive.StructuralView.Engine.MarkdownCellEncoding.Escape(System.String) local PURE002
+Scope StructuralView M:Immutive.StructuralView.Engine.InspectionDebugView.Clip(System.String) local PURE002
+Scope StructuralView M:Immutive.StructuralView.Engine.SharedCatalogGraph.Append(System.String,System.String) local clean
+Scope StructuralView M:Immutive.StructuralView.StructureLayout.Validate(Immutive.StructuralView.StructureTableShape) local PURE002
+PASS External IL keywordBody=within-subset keywordType=within-subset
+PASS SyntaxFacts reviewed=1 stale=1 assumed=1 mvid=a5ad2489-3eb3-4320-a49e-7699aa8cc747
+Scope Immutive.Immutability M:Immutive.Immutability.ImmutabilityAnalyzer.Finding.Identifier(System.String) Microsoft.CodeAnalysis.CSharp/M:Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(System.String) PURE003
+Scope BusinessDataManagement M:Model.Fits(System.Int32,System.Int32,System.Int32) local clean
+Scope ConfigurationEditor M:Model.Ordered(System.Int32,System.Int32) local clean
+Scope ConfigurationEditor M:Model.Fits(System.Int32,System.Int32) local clean
+Scope ConfigurationEditor M:Model.ValidName(System.String) local PURE002
+Scope FactorySimulator M:Model.Ordered(System.Int32,System.Int32) local clean
+Scope FactorySimulator M:Model.Fits(System.Int32,System.Int32,System.Int32) local clean
+Scope FactorySimulator M:Model.ValidText(System.String,System.Int32) local PURE002
+Transfer DisplaySource total=2 clean=2 effect=0 risk=0 unknown=0
+Transfer DisplayDll total=2 clean=0 effect=0 risk=0 unknown=2
+Offline Display.dll Pressed=within-subset Number=signature
+PASS Controls clock=17 guid=17 mutable=17 indirect=17
+PASS Field checked 17 injected clock reads

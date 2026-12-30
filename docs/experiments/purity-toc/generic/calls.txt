@@ -1,0 +1,14 @@
+1.0.0-rc.1 ['PURE001', 'PURE001', 'PURE001', 'PURE001', 'PURE002', 'PURE001', 'PURE001', 'PURE001', 'PURE001', 'PURE001', 'clean', 'PURE001']
+1.0.0-rc.2 ['clean', 'PURE001', 'PURE001', 'PURE001', 'PURE002', 'PURE001', 'clean', 'PURE001', 'clean', 'clean', 'clean', 'PURE001']
+stored PURE001 clean
+live PURE001 PURE001
+runtime PURE001 PURE001
+eager PURE001 PURE001
+risk PURE002 PURE002
+pair PURE001 PURE001
+relay PURE001 clean
+relay_runtime PURE001 PURE001
+guard PURE001 clean
+shortcircuit PURE001 clean
+both_pure clean clean
+live_named PURE001 PURE001

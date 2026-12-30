@@ -1,0 +1,529 @@
+{
+  "package": "Immutive.Purity",
+  "version": "1.0.0-rc.2",
+  "package_sha256": "c1cddac003b8635c2a61dd4c03fc1121a6c92b0ce1cd16134d529051fe46e7d0",
+  "commit": "26f6875470a52ff474ab5974cfa486cdc37900901156bfbed0a196d65adf8ef2",
+  "package_bytes": 159319,
+  "inventory": {
+    "bytes": 159319,
+    "license": "MIT",
+    "assets": [
+      "analyzers/dotnet/cs/Immutive.Purity.Analyzers.dll",
+      "analyzers/dotnet/cs/Immutive.Purity.CodeFixes.dll"
+    ],
+    "dependencies": []
+  },
+  "field": {
+    "total": 17,
+    "clean": 8,
+    "effect": 0,
+    "risk": 8,
+    "unknown": 1,
+    "verified": 16,
+    "transfers": {
+      "LegacyOrders": {
+        "total": 5,
+        "clean": 1,
+        "effect": 0,
+        "risk": 1,
+        "unknown": 3,
+        "verified": 2
+      },
+      "LegacyOrdersOptIn": {
+        "total": 5,
+        "clean": 3,
+        "effect": 0,
+        "risk": 2,
+        "unknown": 0,
+        "verified": 5
+      },
+      "Playground": {
+        "total": 2,
+        "clean": 2,
+        "effect": 0,
+        "risk": 0,
+        "unknown": 0,
+        "verified": 2
+      },
+      "DisplaySource": {
+        "total": 2,
+        "clean": 2,
+        "effect": 0,
+        "risk": 0,
+        "unknown": 0,
+        "verified": 2
+      },
+      "DisplayDll": {
+        "total": 2,
+        "clean": 0,
+        "effect": 0,
+        "risk": 0,
+        "unknown": 2,
+        "verified": 0
+      }
+    },
+    "syntax_facts": "PASS SyntaxFacts reviewed=1 stale=1 assumed=1 mvid=a5ad2489-3eb3-4320-a49e-7699aa8cc747",
+    "controls": 68,
+    "cohorts": {
+      "local": {
+        "total": 16,
+        "clean": 8,
+        "risk": 8,
+        "effect": 0,
+        "unknown": 0,
+        "verified": 16
+      },
+      "external": {
+        "total": 1,
+        "clean": 0,
+        "risk": 0,
+        "effect": 0,
+        "unknown": 1,
+        "verified": 0
+      }
+    },
+    "trust": {
+      "offline": "within-subset",
+      "valid_pin": "PURE005",
+      "stale_pin": [
+        "PURE004",
+        "PURE003"
+      ]
+    }
+  },
+  "coverage": [
+    {
+      "component": "Analyzer + generator + code fix (.NET 10)",
+      "lines": [
+        2942,
+        3032
+      ],
+      "branches": [
+        6954,
+        8092
+      ]
+    }
+  ],
+  "environment": {
+    "os": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "sdk": "11.0.101",
+    "target": "net10.0 / net11.0"
+  },
+  "checks": [
+    {
+      "id": "source-link",
+      "status": "pass",
+      "evidence": "PackageProof / embedded PDB / both DLLs"
+    },
+    {
+      "id": "consumer",
+      "status": "pass",
+      "evidence": "DeliveryRules + ShippingRules + InvoiceRules + ReplayRules + ValueCollections / .NET 10, 11"
+    },
+    {
+      "id": "tests",
+      "status": "pass",
+      "evidence": "net10.0.log + net11.0.log / package DLLs"
+    },
+    {
+      "id": "effects",
+      "status": "pass",
+      "evidence": "field.log / 68 injected effects at exact source locations"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "package_over_baseline_8",
+      "value": 0.99546,
+      "unit": "x"
+    },
+    {
+      "name": "cpu_package_over_baseline_8",
+      "value": 0.98021,
+      "unit": "x"
+    },
+    {
+      "name": "rss_package_over_baseline_8",
+      "value": 0.90715,
+      "unit": "x"
+    },
+    {
+      "name": "baseline_over_control_8",
+      "value": 1.08422,
+      "unit": "x"
+    },
+    {
+      "name": "cpu_baseline_over_control_8",
+      "value": 1.13086,
+      "unit": "x"
+    },
+    {
+      "name": "rss_baseline_over_control_8",
+      "value": 1.14614,
+      "unit": "x"
+    },
+    {
+      "name": "consumer_dll_8",
+      "value": 13312,
+      "unit": "B"
+    },
+    {
+      "name": "paired_build_ratio_8",
+      "value": 1.05459,
+      "unit": "x"
+    },
+    {
+      "name": "paired_cpu_ratio_8",
+      "value": 1.10182,
+      "unit": "x"
+    },
+    {
+      "name": "paired_rss_ratio_8",
+      "value": 1.03968,
+      "unit": "x"
+    },
+    {
+      "name": "initial_document_8",
+      "value": 292.6874,
+      "unit": "ms"
+    },
+    {
+      "name": "initial_document_allocation_8",
+      "value": 391304,
+      "unit": "B"
+    },
+    {
+      "name": "initial_full_8",
+      "value": 41.1238,
+      "unit": "ms"
+    },
+    {
+      "name": "initial_full_allocation_8",
+      "value": 1121808,
+      "unit": "B"
+    },
+    {
+      "name": "document_median_8",
+      "value": 14.57505,
+      "unit": "ms"
+    },
+    {
+      "name": "document_allocation_median_8",
+      "value": 189456.0,
+      "unit": "B"
+    },
+    {
+      "name": "full_median_8",
+      "value": 29.5962,
+      "unit": "ms"
+    },
+    {
+      "name": "full_allocation_median_8",
+      "value": 1133048.0,
+      "unit": "B"
+    },
+    {
+      "name": "generated_source_8",
+      "value": 3303,
+      "unit": "B"
+    },
+    {
+      "name": "consumer_il_8",
+      "value": 2392,
+      "unit": "B"
+    },
+    {
+      "name": "package_over_baseline",
+      "value": 0.9744,
+      "unit": "x"
+    },
+    {
+      "name": "cpu_package_over_baseline",
+      "value": 0.95026,
+      "unit": "x"
+    },
+    {
+      "name": "rss_package_over_baseline",
+      "value": 0.91856,
+      "unit": "x"
+    },
+    {
+      "name": "baseline_over_control",
+      "value": 0.99808,
+      "unit": "x"
+    },
+    {
+      "name": "cpu_baseline_over_control",
+      "value": 1.07481,
+      "unit": "x"
+    },
+    {
+      "name": "rss_baseline_over_control",
+      "value": 1.1233,
+      "unit": "x"
+    },
+    {
+      "name": "consumer_dll",
+      "value": 74240,
+      "unit": "B"
+    },
+    {
+      "name": "paired_build_ratio",
+      "value": 0.87606,
+      "unit": "x"
+    },
+    {
+      "name": "paired_cpu_ratio",
+      "value": 0.9354,
+      "unit": "x"
+    },
+    {
+      "name": "paired_rss_ratio",
+      "value": 1.03792,
+      "unit": "x"
+    },
+    {
+      "name": "initial_document",
+      "value": 491.2971,
+      "unit": "ms"
+    },
+    {
+      "name": "initial_document_allocation",
+      "value": 472736,
+      "unit": "B"
+    },
+    {
+      "name": "initial_full",
+      "value": 414.0396,
+      "unit": "ms"
+    },
+    {
+      "name": "initial_full_allocation",
+      "value": 13415240,
+      "unit": "B"
+    },
+    {
+      "name": "document_median",
+      "value": 22.09325,
+      "unit": "ms"
+    },
+    {
+      "name": "document_allocation_median",
+      "value": 260148.0,
+      "unit": "B"
+    },
+    {
+      "name": "full_median",
+      "value": 373.9118,
+      "unit": "ms"
+    },
+    {
+      "name": "full_allocation_median",
+      "value": 13614548.0,
+      "unit": "B"
+    },
+    {
+      "name": "generated_source",
+      "value": 3303,
+      "unit": "B"
+    },
+    {
+      "name": "consumer_il",
+      "value": 27951,
+      "unit": "B"
+    },
+    {
+      "name": "package_over_baseline_legacy",
+      "value": 0.88966,
+      "unit": "x"
+    },
+    {
+      "name": "cpu_package_over_baseline_legacy",
+      "value": 0.87287,
+      "unit": "x"
+    },
+    {
+      "name": "rss_package_over_baseline_legacy",
+      "value": 0.90346,
+      "unit": "x"
+    },
+    {
+      "name": "baseline_over_control_legacy",
+      "value": 1.14255,
+      "unit": "x"
+    },
+    {
+      "name": "cpu_baseline_over_control_legacy",
+      "value": 1.19488,
+      "unit": "x"
+    },
+    {
+      "name": "rss_baseline_over_control_legacy",
+      "value": 1.1249,
+      "unit": "x"
+    },
+    {
+      "name": "consumer_dll_legacy",
+      "value": 7168,
+      "unit": "B"
+    },
+    {
+      "name": "paired_build_ratio_legacy",
+      "value": 1.02138,
+      "unit": "x"
+    },
+    {
+      "name": "paired_cpu_ratio_legacy",
+      "value": 1.04881,
+      "unit": "x"
+    },
+    {
+      "name": "paired_rss_ratio_legacy",
+      "value": 1.02301,
+      "unit": "x"
+    },
+    {
+      "name": "initial_document_legacy",
+      "value": 441.6101,
+      "unit": "ms"
+    },
+    {
+      "name": "initial_document_allocation_legacy",
+      "value": 425560,
+      "unit": "B"
+    },
+    {
+      "name": "initial_full_legacy",
+      "value": 36.9686,
+      "unit": "ms"
+    },
+    {
+      "name": "initial_full_allocation_legacy",
+      "value": 496104,
+      "unit": "B"
+    },
+    {
+      "name": "document_median_legacy",
+      "value": 14.4004,
+      "unit": "ms"
+    },
+    {
+      "name": "document_allocation_median_legacy",
+      "value": 202716.0,
+      "unit": "B"
+    },
+    {
+      "name": "full_median_legacy",
+      "value": 22.8299,
+      "unit": "ms"
+    },
+    {
+      "name": "full_allocation_median_legacy",
+      "value": 508532.0,
+      "unit": "B"
+    }
+  ],
+  "limitations": [
+    "選定した静的な計算で副作用を検証できたのは 16/17 件。診断なし 8、例外の可能性 8、副作用 0、未確認 1。",
+    "4製品と業務例3件の選定分。全メソッドの適用率や誤診断率は示しません。仮定による判断は含みません。",
+    "同じソースで調べた4製品の通常メソッド 1972 件のうち、未確認は 1932 件。検査対象外の署名などを含みます。1件ごとの主な理由は census.json を参照してください。",
+    "キーワード検索は実装 DLL の本体と型初期化を別途確認。明示した仮定に PURE005、古い宣言に PURE004、呼び出しに PURE003 を確認。",
+    "PASS SyntaxFacts reviewed=1 stale=1 assumed=1 mvid=a5ad2489-3eb3-4320-a49e-7699aa8cc747",
+    "LegacyOrders で副作用を検証できたのは 2/5 件。既存17件とは別に集計。",
+    "LegacyOrdersOptIn で副作用を検証できたのは 5/5 件。既存17件とは別に集計。",
+    "Playground で副作用を検証できたのは 2/2 件。既存17件とは別に集計。",
+    "DisplaySource で副作用を検証できたのは 2/2 件。既存17件とは別に集計。",
+    "DisplayDll で副作用を検証できたのは 0/2 件。既存17件とは別に集計。",
+    "SDK 10.0.405 で復元後に順序を入れ替えて 6 組を再ビルド。末尾 _8 は8呼び出し、_legacy は受注例、他は128呼び出し。比率は各組の比の中央値。復元後の初回ビルドは別途 performance.json の initial_build に記録。",
+    "ビルドの CPU 時間は Linux wait4 のユーザー時間とシステム時間の和。RSS はプロセスごとの最大値。10% の目標は経過時間の導入後÷導入前で判定。",
+    "Roslyn の1文書と続く全体の診断は、予熱3回の初回と予熱後の6編集の中央値を別に記録。コンパイルの準備は除外。割当はプロセス全体。IDE の操作時間、実行中の取消応答、一般のプロジェクトでの上限は未確認。",
+    "rc.1 の選定分は 16/17 件。同じ4製品の未確認は 1935 件。受注例は全条件で Immutability を使用。両版で既定の重大度と例外の診断位置を確認。"
+  ],
+  "baseline": {
+    "version": "1.0.0-rc.1",
+    "package_sha256": "6b17961f153dd11ef1ddffd7b4eaff3ee028dd3b4a4ca7dfc67bc17f89d57821",
+    "commit": "7b4085b6d8bf61ef12ad0310bbf4e0bbe24f1b97c19f289e05de2c09a6ad3bff",
+    "field": {
+      "total": 17,
+      "clean": 8,
+      "effect": 0,
+      "risk": 8,
+      "unknown": 1,
+      "verified": 16,
+      "transfers": {
+        "LegacyOrders": {
+          "total": 5,
+          "clean": 1,
+          "effect": 0,
+          "risk": 1,
+          "unknown": 3,
+          "verified": 2
+        },
+        "LegacyOrdersOptIn": {
+          "total": 5,
+          "clean": 3,
+          "effect": 0,
+          "risk": 2,
+          "unknown": 0,
+          "verified": 5
+        },
+        "Playground": {
+          "total": 2,
+          "clean": 2,
+          "effect": 0,
+          "risk": 0,
+          "unknown": 0,
+          "verified": 2
+        },
+        "DisplaySource": {
+          "total": 2,
+          "clean": 2,
+          "effect": 0,
+          "risk": 0,
+          "unknown": 0,
+          "verified": 2
+        },
+        "DisplayDll": {
+          "total": 2,
+          "clean": 0,
+          "effect": 0,
+          "risk": 0,
+          "unknown": 2,
+          "verified": 0
+        }
+      },
+      "syntax_facts": "PASS SyntaxFacts reviewed=1 stale=1 assumed=1 mvid=a5ad2489-3eb3-4320-a49e-7699aa8cc747",
+      "controls": 68,
+      "cohorts": {
+        "local": {
+          "total": 16,
+          "clean": 8,
+          "risk": 8,
+          "effect": 0,
+          "unknown": 0,
+          "verified": 16
+        },
+        "external": {
+          "total": 1,
+          "clean": 0,
+          "risk": 0,
+          "effect": 0,
+          "unknown": 1,
+          "verified": 0
+        }
+      },
+      "trust": {
+        "offline": "within-subset",
+        "valid_pin": "PURE005",
+        "stale_pin": [
+          "PURE004",
+          "PURE003"
+        ]
+      }
+    }
+  },
+  "targets": {
+    "field_95": false,
+    "build_10": true
+  }
+}
