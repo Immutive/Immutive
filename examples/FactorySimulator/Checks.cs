@@ -24,6 +24,7 @@ internal static class Checks
         SharedEdits();
         PendingEdits();
         PartialApplication();
+        SubtreeSnapshots();
         DiagnosticTargets();
         BreakTargets();
         ProductRename();
@@ -489,6 +490,45 @@ internal static class Checks
             subtree.Committed.Rates.Single(r => r.Id == 1).Speed == 120m && subtree.Read(new("Machines", 2, "Uptime")) == "bad",
             "Applying an equipment subtree includes its speed dictionary and retains another equipment's invalid input");
         Require(Factory.Calculate(subtree.Committed) is { Output: 52800m, Energy: 136m }, "Only the selected subtree changes accepted KPIs");
+    }
+
+    private static void SubtreeSnapshots()
+    {
+        foreach (int count in new[] { 2, 256 })
+        {
+            var ids = Enumerable.Range(1, count).ToArray();
+            var draft = Factory.Sample() with
+            {
+                Steps = [new(1, 1, "Mix")],
+                Machines = [.. ids.Select(id => new MachineRow(id, 1, "Machine", 100m, 1m))],
+                Products = [new(1, "A", "One"), new(2, "B", "Two")],
+                Rates = [.. ids.Select(id => new RateRow(id, id, "A", 1m)),
+                         .. ids.Reverse().Select(id => new RateRow(count + id, id, "B", 2m))]
+            };
+            var e = new Editor(draft);
+            var machine = new Cell("Machines", 1, "");
+            var other = new Cell("Rates", 2, "Speed");
+            e.Set(other, "bad");
+            e.Set(new("Shifts", 1, "End"), "1080");
+            e.Remove("Rates", count + 1);
+            Require(e.Apply(machine) && e.Committed.Rates.SequenceEqual(draft.Rates.RemoveAt(2 * count - 1)) &&
+                e.Committed.Shifts[0].End == 1020 && e.Held && e.Read(other) == "bad" && e.Pending.Count == 2,
+                "Remove a committed child even when its parent survives and other tables reuse the ID");
+            Require(e.Undo() && e.Committed.Rates.Length == 2 * count && e.Redo() &&
+                e.Committed.Rates.Length == 2 * count - 1, "Restore both snapshots");
+            int added = e.Add("Rates", 1);
+            Require(e.Apply(machine) && e.Committed.Rates.Length == 2 * count &&
+                e.Committed.Rates[^1] == new RateRow(added, 1, "B", 100m) && e.Read(other) == "bad",
+                "Include a new child absent from the committed snapshot");
+            e.Remove("Rates", 1);
+            Require(!e.Apply(machine) && e.Conflicts.Any(p => p.Table == "Machines" && p.Id == 1) &&
+                e.Committed.Rates[0] == draft.Rates[0], "A missing required speed blocks the whole subtree");
+            Require(e.Undo(), "Revert removal");
+            e.Remove("Breaks", 1);
+            Require(!e.CanRedo && e.Apply(new("Shifts", 1, "")) && e.Committed.Breaks.IsEmpty &&
+                e.Committed.Shifts[0].End == 1080 && e.Pending.Count == 1 && e.Pending.ContainsKey(other),
+                "The new branch commits the shift and its break deletion while preserving an invalid rate");
+        }
     }
 
     private static void ProductRename()

@@ -13,6 +13,8 @@ Open [Factory Simulator](https://immutive.github.io/Immutive/examples/factory-si
 3. Apply a valid field or subtree while another field has an invalid input. Only the selected changes enter the committed settings. Other pending inputs remain. Use **Apply branch** on the parent line to commit step order. **Apply all** writes nothing while errors remain.
 4. In **Products**, rename a product code together with its line and rate references. Undo and Redo restore the complete operation. **Schedule** edits shifts and breaks. Switching Japanese/English preserves values, input text and history.
 
+For example, change the filling speed to 120 and leave an invalid speed on the packing machine. Apply the filling machine branch. Its speed is saved and the invalid packing input stays in the draft. Each partial apply checks children in both the committed settings and the draft, so removing or adding a speed is part of the machine change. The complete proposed configuration is still validated.
+
 In Tree, remove the filler and select the warning for the step with no machine. Focus moves to the control for adding a machine to that step. Use **Undo** to restore the filler. A conflict labelled **Only when applying separately** arises from applying just part of the draft. Review the related changes and apply them together.
 
 ## Review pending changes
