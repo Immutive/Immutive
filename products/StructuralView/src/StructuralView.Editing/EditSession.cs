@@ -13,6 +13,14 @@ public sealed record EditProblem(string Target, string Message, bool Warning = f
     public string GetMessage(System.Globalization.CultureInfo language) => Text?.Read(language) ?? Message;
 }
 
+/// <summary>An opaque point in one draft. It retains neither the editor nor the model.</summary>
+public readonly struct EditCheckpoint
+{
+    internal EditCheckpoint(EditTracking tracking, long revision) => (Tracking, Revision) = (tracking, revision);
+    internal EditTracking? Tracking { get; }
+    internal long Revision { get; }
+}
+
 /// <summary>One serialized writer. Observers run on the notifying thread and own their subscriptions.</summary>
 public partial class EditSession<T, TFields> where T : class
 {
@@ -111,6 +119,25 @@ public partial class EditSession<T, TFields> where T : class
     public T Original { get; private set; }
     /// <summary>Typed access to the current draft.</summary>
     public TFields Fields => fields(Root);
+    /// <summary>Mark the current draft. Returns an unusable checkpoint during a batch, save, pending external update or input conversion error.</summary>
+    public EditCheckpoint CaptureCheckpoint()
+    {
+        if (draft.Batching || draft.Saving || ExternalUpdate != null) return default;
+        // Failed conversions and structural edits end tracking. Only the first capture
+        // after such a boundary needs to check the sparse draft for unconverted input.
+        if (draft.Tracking == null)
+        {
+            if (HasInvalidInput) return default;
+            draft.Tracking = new();
+        }
+        return new(draft.Tracking, draft.Revision);
+    }
+
+    /// <summary>Return the schema field ID after exactly one field edit since the checkpoint, or null if unknown. The ID identifies a column across rows.</summary>
+    public string? GetSingleChangedFieldId(EditCheckpoint since) =>
+        draft.Tracking is { } current && current == since.Tracking && draft.Revision == since.Revision + 1
+            ? current.FieldId : null;
+
     /// <summary>Whether the draft contains pending changes.</summary>
     public bool HasChanges => draft.Root?.Changed == true;
     /// <summary>Whether any input text still needs conversion.</summary>
@@ -192,7 +219,7 @@ public partial class EditSession<T, TFields> where T : class
         completed = null;
         cleanRows?.Clear();
         previewRules?.Clear();
-        draft.Revision++;
+        draft.Advance();
         InvalidateCheck();
         Notify();
     }
@@ -231,6 +258,8 @@ public partial class EditSession<T, TFields> where T : class
         var revision = draft.Revision;
         draft.BatchEdited = false;
         draft.BatchNotify = false;
+        // Even rollback restores a revision that a later edit can reuse.
+        draft.Tracking = null;
         draft.Batching = true;
         try { update(Fields); }
         catch
@@ -302,6 +331,7 @@ public partial class EditSession<T, TFields> where T : class
         if (!HasChanges || HasInvalidInput || ExternalUpdate != null ||
             !AsyncCheckReady ||
             remoteProblems.Any(p => !p.Warning || !confirmed)) return false;
+        draft.Tracking = null;
         draft.Saving = true;
         try
         {

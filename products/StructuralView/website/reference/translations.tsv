@@ -959,3 +959,6 @@ For generated code. Copies the member names in argument order.	生成コード�
 Diagnostic code. Multiple declarations can have the same code and members.	診断のコードです。複数の宣言が同じコードと対象項目を持つことがあります。
 Declared inputs in argument order, not a list of fields the caller can edit.	宣言した入力項目を引数の順で返します。編集権限はアプリで確認します。
 True for success, false for failure, null when a required reference prevents this rule from running.	成立は true、違反は false、必須の参照が null でこの規則を実行できないときは null を返します。
+An opaque point in one draft. It retains neither the editor nor the model.	一つの下書き内の時点を示す目印です。エディターもモデルも保持しません。
+Mark the current draft. Returns an unusable checkpoint during a batch, save, pending external update or input conversion error.	現在の下書きの目印を取得します。一括操作中、保存中、外部更新の保留中、未変換の入力があるときは、変更の特定に使えない目印を返します。
+Return the schema field ID after exactly one field edit since the checkpoint, or null if unknown. The ID identifies a column across rows.	目印を取得してから項目を 1 回だけ編集した場合にスキーマの項目 ID を返します。特定できない場合は null です。表では項目 ID が全行に共通する列を示します。

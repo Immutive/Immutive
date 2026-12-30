@@ -68,7 +68,7 @@ public sealed class EditField<T>
     /// <summary>Replace the draft value. A value equal to the original under the schema comparer reverts the edit.</summary>
     public void Set(T value)
     {
-        var path = cursor.CheckField(id);
+        var (path, field) = cursor.CheckField(id);
         // Reading a column does not need a comparison rule. Reuse the path checked for writing.
         comparer ??= cursor.Draft.Context.EditComparer<T>(path);
         if (comparer.Equals(OriginalValue, value)) { Revert(); return; }
@@ -81,7 +81,7 @@ public sealed class EditField<T>
         }
         node.Invalid?.Remove(index);
         (node.Values ??= new())[index] = value;
-        cursor.Draft.Publish();
+        cursor.Draft.Publish(field);
     }
 
     // A failed conversion preserves the previous typed value for dependent views.
@@ -108,14 +108,14 @@ public sealed class EditField<T>
     /// <summary>Remove both the typed change and any invalid input for this field.</summary>
     public void Revert()
     {
-        cursor.CheckField(id);
+        var field = cursor.CheckField(id).Field;
         var node = cursor.Find();
         if (node is null) return;
         bool changed = node.Values?.Remove(index) == true;
         if (node.Invalid?.Remove(index) == true || changed)
         {
             cursor.Prune();
-            cursor.Draft.Publish();
+            cursor.Draft.Publish(field);
         }
     }
 }

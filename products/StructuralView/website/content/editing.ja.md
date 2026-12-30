@@ -96,6 +96,16 @@
 
 更新時は同じ版の生成器でモデルのプロジェクトを再ビルドします。以前の生成コードでは経路から編集項目を特定できません。特定できない経路が一つでもあれば、全体で本文を伏せた診断 1 件になります。権限上案内できるセルを特定できなければ移動を控えます。
 
+### 上限だけを変更したか確かめる {#checkpoint}
+
+[EditTour.cs]({{github}}/website/sample/EditTour.cs) では、キューへの割当は合計 **8 枠** です。割当だけを集計する表示なら、上限だけが変わったときに合計をそのまま使えます。
+
+{{code:editCheckpoint}}
+
+`onlyCapacity` は **true** です。上限の検査には新しい値を使います。続けてキュー 41 の割当も変えると、同じ[目印](../api/editing-editcheckpoint/)に対して [`GetSingleChangedFieldId`](../api/editing-editsession-2/#member-getsinglechangedfieldid) は `null` を返します。
+
+再利用したい結果と一緒に[目印を取得](../api/editing-editsession-2/#member-capturecheckpoint)します。`null` なら通常どおり計算します。変更がないとき、複数回の変更、未変換の入力、一括操作、Undo・Redo、`Refresh()` の後などが該当します。表の項目 ID は全行に共通する列を示します。検証結果や外部条件は別に確認してください。
+
 ## 整数ミリ秒を秒で入力する {#units}
 
 **1,500 ms を 1.5 s と表示し、2.25 s と入力すると下書きに 2,250 ms が入ります。** 原本は 1,500 ms のままです。表示する値と保存する値の型が違う場合は、[EditConversions](../api/editing-editconversions/) に順変換と逆変換を登録します。書式は表示のときだけ適用します。
