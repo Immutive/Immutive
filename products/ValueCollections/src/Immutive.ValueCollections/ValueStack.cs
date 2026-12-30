@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Collections;
+using System.Threading;
 
 namespace Immutive.ValueCollections;
 
@@ -9,7 +10,10 @@ public sealed class ValueStack<T> : IValueStack<T>, IEquatable<ValueStack<T>>
 {
     private readonly T item = default!;
     private readonly ValueStack<T>? tail;
-    private HashCache hashCache;
+    // Count never goes negative. Its sign bit publishes the cached hash, so
+    // each shared node needs no separate ready field and zero is cacheable.
+    private int countAndHashReady;
+    private int cachedHash;
     /// <summary>Gets the element equality comparer; its reference identity is part of the value domain.</summary>
     public IEqualityComparer<T> ElementComparer { get; }
     private ValueStack(IEqualityComparer<T> comparer) => ElementComparer = comparer;
@@ -17,7 +21,7 @@ public sealed class ValueStack<T> : IValueStack<T>, IEquatable<ValueStack<T>>
     {
         this.item = item;
         this.tail = tail;
-        Count = checked(tail.Count + 1);
+        countAndHashReady = checked(tail.Count + 1);
         ElementComparer = tail.ElementComparer;
     }
 
@@ -29,22 +33,22 @@ public sealed class ValueStack<T> : IValueStack<T>, IEquatable<ValueStack<T>>
         ElementComparer = comparer ?? (items as IValueSequence<T>)?.ElementComparer ?? EqualityComparer<T>.Default;
         if (items is ValueStack<T> stack && ReferenceEquals(ElementComparer, stack.ElementComparer))
         {
-            item = stack.item; tail = stack.tail; Count = stack.Count;
+            item = stack.item; tail = stack.tail; countAndHashReady = stack.Count;
             return;
         }
         var values = items.ToArray();
         if (values.Length == 0) return;
         var current = ReferenceEquals(ElementComparer, EqualityComparer<T>.Default) ? Empty : new ValueStack<T>(ElementComparer);
         for (int i = values.Length - 1; i > 0; i--) current = current.Push(values[i]);
-        item = values[0]; tail = current; Count = values.Length;
+        item = values[0]; tail = current; countAndHashReady = values.Length;
     }
 
     /// <summary>Gets the empty snapshot with default comparison policies.</summary>
     public static ValueStack<T> Empty { get; } = new(EqualityComparer<T>.Default);
     /// <summary>Gets the number of elements or entries.</summary>
-    public int Count { get; }
+    public int Count => countAndHashReady & int.MaxValue;
     /// <summary>Gets whether this collection contains no elements.</summary>
-    public bool IsEmpty => Count == 0;
+    public bool IsEmpty => tail is null;
     /// <summary>Returns the next element without removing it; throws if empty.</summary>
     public T Peek() => !IsEmpty ? item : throw new InvalidOperationException("Empty stack.");
     /// <summary>Returns a new stack with the specified element on top.</summary>
@@ -90,13 +94,19 @@ public sealed class ValueStack<T> : IValueStack<T>, IEquatable<ValueStack<T>>
     /// <summary>Returns the cached process-local content hash; equal values have equal hashes.</summary>
     public override int GetHashCode()
     {
-        if (hashCache.TryGet(out int hash)) return hash;
+        int count = Volatile.Read(ref countAndHashReady);
+        if (count < 0) return cachedHash;
         // Exactly the same algorithm as ValueEquality.OrderedHash for cross-storage equality.
         var comparer = ElementComparer;
-        var builder = ValueEquality.StartOrderedHash(Count, comparer);
+        var builder = ValueEquality.StartOrderedHash(count, comparer);
         for (var node = this; !node.IsEmpty; node = node.tail!)
             builder.Add(node.item is null ? 0 : comparer.GetHashCode(node.item));
-        return hashCache.Store(builder.ToHashCode());
+        // Concurrent computations produce the same hash for stable elements.
+        // Publish only after all comparer calls have succeeded.
+        int hash = builder.ToHashCode();
+        cachedHash = hash;
+        Volatile.Write(ref countAndHashReady, count | int.MinValue);
+        return hash;
     }
 
     /// <summary>Tests value equality of two snapshots, including null.</summary>
