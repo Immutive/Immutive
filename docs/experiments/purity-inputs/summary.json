@@ -1,0 +1,374 @@
+{
+  "Roslyn": "5.12.0.0",
+  "Runtime": "11.0.1",
+  "Baseline": {
+    "Analyzer": "1.0.0-beta.4+aa67eade4874daa3b3b8b9128e197a987f5bb44918c5bc0eb61cdce0ef73850f",
+    "Total": 1966,
+    "Unknown": 1950,
+    "Reasons": {
+      "unsupported signature or dispatch": 1479,
+      "type initialization may have effects": 467,
+      "unsupported Throw": 2,
+      "unsupported VariableDeclarator": 1,
+      "external implementation unavailable in this compilation": 1
+    },
+    "SignatureDetails": {
+      "parameter": 907,
+      "generic method constraints or shape": 256,
+      "receiver is not a verified read-only input": 282,
+      "by-reference parameter": 11,
+      "virtual or abstract member": 13,
+      "result is not a verified value": 10
+    },
+    "SignatureShapes": {
+      "instance": 350,
+      "non-scalar-input": 128,
+      "generic-method": 413,
+      "generic-owner": 485,
+      "by-reference": 80,
+      "virtual": 18,
+      "non-scalar-result": 5
+    },
+    "Status": {
+      "PURE003": 1950,
+      "PURE002": 12,
+      "clean": 4
+    },
+    "OverlappingFeatures": {
+      "instance": 1064,
+      "non-scalar-input": 1171,
+      "non-scalar-result": 976,
+      "generic-method": 463,
+      "generic-owner": 701,
+      "by-reference": 84,
+      "void": 214,
+      "virtual": 18
+    },
+    "SeveralFeatures": 1397,
+    "Projects": {
+      "Immutive.Immutability": {
+        "unsupported signature or dispatch": 7,
+        "external implementation unavailable in this compilation": 1,
+        "type initialization may have effects": 10
+      },
+      "Immutive.Invariants": {
+        "unsupported signature or dispatch": 6,
+        "type initialization may have effects": 5
+      },
+      "Immutive.ValueCollections": {
+        "unsupported signature or dispatch": 273,
+        "PURE002": 3,
+        "type initialization may have effects": 299,
+        "unsupported Throw": 1
+      },
+      "StructuralView": {
+        "PURE002": 9,
+        "type initialization may have effects": 153,
+        "unsupported signature or dispatch": 1193,
+        "unsupported Throw": 1,
+        "clean": 4,
+        "unsupported VariableDeclarator": 1
+      }
+    }
+  },
+  "Candidate": {
+    "Analyzer": "1.0.0-beta.5+903f3e5529286c4ccb6ac16f1e0ba128e994d1a3cadff8f13ea1599cec6f1d14",
+    "Total": 1966,
+    "Unknown": 1942,
+    "Reasons": {
+      "unsupported signature or dispatch": 1463,
+      "type initialization may have effects": 467,
+      "unsupported Throw": 2,
+      "unsupported VariableDeclarator": 1,
+      "unsupported Invocation": 6,
+      "no source constructor in this compilation": 1,
+      "external implementation unavailable in this compilation": 1,
+      "unsupported IsPattern": 1
+    },
+    "SignatureDetails": {
+      "parameter": 900,
+      "generic method constraints or shape": 256,
+      "receiver is not a verified read-only input": 273,
+      "by-reference parameter": 11,
+      "virtual or abstract member": 13,
+      "result is not a verified value": 10
+    },
+    "SignatureShapes": {
+      "instance": 339,
+      "non-scalar-input": 127,
+      "generic-method": 412,
+      "generic-owner": 482,
+      "by-reference": 80,
+      "virtual": 18,
+      "non-scalar-result": 5
+    },
+    "Status": {
+      "PURE003": 1942,
+      "PURE002": 15,
+      "clean": 9
+    },
+    "OverlappingFeatures": {
+      "instance": 1051,
+      "non-scalar-input": 1168,
+      "non-scalar-result": 976,
+      "generic-method": 462,
+      "generic-owner": 698,
+      "by-reference": 84,
+      "void": 211,
+      "virtual": 18
+    },
+    "SeveralFeatures": 1392,
+    "Projects": {
+      "Immutive.Immutability": {
+        "unsupported signature or dispatch": 6,
+        "external implementation unavailable in this compilation": 1,
+        "unsupported IsPattern": 1,
+        "type initialization may have effects": 10
+      },
+      "Immutive.Invariants": {
+        "unsupported signature or dispatch": 6,
+        "type initialization may have effects": 5
+      },
+      "Immutive.ValueCollections": {
+        "unsupported signature or dispatch": 266,
+        "PURE002": 3,
+        "unsupported Invocation": 4,
+        "clean": 3,
+        "type initialization may have effects": 299,
+        "unsupported Throw": 1
+      },
+      "StructuralView": {
+        "PURE002": 12,
+        "type initialization may have effects": 153,
+        "unsupported signature or dispatch": 1185,
+        "unsupported Throw": 1,
+        "clean": 6,
+        "unsupported VariableDeclarator": 1,
+        "unsupported Invocation": 2,
+        "no source constructor in this compilation": 1
+      }
+    }
+  },
+  "Changes": [
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/CatalogAddition.cs",
+      "Line": 25,
+      "Column": 28,
+      "Method": "Immutive.StructuralView.Engine.CatalogAddition.SourcePrefix(Immutive.StructuralView.Engine.CatalogId)",
+      "Change": "verified",
+      "Before": "Cannot verify CatalogAddition.SourcePrefix (unsupported signature or dispatch: parameter 'source' is not a verified input)",
+      "After": "CatalogAddition.SourcePrefix -> FieldPathEncoding.Encode may throw (explicit throw)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/CatalogPlan.cs",
+      "Line": 126,
+      "Column": 28,
+      "Method": "Immutive.StructuralView.Engine.CatalogPlan<TSource>.NamespacePrefix(Immutive.StructuralView.Engine.CatalogId)",
+      "Change": "verified",
+      "Before": "Cannot verify CatalogPlan.NamespacePrefix (unsupported signature or dispatch: parameter 'catalog' is not a verified input)",
+      "After": "CatalogPlan.NamespacePrefix -> FieldPathEncoding.Encode may throw (explicit throw)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/ReportWriter.cs",
+      "Line": 25,
+      "Column": 30,
+      "Method": "Immutive.StructuralView.Engine.MarkdownReportWriter.Escape(string)",
+      "Change": "verified",
+      "Before": "Cannot verify MarkdownReportWriter.Escape (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "MarkdownReportWriter.Escape -> MarkdownCellEncoding.Escape may throw (ArgumentNullException.ThrowIfNull)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/ReportWriter.cs",
+      "Line": 53,
+      "Column": 28,
+      "Method": "Immutive.StructuralView.Engine.MarkdownReportWriter.ListItem(int, string, string)",
+      "Change": "reason",
+      "Before": "Cannot verify MarkdownReportWriter.ListItem (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "Cannot verify MarkdownReportWriter.ListItem (unsupported Invocation)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/ReportWriter.cs",
+      "Line": 79,
+      "Column": 30,
+      "Method": "Immutive.StructuralView.Engine.HtmlReportWriter.Escape(string)",
+      "Change": "reason",
+      "Before": "Cannot verify HtmlReportWriter.Escape (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "Cannot verify HtmlReportWriter.Escape (unsupported Invocation)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/Runtime/TypedScalarSequence.cs",
+      "Line": 29,
+      "Column": 17,
+      "Method": "Immutive.StructuralView.Engine.TypedScalarSequence<T>.Visit(Immutive.StructuralView.Engine.StructureNode.Group, Immutive.StructuralView.Engine.StructurePath, Immutive.StructuralView.Engine.IValueVisitor)",
+      "Change": "reason",
+      "Before": "Cannot verify TypedScalarSequence.Visit (unsupported signature or dispatch: parameter 'group' is not a verified input)",
+      "After": "Cannot verify TypedScalarSequence.Visit (unsupported signature or dispatch: parameter 'path' is not a verified input)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/StructuredReportWriter.cs",
+      "Line": 10,
+      "Column": 30,
+      "Method": "Immutive.StructuralView.Engine.StructuredReportWriter.Escape(string)",
+      "Change": "verified",
+      "Before": "Cannot verify StructuredReportWriter.Escape (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": null
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/StructuredReportWriter.cs",
+      "Line": 11,
+      "Column": 30,
+      "Method": "Immutive.StructuralView.Engine.StructuredReportWriter.State(string)",
+      "Change": "verified",
+      "Before": "Cannot verify StructuredReportWriter.State (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": null
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/StructuredReportWriter.cs",
+      "Line": 12,
+      "Column": 30,
+      "Method": "Immutive.StructuralView.Engine.StructuredReportWriter.Indent(string, int)",
+      "Change": "reason",
+      "Before": "Cannot verify StructuredReportWriter.Indent (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "Cannot verify StructuredReportWriter.Indent -> String.String (no source constructor in this compilation)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/TableRenderer.Items.cs",
+      "Line": 70,
+      "Column": 24,
+      "Method": "Immutive.StructuralView.Engine.TableRenderer.ItemTable.Pair(string, string)",
+      "Change": "reason",
+      "Before": "Cannot verify ItemTable.Pair (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "Cannot verify ItemTable.Pair -> RenderLabelSet.InlineSeparator (unsupported signature or dispatch: receiver is not a verified read-only input)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/Engine/TypedElements.cs",
+      "Line": 443,
+      "Column": 20,
+      "Method": "Immutive.StructuralView.Engine.TypedElements<T>.MemberComparison.MemberIndex(int, Immutive.StructuralView.Engine.StructureNode.Group)",
+      "Change": "reason",
+      "Before": "Cannot verify MemberComparison.MemberIndex (unsupported signature or dispatch: parameter 'group' is not a verified input)",
+      "After": "Cannot verify MemberComparison.MemberIndex (unsupported signature or dispatch: receiver is not a verified read-only input)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/StructureReportValue.cs",
+      "Line": 27,
+      "Column": 34,
+      "Method": "Immutive.StructuralView.StructureReportValue<T>.Text.Display(System.Globalization.CultureInfo)",
+      "Change": "reason",
+      "Before": "Cannot verify Text.Display (unsupported signature or dispatch: parameter 'culture' is not a verified input)",
+      "After": "Cannot verify Text.Display (unsupported signature or dispatch: receiver is not a verified read-only input)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/StructureReportValue.cs",
+      "Line": 41,
+      "Column": 34,
+      "Method": "Immutive.StructuralView.StructureReportValue<T>.Unavailable.Display(System.Globalization.CultureInfo)",
+      "Change": "reason",
+      "Before": "Cannot verify Unavailable.Display (unsupported signature or dispatch: parameter 'culture' is not a verified input)",
+      "After": "Cannot verify Unavailable.Display (unsupported signature or dispatch: receiver is not a verified read-only input)"
+    },
+    {
+      "Project": "StructuralView",
+      "File": "products/StructuralView/src/StructuralView/StructureReportValue.cs",
+      "Line": 58,
+      "Column": 34,
+      "Method": "Immutive.StructuralView.StructureReportValue<T>.Error.Display(System.Globalization.CultureInfo)",
+      "Change": "reason",
+      "Before": "Cannot verify Error.Display (unsupported signature or dispatch: parameter 'culture' is not a verified input)",
+      "After": "Cannot verify Error.Display (unsupported signature or dispatch: receiver is not a verified read-only input)"
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/FloatingPointComparers.cs",
+      "Line": 27,
+      "Column": 21,
+      "Method": "Immutive.ValueCollections.FloatingPointComparers.DoubleComparer.Equals(double, double)",
+      "Change": "reason",
+      "Before": "Cannot verify DoubleComparer.Equals (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "Cannot verify DoubleComparer.Equals (unsupported Invocation)"
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/FloatingPointComparers.cs",
+      "Line": 29,
+      "Column": 20,
+      "Method": "Immutive.ValueCollections.FloatingPointComparers.DoubleComparer.GetHashCode(double)",
+      "Change": "reason",
+      "Before": "Cannot verify DoubleComparer.GetHashCode (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "Cannot verify DoubleComparer.GetHashCode (unsupported Invocation)"
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/FloatingPointComparers.cs",
+      "Line": 34,
+      "Column": 21,
+      "Method": "Immutive.ValueCollections.FloatingPointComparers.SingleComparer.Equals(float, float)",
+      "Change": "reason",
+      "Before": "Cannot verify SingleComparer.Equals (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "Cannot verify SingleComparer.Equals (unsupported Invocation)"
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/FloatingPointComparers.cs",
+      "Line": 36,
+      "Column": 20,
+      "Method": "Immutive.ValueCollections.FloatingPointComparers.SingleComparer.GetHashCode(float)",
+      "Change": "reason",
+      "Before": "Cannot verify SingleComparer.GetHashCode (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "Cannot verify SingleComparer.GetHashCode (unsupported Invocation)"
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/OrderedMap.cs",
+      "Line": 162,
+      "Column": 21,
+      "Method": "Immutive.ValueCollections.OrderedMap<TKey, TValue>.Enumerator.Dispose()",
+      "Change": "verified",
+      "Before": "Cannot verify Enumerator.Dispose (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": null
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/ValueCollectionExtensions.cs",
+      "Line": 349,
+      "Column": 25,
+      "Method": "Immutive.ValueCollections.ValueCollectionExtensions.IsBuiltIn<TKey, TValue>(Immutive.ValueCollections.IValueDictionary<TKey, TValue>)",
+      "Change": "verified",
+      "Before": "Cannot verify ValueCollectionExtensions.IsBuiltIn (unsupported signature or dispatch: parameter 'source' is not a verified input)",
+      "After": null
+    },
+    {
+      "Project": "Immutive.ValueCollections",
+      "File": "products/ValueCollections/src/Immutive.ValueCollections/ValueStack.cs",
+      "Line": 132,
+      "Column": 21,
+      "Method": "Immutive.ValueCollections.ValueStack<T>.Enumerator.Dispose()",
+      "Change": "verified",
+      "Before": "Cannot verify Enumerator.Dispose (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": null
+    },
+    {
+      "Project": "Immutive.Immutability",
+      "File": "products/Immutability/src/Immutive.Immutability/ImmutabilityAnalyzer.cs",
+      "Line": 76,
+      "Column": 23,
+      "Method": "Immutive.Immutability.ImmutabilityAnalyzer.Finding.Path(string)",
+      "Change": "reason",
+      "Before": "Cannot verify Finding.Path (unsupported signature or dispatch: receiver is not a verified read-only input)",
+      "After": "Cannot verify Finding.Path (unsupported IsPattern)"
+    }
+  ]
+}

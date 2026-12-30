@@ -1,0 +1,34 @@
+1.0.0-beta.4+aa67eade4874daa3b3b8b9128e197a987f5bb44918c5bc0eb61cdce0ef73850f
+PASS original NamespacePrefix + Boundary PURE003, Qualify PURE003, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS opt-in NamespacePrefix + Boundary PURE002, Qualify PURE002, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS settable NamespacePrefix + Boundary PURE003, Qualify PURE003, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS clock getter NamespacePrefix + Boundary PURE001, Qualify PURE001, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS restored NamespacePrefix + Boundary PURE002, Qualify PURE002, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS remove opt-in NamespacePrefix + Boundary PURE003, Qualify PURE003, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS catalog original + boundary catalog:a/local
+PASS catalog original + boundary catalog:%E6%97%A5%2F%25/local
+PASS catalog original + boundary EncoderFallbackException
+PASS catalog original + boundary NullReferenceException
+PASS read-only first original + boundary 7 calls=[read]
+PASS read-only throws original + boundary NotSupportedException calls=[read]
+PASS collection fallback original + boundary 5 calls=[count]
+PASS unknown count original + boundary 0 calls=[]
+PASS null original + boundary ArgumentNullException calls=[]
+PASS replacing the probe with Count() starts enumeration and throws
+1.0.0-beta.5+903f3e5529286c4ccb6ac16f1e0ba128e994d1a3cadff8f13ea1599cec6f1d14
+PASS original NamespacePrefix + Boundary PURE002, Qualify PURE003, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS opt-in NamespacePrefix + Boundary PURE002, Qualify PURE002, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS settable NamespacePrefix + Boundary PURE003, Qualify PURE003, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS clock getter NamespacePrefix + Boundary PURE001, Qualify PURE001, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS restored NamespacePrefix + Boundary PURE002, Qualify PURE002, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS remove opt-in NamespacePrefix + Boundary PURE002, Qualify PURE003, Prefix PURE002, Capacity clean, source/adapter/enumeration PURE003
+PASS catalog original + boundary catalog:a/local
+PASS catalog original + boundary catalog:%E6%97%A5%2F%25/local
+PASS catalog original + boundary EncoderFallbackException
+PASS catalog original + boundary NullReferenceException
+PASS read-only first original + boundary 7 calls=[read]
+PASS read-only throws original + boundary NotSupportedException calls=[read]
+PASS collection fallback original + boundary 5 calls=[count]
+PASS unknown count original + boundary 0 calls=[]
+PASS null original + boundary ArgumentNullException calls=[]
+PASS replacing the probe with Count() starts enumeration and throws
