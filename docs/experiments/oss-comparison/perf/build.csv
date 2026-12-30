@@ -1,0 +1,5 @@
+pair,arm,ms,core_dll_bytes,generated_files,generated_bytes,invariants_files,invariants_bytes
+1,A,43829,4418560,1,183825,0,0
+1,B,38510,4420608,2,187408,1,3583
+2,B,35385,4420608,2,187408,1,3583
+2,A,36913,4418560,1,183825,0,0

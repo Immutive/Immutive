@@ -1,0 +1,54 @@
+{
+  "sources": [
+    "src/Umbraco.Core/Services/DocumentUrlAliasService.cs",
+    "src/Umbraco.Infrastructure/Persistence/Repositories/Implement/DocumentUrlAliasRepository.cs",
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Core/Services/DocumentUrlAliasServiceTests.cs"
+  ],
+  "files": {
+    "src/Umbraco.Core/Services/DocumentUrlAliasService.cs": {
+      "sha256": "cb1d6b0fa651e151dee4e02879885b2c1065b6cec79f82f528e7318e1b42e73a",
+      "edits": [
+        [34, 0,
+          "    /// Version \"3\" removes aliases retained after a document was unpublished."],
+        [35, 1,
+          [[0, 36, 0, 48], "3\";"]],
+        [460, 0,
+          ["        // Unpublishing can leave the last", [0, 34, 7, 27], "values intact. An empty result"],
+          "        // lets the caller evict the cached aliases and delete any persisted rows.",
+          [[0, 468, 0, 21], "Published is false)"],
+          "        {",
+          [[0, 487]],
+          "        }",
+          ""],
+        [469, 2,
+          ["            // Draft edits must not change", [1, 115, 36, 51], "alias."]],
+        [489, 1,
+          ["        // Unpublishing one culture republishes the", [0, 317, 55, 69], " that culture's published values cleared."]]
+      ]
+    },
+    "src/Umbraco.Infrastructure/Persistence/Repositories/Implement/DocumentUrlAliasRepository.cs": {
+      "sha256": "fb951de24a1f83035920c69ce32e358a514b4ed8654274ad3864aa7b6b58dcf4",
+      "edits": [
+        [117, 0,
+          ["    /// The last", [1, 115, 74, 92], " can survive unpublishing, so also check the document's current status."]],
+        [128, 0,
+          ["            .InnerJoin<DocumentDto>(\"d", [1, 127, 46, 71], "DocumentDto>((cv, d", [1, 128, 74, 92], "d", [1, 128, 93, 109], "d\")"]],
+        [130, 0,
+          "            .Where<DocumentDto>(d => d.Published == true, \"d\")"]
+      ]
+    },
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Core/Services/DocumentUrlAliasServiceTests.cs": {
+      "sha256": "caeb2b133725265bee80985b76d1feca3a27cdea027f281d2836dd496ca2cdc9",
+      "edits": [
+        [39, 1,
+          [[2, 40, 0, 19], "3", [2, 40, 20, 110]]],
+        [42, 1,
+          [[2, 43, 0, 96], "3\");"]],
+        [104, 0,
+          [[2, 102, 0, 33], "Published", [2, 367, 40, 56]]],
+        [143, 0,
+          [[2, 102, 0, 33], "Published", [2, 367, 40, 56]]]
+      ]
+    }
+  }
+}

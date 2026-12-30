@@ -2,6 +2,7 @@
 from pathlib import Path
 from xml.etree import ElementTree as ET
 from collections import Counter
+import argparse
 import csv
 import sys
 from ujudge.score_main import RETIRED, NEW, INDEPENDENT
@@ -60,11 +61,18 @@ def summarize(folder, pr, base, cases=None):
             raise ValueError(f"Incomplete run for {folder}: {totals}")
 
 if __name__ == "__main__":
-    root = Path(sys.argv[1])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--repair", action="store_true", help="also check the single resubmission")
+    args = parser.parse_args()
+    root = args.root
     rows = []
     for pr, label in ((23127, "first"), (23834, "u09"), (23967, "u10"), (24441, "u11")):
         reference = Counter()
-        for variant in ("base", "R", "A", "B"):
+        variants = ["base", "R", "A", "B"]
+        if args.repair and pr == 23967:
+            variants.append("A2")
+        for variant in variants:
             folder = root / f"{label}.{variant}"
             cases = Counter()
             for row in summarize(folder, pr, variant == "base", cases):

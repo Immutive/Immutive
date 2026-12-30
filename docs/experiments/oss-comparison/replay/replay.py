@@ -1,4 +1,4 @@
-"""Reconstruct an initial #501 submission from the pinned Umbraco tree."""
+"""Reconstruct an initial or repaired #501 submission from the pinned Umbraco tree."""
 import argparse
 import csv
 import hashlib
@@ -40,9 +40,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("repo", type=Path)
     parser.add_argument("pr", choices=["23127", "23834", "23967", "24441"])
-    parser.add_argument("arm", choices=["A", "B"])
+    parser.add_argument("arm", choices=["A", "B", "A2"], help="A2 is the repair for 23967")
     parser.add_argument("--apply", action="store_true", help="write files in a disposable checkout")
     args = parser.parse_args()
+    if args.arm == "A2" and args.pr != "23967":
+        parser.error("A2 is available only for 23967")
     root = args.repo.resolve()
 
     def git(*command):
