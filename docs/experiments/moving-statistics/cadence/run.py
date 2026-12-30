@@ -1,7 +1,10 @@
 """Exploratory check after the planned comparisons, no changes to submissions."""
-import csv, os, shutil, statistics, subprocess as sp
+import csv, os, shutil, statistics, subprocess as sp, sys
 from pathlib import Path
 root = Path(__file__).parent
+# Do not silently measure an earlier candidate from another scratch directory.
+if Path("Q3/checks/bin/Release/net8.0/Immutive.ValueCollections.dll").read_bytes() != Path(sys.argv[1]).read_bytes():
+    raise SystemExit("Q3 and the specified final product DLL differ")
 host = Path("R3/cadence")
 host.mkdir(exist_ok=True)
 shutil.copy(root/"Program.cs",host)

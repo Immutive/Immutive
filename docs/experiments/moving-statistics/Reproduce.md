@@ -141,3 +141,26 @@ done
 
 - NUnit と NUnitLite 3.13.3 の LICENSE.txt は MIT、Math.NET の既存ビルド用アナライザーは MIT。Microsoft.NETFramework.ReferenceAssemblies は既存ビルド宣言だけで、統計試験の実行先は .NET 8。各パッケージの権利表示を保った状態で検査した。
 - ValueCollections は Apache-2.0、製品の LICENSE と NOTICE を確認。推移依存3件は nuspec 上 MIT。System.Memory は net8.0 実行時には別 DLL を追加しない。上流のコード、パッケージ、DLL、テストデータは配布しない。検証用の一時作業領域でのみ使用する。
+
+## 追加試験の追試
+
+上の検査を完了した一時作業ディレクトリで実行する。serial は復元済みのライブラリを直列に再ビルドする。cadence は検査済みの各実行ディレクトリをそのまま使う。いずれも結果の保存先を新規に用意し、過去の候補を残した作業ディレクトリは再利用しない。
+
+```bash
+cd "$work/work"
+python3 "$lab/serial.py" > serial.csv
+dll=Immutive.ValueCollections.dll
+taskset -c 2 python3 "$lab/cadence/run.py" "$work/pack-Q/lib/netstandard2.0/$dll"
+
+mkdir history
+cp "$lab/history/"* history/
+dotnet build history -c Release
+for tag in C P Q
+do
+    cp -R history/bin/Release/net8.0 "history/$tag"
+    cp "$work/pack-$tag/lib/netstandard2.0/$dll" "history/$tag/"
+    DOTNET_TieredCompilation=0 taskset -c 2 dotnet "history/$tag/History.dll" "$tag" > "history-$tag.csv"
+done
+```
+
+[窓の保存頻度](cadence/Scope.md) の初回は既存の Q3 ディレクトリが残り、値型限定の旧候補を測っていた。初回の製品 DLL の SHA-256 は `6dfeec7d114a96c78a5f810e930c7a84b51cfac3caf2897d47523e4a598e613c`。全条件を取り直した Q3 と [編集履歴](history/Scope.md) の Q は同じ最終候補 `11189acb56fc47a07ab46b8b67e930d261a624f11da7062622bc8dbc3f3249a1`。追試では今回生成した DLL と Q3 内のものを実行前にバイト比較する。第三者のローカルビルドが上記ハッシュと一致する必要はない。

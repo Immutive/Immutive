@@ -45,3 +45,17 @@ C の同一バイナリにスタック変更だけを入れた P、さらに配�
 - 比較器例外後の再試行と計算中のコピー、共有末尾、空の値、初回ハッシュの列挙割当は StackAllocationTests、QualityHashPublicationTests、ComplexityRegressionTests で検査。ハッシュの全ビットを格納する構造はレビューし、最終値0の発生自体を人為的に強制していない。
 - [#514 の製品検査](https://github.com/Immutive/Immutive/actions/runs/52739664572) で Windows/Linux の .NET 10 は各854件、[#518 の製品検査](https://github.com/Immutive/Immutive/actions/runs/52741812742) は各857件成功。両方を含む [既存の Windows 検査](https://github.com/Immutive/Immutive/actions/runs/52741607524) では .NET Framework 4.8 の550件、旧コンパイラでの利用、トリミングと Native AOT を確認。これらは製品単体の検査。Math.NET の全ターゲットを検査したことにはならない。
 - 固定された Release 1.0.0 のパッケージ、マニフェスト、SHA256SUMS を照合。ローカルの P/Q 候補とも APICompat 10.0.103 のパラメーター名を含む比較で破壊的変更の指摘なし。版や配布物の公開を伴わない。
+
+## 3. 未使用の用途で2つの変更を併用
+
+[ルールの編集履歴](history/Scope.md) を新たに用意し、3個の文字列からなるパスを大文字小文字を無視して照合した。最新の編集を128種類のパスで検索できる辞書に登録し、全65,536件の履歴をスタックで保持。全版で分岐時の共有、別表記の検索、全件の取り消しに成功した。
+
+| 使用した製品 | 1編集の割当 B | 全履歴と辞書の保持差分 B | 1編集 ns |
+|---|---:|---:|---:|
+| [C 変更前](results/history-C.csv) | 208 | 11,538,136 | 439.14 |
+| [P スタック変更](results/history-P.csv) | 200 | 11,013,848 | 379.42 |
+| [Q 両方変更](results/history-Q.csv) | 168 | 10,981,592 | 292.70 |
+
+1編集の割当が合計40 B（約19%）減った。スタック変更による保持差分の減少は 8 B × 65,536 件と一致した。配列の初回ハッシュで省いた一時的な割当32 Bをそのまま保持量削減に数えていない。各版で暖機後5回の中央値。版の実行順は固定で、検索検査や取り消しは計時外。別用途で効果を確かめるための自作の試験であり、2つ目の OSS や4群の開発費の証拠には含めない。
+
+[#514](https://github.com/Immutive/Immutive/actions/runs/52741250394) と [#518](https://github.com/Immutive/Immutive/actions/runs/52742994305) の統合後、main の既存ワークフローはいずれも成功した。新規リリースは行っていない。
