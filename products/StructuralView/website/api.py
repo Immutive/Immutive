@@ -368,6 +368,8 @@ def generator(lang, packages):
              "モデルの型の内部からも Create または TryCreate を呼びます。"),
             ("INV004", "No allowed integers satisfy this direct comparison. Check the ranges, operand order and operator. Other expressions and combinations of rules can still conflict without a diagnostic.",
              "許容範囲の整数ではこの直接比較を満たせません。範囲、引数順、演算子を確認します。別の式や規則の組合せで生じる矛盾には診断が出ない場合があります。"),
+            ("INV005", "The reported integer comparisons cannot hold together. Check the bounds and operators. The first 128 eligible direct comparisons can yield one conflict per model. Silence does not establish feasibility.",
+             "表示された整数比較を同時に満たせません。範囲と演算子を確認します。対象となる直接比較の先頭 128 件からモデルごとに最大 1 件を通知します。診断がなくても解の存在は保証されません。"),
         ]
         for path in (ROOT / "src/Immutive.Invariants.Generator").glob("AnalyzerReleases.*.md"):
             levels.update(re.findall(r"^(INV\d+) \| Invariants \| (\w+)", path.read_text(encoding="utf-8"), re.M))

@@ -12,15 +12,15 @@ The .NET 10 package includes a C# source generator and analyzer. It works withou
 
 ## Install in the model project
 
-Download `Immutive.Invariants.1.3.0.nupkg` from [GitHub Release 1.3.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.3.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
+Download `Immutive.Invariants.1.4.0.nupkg` from [GitHub Release 1.4.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.4.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
 
-**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.3.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
+**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.4.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
 
 **Existing project or multiple sources.** Keep your existing sources and mappings. A single `--source` overrides the configured sources for that restore and can prevent other packages from resolving.
 
 1. Use a trusted folder containing only this package, here `./packages` next to the repository's `NuGet.Config`. Add `<add key="invariants" value="./packages" />` inside its `packageSources`. If this section contains `<clear />`, add the source after it. The directive removes earlier sources.
 2. If Package Source Mapping is enabled, add `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` inside `packageSourceMapping`. Here too, place the entry after any `<clear />` in this section. Use the same unique key in both places. Map only this ID and keep existing dependencies on their approved sources. With central management and multiple sources, missing mappings can cause `NU1507`. In that case, configure mappings too, including approved sources for existing direct and transitive dependencies. If another source explicitly maps the same ID, resolve which source to use first.
-3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.3.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.3.0" />` to the model project.
+3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.4.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.4.0" />` to the model project.
 4. Run `dotnet restore` in the model project without `--source`. Keep the folder available for future restores, including on build agents. If `NU1100` mentions Package Source Mapping, check the listed package ID, source key and folder before changing the target framework. Correct the mapping and retry.
 
 ## Try the generated factory
@@ -103,7 +103,7 @@ StructuralView users can share these resources with Validation and Editing via `
 
 ## Find the nearest order quantity
 
-**Available since 1.1.0.** Use the downloaded `Immutive.Invariants.1.3.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.3.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.3.0`. Replace the console project's `Program.cs` with the example below.
+**Available since 1.1.0.** Use the downloaded `Immutive.Invariants.1.4.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.4.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.4.0`. Replace the console project's `Program.cs` with the example below.
 
 A customer wants 41 units. There are 40 in stock, each unit costs ¥395, the budget is ¥15,548 and packs contain three units. The sales screen can offer the closest valid quantity using the same rule that checks an order at submission.
 
@@ -238,11 +238,40 @@ Rebuilding with 1.3.0 adds `DeclaredRange` to range violations and to range entr
 - **INV001** — Declare one top-level, non-generic, sealed partial class or non-positional record in a single declaration. Only the type is `partial`. Use public get-only auto-properties without initializers. The generator owns the private constructor. Inheritance, other constructors, mutable state, `init` and `set` are unsupported.
 - **INV002** — Declare at least one uniquely named static bool rule or inclusive `Range(int, int)` on an `int` or `int?` property. Each argument matches a distinct property by position and type. Other validation attributes are rejected.
 - **INV003** — Call the factory even inside the type.
-- **INV004** (information, 1.1.0) — A direct integer comparison conflicts with the allowed values. For example, `[Range(1, 64)]` and `static bool Fits(int n) => n > 64;` can never pass together. Check the range, argument order and comparison at the reported expression. The generator checks a single expression-bodied comparison (`<`, `<=`, `>`, `>=`, `==`, `!=`) between non-nullable `int` inputs or integer constants. This includes folded literals and `int.MinValue` or `int.MaxValue`. Other named constants are skipped because another generator could change what the name refers to. It does not combine rules or solve arithmetic on inputs. Silence does not guarantee a valid input exists. To see the diagnostic in CLI builds, set `dotnet_diagnostic.INV004.severity = warning` under `[*.cs]` in `.editorconfig`. Runtime validation is unchanged.
+- **INV004** (information, 1.1.0) — A direct integer comparison conflicts with the allowed values. For example, `[Range(1, 64)]` and `static bool Fits(int n) => n > 64;` can never pass together. Check the range, argument order and comparison at the reported expression. The generator checks a single expression-bodied comparison (`<`, `<=`, `>`, `>=`, `==`, `!=`) between non-nullable `int` inputs or integer constants. This includes folded literals and `int.MinValue` or `int.MaxValue`. Other named constants are skipped because another generator could change what the name refers to. INV004 checks one rule at a time. See INV005 below for combinations. Silence does not guarantee a valid input exists. To see the diagnostic in CLI builds, set `dotnet_diagnostic.INV004.severity = warning` under `[*.cs]` in `.editorconfig`. Runtime validation is unchanged.
 
 Supported values are bool, char, signed and unsigned 8/16/32/64-bit integers, float, double, decimal, DateOnly, TimeOnly, DateTime, DateTimeOffset, TimeSpan, Guid, enums, their nullable forms, string and string?. The factory passes values directly to your rule, including null for optional inputs and unnamed enum values. Check allowed codes or flag combinations in the rule. Range accepts null on int?. A null for string produces `RequiredAttribute` and defers rules that need that input. The checks assume ordinary C# with analyzers enabled. They cannot prevent reflection, unsafe code or suppressed diagnostics.
 
 You can also use another model with `[GenerateInvariantFactory]` in the same compilation as a child. To update a part of the model, pass the replacement child and any unchanged children to the parent factory together. The factory reuses the children and checks the parent rules. A missing required child produces `RequiredAttribute`. An optional child passes null to its rules. Collections, direct self-references and child models from other assemblies are unsupported. [Try the delivery plan example](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/website/invariants/Program.cs).
+
+## Find conflicting rules
+
+The queue needs at least 8 slots, but its capacity is capped at 7. Each rule can pass by itself. Invariants 1.4.0 reports **INV005** when their combination is impossible. Add this example to a project that references the package.
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using Immutive.Invariants;
+
+[GenerateInvariantFactory]
+public sealed partial class QueueLimits
+{
+    [Range(1, 64)] public int Minimum { get; }
+    [Range(1, 64)] public int Capacity { get; }
+
+    [Invariant(nameof(Minimum))]
+    private static bool Required(int n) => n >= 8;
+
+    [Invariant(nameof(Minimum), nameof(Capacity))]
+    private static bool Fits(int min, int cap) => min <= cap;
+
+    [Invariant(nameof(Capacity))]
+    private static bool Ceiling(int n) => n <= 7;
+}
+```
+
+Set `dotnet_diagnostic.INV005.severity = warning` under `[*.cs]` in `.editorconfig` to see the diagnostic with `dotnet build`. By default it is informational. It identifies Required, Fits and Ceiling and the properties they compare. If capacity 8 is allowed, change Ceiling to `n <= 8` and rebuild. The diagnostic disappears and `QueueLimits.Create(8, 8)` succeeds. Check which business requirement should change before editing it.
+
+The generator combines the first 128 eligible comparisons in declaration order and reports at most one conflict per model. It uses the same non-nullable int operands and constants as INV004 with `<`, `<=`, `==`, `>=` or `>`. Each rule must directly compare inputs or an input and a constant in its expression body. Individually impossible comparisons stay with INV004. Comparisons of an input to itself, `!=`, arithmetic on inputs, nullable inputs, compound conditions and block bodies do not participate in INV005. Other supported rules can still demonstrate a conflict. Silence does not guarantee that a solution exists. Runtime checks and construction are unchanged. No external solver is required.
 
 ## Compare two versions of a rule
 

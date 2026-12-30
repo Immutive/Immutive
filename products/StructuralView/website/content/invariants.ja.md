@@ -24,6 +24,8 @@ Invariants 1.2.0 では、属性に `GenerateRules = true` を追加すると `D
 
 Invariants 1.3.0 で `GeneratePartial = true` を指定して `new DeliveryWindow.Partial { Start = 61 }.Evaluate()` を呼ぶと、`Missing` に End が残り、範囲違反の `DeclaredRange` は 0～60 を示します。他の規則でさらに制限される場合もあります。0 や null の代入は指定済みです。全項目がそろい、モデルが null 以外の場合だけ受け付けます。
 
+Invariants 1.4.0 では `Start >= 30`、`Start <= End`、`End <= 20` を別々の規則にすると [INV005](../api/generator/#INV005) が矛盾を示します。期限を 30 に延ばせる場合は上限を直すと開始も終了も 30 の時間帯が成立します。診断が出ない場合も成立は保証されません。
+
 ## ファクトリを選ぶ {#create}
 
 次は `Main` の抜粋です。終了を 20 分に固定し、開始だけを 10 分から 30 分に変えます。
