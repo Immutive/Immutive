@@ -25,6 +25,7 @@ static class Checks
         Throws<ArgumentException>(() => Machine.Define<int,Alias,int>(0));
         Throws<ArgumentException>(() => Machine.Define<int,Bits,int>(0));
         Throws<ArgumentNullException>(() => empty.On(EditA, _ => true, s => s, null!));
+        Throws<ArgumentException>(() => Intent<string>.Send(null!));
         Throws<InvalidOperationException>(() => _ = zero.Step(0, EditA).Effect.Value);
         Throws<InvalidOperationException>(() => _ = zero.Step(0, EditB).Effect);
         foreach (var intent in new[]{ Intent<string>.Local, Intent<string>.Send("draft") })
@@ -42,15 +43,21 @@ static class Checks
 
         // Negative control: mixing a real callback into planning issues sends during exploration.
         int sent = 0;
-        var bad = new StateMachine<bool,bool>(false, (done, go) =>
-        {
-            if (done || !go) return Decision<bool>.Reject("Unavailable");
-            sent++;
-            return Decision<bool>.Accept(true);
-        });
-        _ = bad.Explore([false,true], 2);
-        Require(sent == 1);
-        Console.WriteLine("Impure callback during exploration: 1 unintended call (counter only).");
+        var bad = Machine.Define<int,ReportCommand,int>(0)
+            .On(Publish, n => n == 0, n => n + 1, effect: _ => ++sent);
+        _ = bad.Enabled(0).ToArray();
+        _ = bad.Explore(2);
+        Require(sent == 2);
+        Console.WriteLine("Impure projection: Enabled and Explore each invoked the callback (counter only).");
+        Throws<ArgumentException>(() => Machine.Define<int,ReportCommand,int>(-1, n => n >= 0));
+        var invalid = Machine.Define<int,ReportCommand,int>(0, n => n >= 0)
+            .On(Publish, _ => true, _ => -1, effect: _ => throw new Exception("invalid target projected"));
+        Require(!invalid.Step(0, Publish).Accepted && !invalid.Step(-1, Publish).Accepted);
+        Require(!invalid.Enabled(0).Any());
+        // A second cancellation exhausts this deliberately finite input model.
+        var stuck = device.Explore(9).CanReachFromEveryState(s => s.Mode == Mode.Running);
+        Require(stuck.Verdict == Verdict.Violated && stuck.Trace.SequenceEqual([Prepare, Cancel, Prepare, Cancel]));
+        Console.WriteLine($"Bounded tickets exhausted: {string.Join(" -> ", stuck.Trace)}");
     }
 
     static S Follow<S,I,E>(Spec<S,I,E> spec, params I[] inputs)

@@ -16,11 +16,11 @@ static class Baseline
             (Phase.Draft, Approve) =>
                 Decision<Document,Intent<PublishReport>>.Accept(
                     s with { Phase = Phase.Approved }, Intent<PublishReport>.Local),
-            (Phase.Approved, Publish) =>
+            (Phase.Approved, Publish) when Samples.Valid(s with { Phase = Phase.Published }) =>
                 Decision<Document,Intent<PublishReport>>.Accept(
                     s with { Phase = Phase.Published }, Intent<PublishReport>.Send(new(s.Copy))),
             _ => Decision<Document,Intent<PublishReport>>.Reject("Unavailable")
-        });
+        }, Samples.Valid);
 
     internal static readonly StateMachine<Station,DeviceCommand,Intent<StartMotor>> Device =
         new(new(Mode.Idle, 0), (s, input) => (s.Mode, input) switch
@@ -29,10 +29,10 @@ static class Baseline
             (Mode.Waiting or Mode.Ready, Cancel) => Local(new(Mode.Idle, s.Ticket)),
             (Mode.Waiting, Ready1) when s.Ticket == 1 => Local(new(Mode.Ready, 1)),
             (Mode.Waiting, Ready2) when s.Ticket == 2 => Local(new(Mode.Ready, 2)),
-            (Mode.Ready, Start) => Decision<Station,Intent<StartMotor>>.Accept(
+            (Mode.Ready, Start) when Samples.Valid(new Station(Mode.Running, s.Ticket)) => Decision<Station,Intent<StartMotor>>.Accept(
                 new(Mode.Running, s.Ticket), Intent<StartMotor>.Send(new(s.Ticket))),
             _ => Decision<Station,Intent<StartMotor>>.Reject("Unavailable")
-        });
+        }, Samples.Valid);
 
     static Decision<Station,Intent<StartMotor>> Local(Station next) =>
         Decision<Station,Intent<StartMotor>>.Accept(next, Intent<StartMotor>.Local);
