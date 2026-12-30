@@ -22,10 +22,11 @@ Immutive is a set of .NET libraries for building software that helps people comp
 | Immutability | Enforce immutability at build time. | [Guide](https://immutive.github.io/Immutive/Immutability/) · [Diagnostic rules](products/Immutability/README.md) · [Prototype comparison](docs/immutability-gap.md) |
 | Purity (local beta) | Find hidden inputs and side effects in C# calculations. | [Build locally](products/Purity/) · [Example](products/Purity/examples/QuickStart/) |
 | Optimize (local beta) | Reuse integer totals after editing an immutable list. | [Build locally](products/Optimize/) |
+| Memoization (source only) | Reuse a calculation for immutable inputs with explicit key matching and lifetime. | [Try it locally](products/Memoization/) |
 | StateMachines (local testing) | Decide a change once and recover after a lost external reply. | [Build locally](products/StateMachines/) · [Examples](products/StateMachines/samples/Workflows/) |
 | RollingStatistics (preview) | Track the mean, sample variance and extrema of the latest measurements. | [Get started](products/RollingStatistics/) |
 
-All libraries are developed here. [Open an issue](https://github.com/Immutive/Immutive/issues/new) or submit a pull request in this repository. Each product has its own checks and versions. See [GitHub Releases](https://github.com/Immutive/Immutive/releases) for published packages. Purity, Optimize and StateMachines are currently built from source. StructuralView 0.4.0 and ValueCollections 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
+All libraries are developed here. [Open an issue](https://github.com/Immutive/Immutive/issues/new) or submit a pull request in this repository. Each product has its own checks and versions. See [GitHub Releases](https://github.com/Immutive/Immutive/releases) for published packages. Purity, Optimize, Memoization and StateMachines are currently built from source. StructuralView 0.4.0 and ValueCollections 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
 
 ## Plans and migration
 

@@ -11,7 +11,10 @@
 | rollingstatistics | RollingStatistics | RollingStatistics | 1 | rollingstatistics/v |
 | purity | Purity | Purity | 開発版1件 | なし |
 | optimize | Optimize | Optimize | 開発版1件 | なし |
+| memoization | Memoization | Memoization | なし（ソースのみ） | なし |
 | statemachines | StateMachines | StateMachines | 開発版1件 | なし |
+
+[Memoization](../products/Memoization/eng/ci.py) はプロジェクト参照で利用例と契約を検査する。パッケージを作成せず、タグと公開経路を持たない。
 
 [Purity](../products/Purity/eng/ci.py)、[Optimize](../products/Optimize/eng/ci.py)、[StateMachines](../products/StateMachines/eng/ci.py) は開発版のみ。StateMachines の SQLite 保存試験は Linux で実行する。製品定義の `tagPrefix` は `null` で、それぞれの製品検査がローカルで作ったパッケージを単独で検証する。
 
@@ -25,7 +28,7 @@ StructuralView.Validation が Invariants を参照する。開発時の ProjectR
 |---|---|
 | 共通の開発方針・手順 | `policy/development.md` と `.agents/skills/immutive-development/SKILL.md` は共通テスト、正本・参照、依存境界、PR の影響記録を検査する。この2ファイルは製品ビルドやサイト生成の対象を増やさない。他の変更と main の未配信分は通常どおり判定する |
 | オフライン照合 | [対象一覧](../eng/route.py)の保存済み証拠の検算、模擬配布のリンク照合とそのテストの追加・更新は、PR と main の共通検査で扱う。削除・移動、実配布で使う処理の変更は全体で検査する。製品・サイトとの混在や main の未配信分は別に判定する |
-| 製品の PR | Linux と Windows で変更した製品の `python eng/ci.py`。同製品の NuGet を Linux で検査。Immutability、RollingStatistics、Purity、Optimize、StateMachines は両 OS で自身のパッケージを利用して検査する |
+| 製品の PR | Linux と Windows で変更した製品の `python eng/ci.py`。パッケージのある製品は NuGet を Linux で検査。Immutability、RollingStatistics、Purity、Optimize、StateMachines は両 OS で自身のパッケージを利用して検査する |
 | サイトの変更 | [配信用サイト](pages-route.ja.md)の変更対象と共通の索引を検査。共通デザインの変更、初回、信頼できる前回の出力がない場合は全体を生成する |
 | main | 更新が必要なサイトを公開する。製品の全ビルドを繰り返さない |
 | リリース前 | [製品別の公開条件](release-route.md)と10パッケージの組み合わせを確認する |

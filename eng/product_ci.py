@@ -7,10 +7,10 @@ from pathlib import Path
 
 if __package__:
     from . import packages
-    from .route import check_manifest, INV, IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES, ROOT
+    from .route import check_manifest, INV, IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES, MEMOIZATION, ROOT
 else:
     import packages
-    from route import check_manifest, INV, IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES, ROOT
+    from route import check_manifest, INV, IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES, MEMOIZATION, ROOT
 
 
 def directory(key):
@@ -27,6 +27,8 @@ def check(key, release_packages=None):
 
 
 def verify_package(key):
+    if key == MEMOIZATION:
+        return  # Source-only. No package to verify.
     # These products consume their own packages on both OSes.
     if key not in (IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES):
         with TemporaryDirectory() as directory:
