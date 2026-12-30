@@ -1,0 +1,23 @@
+questions=20480, summaries reused=15360, mismatches=0, previous true -> false=1520
+body: pass -> fail, recomputed=True
+restart: pass -> fail, recomputed=True
+foreign: pass -> fail, recomputed=True
+clock: pass -> fail, recomputed=True
+observation: pass -> fail, recomputed=False
+effect: pass -> fail, recomputed=False
+unknown=4, discarded and rebuilt=4
+one-write successes=75, performance sample=64 pass + 64 fail, distinct scopes=128
+slots=128, array bytes=3096
+change,method,median us/batch,allocated B/batch
+cold,full,41.520,0
+cold,hand,1.055,0
+cold,summary,70.753,3096
+one-body,full,46.720,0
+one-body,hand,1.476,0
+one-body,summary,2.705,0
+all-goals,full,19.218,0
+all-goals,hand,1.008,0
+all-goals,summary,1.341,0
+all-bodies,full,48.094,0
+all-bodies,hand,1.440,0
+all-bodies,summary,77.354,0
