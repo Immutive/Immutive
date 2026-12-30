@@ -31,6 +31,7 @@ internal static class Checks
         ProductRename();
         IdentityAndHistory();
         BoundedHistory();
+        HeldBeyondHistoryLimit();
         ImportConflict();
         Sequences();
         Console.WriteLine($"PASS {count} factory calculation, validation, JSON, identity, partial application and history checks");
@@ -650,6 +651,22 @@ internal static class Checks
         e.Set(name, "Replacement");
         Require(!e.CanRedo && !e.Redo() && e.Revision == 162 && e.Read(name) == "Replacement",
             "A new edit after undo discards the old branch");
+    }
+
+    private static void HeldBeyondHistoryLimit()
+    {
+        var e = new Editor(Factory.Sample());
+        var packing = new Cell("Rates", 2, "Speed");
+        e.Set(new("Rates", 1, "Speed"), "120");
+        e.Set(packing, "bad");
+        // The last valid checkpoint will leave the window while its preview is still needed.
+        for (int i = 0; i < 81; i++) e.Set(new("Machines", 1, "Name"), $"Line {i}");
+        for (int i = 0; i < 80; i++)
+            Require(e.Undo() && e.Held && e.Read(packing) == "bad" && e.Preview.Output == 52800m,
+                "Invalid edits retain the preview even after the valid checkpoint expires");
+        Require(!e.CanUndo && e.Redo() && e.Held && e.Preview.Output == 52800m, "Redo retains the preview");
+        e.Set(packing, "115");
+        Require(!e.Held && !e.CanRedo && e.Preview.Output == 55200m, "Correcting the value starts a new branch");
     }
 
     private static void ImportConflict()

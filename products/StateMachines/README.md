@@ -86,7 +86,7 @@ dotnet run --project samples/Indexed -c Release
 dotnet run --project samples/Group -c Release
 ```
 
-The first program prints the four lines above. The second exercises editing an order line, dispensing from a device, importing a batch and publishing a report. Each example checks the normal and lost-reply paths, rejection without dispatch and repeat submissions. All four use the same `ReconcileFromFile` procedure to verify an external receipt and check that the dispatch count stays at one after reopening.
+`Counter` prints the four counter results. `Edits` prints the current and proposed values with their redo flags. `Operations` exercises editing an order line, dispensing from a device, importing a batch and publishing a report. Each example checks the normal and lost-reply paths, rejection without dispatch and repeat submissions. All four use the same `ReconcileFromFile` procedure to verify an external receipt and check that the dispatch count stays at one after reopening.
 
 For an existing .NET 10 project, replace `/path/to/packages` with the absolute directory containing the nupkg. Keep the directory available as a NuGet source for future clean restores. There are no additional NuGet dependencies. The indexed and warehouse samples and full verification require Linux with libsqlite3.so.0 (SQLite 3.37+). Square brackets pin the exact package version.
 
