@@ -20,10 +20,23 @@ static partial class Program
         Equal(before.Bypasses + 9, Optimization.Current.Bypasses);
         Equal(128L, Probe(rows));
         Equal(128L, Probe(rows));
-        Equal(129L, Probe(rows.Add(1)));
+        var extended = rows.Add(1);
+        Equal(129L, Probe(extended));
+        Equal(128L, Probe(extended.RemoveAt(0)));
         Equal(before.Hits + 1, Optimization.Current.Hits);
-        Equal(before.Updates + 1, Optimization.Current.Updates);
+        Equal(before.Updates + 2, Optimization.Current.Updates);
+        GC.KeepAlive(extended);
         GC.KeepAlive(rows);
+
+        var repeated = ImmutableList.CreateRange(Enumerable.Repeat(new Line(5, 8), 128));
+        for (int round = 0; round < 2; round++)
+        {
+            Equal(8L, Highest(repeated));
+            Equal(128, Positive(repeated));
+            Equal(false, Found(repeated));
+        }
+        Equal(before.Hits + 4, Optimization.Current.Hits);
+        GC.KeepAlive(repeated);
     }
 
     static void Boundaries()
