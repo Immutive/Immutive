@@ -78,7 +78,10 @@ def check(package, root):
     strict = build("strict", source.replace("left <= right;", "left < right;"), "DiagnosticChecks.Run();")
     compare_inputs = ("run", "--file", tool, "--", before, strict, "Limits", "--inputs", inputs)
     report = run(*compare_inputs, "--explore", expected=1)
-    if "Newly rejected: Limits(Left = 2, Right = 2)" not in report or "source: recorded" not in report:
+    note = "  Other samples in this category have different violations. Review those differences too."
+    # Multiple equal pairs fail Order, with the same diagnostics within each category.
+    if ("Newly rejected: Limits(Left = 2, Right = 2)" not in report or "source: recorded" not in report
+            or note in report):
         raise ValueError(report)
     trace.write_text(trace.read_text().replace("Left:int,Right:int", "Right:int,Left:int"))
     if "parameter names" not in run(*compare_inputs, expected=2):
@@ -87,13 +90,28 @@ def check(package, root):
 
     after = build("after", changed, "DiagnosticChecks.Run();")
     run(after)
+    # Among the first six equal pairs, (1, 1) fails only Left and (4, 4) only Right.
+    # Both report RangeAttribute. Reverse the builds to check the before side too.
+    narrower = build("narrower", changed.replace("[Range(1, 4)]", "[Range(2, 4)]"), "DiagnosticChecks.Run();")
+    for old, new, kind in [(before, narrower, "Newly rejected"), (narrower, before, "Newly accepted")]:
+        report = run("run", "--file", tool, "--", old, new, "Limits", "--limit", "6", expected=1)
+        if (f"{kind}: Limits(Left = 1, Right = 1)" not in report or report.count(note) != 1
+                or "Limits(Left = 4" in report or "2 differences; 1 representative examples" not in report
+                or "Sample limit reached" not in report):
+            raise ValueError(report)
+
     test = app / "LimitsRegression.cs"
     compare = ("run", "--file", tool, "--", before, after, "Limits", "--test", test)
     report = run(*compare, expected=1)
     print(report)
     if "Newly rejected: Limits(Left = 4, Right = 4)" not in report or "Different violations" not in report:
         raise ValueError("Expected rejection at the previous inclusive maximum and a diagnostic change")
+    # Only the already rejected inputs vary in their violations, e.g. (0, 4) and (5, 4).
+    if report.count(note) != 1 or note not in report.split("Different violations:")[1]:
+        raise ValueError(report)
     saved = test.read_bytes()
+    if saved.count(b".TryCreate(") != 2:
+        raise ValueError("Expected one regression test per category")
     run(*compare, expected=2)
     if test.read_bytes() != saved:
         raise ValueError("The tool overwrote the generated test")

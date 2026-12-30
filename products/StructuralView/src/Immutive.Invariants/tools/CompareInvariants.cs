@@ -71,7 +71,11 @@ try
         differences++;
         string kind = oldResult.Accepted ? "Newly rejected" :
             newResult.Accepted ? "Newly accepted" : "Different violations";
-        examples.TryAdd(kind, new(input, oldResult, newResult, source));
+        if (!examples.TryGetValue(kind, out var first))
+            examples.Add(kind, new(input, oldResult, newResult, source));
+        else if (!first.HasOtherViolations &&
+                 (!first.Before.SameAs(oldResult) || !first.After.SameAs(newResult)))
+            first.HasOtherViolations = true;
     }
 
     foreach (var (kind, example) in examples)
@@ -84,6 +88,8 @@ try
         if (visited != null) Console.WriteLine($"  source: {example.Source}");
         Console.WriteLine($"  before: {example.Before.Description}");
         Console.WriteLine($"  after:  {example.After.Description}");
+        if (example.HasOtherViolations)
+            Console.WriteLine("  Other samples in this category have different violations. Review those differences too.");
     }
     Console.WriteLine($"Sampled {count} inputs; {differences} differences; {examples.Count} representative examples. " +
         (truncated ? "Sample limit reached. " : "") + "Sampling does not prove equivalence.");
@@ -106,13 +112,21 @@ catch (Exception ex)
 sealed record Failure(string Code, string[] Members);
 sealed record Observation(bool Accepted, Failure[] Errors)
 {
-    internal bool SameAs(Observation other) => Accepted == other.Accepted &&
-        Errors.Length == other.Errors.Length && Errors.Zip(other.Errors).All(pair =>
-            pair.First.Code == pair.Second.Code && pair.First.Members.SequenceEqual(pair.Second.Members));
+    internal bool SameAs(Observation other)
+    {
+        if (Accepted != other.Accepted || Errors.Length != other.Errors.Length) return false;
+        for (int i = 0; i < Errors.Length; i++)
+            if (Errors[i].Code != other.Errors[i].Code ||
+                !Errors[i].Members.AsSpan().SequenceEqual(other.Errors[i].Members)) return false;
+        return true;
+    }
 
     internal string Description => Accepted ? "accepted" : "rejected " + JsonSerializer.Serialize(Errors);
 }
-sealed record Example(object?[] Input, Observation Before, Observation After, string Source);
+sealed record Example(object?[] Input, Observation Before, Observation After, string Source)
+{
+    internal bool HasOtherViolations { get; set; }
+}
 
 // Resolve dependencies separately, even if the two builds have identical assembly names.
 sealed class Build(string path) : AssemblyLoadContext
