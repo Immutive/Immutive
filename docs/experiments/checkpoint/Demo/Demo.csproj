@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DefineConstants Condition="'$(Baseline)'=='true'">$(DefineConstants);BASELINE</DefineConstants>
+    <EditingVersion>1.2.0-local.553.2</EditingVersion>
+    <EditingVersion Condition="'$(Baseline)'=='true'">1.2.0-local.553.1</EditingVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.StructuralView.Editing" Version="$(EditingVersion)" />
+    <PackageReference Include="Immutive.PrefixSums" Version="0.1.0-alpha.1" Condition="'$(Baseline)'!='true'" />
+  </ItemGroup>
+</Project>
