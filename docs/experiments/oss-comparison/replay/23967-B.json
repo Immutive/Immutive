@@ -1,0 +1,51 @@
+{
+  "sources": [
+    "src/Umbraco.Core/Services/DocumentUrlAliasService.cs",
+    "src/Umbraco.Infrastructure/Persistence/Repositories/Implement/DocumentUrlAliasRepository.cs",
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Core/Services/DocumentUrlAliasServiceTests.cs"
+  ],
+  "files": {
+    "src/Umbraco.Core/Services/DocumentUrlAliasService.cs": {
+      "sha256": "8496fd01ba5889fbc728a02d74cc7e5dec8cbb93c11eb83a7dfb80629978acf5",
+      "edits": [
+        [32, 2,
+          ["    /// Version 3 rebuilds", [0, 34, 53, 70], "to remove aliases retained after documents were unpublished."]],
+        [35, 1,
+          [[0, 36, 0, 48], "3\";"]],
+        [460, 0,
+          "        // Unpublishing can leave the last published values intact. Return no aliases so the update removes them.",
+          [[0, 468, 0, 21], "Published is false)"],
+          "        {",
+          [[0, 487]],
+          "        }",
+          ""],
+        [469, 2,
+          ["            // Draft edits", [1, 117, 24, 55], "published."]]
+      ]
+    },
+    "src/Umbraco.Infrastructure/Persistence/Repositories/Implement/DocumentUrlAliasRepository.cs": {
+      "sha256": "85f632abbe4c521ebd24ed174834592038a07362f5ff7663b3817c84593a2ab7",
+      "edits": [
+        [117, 0,
+          ["    /// Check <see cref=\"DocumentDto.Published\"/> as well because unpublishing can retain the last", [1, 115, 74, 92], "."]],
+        [127, 0,
+          ["            .InnerJoin<DocumentDto>(\"d", [1, 127, 46, 71], "DocumentDto>((cv, d", [1, 128, 74, 92], "d", [1, 128, 93, 109], "d\")"]],
+        [130, 0,
+          "            .Where<DocumentDto>(d => d.Published == true, \"d\")"]
+      ]
+    },
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Core/Services/DocumentUrlAliasServiceTests.cs": {
+      "sha256": "fd40f0e3a4b87d453f7e850fa55f01eb93f623d129b0b579cb839eb7654e6394",
+      "edits": [
+        [39, 2,
+          ["        // Match CurrentRebuildValue so", [2, 41, 10, 38], "."]],
+        [42, 1,
+          [[2, 43, 0, 96], "3\");"]],
+        [102, 0,
+          [[2, 102, 0, 33], "Published", [2, 367, 40, 56]]],
+        [141, 0,
+          [[2, 102, 0, 33], "Published", [2, 367, 40, 56]]]
+      ]
+    }
+  }
+}

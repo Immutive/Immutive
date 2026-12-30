@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <NuGetAudit>false</NuGetAudit>
+    <RestoreSources>$(MSBuildProjectDirectory)/obj</RestoreSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Reference Include="Umbraco.Core" HintPath="obj/$(Arm)/Umbraco.Core.dll" />
+    <Reference Include="Immutive.Invariants" HintPath="obj/$(Arm)/Immutive.Invariants.dll"
+               Condition="Exists('obj/$(Arm)/Immutive.Invariants.dll')" />
+  </ItemGroup>
+</Project>

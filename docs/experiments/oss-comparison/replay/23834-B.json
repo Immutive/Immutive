@@ -1,0 +1,68 @@
+{
+  "sources": [
+    "src/Umbraco.Infrastructure/Persistence/CommandTimeoutResolver.cs",
+    "src/Umbraco.Infrastructure/Persistence/UmbracoDatabase.cs",
+    "src/Umbraco.Infrastructure/Persistence/UmbracoDatabaseFactory.cs",
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Infrastructure/Persistence/CommandTimeoutResolverTests.cs",
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Infrastructure/Persistence/UmbracoDatabaseTests.cs"
+  ],
+  "files": {
+    "src/Umbraco.Infrastructure/Persistence/CommandTimeoutResolver.cs": {
+      "sha256": "df80958e6a878a167e2a34518f798554c136ae90994755694fa54eb50fa60333",
+      "edits": [
+        [0, 1],
+        [2, 2],
+        [20, 8],
+        [46, 107],
+        [161, 5,
+          ["            ", [0, 164, 16, 63]]]
+      ]
+    },
+    "src/Umbraco.Infrastructure/Persistence/UmbracoDatabase.cs": {
+      "sha256": "ca56643d5bc4a53b11bb3bf677d3e17c8b83afd396748422617f51b604bcc849",
+      "edits": [
+        [98, 42],
+        [155, 1,
+          [[1, 37]],
+          ["    ///     A ", [1, 108, 35, 79], [4, 100, 46, 68], "timeout", [4, 100, 73, 89]],
+          ["    ///     A zero effective timeout", [1, 156, 21, 92]],
+          [[1, 40]]]
+      ]
+    },
+    "src/Umbraco.Infrastructure/Persistence/UmbracoDatabaseFactory.cs": {
+      "sha256": "adfbd92b01a26a508c34d35601a087b08323118172fa77f75c0836718388ec6e",
+      "edits": [
+        [231, 2],
+        [292, 17]
+      ]
+    },
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Infrastructure/Persistence/CommandTimeoutResolverTests.cs": {
+      "sha256": "c10c4f29cb0e7333e9abcc0b7c609880482648ce26b6c5d0a3b1680a4f76eba7",
+      "edits": [
+        [8, 3],
+        [24, 0,
+          [[3, 84, 0, 57], [3, 32, 56, 79]]],
+        [45, 64],
+        [110, 1]
+      ]
+    },
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Infrastructure/Persistence/UmbracoDatabaseTests.cs": {
+      "sha256": "ead61dac053b6085fbb005c9828cde83d7bd3e361008e4a8d1f2199550ffac49",
+      "edits": [
+        [27, 2],
+        [50, 2,
+          ["    [TestCase(\"", [4, 42, 104, 124], "]"],
+          ["    [TestCase(\"", [3, 32, 32, 51], "15\")]"],
+          ["    [TestCase(\"", [4, 78, 88, 101], "]"],
+          ["    [TestCase(\"", [3, 85, 35, 53], ")]"],
+          ["    [TestCase(\"", [3, 86, 35, 72], "\")]"],
+          ["    public void Connect_Timeout_Does_Not_Override_Provider", [3, 88, 47, 71], "timeouts)"]],
+        [53, 1,
+          [[4, 30, 0, 65], "$", [4, 30, 65, 86], "{timeouts}\");"]],
+        [57, 2,
+          [[4, 34]],
+          [[4, 71]]]
+      ]
+    }
+  }
+}

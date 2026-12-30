@@ -1,0 +1,65 @@
+{
+  "sources": [
+    "src/Umbraco.Core/Services/DocumentUrlAliasService.cs",
+    "src/Umbraco.Infrastructure/Persistence/Repositories/Implement/DocumentUrlAliasRepository.cs",
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Core/Services/DocumentUrlAliasServiceTests.cs"
+  ],
+  "files": {
+    "src/Umbraco.Core/Services/DocumentUrlAliasService.cs": {
+      "sha256": "2cb10db5108bcb2217253f11d5fdfe92ec97f271e93cb68ba0104c488aa6a0d3",
+      "edits": [
+        [34, 0,
+          "    /// Version \"3\" removes aliases retained after a document was unpublished."],
+        [35, 1,
+          [[0, 36, 0, 48], "3\";"]],
+        [460, 0,
+          ["        // Unpublishing can leave the last", [0, 34, 7, 27], "values intact. An empty result"],
+          "        // lets the caller evict the cached aliases and delete any persisted rows.",
+          [[0, 468, 0, 21], "Published is false)"],
+          "        {",
+          [[0, 487]],
+          "        }",
+          ""],
+        [469, 2,
+          ["            // Draft edits must not change", [1, 115, 36, 51], "alias."]],
+        [493, 0,
+          ["    ", [0, 468, 0, 21], "IsCulturePublished", [0, 526, 15, 32], ") is false)"],
+          "            {",
+          [[0, 498]],
+          "            }",
+          ""]
+      ]
+    },
+    "src/Umbraco.Infrastructure/Persistence/Repositories/Implement/DocumentUrlAliasRepository.cs": {
+      "sha256": "fb7334970fa0eaea0e073628eb2cc5473af9ca6ff744bd5b11b71957b91a7b21",
+      "edits": [
+        [117, 0,
+          ["    /// The last", [1, 115, 74, 92], " can survive unpublishing, so also check the current publication"],
+          ["    /// status of the document and, for", [0, 213, 14, 32], "aliases, the corresponding culture."]],
+        [128, 0,
+          ["            .InnerJoin<DocumentDto>(\"d", [1, 127, 46, 71], "DocumentDto>((cv, d", [1, 128, 74, 92], "d", [1, 128, 93, 109], "d\")"],
+          "            .LeftJoin<DocumentCultureVariationDto>(\"dcv\")",
+          ["            .On<DocumentDto, ", [1, 125, 49, 66], "DocumentCultureVariationDto>("],
+          ["                (d, pd, dcv) => d.NodeId == dcv.NodeId && pd", [0, 251, 29, 44], "dcv.LanguageId, \"d\", \"pd\", \"dcv\")"]],
+        [130, 0,
+          "            .Where<DocumentDto>(d => d.Published == true, \"d\")",
+          ["            .Where", [1, 125, 48, 66], "DocumentCultureVariationDto>((pd, dcv) => pd", [0, 251, 67, 86], " || dcv", [1, 130, 47, 68], "pd\", \"dcv\")"]]
+      ]
+    },
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Core/Services/DocumentUrlAliasServiceTests.cs": {
+      "sha256": "c2e84d1855be46c566eb96e290b97786ea8e72df8c2b56d93eb4f29e8d6e805b",
+      "edits": [
+        [39, 1,
+          [[2, 40, 0, 19], "3", [2, 40, 20, 110]]],
+        [42, 1,
+          [[2, 43, 0, 96], "3\");"]],
+        [104, 0,
+          [[2, 102, 0, 33], "Published", [2, 367, 40, 56]]],
+        [143, 0,
+          [[2, 102, 0, 33], "Published", [2, 367, 40, 56]]],
+        [148, 0,
+          ["    ", [2, 102, 0, 33], "IsCulturePublished(culture)", [2, 367, 40, 56]]]
+      ]
+    }
+  }
+}

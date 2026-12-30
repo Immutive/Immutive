@@ -1,0 +1,42 @@
+{
+  "sources": [
+    "src/Umbraco.Core/Services/WebhookService.cs",
+    "src/Umbraco.Infrastructure/BackgroundJobs/Jobs/DistributedJobs/WebhookFiring.cs",
+    "src/Umbraco.Infrastructure/Persistence/Repositories/Implement/WebhookRepository.cs",
+    "src/Umbraco.Core/Services/WebhookRequestService.cs",
+    "src/Umbraco.Infrastructure/Persistence/Repositories/Implement/WebhookRequestRepository.cs"
+  ],
+  "files": {
+    "src/Umbraco.Core/Services/WebhookService.cs": {
+      "sha256": "8ae6bc8c711972f749bf9e283d85c184ba7db1f96304f560ca61500e9ca8ef87",
+      "edits": [
+        [136, 0,
+          [[3, 38]]]
+      ]
+    },
+    "src/Umbraco.Infrastructure/BackgroundJobs/Jobs/DistributedJobs/WebhookFiring.cs": {
+      "sha256": "ea0b9282ebf91c534b8062dd0d6263898d48621fbb1f82ec67f1d77cb37f35f5",
+      "edits": [
+        [92, 0,
+          [[1, 99]]]
+      ]
+    },
+    "src/Umbraco.Infrastructure/Persistence/Repositories/Implement/WebhookRepository.cs": {
+      "sha256": "0aa56125f95e7647d3ae1ace71999adfaa5aa193e5c3ead2a896acc365281405",
+      "edits": [
+        [168, 1,
+          [[2, 169, 0, 38], "and its pending requests", [2, 169, 37, 53]]],
+        [174, 1,
+          ["        IUmbracoDatabase database", [2, 175, 28, 68], ";"],
+          [[2, 206]],
+          [[4, 59]],
+          [[4, 60, 0, 45], "WebhookKey", [2, 177, 41, 58]],
+          ["       ", [2, 257, 34, 49], [4, 62, 22, 41]],
+          "",
+          [[2, 211]]],
+        [177, 2,
+          ["       ", [2, 257, 34, 49], [4, 62, 22, 41]]]
+      ]
+    }
+  }
+}

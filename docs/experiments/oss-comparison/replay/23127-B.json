@@ -1,0 +1,236 @@
+{
+  "sources": [
+    "Directory.Packages.props",
+    "src/Umbraco.Core/Constants-Configuration.cs",
+    "src/Umbraco.Core/DependencyInjection/UmbracoBuilder.Configuration.cs",
+    "src/Umbraco.Core/Umbraco.Core.csproj",
+    "src/Umbraco.Infrastructure/BackgroundJobs/IDistributedBackgroundJob.cs",
+    "src/Umbraco.Infrastructure/BackgroundJobs/Jobs/DistributedJobs/ScheduledPublishingJob.cs",
+    "src/Umbraco.Infrastructure/Services/Implement/DistributedJobService.cs",
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Infrastructure/BackgroundJobs/Jobs/ScheduledPublishingJobTests.cs",
+    "tools/Umbraco.JsonSchema/UmbracoCmsSchema.cs",
+    "src/Umbraco.Core/Configuration/Models/DistributedJobSettings.cs",
+    "src/Umbraco.Core/Configuration/Models/Validation/RequestHandlerSettingsValidator.cs",
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Infrastructure/BackgroundJobs/Jobs/HealthCheckNotifierJobTests.cs",
+    "src/Umbraco.Core/Configuration/Models/Validation/ConfigurationValidatorBase.cs",
+    "src/Umbraco.Core/Configuration/Models/RequestHandlerSettings.cs"
+  ],
+  "files": {
+    "Directory.Packages.props": {
+      "sha256": "9b8300b388627f16cd939548e0c4f8542c7330723dc53ccb88046218d4d903bd",
+      "edits": [
+        [50, 0,
+          [[0, 16, 0, 29], "Immutive.Invariants", [0, 10, 55, 68], "0.0\" />"]]
+      ]
+    },
+    "src/Umbraco.Core/Configuration/Models/ScheduledPublishingSettings.cs": {
+      "sha256": "939beb0bb129411612abbda3e397448f260a91c639aaafb637d6135e3cfa4cc7",
+      "edits": [
+        [0, 0,
+          [[9, 1]],
+          "",
+          [[9, 3]],
+          "",
+          [[2, 12]],
+          ["///     Settings for the", [5, 14, 41, 63], "job."],
+          [[2, 14]],
+          [[9, 8, 0, 40], "ConfigScheduledPublishing)]"],
+          "public class ScheduledPublishingSettings",
+          "{",
+          ["    private", [9, 14, 12, 45], "01:00\";"],
+          [[11, 24, 0, 18], "bool StaticAlignToClock = false;"],
+          "",
+          [[1, 5]],
+          [[9, 27, 0, 25], "how often to check for content scheduled for publication or expiration."],
+          [[1, 7]],
+          [[9, 29]],
+          [[9, 30]],
+          "",
+          [[1, 5]],
+          [[13, 73, 0, 55], "align runs to UTC clock boundaries."],
+          "    ///     When enabled, the period must be a whole number of seconds that divides evenly into one hour.",
+          [[1, 7]],
+          [[9, 29, 0, 18], "StaticAlignToClock)]"],
+          ["    public bool AlignToClock", [9, 30, 26, 43], "StaticAlignToClock;"],
+          "}"]
+      ]
+    },
+    "src/Umbraco.Core/Configuration/Models/Validation/PublishingSchedule.cs": {
+      "sha256": "101078a8b45b60abe726f725d4fed77ab1ba1ded1dbad92318e90289b4baed06",
+      "edits": [
+        [0, 0,
+          "using Immutive.Invariants;",
+          "",
+          [[10, 6]],
+          "",
+          [[2, 12]],
+          "///     An immutable snapshot of the bound settings for validation.",
+          [[2, 14]],
+          "[GenerateInvariantFactory]",
+          [[8, 4, 0, 16], [1, 3, 14, 28], "PublishingSchedule"],
+          "{",
+          [[9, 30, 0, 34], "}"],
+          "",
+          "    public bool AlignToClock { get; }",
+          "",
+          "    [Invariant(nameof(Period))]",
+          [[13, 38, 0, 20], "bool IsPositive(TimeSpan period) => period > TimeSpan.Zero;"],
+          "",
+          "    [Invariant(nameof(Period), nameof(AlignToClock))]",
+          [[2, 25, 0, 19], "bool FitsClock(TimeSpan period, bool alignToClock) =>"],
+          "        !alignToClock || !IsPositive(period) ||",
+          "        (period.Ticks % TimeSpan.TicksPerSecond == 0 && TimeSpan.TicksPerHour % period.Ticks == 0);",
+          "}"]
+      ]
+    },
+    "src/Umbraco.Core/Configuration/Models/Validation/ScheduledPublishingSettingsValidator.cs": {
+      "sha256": "c1af4acf95d31286f57d09f15df8b8cd519723d5baa493eba16cee168d9956fd",
+      "edits": [
+        [0, 0,
+          [[2, 4]],
+          "",
+          [[10, 6]],
+          "",
+          [[2, 12]],
+          [[12, 14, 4, 22], "the", [5, 14, 41, 63], "settings."],
+          [[2, 14]],
+          ["public class ScheduledPublishingSettingsValidator", [10, 11, 44, 92], "ScheduledPublishingSettings>"],
+          "{",
+          [[5, 21]],
+          [[10, 14, 0, 56], "ScheduledPublishingSettings options)"],
+          "    {",
+          "        if (PublishingSchedule.TryCreate(options.Period, options.AlignToClock, out _, out var errors))",
+          "        {",
+          ["            ", [10, 21, 8, 45]],
+          "        }",
+          "",
+          ["        const string periodKey = ", [2, 115, 38, 65], "ConfigScheduledPublishing}:{nameof(ScheduledPublishingSettings.Period)}\";"],
+          ["        const string alignmentKey = ", [2, 115, 38, 65], "ConfigScheduledPublishing}:{nameof(ScheduledPublishingSettings.AlignToClock)}\";"],
+          "",
+          [[10, 18, 4, 46], "errors[0].Code == nameof(PublishingSchedule.IsPositive)"],
+          ["            ?", [12, 26, 15, 39], "periodKey} must be greater than zero.\""],
+          ["            :", [12, 26, 15, 39], "periodKey} must be a whole number of seconds that divides evenly into one hour (3600 seconds) when {alignmentKey} is enabled. For example, use 10, 15, 30 or 60 seconds.\");"],
+          "    }",
+          "}"]
+      ]
+    },
+    "src/Umbraco.Core/Constants-Configuration.cs": {
+      "sha256": "e087b30b6316e47721a6789647c40ac1e741db13ca69b18bfd5ad618db5c0cda",
+      "edits": [
+        [293, 0,
+          [[1, 10]],
+          [[1, 44, 0, 42], [5, 14, 42, 63], "settings."],
+          [[1, 12]],
+          [[1, 16, 0, 28], "ConfigScheduledPublishing", [1, 21, 47, 64], [5, 22, 25, 46], "\";"],
+          ""]
+      ]
+    },
+    "src/Umbraco.Core/DependencyInjection/UmbracoBuilder.Configuration.cs": {
+      "sha256": "479a1718d762a634390ac94b2ef86d16d7cf64d60fba094e811cf5c63524368a",
+      "edits": [
+        [57, 0,
+          [[2, 51, 0, 55], "ScheduledPublishingSettings>, ScheduledPublishingSettingsValidator>();"]],
+        [89, 0,
+          [[2, 65, 0, 31], "ScheduledPublishingSettings", [2, 73, 45, 80], "ValidateOnStart())"]]
+      ]
+    },
+    "src/Umbraco.Core/Umbraco.Core.csproj": {
+      "sha256": "6ec232bc8759089ef15dca07a871eee172ab52498422e7dc4170086ec4b5e828",
+      "edits": [
+        [37, 0,
+          [[3, 38, 0, 31], "Immutive.Invariants\" />"]]
+      ]
+    },
+    "src/Umbraco.Infrastructure/BackgroundJobs/IDistributedBackgroundJob.cs": {
+      "sha256": "02fd833798bc55c9dfc681fe6fc228a43fa1f34c760fd41b7d68c38087e54179",
+      "edits": [
+        [18, 0,
+          [[4, 9]],
+          ["    ///", [13, 85, 11, 44], "the job is due at the next UTC period boundary after completion."],
+          [[4, 11]],
+          "    bool AlignToClock => false;",
+          ""]
+      ]
+    },
+    "src/Umbraco.Infrastructure/BackgroundJobs/Jobs/DistributedJobs/ScheduledPublishingJob.cs": {
+      "sha256": "b5689197c75dc12b8276d76c493686446ce7e8be75c7a6afda8e711e94272bde",
+      "edits": [
+        [4, 0,
+          [[2, 4]]],
+        [5, 0,
+          [[2, 6]]],
+        [24, 1,
+          [[5, 25, 0, 30], "_scheduledPublishingSettings.CurrentValue.Period;"],
+          "",
+          [[5, 21]],
+          "    public bool AlignToClock => _scheduledPublishingSettings.CurrentValue.AlignToClock;"],
+        [33, 0,
+          [[5, 28, 0, 21], "IOptionsMonitor<ScheduledPublishingSettings> _scheduledPublishingSettings;"]],
+        [43, 1,
+          [[5, 44, 0, 33], ","],
+          "        IOptionsMonitor<ScheduledPublishingSettings> scheduledPublishingSettings)"],
+        [51, 0,
+          "        _scheduledPublishingSettings = scheduledPublishingSettings;"]
+      ]
+    },
+    "src/Umbraco.Infrastructure/Services/Implement/DistributedJobService.cs": {
+      "sha256": "a155592926a8960afba51c51dde75ab655fd5b5408c0a5ae85e11396986c90a5",
+      "edits": [
+        [19, 0,
+          [[6, 17, 0, 21], "HashSet<string> _alignedJobNames;"]],
+        [57, 1,
+          [[6, 58, 0, 62], ".ToArray();"],
+          ["        _alignedJobNames", [6, 86, 49, 79], "Where(job => job.AlignToClock).Select(job => job.Name).ToHashSet(StringComparer.Ordinal);"]],
+        [62, 0,
+          [[13, 38, 0, 20], "bool IsDue(DistributedBackgroundJobModel job,", [6, 147, 7, 23], ", bool aligned)"],
+          "    {",
+          "        if (!aligned || job.Period <= TimeSpan.Zero)",
+          "        {",
+          "            return utcNow - job.LastRun > job.Period;",
+          "        }",
+          "",
+          "        // Compare UTC intervals using the last completion so boundaries crossed during a run are skipped.",
+          "        return utcNow.Ticks / job.Period.Ticks > job.LastRun.Ticks / job.Period.Ticks;",
+          "    }",
+          ""],
+        [70, 2,
+          [[6, 147]],
+          [[6, 71, 0, 69]],
+          "            IsDue(x, utcNow, _alignedJobNames.Contains(x.Name))",
+          ["            && (!x.IsRunning || utcNow -", [6, 72, 97, 116], [6, 72, 145, 178], " > x.Period));"]],
+        [80, 1,
+          ["        job.", [6, 169, 20, 45], ";"]],
+        [150, 0,
+          ["            if (_alignedJobNames.Contains", [6, 151, 46, 64], ") && _settings.Period >", [6, 154, 41, 62]],
+          "            {",
+          ["    ", [6, 90, 0, 31]],
+          ["                    \"Distributed", [6, 173, 69, 83], " may miss UTC clock boundaries because the polling interval {PollingInterval} exceeds the job period {JobPeriod}. Reduce Umbraco:CMS:DistributedJobs:Period to the job period or less.\","],
+          ["                    ", [6, 151, 47, 65]],
+          "                    _settings.Period,",
+          ["                   ", [6, 173, 128, 150]],
+          "            }",
+          ""]
+      ]
+    },
+    "tests/Umbraco.Tests.UnitTests/Umbraco.Infrastructure/BackgroundJobs/Jobs/ScheduledPublishingJobTests.cs": {
+      "sha256": "700fc4e38f7b3a90005e3f468690b14aad0129b2c57bd6f04a438249253e8528",
+      "edits": [
+        [9, 0,
+          [[2, 6]]],
+        [19, 0,
+          [[11, 15]]],
+        [84, 1,
+          [[7, 85, 0, 31], ","],
+          [[11, 94, 0, 35], "ScheduledPublishingSettings>(new ScheduledPublishingSettings()));"]]
+      ]
+    },
+    "tools/Umbraco.JsonSchema/UmbracoCmsSchema.cs": {
+      "sha256": "6d50b13b5c301c226e7ccba6f01e1d718bfa7877b121c063dc4f423ae6fb105a",
+      "edits": [
+        [50, 0,
+          ["    ", [8, 6, 0, 20], "ScheduledPublishingSettings ScheduledPublishing", [8, 6, 45, 59]],
+          ""]
+      ]
+    }
+  }
+}
