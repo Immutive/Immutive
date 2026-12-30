@@ -81,10 +81,16 @@ internal sealed partial class Inspection
             (allowCapture || !flow.Captured.Contains(local, SymbolEqualityComparer.Default)) ? initializer : null;
     }
 
-    private bool StoredProperty(IPropertySymbol property)
+    private bool StoredProperty(IPropertySymbol property) =>
+        !property.IsStatic && Row(property.ContainingType) && Input(property.Type) && AutomaticProperty(property) &&
+        property.ContainingType.GetMembers().OfType<IFieldSymbol>().Any(f =>
+            SymbolEqualityComparer.Default.Equals(f.AssociatedSymbol, property));
+
+    private bool AutomaticProperty(IPropertySymbol property)
     {
-        if (property.IsStatic || !Row(property.ContainingType) || !Input(property.Type) ||
-            property.RefKind != RefKind.None || property.GetMethod is not { IsVirtual: false, IsAbstract: false } ||
+        if (property.IsStatic || property.IsIndexer || property.RefKind != RefKind.None ||
+            property.PartialImplementationPart != null || property.PartialDefinitionPart != null ||
+            property.GetMethod is not { IsVirtual: false, IsAbstract: false } ||
             (property.GetMethod.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0 ||
             property.DeclaringSyntaxReferences is not { Length: 1 } sources) return false;
         // Only compiler storage. A custom getter can read the clock even in
@@ -92,9 +98,7 @@ internal sealed partial class Inspection
         var syntax = sources[0].GetSyntax(token);
         return syntax is ParameterSyntax ||
             syntax is PropertyDeclarationSyntax { AccessorList: { } list, ExpressionBody: null } &&
-            list.Accessors.All(a => a.Body == null && a.ExpressionBody == null) &&
-            property.ContainingType.GetMembers().OfType<IFieldSymbol>().Any(f =>
-                SymbolEqualityComparer.Default.Equals(f.AssociatedSymbol, property));
+            list.Accessors.All(a => a.Body == null && a.ExpressionBody == null);
     }
 
     public Diagnostic? CheckLambda(IAnonymousFunctionOperation lambda, Location entry)

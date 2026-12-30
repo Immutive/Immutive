@@ -228,7 +228,7 @@ def inspect_package(package):
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    _, check, rule, external, snapshot, defaults, construction, projection, delivery = [
+    _, check, rule, external, snapshot, defaults, construction, projection, delivery, setup["inputs"] = [
         code for lang, code in english if lang == "csharp"]
     (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
      setup["defaults-output"], setup["construction-output"], setup["projection-output"], setup["delivery-output"]) = [
@@ -386,7 +386,13 @@ def consume(package, root, sdk, framework, examples):
     defaults = [("Invoice.Tax", "PURE001", "warning"), ("Rules.Cost", "PURE002", "note"),
                 ("Rules.Eager", "PURE002", "note"), ("Rules.Sign", "PURE003", "warning"),
                 ("Rules.UncheckedMode", "PURE003", "warning")]
+    inputs = root / "Inputs.cs"
+    inputs.write_text("#nullable enable\n" + examples["inputs"], encoding="utf-8")
     build("defaults", defaults)
+    inputs.write_text(inputs.read_text(encoding="utf-8").replace(
+        "parcel is null;", "parcel is null || parcel.Label is null;"), encoding="utf-8")
+    build("mutable-input", [*defaults, ("Shipping.IsMissing", "PURE003", "warning")])
+    inputs.unlink()
     config.write_text("root = true\n" + examples["ini"], encoding="utf-8")
     build("strict", [(name, rule, "error") for name, rule, _ in defaults])
     config.write_text("root = true\n[*.cs]\ndotnet_diagnostic.PURE003.severity = none\n", encoding="utf-8")

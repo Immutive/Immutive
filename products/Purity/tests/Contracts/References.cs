@@ -113,6 +113,47 @@ internal static class References
             await Client([large], "PURE003");
             await Client([price, leaf]);
 
+            // These references share the same syntax tree. Only the declaring
+            // project's own Rate and selection make a particular call safe.
+            var fixedRate = SharedRate("FixedRate", "1", selected: true);
+            var clockRate = SharedRate("ClockRate", "System.Environment.TickCount", selected: true);
+            var unselected = SharedRate("Unselected", "1", selected: false);
+            const string aliases = "extern alias FixedRate; extern alias ClockRate; extern alias Unselected;";
+            const string first = "FixedRate::Cost.Price(1)";
+            const string second = "FixedRate::Cost.Price(2)";
+            await Client([fixedRate, clockRate, unselected], null, first + " + " + second, aliases: aliases);
+            await Client([fixedRate, clockRate, unselected], "PURE001",
+                first + " + " + second + " + ClockRate::Cost.Price(3)", aliases: aliases, location: "ClockRate::Cost.Price(3)");
+            await Client([fixedRate, clockRate, unselected], "PURE003",
+                first + " + Unselected::Cost.Price(2)", aliases: aliases, location: "Unselected::Cost.Price(2)");
+
+            var mixed = Project("Mixed", """
+                public static class Cost {
+                    [Pure] public static int Price(int x) => x;
+                    public static int Discount() => 0;
+                    [Pure] public static int Next() => System.Environment.TickCount;
+                }
+                """);
+            await Client([mixed], "PURE003", "Cost.Price(1) + Cost.Discount()", location: "Cost.Discount()");
+            await Client([mixed], "PURE001", "Cost.Price(1) + Cost.Next()", location: "Cost.Next()");
+
+            // One call fits in the operation budget. Binding the same producer
+            // a second time must still debit the caller for every operation.
+            var repeated = Project("Repeated", "[Pure] public static class Cost { public static int Price(int x) { " +
+                string.Concat(Enumerable.Repeat("if (x > 1) return x;", 450)) + "return x; } }");
+            await Client([repeated]);
+            await Client([repeated], "PURE003", "Cost.Price(1) + Cost.Price(2)", location: "Cost.Price(2)");
+
+            CompilationReference SharedRate(string name, string expression, bool selected)
+            {
+                var policy = selected ? "[assembly: Immutive.Purity.PureByDefault] " : "";
+                var version = Build(name, policy + $"static class Rate {{ public static int Value => {expression}; }}", [])
+                    .AddSyntaxTrees(shared);
+                if (version.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+                    throw new Exception("Invalid shared rate fixture");
+                return version.ToMetadataReference(aliases: [name]);
+            }
+
             CompilationReference Middle(MetadataReference rate, string type = "Rate", params MetadataReference[] others) =>
                 Project("Pricing", defaults + "public static class Cost { public static int Price(int x) => " + type + ".Read(x); }", [rate, ..others]);
 
@@ -123,9 +164,9 @@ internal static class References
                 Build(name, "using Immutive.Purity; " + body, dependencies).ToMetadataReference();
 
             async Task Client(MetadataReference[] dependencies, string? expected = null, string site = "Cost.Price(1)",
-                SyntaxTree? linkedFile = null, bool returnsVoid = false)
+                SyntaxTree? linkedFile = null, bool returnsVoid = false, string aliases = "", string? location = null)
             {
-                var alias = linkedFile == null ? "" : "extern alias pricing;";
+                var alias = linkedFile == null ? aliases : "extern alias pricing;";
                 var client = Build("Client", $"{alias} using Immutive.Purity; [assembly: PureByDefault] static class C {{ static {(returnsVoid ? "void" : "int")} F() => {site}; }}", dependencies);
                 if (linkedFile != null)
                 {
@@ -134,7 +175,7 @@ internal static class References
                         throw new Exception("Invalid linked project");
                 }
                 var diagnostics = await client.WithAnalyzers(analyzers).GetAnalyzerDiagnosticsAsync();
-                var location = expected == "PURE001" && site.Contains("TickCount") ? "System.Environment.TickCount" : site;
+                location ??= expected == "PURE001" && site.Contains("TickCount") ? "System.Environment.TickCount" : site;
                 if (diagnostics is [{ Id: "PURE001" } effect])
                 {
                     var message = effect.GetMessage(System.Globalization.CultureInfo.InvariantCulture);

@@ -135,30 +135,37 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             Report(PurityAnalyzer.Unknown, site, signature + reason);
             return null;
         }
+        IOperation? body = null;
         foreach (var p in method.Parameters)
         {
             if (p.RefKind == RefKind.None && (ParameterValue(p.Type, method) || Callback(p, method) ||
-                GuardParameter(p, method))) continue;
+                CanLimit(method, p) && LimitedBody(body ??= SourceBody(method), p))) continue;
             Report(PurityAnalyzer.Unknown, site, p.RefKind != RefKind.None
                 ? signature + $"by-reference parameter '{p.Name}'"
                 : signature + $"parameter '{p.Name}' is not a verified input");
-            return null;
+            // When we have already bound the body to inspect its uses, keep
+            // looking for higher-priority effects and report any assumptions.
+            return body;
         }
 
         // A synchronous validator has no result to verify. Check its receiver,
         // all inputs and the entire body just as for a value-returning method.
-        if (!method.IsStatic && !Receiver(method))
+        if (!method.IsStatic && !Receiver(method) &&
+            !(CanLimit(method, null) && LimitedBody(body ??= SourceBody(method), null)))
             Report(PurityAnalyzer.Unknown, site, signature + "receiver is not a verified read-only input");
         else if (!method.ReturnsVoid && !ParameterValue(method.ReturnType, method))
             Report(PurityAnalyzer.Unknown, site, signature + "result is not a verified value");
         if (method.AssociatedSymbol is IPropertySymbol property && StoredProperty(property)) return null;
-        if (method.DeclaringSyntaxReferences is { Length: 1 } sources &&
-            compilation.ContainsSyntaxTree(sources[0].SyntaxTree) &&
-            Model(sources[0].SyntaxTree).GetOperation(sources[0].GetSyntax(token), token) is { } body)
-            return body;
-        Report(PurityAnalyzer.Unknown, site, "no source body in this compilation");
-        return null;
+        body ??= SourceBody(method);
+        if (body == null) Report(PurityAnalyzer.Unknown, site, "no source body in this compilation");
+        return body;
     }
+
+    private IOperation? SourceBody(IMethodSymbol method) =>
+        method.DeclaringSyntaxReferences is { Length: 1 } sources &&
+        compilation.ContainsSyntaxTree(sources[0].SyntaxTree)
+            ? Model(sources[0].SyntaxTree).GetOperation(sources[0].GetSyntax(token), token)
+            : null;
 
     // Walk children in source order with one enumerator per level. Keeping
     // the large operation switch off the recursive call chain matters on
@@ -192,7 +199,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             {
                 if (!CapturedInput(p, owner) &&
                     !(p.Parameter.RefKind == RefKind.None && SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, owner) &&
-                      (ParameterValue(p.Type, owner) || p.Parent is IIsPatternOperation test && NullPattern(test, owner))) &&
+                      (ParameterValue(p.Type, owner) || limitedReads?.Contains(p) == true)) &&
                     !PrimaryInput(p.Parameter, owner))
                     Report(PurityAnalyzer.Unknown, p.Syntax.GetLocation(), $"unsupported {p.Kind}");
             }
@@ -258,7 +265,9 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             case IConditionalAccessOperation { Operation.Type.SpecialType: SpecialType.System_String,
                 WhenNotNull: IPropertyReferenceOperation { Property.Name: "Length", Instance: IConditionalAccessInstanceOperation } }:
             case IOperation flow when FlowOperation(flow):
-            case IIsPatternOperation pattern when Input(pattern.Value.Type):
+            case IIsPatternOperation pattern when Input(pattern.Value.Type) || limitedReads?.Contains(pattern.Value) == true:
+            case IIsTypeOperation test when limitedReads?.Contains(test.ValueOperand) == true && ConcreteTest(test.TypeOperand):
+            case ITypePatternOperation testPattern when ConcreteTest(testPattern.MatchedType):
             case INegatedPatternOperation or IBinaryPatternOperation:
             case IConstantPatternOperation literal when Scalar(literal.Value.Type):
                 break;
@@ -328,7 +337,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 CheckNull(access, access.Instance);
                 if (Ambient(property) || MutableAutoProperty(property))
                     State(op, property);
-                else if (!StoredProperty(property) && !CheckProjectReference(access, getter))
+                else if (limitedReads?.Contains(access) != true && !StoredProperty(property) && !CheckProjectReference(access, getter))
                     target = getter;
                 break;
             case IInvocationOperation { IsVirtual: false } call when call.TargetMethod.IsStatic ||

@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.4" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.5" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -391,7 +391,7 @@ alpha.7 からの移行時は診断の変化を確認してください。上の
 
 任意の `IEnumerable<T>`、配列や Span の持ち込み、ビルダー、添字付きラムダ、独自の比較、後で列挙する遅延結果は未確認です。PURE003 が出たら、例えば外部データの列挙を呼び出し側に移し、不変コレクションを渡してください。独自の getter は一度だけ読んでローカル変数に保存し、その変数を検査して使います。
 
-## 1.0.0-beta.4 で日付別の配送数を集計する
+## 1.0.0-beta.5 で日付別の配送数を集計する
 
 [DeliveryRules](examples/DeliveryRules/Program.cs) は指定日の箱だけを選び、1箱を2個口として合計します。2月29日の3箱と2箱から10個口を得ます。翌日の4箱を除き、範囲外の添字には missing を返します。Purity 単体で実行できます。
 
@@ -476,7 +476,34 @@ System.Exception、InvalidOperationException、ArgumentException、ArgumentNullE
 - 診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。
 - このディレクトリで `python3 -B eng/ci.py` を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。
 
-### beta.4 で検査できる計算
+### beta.5 で入力の使い方を検査する
+
+荷物の有無だけを調べるときは、配送ラベルが書き換え可能でも検査できます。
+次の2つのメソッドには診断が出ません。
+
+```csharp
+using Immutive.Purity;
+
+public sealed class Parcel { public string? Label { get; set; } }
+public sealed record ShipmentId
+{
+    public ShipmentId(string text) => Text = text;
+    public string Text { get; }
+}
+
+public static class Shipping
+{
+    [Pure] public static bool IsMissing(Parcel? parcel) => parcel is null;
+    [Pure] public static string Label(ShipmentId? id) => id is null ? "" : id.Text;
+}
+```
+
+- `IsMissing` を `parcel is null || parcel.Label is null` に変えると、可変な入力の読み取りが加わるため PURE003 が出ます。検査する値がラベルなら、呼び出し側で読み出した文字列を渡せます。取得回数と例外の発生順を保ってください。
+- 戻り値が基本スカラーまたは void の通常メソッドで、値渡しの参照型引数を使わない場合、直接の null パターン、`ArgumentNullException.ThrowIfNull`、同じコンパイル内の sealed クラスとの型テストを扱います。インターフェイスへの型テストや独自の等価演算子は含みません。引数式は呼び出し側で検査します。インスタンスに触れない本体では、呼び出し対象の不変性を必要としません。
+- `Label` は同じコンパイルの sealed record の get 専用自動プロパティをたどってスカラーを読みます。途中の null の可能性は PURE002 です。レコード全体の生成、返却、任意の getter の承認には使いません。型引数が決まったジェネリックな sealed クラスの読み取りでは、`[Immutable]` または `[assembly: ImmutableByDefault]` と、型引数を適用した全格納フィールドの検査を必要とします。`[Mutable]` を付けた型や、メモリ配置を属性で指定した型は対象外です。この追加の検査には呼び出し経路を含めて4,096の確認回数の上限があります。
+- IDE で参照元の複数の呼び出しが同じ参照先プロジェクトを検査するとき、同一のコンパイルに限り宣言やセマンティックモデルを再利用します。診断、呼び出し経路、取り消しは個別に処理します。DLL だけの参照を検証済みにはしません。
+
+### beta.5 で検査できるその他の計算
 
 - まずは `[Pure] static void Require(int n, string name) { if (n < 0) throw new ArgumentOutOfRangeException(name, n, null); }` のような同期の入力検証から始めます。例外を投げる位置に PURE002 が付きます。実際の値を `Environment.TickCount` に置き換えると PURE001 になります。呼び出し側は診断を抑制せずに同じ検証を再利用でき、実行時には元の引数名、値、スタックトレースを確認できます。
 - 戻り値が void の通常メソッドでも、入力、インスタンスメソッドの呼び出し対象、本体を検査します。非ジェネリックな静的メソッド `void Required(object? value, string name)` は `value is null` を検査できます。オブジェクトのメンバーを読むと未確認です。void のラムダや外部実装への仮定はこの拡張の対象外です。
@@ -492,8 +519,8 @@ System.Exception、InvalidOperationException、ArgumentException、ArgumentNullE
 
 この開発候補では、属性の名前・引数・適用先と PURE001～PURE006 の ID・既定の重大度を互換性の基準として検査します。診断文の表現や解析の精度は変わり得ます。診断を機械処理するときは ID を使ってください。Roslyn のワークスペースに加え、Linux の VS Code と Microsoft 製 C# 拡張で、未保存の変更、取り消し、あふれの修正を自動検査しました。他の IDE は未確認です。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.4.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.5.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
 
-信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.3.nupkg` で指定すると、未導入・beta.3・beta.4 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
+信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.4.nupkg` で指定すると、未導入・beta.4・beta.5 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
 
 品質記録の `census.json` には4製品の通常メソッドごとの診断が入ります。比較版を指定すると、同じ入力を照合して `baseline-census.json` も作成します。主な理由と重複する署名の特徴は別々に読んでください。意図的に入出力や状態変更を行うメソッドも含まれます。

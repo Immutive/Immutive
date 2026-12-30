@@ -153,6 +153,175 @@ internal static class Members
                 [Pure] public int Available() => Count;
             }
             """, (unknown, "Count"));
+        const string cart = "sealed class Cart { public int Count { get; set; } }";
+        await Check("unused reference", cart + """
+            static class Rules { [Pure] static int Price(Cart input, int value) => value; }
+            """);
+        await Check("null and non-null only", cart + """
+            static class Rules
+            {
+                [Pure] static bool Missing(Cart x, object y) => x is null && y is not null;
+                [Pure] static bool Present(int[] items) => items is not null;
+                [Pure] static string Name(Cart x) => nameof(x.Count);
+            }
+            """);
+        await Check("object framework guard", cart + """
+            static class Rules
+            {
+                [Pure] static void Check(Cart x) => ArgumentNullException.ThrowIfNull(x);
+                [Pure] static void CheckObject(object x) => ArgumentNullException.ThrowIfNull(x);
+            }
+            """, (risk, "ArgumentNullException.ThrowIfNull(x)"), (risk, "ArgumentNullException.ThrowIfNull(x)"));
+        await Check("all uses must qualify", cart + """
+            static class Rules { [Pure] static bool Missing(Cart x) => x is null || x.Count == 0; }
+            """, (unknown, "Missing"));
+        await Check("operator can execute user code", """
+            sealed class Cart
+            {
+                public static bool operator ==(Cart a, Cart b) => ++State.Value == 0;
+                public static bool operator !=(Cart a, Cart b) => !(a == b);
+                [Pure] static bool Missing(Cart x) => x == null;
+                [Pure] static bool Test(Cart x) => x is null;
+            }
+            """, (unknown, "Missing"));
+        await Check("object forwarding", cart + """
+            class Rules { static void Send(Cart x) {} [Pure] static void Forward(Cart x) => Send(x); }
+            """, (unknown, "Forward"));
+        await Check("type tests on sealed classes", """
+            interface IMap<T> { }
+            sealed class Left<T> : IMap<T> { }
+            sealed class Right<T> : IMap<T> { }
+            class Rules
+            {
+                [Pure] static bool IsLeft(IMap<int> m) => m is Left<int>;
+                [Pure] static bool BuiltIn<T>(IMap<T> m) => m is Left<T> or Right<T>;
+                [Pure] static bool Test(object value) => value is IMap<int>;
+            }
+            """, (unknown, "Test"));
+        await Check("ignored actual expression still evaluated", cart + """
+            static class Rules
+            {
+                static Cart Read() { State.Value++; return null; }
+                static int Id(Cart input, int n) => n;
+                [Pure] static int Test() => Id(Read(), 4);
+            }
+            """, (effect, "State.Value"));
+        await Check("unused receiver", """
+            sealed class View
+            {
+                int counter;
+                [Pure] public string Echo(string label) => label;
+                [Pure] public int Get() => counter;
+                [Pure] public void Close() { }
+            }
+            """, (unknown, "Get"));
+        await Check("unused receiver does not hide clock", """
+            class View { [Pure] public int Read() => Environment.TickCount; }
+            """, (effect, "Environment.TickCount"));
+        await Check("type initializer still runs", """
+            sealed class View { static View() { State.Value++; } [Pure] static int Read(object input) => 0; }
+            """, (unknown, "Read"));
+        await Check("no read of a mutable struct receiver", """
+            struct Cursor { public int Position; [Pure] public void Dispose() {} }
+            """);
+        const string ids = """
+            sealed record Id { public string Text { get; } }
+            sealed record Entry { public Id Code { get; } }
+            """;
+        await Check("read stored scalar only", ids + """
+            class Rules
+            {
+                [Pure] static string Text(Id id) => id is null ? "" : id.Text;
+                [Pure] static string Label(Entry entry) => entry.Code.Text;
+            }
+            """, (risk, "entry.Code.Text"));
+        await Check("storage access does not admit arbitrary getter", """
+            sealed record Entry { public int Code => State.Value; }
+            class Rules { [Pure] static int Label(Entry entry) => entry.Code; }
+            """, (effect, "State.Value"));
+        await Check("storage access does not infer immutable result", ids + """
+            class Rules { [Pure] static Id Get(Entry entry) => entry.Code; }
+            """, (unknown, "Get"));
+        await Check("property with init stays opt-in", """
+            sealed record Id(string Text);
+            class Rules { [Pure] static string Label(Id id) => id.Text; }
+            """, (unknown, "Label"));
+        await Check("marked generic projection", """
+            [Immutable] sealed record Box<T>(T Value);
+            class Rules { [Pure] static int Read(Box<int> box) => box is null ? 0 : box.Value; }
+            """);
+        await Check("generic member is not a storage guarantee", """
+            [Immutable] sealed record Box<T>(T Value) { public int Code => State.Value; }
+            class Rules { [Pure] static int Read(Box<int> box) => box.Code; }
+            """, (effect, "State.Value"));
+        await Check("marked generic with mutable field", """
+            [Immutable] sealed record Box<T>(T Value) { public int Version; }
+            class Rules { [Pure] static int Read(Box<int> box) => box.Value; }
+            """, (unknown, "Read"));
+        await Check("mutable opts out of stored projections", """
+            [Mutable] sealed record Row { public int Version { get; } }
+            class Rules { [Pure] static int Read(Row row) => row.Version; }
+            """, (unknown, "Read"));
+        await Check("record projection rejects a synchronized getter", """
+            sealed record Row { public int Version { [System.Runtime.CompilerServices.MethodImpl(
+                System.Runtime.CompilerServices.MethodImplOptions.Synchronized)] get; } }
+            class Rules { [Pure] static int Read(Row row) => row.Version; }
+            """, (unknown, "Read"));
+        await Check("record projection respects the impure boundary", """
+            sealed record Row { [Impure] public int Version { get; } }
+            class Rules { [Pure] static int Read(Row row) => row.Version; }
+            """, (effect, "row.Version"));
+        await Check("no opt-in on closed generic", """
+            sealed record Box<T>(T Value);
+            class Rules { [Pure] static int Read(Box<int> box) => box.Value; }
+            """, (unknown, "Read"));
+        await Check("a generic substitution must itself be a value", """
+            [Immutable] sealed record Box<T>(T Value, int Number);
+            class Rules { [Pure] static int Read(Box<int[]> box) => box.Number; }
+            """, (unknown, "Read"));
+        await Check("immutable default on closed generic", """
+            [assembly: Immutive.Immutability.ImmutableByDefault]
+            [Pure] static class Rules { public static int Read(Box<int> box) => box is null ? 0 : box.Value; }
+            sealed record Box<T>(T Value);
+            """);
+        await Check("argument guard still checks the name", cart + """
+            static class Rules { [Pure] static void Check(Cart input) =>
+                ArgumentNullException.ThrowIfNull(input, State.Value == 0 ? "yes" : "no"); }
+            """, (effect, "State.Value"));
+        await Check("no type pattern on interfaces", """
+            interface ITax { }
+            static class Rules { [Pure] static bool Tax(object x) => x is ITax or null; }
+            """, (unknown, "Tax"));
+        await Check("mutable input captured in a delegate", cart + """
+            static class Rules { [Pure] static bool Read(Cart x) { Func<bool> f = () => x.Count > 0; return f(); } }
+            """, (unknown, "Read"));
+        await Check("opaque reference cannot mask a static write", cart + """
+            static class Rules { [Pure] static bool Read(Cart x) { State.Value = 5; return x is null; } }
+            """, (effect, "State.Value"));
+        await Check("no static initialization through projection", """
+            sealed record Id { static Id() { State.Value++; } public int Value { get; } }
+            class Rules { [Pure] static int Read(Id id) => id.Value; }
+            """, (unknown, "Read"));
+        await Check("overlapping storage", """
+            using System.Runtime.InteropServices;
+            [StructLayout(LayoutKind.Explicit)]
+            sealed record Row
+            {
+                [field: FieldOffset(0)] public int Value { get; }
+                [FieldOffset(0)] public int Mutable;
+            }
+            static class Rules { [Pure] static int Read(Row row) => row is null ? 0 : row.Value; }
+            """, (unknown, "Read"));
+        await Check("unsupported use cannot hide independent effects", cart + """
+            static class Rules { [Pure] static int Read(Cart x) { State.Value = 5; return x.Count; } }
+            """, (effect, "State.Value"));
+        await Check("projection budget", """
+            sealed record Data {
+                public int Code { get; }
+            """ + string.Concat(Enumerable.Range(0, 4100).Select(i => $"public int F{i};")) + """
+            }
+            static class Rules { [Pure] static int Read(Data d) => d is null ? 0 : d.Code; }
+            """, (unknown, "Read"));
         Console.WriteLine($"PASS Purity member contracts ({passed} cases)");
 
         async Task Check(string name, string source, params (string Id, string Site)[] expected)
@@ -165,7 +334,12 @@ internal static class Members
                 using Immutive.Immutability;
                 {{source}}
                 static class State { public static int Value; }
-                namespace Immutive.Immutability { internal sealed class ImmutableAttribute : Attribute {} }
+                namespace Immutive.Immutability
+                {
+                    internal sealed class ImmutableAttribute : Attribute {}
+                    internal sealed class MutableAttribute : Attribute {}
+                    internal sealed class ImmutableByDefaultAttribute : Attribute {}
+                }
                 """;
             var input = CSharpCompilation.Create("Models", [CSharpSyntaxTree.ParseText(code, path: "Models.cs")],
                 framework, new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
