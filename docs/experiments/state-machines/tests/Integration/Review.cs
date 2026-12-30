@@ -61,7 +61,32 @@ internal static class Review
             Throws<ObjectDisposedException>(() => app.Resume("A"));
             Throws<ObjectDisposedException>(() => _ = app.Current);
         }
+        CheckDifferentPolicies();
         Console.WriteLine("Applied and fenced non-application preserved across restart, no resend or rollback.");
+    }
+
+    private static void CheckDifferentPolicies()
+    {
+        var machine = new StateMachine<int, int, int>(0,
+            (s, i) => Decision<int, int>.Accept(s + i, i), s => s >= 0);
+        var policy = new Assumptions(TimeSpan.FromMinutes(1), TimeSpan.Zero, true);
+        var first = new Operation<int, int, int>(machine, "count", policy, Guarantee.AtMostOnce);
+        var second = new Operation<int, int, int>(machine, "count",
+            policy with { RecoveryWithinWindow = false }, Guarantee.AtMostOnce);
+        var port = new Port { Calls = 1 };
+        List<Entry> log = [];
+        using (var journal = new OperationJournal<int, int, int>("counter", 0, log.Add))
+        {
+            Check(first.Bind(journal, port).Execute("A", 0, 1).Status == Completed);
+            Check(second.Bind(journal, port).Execute("B", 1, 2).Status == Completed);
+        }
+        using var opened = new OperationJournal<int, int, int>("counter", 0, log.Add, log);
+        var a = first.Bind(opened, port);
+        var b = second.Bind(opened, port);
+        Check(a.Resume("A").State == 1 && b.Resume("B").State == 3);
+        Check(b.Resume("A").Status == Conflict && a.Resume("B").Status == Conflict);
+        Check(a.Execute("A", 0, 2).Status == Conflict && b.Execute("B", 0, 2).Status == Conflict);
+        Check(port.Calls == 3 && log.Count == 4);
     }
 
     private static void Check(bool result)

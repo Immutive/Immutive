@@ -67,6 +67,13 @@ public sealed partial class OperationJournal<TState, TInput, TEffect> : IDisposa
         this.append = append;
         current = new(0, initial, null);
         if (history is null) return;
+        // A completed request takes two records, or three with review.
+        // Streaming files still take one pass, with no eager materialization.
+        if (history.TryGetNonEnumeratedCount(out int count) && count >= 2)
+        {
+            this.history = new();
+            this.history.EnsureCapacity(count / 2);
+        }
         foreach (var entry in history)
         {
             Validate(entry);

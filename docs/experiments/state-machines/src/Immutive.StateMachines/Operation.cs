@@ -50,6 +50,7 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
     private readonly OperationJournal<TState, TInput, TEffect> journal;
     private readonly IReceiver<TEffect> receiver;
     private readonly TimeProvider clock;
+    private readonly ReceiverContract contract;
 
     internal BoundOperation(Operation<TState, TInput, TEffect> operation,
         OperationJournal<TState, TInput, TEffect> journal, IReceiver<TEffect> receiver, TimeProvider clock)
@@ -60,13 +61,14 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
         this.journal = journal;
         this.receiver = receiver;
         this.clock = clock;
-        Analysis = operation.Analyze(receiver.Contract);
+        contract = receiver.Contract;
+        contract.Validate();
         if (!operation.Machine.Valid(journal.Current.State))
             throw new ArgumentException("Invalid journal state.", nameof(journal));
     }
 
     /// <summary>Checks the declared guarantees. A declaration cannot prove physical behavior.</summary>
-    public ContractAnalysis Analysis { get; }
+    public ContractAnalysis Analysis => new(operation.Assumptions, operation.Guarantee, contract);
     /// <summary>Latest committed value, version and outstanding request ID, if any.</summary>
     public ResourceSnapshot<TState> Current => journal.Current;
 
@@ -131,7 +133,7 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
     {
         result = new(ExecutionStatus.Conflict, default!, "Incompatible definition, endpoint, input or version.");
         entry = default;
-        if (Analysis.Receiver != receiver.Contract) return false;
+        if (contract != receiver.Contract) return false;
         var current = journal.Source;
         if (current.PendingRequestId == id)
         {
@@ -172,7 +174,7 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
             return false;
         }
         entry = new(new(journal.ResourceId, id), operation.Definition, current.Version, current.State,
-            input, plan.State, plan.Effect, operation.Assumptions, operation.Guarantee, Analysis.Receiver,
+            input, plan.State, plan.Effect, operation.Assumptions, operation.Guarantee, contract,
             clock.GetUtcNow(), ExecutionStatus.Uncertain);
         journal.Save(entry);
         return true;

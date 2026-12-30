@@ -36,12 +36,12 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
     }
 
     private bool Matches(in JournalEntry<TState, TInput, TEffect> entry) =>
-        entry.Definition == operation.Definition && entry.Receiver == Analysis.Receiver &&
+        entry.Definition == operation.Definition && entry.Receiver == contract &&
         entry.Assumptions == operation.Assumptions && entry.Guarantee == operation.Guarantee &&
         operation.Machine.Valid(entry.Before) && operation.Machine.Valid(entry.After);
 
     private bool Matches(in OperationJournal<TState, TInput, TEffect>.Closed entry) =>
-        entry.Policy.Definition == operation.Definition && entry.Policy.Receiver == Analysis.Receiver &&
+        entry.Policy.Definition == operation.Definition && entry.Policy.Receiver == contract &&
         entry.Policy.Assumptions == operation.Assumptions && entry.Policy.Guarantee == operation.Guarantee &&
         operation.Machine.Valid(entry.Before) && operation.Machine.Valid(entry.After);
 
@@ -51,7 +51,7 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
         if (!journal.Enter()) return Busy();
         try
         {
-            if (key.ResourceId != journal.ResourceId || Analysis.Receiver != receiver.Contract)
+            if (key.ResourceId != journal.ResourceId || contract != receiver.Contract)
                 return new(ExecutionStatus.Conflict, default!, "Resource or receiver changed.");
             if (journal.Source.PendingRequestId != key.RequestId)
             {
