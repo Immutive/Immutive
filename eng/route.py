@@ -21,10 +21,12 @@ ROOT = Path(__file__).resolve().parents[1]
 SV, INV, VC, IMM = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability")
 PURITY = "purity"
 OPTIMIZE = "optimize"
-CHECK_PRODUCTS = (*PRODUCTS, PURITY, OPTIMIZE)
+STATE_MACHINES = "statemachines"
+CHECK_PRODUCTS = (*PRODUCTS, PURITY, OPTIMIZE, STATE_MACHINES)
 SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability",
-         PURITY: "products/Purity", OPTIMIZE: "products/Optimize"}
+         PURITY: "products/Purity", OPTIMIZE: "products/Optimize",
+         STATE_MACHINES: "products/StateMachines"}
 SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 PRERELEASE_NUMBER = r"[1-9][0-9]*"
@@ -75,7 +77,7 @@ def check_manifest(root=ROOT):
     require(set(products) == set(CHECK_PRODUCTS), "Unexpected product set")
     expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
                 INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], PURITY: ["Immutive.Purity"],
-                OPTIMIZE: ["Immutive.Optimize"]}
+                OPTIMIZE: ["Immutive.Optimize"], STATE_MACHINES: ["Immutive.StateMachines"]}
     for name, product in products.items():
         prefix = name + "/v" if name in PRODUCTS else None
         require(set(product) == {"tagPrefix", "root", "packages", "dependsOn"}
@@ -103,6 +105,8 @@ def scope(path):
         return {PURITY}
     if parts[1] == "Optimize":
         return {OPTIMIZE}
+    if parts[1] == "StateMachines":
+        return {STATE_MACHINES}
     if parts[1] == "Invariants":
         return {INV}
     if parts[1] != "StructuralView":

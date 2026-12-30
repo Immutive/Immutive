@@ -43,6 +43,12 @@
       "tagPrefix": null,
       "packages": ["Immutive.Optimize"],
       "dependsOn": []
+    },
+    "statemachines": {
+      "root": "products/StateMachines",
+      "tagPrefix": null,
+      "packages": ["Immutive.StateMachines"],
+      "dependsOn": []
     }
   }
 }

@@ -7,10 +7,10 @@ from pathlib import Path
 
 if __package__:
     from . import packages
-    from .route import check_manifest, INV, IMM, PURITY, OPTIMIZE, ROOT
+    from .route import check_manifest, INV, IMM, PURITY, OPTIMIZE, STATE_MACHINES, ROOT
 else:
     import packages
-    from route import check_manifest, INV, IMM, PURITY, OPTIMIZE, ROOT
+    from route import check_manifest, INV, IMM, PURITY, OPTIMIZE, STATE_MACHINES, ROOT
 
 
 def directory(key):
@@ -27,7 +27,7 @@ def check(key, release_packages=None):
 
 
 def verify_package(key):
-    if key not in (IMM, PURITY, OPTIMIZE):  # These products consume their own packages on both OSes.
+    if key not in (IMM, PURITY, OPTIMIZE, STATE_MACHINES):  # These products consume their own packages on both OSes.
         with TemporaryDirectory() as directory:
             packages.pack(Path(directory), only=check_manifest()[key]["packages"])
 

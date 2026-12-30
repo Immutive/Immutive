@@ -34,6 +34,7 @@ Remaining 残件と追跡先
 - Immutability 影響と理由
 - Purity 影響と理由
 - Optimize 影響と理由
+- StateMachines 影響と理由
 -->
 
 ## 人の判断
