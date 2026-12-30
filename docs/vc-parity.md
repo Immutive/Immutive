@@ -12,9 +12,15 @@
 
 [性能資料の検査](../products/ValueCollections/eng/check_publication_evidence.py)は、対象コミットの入力ファイル名、モード、内容の SHA-256 を、確認済みのモノレポの入力と照合する。`Directory.Build.props` の版番号だけを正規化する。記録済みの実行番号・原本コミット・測定値と日英の表を維持し、旧リポジトリの取得や旧履歴の走査を行わない。測定条件を変更した場合は再測定の根拠と入力の指紋を合わせてレビューする。カバレッジは測定と報告を行い、過去版からの増減を自動で合否判定しない。
 
+### 1.1.2 候補の測定
+
+[測定コミット](https://github.com/Immutive/Immutive/commit/e38b863c2ff78280edb66b90a5a55ac00eea81168f1015e89644a7e21ae07fcf) と同じソースで[競合比較と辞書の保持量](../products/ValueCollections/docs/ja/benchmarks.md)を再測定。生成プロジェクトのビルドが120秒で時間切れになったため、上限を600秒に延ばした。共有環境で競合比較を別々の CPU に固定して並列実行した。旧版との時間差から優劣は判断しない。
+
+[集合の追試](https://github.com/Immutive/Immutive/blob/c8ebf00e755b6bb4c2a2dfce50f95de5b0dbd4d4b99d16c6b70cb2ff1385466f/docs/experiments/sorted-set/README.md)では同じ順で日付を照合するときの割当が減った。逆順と大量重複で一時表へ切り替わると割当が増えた。欠番削除に時間がかかった初回候補と、削除を従来の実装に戻した修正版の結果を分けて残した。
+
 ### 1.1.1 候補の測定
 
-[27fd8eb](https://github.com/Immutive/Immutive/commit/27fd8eb4a6cef21af92fc280d1e9c7e83dfdd5a3543d2f43b82fa0edf40e5fca) で[比較125件と辞書の保持量](../products/ValueCollections/docs/ja/benchmarks.md)を再測定した。測定入力のうち候補との差は版番号だけで、照合範囲は変えていない。共有環境で三つの比較を順に実行し、125件中99件で99.9%信頼区間の半幅が平均を超えた。実行時間の順位は判断しない。旧版の CSV と保持量の記録も残した。
+[27fd8eb](https://github.com/Immutive/Immutive/commit/27fd8eb4a6cef21af92fc280d1e9c7e83dfdd5a3543d2f43b82fa0edf40e5fca) で[比較125件と辞書の保持量](https://github.com/Immutive/Immutive/blob/5c37431a122fba0f3ef36a1fd84262979115e223119a5b356651c14d46ea8f20/products/ValueCollections/docs/ja/benchmarks.md)を再測定した。測定入力のうち候補との差は版番号だけで、照合範囲は変えていない。共有環境で三つの比較を順に実行し、125件中99件で99.9%信頼区間の半幅が平均を超えた。実行時間の順位は判断しない。旧版の CSV と保持量の記録も残した。
 
 今回の変更は `ValueLookupBuilder` の初回構築に限られる。上記の辞書検索とは別に、[受注データでの比較](https://github.com/Immutive/Immutive/blob/c1f56f66eff3ea0b92ea96b8fa78eadda20a4b67aa48e443778a4a902952bf4a/examples/BusinessDataManagement/equivalent/README.md)で初回の割当減と、最初の追記に移る容量確保を確認した。
 

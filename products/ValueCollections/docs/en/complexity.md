@@ -105,6 +105,8 @@ Builder implementations: [Builders.cs](https://github.com/Immutive/Immutive/blob
 
 Native tree builders share a compatible immutable root when created. Edits can mutate private unfrozen nodes; paths shared with a prior snapshot must be copied. `Build()` freezes the unfrozen region in `O(u + 1)` time, up to `O(n)` for a wholly changed nonempty tree. A subsequent build without edits can reuse the frozen root in `O(1)`, although the value-collection wrapper may be new. This is not a constant-time guarantee for every build after edits.
 
+If a history only needs one revision every 64 edits, keep a single `ValueListBuilder<T>` with `ValueListStorage.Persistent`, write each replacement through its indexer and call `ToValueList()` at each save point. Later edits leave saved revisions intact. For a small buffer with infrequent saves, copying an array at each save can allocate less. Compare the cost at your actual save interval.
+
 | Builder / storage | Create from matching snapshot | Mutable operations | `Build()` |
 | --- | --- | --- | --- |
 | `ValueListBuilder`, `Persistent` | `O(1)` from `ValueList` | Index and single edits `O(log n)`; value search `O(n)` | Native freeze `O(u + 1)` |
