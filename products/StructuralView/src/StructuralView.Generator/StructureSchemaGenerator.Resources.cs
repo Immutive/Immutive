@@ -17,14 +17,16 @@ public sealed partial class StructureSchemaGenerator
     {
         var resources = context.AdditionalTextsProvider.Where(static file =>
             file.Path.EndsWith(".resx", StringComparison.OrdinalIgnoreCase)).Collect();
+        var models = targets.Combine(context.AnalyzerConfigOptionsProvider)
+            .Select(static (pair, _) => (Target: pair.Left, Mode: EditingMode(pair.Left, pair.Right)));
         // キーの自動生成を使う型では別のルートとの衝突も調べる。通常のモデルは個別の増分生成を維持する。
-        context.RegisterSourceOutput(targets.Where(static t => !HasDefaults(t)).Combine(resources),
-            static (output, pair) => Generate(output, pair.Left, new(pair.Right)));
-        context.RegisterSourceOutput(targets.Where(static t => HasDefaults(t)).Collect().Combine(resources),
+        context.RegisterSourceOutput(models.Where(static m => !HasDefaults(m.Target)).Combine(resources),
+            static (output, pair) => Generate(output, pair.Left.Target, new(pair.Right), pair.Left.Mode));
+        context.RegisterSourceOutput(models.Where(static m => HasDefaults(m.Target)).Collect().Combine(resources),
             static (output, pair) =>
             {
                 var files = new DisplayFiles(pair.Right);
-                foreach (var target in pair.Left) Generate(output, target, files);
+                foreach (var model in pair.Left) Generate(output, model.Target, files, model.Mode);
             });
 
         static bool HasDefaults(GeneratorAttributeSyntaxContext target)

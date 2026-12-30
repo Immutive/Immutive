@@ -708,6 +708,8 @@ Return placement information for the specified member slot, if exposed.	指定�
 Discard changes within this scope.	この範囲内の変更を破棄します。
 Bind a typed value to a schema slot.	型付きの値をスキーマのスロットに結び付けます。
 Create the scope for a nested object.	入れ子のオブジェクトに対する編集範囲を作成します。
+Bind immutable rows with a stable integer key and allow reuse of original positions within the draft.	不変の行を安定した整数キーで結び付け、同じ下書きで元の行位置を再利用できるようにします。
+The key selector must be deterministic and free of side effects. Repeated lookups may skip calls to it. Pending edits and added or removed rows are always checked separately.	キー取得関数は同じ入力に対して常に同じ値を返し、副作用を持たないようにしてください。繰り返し検索するときは、この関数の呼び出しを省くことがあります。未確定の編集と行の追加・削除は毎回別に確認します。
 Bind a collection and its row reconstruction functions.	一覧と各行の再構築用の関数を結び付けます。
 A null key selector requires an unkeyed scalar list with K = int. Its row identities are local to the draft and never used for schema comparison. For a declared key, pass its row slot and schema member ID as keyMember. Without that metadata, editors omit the key from row captions.	キー取得関数に null を渡せるのは、キーのないスカラー一覧で K が int の場合だけです。行 ID は下書き内だけで使い、スキーマの比較には使いません。キーを宣言した行では、行内の項目位置とスキーマの項目 ID を keyMember に渡します。省くとエディターは行見出しにキーを表示しません。
 Snapshot underlying this scope.	この編集範囲の基になるスナップショットです。

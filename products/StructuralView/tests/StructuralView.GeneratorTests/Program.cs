@@ -1613,6 +1613,7 @@ public static class ModelStructure { }
 """);
 
 Run("表示属性、リソースの競合、追加ファイルの検査", () => DisplayResourceContracts.Verify(references, options));
+Run("不変な行のキーを使える表だけで編集索引を選択する", () => RowIndexContracts.Verify(references, options));
 
 Console.WriteLine($"生成・Visitor検証: {passed} 件成功、{failures.Count} 件失敗");
 foreach (var failure in failures) Console.Error.WriteLine(failure);

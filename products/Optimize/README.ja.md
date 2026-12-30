@@ -2,7 +2,7 @@
 
 # Immutive.Optimize
 
-不変リストの明細を1件編集したとき、キャッシュや差分式を手書きせずに整数の合計を再利用できます。このローカルβ版は .NET 10 と C# 14 の一部の LINQ 呼び出しを対象にします。
+不変リストの明細を1件編集したとき、キャッシュや差分式を手書きせずに整数の合計を再利用できます。このローカルβ版は .NET 10 と C# 14 の一部の LINQ 呼び出しに対応します。StructuralView の開発版と組み合わせると、編集する行の検索も減らせます。
 
 ```csharp
 using System.Collections.Immutable;
@@ -37,7 +37,7 @@ dotnet run --project examples/Orders -c Release -- --edit
 既存の net10.0 プロジェクトでは下のパスをローカルのパッケージ置き場に替えます。未公開の版です。呼び出しをコンパイルするプロジェクトから直接参照してください。手元で同一版を作り直したときは新しいパッケージキャッシュで試してください。
 
 ```sh
-dotnet add package Immutive.Optimize --version 0.2.0-beta.1 --source /path/to/feed
+dotnet add package Immutive.Optimize --version 0.2.0-beta.2 --source /path/to/feed
 dotnet build -c Release
 ```
 
@@ -48,6 +48,39 @@ dotnet build -c Release
 - SetItem、Insert、Add、RemoveAt から1回の変更を得ます。集計前に2回編集すると対応が失われて全件を読むことがあります。履歴は蓄積しません。更新自体は木で O(log n)、配列で O(n) です。集計は同じ版なら O(1)、確認できた変更なら木で O(log n)、配列で O(1)、通常処理に戻ると最大 O(n) です。
 - 合計は途中和が収まる範囲を記録します。途中であふれる可能性があれば元の順序で検査付き加算を行います。最終値が範囲内でも例外になることがあります。件数なら数値1つ、Any と All なら結論が決まる最初の行を記録します。その行や極値を失うと再探索が必要な場合があります。空の入力は LINQ と同じ動作です。
 - 参照型の行、外部変数、独自の getter、メソッド呼び出し、decimal や浮動小数点の演算、未知のオーバーロード、式木では元の処理を保ちます。結果オブジェクトは共有しません。属性だけから任意の処理の純粋性を推定したり、外部 DLL 内部の呼び出しを置換したりする機能はありません。
+
+## 編集する行を繰り返し探す
+
+同じ下書きでキーから行を繰り返し開くとき、元の配列を毎回走査せずに済みます。モデルのプロジェクトにこの版と Immutive.Immutability、対応する Immutive.StructuralView.Editing と Core の開発版を参照します。配布済みの StructuralView 1.1.0 では通常の検索を続けます。
+
+```csharp
+using System.Collections.Immutable;
+using Immutive.Immutability;
+using Immutive.StructuralView;
+
+[Immutable]
+public sealed record Item([property: StructureSchemaKey] int Id, int Units);
+
+[Immutable, GenerateStructureSchema("cart"), GenerateStructureEdits]
+public sealed record Cart(ImmutableArray<Item> Items);
+
+public static class CartExample
+{
+    public static int Read()
+    {
+        var cart = new Cart([.. Enumerable.Range(1, 100).Select(i => new Item(i, 3))]);
+        var edit = Cart.StructureSchema.BeginEdit(cart);
+        edit.Fields.Items.ByKey(7).Units.Set(5);
+        return edit.Fields.Items.ByKey(7).Units.Value; // 5
+    }
+}
+```
+
+モデル直下の ImmutableArray を対象にします。同一プロジェクトの位置指定の sealed レコードクラスに、コンパイラーが生成した int キーが必要です。派生レコード、partial の行、独自の取得処理は除きます。構造の生成器がモデルと行の両方の [Immutable] 宣言とキーの読み方を確認します。属性から編集済みの値の正しさは推定しません。
+
+最初は通常どおり検索します。16～8,192 行で全キーを読み切れた場合、同じ元配列と取得関数の再検索で元の行位置を作ります。キーの幅（最大値 − 最小値 + 1）が行数の8倍または16,384を超えると見送ります。下書きごとに直近1表、位置配列は最大64 KiB です。構築は O(n)、以後の元行の検索は O(1) です。追加行は毎回走査し、削除・編集・入力エラー・検証の扱いは変わりません。単発や表を頻繁に切り替える場合は費用が増えます。ホットリロード可能時は通常の検索を使います。
+
+explain で生成された `*.Editing.g.cs` の `// Optimize` に選択理由が出ます。`IndexedRows` は実行時の候補です。LINQ の実行回数には含みません。除外はルートのスキーマを宣言したファイルに設定します。[実アプリでの比較](https://github.com/Immutive/Immutive/issues/482)
 
 ## 確認と無効化
 

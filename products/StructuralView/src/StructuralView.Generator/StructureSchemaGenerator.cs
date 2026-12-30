@@ -30,7 +30,8 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         RegisterDisplaySources(context, targets);
     }
 
-    private static void Generate(SourceProductionContext output, GeneratorAttributeSyntaxContext target, DisplayFiles files)
+    private static void Generate(SourceProductionContext output, GeneratorAttributeSyntaxContext target, DisplayFiles files,
+        IndexMode mode)
     {
         var type = (INamedTypeSymbol)target.TargetSymbol;
         var id = target.Attributes[0].ConstructorArguments.FirstOrDefault().Value as string;
@@ -59,7 +60,9 @@ public sealed partial class StructureSchemaGenerator : IIncrementalGenerator
         if (root is null || graph.Failed) return;
         bool isPublic = owners.All(t => t.DeclaredAccessibility == Accessibility.Public);
         var source = Emit(type, companion, isPublic, id!, root, graph.Nodes);
-        EmitEditing(output, root, companion, graph.Nodes, isPublic);
+        if (Attribute(type, "GenerateStructureEdits") != null)
+            EmitEditing(output, root, companion, graph.Nodes, isPublic,
+                mode == IndexMode.Off ? null : new RowIndexPlan(target, mode, root, graph.Nodes));
         output.AddSource(type.ToDisplayString().Replace("@", "") + ".StructureSchema.g.cs", source);
     }
 
