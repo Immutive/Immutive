@@ -1,0 +1,85 @@
+islpy 2026.2.2, Z3 4.15.4
+Extraction incl. Roslyn and process: 2.65 s
+Refused Wrapped: possible Int32 overflow: ['Add', 'Counter', 1]
+Refused Opaque: Math.Abs(start + length)
+Pack generation (min + max): 217.94 ms
+Shift generation (min + max): 12.25 ms
+Dispatch generation (min + max): 2.23 ms
+Slot generation (min + max): 2.90 ms
+Supply generation (10 methods): 94.95 ms
+  first choices: [Low, High, Capacity, Extra, Waste] -> { [Prepared] : Low >= 0 and Low <= High <= 1000000000 and Capacity <= 1000000000 and 0 <= Extra <= 1000000000 and 0 <= Waste <= 1000000000 and Prepared >= High - Extra and 0 <= Prepared <= Capacity and Prepared <= Low + Waste }
+  requires advance information: [Low, High, Capacity, Extra, Waste] -> {  : Low >= 0 and Low <= High <= 1000000000 and 0 <= Capacity <= 1000000000 and Extra >= High - Capacity and 0 <= Extra <= 1000000000 and 0 <= Waste < -Low + High - Extra and Waste <= 1000000000 }
+  even one bit insufficient: [Low, High, Capacity, Extra, Waste] -> {  : Low >= 0 and Low <= High <= 1000000000 and 0 <= Capacity <= 1000000000 and Extra >= High - Capacity and 0 <= Extra <= 1000000000 and 0 <= Waste < -Low + High - Extra and Waste <= 1000000000 and 2Waste <= -2 - Low + High - 2Extra }
+Sorter generation (10 methods): 12.02 ms
+  first choices: [LastTicket] -> { [Lane] : 0 <= LastTicket <= 1000000000 and 0 <= Lane <= -LastTicket and Lane <= 1 }
+  requires advance information: [LastTicket] -> {  : 0 < LastTicket <= 1000000000 }
+  even one bit insufficient: [LastTicket] -> {  : false }
+Venue generation (10 methods): 42.40 ms
+  first choices: [LastRoom, LastClosure, CanMove] -> { [Booked] : LastRoom <= 1000000000 and LastClosure >= 0 and Booked <= LastRoom and ((CanMove = 1 and LastRoom > 0 and LastClosure <= LastRoom and Booked >= 0) or (CanMove = 0 and Booked > LastClosure)) }
+  requires advance information: [LastRoom, LastClosure, CanMove] -> {  : LastClosure = LastRoom and CanMove = 0 and 0 < LastRoom <= 1000000000 }
+  even one bit insufficient: [LastRoom, LastClosure, CanMove] -> {  : false }
+PackMin {'status': 'verified'}
+PackMax {'status': 'verified'}
+ShiftMin {'status': 'verified'}
+ShiftMax {'status': 'verified'}
+DispatchMin {'status': 'verified'}
+DispatchMax {'status': 'verified'}
+SlotMin {'status': 'verified'}
+SlotMax {'status': 'verified'}
+Supply hindsight {'status': 'verified'}
+Supply before, after, spoiling {'status': 'verified'}
+Supply prefix, within {'status': 'verified'}
+Supply options, question, response {'status': 'verified'}
+Supply information {'status': 'verified'}
+Sorter hindsight {'status': 'verified'}
+Sorter before, after, spoiling {'status': 'verified'}
+Sorter prefix, within {'status': 'verified'}
+Sorter options, question, response {'status': 'verified'}
+Sorter information {'status': 'verified'}
+Venue hindsight {'status': 'verified'}
+Venue before, after, spoiling {'status': 'verified'}
+Venue prefix, within {'status': 'verified'}
+Venue options, question, response {'status': 'verified'}
+Venue information {'status': 'verified'}
+Independent checks: 2.45 s
+Booking strategy: min {'min': {'status': 'verified'}}
+Ramp strategy: interval {'min': {'status': 'counterexample', 'stage': 'simulation', 'kind': 'simulation', 'inputs': {'Low': 1, 'High': 1, 'Step': 0, 'p1': 0, 'p2': 1, 'q2': 1}}, 'max': {'status': 'counterexample', 'stage': 'simulation', 'kind': 'simulation', 'inputs': {'Low': 0, 'High': 0, 'Step': 0, 'p1': 1, 'p2': 0, 'q2': 0}}, 'interval': {'status': 'verified'}, 'forget_upper': {'status': 'verified'}}
+Gapped strategy: reachable {'min': {'status': 'counterexample', 'stage': 'simulation', 'kind': 'simulation', 'inputs': {'Low': 2, 'High': 2, 'Step': 0, 'p1': 1, 'p2': 2, 'q2': 2}}, 'max': {'status': 'counterexample', 'stage': 'simulation', 'kind': 'simulation', 'inputs': {'Low': 0, 'High': 0, 'Step': 0, 'p1': 1, 'p2': 0, 'q2': 0}}, 'interval': {'status': 'counterexample', 'stage': 'hole', 'kind': 'hole', 'inputs': {'Low': 0, 'High': 2, 'Step': 0, 'TargetMin': 0, 'TargetMax': 3, 'left': 0, 'hole': 1, 'right': 2}}, 'reachable': {'status': 'verified'}, 'forget_upper': {'status': 'verified'}}
+Stride strategy: residue {'min': {'status': 'counterexample', 'stage': 'simulation', 'kind': 'simulation', 'inputs': {'Low': 1000000000, 'High': 1000000000, 'p1': 999999997, 'p2': 999999998, 'q2': 1000000000}}, 'max': {'status': 'counterexample', 'stage': 'simulation', 'kind': 'simulation', 'inputs': {'Low': 999999999, 'High': 999999999, 'p1': 999999998, 'p2': 999999997, 'q2': 999999999}}, 'interval': {'status': 'counterexample', 'stage': 'hole', 'kind': 'hole', 'inputs': {'Low': 2, 'High': 4, 'TargetMin': 2, 'TargetMax': 2, 'left': 0, 'hole': 1, 'right': 2}}, 'reachable': {'status': 'counterexample', 'stage': 'hole', 'kind': 'hole', 'inputs': {'Low': 1000000000, 'High': 1000000000, 'TargetMin': 1000000000, 'TargetMax': 1000000000, 'left': 999999998, 'hole': 999999999, 'right': 1000000000}, 'producer': {'Previous': 999999999, 'Low': 0, 'High': 999999999}}, 'residue': {'status': 'verified', 'modulus': 2}, 'forget_upper': {'status': 'verified'}}
+Veto strategy: unsupported {'min': {'status': 'counterexample', 'stage': 'simulation', 'kind': 'simulation', 'inputs': {'Blocked': 999999999, 'Reset': 0, 'p1': 999999999, 'p2': 1000000000, 'q2': 1000000000}}, 'max': {'status': 'counterexample', 'stage': 'simulation', 'kind': 'simulation', 'inputs': {'Blocked': 1000000000, 'Reset': 0, 'p1': 1000000000, 'p2': 0, 'q2': 0}}, 'interval': {'status': 'counterexample', 'stage': 'hole', 'kind': 'hole', 'inputs': {'Blocked': 1, 'Reset': 0, 'TargetMin': 0, 'TargetMax': 2, 'left': 0, 'hole': 1, 'right': 2}}, 'reachable': {'status': 'counterexample', 'stage': 'hole', 'kind': 'hole', 'inputs': {'Blocked': 999999998, 'Reset': 0, 'TargetMin': 999999997, 'TargetMax': 999999999, 'left': 999999997, 'hole': 999999998, 'right': 999999999}, 'producer': {'Previous': 0, 'Blocked': 999999999, 'Reset': 1}}}
+Mutation {'status': 'counterexample', 'kind': 'invalid', 'inputs': {'Earliest': 0, 'Deadline': 13}, 'returned': {'First': 0, 'Second': 0}, 'alternative': None}
+Mutation {'status': 'counterexample', 'kind': 'missing', 'inputs': {'Earliest': 0, 'Deadline': 25}, 'returned': None, 'alternative': {'First': 12, 'Second': 17}}
+Mutation {'status': 'counterexample', 'kind': 'suboptimal', 'inputs': {'Earliest': 0, 'Deadline': 16}, 'returned': {'First': 11, 'Second': 3}, 'alternative': {'First': 3, 'Second': 8}}
+38 verified methods + 7 verified steps + 4 loop templates, 46650 bytes of C# (3 extra upper bounds verified for baseline)
+Pack exhaustive: 2980/11800 feasible, 1180000 tuples, 434.4 ms
+Shift exhaustive: 468/2401 feasible, 5764801 tuples, 634.3 ms
+Boundary and range checks: Pack 12, Shift 11
+Large inputs (seed 456): Pack 11593/16384 feasible, Shift 8881/16384 feasible
+PackMax median of 7 / 65536 calls: handwritten 0.921 ms, generated 0.945 ms, checksum 31361319363212
+Replayed 3 Z3 counterexamples against compiled defective methods and real factories
+Supply 0..5: 7776 contexts, 1679616 TryCreate calls, 381024 generated calls
+  guaranteed 3304, needs advance information 182, some future impossible even with information 1050, no futures 3240
+Venue (CanMove 0..1) 0..9: 200 contexts, 200000 TryCreate calls, 24200 generated calls
+  guaranteed 99, needs advance information 9, some future impossible even with information 2, no futures 90
+Supply demand 2..3: prepare 2 now, then add 0 or 1 after demand is known
+Venue: two rooms allow advance booking with moves. Without moves the closure must be known. Closing the only room defeats even an informed booking.
+Supply 0..5, 7776 contexts: no information needed 3304, exactly one bit 151, more than one bit 31, impossible even with full information 1050, empty 3240
+Venue (CanMove 0..1) 0..9, 200 contexts: no information needed 99, exactly one bit 9, more than one bit 0, impossible even with full information 2, empty 90
+Sorter: 601 checks including boundaries. For tickets 0..1000000000, one fixed lane fails, contiguous groups are singletons, one parity bit suffices.
+Booking length 3, all axes 0..4: 625 factory calls, 9765625 output triples, 1208/78125 feasible, 396 ambiguous
+Stride length 3, all axes 0..4: 625 factory calls, 9765625 output triples, 4267/78125 feasible, 1454 ambiguous, baseline matched
+Ramp length 3, all axes 0..2: 243 factory calls, 1594323 output triples, 10976/59049 feasible, 7180 ambiguous, baseline matched
+Gapped length 3, all axes 0..2: 243 factory calls, 1594323 output triples, 4208/59049 feasible, 800 ambiguous, baseline matched
+Gapped: initial 1 checked separately. Stride: 1 is reachable but cannot precede 2, unlike 0 and 2.
+Veto: 4096 length-12 suffixes, 49152 start checks, 4096 distinct acceptance sets. An exact start-independent suffix summary needs at least 12 bits.
+Booking success n=1000000, all results matched, medians of 5: hand 17.898 ms, 4000024 B, generated 26.514 ms, 4000024 B
+Booking failure n=1000000, all results matched, medians of 5: hand 17.008 ms, 4000024 B, generated 23.828 ms, 4000024 B
+Ramp end=0 forces first=0 n=1000000, all results matched, medians of 5: hand 4.908 ms, 4000024 B, baseline 18.476 ms, 12000048 B, generated 11.264 ms, 4000024 B
+Ramp end=2 forces first=2 n=1000000, all results matched, medians of 5: hand 6.411 ms, 4000024 B, baseline 23.257 ms, 12000048 B, generated 11.526 ms, 4000024 B
+Ramp failure n=1000000, all results matched, medians of 5: hand 3.423 ms, 4000024 B, baseline 18.345 ms, 8000024 B, generated 11.342 ms, 4000024 B
+Supply cuts vs all cuts: 4536 forecasts, 1050 impossible, max 6 groups
+Venue cuts vs all cuts: 110 forecasts
+Supply 0..8, capacity 8, extra 3, waste 2: no blind choice. 0..5 -> prepare 2, 6..8 -> prepare 8
+1,000,000,001 scenarios: Venue with fixed room needs 2 signals; exact supply needs 1,000,000,001
+Compiled: 64 independent windows, 47 ordered windows filled, 48 rejected
+Compiled replay incl. checks: 7.09 s

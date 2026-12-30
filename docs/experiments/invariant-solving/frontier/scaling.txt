@@ -1,0 +1,41 @@
+islpy=2026.2.2 limit=3s address_space=384MiB
+joint/split: independent. chain/staged: S[i-1] < S[i], split vs ordered stages.
+Bytes count C# expressions only. For staged, n > 47 can never complete.
+Raw DNF has 2^n branches, exceeding #455's single-output limit of 32 for n >= 6.
+case n status groups pieces guard_bytes value_bytes ms peak_KiB
+joint 1 ok 1 2 39 59 2.282 24800
+joint 2 ok 1 4 84 118 5.055 24508
+joint 3 ok 1 8 1124 177 25.299 24652
+joint 4 ok 1 16 3454 236 244.998 24116
+joint 5 ok 1 32 10441 4945 2596.755 26380
+joint 6 timeout
+split 1 ok 1 2 39 59 1.648 24516
+split 2 ok 2 4 78 118 6.037 23816
+split 3 ok 3 6 117 177 2.523 24432
+split 4 ok 4 8 156 236 5.280 23744
+split 5 ok 5 10 195 295 3.842 24656
+split 6 ok 6 12 234 354 5.435 24656
+split 8 ok 8 16 312 472 6.130 23684
+split 16 ok 16 32 636 962 12.128 24608
+split 32 ok 32 64 1292 1954 23.013 24432
+split 47 ok 47 94 1907 2884 37.970 24612
+split 48 ok 48 96 1948 2946 30.496 24636
+split 64 ok 64 128 2604 3938 106.158 23868
+chain 1 ok 1 2 39 59 1.351 24516
+chain 2 ok 1 5 175 380 5.760 23912
+chain 3 ok 1 12 265 1361 23.767 23892
+chain 4 ok 1 28 2146 3756 154.578 23828
+chain 5 ok 1 64 4025 10022 698.233 24384
+chain 6 timeout
+staged 1 ok 1 2 39 59 1.105 23804
+staged 2 ok 2 5 123 360 4.462 23744
+staged 3 ok 3 8 207 661 4.945 24436
+staged 4 ok 4 11 291 962 6.947 23892
+staged 5 ok 5 14 375 1263 9.290 24436
+staged 6 ok 6 17 459 1564 13.026 23908
+staged 8 ok 8 23 627 2166 15.885 23860
+staged 16 ok 16 47 1321 4663 35.248 24508
+staged 32 ok 32 95 2729 9735 164.136 23976
+staged 47 ok 47 140 4049 14490 177.841 24780
+staged 48 ok 48 143 4137 14807 180.619 24856
+staged 64 ok 64 191 5545 19879 234.790 23868

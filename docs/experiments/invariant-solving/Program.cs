@@ -18,15 +18,25 @@ var allocation = example.GetRoot().DescendantNodes().OfType<RecordDeclarationSyn
 var stock = CSharpSyntaxTree.ParseText("using Immutive.Invariants; using System.ComponentModel.DataAnnotations;\n" +
     allocation, options, "Allocation.cs");
 var trees = new List<SyntaxTree> { stock, models };
-if (args is ["replay"])
+void Include(string directory, params string[] paths)
 {
-    foreach (var path in new[] { "Generated.cs", "Checks.cs", "obj/Witnesses.cs" })
-        trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(path), options, path));
+    foreach (var path in paths)
+        trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText(Path.Combine(directory, path)), options, path));
 }
+
+if (args is ["frontier-extract"] or ["frontier-run"])
+{
+    Include("frontier", "Cases.cs");
+    if (args[0] == "frontier-run")
+        Include("frontier", "Generated.cs", "StaticChecks.cs", "OnlineChecks.cs", "BitChecks.cs",
+            "LoopChecks.cs", "Checks.cs", "obj/Aux.cs");
+}
+else if (args is ["replay"])
+    Include(".", "Generated.cs", "Checks.cs", "obj/Witnesses.cs");
 else if (args is ["tables"])
-    trees.Add(CSharpSyntaxTree.ParseText(File.ReadAllText("Tables.cs"), options, "Tables.cs"));
+    Include(".", "Tables.cs");
 else if (args is not ["extract"])
-    throw new ArgumentException("Use extract, tables or replay.");
+    throw new ArgumentException("Use extract, tables, replay, frontier-extract or frontier-run.");
 
 var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
     .Select(path => MetadataReference.CreateFromFile(path));
@@ -38,7 +48,7 @@ var failures = generated.GetDiagnostics().Concat(diagnostics)
     .Where(d => d.Severity == DiagnosticSeverity.Error || d.Id == "CS8785").ToList();
 if (failures.Count > 0) throw new Exception(string.Join("\n", failures.Take(10)));
 
-if (args is not ["extract"])
+if (args is not (["extract"] or ["frontier-extract"]))
 {
     using var stream = new MemoryStream();
     var emit = generated.Emit(stream);
@@ -109,7 +119,7 @@ static object Translate(IOperation? op, string[] names)
             b.OperatorKind is BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals or
             BinaryOperatorKind.LessThan or BinaryOperatorKind.LessThanOrEqual or BinaryOperatorKind.GreaterThan or
             BinaryOperatorKind.GreaterThanOrEqual or BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr ||
-            (!b.IsChecked && b.OperatorKind is BinaryOperatorKind.Add or BinaryOperatorKind.Subtract) =>
+            (!b.IsChecked && b.OperatorKind is BinaryOperatorKind.Add or BinaryOperatorKind.Subtract or BinaryOperatorKind.Multiply) =>
             new object[] { b.OperatorKind.ToString(), Translate(b.LeftOperand, names), Translate(b.RightOperand, names) },
         _ => throw new NotSupportedException(op.Syntax.ToString())
     };

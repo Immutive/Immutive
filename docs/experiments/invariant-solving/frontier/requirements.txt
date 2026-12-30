@@ -1,0 +1,2 @@
+-r ../requirements.txt
+islpy==2026.2.2
