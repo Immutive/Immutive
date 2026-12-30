@@ -10,7 +10,8 @@
   <Target Name="ImmutiveOptimizeSkipGenerator" BeforeTargets="CoreCompile"
           Condition="'$(_OptimizeMode)' != 'auto' and '$(_OptimizeMode)' != 'explain'">
     <ItemGroup>
-      <Analyzer Remove="$(MSBuildThisFileDirectory)../analyzers/dotnet/roslyn5.0/cs/Immutive.Optimize.Generator.dll" />
+      <Analyzer Remove="@(Analyzer)"
+                Condition="'%(Analyzer.NuGetPackageId)' == 'Immutive.Optimize' and '%(Analyzer.Filename)' == 'Immutive.Optimize.Generator'" />
     </ItemGroup>
   </Target>
 </Project>
