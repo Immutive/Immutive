@@ -1,0 +1,56 @@
+namespace Quartz.Impl.Calendar;
+
+public sealed partial class HolidayCalendar
+{
+    private readonly SortedSet<DateOnly> excludedDays = [];
+
+    /// <summary>Gets a live view of the excluded dates in ascending order.</summary>
+    public IReadOnlySet<DateOnly> DaysExcluded => excludedDays;
+
+    /// <summary>Excludes the date and returns true if it was newly excluded.</summary>
+    public bool AddExcludedDay(DateOnly day) => excludedDays.Add(day);
+
+    /// <summary>Removes the date and returns true if it was previously excluded.</summary>
+    public bool RemoveExcludedDay(DateOnly day) => excludedDays.Remove(day);
+
+    /// <summary>Returns whether this calendar itself excludes the date.</summary>
+    public bool IsDayExcluded(DateOnly day) => excludedDays.Contains(day);
+
+    /// <summary>Moves excluded dates simultaneously, returning false without changes if any move is invalid.</summary>
+    public bool TryReschedule(IEnumerable<(DateOnly From, DateOnly To)> moves)
+    {
+        ArgumentNullException.ThrowIfNull(moves);
+
+        HashSet<DateOnly> sources = [];
+        HashSet<DateOnly> destinations = [];
+        bool valid = true;
+
+        // Finish enumeration and disposal before returning or changing the calendar.
+        foreach (var (from, to) in moves)
+        {
+            if (valid)
+            {
+                valid = excludedDays.Contains(from) && sources.Add(from) && destinations.Add(to);
+            }
+        }
+
+        if (!valid)
+        {
+            return false;
+        }
+
+        foreach (var day in destinations)
+        {
+            if (excludedDays.Contains(day) && !sources.Contains(day))
+            {
+                return false;
+            }
+        }
+
+        excludedDays.ExceptWith(sources);
+        excludedDays.UnionWith(destinations);
+        return true;
+    }
+
+    private void CopyDatesTo(HolidayCalendar clone) => clone.excludedDays.UnionWith(excludedDays);
+}
