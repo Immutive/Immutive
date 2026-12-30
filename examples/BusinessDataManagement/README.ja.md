@@ -30,7 +30,7 @@ Server 版、ブラウザー版ともに `?lang=ja` で日本語、指定なし�
 
 ## 各ライブラリの役割
 
-[Model.cs](Model.cs) に型と制約を定義します。Immutability の警告はビルドエラーです。Invariants が `Allocation.TryCreate` を生成し、アプリは行キー・範囲を確認して同一商品の数量を合算します。ValueCollections が保存済み明細の順序を含む値等価性を担います。[Workspace.razor](Workspace.razor) は StructuralView のフォーム、行キー付き明細、商品名を添えた標準の SKU 入力欄、検証、下書き履歴、差分表示を使います。[Ledger.cs](Ledger.cs) で確定前に再検証し、[Store.cs](Store.cs) で版の照合と注文の保存を1つの SQLite トランザクションで行います。
+[Model.cs](Model.cs) に型と制約を定義します。Immutability の警告はビルドエラーです。Invariants が `Allocation.TryCreate` を生成し、アプリは行キー・範囲を確認して同一商品の数量を合算します。ValueCollections が保存済み明細の順序を含む値等価性を担います。[Workspace.razor](Workspace.razor) は StructuralView のフォーム、行キー付き明細、商品名を添えた標準の SKU 入力欄、検証、下書き履歴、差分表示を使います。[Ledger.cs](Ledger.cs) は注文を再検証し、Immutive.StateMachines の `History<T>` で保存・取り消し・やり直し後の履歴を用意します。[Store.cs](Store.cs) はデータベースの版の照合と注文の保存を1つの SQLite トランザクションで行います。確定に成功したときだけ、新しい履歴に切り替えます。
 
 在庫 40 の同じ商品を 13 個と 28 個注文すると、`Stock` 違反 1 件が両行の数量欄を指します。規則の引数は引当済み数量、注文数量、在庫数です。アプリは商品ごとの合計と行キーを一緒に保持し、`EditTargets.Rows` が現在の編集欄に対応付けます。28 を `oops` に変えるとその商品の合計だけを保留し、別の商品は引き続き検査します。
 

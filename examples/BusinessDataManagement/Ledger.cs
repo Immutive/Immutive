@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using Immutive.StateMachines;
 using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 
@@ -127,10 +128,9 @@ internal sealed record OrderPage(Order[] Rows, int Index, int Pages)
     }
 }
 
-// Each browser circuit has a private cursor. SQLite arbitrates between writers.
+// Each browser circuit has its own history. SQLite arbitrates between writers.
 internal sealed partial class Ledger
 {
-    private sealed record Change(long Key, Book Before, Book After);
     internal bool Conflict { get; private set; }
     private string Stale()
     {
@@ -145,18 +145,19 @@ internal sealed partial class Ledger
     private const string Exhausted = "Revision limit reached. The database is read-only.";
     private const string Unavailable = "Storage unavailable. Check the database and retry.";
     private readonly Store store;
-    private readonly List<Change> changes = [];
-    private int cursor;
-    internal Book Current { get; private set; }
+    private const int HistoryLimit = 20;
+    private History<(long Key, Book Book)> history;
+    internal Book Current => history.Current.Book;
     internal long Version { get; private set; }
     internal long Selected { get; private set; }
-    internal bool CanUndo => cursor > 0;
-    internal bool CanRedo => cursor < changes.Count;
+    internal bool CanUndo => history.CanUndo;
+    internal bool CanRedo => history.CanRedo;
 
     internal Ledger(Store store)
     {
         this.store = store;
-        (Current, Version) = store.Initial();
+        (var book, Version) = store.Initial();
+        history = new((0, book), HistoryLimit);
     }
 
     internal async ValueTask<string?> ReloadAsync(long id)
@@ -173,9 +174,8 @@ internal sealed partial class Ledger
             }
             if (id != 0 && (!Current.Orders.TryGetValue(id, out var original) || original != book.Orders.GetValueOrDefault(id)))
                 return "This order changed or was deleted. Copy your edits before refreshing the browser.";
-            (Current, Version, Selected) = (book, version, id);
-            changes.Clear();
-            cursor = 0;
+            history = new((0, book), HistoryLimit);
+            (Version, Selected) = (version, id);
             Conflict = false;
             return null;
         }
@@ -185,9 +185,10 @@ internal sealed partial class Ledger
 
     internal async ValueTask<string?> SaveAsync(long id, Draft draft)
     {
-        if (id != 0 && !Current.Orders.ContainsKey(id)) return "Order not found.";
-        if (id == 0 && Version == long.MaxValue) return Exhausted;
-        if (id == 0) id = checked(Version + 1);
+        bool creating = id == 0;
+        if (creating && Version == long.MaxValue) return Exhausted;
+        if (creating) id = checked(Version + 1);
+        else if (!Current.Orders.ContainsKey(id)) return "Order not found.";
         var error = Current.WithOrder(store.Catalog, id, draft, out var next);
         if (error != null) return error;
         if (Current.Orders.GetValueOrDefault(id) == next.Orders[id])
@@ -198,36 +199,30 @@ internal sealed partial class Ledger
             Selected = id;
             return null;
         }
-        return await RecordAsync(id, next);
+        return await PublishAsync(id, history.Record((id, next)), creating);
     }
 
-    internal async ValueTask<string?> DeleteAsync(long id) =>
-        Current.Orders.ContainsKey(id) ? await RecordAsync(id, Current.Without(id)) : "Order not found.";
-
-    private async ValueTask<string?> RecordAsync(long id, Book next)
+    internal async ValueTask<string?> DeleteAsync(long id)
     {
-        var change = new Change(id, Current, next);
-        if (await PublishAsync(id, next, creating: !Current.Orders.ContainsKey(id)) is { } error) return error;
-        changes.RemoveRange(cursor, changes.Count - cursor);
-        changes.Add(change);
-        if (changes.Count > 20) changes.RemoveAt(0);
-        cursor = changes.Count;
-        return null;
+        if (!Current.Orders.ContainsKey(id)) return "Order not found.";
+        var next = Current.Without(id);
+        return await PublishAsync(id, history.Record((id, next)));
     }
 
     internal async ValueTask<string?> MoveAsync(int delta)
     {
-        if (!(delta == -1 && CanUndo || delta == 1 && CanRedo)) return "No saved change.";
-        var change = changes[delta < 0 ? cursor - 1 : cursor];
-        if (await PublishAsync(change.Key, delta < 0 ? change.Before : change.After) is { } error) return error;
-        cursor += delta;
-        return null;
+        var candidate = history.Move(delta);
+        if (candidate is null) return "No saved change.";
+        // Each snapshot carries the key of the order that produced it.
+        long id = delta < 0 ? history.Current.Key : candidate.Current.Key;
+        return await PublishAsync(id, candidate);
     }
 
-    private async ValueTask<string?> PublishAsync(long id, Book next, bool creating = false)
+    private async ValueTask<string?> PublishAsync(long id, History<(long Key, Book Book)> candidate, bool creating = false)
     {
         // Reject before SQLite promotes version + 1 to REAL and invalidates future reads.
         if (Version == long.MaxValue) return Exhausted;
+        var next = candidate.Current.Book;
         try
         {
             if (!await store.WriteAsync(Version, id, next))
@@ -242,7 +237,7 @@ internal sealed partial class Ledger
         // A successful compare-and-swap proves no earlier write consumed this revision.
         unconfirmedCreate = false;
         Version++;
-        Current = next;
+        history = candidate;
         Selected = next.Orders.ContainsKey(id) ? id : 0;
         return null;
     }

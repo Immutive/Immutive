@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using System.Globalization;
+using Immutive.StateMachines;
 using Immutive.StructuralView;
 using Immutive.StructuralView.Editing;
 
@@ -13,9 +14,9 @@ internal sealed partial class Editor
 {
     private sealed record State(Draft Working, Draft Committed, Draft Baseline, Draft Valid,
         ImmutableDictionary<Cell, string> Text, ImmutableHashSet<Cell> Invalid);
-    private State state;
+    private History<State> history;
+    private State state => history.Current;
     private DraftEditSession session;
-    private readonly List<State> undo = [], redo = [];
     private int next;
     private readonly HashSet<int> allocated = [];
     public Draft Working => state.Working;
@@ -25,9 +26,9 @@ internal sealed partial class Editor
     public Result Preview { get; private set; }
     public bool Held => Problems.Count != 0;
     public bool Dirty => Pending.Count != 0;
-    public long Revision { get; private set; }
-    public bool CanUndo => undo.Count != 0;
-    public bool CanRedo => redo.Count != 0;
+    public long Revision => history.Revision;
+    public bool CanUndo => history.CanUndo;
+    public bool CanRedo => history.CanRedo;
     public IReadOnlyList<Problem> Problems { get; private set; } = [];
     public IReadOnlyList<Problem> Conflicts { get; private set; } = [];
     public StructureComparison Comparison => Draft.StructureSchema.Compare(Baseline, Valid);
@@ -35,7 +36,7 @@ internal sealed partial class Editor
     public Editor(Draft initial)
     {
         var model = Factory.Build(initial).Edit();
-        state = Clean(model, model);
+        history = new(Clean(model, model), capacity: 80);
         session = Draft.StructureSchema.BeginEdit(model);
         Preview = Factory.Calculate(model);
         Reserve(model);
@@ -48,37 +49,35 @@ internal sealed partial class Editor
         .Concat(d.Machines.Select(r => r.Id)).Concat(d.Rates.Select(r => r.Id)).Concat(d.Products.Select(r => r.Id))
         .Concat(d.Shifts.Select(r => r.Id)).Concat(d.Breaks.Select(r => r.Id)));
 
-    private void Restore(State value, bool rebuild = true)
+    private static IReadOnlyList<Problem> Validate(State value) =>
+        [.. value.Invalid.Select(c => new Problem(c.Table, c.Id, c.Field,
+            "数値を入力してください。", "Enter a number.")), .. Factory.Validate(value.Working)];
+
+    private void Refresh(bool rebuild = true)
     {
-        state = value;
         pending = null;
         if (rebuild) session = Draft.StructureSchema.BeginEdit(Working);
-        Problems = [.. state.Invalid.Select(c => new Problem(c.Table, c.Id, c.Field,
-            "数値を入力してください。", "Enter a number.")), .. Factory.Validate(Working)];
-        if (!Held) state = state with { Valid = Working };
         Preview = Factory.Calculate(Valid);
         Conflicts = [];
-        Revision++;
     }
 
     private void Update(State value, bool rebuild = true)
     {
-        undo.Add(state);
-        if (undo.Count > 80) undo.RemoveAt(0);
-        redo.Clear();
-        Restore(value, rebuild);
+        Problems = Validate(value);
+        history = history.Record(Held ? value : value with { Valid = value.Working });
+        Refresh(rebuild);
     }
 
-    private bool Transfer(List<State> from, List<State> to)
+    private bool Move(int delta)
     {
-        if (from.Count == 0) return false;
-        to.Add(state);
-        Restore(from[^1]);
-        from.RemoveAt(from.Count - 1);
+        if (history.Move(delta) is not { } next) return false;
+        history = next;
+        Problems = Validate(state);
+        Refresh();
         return true;
     }
-    public bool Undo() => Transfer(undo, redo);
-    public bool Redo() => Transfer(redo, undo);
+    public bool Undo() => Move(-1);
+    public bool Redo() => Move(1);
     public void Cancel() => Update(Clean(Committed, Baseline));
     public void Reset()
     {

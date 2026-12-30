@@ -12,6 +12,17 @@ static void Throws<T>(Action action) where T : Exception
     throw new Exception($"Expected {typeof(T).Name}");
 }
 
+HistoryChecks.Run();
+Throws<ArgumentOutOfRangeException>(() => new History<int>(0, -1));
+Throws<ArgumentNullException>(() => new History<string>(null!, 1));
+var edits = new History<string>("a", 2).Record("b").Record("c");
+Throws<ArgumentNullException>(() => edits.Record(null!));
+foreach (var delta in new[] { int.MinValue, -2, 0, 2, int.MaxValue })
+    Check(edits.Move(delta) == null, "Invalid moves must not skip an entry");
+var previous = edits.Move(-1)!;
+Check(previous.Move(1)!.Current == "c" && previous.Record("d").Move(1) == null &&
+    edits.Current == "c" && edits.Revision == 2, "A discarded proposal lost the original history");
+
 int calls = 0;
 Decision<int> Decide(int old, int command)
 {

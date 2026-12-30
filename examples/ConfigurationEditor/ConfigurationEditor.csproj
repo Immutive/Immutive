@@ -13,6 +13,7 @@
     <ProjectReference Include="$(SV)/StructuralView.Generator/StructuralView.Generator.csproj;$(SV)/Immutive.Invariants.Generator/Immutive.Invariants.Generator.csproj;../../products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../products/ValueCollections/src/Immutive.ValueCollections/Immutive.ValueCollections.csproj" />
+    <ProjectReference Include="../../products/StateMachines/src/Immutive.StateMachines/Immutive.StateMachines.csproj" />
     <EmbeddedResource Include="../../design/tokens.css;../../design/immutive.png;../app.css;../app.js" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>
