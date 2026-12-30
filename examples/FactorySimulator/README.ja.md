@@ -84,6 +84,8 @@ dotnet run --project Checks/FactorySimulator.Checks.csproj -c Release
 
 [Model.cs](Model.cs) はImmutabilityで不変レコードを検査し、ValueCollectionsで順序付き階層と製品辞書を保持し、Invariantsの生成Factoryで親の稼働時間制約を確認します。StructuralViewが平坦な行の編集型を生成し、スナップショットを比較します。[Editor.cs](Editor.cs) は各タブで1つの編集セッションを共有し、適用や履歴移動でも入力途中の値を保持します。[Calculation.cs](Calculation.cs) は有効な設定全体を毎回再計算します。[Documents.cs](Documents.cs) は厳格なJSON読込・出力を担当します。依存の自動推定や部分再計算の保証は含みません。
 
+たとえば、シフトの終了時刻だけを変更しても、全設備の速度と製品の対応を検査します。設備が128台以上なら、検査中に速度を設備番号でまとめ、同じ `Build` の中だけで再利用します。速度行を製品別に並べても、編集に戻ると元の行順が復元されます。
+
 [Pending.cs](Pending.cs) は確定値と編集中の入力を比較し、項目単位の復元を担当します。[GridEdit.cs](GridEdit.cs) は一時的な生成編集セッションでTSV全体を検証し、成功時に1操作として履歴に加えます。[Workspace](Browser/Workspace.razor) がツリー、グリッド、対象への移動に結び付け、[GridChecks.cs](Checks/GridChecks.cs) がブラウザーとは独立して一括操作を検査します。
 
 [辞書を固定ID付き行で編集する例](Checks/README.ja.md)では、工場と拠点ごとにキーの比較規則が異なる料金表を、同じコマンドで検査できます。
