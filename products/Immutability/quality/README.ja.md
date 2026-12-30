@@ -2,6 +2,15 @@
 
 [English](README.md) ・ [導入と判定表](../README.ja.md) ・ [実測値と公開可否 #16](https://github.com/Immutive/Immutive/issues/16)
 
+## v1.1.0-beta.1
+
+**既存の属性の意味を保ち、新しいモデルを既定で検査できます。** [移行例](../README.ja.md#101-から更新する)では `Immutive.Immutability.ModelContracts` に別名を付けます。元の名前空間の using や `ImmutableAttribute` の using static を残しても、利用側の同名属性を参照できます。
+
+- [14 回のコンパイル](../tests/Contracts/DefaultContracts.cs)で既定指定、除外、矛盾、部分型、生成コード、通常の using、using static、グローバルな同名属性、別 DLL と旧試用版の属性を調べます。
+- [空のキャッシュからのパッケージ検査](../eng/verify_package.py)では各 SDK で従来の 142 例に 1.0.1 と同じ 77 警告、ガイドの例に 2 警告、ジェネリック型と別名の例に 2 警告を期待します。
+- 依存先を変更する前に利用側を更新します。旧解析器は新しい名前で指定した除外を認識できません。別 DLL で旧試用版の属性と適用条件を完全に再現した場合は区別できないため、信頼を認めません。[互換性の検証](https://github.com/Immutive/Immutive/issues/445)を参照してください。
+- 開発版の評価です。以下の α 版の記録は旧仕様に対応します。実行時の変更防止や IDE の応答時間は評価対象外です。
+
 ## v1.1.0-alpha.1
 
 **ローカルで検査する候補です。** 新しいモデルごとに属性を付けなくても、アセンブリの `[ImmutableByDefault]` で検査できます。型の `[Mutable]` は編集用の型を検査の起点から外します。既存の診断には[1.0.0 の互換性基準](#v100)を適用します。

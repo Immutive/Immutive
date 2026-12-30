@@ -438,7 +438,7 @@ def unsafe_snapshot(source):
 
 def unsafe_defaults(source):
     # Remove the editing exception and move a clock read into the calculation.
-    return source.replace("[Mutable]\n", "").replace("Year == year", "Year == Clock.Year()") + """
+    return source.replace("[Model.Mutable]\n", "").replace("Year == year", "Year == Clock.Year()") + """
 
 public static class Fees
 {
@@ -554,7 +554,7 @@ def check_delivery(package, root, sdk, framework, examples):
 
 def check_record_projection(edit, examples):
     # Unlike ProjectionRules this consumer uses a sealed reference record
-    # selected by the real companion analyzer's ImmutableByDefault marker.
+    # selected by the real companion analyzer's ModelContracts.ByDefault marker.
     def project(source):
         probe = """
 var orders = Revisions.Update([saved], 2);
@@ -564,7 +564,7 @@ if (saved.Quantity != 4 || orders.Count != 1 || orders[0].Quantity != 6 ||
 Console.WriteLine("PASS order revision");
 
 """
-        return "using System.Collections.Immutable;\n" + source.replace("[Mutable]", probe + "[Mutable]") + """
+        return "using System.Collections.Immutable;\n" + source.replace("[Model.Mutable]", probe + "[Model.Mutable]") + """
 public static class Revisions
 {
     public static ImmutableList<Order> Update(ImmutableArray<Order> orders, int extra) =>

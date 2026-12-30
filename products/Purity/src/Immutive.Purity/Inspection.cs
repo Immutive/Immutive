@@ -16,7 +16,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
 {
     // Unseen, active and complete are mutually exclusive within this search.
     // Never retain a callee verdict across callers or compiler snapshots.
-    private readonly Dictionary<IMethodSymbol, bool> completed = new(SymbolEqualityComparer.Default);
+    private SearchState<IMethodSymbol> completed;
     private Dictionary<ISymbol, DataFlowAnalysis?>? flowCache;
     private readonly List<string> path = [];
     private Diagnostic? result;
@@ -24,6 +24,38 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     private Location firstCall = Location.None;
     private bool inRootInitializer;
     private int remaining = 4096;
+
+    // Many searches see just one source type or a single leaf method.
+    // Keep the first entry inline, including its active (false) state so
+    // cycles still fail, and allocate a table only for additional symbols.
+    private struct SearchState<T> where T : class, ISymbol
+    {
+        private T? first;
+        private bool firstValue;
+        private Dictionary<T, bool>? others;
+
+        public bool TryGetValue(T symbol, out bool known)
+        {
+            if (SymbolEqualityComparer.Default.Equals(symbol, first))
+            {
+                known = firstValue;
+                return true;
+            }
+            if (others != null) return others.TryGetValue(symbol, out known);
+            known = false;
+            return false;
+        }
+
+        public bool Set(T symbol, bool verified)
+        {
+            if (first == null || SymbolEqualityComparer.Default.Equals(symbol, first))
+            {
+                first = symbol;
+                return firstValue = verified;
+            }
+            return (others ??= new(SymbolEqualityComparer.Default))[symbol] = verified;
+        }
+    }
 
     // The analyzer driver has already bound the entry tree. Use that same
     // model for operation, interceptor and data-flow queries in this search.
@@ -91,7 +123,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             return;
         }
 
-        completed.Add(method, false);
+        completed.Set(method, false);
         if ((method.MethodImplementationFlags & MethodImplAttributes.Synchronized) != 0)
             Report(PurityAnalyzer.Unknown, site, "implicit synchronization");
         if (method.ContainingType.StaticConstructors.Length != 0 && Utf8Initializer(method.ContainingType) == null)
@@ -104,7 +136,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         else if (CallableBody(method, site) is { } body)
             Visit(body, method, depth);
 
-        completed[method] = true;
+        completed.Set(method, true);
         path.RemoveAt(path.Count - 1);
     }
 

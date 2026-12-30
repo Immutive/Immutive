@@ -2,7 +2,13 @@
 
 [製品化 #16](https://github.com/Immutive/Immutive/issues/16) ・ [診断の使い方](../products/Immutability/README.ja.md) ・ [共通の配布手順](release-route.md)
 
-## 配布候補 1.1.0-alpha.1
+## 配布候補 1.1.0-beta.1
+
+[同名属性の検証 #445](https://github.com/Immutive/Immutive/issues/445)を受け、既定検査と除外を `Immutive.Immutability.ModelContracts` へ移した。1.0.1 の通常の using と using static に新しい属性を持ち込まずに、[別名で両方を指定できる](../products/Immutability/README.ja.md#101-から更新する)。公開済みの属性と診断契約を保てるため、1.1 系で進める。未公開の alpha.1 の利用者はソースを変更する。
+
+[今回の候補](../releases/immutability/v1.1.0-beta.1.md)では[新旧の組み合わせ](../products/Immutability/quality/README.ja.md#v110-beta1)が検証対象になる。先に利用側の解析器を更新する。旧解析器で新しい DLL の除外を見落とすと、明示的な信頼指定で可変な値を保持できてしまう。安定版に進む前に、複数プロジェクトでの段階更新と旧指定の置き換えを利用者が再現できるかを確認する。公開中の版は 1.0.1。
+
+## 旧候補 1.1.0-alpha.1
 
 [既定検査の導入例](../products/Immutability/README.ja.md#新しい型を既定で検査する)では、編集用の型を保持するモデルに属性を付け忘れても IMM001 で保存箇所を特定できる。[日英のリリースノート](../releases/immutability/v1.1.0-alpha.1.md)と[版別の品質評価](../products/Immutability/quality/README.ja.md#v110-alpha1)は公開前の候補を対象にする。今回は公開せず、既存の安定版 1.0.1 を維持する。
 

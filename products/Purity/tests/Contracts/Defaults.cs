@@ -297,6 +297,41 @@ internal static class Defaults
             }
             """;
         const string line = "sealed record Line(int Price, int Count) { public long Total() => (long)Price * Count; }";
+        const string isolated = """
+            using Model = Immutive.Immutability.ModelContracts;
+            [assembly: Model.ByDefault]
+            namespace Immutive.Immutability
+            {
+                internal sealed class ImmutableAttribute : Attribute {}
+                namespace ModelContracts
+                {
+                    internal sealed class ByDefaultAttribute : Attribute {}
+                    internal sealed class MutableAttribute : Attribute {}
+                }
+            }
+            """;
+        const string unrelated = """
+            namespace Immutive.Immutability
+            {
+                internal sealed class ImmutableByDefaultAttribute : Attribute {}
+                internal sealed class MutableAttribute : Attribute {}
+            }
+            """;
+        await Check("isolated markers with application mutable", isolated + unrelated +
+            "[Immutive.Immutability.Mutable] " + line);
+        await Check("qualified mutable", isolated + "[Model.Mutable] " + line, [(Unknown, "Line"), (Unknown, "Total")]);
+        await Check("application default alongside 1.0.x", "[assembly: Immutive.Immutability.ImmutableByDefault]" +
+            unrelated + line, [(Unknown, "Line"), (Unknown, "Total")],
+            other: "namespace Immutive.Immutability { internal sealed class ImmutableAttribute : Attribute {} }");
+        await Check("application model namespace alongside 1.0.x", """
+            [assembly: Immutive.Immutability.ModelContracts.ByDefault]
+            namespace Immutive.Immutability.ModelContracts
+            {
+                internal sealed class ByDefaultAttribute : Attribute {}
+                internal sealed class MutableAttribute : Attribute {}
+            }
+            """ + line, [(Unknown, "Line"), (Unknown, "Total")],
+            other: "namespace Immutive.Immutability { internal sealed class ImmutableAttribute : Attribute {} }");
         await Check("both defaults", models + line);
         await Check("immutability default alone", models + clock, enabled: false);
         await Check("explicit purity with default data", models + "[Pure] " + line, enabled: false);

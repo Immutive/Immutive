@@ -1,8 +1,8 @@
-using Immutive.Immutability;
+using Model = Immutive.Immutability.ModelContracts;
 using Immutive.Purity;
 
 [assembly: PureByDefault]
-[assembly: ImmutableByDefault]
+[assembly: Model.ByDefault]
 
 var draft = new Draft { Quantity = 4 };
 var year = Clock.Year();
@@ -13,7 +13,7 @@ Console.WriteLine($"Saved total: {saved.Total()} cents");
 Console.WriteLine($"Edited quantity: {draft.Quantity}");
 Console.WriteLine($"Current year: {saved.IsCurrent(year)}");
 
-[Mutable]
+[Model.Mutable]
 public sealed class Draft
 {
     public int Quantity { get; set; }

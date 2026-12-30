@@ -28,12 +28,12 @@ MESSAGES = {
 
 # Rebuild the same isolated consumer with the two new declarations enabled.
 DEFAULT_EXAMPLE = """using System.Collections.Immutable;
-using Immutive.Immutability;
+using Model = Immutive.Immutability.ModelContracts;
 
-[assembly: ImmutableByDefault]
+[assembly: Model.ByDefault]
 
 sealed record Line(int[] Quantities);                     // IMM001
-[Mutable] sealed record Draft(int[] Quantities);           // skipped
+[Model.Mutable] sealed record Draft(int[] Quantities);     // skipped
 sealed record History(Draft Editor);                      // IMM001
 sealed record Snapshot(ImmutableArray<int> Quantities);   // OK
 sealed record Saved(Snapshot Value);                      // OK
@@ -50,7 +50,7 @@ using Edit = Draft<int>;
 [assembly: AssumeImmutable(typeof(Draft<>))]
 
 [OldApp.Mutable] sealed record UserDraft(int[] Items);
-[global::Immutive.Immutability.MutableAttribute] sealed record Draft<T>(T Value);
+[global::Immutive.Immutability.ModelContracts.MutableAttribute] sealed record Draft<T>(T Value);
 [Immutable] sealed record Archive(ImmutableArray<Edit> Values);
 [Immutable] sealed record Clean(ImmutableArray<int> Values);
 [Immutable] sealed record Preview(UserDraft Value);
@@ -436,7 +436,7 @@ def self_tests():
     reject(lambda: parse(sample))
     check(counts(parse([]))["false_negatives"] > 0, "Missing analyzer went undetected")
     guide = (PRODUCT / "README.md").read_text(encoding="utf-8")
-    reject(lambda: readme_example(guide.replace("[assembly: ImmutableByDefault]", "")))
+    reject(lambda: readme_example(guide.replace("[assembly: Model.ByDefault]", "")))
     reject(lambda: readme_example(guide.replace("OptedIn.Items (array int[])", "OptedIn")))
     reject(lambda: readme_example(guide.replace("// IMM001", "// OK")))
     reject(lambda: readme_example(guide.replace("[assembly: AssumeImmutable(typeof(Version))]", "")))

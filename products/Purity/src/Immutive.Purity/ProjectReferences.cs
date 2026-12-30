@@ -18,8 +18,8 @@ internal sealed partial class Inspection
         if (method is not { IsStatic: true, IsGenericMethod: false,
                 MethodKind: MethodKind.Ordinary or MethodKind.PropertyGet, IsVirtual: false, IsAbstract: false,
                 ContainingType.IsGenericType: false, DeclaredAccessibility: Accessibility.Public } ||
-            method.DeclaringSyntaxReferences.Length != 1 ||
             SymbolEqualityComparer.Default.Equals(compilation.Assembly, method.ContainingAssembly) ||
+            method.DeclaringSyntaxReferences is not { Length: 1 } declarations ||
             referenceDepth >= 3 || !HasStack() ||
             compilation.GetMetadataReference(method.ContainingAssembly) is not CompilationReference project ||
             project.Compilation is not { Language: LanguageNames.CSharp } source ||
@@ -46,7 +46,7 @@ internal sealed partial class Inspection
             useBudget = useBudget
         };
         var site = call.Syntax.GetLocation();
-        var result = nested.Check(method, method.DeclaringSyntaxReferences[0].GetSyntax(token).GetLocation());
+        var result = nested.Check(method, declarations[0].GetSyntax(token).GetLocation());
         remaining = nested.remaining;
         inputBudget = nested.inputBudget;
         useBudget = nested.useBudget;

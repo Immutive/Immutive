@@ -24,8 +24,8 @@ internal sealed partial class Inspection
 
         if (rows.TryGetValue(t, out var verified)) return verified;
         if (--inputBudget < 0 || !HasStack()) return false;
-        rows.Add(t, false);
-        return rows[t] = t.TypeArguments.All(Value);
+        rows.Set(t, false);
+        return rows.Set(t, t.TypeArguments.All(Value));
     }
 
     // Return true only to delegate the children to the normal operation walker.

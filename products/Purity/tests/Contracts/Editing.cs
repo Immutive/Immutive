@@ -57,6 +57,7 @@ internal static class Editing
         Console.WriteLine("PASS Purity cancellation and retry");
         await SelectionEdits(framework, analyzers);
         await StorageEdits(framework, analyzers);
+        await PartialPropertyEdits(framework, analyzers);
         await SharedCalls(framework, analyzers);
         await MixedDocument(framework, analyzers);
 
@@ -196,6 +197,83 @@ internal static class Editing
             }
         }
         Console.WriteLine("PASS Purity stored getters and edited partial markers in generated code");
+    }
+
+    // Roslyn can omit the implementation's property callbacks from a
+    // document request. Query the implementation before the complete build.
+    private static async Task PartialPropertyEdits(PortableExecutableReference[] framework,
+        ImmutableArray<DiagnosticAnalyzer> analyzers)
+    {
+        const string clock = "System.Environment.TickCount";
+        foreach (bool generated in new[] { true, false })
+        {
+            var definition = CSharpSyntaxTree.ParseText("""
+                using Immutive.Purity;
+                [assembly: PureByDefault]
+                partial class Draft
+                {
+                    public static partial int A { [Pure] get; }
+                    [Pure] public static partial int B { get; }
+                    public static partial int C { get; }
+                    public static partial int D { get; }
+                }
+                """, path: generated ? "Draft.cs" : "Draft.g.cs");
+            var source = CSharpCompilation.Create("Split", [definition], framework,
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            CSharpGeneratorDriver.Create(new MarkerGenerator()).RunGeneratorsAndUpdateCompilation(
+                source, out var template, out _);
+
+            foreach (bool edited in new[] { false, true, false })
+            {
+                var text = $$"""
+                    partial class Draft
+                    {
+                        public static partial int A => {{(edited ? clock : "1")}};
+                        public static partial int B { get => {{(edited ? clock : "2")}}; }
+                        public static partial int C => {{(edited ? clock : "3")}};
+                        [System.CodeDom.Compiler.GeneratedCode("tool", "1")]
+                        public static partial int D => {{clock}};
+                    }
+                    """;
+                var implementation = CSharpSyntaxTree.ParseText(text, path: generated ? "Body.g.cs" : "Body.cs");
+                var compilation = template.AddSyntaxTrees(implementation);
+                if (compilation.GetDiagnostics().Any(d => d.Severity == DiagnosticSeverity.Error))
+                    throw new Exception("Invalid split property fixture");
+                var model = compilation.GetSemanticModel(implementation);
+                var positions = implementation.GetRoot().DescendantNodes()
+                    .OfType<Microsoft.CodeAnalysis.CSharp.Syntax.MemberAccessExpressionSyntax>()
+                    .Where(n => n.ToString() == clock).Select(n => n.Span).ToArray();
+                var expected = positions.Take(edited ? generated ? 2 : 3 : 0).ToArray();
+                var analysis = compilation.WithAnalyzers(analyzers);
+                if (edited)
+                {
+                    using var cancellation = new CancellationTokenSource();
+                    cancellation.Cancel();
+                    try
+                    {
+                        await analysis.GetAnalyzerSemanticDiagnosticsAsync(model, positions[1], cancellation.Token);
+                        throw new Exception("Expected canceled split property request");
+                    }
+                    catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+                    Check(await analysis.GetAnalyzerSemanticDiagnosticsAsync(model, positions[1], CancellationToken.None),
+                        [positions[1]]);
+                }
+                Check(await analysis.GetAnalyzerSemanticDiagnosticsAsync(model, null, CancellationToken.None), expected);
+                Check(await analysis.GetAnalyzerSemanticDiagnosticsAsync(compilation.GetSemanticModel(definition), null,
+                    CancellationToken.None), []);
+                Check(await analysis.GetAnalyzerDiagnosticsAsync(), expected);
+
+                void Check(ImmutableArray<Diagnostic> results, Microsoft.CodeAnalysis.Text.TextSpan[] spans)
+                {
+                    if (!results.Select(d => d.Location.SourceSpan).OrderBy(s => s.Start).SequenceEqual(spans) ||
+                        results.Any(d => d.Id != "PURE001" || d.Severity != DiagnosticSeverity.Error ||
+                            d.Location.SourceTree != implementation))
+                        throw new Exception($"Split properties generated={generated} edited={edited}, " +
+                            $"expected {spans.Length} diagnostics, found {string.Join(", ", results)}");
+                }
+            }
+        }
+        Console.WriteLine("PASS Purity split property edits, document and span diagnostics");
     }
 
     // Encounter a completed helper on both edges of a diamond, then the

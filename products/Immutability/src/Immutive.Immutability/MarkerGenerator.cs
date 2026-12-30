@@ -18,15 +18,6 @@ public sealed class MarkerGenerator : IIncrementalGenerator
                         global::System.AttributeTargets.Struct, Inherited = false)]
                     internal sealed class ImmutableAttribute : global::System.Attribute { }
 
-                    /// <summary>Check user-defined classes, structs and records in this assembly by default.</summary>
-                    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, Inherited = false)]
-                    internal sealed class ImmutableByDefaultAttribute : global::System.Attribute { }
-
-                    /// <summary>Exclude this type as a root. A checked type cannot store it as immutable data.</summary>
-                    [global::System.AttributeUsage(global::System.AttributeTargets.Class |
-                        global::System.AttributeTargets.Struct, Inherited = false)]
-                    internal sealed class MutableAttribute : global::System.Attribute { }
-
                     /// <summary>Trust a type's internals in this compilation. Generic arguments remain checked.</summary>
                     [global::System.AttributeUsage(global::System.AttributeTargets.Class |
                         global::System.AttributeTargets.Struct | global::System.AttributeTargets.Interface |
@@ -38,6 +29,18 @@ public sealed class MarkerGenerator : IIncrementalGenerator
                         /// <summary>Apply at assembly scope to trust a closed type or a generic definition.</summary>
                         public AssumeImmutableAttribute(global::System.Type type) { }
                     }
+                }
+
+                namespace Immutive.Immutability.ModelContracts
+                {
+                    /// <summary>Check user-defined classes, structs and records in this assembly by default.</summary>
+                    [global::System.AttributeUsage(global::System.AttributeTargets.Assembly, Inherited = false)]
+                    internal sealed class ByDefaultAttribute : global::System.Attribute { }
+
+                    /// <summary>Exclude this type as a root. A checked type cannot store it as immutable data.</summary>
+                    [global::System.AttributeUsage(global::System.AttributeTargets.Class |
+                        global::System.AttributeTargets.Struct, Inherited = false)]
+                    internal sealed class MutableAttribute : global::System.Attribute { }
                 }
                 """, Encoding.UTF8)));
     }

@@ -17,7 +17,7 @@ dotnet run --project examples/QuickStart --no-restore
 `Tax: 800 cents`、`Duration: 480 minutes`、`Name: Ada Lovelace`、`Code and unit check: True` が表示されます。別の C# プロジェクトでは、次の参照を ItemGroup に加え、ローカルのパッケージソースから復元します。Roslyn Analyzer と内部属性を生成する Source Generator が同梱されます。実行時の製品 DLL や他の Immutive 製品は不要です。
 
 ```xml
-<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.6" PrivateAssets="all" />
+<PackageReference Include="Immutive.Purity" Version="1.0.0-beta.7" PrivateAssets="all" />
 ```
 
 価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。
@@ -228,11 +228,11 @@ Limited quantity: 12
 [注文の編集例](examples/DefaultRules/Program.cs)では、数量4個で保存した後に下書きを5個に変更しても、保存した金額は1,200セントのままです。今年の注文かどうかを判定するため、時計は呼び出し側で一度だけ読み、年を引数で渡します。
 
 ```csharp
-using Immutive.Immutability;
+using Model = Immutive.Immutability.ModelContracts;
 using Immutive.Purity;
 
 [assembly: PureByDefault]
-[assembly: ImmutableByDefault]
+[assembly: Model.ByDefault]
 
 var draft = new Draft { Quantity = 4 };
 var year = Clock.Year();
@@ -243,7 +243,7 @@ Console.WriteLine($"Saved total: {saved.Total()} cents");
 Console.WriteLine($"Edited quantity: {draft.Quantity}");
 Console.WriteLine($"Current year: {saved.IsCurrent(year)}");
 
-[Mutable]
+[Model.Mutable]
 public sealed class Draft
 {
     public int Quantity { get; set; }
@@ -261,7 +261,7 @@ public static class Clock
 }
 ```
 
-Purity だけを使う場合は、using の後、型やトップレベルの文の前に `[assembly: PureByDefault]` を1回書きます。データの検査も既定で有効にするには Immutive.Immutability 1.1.0-alpha.1 と `[assembly: ImmutableByDefault]` を追加します。両方を使う例をこのディレクトリから実行できます。
+Purity だけを使う場合は、using の後、型やトップレベルの文の前に `[assembly: PureByDefault]` を1回書きます。データの検査も既定で有効にするには Immutive.Immutability 1.1.0-beta.1 と上記の別名、`[assembly: Model.ByDefault]` を追加します。併用時は先に Purity を更新してください。この版は Immutability 1.1.0-alpha.1 の生成する属性も認識します。Immutability を更新するときに旧指定の `[assembly: ImmutableByDefault]` と `[Mutable]` を上記の別名を使った指定に変更します。両方を使う例をこのディレクトリから実行できます。
 
 ```sh
 dotnet pack src/Immutive.Purity -c Release -o ./bin/feed
@@ -280,8 +280,10 @@ Current year: True
 
 - メソッド、直接宣言した型、アセンブリの順に指定を探します。`[Impure]` の型の中でも、計算するメソッドに `[Pure]` を付けて検査できます。同じ宣言の `[Pure]` と `[Impure]` は競合します。入れ子の型には独自の指定とアセンブリの既定値が適用されます。
 - `[PureByDefault]` はソースで宣言した通常メソッド、主コンストラクターを含むインスタンスコンストラクター、式やブロックで実装した getter を選びます。alpha.6 から更新すると、未使用の宣言でも新たにエラーが出る場合があります。自動 getter は個別に指定した場合に単独で検査し、読み出す側でも格納状態を調べます。入出力を行う Main には `[Impure]` を付けます。トップレベルの文、静的コンストラクター、setter、ローカル関数、ラムダ式、生成コードは既定の個別検査の対象外です。呼び出されたヘルパーや対応するラムダ式はたどります。
+- 別ファイルに実装した `partial` プロパティでは、宣言側のプロパティや getter に `[Pure]` があれば実装側の式を検査します。生成ファイルでも明示指定は有効です。beta.7 では実装文書だけを求めた Roslyn の診断でも、たとえば `Environment.TickCount` に PURE001 が出ます。IDE での表示時期はホストによります。
+
 - `[Impure]` は副作用を許す境界です。上の `IsCurrent` で `Year == Clock.Year()` と書くと PURE001 が出ます。呼び出し先が定数を返すだけでも同じです。型全体の `[Impure]` は自動プロパティの getter も含みます。計算が保存済みの値を使う型では、入出力を行うメソッドだけに付けます。既定検査では間接的な依存を呼び出し元の式に表示し、関連箇所に原因を残します。別 DLL のメタデータに残っている明示的な境界も尊重し、`AssumePure` で上書きできません。別 DLL の `[Pure]` だけでは外部実装を信頼しません。
-- `[Mutable]` は型自身の不変性検査を外します。その型を保存するモデルの検査や計算の検査は残ります。下書きから `[Mutable]` を外すと、書き換え可能な Quantity に対して IMM001 が出ます。既定で検査する sealed クラスにも、Purity は明示的な `[Immutable]` と同じフィールド検査を行います。
+- `[Model.Mutable]` は型自身の不変性検査を外します。その型を保存するモデルの検査や計算の検査は残ります。下書きから `[Model.Mutable]` を外すと、書き換え可能な Quantity に対して IMM001 が出ます。既定で検査する sealed クラスにも、Purity は明示的な `[Immutable]` と同じフィールド検査を行います。
 - どちらの既定値も参照側のアセンブリには伝わりません。移行を取りやめる場合は該当するアセンブリ属性を外します。個別に付けた `[Pure]` や `[Immutable]` の検査は続きます。
 
 ## 値を組み立てて結果を読み出す
@@ -399,7 +401,7 @@ alpha.7 からの移行時は診断の変化を確認してください。上の
 
 任意の `IEnumerable<T>`、配列や Span の持ち込み、ビルダー、添字付きラムダ、独自の比較、後で列挙する遅延結果は未確認です。PURE003 が出たら、例えば外部データの列挙を呼び出し側に移し、不変コレクションを渡してください。独自の getter は一度だけ読んでローカル変数に保存し、その変数を検査して使います。
 
-## 1.0.0-beta.6 で日付別の配送数を集計する
+## 1.0.0-beta.7 で日付別の配送数を集計する
 
 [DeliveryRules](examples/DeliveryRules/Program.cs) は指定日の箱だけを選び、1箱を2個口として合計します。2月29日の3箱と2箱から10個口を得ます。翌日の4箱を除き、範囲外の添字には missing を返します。Purity 単体で実行できます。
 
@@ -508,7 +510,7 @@ public static class Shipping
 
 - `IsMissing` を `parcel is null || parcel.Label is null` に変えると、可変な入力の読み取りが加わるため PURE003 が出ます。検査する値がラベルなら、呼び出し側で読み出した文字列を渡せます。取得回数と例外の発生順を保ってください。
 - 戻り値が基本スカラーまたは void の通常メソッドで、値渡しの参照型引数を使わない場合、直接の null パターン、`ArgumentNullException.ThrowIfNull`、同じコンパイル内の sealed クラスとの型テストを扱います。インターフェイスへの型テストや独自の等価演算子は含みません。引数式は呼び出し側で検査します。インスタンスに触れない本体では、呼び出し対象の不変性を必要としません。
-- `Label` は同じコンパイルの sealed record の get 専用自動プロパティをたどってスカラーを読みます。途中の null の可能性は PURE002 です。レコード全体の生成、返却、任意の getter の承認には使いません。型引数が決まったジェネリックな sealed クラスの読み取りでは、`[Immutable]` または `[assembly: ImmutableByDefault]` と、型引数を適用した全格納フィールドの検査を必要とします。`[Mutable]` を付けた型や、メモリ配置を属性で指定した型は対象外です。この追加の検査には呼び出し経路を含めて4,096の確認回数の上限があります。
+- `Label` は同じコンパイルの sealed record の get 専用自動プロパティをたどってスカラーを読みます。途中の null の可能性は PURE002 です。レコード全体の生成、返却、任意の getter の承認には使いません。型引数が決まったジェネリックな sealed クラスの読み取りでは、`[Immutable]` または `[assembly: Model.ByDefault]` と、型引数を適用した全格納フィールドの検査を必要とします。`[Model.Mutable]` を付けた型や、メモリ配置を属性で指定した型は対象外です。この追加の検査には呼び出し経路を含めて4,096の確認回数の上限があります。
 - IDE で参照元の複数の呼び出しが同じ参照先プロジェクトを検査するとき、同一のコンパイルに限り宣言やセマンティックモデルを再利用します。診断、呼び出し経路、取り消しは個別に処理します。DLL だけの参照を検証済みにはしません。
 
 ### beta.5 で検査できるその他の計算
@@ -527,8 +529,8 @@ public static class Shipping
 
 この開発候補では、属性の名前・引数・適用先と PURE001～PURE006 の ID・既定の重大度を互換性の基準として検査します。診断文の表現や解析の精度は変わり得ます。診断を機械処理するときは ID を使ってください。Roslyn のワークスペースに加え、Linux の VS Code と Microsoft 製 C# 拡張で、未保存の変更、取り消し、あふれの修正を自動検査しました。他の IDE は未確認です。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.6.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0-beta.7.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
 
-信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.5.nupkg` で指定すると、未導入・beta.5・beta.6 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。追試では信頼できる同じ DLL を `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
+信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-beta.6.nupkg` で指定すると、未導入・beta.6・beta.7 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0-alpha.1 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
 
 品質記録の `census.json` には4製品の通常メソッドごとの診断が入ります。比較版を指定すると、同じ入力を照合して `baseline-census.json` も作成します。主な理由と重複する署名の特徴は別々に読んでください。意図的に入出力や状態変更を行うメソッドも含まれます。

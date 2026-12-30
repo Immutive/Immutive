@@ -152,7 +152,7 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
         public Rules(Compilation compilation, INamedTypeSymbol marker)
         {
             this.marker = marker;
-            var defaults = compilation.Assembly.GetTypeByMetadataName("Immutive.Immutability.ImmutableByDefaultAttribute");
+            var defaults = compilation.Assembly.GetTypeByMetadataName("Immutive.Immutability.ModelContracts.ByDefaultAttribute");
             byDefault = defaults != null && compilation.Assembly.GetAttributes().Any(a =>
                 SymbolEqualityComparer.Default.Equals(a.AttributeClass, defaults));
             assumption = compilation.Assembly.GetTypeByMetadataName("Immutive.Immutability.AssumeImmutableAttribute");
@@ -235,6 +235,45 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             return false;
         }
 
+        private bool IsMutableMarker(INamedTypeSymbol attribute, IAssemblySymbol? owner)
+        {
+            if (owner is null || !SymbolEqualityComparer.Default.Equals(attribute.ContainingAssembly, owner))
+                return false;
+
+            var current = owner.GetTypeByMetadataName("Immutive.Immutability.ModelContracts.MutableAttribute");
+            if (SymbolEqualityComparer.Default.Equals(owner, marker.ContainingAssembly))
+                return SymbolEqualityComparer.Default.Equals(attribute, current);
+
+            // A dependency has its own generator. Accept the alpha.1 veto only
+            // when the new pair is absent. Never infer trust from a DLL.
+            if (owner.GetTypeByMetadataName("Immutive.Immutability.ImmutableAttribute") is null) return false;
+            var defaults = owner.GetTypeByMetadataName("Immutive.Immutability.ModelContracts.ByDefaultAttribute");
+            if (!MarkerUsage(current, AttributeTargets.Class | AttributeTargets.Struct) ||
+                !MarkerUsage(defaults, AttributeTargets.Assembly))
+            {
+                return SymbolEqualityComparer.Default.Equals(attribute,
+                        owner.GetTypeByMetadataName("Immutive.Immutability.MutableAttribute")) &&
+                    MarkerUsage(attribute, AttributeTargets.Class | AttributeTargets.Struct) &&
+                    MarkerUsage(owner.GetTypeByMetadataName("Immutive.Immutability.ImmutableByDefaultAttribute"),
+                        AttributeTargets.Assembly);
+            }
+            return SymbolEqualityComparer.Default.Equals(attribute, current);
+        }
+
+        // Binaries carry no package identity. Match both generated contracts,
+        // including their exact targets, before treating a marker as a veto.
+        private static bool MarkerUsage(INamedTypeSymbol? type, AttributeTargets targets)
+        {
+            if (type is not { IsSealed: true, DeclaredAccessibility: Accessibility.Internal }) return false;
+            foreach (var usage in type.GetAttributes())
+                if (usage.AttributeClass is { Name: "AttributeUsageAttribute", ContainingType: null,
+                        ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } &&
+                    usage.ConstructorArguments.Length == 1 && usage.ConstructorArguments[0].Value is int value && value == (int)targets &&
+                    usage.NamedArguments.Length == 1 && usage.NamedArguments[0] is { Key: "Inherited", Value.Value: false })
+                    return true;
+            return false;
+        }
+
         private (AttributeData? Immutable, bool Mutable) Markers(INamedTypeSymbol type)
         {
             AttributeData? explicitMarker = null;
@@ -242,11 +281,8 @@ public sealed class ImmutabilityAnalyzer : DiagnosticAnalyzer
             foreach (var attribute in type.GetAttributes())
             {
                 if (SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, marker)) explicitMarker = attribute;
-                // Dependencies generate their own internal attributes. Reject an explicit
-                // mutable declaration across DLLs without granting any external trust.
-                if (attribute.AttributeClass is { Name: "MutableAttribute" } mutableAttribute &&
-                    SymbolEqualityComparer.Default.Equals(mutableAttribute,
-                        type.ContainingAssembly?.GetTypeByMetadataName("Immutive.Immutability.MutableAttribute")))
+                if (attribute.AttributeClass is { MetadataName: "MutableAttribute" } mutableAttribute &&
+                    IsMutableMarker(mutableAttribute, type.ContainingAssembly))
                     declaredMutable = true;
             }
             return (explicitMarker, declaredMutable);

@@ -117,8 +117,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
         old = json.loads((out / "baseline-census.json").read_bytes())
         require(old["SourceTextSha256"] == census["SourceTextSha256"] and
                 population(old) == population(census), "Different product census inputs")
-        if companion:
-            arguments.extend(["--companion", companion])
+        arguments.extend(["--companion", companion])
         run(sys.executable, "-B", "eng/compare.py", *arguments, "--baseline", baseline, "--rounds", str(pairs))
     else:
         run(sys.executable, "-B", "eng/performance.py", *arguments, "--pairs", str(pairs))
@@ -193,7 +192,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
         "Roslyn の1文書と続く全体の診断は、予熱3回の初回と予熱後の6編集の中央値を別に記録。"
         "コンパイルの準備は除外。割当はプロセス全体。IDE の操作時間、実行中の取消応答、一般のプロジェクトでの上限は未確認。"]
     if baseline:
-        data["limitations"].append(f"beta.5 の選定分は {prior['verified']}/{prior['total']} 件。"
+        data["limitations"].append(f"beta.6 の選定分は {prior['verified']}/{prior['total']} 件。"
             f"同じ4製品の未確認は {old['Unknown']} 件。"
             "受注例は全条件で Immutability を使用。両版で既定の重大度と例外の診断位置を確認。")
     common.check_results(data)
@@ -226,12 +225,12 @@ if __name__ == "__main__":
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--collector", default="dotnet-coverage")
-    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local beta.5 and LegacyOrders")
-    parser.add_argument("--companion", type=Path, help="Reuse a trusted Immutive.Immutability.Analyzers.dll")
+    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local beta.6 and LegacyOrders")
+    parser.add_argument("--companion", type=Path, help="Immutive.Immutability.Analyzers.dll from 1.1.0-alpha.1 for --baseline")
     parser.add_argument("--pairs", type=int)
     args = parser.parse_args()
-    if args.companion and not args.baseline:
-        parser.error("--companion requires --baseline")
+    if bool(args.companion) != bool(args.baseline):
+        parser.error("Specify --baseline and --companion (Immutability 1.1.0-alpha.1) together")
     block = 6 if args.baseline else 2
     if args.pairs is None:
         args.pairs = 6 if args.baseline else 4

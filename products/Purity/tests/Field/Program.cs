@@ -280,7 +280,7 @@ async Task Transfer()
     var wrapper = ClassDeclaration("App").AddModifiers(Token(SyntaxKind.StaticKeyword)).AddMembers(methods);
     var unit = CompilationUnit().AddUsings(UsingDirective(ParseName("System.Globalization"))).AddMembers(wrapper);
     var playground = CSharpSyntaxTree.Create(unit, options, app.FilePath);
-    var policy = CSharpSyntaxTree.ParseText("[assembly: Immutive.Immutability.ImmutableByDefault]", options, "Immutable.cs");
+    var policy = CSharpSyntaxTree.ParseText("[assembly: Immutive.Immutability.ModelContracts.ByDefault]", options, "Immutable.cs");
     await Report("LegacyOrders", order, 5, Compile("Orders", [order], [markers]));
     await Report("LegacyOrdersOptIn", order, 5, Compile("Orders", [order, policy],
         [markers, new Immutive.Immutability.MarkerGenerator().AsSourceGenerator()]));
