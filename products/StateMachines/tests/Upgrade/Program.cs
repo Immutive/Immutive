@@ -63,13 +63,33 @@ void Run(string directory, bool indexed, bool write)
     }
     catch (InvalidDataException) { }
 
+    var scaled = new StateMachine<int, int, int>(initial,
+        (state, amount) => Decision<int, int>.Accept(state + amount, 2 * amount), state => state >= 0);
+    var updated = new Operation<int, int, int>(scaled, "scaled/v2");
     var proof = new ResolutionEvidence(new(resource, "C"), 2, Resolution.Applied, "receiver/C");
     using (var journal = Open())
     {
         var pending = journal.Pending;
         Check(pending is { Status: Uncertain, Version: 2, Before: 13, After: 16, Input: 3, Effect: 3 } &&
               pending.Value.Key == proof.Key && pending.Value.Started == DateTimeOffset.UnixEpoch);
+
+        // Compare on the isolated copy without resuming or sending the pending request.
+        var saved = pending ?? throw new InvalidDataException("Expected a pending request.");
+        var limit = new StateMachine<int, int, int>(initial,
+            (state, amount) => amount > 2 ? Decision<int, int>.Reject("limit")
+                                         : Decision<int, int>.Accept(state + amount, amount));
+        bool MatchesPlan(StateMachine<int, int, int> candidate)
+        {
+            var plan = candidate.Step(saved.Before, saved.Input);
+            return plan.Accepted && plan.State == saved.After && plan.Effect == saved.Effect;
+        }
+        Check(MatchesPlan(rule) && !MatchesPlan(limit) && !MatchesPlan(scaled));
+        Check(limit.Step(saved.Before, saved.Input) is { Accepted: false, State: 13 });
+        Check(scaled.Step(saved.Before, saved.Input) is { Accepted: true, State: 16, Effect: 6 });
+        Check(journal.Pending == pending && device.Calls == 0);
+
         var incompatible = new Operation<int, int, int>(rule, "add/v2").Bind(journal, device, device);
+        Check(updated.Bind(journal, device, device).Resume("C").Status == Conflict);
         Check(incompatible.Resume("A").Status == Conflict && incompatible.Resume("C").Status == Conflict);
         Check(journal.Pending == pending);
 
@@ -96,8 +116,24 @@ void Run(string directory, bool indexed, bool write)
         Check(host.Resume("A") is { Status: Completed, State: 11 });
         Check(host.Current == new ResourceSnapshot<int>(4, 20, null));
         Check(device.Calls == 1 && File.ReadAllText(effects) == priorEffects + "D+4;");
+
+        // Only new work uses the new definition. Past receipts still belong to the old one.
+        var current = updated.Bind(journal, device, device);
+        Check(current.Resume("C").Status == Conflict);
+        Check(current.Execute("E", 4, 5) is { Status: Completed, State: 25 });
     }
-    Console.WriteLine("Upgrade passed: A=11, B=13, C=16 after review, D=20, no retries.");
+    using (var journal = Open())
+    {
+        var old = operation.Bind(journal, device, device);
+        var current = updated.Bind(journal, device, device);
+        Check(old.Resume("C") is { Status: Completed, State: 16 });
+        Check(old.Resume("E").Status == Conflict);
+        Check(current.Resume("E") is { Status: Completed, State: 25 });
+        Check(current.Current == new ResourceSnapshot<int>(5, 25, null));
+        Check(journal.FindResolution("C") == proof);
+        Check(device.Calls == 2 && File.ReadAllText(effects) == priorEffects + "D+4;E+10;");
+    }
+    Console.WriteLine("Upgrade passed: A=11, B=13, C=16 after review, D=20, E=25 under scaled/v2, no retries.");
 }
 
 static void Check(bool condition, [CallerArgumentExpression(nameof(condition))] string? assertion = null)
