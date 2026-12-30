@@ -16,6 +16,7 @@ try
         CheckPair(a, b);
     CheckRecovery();
     CheckSharedStock();
+    GroupedBusiness.Check(folder.FullName);
     Console.WriteLine("16 independent pairs matched the oracle before and after restart. Retry cutoff and ABA passed.");
     Console.WriteLine("Two names for one unit allowed two withdrawals. One shared resource allowed only one.");
 }
