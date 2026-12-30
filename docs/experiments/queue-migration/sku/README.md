@@ -4,7 +4,7 @@
 
 ## Results
 
-Of 864 catalog queries with known item numbers and subtotals, 136 failed before the fix and none failed afterwards. In 44 cases both versions returned one row, with different IDs. Sampling 963 inputs to the unchanged Allocation type found no differences. Eleven of 36 separate controls changed under custom signs, including #p120 when the positive sign was p. Search does not promise to accept arbitrary local signs as product codes.
+Of 864 catalog queries with known item numbers and subtotals, 136 failed before the fix and none failed afterwards. In 44 cases both versions had hits. In 36 of these both returned a single item with different IDs. Eight queries went from multiple results to one. The first report conflated presence with count. We added the total count to the replay to check this distinction. Sampling 963 inputs to the unchanged Allocation type found no differences. Eleven of 36 separate controls changed under custom signs, including #p120 when the positive sign was p. Search does not promise to accept arbitrary local signs as product codes.
 
 ## Reproduction
 

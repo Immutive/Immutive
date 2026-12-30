@@ -32,7 +32,7 @@ foreach (var (env, positive, negative) in conditions)
         bool groups = p.Groups.Length == 5 && p.Groups.Select((s,i) => s == (present && i == item!.Group
             ? new Subtotal(1, stock, (long)item.Price * stock) : default)).All(x => x);
         bool ok = p.Pages == 1 && p.Index == 0 && id == expected && p.Count == (present ? 1 : 0) && groups;
-        Console.WriteLine(JsonSerializer.Serialize(new { env, text, held, mode, expected, id, groups, ok }));
+        Console.WriteLine(JsonSerializer.Serialize(new { env, text, held, mode, expected, id, count=p.Count, groups, ok }));
     }
     // Keep these probes apart from the promised exact-number domain.
     foreach (var text in new[] { "+120", "#+120", "# 120", "#p120", "Slate", "abc xyz" })
