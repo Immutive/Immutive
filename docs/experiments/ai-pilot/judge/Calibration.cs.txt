@@ -1,0 +1,50 @@
+// Positive control only. Never given to trial participants or used to define acceptance.
+using System.Collections.Immutable;
+using System.ComponentModel.DataAnnotations;
+using Immutive.Invariants;
+
+[GenerateInvariantFactory]
+public sealed partial class Allocation
+{
+    [Range(1, 100)] public int Stock { get; }
+    [Range(0, 100)] public int Other { get; }
+    [Range(1, 100)] public int Requested { get; }
+    [Invariant(nameof(Stock), nameof(Other), nameof(Requested), Code = "Capacity")]
+    private static bool Fits(int stock, int other, int requested)
+        => requested <= stock - other - (stock >= 20 ? 2 : 0);
+}
+
+[GenerateInvariantFactory]
+public sealed partial class Rate
+{
+    [Range(1, 1000)] public int Speed { get; }
+    [Invariant(nameof(Speed), Code = "Speed")]
+    private static bool Allowed(int speed) => speed is < 256 or > 260;
+}
+
+public static class App
+{
+    public static Reply<Order> Replace(Order before, ImmutableArray<int> lines, Func<Order,bool> save)
+    {
+        if (lines.IsDefaultOrEmpty || lines.Length > 100 || lines.Any(n => n is < 1 or > 100) ||
+            !Allocation.TryCreate(before.Stock, before.Other, lines.Sum(), out _, out _))
+            return new(Status.Invalid, before);
+        return Commit(before, before with { Lines = lines }, save);
+    }
+
+    public static Reply<Factory> Apply(Factory before, bool selectA, Func<Factory,bool> save)
+    {
+        string? draft = selectA ? before.DraftA : before.DraftB;
+        if (string.IsNullOrEmpty(draft) || !draft.All(char.IsAsciiDigit) ||
+            !int.TryParse(draft, out int n) || !Rate.TryCreate(n, out _, out _))
+            return new(Status.Invalid, before);
+        var next = selectA ? before with { A = n, DraftA = null } : before with { B = n, DraftB = null };
+        return Commit(before, next, save);
+    }
+
+    private static Reply<T> Commit<T>(T before, T next, Func<T,bool> save)
+    {
+        try { return save(next) ? new(Status.Saved, next) : new(Status.Conflict, before); }
+        catch (IOException) { return new(Status.Failed, before); }
+    }
+}
