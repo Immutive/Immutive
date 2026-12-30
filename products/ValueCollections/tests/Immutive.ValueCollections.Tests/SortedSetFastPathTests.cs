@@ -10,12 +10,16 @@ public sealed class SortedSetFastPathTests
     [InlineData("array")]
     [InlineData("stream")]
     [InlineData("snapshot")]
+    [InlineData("repeat")]
+    [InlineData("list")]
     public void Same_order_first_comparison_does_not_copy_the_receiver(string input)
     {
         var values = Enumerable.Range(0, 128).Select(DateOnly.FromDayNumber).ToArray();
         IEnumerable<DateOnly> other = input switch
         {
             "array" => values,
+            "repeat" => values.Append(values[0]).ToArray(),
+            "list" => values.ToList(),
             "stream" => values.Where(_ => true),
             _ => new ValueSortedSet<DateOnly>(values.Reverse())
         };

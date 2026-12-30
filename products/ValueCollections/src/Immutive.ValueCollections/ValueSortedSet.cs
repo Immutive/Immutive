@@ -49,7 +49,7 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
         return With(items.Add(item));
     }
     /// <summary>Returns a snapshot without the specified element; a missing element is a no-op.</summary>
-    public ValueSortedSet<T> Remove(T item) => HasKnownSemantics || Contains(item) ? With(items.Remove(item)) : this;
+    public ValueSortedSet<T> Remove(T item) => Contains(item) ? With(items.Remove(item)) : this;
     // Algebra and relations use the selected equality policy, not accidental comparer-zero matches.
     private HashSet<T> HashSet() => new(items, ElementComparer);
     /// <summary>Tests whether this set is a strict subset of the supplied elements under its equality policy.</summary>
@@ -107,29 +107,42 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
     /// <summary>Tests membership equivalence to the supplied elements under this set's equality policy.</summary>
     public bool SetEquals(IEnumerable<T> other)
     {
-        // Keep HashSet's specialized collection paths, including observable Count
-        // calls on user collections. Only compare a prefix under known policies.
-        if (!HasKnownSemantics || Count == 0 || (other is ICollection<T> && other is not T[]))
+        // Preserve custom comparer calls and specialized collection paths
+        // (including observable Count calls on user-defined collections).
+        if (!HasKnownSemantics || Count == 0 ||
+            (other is ICollection<T> && other is not T[] && other.GetType() != typeof(List<T>)))
             return HashSet().SetEquals(other);
 
         Guard.NotNull(other, nameof(other));
-        if (ReferenceEquals(this, other)) return true;
+        if (other is ValueSortedSet<T> set && set.HasKnownSemantics) return Equals(set);
         using var input = other.GetEnumerator();
         using var sorted = items.GetEnumerator();
-        int matched = 0;
+        int matched = 0, probes = 32;
+        bool hasNext = sorted.MoveNext();
         while (input.MoveNext())
         {
             T value = input.Current;
-            if (!sorted.MoveNext() || !ElementComparer.Equals(sorted.Current, value))
+            if (hasNext && ElementComparer.Equals(sorted.Current, value))
             {
-                if (!items.Contains(value)) return false;
-                // A duplicate or a different order can still give the same set.
-                // Replay the known prefix from our tree, never from the input.
-                return HashSet().SetEquals(WithPrefix(matched, value, input));
+                matched++;
+                hasNext = sorted.MoveNext();
+                continue;
             }
-            matched++;
+
+            // The matched prefix contains every rank below 'matched'. Skip
+            // occasional repetitions, but bound tree lookups on duplicate runs.
+            if (probes-- > 0)
+            {
+                int rank = items.IndexOf(value);
+                if (rank < 0) return false;
+                if (rank < matched) continue;
+            }
+
+            // Different order or a long run. Replay the distinct prefix
+            // from the immutable receiver without restarting the input.
+            return HashSet().SetEquals(WithPrefix(matched, value, input));
         }
-        return matched == Count;
+        return !hasNext;
     }
 
     private IEnumerable<T> WithPrefix(int count, T current, IEnumerator<T> input)
