@@ -149,9 +149,24 @@ internal sealed class Source(CSharpCompilation compilation)
                     Add(address ? Op.LocalAddress : Op.Local, index);
                     break;
                 case IExpressionStatementOperation { Operation: ISimpleAssignmentOperation { IsRef: false } set }:
-                    Emit(set.Target, address: true);
-                    Emit(set.Value);
-                    Add(Op.Write);
+                    // Plain by-value slots have no receiver evaluation or observable address.
+                    // Keep the address on the stack for writes through a managed reference.
+                    if (set.Target is ILocalReferenceOperation target && locals.TryGetValue(target.Local, out int localSlot))
+                    {
+                        Emit(set.Value);
+                        Add(Op.StoreLocal, localSlot);
+                    }
+                    else if (set.Target is IParameterReferenceOperation { Parameter.RefKind: RefKind.None } destination)
+                    {
+                        Emit(set.Value);
+                        Add(Op.StoreArgument, destination.Parameter.Ordinal);
+                    }
+                    else
+                    {
+                        Emit(set.Target, address: true);
+                        Emit(set.Value);
+                        Add(Op.Write);
+                    }
                     break;
                 case IExpressionStatementOperation { Operation: IInvocationOperation call }:
                     Emit(call);
@@ -200,6 +215,11 @@ internal sealed class Source(CSharpCompilation compilation)
                     Emit(loop.Body);
                     Add(Op.Branch, start);
                     Patch(done);
+                    break;
+                case IUnaryOperation { OperatorKind: UnaryOperatorKind.Minus, OperatorMethod: null,
+                    IsLifted: false, IsChecked: false, Operand.Type.SpecialType: SpecialType.System_Int32 } negative:
+                    Emit(negative.Operand);
+                    Add(Op.Neg);
                     break;
                 case IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, OperatorMethod: null, IsLifted: false } not
                     when not.Operand.Type?.SpecialType == SpecialType.System_Boolean:

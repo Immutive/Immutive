@@ -196,7 +196,9 @@ foreach (var test in new[] { new AnalysisSession(clampProgram, options: contract
     Require(safe.Complete && safe.Dependencies.Any(d => d.Kind == EvidenceKind.TrustedContract) &&
         safe.Compare(test.Analyze("Range.Manual")).Verdict == Verdict.Proved, safe.Reason ?? "trusted clamp");
     Require(!test.Analyze("Range.Unsafe").Complete, "conditional contract");
-    Require(!test.Update(clampProgram, clampImage, AnalysisOptions.Offline).Analyze("Range.Safe").Complete,
+    bool fromIL = safe.Dependencies.Any(d => d.Kind == EvidenceKind.IL);
+    Require(!test.Update(fromIL ? null : clampProgram, fromIL ? clampImage : null, AnalysisOptions.Offline)
+        .Analyze("Range.Safe").Complete,
         "trust withdrawn");
 }
 var shadow = Compile("""
@@ -243,6 +245,82 @@ Require(old.CheckDisjointAccess([1, 2], old, [2, 3]).Verdict == Verdict.Unknown,
 Require(old.CheckDisjointAccess([1, 1], old, [2, 2]).Verdict == Verdict.Proved, "separate writes");
 Require(old.Project(new WriteLimit()) == 1 && summary.Project(new WriteLimit()) == 0, "client domain");
 Console.WriteLine("Passed paired footprints and client projection.");
+
+var arithmetic = Compile("""
+public static class Arithmetic
+{
+    public static int Mix(int x, int y) => unchecked(x * 16777619 + y - 3);
+    public static int Same(int x, int y) => unchecked(16777618 * x + x - (3 - y));
+    public static int Other(int x, int y) => unchecked(16777618 * x + y - 3);
+    public static int Both(int x) => Mix(x, x);
+    public static int Next(int x) => unchecked(-x);
+    public static int Twice(int x) => unchecked(2 * x);
+    public static int Assign(int x) { int y = x; y = y * 3; x = x - y; return x; }
+    public static int Nonlinear(int x) => x * x;
+    public static int Strict(int x) => checked(x * 16777619);
+    public static int Guard(int x) => unchecked(2 * x) == 0 ? checked(x - 1) : x;
+    public static int Store(ref int x) { x = 1; return x; }
+    public static int Hidden(int x) => System.Environment.TickCount * 0;
+}
+""");
+var simple = new AnalysisSession(arithmetic);
+var debugMath = arithmetic.WithOptions(arithmetic.Options.WithOptimizationLevel(OptimizationLevel.Debug));
+foreach (var test in new[] { simple, new AnalysisSession(implementation: Emit(arithmetic)),
+    new AnalysisSession(implementation: Emit(debugMath)) })
+{
+    var mix = test.AnalyzeAffine("Arithmetic.Mix");
+    Require(mix.Complete && mix.Coefficients.SequenceEqual([16777619, 1]) && mix.Constant == -3,
+        mix.Reason ?? "affine coefficient");
+    Require(mix.Compare(test.AnalyzeAffine("Arithmetic.Same")).Verdict == Verdict.Proved, "normal form");
+    Require(ReferenceEquals(mix, test.AnalyzeAffine("Arithmetic.Mix")), "same-snapshot affine hit");
+    try
+    {
+        test.AnalyzeAffine("Arithmetic.Mix", new CancellationToken(true));
+        throw new Exception("missed cancellation on cached affine result");
+    }
+    catch (OperationCanceledException) { }
+    var changedExpression = test.AnalyzeAffine("Arithmetic.Other");
+    var diff = mix.Compare(changedExpression);
+    Require(diff is { Verdict: Verdict.Refuted, Counterexample: { } point } &&
+        mix.Evaluate([.. point.Inputs]) != changedExpression.Evaluate([.. point.Inputs]), "unit witness");
+    var both = test.AnalyzeAffine("Arithmetic.Both");
+    Require(both.CoversAllInt32 == Verdict.Refuted && both.Evaluate([int.MinValue]) == -3, "composition");
+    Require(test.AnalyzeAffine("Arithmetic.Next").Evaluate([int.MinValue]) == int.MinValue, "negate min");
+    var assigned = test.AnalyzeAffine("Arithmetic.Assign");
+    Require(assigned.Complete && assigned.Coefficients.SequenceEqual([-2]), assigned.Reason ?? "private stores");
+    var twice = test.AnalyzeAffine("Arithmetic.Twice");
+    Require(twice.CoversAllInt32 == Verdict.Refuted && twice.ExcludedValue == 1 && twice.Evaluate([int.MinValue]) == 0, "even factor");
+    foreach (var key in new[] { "Nonlinear", "Strict", "Guard", "Store", "Hidden" })
+    {
+        var rejected = test.AnalyzeAffine("Arithmetic." + key);
+        Require(!rejected.Complete && rejected.CoversAllInt32 == Verdict.Unknown &&
+            rejected.Compare(mix).Verdict == Verdict.Unknown, "affine cutoff " + key);
+    }
+    Require(!test.Analyze("Arithmetic.Mix").Complete, "no implicit conversion to ordered constraints");
+}
+var newArithmetic = Compile(arithmetic.SyntaxTrees.Single().ToString().Replace("16777619", "16777620"));
+var edit = simple.Update(newArithmetic).AnalyzeAffine("Arithmetic.Both");
+Require(edit.CoversAllInt32 == Verdict.Proved &&
+    edit.Compare(new AnalysisSession(newArithmetic).AnalyzeAffine("Arithmetic.Both")).Verdict == Verdict.Proved,
+    "affine transitive invalidation");
+Require(simple.Update(arithmetic, options: new(1)).AnalyzeAffine("Arithmetic.Both").Reason == "Work limit",
+    "affine query budget");
+var prices = Compile("public static class Prices { public static int Net(int a, int b) => a * 3 + b; }", "Prices");
+var rates = Emit(prices);
+var bill = Compile("public static class Bill { public static int Cost(int a) => Prices.Net(a + 1, a * 2); }",
+    "Billing", MetadataReference.CreateFromImage(rates));
+var pricing = new AnalysisSession(bill, rates);
+var cost = pricing.AnalyzeAffine("Bill.Cost");
+Require(cost.Complete && cost.Coefficients.SequenceEqual([5]) && cost.Constant == 3 &&
+    cost.Dependencies.Select(d => d.Kind).ToHashSet().SetEquals([EvidenceKind.IL, EvidenceKind.Source]),
+    cost.Reason ?? "mixed affine call");
+var revision = Emit(Compile(prices.SyntaxTrees.Single().ToString().Replace("a * 3", "a * 4"), "Prices"));
+var changedCost = pricing.Update(bill, revision).AnalyzeAffine("Bill.Cost");
+Require(changedCost.Coefficients.SequenceEqual([6]) && cost.Compare(changedCost).Verdict == Verdict.Refuted &&
+    changedCost.Compare(new AnalysisSession(bill, revision).AnalyzeAffine("Bill.Cost")).Verdict == Verdict.Proved,
+    "affine IL invalidation");
+Require(!pricing.Update(bill).AnalyzeAffine("Bill.Cost").Complete, "withdrawn IL dependency");
+Console.WriteLine("Passed modular arithmetic, substitution, mutation and invalidation.");
 
 sealed class WriteLimit : IExitDomain<int>
 {

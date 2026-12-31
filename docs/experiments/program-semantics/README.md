@@ -41,9 +41,20 @@ Console.WriteLine(step.Evaluate([41, 41], cells: [0, 1]).ReturnValue); // 41
 
 `Evaluate` reads the derived relation at a point. For multiple refs, supply one ID per argument. Equal IDs designate one location and must have equal initial values. A conflicting assignment throws. If aliasing is unknown, use `Verify` over all partitions. Parameter indices start at zero in signature order.
 
+For unchecked sums and constant multiples, inspect the coefficients and constant across every wrap. Add `public static int Twice(int x) => unchecked(2 * x);` to `Usage` above.
+
+```csharp
+var twice = session.AnalyzeAffine("Usage.Twice");
+if (!twice.Complete) { Console.WriteLine(twice.Reason); return; }
+Console.WriteLine(twice.Evaluate([int.MinValue])); // 0
+Console.WriteLine(twice.CoversAllInt32); // Refuted
+```
+
+The result is always even, so some Int32 values cannot occur. `AnalyzeAffine` handles straight-line value computations and their direct calls. Checked arithmetic, conditional branches and operations through references yield unknown for this query.
+
 ## Guarantees and limitations
 
-Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, fixed bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
+Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
 
 - Use `new AnalysisSession(implementation: image)` for IL or `new AnalysisSession(compilation, image)` for calls from source into one public implementation DLL. Analysis never loads or runs the subject.
 - `Exits` gives alias partitions, difference constraints, normal values or overflow, post-state, external accesses and source or IL locations. Check `Dependencies` for provenance and versions. The optional `TrustMathClamp` contract still requires ordered bounds.

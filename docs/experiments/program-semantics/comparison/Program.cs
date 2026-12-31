@@ -48,8 +48,15 @@ await Check("Synthetic", [CSharpSyntaxTree.ParseText(fixture, path: "Fixture.cs"
 int split = fixture.IndexOf("public static class Usage", StringComparison.Ordinal);
 var dependency = await Check("Counters", [CSharpSyntaxTree.ParseText(fixture[..split], path: "Counter.cs")], []);
 await Check("Mixed", [CSharpSyntaxTree.ParseText(fixture[split..], path: "Usage.cs")], ["Usage.F", "Usage.FWrap"], dependency);
-await Check("ValueCollections", [Read("ValueCollections/benchmarks/Shared/Inputs.cs")],
-    ["Immutive.ValueCollections.Benchmarks.Inputs.Key"]);
+const string keyMethod = "Immutive.ValueCollections.Benchmarks.Inputs.Key";
+await Check("ValueCollections", [Read("ValueCollections/benchmarks/Shared/Inputs.cs")], [keyMethod]);
+// Use the same ordinary method body as Purity's project-reference tests.
+const string prices = "Purity/tests/Contracts/References.cs";
+var price = Read(prices).GetRoot().DescendantNodes().OfType<VariableDeclaratorSyntax>()
+    .Single(v => v.Identifier.ValueText == "ordinary").Initializer?.Value as LiteralExpressionSyntax
+    ?? throw new Exception("Missing Purity Price fixture");
+await Check("PurityPrice", [CSharpSyntaxTree.ParseText($"public static class Cost {{ {price.Token.ValueText} }}",
+    path: "Cost.cs")], ["Cost.Price"]);
 await Check("Interning", [Read("Interning/src/Immutive.Interning/Contract.cs"),
     Read("Interning/src/Immutive.Interning/InterningContext.cs")], ["Immutive.Interning.StructuralBits.Hash"]);
 await Check("PurityExamples", [Read("Purity/examples/ReplayRules/Program.cs", "Sampling"),
@@ -124,6 +131,24 @@ async Task<byte[]> Check(string name, SyntaxTree[] trees, string[] select, byte[
         var i = il.Analyze(key);
         var comparison = s.Compare(i).Verdict;
         Console.WriteLine($"  {(dependency == null ? "source" : "mixed")} {Describe(s)} | IL {Describe(i)} | comparison {comparison}");
+        if (key is keyMethod or "Cost.Price")
+        {
+            if (checkBody != "within-subset" || matches.Length != 0 || comparison != Verdict.Unknown ||
+                s.Reason?.StartsWith("Non-translation arithmetic", StringComparison.Ordinal) != true ||
+                i.Reason?.StartsWith("Non-translation arithmetic", StringComparison.Ordinal) != true)
+                throw new Exception($"Review multiplication baseline for {key}");
+            if (key == keyMethod) CheckMultiplier(key, source, il, 16777619, Verdict.Proved);
+            else CheckMultiplier(key, source, il, 2, Verdict.Refuted);
+        }
+        if (key is "Counter.Checked" or "Counter.Clock")
+        {
+            // A wrapping formula cannot represent an exceptional exit or a clock read.
+            var a = source.AnalyzeAffine(key);
+            var b = il.AnalyzeAffine(key);
+            if (a.Complete || b.Complete || a.CoversAllInt32 != Verdict.Unknown ||
+                b.CoversAllInt32 != Verdict.Unknown || a.Compare(b).Verdict != Verdict.Unknown)
+                throw new Exception($"Unexpected affine guarantee for {key}");
+        }
         if (name is "Synthetic" or "Mixed")
         {
             Validate(key, s);
@@ -156,6 +181,45 @@ async Task<byte[]> Check(string name, SyntaxTree[] trees, string[] select, byte[
         }
     }
     return image;
+}
+
+static void CheckMultiplier(string key, AnalysisSession source, AnalysisSession il, int factor, Verdict coverage)
+{
+    var a = source.AnalyzeAffine(key);
+    var b = il.AnalyzeAffine(key);
+    var comparison = a.Compare(b).Verdict;
+    if (comparison != Verdict.Proved)
+        throw new Exception($"{key} affine comparison {comparison}, source {a.Reason}, IL {b.Reason}");
+
+    // An odd multiplier is invertible modulo 2^32. Doubling instead maps both
+    // zero and Int32.MinValue to zero. Samples below check signed evaluation.
+    var inputs = new HashSet<int> { int.MinValue, int.MinValue + 1, -1, 0, 1, int.MaxValue - 1, int.MaxValue };
+    for (long boundary = 1L << 31; boundary <= (1L << 31) * factor; boundary *= 2)
+    {
+        long first = (boundary + factor - 1) / factor;
+        for (long x = first - 1; x <= first + 1; x++)
+        {
+            if (x <= int.MaxValue) inputs.Add((int)x);
+            if (-x >= int.MinValue) inputs.Add((int)-x);
+        }
+    }
+    foreach (var summary in new[] { a, b })
+    {
+        if (!summary.Complete || !summary.Coefficients.SequenceEqual([factor]) || summary.Constant != 0 ||
+            summary.CoversAllInt32 != coverage)
+            throw new Exception($"Unexpected affine relation or coverage for {key}");
+        foreach (int input in inputs)
+        {
+            // Compute the full product in Int64 and choose its signed residue.
+            const long modulus = 1L << 32;
+            long residue = ((long)input * factor) % modulus;
+            if (residue > int.MaxValue) residue -= modulus;
+            if (residue < int.MinValue) residue += modulus;
+            if (summary.Evaluate([input]) != checked((int)residue))
+                throw new Exception($"Signed wrap mismatch for {key}({input})");
+        }
+    }
+    Console.WriteLine($"  affine x * {factor}, source/IL {comparison}, covers Int32 {coverage}, {inputs.Count} samples per input path");
 }
 
 static void CheckClamp(CSharpCompilation compilation, byte[] image)

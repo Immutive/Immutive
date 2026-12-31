@@ -44,9 +44,9 @@ public sealed class Exit
 }
 
 /// <summary>A disjoint, exhaustive set of exits under the stated model, or no claim at all.</summary>
-public sealed class Summary
+public sealed class Summary : IConclusion
 {
-    public const string Assumptions = "Well-formed C# / compiler-produced IL, fixed implementations, " +
+    public const string Assumptions = "Well-formed C# / compiler-produced IL, loadable types, fixed accessible implementations, " +
         "valid identical or byte-disjoint Int32 cells, no interference, sufficient runtime resources. " +
         "No instrumentation, interception, binding changes or asynchronous faults.";
     public string Method { get; }
