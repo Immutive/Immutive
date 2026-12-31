@@ -1,14 +1,15 @@
 using System.Diagnostics;
 using System.Globalization;
 using Immutive.StateMachines;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
 
 // Pass an existing directory on the target volume. Files are unique to this process.
 string folder = args.Length == 0 ? Path.GetTempPath() : args.Single();
 const int count = 128;
 var ids = Enumerable.Range(0, count).Select(i => i.ToString("D4", CultureInfo.InvariantCulture)).ToArray();
 var operation = new Operation<int, int, int>(
-    new(0, (s, i) => Decision<int, int>.Accept(s + i, i), s => s >= 0),
+    new(0, (s, i) => Decision.Accept(s + i, i), s => s >= 0),
     "counter/v1", new(TimeSpan.Zero, TimeSpan.Zero, false), Guarantee.AtMostOnce);
 
 Sample Measure()

@@ -1,4 +1,4 @@
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
 
 /// <summary>What an endpoint actually guarantees when the same operation is sent again.</summary>
 public enum ReplaySafety

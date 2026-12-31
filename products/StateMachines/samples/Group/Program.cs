@@ -1,12 +1,14 @@
 using Immutive.StateMachines;
-using Group = Immutive.StateMachines.IndependentGroup<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using Group = Immutive.StateMachines.Recovery.IndependentGroup<int, int, int>;
+using static Immutive.StateMachines.Decision;
 
 var stock = new Dictionary<string, int> { ["East"] = 8, ["West"] = 5 };
 var release = new Operation<int, int, int>(
-    new(0, (s, qty) => qty > 0 ? Decision<int, int>.Accept(s - qty, qty)
-                              : Decision<int, int>.Reject("Positive quantity required"),
-        s => s >= 0),
-    "release/v1", new(TimeSpan.Zero, null, false), Guarantee.AtMostOnce);
+    new(0, (s, qty) => qty > 0
+        ? Accept(s - qty, qty)
+        : Reject("Positive quantity required"), s => s >= 0),
+    "release/v1");
 var warehouse = new Warehouse();
 var demo = Directory.CreateTempSubdirectory();
 var data = Path.Join(demo.FullName, "stock.db");

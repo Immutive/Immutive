@@ -1,5 +1,6 @@
 using System.Globalization;
 using Immutive.StateMachines;
+using static Immutive.StateMachines.Decision;
 
 namespace Workflows;
 
@@ -25,14 +26,14 @@ internal static class Import
             var line = text[range];
             if (line.Length is < 1 or > 10 || line.ContainsAnyExceptInRange('0', '9') ||
                 !int.TryParse(line, NumberStyles.None, CultureInfo.InvariantCulture, out int reading))
-                return Decision<Totals, Totals>.Reject("Enter one nonnegative 32-bit integer per line.");
+                return Reject("Enter one nonnegative 32-bit integer per line.");
             if (count == long.MaxValue || sum > long.MaxValue - 2L * reading)
-                return Decision<Totals, Totals>.Reject("Aggregate overflow.");
+                return Reject("Aggregate overflow.");
             sum += 2L * reading;
             count++;
         }
         var next = totals with { Count = count, Sum = sum };
-        return Decision<Totals, Totals>.Accept(next, next);
+        return Accept(next, next);
     }
 
     internal static string Render(Totals totals) =>

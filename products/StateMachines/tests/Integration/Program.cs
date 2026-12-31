@@ -1,4 +1,5 @@
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 
 static void Check(bool value, string reason)
 {

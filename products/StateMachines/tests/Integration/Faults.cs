@@ -1,6 +1,7 @@
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
-using Entry = Immutive.StateMachines.JournalEntry<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Entry = Immutive.StateMachines.Recovery.JournalEntry<int, int, int>;
 
 internal static class Faults
 {
@@ -25,8 +26,8 @@ internal static class Faults
         var machine = new Transition<int, int, int>(8, (stock, quantity) =>
         {
             decisions++;
-            return quantity > 0 ? Decision<int, int>.Accept(stock - quantity, quantity)
-                : Decision<int, int>.Reject("positive quantity required");
+            return quantity > 0 ? Decision.Accept(stock - quantity, quantity)
+                : Decision.Reject("positive quantity required");
         }, s => s >= 0);
         var op = new Operation<int, int, int>(machine, "test/1", Bounds, Guarantee.AtMostOnce);
         List<Entry> log = [];

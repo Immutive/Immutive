@@ -1,4 +1,5 @@
 using Immutive.StateMachines;
+using static Immutive.StateMachines.Decision;
 
 namespace CommandExamples;
 
@@ -20,14 +21,14 @@ internal static class Reports
     internal static Transition<Report, ReportEvent, Publication> Define(string text) =>
         new(new(text, Phase.Draft, 0), (s, e) => (s.Phase, e) switch
         {
-            (Phase.Draft or Phase.Approved, Edit edit) => new(s with { Text = edit.Text, Phase = Phase.Draft }),
-            (Phase.Draft, Approve) => new(s with { Phase = Phase.Approved }),
-            (Phase.Approved, Withdraw) => new(s with { Phase = Phase.Draft }),
+            (Phase.Draft or Phase.Approved, Edit edit) => Accept(s with { Text = edit.Text, Phase = Phase.Draft }),
+            (Phase.Draft, Approve) => Accept(s with { Phase = Phase.Approved }),
+            (Phase.Approved, Withdraw) => Accept(s with { Phase = Phase.Draft }),
             (Phase.Approved, Publish p) when p.Id > s.LastId && !string.IsNullOrWhiteSpace(p.Destination) =>
-                new(s with { Phase = Phase.Publishing, LastId = p.Id },
+                Accept(s with { Phase = Phase.Publishing, LastId = p.Id },
                     new Publication(p.Id, p.Destination, s.Text)),
-            (Phase.Publishing, Delivered d) when d.Id == s.LastId => new(s with { Phase = Phase.Published }),
-            _ => Decision<Report, Publication>.Reject("Unavailable or stale")
+            (Phase.Publishing, Delivered d) when d.Id == s.LastId => Accept(s with { Phase = Phase.Published }),
+            _ => Reject("Unavailable or stale")
         }, isValid: s => !string.IsNullOrWhiteSpace(s.Text) && Enum.IsDefined(s.Phase) &&
             (s.Phase is Phase.Draft or Phase.Approved ? s.LastId == 0 : s.LastId > 0));
 }

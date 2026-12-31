@@ -2,7 +2,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Immutive.StateMachines;
-using Entry = Immutive.StateMachines.JournalEntry<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using Entry = Immutive.StateMachines.Recovery.JournalEntry<int, int, int>;
 
 internal static class Program
 {
@@ -52,8 +53,8 @@ internal static class Program
     {
         public bool IsValid(Total state) => state.Count >= 0 && state.Balance >= 0;
         public Decision<Total> Decide(Total state, int delta) =>
-            delta is < -20 or > 20 ? Decision<Total>.Reject("outside range")
-                : Decision<Total>.Accept(new(checked(state.Count + 1), checked(state.Balance + delta)));
+            delta is < -20 or > 20 ? Decision.Reject("outside range")
+                : Decision.Accept(new Total(checked(state.Count + 1), checked(state.Balance + delta)));
     }
 
     private static readonly Transition<Total, int> Machine = new(default, new Rule().Decide, new Rule().IsValid);
@@ -144,7 +145,7 @@ internal static class Program
     }
 
     private static readonly Operation<int, int, int> Counter = new(
-        new(0, (state, input) => Decision<int, int>.Accept(checked(state + input), input), state => state >= 0),
+        new(0, (state, input) => Decision.Accept(checked(state + input), input), state => state >= 0),
         "counter/1", default, Guarantee.AtMostOnce);
 
     private static Sample Initialize(int n)

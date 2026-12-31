@@ -1,10 +1,12 @@
 using Immutive.StateMachines;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
+using static Immutive.StateMachines.Decision;
 
 var transition = new Transition<int, int, int>(8, (stock, count) => count > 0
-    ? Decision<int, int>.Accept(stock - count, count)
-    : Decision<int, int>.Reject("Use a positive quantity."), stock => stock >= 0);
-var release = new Operation<int, int, int>(transition, "release/v1");
+    ? Accept(stock - count, count)
+    : Reject("Use a positive quantity."), stock => stock >= 0);
+var release = transition.AsOperation("release/v1");
 
 var device = new SimulatedDevice();
 var folder = Directory.CreateTempSubdirectory();

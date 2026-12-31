@@ -1,5 +1,6 @@
 using System.Globalization;
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using static Workflows.Device;
 
 namespace WorkflowLab;
@@ -12,7 +13,7 @@ internal sealed class AxisSession : IDisposable
     private readonly BoundOperation<Axis, Move, Motion> runner;
     private long nextId;
 
-    public AxisSession() => runner = new Operation<Axis, Move, Motion>(Transition, "axis/v1").Bind(journal, device);
+    public AxisSession() => runner = Transition.AsOperation("axis/v1").Bind(journal, device);
 
     public int Position => journal.Current.State.Position;
     public int ActualPosition => device.Receipt?.Motion.To ?? Transition.Initial.Position;

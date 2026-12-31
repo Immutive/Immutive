@@ -1,5 +1,6 @@
 using System.Globalization;
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 
 namespace Workflows;
 
@@ -64,7 +65,7 @@ internal static class Program
         using var journal = create
             ? OperationJournal<S, I, E>.CreateFile(path, resource, transition.Initial)
             : OperationJournal<S, I, E>.OpenFile(path, resource, transition.Initial);
-        var operation = new Operation<S, I, E>(transition, resource + "/v1");
+        var operation = transition.AsOperation(resource + "/v1");
         var output = new Output<E>(folder, render);
         var app = operation.Bind(journal, output);
 

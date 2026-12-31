@@ -1,0 +1,7 @@
+# verify.py compares the packaged sources with this checkout on both Windows and Linux.
+*.cs text eol=lf
+*.csproj text eol=lf
+*.md text eol=lf
+*.props text eol=lf
+*.py text eol=lf
+LICENSE text eol=lf

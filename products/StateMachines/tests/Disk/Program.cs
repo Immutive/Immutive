@@ -1,6 +1,7 @@
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
 
 if (args.Length != 1 || !File.Exists("disk-test"))
     throw new ArgumentException("Run through check.py");
@@ -43,8 +44,8 @@ using var journal = command is "before" or "after"
     ? Journal.CreateFile(path, resource, stock)
     : Journal.OpenFile(path, resource, stock);
 var machine = new Transition<int, int, int>(stock, (s, amount) => amount > 0
-    ? Decision<int, int>.Accept(s - amount, amount)
-    : Decision<int, int>.Reject("Invalid quantity"), s => s >= 0);
+    ? Decision.Accept(s - amount, amount)
+    : Decision.Reject("Invalid quantity"), s => s >= 0);
 var op = new Operation<int, int, int>(machine, "release/v1",
     new(TimeSpan.FromHours(1), TimeSpan.Zero, false), Guarantee.AtMostOnce);
 var endpoint = new Device(command);

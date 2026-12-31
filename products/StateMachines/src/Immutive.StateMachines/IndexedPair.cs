@@ -1,4 +1,4 @@
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
 
 // The same connection owns both rollback journals. A group has one exclusive
 // writer, including when an individual operation suspends across an await.

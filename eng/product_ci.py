@@ -1,4 +1,5 @@
 """Choose a workspace. The command and its acceptance criteria belong to that product."""
+import hashlib
 import os
 import subprocess
 import sys
@@ -21,7 +22,7 @@ def directory(key):
 
 def check(key, release_packages=None):
     command = [sys.executable, "eng/ci.py"]
-    if key in (IMM, ROLLING, PURITY) and release_packages is not None:
+    if key in (IMM, ROLLING, PURITY, STATE_MACHINES) and release_packages is not None:
         command += ["--release-packages", str(release_packages.resolve())]
     subprocess.run(command, cwd=directory(key), check=True)
 
@@ -37,6 +38,18 @@ def verify_package(key):
 
 if __name__ == "__main__":
     product = os.environ["PRODUCT"]
-    check(product)
+    if product == STATE_MACHINES:
+        # Exercise the release settings on both runners, without uploading a package.
+        with TemporaryDirectory() as tmp:
+            feed = Path(tmp)
+            packages.pack(feed, only=[packages.STATE_MACHINES_ID])
+            package, = feed.glob("*.nupkg")
+            before = hashlib.sha256(package.read_bytes()).hexdigest()
+            check(product, feed)
+            if hashlib.sha256(package.read_bytes()).hexdigest() != before:
+                raise ValueError("StateMachines package changed during verification")
+            print(f"PASS {package.name} SHA-256 {before}", flush=True)
+    else:
+        check(product)
     if sys.platform == "linux":
         verify_package(product)

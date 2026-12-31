@@ -17,9 +17,9 @@ internal static class Handling
         {
             var transition = new Transition<int, Command, Delta>(1, (state, input) =>
             {
-                if (input == Command.Cancel) return Decision<int, Delta>.Reject("cancelled");
+                if (input == Command.Cancel) return Decision.Reject("cancelled");
                 int next = Rule.Next(state, input);
-                return emit ? new(next, new Delta(next - state)) : new(next);
+                return emit ? Decision.Accept(next, new Delta(next - state)) : Decision.Accept(next);
             }, Rule.Valid);
 
             var hand = new Hand(emit);

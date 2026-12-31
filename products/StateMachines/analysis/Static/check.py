@@ -53,8 +53,8 @@ def projections(source):
         state, effect = method.groups()
         decision = f"Decision<{state}, {effect}>"
         body = method[0].replace(f"{decision} Decide", f"({state} State, {effect} Effect, string? Error) Decide")
-        body = body.replace(f"{decision}.Reject(", "new(state, default, ")
-        body, count = re.subn(re.escape(decision) + r"\.Accept\((.+)\);", r"new(\1, null);", body)
+        body, count = re.subn(r"return Accept\((.+)\);", r"return new(\1, null);", body)
+        body = body.replace("return Reject(", "return new(state, default, ")
         require(count == 1 and "Decision<" not in body, f"Unexpected factory sites for {state}.")
         projected = projected.replace(method[0], body)
         combined = combined.replace(method[0], method[0] + "\n\n" + body.replace(" Decide(", " Projected("))

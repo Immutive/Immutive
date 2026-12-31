@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
 
 // One writer owns both files through dispatch. Each save commits the local head and
 // its external freshness record together. A closed receipt is inserted in that same

@@ -60,7 +60,7 @@ python3 -B portal/browser.py artifacts/project --screens artifacts/screens
 
 モノレポ移行前の9件は、[GitHub Releases](https://github.com/Immutive/Immutive/releases) で `structuralview/v0.1.0` や `valuecollections/v1.0.0` などの製品別タグを探すと、当時の説明と添付ファイルを確認できます。当時はモノレポのサイト生成処理がなかったため、タグが指すコミットを[移管記録](../eng/provenance.json)と照合し、一致した版をサイト生成と安定版への転送の対象から除外します。不一致の場合は生成を停止します。
 
-- [製品台帳](../eng/products.json) の接頭辞に続く `x.y.z` と `x.y.z-preview.N`（N は1以上）を対象にします。0.x も対象です。下書き、タグだけの版、製品外のタグは掲載しません。既知の製品で rc・dev、不正な版、プレリリース指定の不一致、タグ欠落、main の履歴外を検出したら停止します。
+- [版別サイトの対象製品](../eng/integration_inputs.py) では[製品台帳](../eng/products.json)の接頭辞に続く `x.y.z` と末尾に `-alpha.N`、`-beta.N`、`-rc.N`、旧形式の `-preview.N` が付く版を読み取ります（0.x を含み、N は1以上）。下書きとタグだけの版は掲載しません。不正な版、プレリリース指定の不一致、タグ欠落、main の履歴外を検出したら停止します。StateMachines と RollingStatistics のガイドは GitHub Release の有無にかかわらず `next/` だけです。
 - [history.py](history.py) は製品・版・タグが指すコミットごとにキャッシュの内容を `inventory.json` と照合します。未保存の版は一時的な Git 作業ツリーで当時の生成コードから再構築します。StructuralView は当時の製品アーカイブと [版管理ツール](../products/StructuralView/website/releases.py)、他の製品は当時の `views.render_product` を使います。生成できなければ対象のコミットとツールを調べます。現行のサンプルで過去版を置き換えません。
 - [生成物の検査](assemble.py) は 850 MiB の上限、通常ファイル、サイズと SHA-256、版とコミット、ローカルリンクとページ内 ID を照合します。[配信用の検査](production.py) は公開を許可したファイル、転送先、正規 URL と 404 も確認します。台帳だけでは生成元は証明できないため、信頼できる実行の成果物とキャッシュを使います。
 
@@ -89,9 +89,10 @@ python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-par
 
 CI では毎週日曜 04:40 JST の統合試験で候補の検査と復旧演習を行います。この実行では配信も `gh-pages` の更新も行いません。
 
-同じコミットで[9パッケージの品質報告](../assurance/README.ja.md)を作り、検査済みの `artifacts/quality` を使います。CI で検査済みの報告を取得した場合は、次の `portal/site.py build` から実行できます。
+同じコミットで[統合フィード全体の品質報告](../assurance/README.ja.md)を作り、検査済みの `artifacts/quality` を使います。CI で検査済みの報告を取得した場合は、次の `portal/site.py build` から実行できます。
 
 ```sh
+export CI=true ContinuousIntegrationBuild=true
 python3 -B eng/integrate.py --feed artifacts/feed
 python3 -B assurance/report.py build --feed artifacts/feed --out artifacts/quality --commit "$sha"
 python3 -B assurance/report.py verify --feed artifacts/feed --out artifacts/quality --commit "$sha"

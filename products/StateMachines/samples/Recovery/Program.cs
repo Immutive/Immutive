@@ -1,17 +1,16 @@
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Operations;
 
 var transition = new Transition<Device.Station, Device.Release, Device.Dispense>(
     new(8), Device.Decide, s => s.Stock >= 0);
-var release = new Operation<Device.Station, Device.Release, Device.Dispense>(
-    transition, "release/v1",
-    new Assumptions(TimeSpan.FromHours(48), TimeSpan.Zero, RecoveryWithinWindow: true),
-    Guarantee.AtMostOnce);
+var release = transition.AsOperation("release/v1",
+    new Assumptions(TimeSpan.FromHours(48), TimeSpan.Zero, RecoveryWithinWindow: true));
 
 foreach (int hours in new[] { 23, 24, 48 })
 {
     var device = new Simulator();
-    var journal = new OperationJournal<Device.Station, Device.Release, Device.Dispense>(
+    using var journal = new OperationJournal<Device.Station, Device.Release, Device.Dispense>(
         "station-1", transition.Initial);
     var runner = release.Bind(journal, device, device);
     var first = await runner.ExecuteAsync("A", 0, new(3, GuardClosed: true));

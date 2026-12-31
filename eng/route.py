@@ -12,20 +12,21 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 if __package__:
-    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, PURITY_ID, VC_PROJECT_URL
+    from .packages import (COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, PURITY_ID,
+                           STATE_MACHINES_ID, VC_PROJECT_URL)
 else:
-    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, PURITY_ID, VC_PROJECT_URL
+    from packages import (COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, PURITY_ID,
+                          STATE_MACHINES_ID, VC_PROJECT_URL)
 
 ROOT = Path(__file__).resolve().parents[1]
 # Tag, candidate and assurance readers share the release units.
-SV, INV, VC, IMM, ROLLING, PURITY = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability",
-                                        "rollingstatistics", "purity")
+SV, INV, VC, IMM, ROLLING, PURITY, STATE_MACHINES = PRODUCTS = (
+    "structuralview", "invariants", "valuecollections", "immutability", "rollingstatistics", "purity", "statemachines")
 OPTIMIZE = "optimize"
-STATE_MACHINES = "statemachines"
 MEMOIZATION = "memoization"
 INTERNING = "interning"
 AXES = "axes"
-CHECK_PRODUCTS = (*PRODUCTS, OPTIMIZE, STATE_MACHINES, MEMOIZATION, INTERNING, AXES)
+CHECK_PRODUCTS = (*PRODUCTS, OPTIMIZE, MEMOIZATION, INTERNING, AXES)
 SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability",
          ROLLING: "products/RollingStatistics", PURITY: "products/Purity", OPTIMIZE: "products/Optimize",
@@ -81,7 +82,7 @@ def check_manifest(root=ROOT):
     require(set(products) == set(CHECK_PRODUCTS), "Unexpected product set")
     expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
                 INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], ROLLING: [ROLLING_ID], PURITY: [PURITY_ID],
-                OPTIMIZE: ["Immutive.Optimize"], STATE_MACHINES: ["Immutive.StateMachines"],
+                STATE_MACHINES: [STATE_MACHINES_ID], OPTIMIZE: ["Immutive.Optimize"],
                 MEMOIZATION: [], INTERNING: [], AXES: []}
     for name, product in products.items():
         prefix = name + "/v" if name in PRODUCTS else None

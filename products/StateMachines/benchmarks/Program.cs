@@ -54,7 +54,7 @@ internal static class Local
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Decision<int> Decide(int state, Command input) => input == Command.Cancel
-            ? Decision<int>.Reject("cancelled") : Decision<int>.Accept(Rule.Next(state, input));
+            ? Decision.Reject("cancelled") : Decision.Accept(Rule.Next(state, input));
     }
 
     private static readonly CounterRule Counter = new();

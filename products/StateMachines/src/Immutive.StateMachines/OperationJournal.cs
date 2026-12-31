@@ -1,4 +1,4 @@
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
 
 /// <summary>The last published state. A pending request can have an unknown external outcome.</summary>
 public readonly record struct ResourceSnapshot<TState>(long Version, TState State, string? PendingRequestId)

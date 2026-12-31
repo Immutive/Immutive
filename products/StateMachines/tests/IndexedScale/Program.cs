@@ -3,10 +3,11 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Security.Cryptography;
 using Immutive.StateMachines;
-using Entry = Immutive.StateMachines.JournalEntry<int, int, int>;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
-using Store = Immutive.StateMachines.IndexedStore<int, int, int>;
-using static Immutive.StateMachines.ExecutionStatus;
+using Immutive.StateMachines.Recovery;
+using Entry = Immutive.StateMachines.Recovery.JournalEntry<int, int, int>;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
+using Store = Immutive.StateMachines.Recovery.IndexedStore<int, int, int>;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args.Length != 3) throw new ArgumentException("seed|probe|finish directory positive-count");
@@ -14,7 +15,7 @@ int size = int.Parse(args[2]);
 if (size is < 3 or > 100_000_000) throw new ArgumentOutOfRangeException(nameof(size));
 var folder = Path.GetFullPath(args[1]);
 var operation = new Operation<int, int, int>(
-    new(0, (s, delta) => Decision<int, int>.Accept(s + delta, delta), s => s >= 0),
+    new(0, (s, delta) => Decision.Accept(s + delta, delta), s => s >= 0),
     "count/v1", new(TimeSpan.Zero, null, false), Guarantee.AtMostOnce);
 var receiver = new Receiver();
 

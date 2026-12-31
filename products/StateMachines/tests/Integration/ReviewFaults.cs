@@ -1,13 +1,14 @@
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
-using Entry = Immutive.StateMachines.JournalEntry<int, int, int>;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Entry = Immutive.StateMachines.Recovery.JournalEntry<int, int, int>;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
 
 internal static class ReviewFaults
 {
     private static readonly RequestKey Key = new("station", "A");
     private static readonly Operation<int, int, int> Release = new(
-        new(8, (stock, count) => Decision<int, int>.Accept(stock - count, count), stock => stock >= 0),
+        new(8, (stock, count) => Decision.Accept(stock - count, count), stock => stock >= 0),
         "release/1", new(TimeSpan.FromMinutes(1), TimeSpan.Zero, true), Guarantee.AtMostOnce);
 
     public static void Test()

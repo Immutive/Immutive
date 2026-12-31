@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Immutive.StateMachines.Testing;
 using Operations;
 

@@ -41,10 +41,10 @@ class SiteTests(unittest.TestCase):
                         "--sha", "a" * 64], check=True)
         return archive
 
-    def quality(self, commit="b" * 64, package="Immutive.Immutability"):
+    def quality(self, commit="b" * 64, package="Immutive.Immutability", version="0.1.0-dev.1"):
         folder = self.path / "quality"
-        report = f"{package}/0.1.0-dev.1/candidate/{commit}/index.html"
-        row = {"id": package, "version": "0.1.0-dev.1", "stage": "candidate", "commit": commit,
+        report = f"{package}/{version}/candidate/{commit}/index.html"
+        row = {"id": package, "version": version, "stage": "candidate", "commit": commit,
                "sha256": "c" * 64, "product": package.split(".")[1].lower(), "report": report,
                "json": report.replace("index.html", "report.json")}
         write(folder / "index.json", json.dumps({
@@ -127,6 +127,19 @@ class SiteTests(unittest.TestCase):
         self.assertTrue((self.initial / "quality" / report).is_file())
         self.assertTrue((self.initial / "RollingStatistics/next/ja/index.html").is_file())
         self.assertIsNone(assemble.read(self.initial / "RollingStatistics/versions.json")["latest"])
+
+    def test_state_machines_rc_is_searchable_as_a_candidate_only(self):
+        folder, report = self.quality(package="Immutive.StateMachines", version="1.0.0-rc.1")
+        assemble.build(self.initial, quality=folder)
+        self.assertEqual(assemble.read(self.initial / "StateMachines/versions.json"),
+                         {"latest": None, "versions": ["next"]})
+        for lang, prefix in (("en", ""), ("ja", "ja/")):
+            rows = assemble.read(self.initial / f"catalog.{lang}.json")
+            self.assertIn(["dev", "StateMachines/next/" + prefix], [r[2:4] for r in rows])
+            self.assertEqual([r[2:4] for r in rows if r[0] == "Immutive.StateMachines 1.0.0-rc.1"],
+                             [["candidate", "quality/" + report]])
+            archive = (self.initial / prefix / "reports/index.html").read_text(encoding="utf-8")
+            self.assertNotIn("statemachines/v1.0.0-rc.1", archive)
 
     def test_bilingual_preview_without_archive(self):
         assemble.build(self.initial)

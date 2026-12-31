@@ -1,6 +1,7 @@
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Operations;
-using static Immutive.StateMachines.ExecutionStatus;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
 
 // These are the same decisions as the single-resource sample, with independent
 // expected values. Every run has one lost reply, one rejection and one confirmation.

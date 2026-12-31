@@ -123,6 +123,8 @@ class TagRelease(unittest.TestCase):
                 versions = ["1.0.0"]
             if key == route.ROLLING:
                 versions = ["1.0.0-alpha.1"]
+            if key == route.STATE_MACHINES:
+                versions = ["1.0.0-rc.1"]
             for version in versions:
                 tag = spec["tagPrefix"] + version
                 api = GitHub()
@@ -156,12 +158,15 @@ class TagRelease(unittest.TestCase):
                     h.main()
                     self.assertEqual(len(api.writes), 2)
 
-    def test_first_rolling_statistics_alpha_uses_reviewed_notes_and_has_no_comparison(self):
-        body = h.notes("rollingstatistics/v1.0.0-alpha.1", SHA, 42, {}, [])
-        for language in body.split("## 日本語", 1):
-            for phrase in ("Immutive.RollingStatistics", SHA, "/actions/runs/42"):
-                self.assertIn(phrase, language)
-        self.assertNotIn("compare/", body)
+    def test_first_prereleases_use_reviewed_notes_and_have_no_comparison(self):
+        for tag, package in (("rollingstatistics/v1.0.0-alpha.1", "Immutive.RollingStatistics"),
+                             ("statemachines/v1.0.0-rc.1", "Immutive.StateMachines.1.0.0-rc.1.nupkg")):
+            with self.subTest(tag=tag):
+                body = h.notes(tag, SHA, 42, {}, [])
+                for language in body.split("## 日本語", 1):
+                    for phrase in (package, SHA, "/actions/runs/42"):
+                        self.assertIn(phrase, language)
+                self.assertNotIn("compare/", body)
 
     def test_first_immutability_stable_uses_reviewed_notes_and_skips_alpha_comparison(self):
         tag = "immutability/v1.0.0"

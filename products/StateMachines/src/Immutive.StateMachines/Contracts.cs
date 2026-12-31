@@ -1,4 +1,4 @@
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
 
 /// <summary>Observable effect required by the caller. Both modes require confirmation before commit.</summary>
 public enum Guarantee

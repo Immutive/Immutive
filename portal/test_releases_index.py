@@ -120,10 +120,11 @@ class Discovery(unittest.TestCase):
         self.assertEqual(versions, {"1.0.0": self.main})
         self.assertEqual(index.catalog(versions), {"latest": "1.0.0", "versions": ["1.0.0", "next"]})
 
-    def test_package_without_product_site_does_not_add_a_pages_tree(self):
+    def test_packages_with_main_guides_do_not_add_versioned_pages_trees(self):
         tag = "rollingstatistics/v1.0.0-alpha.1"
         self.git("tag", tag)
-        self.fetch.return_value = json.dumps([release(tag, preview=True)])
+        self.fetch.return_value = json.dumps([
+            release(tag, preview=True), release("statemachines/v1.0.0-rc.1", preview=True)])
         self.assertEqual(index.published(self.main), {
             "StructuralView": {}, "Invariants": {}, "ValueCollections": {}, "Immutability": {}, "Purity": {},
         })

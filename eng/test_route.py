@@ -176,9 +176,8 @@ class Boundaries(unittest.TestCase):
             r.manifest(self.root)
 
     def test_development_products_are_checked_but_not_released(self):
-        for key, package in ((r.OPTIMIZE, "Immutive.Optimize"),
-                             (r.STATE_MACHINES, "Immutive.StateMachines"), (r.MEMOIZATION, None), (r.INTERNING, None),
-                             (r.AXES, None)):
+        for key, package in ((r.OPTIMIZE, "Immutive.Optimize"), (r.MEMOIZATION, None),
+                             (r.INTERNING, None), (r.AXES, None)):
             with self.subTest(key=key):
                 products = r.check_manifest()
                 self.assertEqual(products[key]["packages"], [package] if package else [])
@@ -349,10 +348,12 @@ class Boundaries(unittest.TestCase):
                     r.candidate(self.rules, key, version, feed, "b"*64, tag)
 
     def test_unexpected_dependency(self):
-        feed = self.create_feed(r.VC, "1.2.3-rc.1", "b"*64,
-                                '<dependencies><dependency id="Immutive.Invariants" /></dependencies>')
-        with self.assertRaises(ValueError):
-            r.candidate(self.rules, r.VC, "1.2.3-rc.1", feed, "b"*64)
+        # The StateMachines sample uses Invariants, but the package must remain independent.
+        for key, version in ((r.VC, "1.2.3-rc.1"), (r.STATE_MACHINES, "1.0.0-rc.1")):
+            feed = self.create_feed(key, version, "b"*64,
+                                    '<dependencies><dependency id="Immutive.Invariants" version="1.5.0" /></dependencies>')
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "Unexpected dependencies"):
+                r.candidate(self.rules, key, version, feed, "b"*64)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,8 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
 
 internal static class Program
 {

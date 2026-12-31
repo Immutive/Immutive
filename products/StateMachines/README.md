@@ -1,6 +1,6 @@
 # Immutive.StateMachines
 
-[日本語](README.ja.md) · .NET 10 · 0.1.0-rc.4 · local release candidate
+[日本語](README.ja.md) · .NET 10 · 1.0.0-rc.1 · release candidate
 
 Define transitions once in ordinary C# to handle concurrent events, issue commands and check for counterexamples.
 
@@ -13,14 +13,15 @@ Send 1, 1, 0 and −1 to a counter limited to 0 through 3. The second event exce
 ```csharp
 using Immutive.StateMachines;
 using Immutive.StateMachines.Verification;
+using static Immutive.StateMachines.Decision;
 
 var transition = new Transition<int, int, string>(
     initial: 2,
     decide: (count, delta) => delta switch
     {
-        1 when count == 2 => new(3, "Limit reached"),
-        1 or -1 => new(count + delta),
-        _ => Decision<int, string>.Reject("Use +1 or -1.")
+        1 when count == 2 => Accept(3, "Limit reached"),
+        1 or -1 => Accept(count + delta),
+        _ => Reject("Use +1 or -1.")
     },
     isValid: count => count is >= 0 and <= 3);
 
@@ -33,7 +34,9 @@ foreach (var delta in new[] { 1, 1, 0, -1 })
 }
 
 var model = transition.Explore([-1, 0, 1], maxStates: 4);
-var check = model.EveryCommand((before, delta, _) => before + delta == 3);
+var check = model.EveryStep((before, delta, step) => before + delta == 3 && delta == 1
+    ? step.Accepted && step.Commands is ["Limit reached"]
+    : step.Commands.IsEmpty);
 Console.WriteLine(check.Verdict);
 ```
 
@@ -62,11 +65,13 @@ Satisfied
 
 Omitting `isValid` disables state constraints. Use non-null types and deeply immutable states, inputs and effect descriptions. Keep decisions and predicates pure. Mutations of shared references cannot be detected automatically or undone. Exceptions propagate to the caller.
 
+The [bookings example](samples/Constrained/README.md) uses generated Invariants checks. It also checks for refusals while seats are available and for missing display updates.
+
 ## Check a state machine
 
 An edit between approval and publication exposes a stale approval. The [report example](samples/Verification/Program.cs) introduces that error, finds the shortest counterexample `Approve → Edit → Publish` and replays it against both versions. Rejecting everything would satisfy the prohibition, so the example also checks that publication is possible.
 
-Use `EveryCommand` to check issued commands. Check required counts with `EveryStep` to catch omissions. `model.CanReach(s => s == 0)` returns `Satisfied` with the shortest trace `[-1, -1]`. An undecided question at a limit returns `Inconclusive`. Your application need not call the checker.
+Here `EveryStep` checks that a notification is issued exactly once when required. Checking each issued command with `EveryCommand` alone would miss omissions. `model.CanReach(s => s == 0)` returns `Satisfied` with the shortest trace `[-1, -1]`. An undecided question at a limit returns `Inconclusive`. Your application need not call the checker.
 
 The [booking example](samples/Verification/Booking.cs) stays within capacity yet can get stuck when full. See [finite model checking](API.md#finite-model-checking) for assumptions, trace interpretation and limits.
 
@@ -115,7 +120,7 @@ dotnet run --project samples/Group -c Release
 For an existing .NET 10 project, replace `/path/to/packages` with the absolute directory containing the nupkg. Keep the directory available as a NuGet source for future clean restores. There are no additional NuGet dependencies. The indexed and warehouse samples and full verification require Linux with libsqlite3.so.0 (SQLite 3.37+). Square brackets pin the exact package version.
 
 ```sh
-dotnet add package Immutive.StateMachines --version "[0.1.0-rc.4]" --source /path/to/packages
+dotnet add package Immutive.StateMachines --version "[1.0.0-rc.1]" --source /path/to/packages
 ```
 
 **With only the nupkg**, extract it into a new writable folder. Keep [Directory.Build.props](Directory.Build.props) alongside `samples`. The archive omits feed settings. In the extracted folder, restore from the directory containing the original nupkg. Repeat the restore for each sample you use and run it with `--no-restore`.
@@ -131,19 +136,18 @@ The device dispenses 3 of 8 units and its reply is lost. It remembers each key f
 
 ```csharp
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Operations;
 
 var transition = new Transition<Device.Station, Device.Release, Device.Dispense>(
     new(8), Device.Decide, s => s.Stock >= 0);
-var release = new Operation<Device.Station, Device.Release, Device.Dispense>(
-    transition, "release/v1",
-    new Assumptions(TimeSpan.FromHours(48), TimeSpan.Zero, RecoveryWithinWindow: true),
-    Guarantee.AtMostOnce);
+var release = transition.AsOperation("release/v1",
+    new Assumptions(TimeSpan.FromHours(48), TimeSpan.Zero, RecoveryWithinWindow: true));
 
 foreach (int hours in new[] { 23, 24, 48 })
 {
     var device = new Simulator();
-    var journal = new OperationJournal<Device.Station, Device.Release, Device.Dispense>(
+    using var journal = new OperationJournal<Device.Station, Device.Release, Device.Dispense>(
         "station-1", transition.Initial);
     var runner = release.Bind(journal, device, device);
     var first = await runner.ExecuteAsync("A", 0, new(3, GuardClosed: true));
@@ -208,7 +212,7 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 - `OperationJournal` defaults to memory. For custom storage supply an `append` callback that atomically persists one record before returning and the entire `history` from the same starting value. Reopen the authoritative log after a write exception. [Restart tests](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/RestartV2) kill processes between writes. Torn media and physical power failures are outside this test.
 - Use one owner and one log per resource across all processes. Runners share one live journal. Never truncate history or reuse IDs. Preserve value equality of states, inputs and effects through storage. Change the definition ID for changes in rules, device identity or encoding. Resolve pending work under its original definition. History grows linearly with accepted requests.
 - Key and effect must be atomic on a deduplicating receiver. Hidden duplicate sends must be excluded and elapsed time must never be underestimated across restarts. A negative interval is rejected, but `TimeProvider.System` alone cannot prevent clock skew. Hardware interlocks and guard checks at the time of motion remain the receiver's responsibility.
-- The default `new Operation<S,I,E>(transition, "v1")` requires `AtMostOnce` and stops automatic replay after a lost reply. With explicit bounds, `LastSafeRetry` gives the maximum permitted elapsed time since the original intent timestamp, inclusive. A null value means review is required.
+- The default `transition.AsOperation("v1")` requires `AtMostOnce` and stops automatic replay after a lost reply. With explicit bounds, `LastSafeRetry` gives the maximum permitted elapsed time since the original intent timestamp, inclusive. A null value means review is required.
 
 ## Reopen the file and resolve an uncertain request
 
@@ -216,12 +220,14 @@ In [this example](samples/Local/Program.cs), a device dispenses 3 of 8 units and
 
 ```csharp
 using Immutive.StateMachines;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
+using static Immutive.StateMachines.Decision;
 
 var transition = new Transition<int, int, int>(8, (stock, count) => count > 0
-    ? Decision<int, int>.Accept(stock - count, count)
-    : Decision<int, int>.Reject("Use a positive quantity."), stock => stock >= 0);
-var release = new Operation<int, int, int>(transition, "release/v1");
+    ? Accept(stock - count, count)
+    : Reject("Use a positive quantity."), stock => stock >= 0);
+var release = transition.AsOperation("release/v1");
 
 var device = new SimulatedDevice();
 var folder = Directory.CreateTempSubdirectory();
@@ -299,13 +305,13 @@ This example uses Linux with system SQLite 3.37 or newer (`libsqlite3.so.0`). **
 
 ```csharp
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Operations;
-using Journal = Immutive.StateMachines.OperationJournal<Operations.Edit.Order, Operations.Edit.Change, Operations.Edit.SaveOrder>;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<Operations.Edit.Order, Operations.Edit.Change, Operations.Edit.SaveOrder>;
 
 var initial = new Edit.Order(4, 50, new(5, new(2, 10), new(1, 5)));
 var edit = new Operation<Edit.Order, Edit.Change, Edit.SaveOrder>(
-    new(initial, Edit.Decide), "edit/v1",
-    new Assumptions(TimeSpan.Zero, null, false), Guarantee.AtMostOnce);
+    new(initial, Edit.Decide), "edit/v1");
 var receiver = new OrderService(initial);
 var demo = Directory.CreateTempSubdirectory();
 var data = Path.Join(demo.FullName, "orders.db");
@@ -384,14 +390,16 @@ Two warehouses have separate stocks. In the [sample](samples/Group/Program.cs), 
 
 ```csharp
 using Immutive.StateMachines;
-using Group = Immutive.StateMachines.IndependentGroup<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using Group = Immutive.StateMachines.Recovery.IndependentGroup<int, int, int>;
+using static Immutive.StateMachines.Decision;
 
 var stock = new Dictionary<string, int> { ["East"] = 8, ["West"] = 5 };
 var release = new Operation<int, int, int>(
-    new(0, (s, qty) => qty > 0 ? Decision<int, int>.Accept(s - qty, qty)
-                              : Decision<int, int>.Reject("Positive quantity required"),
-        s => s >= 0),
-    "release/v1", new(TimeSpan.Zero, null, false), Guarantee.AtMostOnce);
+    new(0, (s, qty) => qty > 0
+        ? Accept(s - qty, qty)
+        : Reject("Positive quantity required"), s => s >= 0),
+    "release/v1");
 var warehouse = new Warehouse();
 var demo = Directory.CreateTempSubdirectory();
 var data = Path.Join(demo.FullName, "stock.db");
@@ -476,8 +484,8 @@ readonly struct CounterRule : ITransitionRule<int, int>
 {
     public bool IsValid(int count) => count is >= 0 and <= 3;
     public Decision<int> Decide(int count, int delta) => delta is -1 or 1
-        ? Decision<int>.Accept(count + delta)
-        : Decision<int>.Reject("Use +1 or -1.");
+        ? Decision.Accept(count + delta)
+        : Decision.Reject("Use +1 or -1.");
 }
 ```
 
@@ -491,14 +499,14 @@ Run these commands in the checkout's `products/StateMachines` directory, which c
 
 ```sh
 python3 -B verify.py
-python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.4.nupkg
+python3 -B verify.py --package packages/Immutive.StateMachines.1.0.0-rc.1.nupkg
 python3 -B verify.py --measure artifacts/measurements
 python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 ```
 
 The verifier restores the package into new projects, compares the loaded DLL, checks the bilingual examples and type errors, exercises recovery and cancellation, and runs the generated regression test. Linux runs all seven programs shown here and the SQLite failure tests.
 
-- [Upgrade checks](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Upgrade) read two confirmed requests and one lost reply from an older file, distinguishing historical receipts from the latest state. Pack a trusted copy of the [beta source](https://github.com/Immutive/Immutive/tree/36fef220bc986afcd274f8f60bd410b9677cb7a570a7b6a339c50de3b1a60773/products/StateMachines) separately and run `python3 -B verify.py --upgrade-from /path/to/Immutive.StateMachines.0.1.0-beta.1.nupkg` to write with the beta, then read with the migrated, rebuilt app. An rc.3 package also works as the source. Swapping DLLs is unsupported. Linux also checks indexed storage. Review the [upgrade requirements](API.md) before deploying.
+- [Upgrade checks](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Upgrade) read two confirmed requests and one lost reply from an older file, distinguishing historical receipts from the latest state. Pack a trusted copy of the [beta source](https://github.com/Immutive/Immutive/tree/36fef220bc986afcd274f8f60bd410b9677cb7a570a7b6a339c50de3b1a60773/products/StateMachines) separately and run `python3 -B verify.py --upgrade-from /path/to/Immutive.StateMachines.0.1.0-beta.1.nupkg` to write with the beta, then read with the migrated, rebuilt app. You can also use a 0.1.0-rc.3 or 0.1.0-rc.4 package as the source. Swapping DLLs is unsupported. Linux also checks indexed storage. Review the [upgrade requirements](API.md) before deploying.
 - [Workflow checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) kill a child process after publication in each of the four domains and recover using the receipt for that request. Physical devices and power loss remain untested.
 - [Admission and replay](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Assumptions/README.md) compare the implementation with independent models across 10,000 command sequences and 1,008 timing cases. [Z3 checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Proof/README.md) cover a mathematical model of delivery order and delay and compare 504 runtime decisions.
 - [Compile-time checks](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Static/README.md) use Immutability and Purity to detect mutable references and clock reads. Purity of the typed decisions from an external assembly remains unverified. Code generation is limited to regression tests for observed counterexamples.

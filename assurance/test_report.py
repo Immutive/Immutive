@@ -23,7 +23,8 @@ def sample(feed, commit=COMMIT):
     floor = r.read(r.ROOT / r.SV_ROOT / "eng/products.json")[r.SV]["invariantsMinimum"]
     for key, product in r.manifest().items():
         props = ET.parse(r.ROOT / product["root"] / "Directory.Build.props")
-        ver = props.findtext("PropertyGroup/" + ("InvariantsVersion" if key == r.INV else "Version"))
+        field = {r.INV: "InvariantsVersion", r.STATE_MACHINES: "StateMachinesVersion"}.get(key, "Version")
+        ver = props.findtext("PropertyGroup/" + field)
         for name in product["packages"]:
             tfm = "net10.0-windows7.0" if name.endswith((".Wpf", ".WinForms")) else "net10.0"
             path = (f"analyzers/dotnet/cs/{name}.Analyzers" if key in (r.IMM, r.PURITY) else f"lib/{tfm}/{name}")
@@ -154,7 +155,7 @@ class Quality(unittest.TestCase):
             self.build()
             self.verify()
         index = json.loads((self.out / "index.json").read_bytes())
-        self.assertEqual(12, len(index["packages"]))
+        self.assertEqual(13, len(index["packages"]))
         row, = [p for p in index["packages"] if p["id"] == name]
         detail = json.loads((self.out / row["json"]).read_bytes())
         self.assertEqual(data[name][1:], [detail["scope"], detail["pending"]])

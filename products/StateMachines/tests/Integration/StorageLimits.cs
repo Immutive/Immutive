@@ -1,5 +1,6 @@
 using Immutive.StateMachines;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
 
 internal static class StorageLimits
 {
@@ -25,7 +26,7 @@ internal static class StorageLimits
         };
 
         var operation = new Operation<int, int, int>(new(0, (n, i) =>
-            Decision<int, int>.Accept(n + i, i)), "counter/1");
+            Decision.Accept(n + i, i)), "counter/1");
         var receiver = new Receiver();
         string tooLarge = new('A', 8 * 1024 * 1024);
         using (var journal = Open(true))

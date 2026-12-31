@@ -1,4 +1,5 @@
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Operations;
 
 var order = new Edit.Order(4, 50, new(5, new(2, 10), new(1, 5)));
@@ -28,7 +29,7 @@ static async Task Run<S, I, E>(string name, Transition<S, I, E> transition, I in
     string reason, S expected, E effect, ReplaySafety safety, Guarantee goal)
     where S : notnull where I : notnull where E : notnull
 {
-    var operation = new Operation<S, I, E>(transition, name + "/v1", IntegratedExamples.Bounds, goal);
+    var operation = transition.AsOperation(name + "/v1", IntegratedExamples.Bounds, goal);
     IntegratedExamples.ReconcileFromFile(name, operation, input, expected, effect);
     foreach (bool loseReply in new[] { false, true })
     {

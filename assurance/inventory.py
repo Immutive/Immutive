@@ -8,6 +8,7 @@ from zipfile import ZipFile
 from eng import route
 
 require = route.require
+VERSION_FIELDS = {route.INV: "InvariantsVersion", route.STATE_MACHINES: "StateMachinesVersion"}
 
 
 def contents(name, path):
@@ -44,7 +45,7 @@ def packed(products, feed, commit):
     rows = []
     for group, product in products.items():
         xml = ET.parse(route.ROOT / product["root"] / "Directory.Build.props")
-        field = "InvariantsVersion" if group == "invariants" else "Version"
+        field = VERSION_FIELDS.get(group, "Version")
         version = xml.findtext("PropertyGroup/" + field)
         require(route.candidate_version(group, version), f"Invalid version for {group}")
         with TemporaryDirectory() as directory:

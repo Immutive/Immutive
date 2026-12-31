@@ -60,7 +60,7 @@ python3 -B portal/browser.py artifacts/project --screens artifacts/screens
 
 For the nine releases from before the monorepo, find the product tag (for example `structuralview/v0.1.0` or `valuecollections/v1.0.0`) in [GitHub Releases](https://github.com/Immutive/Immutive/releases) to read the original notes and download assets. These versions predate the site generator. Discovery checks each tag’s commit against the [import record](../eng/provenance.json) and excludes matching releases from the site and its stable redirects. A mismatch stops the build.
 
-- Use the [product tag prefixes](../eng/products.json) followed by `x.y.z` or `x.y.z-preview.N` with N ≥ 1. Versions starting with 0 are allowed. Drafts and standalone tags stay out of the index. Invalid versions, private RCs, mismatched channels, missing tags or commits outside main stop the build.
+- For [products with versioned sites](../eng/integration_inputs.py), discovery reads [product tag prefixes](../eng/products.json) followed by `x.y.z` (including 0.x) and an optional suffix of `-alpha.N`, `-beta.N`, `-rc.N` or legacy `-preview.N` with N ≥ 1. Drafts and standalone tags stay out of the index. Invalid versions, mismatched channels, missing tags or commits outside main stop the build. The StateMachines and RollingStatistics guides stay under `next/` whether or not a GitHub Release exists.
 - [history.py](history.py) verifies each cached product, version and commit against `inventory.json`. On a miss, it checks out the tag commit and runs that revision’s generator in a temporary worktree. StructuralView uses [its archive tool](../products/StructuralView/website/releases.py). The other products use `views.render_product`.
 - [Assembly](assemble.py) checks the 850 MiB limit, file inventory, sizes, hashes, revisions, local links and anchors. [Deployment checks](production.py) cover approved paths, redirects, canonical URLs and 404 recovery. Use artifacts and caches from a trusted run.
 
@@ -89,9 +89,10 @@ Build only the newest stable release of each major (including 0.x) and next. Old
 
 CI checks candidate reports and rehearses recovery during weekly integration on Saturday at 19:40 UTC (Sunday 04:40 JST). That run skips deployment and leaves `gh-pages` unchanged.
 
-Use the verified [quality reports](../assurance/README.md) for all nine packages at the same commit. With an existing verified `artifacts/quality`, start at the site build.
+Use the verified [quality reports](../assurance/README.md) for the entire integration feed at the same commit. With an existing verified `artifacts/quality`, start at the site build.
 
 ```sh
+export CI=true ContinuousIntegrationBuild=true
 python3 -B eng/integrate.py --feed artifacts/feed
 python3 -B assurance/report.py build --feed artifacts/feed --out artifacts/quality --commit "$sha"
 python3 -B assurance/report.py verify --feed artifacts/feed --out artifacts/quality --commit "$sha"

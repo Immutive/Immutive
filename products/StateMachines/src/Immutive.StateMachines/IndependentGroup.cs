@@ -1,4 +1,4 @@
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
 
 /// <summary>A ready request for a resource at a specific version. Reuse the ID only for this request.</summary>
 public readonly record struct Submission<TInput>(

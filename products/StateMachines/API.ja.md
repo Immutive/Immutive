@@ -7,7 +7,7 @@
 | 目的 | API | アプリケーションが定義するもの |
 | --- | --- | --- |
 | 取り消す、やり直す | `History<T>` | 不変の値、取り消せる件数、どの候補をいつ採用するか。 |
-| 不変な値を編集する | `Transition<S,I>.Step` | 純粋関数で `Decision<S>.Accept(value)` または `Reject(reason)` を返します。状態の述語は任意です。拒否後も `result.State` は元の値です。 |
+| 不変な値を編集する | `Transition<S,I>.Step` | 純粋関数で `Accept(value)` または `Reject(reason)` を返します。状態の述語は任意です。拒否後も `result.State` は元の値です。 |
 | コマンドを計画する | `Transition<S,E,C>.Step` | 状態、イベント、コマンドの型と純粋な判断を渡します。結果の `Commands` は発行順の不変配列です。 |
 | 現在状態を管理する | `transition.Start()` → `StateMachine.Handle` | 1インスタンスを共有し、確定したコマンドの実行は呼び出し側で行います。 |
 | 作用を実行する | `Operation<S,I,E>.Bind` | 安定した定義 ID、対象ごとのジャーナル、`IReceiver<E>` を用意します。初期値は有効な状態にします。既定では応答を失うと再送を止めます。 |
@@ -18,7 +18,11 @@
 
 ## 遷移の定義と状態の管理
 
-`Transition<S,E,C>` は初期値、判断と任意の状態制約を共有します。`new(next)`、`new(next, command)`、`new(next, first, second)` のように提案します。コマンドの重複と順序は保たれます。拒否は `Decision<S,C>.Reject(reason)` です。コマンドを一切使わない場合は `Transition<S,E>` と `Decision<S>` を使います。
+判断は `using static Immutive.StateMachines.Decision;` を加えて書きます。`Transition<S,E,C>` は初期値、判断と任意の状態制約を共有します。`Accept(next)`、`Accept(next, command)`、`Accept(next, first, second)` のように提案します。コマンドの重複と順序は保たれます。拒否は `Reject(reason)` です。コマンドを一切使わない場合は `Transition<S,E>` と `Decision<S>` を使います。
+
+[4業務](samples/Operations/Business.cs) で各分岐に繰り返していた型指定をなくしました。状態とイベントだけで判断が決まり、外部への反映が不要なら `Accept(next)` で終わります。コマンドがある遷移でも、個々の受理で発行を省けます。`Decision` はまだ未検査の提案です。`StepResult` は制約検査済みの計算結果、`EventResult` はその状態機械が処理した時点の版を含む結果です。どちらの結果も外部での実行完了を表しません。
+
+[予約例](samples/Constrained/README.ja.md) では Invariants が値の構築を制限し、遷移がイベントに応じた提案を決め、検査側が受理の必要性と発行内容を確かめます。復旧が必要なら `using Immutive.StateMachines.Recovery;` を加え、同じ定義から `transition.AsOperation("v1")` を作れます。全機能で同じ遷移と検査結果を使うためパッケージは1つです。検証、復旧、再送試験はそれぞれ `Verification`、`Recovery`、`Testing` 名前空間に分けています。SQLite は索引保存を選んだときに読み込みます。
 
 - `Step(state, input)` は与えた値から `StepResult` を返します。`Start()` は毎回、初期状態と版0から始まる別の状態機械を作ります。イベント処理中に他の呼び出しを待たせるため、判断を短く保ち、入出力や待機を含めないでください。同じスレッドから同じ機械の `Handle` に再入すると例外になります。
 - `Handle(input)` が返す `EventResult` の `State` と `Version` はそのイベントの直後の値です。`Current` は読み取った時点の両方の値です。拒否は `Accepted == false` と理由を返し、版と状態を保ちます。判断の例外と版のオーバーフローは確定前に伝わります。受理では自己遷移や発行0件でも版が1進みます。
@@ -74,12 +78,15 @@
 
 ## 更新前の確認
 
-`0.1.0-rc.4` は配布前にローカルで検証する候補版です。Linux と Windows の .NET 10 で使用します。対象ごとに所有者は1つ、未解決の作用は最大1件です。索引版とグループには Linux と SQLite 3.37 以降（`libsqlite3.so.0`）が必要です。
+`1.0.0-rc.1` はリリース候補です。Linux と Windows の .NET 10 で使用します。対象ごとに所有者は1つ、未解決の作用は最大1件です。索引版とグループには Linux と SQLite 3.37 以降（`libsqlite3.so.0`）が必要です。
 
-- **rc.3 からの移行**　純粋な `StateMachine<...>` を `Transition<...>` に、`operation.Machine` を `operation.Transition` に変更します。計画の `Effect` は `Commands` に変わります。履歴の `Effect` はそのままです。名前付き引数を使う場合は `Decision.Accept` の `effect` を `command` に、`Operation` と `ModelChecker.Explore` の `machine` を `transition` に変更します。旧バイナリのまま DLL だけを差し替えず、再ビルドしてください。
-- **公開 API** はパッケージの XML ドキュメントで確認できます。分岐には `Accepted` と `ExecutionStatus` を使い、エラー文は人が読む説明として扱います。0.x ではパッケージの版を固定してください。個別の更新例が成功しても、他のアプリのソース・バイナリ・保存データの互換性は保証されません。
+- **0.1.0-rc.4 からの移行**　`using static Immutive.StateMachines.Decision;` を追加し、`Decision<S,C>.Accept(next, cmd)` と `new(next, cmd)` を `Accept(next, cmd)` に、`Decision<S,C>.Reject(reason)` を `Reject(reason)` に置き換えます。状態だけなら `Decision<S>.Accept(next)` を `Accept(next)` に、名前付き引数 `command:` は `commands:` にします。推論できないときは内側のコンストラクターや数値リテラルの型（例 `0L`）を明示します。派生型を基底型で発行するときは `Accept<S,C>(next, cmd)` と指定できます。復旧用の型と別名に `Immutive.StateMachines.Recovery` を使い、利用側を再ビルドします。テスト生成済みのソースにも同じ変更が必要です。
+- **0.1.0-rc.3 以前からの移行**　さらに純粋な定義を `StateMachine<...>` から `Transition<...>`、`operation.Machine` から `operation.Transition` に変更します。計画では `Commands`、履歴では `Effect` を使います。名前付き引数は `Accept` で `commands`、`Operation` と `ModelChecker.Explore` で `transition` を使います。
+- **公開 API** はパッケージの XML ドキュメントで確認できます。分岐には `Accepted` と `ExecutionStatus` を使い、エラー文は人が読む説明として扱います。候補版のバージョンを固定してください。個別の更新例が成功しても、他のアプリのソース・バイナリ・保存データの互換性は保証されません。
 - **保存データ** を開くとき、両方の組み込み保存先で対象 ID、初期値、状態・入力・作用の各型のアセンブリ修飾名を照合します。アセンブリの版だけが変わっても開けない場合があります。既存の依頼では元の定義・前提・保証・受信契約が必要です。不一致なら、開けても再開時に `Conflict` になり得ます。読取りには公開 API を使います。JSON や SQLite の直接編集は復旧を妨げます。
 - **更新前** に受付を止め、実行中の呼び出しの終了を待って所有者を閉じます。保存データ一式のコピーを実際の送信先から隔離し、新旧アプリの `Current`、`Pending`、過去の受付結果を照合します。まず `Pending` を確認してください。`Resume` を呼ぶと送信する場合があります。不一致なら更新を止めて原因を確認します。アプリの更新を取り消すためにデータを巻き戻さないでください。
+
+1.x で維持する契約の候補は、拒否時の状態・版の保持、受理ごとの版の増加、発行順と重複の保持、同じ遷移を使う探索と未確定の区別、復旧時の依頼識別と再送条件です。例外メッセージ、探索時の同長の反例の順序、保存ファイルの内部表現には依存しないでください。
 
 安定版には、公開 API と保存契約の比較基準のレビュー、移行手順の明文化、対応環境ごとのパッケージ・復旧・回帰検査の合格が必要です。作用の取りこぼしや重複につながる未解決の問題があれば公開を保留します。
 

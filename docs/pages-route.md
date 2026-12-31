@@ -30,7 +30,7 @@ The [integration workflow](../.github/workflows/integration.yml) builds the site
 |---|---|
 | Pull request | Build and check affected sites without deploying. Skip site work if no site is affected. |
 | Push to main | Include changes since the last saved site. Deploy only when a build is needed and checks pass. |
-| Weekly, Saturday 19:40 UTC (Sunday 04:40 JST) | Rebuild all product guides and eleven packages. Check mixed versions, candidate reports and isolated recovery, and rehearse release packaging. No deployment or branch update. |
+| Weekly, Saturday 19:40 UTC (Sunday 04:40 JST) | Rebuild all product guides and twelve packages. Check mixed versions, candidate reports and isolated recovery, and rehearse release packaging. No deployment or branch update. |
 | `workflow_dispatch` on main | Rebuild all product guides from current main and the live release list, then deploy after checks. The weekly package tests run separately. |
 | Notification from the [product tag workflow](../.github/workflows/release-route.yml) | After verifying the published assets, the workflow sends the `product-release-verified` type of `repository_dispatch`. The site build reads the public releases and tags again on main and rebuilds all sites. The tag supplies only its own version’s sources. |
 | GitHub Release `published` | A successful [notification](../.github/workflows/pages-release.yml) triggers the same full site build on main. |

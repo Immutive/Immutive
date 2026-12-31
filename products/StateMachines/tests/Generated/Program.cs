@@ -1,4 +1,5 @@
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Operations;
 
 // The generated class knows nothing about either business domain.
