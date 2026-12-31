@@ -34,7 +34,7 @@ def headings(parts):
     return [part.split(" ", 1) for part in parts if part.startswith(("## ", "### "))]
 
 
-def anchors(english, docs):
+def anchors(english, docs, *, reserved=()):
     # The language switch keeps the fragment. Give corresponding sections the same ID in both locales.
     result = {}
     for key in english:
@@ -43,9 +43,12 @@ def anchors(english, docs):
         if len(original) != len(translated):
             raise ValueError(f"Check paired headings in {key}")
         for (level, title), (other, label) in zip(original, translated):
-            if level != other or label in ids or slug(title) in ids.values():
+            anchor = slug(title)
+            if anchor in reserved:
+                anchor = "section-" + anchor
+            if not anchor or level != other or label in ids or anchor in ids.values():
                 raise ValueError(f"Check paired headings in {key}")
-            ids[label] = slug(title)
+            ids[label] = anchor
         result[key] = ids
     return result
 

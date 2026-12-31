@@ -42,6 +42,7 @@ def local_links(route, suffix, ids, names):
         relative = posixpath.relpath("../" + name, directory)
         target = base + ("../" if locale else "") + "../../" + name + "/" + locale
         links[relative + "/"] = links[relative + "/README" + suffix] = target
+    links.update({"./" + path: target for path, target in links.items() if not path.startswith("#")})
     return links
 
 
@@ -56,7 +57,7 @@ def render(site, index, commit):
             docs = read_docs(folder, sections, suffix)
             english = read_docs(folder, sections, ".md") if ja else docs
             try:
-                ids = reference.anchors(english, docs)
+                ids = reference.anchors(english, docs, reserved=catalog.RESERVED | {"title", "version", "version-note"})
             except ValueError as error:
                 raise ValueError(f"{folder}: {error}") from error
             _, purpose, detail = descriptions[name]

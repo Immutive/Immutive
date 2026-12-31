@@ -29,7 +29,8 @@ PRODUCT_ROOT = Path(__file__).resolve().parents[1] / "products"
 GUIDE_DOCS = {"": "README", "api/": "API", "guide/": "Guide", "performance/": "PERFORMANCE",
               "workflows/": "samples/Workflows/README"}
 RESERVED = {"ja", "examples", "status", "quality", "reports", "development", "libraries", "versions",
-            "main", "primary", "search", "menu", "query", "lookup", "hits", "stage", "products"}
+            "main", "primary", "search", "menu", "query", "lookup", "hits", "stage", "products",
+            "locale-switch", "search-open", "search-title", "close-search", "found", "more"}
 
 
 def check_guide_index(index):

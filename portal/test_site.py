@@ -76,6 +76,21 @@ class SiteTests(unittest.TestCase):
             self.assertIn(page, [row[3] for row in rows if row[2] == "dev"])
             self.assertTrue((self.initial / "Example" / prefix / "index.html").exists())
 
+    def test_document_links_and_headings_do_not_collide_with_page_controls(self):
+        import catalog
+        products = self.path / "products"
+        for suffix, section in ((".md", "Quality"), (".ja.md", "品質")):
+            write(products / "Example" / ("README" + suffix),
+                  f"See [API](./API{suffix}).\n\n## {section}\n\n[Here](#{section.lower()})")
+            write(products / "Example" / ("API" + suffix), "Method.")
+        with patch.object(catalog, "PRODUCT_ROOT", products):
+            assemble.build(self.initial)
+        for locale in ("", "ja/"):
+            html = (self.initial / f"Example/next/{locale}index.html").read_text(encoding="utf-8")
+            self.assertEqual(html.count('id="quality"'), 1)
+            self.assertIn('href="#section-quality">Here</a>', html)
+            self.assertIn('href="./api/">API</a>.', html)
+
     def test_missing_guide_is_an_actionable_error(self):
         import catalog
         products = self.path / "products"
@@ -94,9 +109,9 @@ class SiteTests(unittest.TestCase):
         with patch.object(catalog, "PRODUCT_ROOT", products):
             with self.assertRaisesRegex(ValueError, "Example/API.ja.md"):
                 catalog.guide_index()
-            (new / "API.ja.md").symlink_to(new / "README.ja.md")
-            with self.assertRaisesRegex(ValueError, "Example/API.ja.md"):
-                catalog.guide_index()
+            with temporary_symlink(new / "API.ja.md", new / "README.ja.md"):
+                with self.assertRaisesRegex(ValueError, "Example/API.ja.md"):
+                    catalog.guide_index()
 
     def test_partial_recovery_preserves_unrelated_guide_content(self):
         import guides
