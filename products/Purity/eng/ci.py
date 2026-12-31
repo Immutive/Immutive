@@ -1,7 +1,9 @@
 """Run the contracts and verify the local analyzer package in isolated SDK projects."""
+import argparse
 from hashlib import sha256
 import json
 import os
+import posixpath
 from pathlib import Path
 import re
 import shutil
@@ -202,6 +204,44 @@ static class ExceptionCheck
 """
 
 
+def documentation(archive):
+    # Keep source files out of the archive. A project-local NuGet cache can be inside a compile glob.
+    names = {f"{doc}{suffix}.md" for doc in ("README", "API", "Guide") for suffix in ("", ".ja")}
+    names.update({"tools/CheckBody/README.md", "tools/CheckBody/README.ja.md",
+                  "tests/Field/README.md", "tests/Field/cohorts.txt"})
+    for name in names:
+        if name not in archive.namelist() or archive.read(name).replace(b"\r\n", b"\n") != (ROOT / name).read_bytes().replace(b"\r\n", b"\n"):
+            raise ValueError(f"Missing or stale package file {name}")
+
+    # Resolve the relative links that a reader can follow in an extracted package.
+    docs = {name: archive.read(name).decode("utf-8") for name in names if name.endswith(".md")}
+    anchors = {name: {re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+                      for title in re.findall(r"^#+ (.+)$", text, re.M)} for name, text in docs.items()}
+    for name, text in docs.items():
+        for link in re.findall(r"\]\(([^)]+)\)", text):
+            if link.startswith("https://"):
+                continue
+            path, _, fragment = link.partition("#")
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(name), path)) if path else name
+            if target not in names or (fragment and fragment not in anchors.get(target, set())):
+                raise ValueError(f"Broken package link in {name}: {link}")
+    return names
+
+
+def paired_examples(stem):
+    guides = [(ROOT / f"{stem}{suffix}.md").read_text(encoding="utf-8") for suffix in ("", ".ja")]
+
+    def blocks(guide):
+        return re.findall(r"^```(\w+)\n(.*?)^```", guide, re.M | re.S)
+
+    english, japanese = map(blocks, guides)
+    if english != japanese or re.findall(r"^(#+) ", guides[0], re.M) != re.findall(r"^(#+) ", guides[1], re.M):
+        raise ValueError(f"{stem} headings or examples differ by language")
+    if stem == "Guide" and any(line not in guide for guide in guides for line in OUTPUT):
+        raise ValueError("QuickStart output missing from the guides")
+    return english
+
+
 def inspect_package(package):
     with ZipFile(package) as archive:
         names = archive.namelist()
@@ -216,20 +256,28 @@ def inspect_package(package):
         payload = {name for name in names
                    if not re.fullmatch(r"package/services/metadata/core-properties/[^/]+\.psmdcp", name)}
         expected = {"_rels/.rels", "[Content_Types].xml", PACKAGE + ".nuspec", ANALYZER, CODE_FIX,
-                    "README.md", "README.ja.md", "LICENSE"}
+                    "LICENSE"} | documentation(archive)
         if payload != expected:
             raise ValueError(f"Unexpected or missing package files: {sorted(payload ^ expected)}")
-        for name in ("README.md", "README.ja.md", "LICENSE"):
-            if archive.read(name) != (ROOT / name).read_bytes():
-                raise ValueError(f"Stale package file {name}")
-    guides = [(ROOT / name).read_text(encoding="utf-8") for name in ("README.md", "README.ja.md")]
-    english, japanese = [re.findall(r"^```(\w+)\n(.*?)^```", guide, re.M | re.S) for guide in guides]
-    if english != japanese or any(line not in guide for guide in guides for line in OUTPUT):
-        raise ValueError("README examples or expected outputs disagree")
+        if archive.read("LICENSE").replace(b"\r\n", b"\n") != (ROOT / "LICENSE").read_bytes().replace(b"\r\n", b"\n"):
+            raise ValueError("Stale package license")
+    intro, api, english = map(paired_examples, ("README", "API", "Guide"))
     setup = {}
     for language, code in english:
         setup.setdefault(language, code)
-    setup["ini"], setup["prevention"] = [code for lang, code in english if lang == "ini"]
+    setup["xml"], = [code for lang, code in intro if lang == "xml"]
+    setup["prevention"], = [code for lang, code in intro if lang == "ini"]
+    setup["ini"], = [code for lang, code in api if lang == "ini"]
+    steps = "\n".join(code for lang, code in intro if lang == "sh")
+    for command in ("restore examples/FirstCheck --source ./bin/feed",
+                    "run --project examples/FirstCheck --no-restore",
+                    "build examples/FirstCheck --no-restore -p:WarningsAsErrors=PURE001"):
+        if "dotnet " + command not in steps.splitlines():
+            raise ValueError(f"Missing FirstCheck command: dotnet {command}")
+    setup["first"], = [code for lang, code in intro if lang == "csharp"]
+    pair, = [code for lang, code in api if lang == "csharp"]
+    if setup["first"] != (ROOT / "examples/FirstCheck/Program.cs").read_text(encoding="utf-8") or pair not in PAIR_PROBE:
+        raise ValueError("Examples differ from FirstCheck or the external call test")
     _, setup["pricing"], check, rule, external, snapshot, defaults, construction, projection, delivery, shipping, invoice, replay, setup["inputs"] = [
         code for lang, code in english if lang == "csharp"]
     (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
@@ -260,7 +308,7 @@ def restore(package, root, framework, env, examples, companion=None):
         raise ValueError(f"{project} must reference only {expected}")
     reference, = [item for item in references if item.get("Include") == PACKAGE]
     if (reference.get("Version") != VERSION or reference.get("PrivateAssets") != "all"
-            or ET.fromstring(examples["xml"]).attrib != reference.attrib):
+            or ET.fromstring(examples["xml"]).find("PackageReference").attrib != reference.attrib):
         raise ValueError(f"{project} and the READMEs must reference the same package under test")
     # Even when a different development build has the same version, use these exact bytes.
     cache = Path(env["NUGET_PACKAGES"])
@@ -370,10 +418,38 @@ def check_external(package, root, framework, env, examples):
     print(f"PASS ExternalRules on {framework} (external DLL, exception, diagnostics, audit)", flush=True)
 
 
+def check_first_use(package, root, sdk, framework, examples):
+    app = root / "FirstCheck" / framework
+    app.mkdir(parents=True)
+    (app / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
+    shutil.copy(ROOT / "examples/FirstCheck/FirstCheck.csproj", app)
+    source = app / "Program.cs"
+    original = examples["first"]
+    source.write_text(original, encoding="utf-8")
+    env = dict(os.environ, NUGET_PACKAGES=str(app / "packages"))
+    build = restore(package, app, framework, env, examples)
+
+    def run(stage):
+        build(stage, [], "-p:WarningsAsErrors=PURE001")
+        output = subprocess.check_output(["dotnet", app / "bin/Release" / framework / "FirstCheck.dll"],
+                                         cwd=app, env=env, text=True)
+        if output.splitlines() != ["250"]:
+            raise ValueError(f"Unexpected FirstCheck result: {output}")
+
+    run("explicit")
+    source.write_text(original.replace("day ==", "DateTime.Today.DayOfWeek =="), encoding="utf-8")
+    build("clock", [("Fees.Total", "PURE001", "error")], "-p:WarningsAsErrors=PURE001",
+          sites=[("PURE001", "DateTime.Today")])
+    source.write_text(original, encoding="utf-8")
+    run("repaired")
+    print(f"PASS FirstCheck on {framework} (250, clock error and recovery)", flush=True)
+
+
 def consume(package, root, sdk, framework, examples):
     root.mkdir()
     (root / "global.json").write_text(json.dumps({"sdk": {"version": sdk, "rollForward": "latestPatch"}}))
     env = dict(os.environ, NUGET_PACKAGES=str(root / "packages"))
+    check_first_use(package, root, sdk, framework, examples)
     check_external(package, root / "ExternalRules", framework, env, examples)
     check_construction(package, root, sdk, framework, examples)
     check_projection(package, root, sdk, framework, examples)
@@ -746,23 +822,37 @@ def check_body():
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--release-packages", type=Path)
+    release = parser.parse_args().release_packages
     contracts = "tests/Contracts/Contracts.csproj"
     subprocess.run(["dotnet", "restore", contracts], cwd=ROOT, check=True)
-    for _, framework in TARGETS:
-        subprocess.run(["dotnet", "run", "--project", contracts, "--no-restore", "-c", "Release", "-f", framework],
-                       cwd=ROOT, check=True)
-    check_body()
     with TemporaryDirectory() as directory:
         root = Path(directory)
         feed = root / "feed"
-        subprocess.run(["dotnet", "pack", f"src/{PACKAGE}/{PACKAGE}.csproj",
-                        "--no-restore", "-c", "Release", "-o", feed], cwd=ROOT, check=True)
         package = feed / f"{PACKAGE}.{VERSION}.nupkg"
+        if release is None:
+            subprocess.run(["dotnet", "pack", f"src/{PACKAGE}/{PACKAGE}.csproj",
+                            "--no-restore", "-c", "Release", "-o", feed], cwd=ROOT, check=True)
+        else:
+            # Leave the verified handoff untouched when building optional companion packages.
+            feed.mkdir()
+            shutil.copyfile(release / package.name, package)
         examples = inspect_package(package)
         if (ROOT.parents[1] / ".git").exists():
             commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
             subprocess.run(["dotnet", "run", "--project", "tests/PackageProof", "-c", "Release",
                             "--", package.resolve(), commit], cwd=ROOT, check=True)
+        for _, framework in TARGETS:
+            subprocess.run(["dotnet", "build", contracts, "--no-restore", "-c", "Release", "-f", framework],
+                           cwd=ROOT, check=True)
+            runner = root / "contracts" / framework
+            shutil.copytree(ROOT / "tests/Contracts/bin/Release" / framework, runner)
+            with ZipFile(package) as archive:
+                for name in (ANALYZER, CODE_FIX):
+                    (runner / Path(name).name).write_bytes(archive.read(name))
+            subprocess.run(["dotnet", runner / "Contracts.dll"], cwd=ROOT, check=True)
+        check_body()
         for sdk, framework in TARGETS:
             consume(package, root / framework, sdk, framework, examples)
         check_snapshots(package, root, examples)

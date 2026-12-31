@@ -19,7 +19,7 @@ class ProductChecks(unittest.TestCase):
                 product = ci.directory(key)
                 self.assertTrue((product / "eng/ci.py").is_file())
                 run.assert_called_once_with([sys.executable, "eng/ci.py"], cwd=product, check=True)
-        for key in ("immutability", "rollingstatistics"):
+        for key in ("immutability", "rollingstatistics", "purity"):
             with self.subTest(key=key), patch.object(ci.subprocess, "run") as run:
                 folder = Path("release/packages")
                 ci.check(key, folder)

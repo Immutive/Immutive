@@ -136,6 +136,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
     run("dotnet", "run", "--project", "tests/PackageProof", "-c", "Release", "--", package, commit)
     with TemporaryDirectory() as directory:
         for sdk, framework in ci.TARGETS:
+            ci.check_first_use(package, Path(directory), sdk, framework, examples)
             ci.check_delivery(package, Path(directory), sdk, framework, examples)
             ci.check_shipping(package, Path(directory), sdk, framework, examples)
             ci.check_invoice(package, Path(directory), sdk, framework, examples)
@@ -177,7 +178,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
                                  text=True).strip(), target="net10.0 / net11.0"), checks=[], metrics=[], limitations=[])
     for name, evidence in (
             ("source-link", "PackageProof / embedded PDB / both DLLs"),
-            ("consumer", "DeliveryRules + ShippingRules + InvoiceRules + ReplayRules + Prevention + ValueCollections / .NET 10, 11"),
+            ("consumer", "FirstCheck + DeliveryRules + ShippingRules + InvoiceRules + ReplayRules + Prevention + ValueCollections / .NET 10, 11"),
             ("tests", "net10.0.log + net11.0.log / package DLLs"),
             ("effects", f"field.log / {result['controls']} injected effects at exact source locations")):
         data["checks"].append(dict(id=name, status="pass", evidence=evidence))
@@ -236,7 +237,7 @@ def measure(package, out, collector, pairs, baseline=None, companion=None):
         "Roslyn の1文書と続く全体の診断は、予熱3回の初回と予熱後の6編集の中央値を別に記録。"
         "コンパイルの準備は除外。割当はプロセス全体。IDE の操作時間、実行中の取消応答、一般のプロジェクトでの上限は未確認。"]
     if baseline:
-        data["limitations"].append(f"rc.2 の選定分は {prior['verified']}/{prior['total']} 件。"
+        data["limitations"].append(f"rc.4 の選定分は {prior['verified']}/{prior['total']} 件。"
             f"同じ4製品の未確認は {old['Unknown']} 件。"
             "受注例は全条件で Immutability を使用。両版で既定の重大度と例外の診断位置を確認。")
     common.check_results(data)
@@ -295,7 +296,7 @@ if __name__ == "__main__":
     parser.add_argument("--package", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--collector", default="dotnet-coverage")
-    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local rc.2 and LegacyOrders")
+    parser.add_argument("--baseline", type=Path, help="Also compare a trusted local rc.4 and LegacyOrders")
     parser.add_argument("--companion", type=Path, help="Immutive.Immutability.Analyzers.dll from 1.1.0 for --baseline")
     parser.add_argument("--pairs", type=int)
     args = parser.parse_args()

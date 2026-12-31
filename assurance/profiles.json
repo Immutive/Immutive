@@ -8,5 +8,6 @@
   "Immutive.Invariants": ["StructuralView/tests/InvariantsContracts", "不変条件・生成 / Contracts and generation", "診断・増分処理 / Diagnostics, incremental builds"],
   "Immutive.ValueCollections": ["ValueCollections/tests/Immutive.ValueCollections.Tests", "等価性・コレクション / Equality and collections", ".NET Framework・互換性・速度 / .NET Framework, compatibility, timing"],
   "Immutive.Immutability": ["Immutability/tests/Contracts", "IMM001・IMM002 / Analyzer diagnostics", "IDE・増分処理 / IDE, incremental builds"],
+  "Immutive.Purity": ["Purity/tests/Contracts", "隠れた入力・副作用・診断 / Hidden inputs, side effects and diagnostics", "未確認の呼び出し・解析の限界・ビルド負荷 / Unverified calls, analysis limits and build overhead"],
   "Immutive.RollingStatistics": ["RollingStatistics/tests/Contracts", "移動平均・標本分散・極値 / Rolling mean, sample variance and extrema", "数値精度・環境間の再現性・速度 / Numerical accuracy, reproducibility across environments, timing"]
 }

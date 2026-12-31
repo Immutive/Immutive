@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md)
 
-This trial covers E0, E1, E4 and E6 of the [organization’s quality plan](https://github.com/Immutive/Immutive/issues/39). It checks all ten candidate packages, including Immutive.RollingStatistics. Product checks, published reports and release approvals remain in effect.
+This trial covers E0, E1, E4 and E6 of the [organization’s quality plan](https://github.com/Immutive/Immutive/issues/39). It checks all eleven candidate packages, including Immutive.Purity. Product checks, published reports and release approvals remain in effect.
 
 ## Reproduce the reports
 
@@ -44,7 +44,7 @@ For an earlier candidate, the reader checks the reference format and pinned comm
 
 | Kind | Input | Evaluation scope |
 |---|---|---|
-| `candidate-v1` | One package’s current `report.json`, or its release bundle’s `quality/<ID>.json` | Checks package identity, assemblies and dependencies for ten IDs across five products. Contracts, coverage, performance, compatibility and adoption cost remain `unverified`. An included Immutability diagnostic record is checked separately against its SDK/case matrix. |
+| `candidate-v1` | One package’s current `report.json`, or its release bundle’s `quality/<ID>.json` | Checks package identity, assemblies and dependencies for eleven IDs across six products. Contracts, coverage, performance, compatibility and adoption cost remain `unverified`. An included Immutability diagnostic record is checked separately against its SDK/case matrix. |
 | `measured-source-v1` | Original measurement JSON accepted by [the unchanged v1 implementation](v1/README.md) | ValueCollections or Invariants only; required checks and measurements follow that implementation’s product rules. |
 | `measured-report-v1` | The corresponding generated `quality.json` | The same legacy scope, including its generated stage and package size. |
 

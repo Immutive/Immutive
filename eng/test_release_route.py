@@ -26,6 +26,17 @@ def passed_diagnostics(row):
 
 
 class Destinations(unittest.TestCase):
+    def test_purity_initial_release_only(self):
+        tag = "purity/v1.0.0"
+        self.assertEqual(rr.target(route.PURITY, "1.0.0", "github-release", []), tag)
+        for version, dest, known in [
+            ("1.0.0", "nuget.org", []), ("1.0.0-rc.1", "github-packages", []),
+            ("1.0.0", "github-release", [tag]), ("1.0.1", "github-release", []),
+            ("1.0.0-rc.5", "github-release", []),
+        ]:
+            with self.subTest(version=version, destination=dest, known=known), self.assertRaises(ValueError):
+                rr.target(route.PURITY, version, dest, known)
+
     def test_preview_rejected_for_every_destination(self):
         for key in route.PRODUCTS:
             for destination in rr.DESTINATIONS:
@@ -38,14 +49,14 @@ class Destinations(unittest.TestCase):
                 version = "1.2.3-" + suffix
                 with self.subTest(key=key, version=version):
                     self.assertIsNone(rr.target(key, version, "rehearsal", []))
-                    if key == route.ROLLING:
+                    if key in (route.ROLLING, route.PURITY):
                         with self.assertRaises(ValueError):
                             rr.target(key, version, "github-release", [])
                     else:
                         self.assertEqual(rr.target(key, version, "github-release", []), key + "/v" + version)
                     with self.assertRaises(ValueError):
                         rr.target(key, version, "nuget.org", [])
-                    if suffix != "rc.1" or key in (route.IMM, route.ROLLING):
+                    if suffix != "rc.1" or key in (route.IMM, route.ROLLING, route.PURITY):
                         with self.assertRaises(ValueError):
                             rr.target(key, version, "github-packages", [])
             with self.assertRaises(ValueError):
@@ -167,6 +178,7 @@ class Transfer(unittest.TestCase):
             route.INV_ID: ("StructuralView/tests/InvariantsContracts", "Contracts"),
             route.COLL: ("ValueCollections/tests/Immutive.ValueCollections.Tests", "Equality"),
             route.IMM_ID: ("Immutability/tests/Contracts", "Analyzer"),
+            "Immutive.Purity": ("Purity/tests/Contracts", "Hidden inputs"),
             "Immutive.RollingStatistics": ("RollingStatistics/tests/Contracts", "Rolling"),
         }
         rows = {row["id"]: row for group in self.entries.values() for row in group}

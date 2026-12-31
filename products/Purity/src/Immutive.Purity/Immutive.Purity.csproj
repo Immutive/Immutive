@@ -7,7 +7,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>Immutive.Purity.Analyzers</AssemblyName>
     <PackageId>Immutive.Purity</PackageId>
-    <Description>Detect hidden state and side effects in C# calculations, including constructors, getters, with expressions and LINQ projections into immutable collections. Select checks with [Pure] or [assembly: PureByDefault].</Description>
+    <Description>Find hidden inputs that change C# calculation results. Flag clock reads, mutable settings and side effects at build time. Start with one [Pure] method or check an assembly with [PureByDefault].</Description>
     <PackageProjectUrl>https://github.com/Immutive/Immutive/tree/main/products/Purity</PackageProjectUrl>
     <PackageTags>roslyn;analyzer;purity;pure;csharp;source-generator;linq;immutable</PackageTags>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -27,6 +27,9 @@
     <None Include="$(OutputPath)$(AssemblyName).dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
     <None Include="../../README.md" Pack="true" PackagePath="/" />
     <None Include="../../README.ja.md" Pack="true" PackagePath="/" />
+    <None Include="../../API.md;../../API.ja.md;../../Guide.md;../../Guide.ja.md" Pack="true" PackagePath="/" />
+    <None Include="../../tools/CheckBody/README*.md" Pack="true" PackagePath="tools/CheckBody/" />
+    <None Include="../../tests/Field/README.md;../../tests/Field/cohorts.txt" Pack="true" PackagePath="tests/Field/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>
