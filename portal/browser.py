@@ -410,6 +410,39 @@ def open_navigation(page):
         expect(menu).to_have_attribute("aria-expanded", "true")
 
 
+def check_early_locale(page, base, root, lang):
+    """Keep the first lookup.js pending until the reader has left the source page."""
+    version = read(root / "Purity/versions.json")["versions"][0]
+    if lang == "ja":
+        source, target = ("StateMachines/next/" + locale + "workflows/" for locale in ("ja/", ""))
+        section = "#run"
+    else:
+        source, target = ("Purity/" + prefix(version) + locale + "guide/" for locale in ("", "ja/"))
+        section = "#exceptions-and-stack-traces"
+    held = []
+    page.route(base + "lookup.js", lambda route: held.append(route), times=1)
+    try:
+        with page.expect_request(base + "lookup.js"):
+            page.goto(base + source + section, wait_until="commit")
+        switch = page.locator("#locale-switch")
+        expect(switch).to_be_visible()
+        expect(switch).to_have_js_property("href", base + target + section)
+        if not held or page.evaluate("document.readyState") == "complete":
+            raise AssertionError("Language switch was not tested during loading")
+        if lang == "en":
+            # The reader can move to another section while the script is still pending.
+            section = "#find-a-hidden-input-in-a-helper"
+            page.locator(f'.toc a[href="{section}"]').click()
+            expect(switch).to_have_js_property("href", base + target + section)
+        switch.click()
+    finally:
+        for route in held:
+            route.abort()
+    expect(page).to_have_url(base + target + section)
+    expect(page.locator(section)).to_be_in_viewport()
+    print(f"Verified language switch while loading {source}{section}")
+
+
 def check_quality(page, overview, lang):
     open_navigation(page)
     page.locator('#primary > a[href$="#quality"]').click()
@@ -684,6 +717,8 @@ def run(root, screens, published=False, candidates=False):
                     if candidates:
                         check_candidates(page, base, root, lang)
                     else:
+                        if (width, lang) in ((390, "ja"), (1280, "en")):
+                            check_early_locale(page, base, root, lang)
                         check_portal(page, base, root, lang, screens)
                         check_search(page, base, root, lang, screens)
                         if has_sv(root):

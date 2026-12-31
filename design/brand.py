@@ -100,6 +100,15 @@ def icon(name, size=18):
             f'stroke-linejoin="round">{paths[name]}</svg>')
 
 
+# Run next to the link. A reader can switch languages before deferred bundles arrive.
+LOCALE_SCRIPT = """<script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>"""
+
+
 def header(lang, identity, navigation, alternate, version="", github=""):
     """Identity, navigation and version are trusted component markup. Escape URLs here."""
     ja = lang == "ja"
@@ -113,7 +122,7 @@ def header(lang, identity, navigation, alternate, version="", github=""):
 <div class="tools">
 <button id="search-open" aria-label="{search}">{icon("search")}<span>{search}</span><kbd>/</kbd></button>
 {version}
-<a id="locale-switch" href="{escape(str(alternate))}" hreflang="{other}" lang="{other}">{icon("globe")}{"EN" if ja else "日本語"}</a>
+<a id="locale-switch" href="{escape(str(alternate))}" hreflang="{other}" lang="{other}">{icon("globe")}{"EN" if ja else "日本語"}</a>{LOCALE_SCRIPT}
 {git}
 <button id="menu" aria-controls="primary" aria-expanded="false" aria-label="{"メニュー" if ja else "Menu"}">{icon("menu",21)}</button>
 </div></div></header>"""

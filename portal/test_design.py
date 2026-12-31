@@ -52,6 +52,9 @@ class DesignTests(unittest.TestCase):
                         self.assertIn('href="../../portal.css"', html)
                     else:
                         self.assertIn('id="locale-switch"', html)
+                        self.assertEqual(html.count(brand.LOCALE_SCRIPT), 1)
+                        self.assertTrue(html.split('id="locale-switch"', 1)[1].split("</a>", 1)[1]
+                                        .startswith(brand.LOCALE_SCRIPT))
                     self.assertIn('id="main"', html)
                     if {"v", "next"}.intersection(page.relative_to(site).parts):
                         self.assertIn('id="version"', html)

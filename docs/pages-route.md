@@ -20,6 +20,8 @@ Purity offers a [stable guide](https://immutive.github.io/Immutive/Purity/) and 
 
 For the four StructuralView and five ValueCollections releases that predate the monorepo, use [GitHub Releases](https://github.com/Immutive/Immutive/releases) for the original notes and downloads. [Release discovery](../portal/releases_index.py) checks their tags against the [archive commits](../eng/provenance.json) that omit only the retired workflows and excludes them from the site’s version list and redirects. A moved tag stops the build.
 
+The language link keeps the current URL fragment as soon as the header appears. It also tracks section changes while the search script loads. For older builds, assembly adds the same small script to the shared header of the staged copy. Tagged sources, stored archives, guide text and downloads stay intact.
+
 ## Triggers
 
 The [integration workflow](../.github/workflows/integration.yml) builds the site and passes the checked project to the [reusable Pages workflow](../.github/workflows/pages-route.yml). **A manual run on main can deploy to production.** Use a pull request or a local build for review only.
