@@ -60,6 +60,35 @@ public sealed class AnalysisSession
         return next;
     }
 
+    // Preparation is explicit and optional. Do the expensive binding on a host
+    // worker before a deadline-bound query. This only caches the translated body.
+    /// <summary>Bind one entry point without deriving facts. Uses caller cancellation, no query budget.</summary>
+    public bool TryPrepareMethod(string method, out string? reason, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            GetBody(method, source == null, false, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            reason = null;
+            return true;
+        }
+        catch (Exception error) when (error is Unsupported or BadImageFormatException or OverflowException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            reason = error.Message;
+            return false;
+        }
+    }
+
+    private Body GetBody(string key, bool il, bool external, CancellationToken token)
+    {
+        if (!external && bodies.TryGetValue((key, il), out var known)) return known;
+        var body = il ? module?.Resolve(key, token, external) : source?.Resolve(key, token);
+        if (body == null) throw new Unsupported(il && moduleError != null ? moduleError : $"Missing implementation: {key}");
+        return bodies[(key, il)] = body;
+    }
+
     /// <summary>Queries source if present, otherwise IL. No arbitrary fallback for missing definitions.</summary>
     public Summary Analyze(string method, CancellationToken cancellationToken = default) =>
         Cached(method, cancellationToken, cache) ??
@@ -91,11 +120,17 @@ public sealed class AnalysisSession
         where T : IConclusion
     {
         var start = Stopwatch.GetTimestamp();
+        // Forward deadlines to work done inside Roslyn. Charge still enforces
+        // elapsed time during synchronous operations without a token boundary.
+        using var timeout = options.TimeLimit is { TotalMilliseconds: > 0 and <= 4294967294 }
+            ? CancellationTokenSource.CreateLinkedTokenSource(cancellationToken) : null;
+        if (timeout != null) timeout.CancelAfter(options.TimeLimit!.Value);
+        var queryToken = timeout?.Token ?? cancellationToken;
         long remaining = options.WorkLimit;
         var active = new HashSet<(string, bool)>();
         void Charge(int work)
         {
-            cancellationToken.ThrowIfCancellationRequested();
+            queryToken.ThrowIfCancellationRequested();
             if ((remaining -= work) < 0) throw new Unsupported("Work limit");
             if (options.TimeLimit is { } limit && Stopwatch.GetElapsedTime(start) >= limit)
                 throw new Unsupported("Time limit");
@@ -104,11 +139,8 @@ public sealed class AnalysisSession
         Body Load(string key, bool il, bool external = false)
         {
             Charge(1);
-            if (!external && bodies.TryGetValue((key, il), out var known)) return known;
-            var body = il ? module?.Resolve(key, cancellationToken, external) : source?.Resolve(key, cancellationToken);
-            if (body == null) throw new Unsupported(il && moduleError != null ? moduleError : $"Missing implementation: {key}");
+            var body = GetBody(key, il, external, queryToken);
             Charge(0);
-            bodies[(key, il)] = body;
             return body;
         }
 
@@ -155,8 +187,14 @@ public sealed class AnalysisSession
         }
 
         try { return Visit(method, source == null); }
+        catch (OperationCanceledException) when (queryToken.IsCancellationRequested)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return unknown(method, "Time limit");
+        }
         catch (Exception error) when (error is Unsupported or BadImageFormatException or OverflowException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return unknown(method, error.Message);
         }
     }

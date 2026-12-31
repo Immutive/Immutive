@@ -65,6 +65,8 @@ Console.WriteLine(twice.CoversAllInt32); // Refuted
 - `Compare(other, Observe.Return | Observe.Exception | Observe.ExternalState)` はアクセス履歴を除いた等価性を調べる。既定では履歴も比較する。`Project` は独自の領域で出口をまとめる。[例](checks/Program.cs) は書き込み回数の上限を求める。
 - `AnalysisOptions.Interactive` は 2,000 作業単位と 100 ms、既定の `Offline` は 50,000 単位。時間は協調的に検査し、Roslyn 呼び出しの途中での中断は保証しない。セッションは単一利用者用。`Update` には新しい入力をすべて渡し、変更後の問い合わせでも失効を確認する。
 
+初回に時間がかかる場合は、ホストの作業スレッドで `session.TryPrepareMethod("Usage.F", out var reason, cancellationToken)` を先に呼べる。事前処理には問い合わせの時間・作業量制限を使わず、呼出し側のキャンセルを使う。成功が表すのは入口メソッドの変換まで。依存先や性質は、その後の `Analyze` / `AnalyzeAffine` で確認する。タイムアウト後に同じ予算で再試行しても再び時間切れになることがある。準備と問い合わせは同時に行わない。
+
 ## 検査
 
 このディレクトリで `dotnet run --project checks -c Release` を実行する。独立の仕様モデルは Linux と libz3.so.4 で `python3 checks/check_model.py`。Z3 はライブラリの実行時依存に含まれない。[検証記録](report.ja.md) に再現手順と適用限界を示す。

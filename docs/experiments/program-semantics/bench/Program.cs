@@ -8,7 +8,7 @@ using Microsoft.CodeAnalysis.Text;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 int count = args.Length > 0 ? int.Parse(args[0]) : 1000;
 int rounds = args.Length > 1 ? int.Parse(args[1]) : 4;
-if (count < 1 || rounds < 1 || args.Length > 2) throw new ArgumentException("Expected positive method count and rounds");
+if (count < 1 || rounds < 1 || args.Length > 3) throw new ArgumentException("Expected positive method count and rounds");
 
 var indices = Enumerable.Range(0, count);
 string leaves = "public static class Leaves {\n" + string.Concat(indices.Select(i =>
@@ -27,6 +27,39 @@ Console.WriteLine($"Runtime {Environment.Version} / Roslyn {typeof(CSharpCompila
 Console.WriteLine($"{count} independent + one Step + {count} callers, rounds={rounds}");
 Console.WriteLine("phase\tms\tthread_alloc_B\tprocess_alloc_B\tmanaged_delta_B");
 var initial = Measure("parse+create", () => Compile(leaves, step, callers));
+if (args.Length == 3)
+{
+    // Each process measures one first-use environment. Include the cost of
+    // optional preparation separately. Repeating a timeout may fail again.
+    const string entry = "Calls.F0";
+    if (args[2] is not ("interactive" or "diagnosed" or "prepared"))
+        throw new ArgumentException("Expected interactive, diagnosed or prepared");
+    var session = new AnalysisSession(initial, options: AnalysisOptions.Interactive);
+    if (args[2] == "diagnosed")
+        Validate(Measure("diagnostics", () => initial.GetDiagnostics()).Length == 0, "diagnostics");
+    if (args[2] == "prepared")
+        Validate(Measure("prepare", () => session.TryPrepareMethod(entry, out _)), "preparation");
+    var results = new List<Summary>();
+    for (int i = 1; i <= rounds; i++)
+    {
+        var result = Measure("query-" + i, () => session.Analyze(entry));
+        Console.WriteLine($"# {i} {result.Reason ?? "complete"}");
+        if (!result.Complete)
+            Validate(result.Reason == "Time limit" && result.Exits.IsEmpty, "incomplete");
+        results.Add(result);
+    }
+    // Simulate returning to a background worker after an interactive timeout.
+    Validate(Measure("recover", () => session.TryPrepareMethod(entry, out _)), "recovery");
+    var recovered = Measure("after-recovery", () => session.Analyze(entry));
+    Console.WriteLine($"# recovered {recovered.Reason ?? "complete"}");
+    results.Add(recovered);
+    var offline = Measure("offline", () => new AnalysisSession(initial).Analyze(entry));
+    Validate(offline.Complete && offline.Evaluate([41]).ReturnValue == 42, "offline");
+    foreach (var result in results)
+        Validate(result.Complete ? result.Compare(offline).Verdict == Verdict.Proved :
+            result.Reason == "Time limit" && result.Exits.IsEmpty, "offline comparison");
+    return;
+}
 var first = Measure("cold-first", () => Analyze(new AnalysisSession(initial), ["Calls.F0"]));
 Validate(first.Session.Computed == 2 && first.Results[0].Evaluate([41]).ReturnValue == 42, "cold-first");
 // New session over the same (now bound) Compilation, then the cached queries.

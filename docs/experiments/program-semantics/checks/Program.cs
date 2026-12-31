@@ -411,6 +411,38 @@ foreach (var test in new[] { new AnalysisSession(together),
         test.AnalyzeAffine("Entry.G").Evaluate([4]) == 7, "namespace identity");
 Console.WriteLine("Passed synthesized initializer, reference assembly and escaped namespace checks.");
 
+foreach (var test in new[] { new AnalysisSession(source), new AnalysisSession(client, image),
+    new AnalysisSession(implementation: Emit(source)) })
+{
+    Require(test.TryPrepareMethod("Usage.F", out var reason) && reason == null &&
+        test.Retained == 0 && test.Computed == 0, reason ?? "only prepare the caller");
+    Require(test.Analyze("Usage.F").Compare(summary).Verdict == Verdict.Proved, "prepared binding");
+    Require(!test.TryPrepareMethod("Invalid.Method", out var missing) && missing != null, "missing entry");
+    using var canceled = new CancellationTokenSource();
+    canceled.Cancel();
+    try
+    {
+        test.TryPrepareMethod("Usage.F", out _, canceled.Token);
+        throw new Exception("prepared lookup skipped cancellation");
+    }
+    catch (OperationCanceledException e) when (e.CancellationToken == canceled.Token) { }
+}
+var callerOnly = new AnalysisSession(client);
+Require(callerOnly.TryPrepareMethod("Usage.F", out _) && !callerOnly.Analyze("Usage.F").Complete,
+    "binding the caller cannot establish the callee");
+var preparedGroup = new AnalysisSession(group);
+Require(preparedGroup.TryPrepareMethod("Group.A", out _) &&
+    preparedGroup.AnalyzeAffine("Group.A").Evaluate([2]) == 7 &&
+    preparedGroup.Update(replaceGroup).AnalyzeAffine("Group.A").Evaluate([2]) == 11, "edited callee");
+foreach (var limit in new[] { new AnalysisOptions(0), new AnalysisOptions(TimeLimit: TimeSpan.Zero) })
+{
+    var limited = new AnalysisSession(group, options: limit);
+    string expected = limit.WorkLimit == 0 ? "Work limit" : "Time limit";
+    Require(limited.TryPrepareMethod("Group.A", out _) && limited.Analyze("Group.A").Reason == expected &&
+        limited.AnalyzeAffine("Group.A").Reason == expected && limited.Retained == 0, "budget after preparation");
+}
+Console.WriteLine("Passed preparation, canceled lookup, missing callees and budget controls.");
+
 sealed class WriteLimit : IExitDomain<int>
 {
     public int Abstract(Exit exit) => exit.Accesses.Count(a => a.Write);

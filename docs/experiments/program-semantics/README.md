@@ -65,6 +65,8 @@ Supported operations center on static int methods, int and ref int parameters, l
 - `Compare(other, Observe.Return | Observe.Exception | Observe.ExternalState)` excludes access history. The default includes it. `Project` folds exits into a custom domain. The [example](checks/Program.cs) bounds writes.
 - `AnalysisOptions.Interactive` allows 2,000 units and 100 ms. The default `Offline` allows 50,000 units. Timeouts are cooperative and can overshoot during Roslyn calls. Use one consumer per session. Pass the entire next snapshot to `Update` for on-demand revalidation.
 
+If the first query is too slow, call `session.TryPrepareMethod("Usage.F", out var reason, cancellationToken)` on a host worker before querying. This preparatory step uses caller cancellation and runs outside the query budget. Success means the entry method was translated. Check the result of `Analyze` or `AnalyzeAffine` for unresolved callees and properties. Retrying with the same budget can time out again. Never run preparation and queries concurrently on one session.
+
 ## Checks
 
 Run `dotnet run --project checks -c Release` here. On Linux with libz3.so.4, run `python3 checks/check_model.py` to check an independent specification model. The library has no runtime dependency on Z3. The [research report in Japanese](report.ja.md) describes the checks and limits.

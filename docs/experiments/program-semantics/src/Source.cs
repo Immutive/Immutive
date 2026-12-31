@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using System.Text.Json;
+using System.Runtime.InteropServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -70,8 +70,36 @@ internal sealed class Source(CSharpCompilation compilation)
         lower.Emit(block);
         bool[] refs = method.Parameters.Select(p => p.RefKind == RefKind.Ref).ToArray();
         // Include resolved bindings, checked flags, argument shapes and locations in validation.
-        byte[] encoding = JsonSerializer.SerializeToUtf8Bytes(new { key, refs, lower.LocalCount, lower.Code });
-        return new(key, Convert.ToHexStringLower(SHA256.HashData(encoding)), refs, lower.LocalCount, [.. lower.Code]);
+        var code = lower.Code.ToArray();
+        return new(key, Fingerprint(key, refs, lower.LocalCount, code), refs, lower.LocalCount, code);
+    }
+
+    // This is a session-local fingerprint. Frame all strings by code unit count
+    // (including null vs empty) and include every field of every lowered operation.
+    private static string Fingerprint(string key, bool[] refs, int locals, Instruction[] code)
+    {
+        using var stream = new MemoryStream();
+        using var output = new BinaryWriter(stream);
+        void WriteText(string? value)
+        {
+            output.Write(value?.Length ?? -1);
+            if (value != null) output.Write(MemoryMarshal.AsBytes(value.AsSpan()));
+        }
+        WriteText(key);
+        output.Write(refs.Length);
+        foreach (bool r in refs) output.Write(r);
+        output.Write(locals);
+        output.Write(code.Length);
+        foreach (var op in code)
+        {
+            output.Write((int)op.Code);
+            WriteText(op.Location);
+            output.Write(op.Operand);
+            WriteText(op.Target);
+            WriteText(op.Shape);
+            WriteText(op.Assembly);
+        }
+        return Convert.ToHexStringLower(SHA256.HashData(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
     }
 
     private static void Check(IMethodSymbol m)
