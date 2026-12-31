@@ -39,6 +39,8 @@ def verify_package(key):
 if __name__ == "__main__":
     product = os.environ["PRODUCT"]
     if product == STATE_MACHINES:
+        # Retain the isolated source build comparison. Only the integrated assembly is exercised below.
+        subprocess.run([sys.executable, "-B", "verify.py", "--rebuild-only"], cwd=directory(product), check=True)
         # Exercise the release settings on both runners, without uploading a package.
         with TemporaryDirectory() as tmp:
             feed = Path(tmp)

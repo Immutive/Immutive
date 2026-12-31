@@ -246,6 +246,8 @@ def measure(folder, dll):
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--rebuild-only", action="store_true",
+                      help="Only compare isolated source builds when the consumer tests run separately")
     args.add_argument("--package", type=Path, help="Use this local .nupkg instead of building one")
     args.add_argument("--output", type=Path, help="Copy the verified package into this folder")
     args.add_argument("--upgrade-from", type=Path, help="Also run a trusted local beta.1, rc.3 or rc.4 writer and the migrated client")
@@ -253,6 +255,8 @@ def main():
     args.add_argument("--z3", help="Also check symbolic claims and all exported replay decisions with Z3")
     args.add_argument("--repo", type=Path, help="Also check the samples with the analyzers in this Immutive checkout")
     options = args.parse_args()
+    if options.rebuild_only and any(value for key, value in vars(options).items() if key != "rebuild_only"):
+        args.error("--rebuild-only cannot be combined with package or consumer checks")
     if options.measure and not sys.platform.startswith("linux"):
         args.error("Storage benchmarks require Linux and SQLite.")
     with TemporaryDirectory() as temp:
@@ -279,6 +283,8 @@ def main():
         binary = inspect_package(package)
         if options.package is None:
             check_rebuild(work, package, binary)
+            if options.rebuild_only:
+                return
         check_readmes(work.parent / "standalone", package, binary)
         check_unpacked(work.parent / "unpacked", package, binary)
         upgraded = build(work / "tests/Upgrade", "Upgrade", binary)
