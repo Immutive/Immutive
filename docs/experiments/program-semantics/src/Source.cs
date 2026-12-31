@@ -39,7 +39,11 @@ internal sealed class Source(CSharpCompilation compilation)
         if (separator < 1) return null;
         var type = compilation.Assembly.GetTypeByMetadataName(key[..separator]);
         if (type == null) return null;
-        if (type.GetMembers(key[(separator + 1)..]) is not [IMethodSymbol method])
+        var selector = MethodSelector.Parse(key[(separator + 1)..]);
+        var members = type.GetMembers(selector.Name);
+        if (selector.Parameters != null)
+            members = [.. members.OfType<IMethodSymbol>().Where(selector.Matches)];
+        if (members is not [IMethodSymbol method])
             throw new Unsupported($"{key}: missing or ambiguous source method");
         Check(method);
         if (!type.StaticConstructors.IsEmpty)
@@ -192,6 +196,8 @@ internal sealed class Source(CSharpCompilation compilation)
                     var key = (ns.IsGlobalNamespace ? "" : ns.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) + ".")
                               + callee.ContainingType.MetadataName + "." + callee.MetadataName;
                     bool local = SymbolEqualityComparer.Default.Equals(callee.ContainingAssembly, compilation.Assembly);
+                    if (!local || callee.ContainingType.GetMembers(callee.Name).Length > 1)
+                        key = MethodSelector.Qualify(key, callee.Parameters.Select(p => p.RefKind == RefKind.Ref));
                     Code.Add(new(Op.Call, site, Target: key,
                         Shape: new string(callee.Parameters.Select(p => p.RefKind == RefKind.Ref ? 'r' : 'v').ToArray()),
                         Assembly: local ? null : callee.ContainingAssembly.Identity.GetDisplayName()));

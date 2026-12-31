@@ -322,6 +322,54 @@ Require(changedCost.Coefficients.SequenceEqual([6]) && cost.Compare(changedCost)
 Require(!pricing.Update(bill).AnalyzeAffine("Bill.Cost").Complete, "withdrawn IL dependency");
 Console.WriteLine("Passed modular arithmetic, substitution, mutation and invalidation.");
 
+const string overloads = """
+public static class Group
+{
+    public static int K(int x) => unchecked(x * 3 + 1);
+    private static int K(ref int x) { x = checked(x + 1); return x; }
+    public static int K(int x, int y) => unchecked(x - y);
+    public static int K<T>(int x) => -17;
+    public static int K(long x) => 17;
+    public static int K() => K(2);
+    public static int A(int x) => K(x);
+    public static int B(int x) => K(ref x);
+    public static int D(int x) => K(x, x);
+    public static int Only<T>(int x) => 1;
+}
+""";
+var group = Compile(overloads, "GroupLibrary");
+var bySource = new AnalysisSession(group);
+foreach (var test in new[] { bySource, new AnalysisSession(implementation: Emit(group)),
+    new AnalysisSession(implementation: Emit(group.WithOptions(group.Options.WithOptimizationLevel(OptimizationLevel.Debug)))) })
+{
+    Require(!test.Analyze("Group.K").Complete && !test.AnalyzeAffine("Group.K").Complete, "ambiguous name");
+    Require(!test.Analyze("Group.Only(int)").Complete && !test.AnalyzeAffine("Group.K(ref int,int)").Complete,
+        "no match");
+    var byReference = test.Analyze("Group.K(ref int)");
+    Require(byReference.Complete && byReference.Evaluate([3]).ReturnValue == 4 &&
+        byReference.ExternalWrites == Frequency.May && byReference.Evaluate([int.MaxValue]).Overflow,
+        byReference.Reason ?? "ref overload");
+    Require(test.AnalyzeAffine("Group.K(int)").Evaluate([3]) == 10 &&
+        test.AnalyzeAffine("Group.K(int,int)").Evaluate([3, 2]) == 1 &&
+        test.AnalyzeAffine("Group.K()").Evaluate([]) == 7, "value overloads");
+    Require(test.AnalyzeAffine("Group.A").Evaluate([6]) == 19 &&
+        test.AnalyzeAffine("Group.D").Evaluate([6]) == 0, "bound overloads");
+    var through = test.Analyze("Group.B");
+    Require(through.Throws == Frequency.May && through.ExternalWrites == Frequency.Never &&
+        through.Dependencies.Any(d => d.Method == "Group.K(ref int)"), "private overloaded dependency");
+}
+var replaceGroup = Compile(overloads.Replace("x * 3", "x * 5"), "GroupLibrary");
+var reselected = bySource.Update(replaceGroup);
+Require(reselected.AnalyzeAffine("Group.A").Evaluate([6]) == 31 &&
+    ReferenceEquals(reselected.Analyze("Group.B"), bySource.Analyze("Group.B")), "independent overload edits");
+var externalGroup = Compile("public static class Use { public static int A(int x) => Group.K(x); }",
+    "UseGroup", MetadataReference.CreateFromImage(Emit(group)));
+var groupSession = new AnalysisSession(externalGroup, Emit(group));
+Require(groupSession.AnalyzeAffine("Use.A").Evaluate([2]) == 7, "external overloaded call");
+var hidden = Compile(overloads.Replace("public static int K(int x)", "private static int K(int x)"), "GroupLibrary");
+Require(!groupSession.Update(externalGroup, Emit(hidden)).AnalyzeAffine("Use.A").Complete, "private replacement");
+Console.WriteLine("Passed exact signature selection, unresolved overloads and selective invalidation.");
+
 sealed class WriteLimit : IExitDomain<int>
 {
     public int Abstract(Exit exit) => exit.Accesses.Count(a => a.Write);

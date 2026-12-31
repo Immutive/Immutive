@@ -1,0 +1,39 @@
+# SDK 同梱 OSS の実装 DLL でどこまで判定できるか
+
+**名前のみの問い合わせでは通常 IL の 95,601 メソッド中、署名等で絞った 48 件に対して `Analyze` は 3 件、`AnalyzeAffine` は 2 件を判定した。** 同じ減算の実装が 2 DLL に含まれるため、判定できた処理は実質 2 種類と 1 種類。対象範囲は狭い。
+
+.NET SDK 10.0.405 Linux x64 のコンパイラー、ビルド、端末表示、パッケージ、JSON 処理から、SDK 内で同名の通常 IL と ReadyToRun（RTR ヘッダーを確認）が得られる実装を選んだ。候補が見つかった DLL を含む探索的な標本。別ビルドや別 TFM があり、対は同じ意味を保証しない。対象 DLL の再コンパイルや対象メソッドの実行は行わない。
+
+| DLL | 通常 IL の全 MethodDef | 候補 | Analyze | AnalyzeAffine |
+|---|---:|---:|---:|---:|
+| Microsoft.CodeAnalysis | 19,741 | 21 | 1 | 1 |
+| Microsoft.CodeAnalysis.CSharp | 44,420 | 1 | 0 | 0 |
+| Microsoft.Build | 14,320 | 21 | 1 | 1 |
+| Spectre.Console | 3,571 | 3 | 1 | 0 |
+| NuGet.Packaging | 3,930 | 1 | 0 | 0 |
+| NuGet.Protocol | 5,406 | 1 | 0 | 0 |
+| Newtonsoft.Json | 4,213 | 0 | 0 | 0 |
+
+[計測コード](Program.cs) は PEReader で非入れ子・非総称型の通常の静的メソッドから、本体があり戻りが int、引数が int または ref int の候補を列挙する。引数なし、同名のオーバーロード、型初期化のある場合も残す。通常 IL ではメソッドの可視性が Public 17、Private 21、Assembly 10。型の公開性は問わない。両 API に同じバイト列、同じ順序、別セッション、Offline 50,000 単位、信頼契約なしで問い合わせた。
+
+- 通常 IL の未確認は 45/48（93.75%）と 46/48（95.83%）。共通する最初の理由は型初期化 24、未対応命令 14、オーバーロード 4、例外処理 2、外部または総称呼出し 1。アフィン解析はさらに分岐 1。唯一の ref 候補もオーバーロードで未確認。
+- ReadyToRun は 95,470 メソッド中 48 候補すべてで両 API が画像形式を理由に拒否した。署名等で外れたものは未確認率の分母に含めない。
+- [CalculateOffsetMask](https://github.com/dotnet/dotnet/blob/13555f31c663b9fca05fc48a172e8be68c334d5c/src/roslyn/src/Dependencies/Collections/Internal/SegmentedArrayHelper.cs#L154-L158) の実装 IL は `02 17 59 2A`。Debug.Assert のない本体は最小値で最大値に折り返す。通常解析の 2 出口とアフィン解析の係数 1・定数 −1 を、各 DLL で int の両端、両端の内側、−1、0、1 の 7 値と照合した。
+- [Spectre.Console 0.54.0 の Clamp](https://github.com/spectreconsole/spectre.console/blob/0.54.0/src/Spectre.Console/Extensions/Int32Extensions.cs#L5-L17) は下限以下を先に検査し、次に上限以上を検査する。最初の期待式で下限を厳密不等号にしたため、境界を逆転した入力で不一致が出た。原典と `bgt.s`、`blt.s` に照らして期待式を訂正し、`Clamp(1, 1, -1) == 1` を固定した。通常解析は 3 出口。上記 7 値の直積 343 件で一致した。
+- 判定した例では外部への読取り・書込み・例外がないことも照合した。この有限照合での誤保証は 0 件。警告は生成せず、誤警告率や未知の処理の正しさ、他製品に対する優位性は評価していない。
+
+## 型を明示した追試
+
+単純名が曖昧だった 4 件に限り、メタデータから得た引数型を明示して再度問い合わせた。引数を省いたときは従来どおり未確認にする。シグネチャの型と参照の順序に加え、総称かどうか、呼出し規約、可視性、初期化と実装を検査する。混在時は参照側で一意に解決した公開メソッドと一致することを要求する。
+
+- Roslyn の [Combine(int, int)](https://github.com/dotnet/dotnet/blob/13555f31c663b9fca05fc48a172e8be68c334d5c/src/roslyn/src/Compilers/Core/Portable/InternalUtilities/Hash.cs#L18-L24) はアフィン解析で係数 1、−1,521,134,295、定数 0。原典の式から独立に Int64 で計算し 7² 入力と照合した。通常解析の差分制約では一般の定数倍が未確認のまま残る。
+- 残り 3 件の理由は CountBits の呼出先の引数型、Align のビット反転、GetOrStore の外部呼出し。名前だけを使う場合からアフィン解析で 1 件増え、両解析を選んで判定できる通常 IL の候補は延べ 4/48、未確認は 44/48 となった。ReadyToRun の未確認は変わらない。
+
+## 再現
+
+実験ルートで SDK のバージョン別ディレクトリを指定する。標準出力は各ファイルの相対パス、版、SHA-256、件数と未確認の内訳。標準エラーはメタデータトークン、各判定と理由、判定できた本体の IL。追加の解析ツールは不要。
+
+```sh
+dotnet build corpus/Corpus.csproj -c Release
+dotnet corpus/bin/Release/net10.0/Corpus.dll "$DOTNET_ROOT/sdk/10.0.405" > images.tsv 2> methods.tsv
+```

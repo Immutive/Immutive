@@ -46,7 +46,8 @@ internal sealed class IlModule
 
         int separator = key.LastIndexOf('.');
         if (separator <= 0) return null;
-        string typeName = key[..separator], methodName = key[(separator + 1)..];
+        string typeName = key[..separator];
+        var selector = MethodSelector.Parse(key[(separator + 1)..]);
         foreach (var handle in md.TypeDefinitions)
         {
             token.ThrowIfCancellationRequested();
@@ -55,7 +56,8 @@ internal sealed class IlModule
             MethodDefinitionHandle selected = default;
             foreach (var candidate in type.GetMethods())
             {
-                if (!md.StringComparer.Equals(md.GetMethodDefinition(candidate).Name, methodName)) continue;
+                var declaration = md.GetMethodDefinition(candidate);
+                if (!md.StringComparer.Equals(declaration.Name, selector.Name) || !selector.Matches(md, declaration)) continue;
                 if (!selected.IsNil) throw new Unsupported($"{key}: overloaded method");
                 selected = candidate;
             }
@@ -88,6 +90,9 @@ internal sealed class IlModule
         if (type.IsNested || name.Contains('.')) throw new Unsupported($"{location}: unsupported call target");
         string key = $"{TypeName(md, type)}.{name}";
         var byRef = Parameters(md, method, location);
+        if (type.GetMethods().Any(other => other != (MethodDefinitionHandle)handle &&
+            md.StringComparer.Equals(md.GetMethodDefinition(other).Name, name)))
+            key = MethodSelector.Qualify(key, byRef);
         return new Instruction(Op.Call, location, Target: key, Shape: new string(byRef.Select(r => r ? 'r' : 'v').ToArray()));
     }
 
