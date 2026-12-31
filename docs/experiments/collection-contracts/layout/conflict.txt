@@ -1,0 +1,1 @@
+SCRATCH/Study.A.PinnedHost-1.0.0/Study.A.PinnedHost.csproj : error NU1608: Warning As Error: Detected package version outside of dependency constraint: Study.A.Value 1.0.0 requires Study.A.Contracts (>= 1.0.0 && < 2.0.0) but version Study.A.Contracts 2.0.0 was resolved.

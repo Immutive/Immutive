@@ -1,0 +1,12 @@
+PASS .NET 10.0.16: 926 snapshots checked, 977 invalid operations rejected
+Positions before and after correction: 5, 4
+Matches from 1 to 1.0625: 1
+Matches from 1 to 1.0625: 0
+Matches from 60 to 72: 3
+Matches from 60 to 60: 2
+PASS .NET 11.0.1: 926 snapshots checked, 977 invalid operations rejected
+Positions before and after correction: 5, 4
+Matches from 1 to 1.0625: 1
+Matches from 1 to 1.0625: 0
+Matches from 60 to 72: 3
+Matches from 60 to 60: 2

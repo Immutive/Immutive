@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Queries/**/*.cs" />
+    <ProjectReference Include="Queries/Queries.csproj" />
+    <ProjectReference Include="../src/Immutive.SemanticCollections/Immutive.SemanticCollections.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,4 @@
+10.0.16 consumer refs: Immutive.Collections.Abstractions, netstandard
+Matches 3, 3, 2. Rejected wrong order, recovered. 121 score queries matched.
+11.0.1 consumer refs: Immutive.Collections.Abstractions, netstandard
+Matches 3, 3, 2. Rejected wrong order, recovered. 121 score queries matched.

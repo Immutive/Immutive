@@ -1,0 +1,8 @@
+10 Consumer OK
+10 AccidentalDependency CS0234
+10 Misuse CS0029,CS1061,CS1503
+10 Corrected OK
+11 Consumer OK
+11 AccidentalDependency CS0234
+11 Misuse CS0029,CS1061,CS1503
+11 Corrected OK

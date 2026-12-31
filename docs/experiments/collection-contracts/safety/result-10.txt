@@ -1,0 +1,7 @@
+.NET 10.0.16
+Bids: numeric endpoints used directly give -2, comparer order gives 4.
+Regenerating a slice from its rounded head gives +8, indexer gives +6.
+Equal contents, different update policies: rejected tie vs accepted tie.
+Orders: 2 tied by amount, 1 equal by record.
+Three wrong counts reproduced: false upper cut, alias mutation, comparer mutation.
+PASS 425 snapshots, 8644 cuts, 105419 intervals, 2554 rejections
