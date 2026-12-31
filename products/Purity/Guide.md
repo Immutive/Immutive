@@ -95,7 +95,7 @@ The analyzer checks the resolved .NET core library method and inspects its argum
 
 | Operation | Conditions |
 |---|---|
-| Strings | Supports string-only `+`, `==`, `!=`, `??`, `string.Empty`, `Length`, `IsNullOrEmpty`, `IsNullOrWhiteSpace` and `Concat` with two to four strings. Implicit numeric formatting and `ToUpper()` remain unverified. |
+| Strings | Supports string-only `+`, `==`, `!=`, `??`, `string.Empty`, `Length`, `IsNullOrEmpty`, `IsNullOrWhiteSpace` and `Concat` with two to four strings. `ToUpper()` depends on the current culture and produces PURE001. Use `ToUpperInvariant()` when that matches your requirements. Implicit numeric formatting can remain unverified. |
 | Comparison | Supports two-string `string.CompareOrdinal` and static `string.Equals`. The latter also accepts a third argument proven to be `Ordinal` or `OrdinalIgnoreCase`. |
 | Integers | Supports `Math.Min`, `Max`, `Abs` and `Clamp` on matching int or long inputs. `Abs` produces PURE002 if the minimum value is possible. For int, widen first with `Math.Abs((long)x)`. For `Clamp`, establish `min <= max` with constants, a comparison, short-circuiting or an early return. |
 
@@ -665,6 +665,12 @@ public static class Shipping
 
 ## Upgrade notes
 
+### From 1.0.0 to 1.1.0-alpha.1
+
+Restore the new package and review new PURE001 warnings before enabling errors in CI. A call to `TimeProvider.System.GetUtcNow()` now reports PURE001 even in a method with an unverified input. Pass the time into the calculation. A caller-supplied `TimeProvider` can return a fixed time and remains unverified. The same distinction applies to timestamps and local time. Reads of file metadata, random path names and process settings such as `Environment.ProcessorCount` can also trigger PURE001.
+
+`Math.Sign(int)`, `BitOperations.PopCount(uint)`, ASCII character tests and `(text ?? "").PadLeft(4, '0')` can now pass without an assumption. `Math.Sign(double)` can throw on NaN and reports PURE002. A variable padding width can be negative. For string replacement, use a nonempty literal search string and ordinal comparison. `StartsWith(string)`, `int.Parse(string)` and `double.ToString()` use the current culture and can produce PURE001. Use `StringComparison.Ordinal` or `CultureInfo.InvariantCulture` if appropriate. An unknown comparison mode can still produce PURE003. The analyzer checks the resolved overload and its arguments. An effect inside an argument still produces PURE001.
+
 ### From rc.3 through rc.5
 
 Since rc.4, PURE001 can include additional locations. Omitted conditional calls and more unreachable branches are excluded. Version 1.0.0 preserves the analyzer rules, five attributes and six diagnostic IDs of rc.5. Update the package version in the consumer and restore before rebuilding.
@@ -687,8 +693,8 @@ Version 1.0.0 establishes the compatibility baseline for attribute names, argume
 
 The [field census](tests/Field/README.md) records overlapping declaration requirements behind a single PURE003. For tool authors, the optional global Roslyn setting `immutive_purity_include_blockers = true` enables an additional declaration pass and puts details in `Diagnostic.Properties["Immutive.Purity.Blockers"]` where available. This is off by default. It keeps the original message, severity and location.
 
-On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
+On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.1.0-alpha.1.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
 
-Add `--baseline /path/to/Immutive.Purity.1.0.0-rc.4.nupkg` with a trusted local build to run six balanced rounds with no Purity, rc.4 and 1.0.0. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions use the same ModelContracts.ByDefault marker. Also supply `--companion /path/to/Immutive.Immutability.Analyzers.dll` from a trusted Immutability 1.1.0 build. Check `legacy.immutability_sha256` in both performance reports. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
+Add `--baseline /path/to/Immutive.Purity.1.0.0-rc.4.nupkg` with a trusted local build to run six balanced rounds with no Purity, rc.4 and the candidate. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions use the same ModelContracts.ByDefault marker. Also supply `--companion /path/to/Immutive.Immutability.Analyzers.dll` from a trusted Immutability 1.1.0 build. Check `legacy.immutability_sha256` in both performance reports. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
 
 The quality report includes `census.json` for ordinary methods across four products. With a baseline, it compares the same inputs and writes `baseline-census.json`. Read primary reasons separately from overlapping signature features. These counts include methods that deliberately perform I/O or mutate state.

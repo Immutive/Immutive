@@ -136,10 +136,10 @@ internal static class Defaults
             {
                 static int Clock => Environment.TickCount;
                 static int Value { get { return State.Value; } }
-                static int Sign { get => Math.Sign(1); }
+                static int Sign { get => HashCode.Combine(1); }
                 static int Missing => throw new InvalidOperationException();
             }
-            """, [(Effect, "Environment.TickCount"), (Effect, "State.Value"), (Unknown, "Math.Sign(1)"),
+            """, [(Effect, "Environment.TickCount"), (Effect, "State.Value"), (Unknown, "HashCode.Combine(1)"),
                 (Risk, "throw new InvalidOperationException()")]);
         await Check("unmarked getter", "class Data { static int Rate => State.Value; }", enabled: false);
         await Check("getter opt-in", """

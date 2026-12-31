@@ -221,10 +221,16 @@ internal sealed partial class Inspection
     {
         switch (operation)
         {
+            case IInvocationOperation call when CurrentCultureCall(call) && !InterceptedQuery(call):
+                Report(PurityAnalyzer.Effect, call.Syntax.GetLocation(),
+                    $"uses the current culture in {MemberName(call.TargetMethod)}");
+                return true;
             case IInvocationOperation call when ExternalAction(call) && !InterceptedQuery(call):
                 Report(PurityAnalyzer.Effect, call.Syntax.GetLocation(), $"calls {MemberName(call.TargetMethod)}");
                 return true;
-            case IPropertyReferenceOperation access when AmbientState(access.Property):
+            case IPropertyReferenceOperation access when AmbientState(access.Property) ||
+                access.Property.Name == "LocalTimeZone" &&
+                FrameworkType(access.Property.ContainingType, "System.TimeProvider") && SystemClock(access.Instance):
                 State(access, access.Property);
                 return true;
             case IObjectCreationOperation { Constructor: { Parameters.Length: 0, ContainingType.Name: "Random" } ctor }
@@ -281,10 +287,70 @@ internal sealed partial class Inspection
         return property.Name switch
         {
             "CurrentCulture" or "CurrentUICulture" => FrameworkType(type, "System.Globalization.CultureInfo"),
-            "CurrentDirectory" or "CurrentManagedThreadId" or "ProcessId" or "MachineName" or "UserName"
+            "CurrentDirectory" or "CurrentManagedThreadId" or "ProcessId" or "MachineName" or "UserName" or
+                "ProcessorCount" or "WorkingSet" or "CommandLine" or "ExitCode" or "ProcessPath" or
+                "HasShutdownStarted" or "SystemDirectory" or "UserDomainName" or "OSVersion" or
+                "SystemPageSize" or "UserInteractive" or "Is64BitOperatingSystem" or "Is64BitProcess" or
+                "NewLine" or "StackTrace" or "Version"
                 => FrameworkType(type, "System.Environment"),
             "Shared" => FrameworkType(type, "System.Random"),
             "Local" => FrameworkType(type, "System.TimeZoneInfo"),
+            "BaseDirectory" or "TargetFrameworkName" => FrameworkType(type, "System.AppContext"),
+            "In" or "Out" or "Error" or "KeyAvailable" or "IsInputRedirected" or "IsOutputRedirected" or
+                "IsErrorRedirected" or "InputEncoding" or "OutputEncoding" or "WindowHeight" or "WindowWidth" or
+                "ForegroundColor" or "BackgroundColor" or "Title" => ConsoleType(type),
+            _ => false
+        };
+    }
+
+    private bool ConsoleType(INamedTypeSymbol type) =>
+        FrameworkType(type, "System.Console") || LibraryType(type, "System.Console", "System.Console");
+
+    // The singleton alone does not read time. A caller-supplied provider can
+    // return a fixed instant, so only recognize the actual system receiver.
+    private bool SystemClock(IOperation? receiver)
+    {
+        if (receiver is ILocalReferenceOperation local && StableInitializer(local.Local) is { } init)
+            receiver = Model(init.SyntaxTree).GetOperation(init.Value, token);
+        return receiver is IPropertyReferenceOperation { Property: { IsStatic: true, Name: "System" } property }
+            && FrameworkType(property.ContainingType, "System.TimeProvider");
+    }
+
+    private bool CurrentCultureCall(IInvocationOperation call)
+    {
+        var method = call.TargetMethod;
+        var type = method.ContainingType.SpecialType;
+        var p = method.Parameters;
+        if (type == SpecialType.System_Char)
+            return method.IsStatic && method.Name is "ToUpper" or "ToLower" && p.Length == 1 &&
+                p[0].Type.SpecialType == SpecialType.System_Char;
+        if (type != SpecialType.System_String)
+        {
+            if (!CoreLibrary.Numeric(type)) return false;
+            // Keep explicit providers and integer fast paths separate.
+            if (method.Name == "Parse" && method.IsStatic)
+                return p.Length == 1 && p[0].Type.SpecialType == SpecialType.System_String;
+            return method.Name == "ToString" && !method.IsStatic &&
+                type is SpecialType.System_Decimal or SpecialType.System_Double or SpecialType.System_Single &&
+                (p.IsEmpty || p.Length == 1 && p[0].Type.SpecialType == SpecialType.System_String);
+        }
+
+        // Contains(string), Equals(string) and char searches default to ordinal.
+        // A variable StringComparison is not evidence of a culture dependency.
+        if (p.Length > 0 && p[p.Length - 1].Type is INamedTypeSymbol { Name: "StringComparison" } mode &&
+            FrameworkType(mode, "System.StringComparison"))
+            return Argument(call, p.Length - 1)?.ConstantValue.Value is
+                (int)System.StringComparison.CurrentCulture or (int)System.StringComparison.CurrentCultureIgnoreCase;
+        return method.Name switch
+        {
+            "ToUpper" or "ToLower" => p.IsEmpty,
+            "Compare" => p.Length is 2 or 5 || p.Length is 3 or 6 &&
+                p[p.Length - 1].Type.SpecialType == SpecialType.System_Boolean,
+            "CompareTo" or "StartsWith" or "EndsWith" => p.Length == 1 &&
+                p[0].Type.SpecialType == SpecialType.System_String,
+            "IndexOf" or "LastIndexOf" => p.Length is >= 1 and <= 3 &&
+                p[0].Type.SpecialType == SpecialType.System_String &&
+                p.Skip(1).All(a => a.Type.SpecialType == SpecialType.System_Int32),
             _ => false
         };
     }
@@ -299,8 +365,22 @@ internal sealed partial class Inspection
         {
             case "Console":
                 return method.Name is "Write" or "WriteLine" or "Read" or "ReadKey" or "ReadLine" or
-                    "Clear" or "Beep" or "SetOut" or "SetIn" or "SetError" &&
-                    (FrameworkType(type, "System.Console") || LibraryType(type, "System.Console", "System.Console"));
+                    "Clear" or "Beep" or "SetOut" or "SetIn" or "SetError" or "ResetColor" or
+                    "SetCursorPosition" or "GetCursorPosition" or "SetWindowSize" or "SetWindowPosition" or
+                    "OpenStandardInput" or "OpenStandardOutput" or "OpenStandardError" && ConsoleType(type);
+            case "TimeProvider":
+                return (method.Name is "GetUtcNow" or "GetLocalNow" or "GetTimestamp" or "CreateTimer" ||
+                        method.Name == "GetElapsedTime" && method.Parameters.Length == 1) &&
+                    FrameworkType(type, "System.TimeProvider") && SystemClock(call.Instance);
+            case "TimeZoneInfo":
+                return method.Name is "GetSystemTimeZones" or "FindSystemTimeZoneById" or
+                    "TryFindSystemTimeZoneById" or "ClearCachedData" && FrameworkType(type, "System.TimeZoneInfo");
+            case "AppContext":
+                return method.Name is "GetData" or "SetData" or "TryGetSwitch" or "SetSwitch" &&
+                    FrameworkType(type, "System.AppContext");
+            case "Path":
+                return method.Name is "GetRandomFileName" or "GetTempFileName" or "GetTempPath" &&
+                    (FrameworkType(type, "System.IO.Path") || LibraryType(type, "System.IO.FileSystem", "System.IO.Path"));
             case "File":
             case "Directory":
                 return method.Name is "Exists" or "WriteAllText" or "WriteAllLines" or "WriteAllBytes" or
@@ -309,15 +389,25 @@ internal sealed partial class Inspection
                     "ReadAllLinesAsync" or "ReadAllBytesAsync" or "AppendAllText" or "AppendAllTextAsync" or
                     "AppendAllLines" or "AppendAllLinesAsync" or "Create" or "CreateDirectory" or
                     "Copy" or "Delete" or "Move" or "Open" or "OpenRead" or "OpenWrite" or "OpenText" or
-                    "GetFiles" or "GetDirectories" or "GetCurrentDirectory" or "SetCurrentDirectory" &&
+                    "GetFiles" or "GetDirectories" or "GetCurrentDirectory" or "SetCurrentDirectory" or
+                    "GetFileSystemEntries" or "EnumerateDirectories" or "EnumerateFiles" or
+                    "EnumerateFileSystemEntries" or "GetLogicalDrives" or "CreateTempSubdirectory" or
+                    "GetAttributes" or "SetAttributes" or "GetCreationTime" or "GetCreationTimeUtc" or
+                    "GetLastAccessTime" or "GetLastAccessTimeUtc" or "GetLastWriteTime" or "GetLastWriteTimeUtc" or
+                    "SetCreationTime" or "SetCreationTimeUtc" or "SetLastAccessTime" or "SetLastAccessTimeUtc" or
+                    "SetLastWriteTime" or "SetLastWriteTimeUtc" or "CreateSymbolicLink" or "ResolveLinkTarget" or
+                    "AppendText" or "CreateText" or "ReadLines" or "OpenHandle" or "Replace" or
+                    "GetUnixFileMode" or "SetUnixFileMode" or "AppendAllBytes" or "AppendAllBytesAsync" &&
                     (FrameworkType(type, "System.IO." + type.Name) ||
                         LibraryType(type, "System.IO.FileSystem", "System.IO." + type.Name));
             case "Environment":
                 return method.Name is "GetEnvironmentVariable" or "GetEnvironmentVariables" or
-                    "SetEnvironmentVariable" or "GetCommandLineArgs" or "Exit" or "FailFast" &&
+                    "SetEnvironmentVariable" or "GetCommandLineArgs" or "Exit" or "FailFast" or
+                    "ExpandEnvironmentVariables" or "GetFolderPath" or "GetLogicalDrives" &&
                     FrameworkType(type, "System.Environment");
             case "Stopwatch":
-                return method.Name is "GetTimestamp" or "StartNew" &&
+                return (method.Name is "GetTimestamp" or "StartNew" ||
+                        method.Name == "GetElapsedTime" && method.Parameters.Length == 1) &&
                     (FrameworkType(type, "System.Diagnostics.Stopwatch") ||
                      LibraryType(type, "System.Diagnostics.DiagnosticSource", "System.Diagnostics.Stopwatch"));
             case "Random":

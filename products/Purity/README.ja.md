@@ -10,7 +10,9 @@ Immutive.Purity は C# 用の Roslyn アナライザーです。計算が引数�
 
 ## 最初の計算を検査する
 
-[GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/purity/v1.0.0) から `Immutive.Purity.1.0.0.nupkg` を取得するか、ソースからビルドします。最初の例は .NET 10 のコンソールアプリです。次のうち該当する手順で準備してください。
+本番で使う場合は [安定版 1.0.0](https://github.com/Immutive/Immutive/releases/tag/purity/v1.0.0) の導入手順に従ってください。
+
+標準ライブラリの追加検査を試す場合は [プレビュー版](https://github.com/Immutive/Immutive/releases/tag/purity/v1.1.0-alpha.1) から `Immutive.Purity.1.1.0-alpha.1.nupkg` を取得するか、ソースからビルドします。最初の例は .NET 10 のコンソールアプリです。次のうち該当する手順で準備してください。
 
 **サンプル一式を展開した場合**　.NET 10 SDK または .NET 10 をビルド・実行できる新しい SDK を使います。`bin/feed` にパッケージがあるので、展開先で [復元と実行](#実行結果を確認する) に進みます。
 
@@ -71,11 +73,11 @@ dotnet build examples/FirstCheck --no-restore -p:WarningsAsErrors=PURE001
 
 Roslyn 4.14 以降を対象とする C# 用のアナライザーです。ソース生成器が属性をプロジェクト内に生成します。Purity 単体では、実行時の製品 DLL も他の Immutive 製品も不要です。
 
-プロジェクトファイルの `<Project>` 内に次の参照を追加します。
+このプレビュー版を使うには、プロジェクトファイルの `<Project>` 内に次の参照を追加します。
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Immutive.Purity" Version="1.0.0" PrivateAssets="all" />
+  <PackageReference Include="Immutive.Purity" Version="1.1.0-alpha.1" PrivateAssets="all" />
 </ItemGroup>
 ```
 

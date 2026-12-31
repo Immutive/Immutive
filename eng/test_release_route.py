@@ -40,10 +40,15 @@ class Destinations(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Version conflict"):
             rr.target(route.STATE_MACHINES, version, "github-release", [tag])
 
-    def test_purity_initial_release_only(self):
+    def test_purity_approved_versions_only(self):
         tag = "purity/v1.0.0"
         self.assertEqual(rr.target(route.PURITY, "1.0.0", "github-release", []), tag)
+        alpha = "1.1.0-alpha.1"
+        self.assertEqual(rr.target(route.PURITY, alpha, "github-release", [tag]), "purity/v" + alpha)
         for version, dest, known in [
+            (alpha, "github-release", [tag, "purity/v" + alpha]),
+            (alpha, "nuget.org", []), (alpha, "github-packages", []),
+            ("1.1.0-alpha.2", "github-release", []), ("1.1.0", "github-release", []),
             ("1.0.0", "nuget.org", []), ("1.0.0-rc.1", "github-packages", []),
             ("1.0.0", "github-release", [tag]), ("1.0.1", "github-release", []),
             ("1.0.0-rc.5", "github-release", []),

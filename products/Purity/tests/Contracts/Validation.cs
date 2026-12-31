@@ -91,8 +91,8 @@ internal static class Validation
             [Pure] static int Price(int n) { Save(n); return n; }
             """, effect, "State.Rate");
         await Check("unknown is stronger than throw", """
-            [Pure] static void Parse(string text) { ArgumentException.ThrowIfNullOrEmpty(text); int.Parse(text); }
-            """, unknown, "int.Parse(text)");
+            [Pure] static void Parse(string text) { ArgumentException.ThrowIfNullOrEmpty(text); HashCode.Combine(text); }
+            """, unknown, "HashCode.Combine(text)");
         await Check("by reference", "[Pure] static void Change(ref int n) { n = 1; }", effect, "n");
         await Check("asynchronous", "[Pure] static async void Later() { }", unknown, "Later");
         await Check("custom exception argument", """

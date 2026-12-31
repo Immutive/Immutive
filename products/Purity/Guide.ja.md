@@ -95,7 +95,7 @@ public static bool MatchesCode(string a, string b, StringComparison mode) =>
 
 | 処理 | 適用条件 |
 |---|---|
-| 文字列 | 文字列同士の `+`、`==`、`!=`、`??`、`string.Empty`、`Length`、`IsNullOrEmpty`、`IsNullOrWhiteSpace`、文字列2～4個の `Concat` に対応します。数値の暗黙の書式化や `ToUpper()` は未確認です。 |
+| 文字列 | 文字列同士の `+`、`==`、`!=`、`??`、`string.Empty`、`Length`、`IsNullOrEmpty`、`IsNullOrWhiteSpace`、文字列2～4個の `Concat` に対応します。`ToUpper()` は現在のカルチャに依存するため PURE001 になります。仕様に合えば `ToUpperInvariant()` を使います。数値の暗黙の書式化は未確認になり得ます。 |
 | 比較 | 文字列2個の `string.CompareOrdinal` と静的な `string.Equals`、および後者に `Ordinal` または `OrdinalIgnoreCase` を指定する呼び出しが対象です。 |
 | 整数 | 同じ型の int または long に対する `Math.Min`、`Max`、`Abs`、`Clamp` を扱います。`Abs` は最小値を除外できないと PURE002 が出ます。int の場合は `Math.Abs((long)x)` で先に拡張できます。`Clamp` では定数のほか、比較・短絡評価・早期 return で `min <= max` を確認できます。 |
 
@@ -666,6 +666,12 @@ public static class Shipping
 
 ## 移行時の注意
 
+### 1.0.0 から 1.1.0-alpha.1 への更新
+
+新しいパッケージを復元し、CI でエラーに設定する前に、新たな PURE001 の警告を確認してください。`TimeProvider.System.GetUtcNow()` は、未確認の引数があるメソッドでも PURE001 になります。計算には必要な時刻を引数で渡します。引数で受け取る `TimeProvider` は固定時刻を返す可能性があるので未確認のままです。タイムスタンプやローカル時刻も同様です。ファイルの更新日時、ランダムなファイル名、`Environment.ProcessorCount` など実行環境への依存も PURE001 の対象に加わります。
+
+`Math.Sign(int)`、`BitOperations.PopCount(uint)`、ASCII 文字判定、`(text ?? "").PadLeft(4, '0')` などは仮定を追加せずに検証できます。`Math.Sign(double)` は NaN で例外を投げるため PURE002 です。変数で指定した幅も負の値になり得ます。文字列の置換には空でない検索文字列リテラルと序数比較を使います。`StartsWith(string)`、`int.Parse(string)`、`double.ToString()` は現在のカルチャに依存するため PURE001 の対象です。仕様に合えば `StringComparison.Ordinal` や `CultureInfo.InvariantCulture` を使います。比較方法が不明な場合は PURE003 になり得ます。解決されたオーバーロードと引数を検査するので、引数の中に副作用があれば PURE001 になります。
+
 ### rc.3 から rc.5 までの候補版からの更新
 
 rc.4 以降は PURE001 の関連位置に追加の副作用が入ります。条件によって省かれた呼び出しや到達できない分岐の一部は検査から外れます。1.0.0 の解析規則、5属性、6つの診断 ID は rc.5 と同じです。利用側の参照バージョンを更新し、復元してから再ビルドしてください。
@@ -688,8 +694,8 @@ sealed レコードを受け取る小さな静的メソッドを経由して、�
 
 [実コードの集計](tests/Field/README.md)では、1つの PURE003 の背景にある複数の宣言上の条件を記録します。通常は無効です。Roslyn のグローバル設定で `immutive_purity_include_blockers = true` を設定すると、診断を受け取るツールが `Diagnostic.Properties["Immutive.Purity.Blockers"]` から追加情報を読めます。調査のためにメソッドの宣言を再検査します。メッセージ、重大度、位置は変えません。詳細情報のない診断もあります。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.1.0-alpha.1.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
 
-信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-rc.4.nupkg` で指定すると、未導入・rc.4・1.0.0 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
+信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-rc.4.nupkg` で指定すると、未導入・rc.4・候補版 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
 
 品質記録の `census.json` には4製品の通常メソッドごとの診断が入ります。比較版を指定すると、同じ入力を照合して `baseline-census.json` も作成します。主な理由と重複する署名の特徴は別々に読んでください。意図的に入出力や状態変更を行うメソッドも含まれます。

@@ -92,7 +92,7 @@ internal static class CoreLibrary
                     call.TargetMethod.ReturnType.ContainingAssembly.GetTypeByMetadataName("System.Guid")) ||
                 call.TargetMethod.ContainingType.SpecialType == SpecialType.System_String &&
                 call.TargetMethod.Name is "Trim" or "TrimStart" or "TrimEnd" or "ToLowerInvariant" or
-                    "ToUpperInvariant" or "Replace" or "Substring") ||
+                    "ToUpperInvariant" or "Replace" or "Substring" or "PadLeft" or "PadRight" or "Remove" or "Insert") ||
             value is IParameterReferenceOperation parameter && Guards.IsNonNull(value, parameter.Parameter);
     }
 
@@ -110,6 +110,18 @@ internal static class CoreLibrary
         bool floating = type is SpecialType.System_Single or SpecialType.System_Double;
         switch (method.Name)
         {
+            case "Sign" when type == SpecialType.System_Int32 && method.Parameters.Length == 1 &&
+                Numeric(method.Parameters[0].Type.SpecialType) &&
+                HasSignature(method, type, method.Parameters[0].Type.SpecialType, 1):
+                return CallContract.AssumePure(method.Parameters[0].Type.SpecialType is
+                    SpecialType.System_Single or SpecialType.System_Double ? "Sign may receive NaN" : null);
+            case "ILogB" when type == SpecialType.System_Int32 &&
+                (HasSignature(method, type, SpecialType.System_Double, 1) ||
+                 HasSignature(method, type, SpecialType.System_Single, 1)):
+            case "ScaleB" when floating && method.IsStatic && method.Parameters.Length == 2 &&
+                method.Parameters[0].Type.SpecialType == type &&
+                method.Parameters[1].Type.SpecialType == SpecialType.System_Int32:
+            case "FusedMultiplyAdd" when floating && HasSignature(method, type, type, 3):
             case "Min" or "Max" when HasSignature(method, type, type, 2):
                 return CallContract.AssumePure();
             case "Abs" when HasSignature(method, type, type, 1) && call.Arguments.Length == 1:
@@ -138,8 +150,11 @@ internal static class CoreLibrary
                 return CallContract.AssumePure(ordered ? null : "Math.Clamp (ensure min <= max)");
             case "Ceiling" or "Floor" or "Truncate" when HasSignature(method, type, type, 1):
             case "Acos" or "Asin" or "Atan" or "Cos" or "Sin" or "Tan" or "Sqrt" or "Cbrt" or
-                "Exp" or "Log" or "Log2" or "Log10" when floating && HasSignature(method, type, type, 1):
-            case "Atan2" or "Pow" or "Log" when floating && HasSignature(method, type, type, 2):
+                "Exp" or "Log" or "Log2" or "Log10" or "Acosh" or "Asinh" or "Atanh" or "Cosh" or
+                "Sinh" or "Tanh" or "BitIncrement" or "BitDecrement" or "ReciprocalEstimate" or
+                "ReciprocalSqrtEstimate" when floating && HasSignature(method, type, type, 1):
+            case "Atan2" or "Pow" or "Log" or "CopySign" or "IEEERemainder" or "MaxMagnitude" or
+                "MinMagnitude" when floating && HasSignature(method, type, type, 2):
                 return CallContract.AssumePure();
             case "Round" when (floating || type == SpecialType.System_Decimal) &&
                 method.Parameters.Length is >= 1 and <= 3 && method.Parameters[0].Type.SpecialType == type:

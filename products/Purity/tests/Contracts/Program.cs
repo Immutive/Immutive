@@ -172,14 +172,15 @@ foreach (var expression in new[] { "s != null & s.Length < 8", "s is not null ||
                                    "t is null || s.Length < 8", "string.IsNullOrEmpty(s) && s.Length < 8",
                                    "(s != null || t == null) && s.Length < 8" })
     await Check(expression, $"[Pure] static bool Short(string? s, string? t) => {expression};", partial, "s.Length");
-foreach (var expression in new[] { "s.ToUpper()", "s + 42", "s + (object)s", "string.Concat(s, (object)42)",
+await Check("ambient casing", "[Pure] static string Label(string s) => s.ToUpper();", effect);
+foreach (var expression in new[] { "s + 42", "s + (object)s", "string.Concat(s, (object)42)",
                                    "string.Concat(s, s, s, s, s)" })
     await Check(expression, $"[Pure] static string Label(string s) => {expression};", unknown);
 await Check("ordinal slice", "[Pure] static int Order(string a, string b) => string.CompareOrdinal(a, 0, b, 0, 1);",
     unknown);
 await Check("culture-sensitive equality", """
     [Pure] static bool Match(string s) => string.Equals(s, "id", StringComparison.CurrentCulture);
-    """, unknown);
+    """, effect);
 await Check("user conversion", "[Pure] static string Label(Code c) => c;", unknown, helpers: """
     readonly record struct Code(int Id) { public static implicit operator string(Code code) => "id"; }
     """);
@@ -364,7 +365,7 @@ await Check("synchronized", """
     static int Id(int x) => x;
     """, unknown);
 
-await Check("external", "[Pure] static int Sign(int x) => Math.Sign(x);", unknown);
+await Check("external", "[Pure] static int Sign(int x) => HashCode.Combine(x);", unknown);
 await Check("recursion", """
     [Pure] static int A(int x) => B(x);
     static int B(int x) => A(x);
@@ -386,9 +387,9 @@ await Check("unused receiver", "[Pure] int Id(int x) => x;");
 await Check("observed receiver", "int rate; [Pure] int Id(int x) => x + rate;", unknown);
 await Check("local function", "static int Run() { [Pure] static int F() => 1; return F(); }", unknown);
 await Check("unsupported parameter", "[Pure] static int Length(int[] xs) => xs.Length;", unknown);
-await Check("unknown outranks partial", "[Pure] static int Price(int p, int q) => p / q + Math.Sign(p);",
+await Check("unknown outranks partial", "[Pure] static int Price(int p, int q) => p / q + HashCode.Combine(p);",
     unknown);
-await Check("effect outranks unknown", "[Pure] static int Price(int p, int q) => p / q + Math.Sign(p) + State.Rate;",
+await Check("effect outranks unknown", "[Pure] static int Price(int p, int q) => p / q + HashCode.Combine(p) + State.Rate;",
     effect, "State.Rate");
 await Check("selective suppression", """
     #pragma warning disable PURE001
