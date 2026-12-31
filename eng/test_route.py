@@ -39,7 +39,9 @@ class Selection(unittest.TestCase):
             ("checks/Purity/consumer.py", [r.PURITY]),
             ("products/Optimize/src/Immutive.Optimize.Generator/Generator.cs", [r.OPTIMIZE]),
             ("products/Optimize/eng/ci.py", [r.OPTIMIZE]),
-            ("products/Axes/src/Immutive.Axes/OrderedAxis.cs", [r.AXES]),
+            ("products/SemanticCollections/src/Immutive.Collections.Abstractions/ISortedSequence.cs",
+             [r.SEMANTIC_COLLECTIONS]),
+            ("products/SemanticCollections/src/Immutive.SemanticCollections/SortedSequence.cs", [r.SEMANTIC_COLLECTIONS]),
             ("products/Interning/src/Immutive.Interning/InterningContext.cs", [r.INTERNING]),
             ("products/Memoization/src/Immutive.Memoization/Memoize.cs", [r.MEMOIZATION]),
             ("products/StateMachines/src/Immutive.StateMachines/Operation.cs", [r.STATE_MACHINES]),
@@ -177,7 +179,7 @@ class Boundaries(unittest.TestCase):
 
     def test_development_products_are_checked_but_not_released(self):
         for key, package in ((r.OPTIMIZE, "Immutive.Optimize"), (r.MEMOIZATION, None),
-                             (r.INTERNING, None), (r.AXES, None)):
+                             (r.INTERNING, None), (r.SEMANTIC_COLLECTIONS, None)):
             with self.subTest(key=key):
                 products = r.check_manifest()
                 self.assertEqual(products[key]["packages"], [package] if package else [])
@@ -210,7 +212,9 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(len(audit["sharedInputs"]), 4)
         for key, name in ((r.PURITY, "Immutive.Purity.CodeFixes"), (r.OPTIMIZE, "Immutive.Optimize.Generator"),
                           (r.MEMOIZATION, "Immutive.Memoization"), (r.INTERNING, "Immutive.Interning"),
-                          (r.INTERNING, "Immutive.Interning.Generator"), (r.AXES, "Immutive.Axes")):
+                          (r.INTERNING, "Immutive.Interning.Generator"),
+                          (r.SEMANTIC_COLLECTIONS, "Immutive.Collections.Abstractions"),
+                          (r.SEMANTIC_COLLECTIONS, "Immutive.SemanticCollections")):
             helper = self.root / r.ROOTS[key] / "src" / name / (name + ".csproj")
             original = helper.read_text()
             helper.write_text(original.replace("<IsPackable>false", "<IsPackable>true"))
@@ -234,7 +238,7 @@ class Boundaries(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     r.audit(products, self.root)
                 path.write_text(original)
-        for key in (r.IMM, r.ROLLING, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES, r.MEMOIZATION, r.INTERNING, r.AXES):
+        for key in (r.IMM, r.ROLLING, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES, r.MEMOIZATION, r.INTERNING, r.SEMANTIC_COLLECTIONS):
             target = next((self.root / r.ROOTS[key] / "src").glob("*/*.csproj"))
             initial = target.read_text()
             for edge in ('<PackageReference Include="Immutive.ValueCollections" />',

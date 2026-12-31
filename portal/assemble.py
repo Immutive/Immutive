@@ -255,12 +255,35 @@ def entry_routes(name, sections=None):
             yield locale + "guide/"
 
 
-def redirect(name, route, target):
+def redirect(name, route, target, *, fragments=None):
+    fragment = "location.hash"
+    if fragments:
+        fragment = f"({json.dumps(fragments)}[location.hash] ?? location.hash)"
     return (f'<!doctype html><html lang="{"ja" if route.startswith("ja/") else "en"}"><head>'
             f'<meta charset="utf-8"><title>{name}</title><meta name="robots" content="noindex">'
-            f'<script>location.replace("{target}" + location.search + location.hash)</script>'
+            f'<script>location.replace("{target}" + location.search + {fragment})</script>'
             f'<noscript><meta http-equiv="refresh" content="0;url={target}"></noscript></head>'
             f'<body><a href="{target}">{name}</a></body></html>')
+
+
+# Both languages used the same heading IDs. Retain unknown fragments as well.
+AXES_SECTIONS = {
+    "#correct-a-timestamp-and-search": "#query-times-and-scores-with-the-same-function",
+    "#create-coordinates": "#create-a-sequence",
+    "#read-boundaries": "#query-times-and-scores-with-the-same-function",
+    "#try-the-source": "#choose-a-project-reference",
+    "#costs-and-limitations": "#verification-and-costs",
+}
+
+
+def axes_redirects(guides):
+    """Keep existing bookmarks in either language, including explicit /next/ links."""
+    if "SemanticCollections" in guides and "Axes" not in guides:
+        for channel in ("", "next/"):
+            for locale in ("", "ja/"):
+                old = "Axes/" + channel + locale
+                target = "../" * old.count("/") + "SemanticCollections/next/" + locale
+                yield old + "index.html", redirect("SemanticCollections", locale, target, fragments=AXES_SECTIONS)
 
 
 def stable_aliases(folder, name, versions, releases):
@@ -433,6 +456,10 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                 policy_footer(site / name / "next" / route / "index.html")
             (site / name / "next/site.json").write_text(json.dumps(dict(version="next", sha=commit)))
             entries(site, name, catalog({}), sections)
+        if not previous:
+            for path, html in axes_redirects(guides):
+                (site / path).parent.mkdir(parents=True, exist_ok=True)
+                (site / path).write_text(html, encoding="utf-8")
         for name in PRODUCTS[1:]:
             for version in versions[name]["versions"]:
                 for route in entry_routes(name):

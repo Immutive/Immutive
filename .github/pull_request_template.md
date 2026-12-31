@@ -37,7 +37,7 @@ Remaining 残件と追跡先
 - StateMachines 影響と理由
 - RollingStatistics 影響と理由
 - Memoization 影響と理由
-- Axes 影響と理由
+- SemanticCollections 影響と理由
 - Interning 影響と理由
 -->
 

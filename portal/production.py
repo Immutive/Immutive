@@ -104,6 +104,10 @@ def verify(root, commit=None, *, reuse=False):
                 html = (root / folder / route / "index.html").read_text(encoding="utf-8")
                 require('id="version"' in html and (version != "next" or 'id="version-note"' in html),
                         f"Missing version information {folder}{route}")
+    for path, expected in assemble.axes_redirects(guides):
+        require(path in files and (root / path).read_text(encoding="utf-8") == expected,
+                f"Wrong guide redirect {path}")
+        allowed.add(path)
     remaining = files - {SV + "/" + file for file in sv_files}
     require(remaining == allowed, f"Unexpected project files: {sorted(allowed ^ remaining)[:5]}")
     links = Links()
@@ -147,6 +151,7 @@ def hosted(root, commit):
             checks.update(name for name in files if name.startswith(f"examples/{slug}/"))
     checks.update(f"examples/{example_apps.ORDERS}/storage/{name}"
                   for name in ("client.mjs", "worker.mjs", "database.mjs", "catalogue.db", "sqlite/sqlite3.wasm"))
+    checks.update(path for path, _ in assemble.axes_redirects(metadata["guides"]))
     for name in metadata["guides"]:
         checks.update(key for key in files if key.startswith(name + "/"))
     for name in PRODUCTS:
