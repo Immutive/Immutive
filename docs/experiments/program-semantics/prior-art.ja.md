@@ -62,6 +62,15 @@
 - [Pnueli ほか 1998](https://doi.org/10.1007/BFb0054170) → [Alive2 2021](https://web.tecnico.ulisboa.pt/nuno.lopes/pubs/alive2-pldi21.pdf) 文献 37 と [観測による変換の正しさ](https://www.di.ens.fr/~cousot/COUSOTpapers/POPL02.shtml) を参照。両版に共通の初期値、別名、外部応答の対応を定め、戻り、例外種、外部最終状態、必要なら作用の順序と発散を射影する。片方向の振る舞いの包含が精緻化、両方向で等価。`Step` の更新前に `b` を読む変更は、戻り値と外部最終状態を比較しても別々の場所だけでは検出できない。同じ場所かつ `v=0` なら外部最終状態は同じでも戻りが 1 から 0 に変わる。差の証人がない有界探索では全称の等価性は未確認。
 - [差分ビルドの理論](https://doi.org/10.1145/3236774)、[CodeQL の差分化](https://doi.org/10.1145/3611643.3613860)、[rustc の依存グラフ](https://rustc-dev-guide.rust-lang.org/queries/incremental-compilation-in-detail.html) を参照。入力本体、束縛結果、依存先の実装と候補集合、ビルド設定、仮定、解析器版、精度予算をキーまたは検証対象にする。未知の依存が後から解決される場合も失効させる。再帰は影響した SCC を更新し、値だけでなく仮定・出典も全件と照合する。初回、変更なし、末端変更、多くの呼出元を持つ依存先の変更を分け、照合費、保持バイト、ピーク、未確認率を含める。[#315](https://github.com/Immutive/Immutive/issues/315) の一致実績だけでは高速化を推定できない。
 
+### 導出した出口を検査する
+
+- [Rideau・Leroy, CC 2010 §§3.3–4](https://xavierleroy.org/publi/validation-regalloc.pdf) と CompCert v3.16 の [check_function](https://github.com/AbsInt/CompCert/blob/v3.16/backend/Allocation.v#L1341-L1367) は外部割当器が返した実物を入力と突き合わせ、検査失敗を伝播する。[前向きシミュレーションの証明](https://github.com/AbsInt/CompCert/blob/v3.16/backend/Allocproof.v#L2528-L2542)は別にある。相対完全性は論文でも未証明。ここでは設計を参照する（[非商用ライセンス等](https://github.com/AbsInt/CompCert/blob/v3.16/LICENSE#L7-L22)）。
+- [Jourdan ほか, POPL 2015 §§4, 6.3](https://xavierleroy.org/publi/verasco-popl2015.pdf) の Verasco では多面体演算の証明書を検査する。後年版 VPL [cd78d6e7 の join_correct](https://github.com/VERIMAG-Polyhedra/VPL/blob/cd78d6e7d120508fd5a694bdb01300477e5646f8/coq/PedraQ.v#L164-L181) も両入力の和集合が結果に含まれることを保証する。逆包含・出口の一意性は別の義務。論文 §4 は反復器の外部化も代案として検討している。
+- Goblint v2.3.0 は [到達制約を再評価](https://github.com/goblint/analyzer/blob/v2.3.0/src/solvers/postSolver.ml#L195-L225)し、[右辺 ⊑ 保存解](https://github.com/goblint/analyzer/blob/v2.3.0/src/solvers/postSolver.ml#L74-L105)を調べる。書込専用変数には例外がある。同じ転送規則に基づく解の検査は、規則そのものの妥当性まで保証しない。
+- [Lopes ほか, PLDI 2021 §5.3](https://web.tecnico.ulisboa.pt/nuno.lopes/pubs/alive2-pldi21.pdf) と Alive2 [37157231 の検査](https://github.com/AliveToolkit/alive2/blob/3715723100967bbc68c419c3c2e82b5d99ffa597/tools/transform.cpp#L745-L845)は定義域・戻る入力域・戻り値・メモリを分けて反例を探索する。C# のオーバーフロー例外を LLVM の未定義動作に置き換えてはならない。
+
+共通領域だけで結果を比較すると、一方にない出口を見落とし得る。そこで[独立検査](checks/SummaryValidation.cs)では受理する入力と出口の網羅性、排他性、値と作用の一致を分ける。今回の調査は論文とソースの確認までで、これらの外部実装のビルドや証明の再検査は行っていない。
+
 ## 公開実装との比較
 
 2026-12-31 UTC に GitHub の各既定ブランチで読んだコミットとその日付を記した。併記したリリースは配布時の参照例で、読んだコードと同一という意味はない。ソースと関連テストの静的調査であり、テストは当該プロジェクトが扱う事例を示す。ここで各実装を実行したり、同一条件で精度・速度を順位付けしたりはしていない。DOI のみを示した文献には書誌までの確認も含む。実験数値は本文・著者資料で確認した範囲に限る。

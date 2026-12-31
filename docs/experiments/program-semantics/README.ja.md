@@ -4,6 +4,8 @@
 
 同じ変数を二つの参照引数に渡すと、更新後の値が返るか。呼び出し元の外部状態は変わるか。実行せずに、同じ要約から両方を調べられる。研究版の仮称は Immutive.SemanticsAnalysis。配布や製品登録は行わない。
 
+[出力した要約の検査](report.ja.md#p4p7実装が返した要約の検査)では、独立した仕様と Z3 で照合できる。ソルバーの利用は試験時のみ。
+
 ## 使用例
 
 .NET SDK 10.0.405 で [src](src/Immutive.SemanticsAnalysis.csproj) をプロジェクト参照し、[単独の利用例](checks/Checks.csproj) と同じ SDK の Roslyn を参照する。入力は正常に束縛された C# のコンパイル、または対応する実装 PE のバイト列。次のメソッドを含むコンパイルを `compilation` とする。

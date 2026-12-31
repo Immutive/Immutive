@@ -4,6 +4,8 @@
 
 Passing one variable to two reference parameters can change the return value. Use one summary to check the result and whether the caller writes outside its frame. Immutive.SemanticsAnalysis is a working name for this unpublished research library.
 
+[Check the exported summaries against independent specifications](report.ja.md#p4p7実装が返した要約の検査) with the optional Z3 test. The library itself uses no solver.
+
 ## Example
 
 Use .NET SDK 10.0.405, reference the [library project](src/Immutive.SemanticsAnalysis.csproj) and the SDK Roslyn assemblies as in the [independent consumer](checks/Checks.csproj). Let `compilation` be a successfully bound C# compilation with these methods.
