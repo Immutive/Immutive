@@ -1,0 +1,17 @@
+.NET 11.0.1
+Budget 7 => Budget { Minimum = 5, Capacity = 7, Allocated = 3 } | OK
+Budget 0 => Budget { Minimum = 5, Capacity = 7, Allocated = 3 } | RangeAttribute(Capacity)[1..64] Order(Minimum,Capacity) Total(Allocated,Capacity)
+Budget 4 => Budget { Minimum = 5, Capacity = 7, Allocated = 3 } | Order(Minimum,Capacity)
+Budget 5 => Budget { Minimum = 5, Capacity = 5, Allocated = 3 } | OK
+Budget 8 => Budget { Minimum = 5, Capacity = 8, Allocated = 3 } | OK
+Allocation 4 => Allocation { OnHand = 8, Reserved = 3, Quantity = 4 } | OK
+Allocation 101 => Allocation { OnHand = 8, Reserved = 3, Quantity = 4 } | RangeAttribute(Quantity)[1..100] Stock(Reserved,Quantity,OnHand)
+Allocation 6 => Allocation { OnHand = 8, Reserved = 3, Quantity = 4 } | Stock(Reserved,Quantity,OnHand)
+Allocation 5 => Allocation { OnHand = 8, Reserved = 3, Quantity = 5 } | OK
+Allocation 0 => Allocation { OnHand = 8, Reserved = 3, Quantity = 5 } | RangeAttribute(Quantity)[1..100]
+Allocation 3 => Allocation { OnHand = 8, Reserved = 3, Quantity = 3 } | OK
+Accepted transcription faults: Budget { Minimum = 3, Capacity = 7, Allocated = 5 } / Allocation { OnHand = 8, Reserved = 2, Quantity = 4 }
+Accepted wrong targets: Budget { Minimum = 4, Capacity = 6, Allocated = 3 } / Allocation { OnHand = 8, Reserved = 4, Quantity = 2 }
+Old basis accepted 4; current basis rejected 4
+PASS omitted, explicit zero, explicit null, joint correction, absent source
+PASS 11 updates x 4 variants
