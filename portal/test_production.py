@@ -312,6 +312,29 @@ class Publication(unittest.TestCase):
             self.build()
         self.assertFalse(self.target.exists())
 
+    def test_shared_language_link_upgrades_only_the_staged_header(self):
+        self.versions["Invariants"]["1.0.0"] = "d" * 40
+        with patch.object(history, "generate", side_effect=views.render_product):
+            source = self.build()
+        for version in ("v/1.0.0", "next"):
+            path = Path("Invariants") / version / "ja/index.html"
+            current = (source / path).read_text()
+            legacy = current.replace(views.brand.LOCALE_SCRIPT, "")
+            self.reindex(source / path, legacy)
+        before = assemble.inventory(source)
+        target = self.root / "updated"
+        assemble.build(target, releases=self.index, cache=self.cache, reuse_site=source,
+                       reuse_product=assemble.PRODUCTS)
+        production.verify(target)
+        for version in ("v/1.0.0", "next"):
+            path = Path("Invariants") / version / "ja/index.html"
+            html = (target / path).read_text()
+            self.assertEqual(html.count(views.brand.LOCALE_SCRIPT), 1)
+            self.assertEqual(html.replace(views.brand.LOCALE_SCRIPT, ""), (source / path).read_text())
+            assemble.upgrade_locale_links((target / path).parent)
+            self.assertEqual((target / path).read_text(), html)
+        self.assertEqual(assemble.inventory(source), before)
+
     def test_quality_policy_in_current_and_reused_footers(self):
         current = "https://github.com/Immutive/Immutive/blob/main/docs/quality.md"
         legacy = "https://github.com/Immutive/.github/blob/main/docs/quality.md"

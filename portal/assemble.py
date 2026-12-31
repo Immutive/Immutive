@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 import example_apps
 from views import PRODUCTS, render
+from shell import brand
 from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, check_guide_index, guide_index, prefix, stage
 from releases_index import catalog, route
 
@@ -284,6 +285,21 @@ def stable_aliases(folder, name, versions, releases):
             yield channel + "/" + route + "index.html", redirect(name, route, target)
 
 
+def upgrade_locale_links(folder):
+    # Old tags and verified snapshots relied on a deferred bundle. Adapt only the
+    # shared header of the staged copy, leaving cached pages and articles intact.
+    script = brand.LOCALE_SCRIPT.encode()
+    for path in folder.rglob("*.html"):
+        page = path.read_bytes()
+        header, _, _ = page.partition(b"</header>")
+        if b'<a id="locale-switch"' not in header:
+            continue
+        start = header.index(b'<a id="locale-switch"')
+        end = header.index(b"</a>", start) + len(b"</a>")
+        if not page.startswith(script, end):
+            path.write_bytes(page[:end] + script + page[end:])
+
+
 def policy_footer(path, *, copied=False):
     # Old release generators and verified snapshots can still contain the pre-migration URL.
     # Update only the shared footer in the staged copy, before computing the new inventory.
@@ -426,6 +442,9 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                 (site / name / "next/site.json").write_text(json.dumps(dict(version="next", sha=sources[name])))
             entries(site, name, versions[name])
         for name in PRODUCTS:
+            upgrade_locale_links(site / name / "v")
+            if name not in refresh:
+                upgrade_locale_links(site / name / "next")
             for path, body in stable_aliases(site / name, name, versions[name], index[name]):
                 dest = site / name / path
                 dest.parent.mkdir(parents=True, exist_ok=True)

@@ -20,6 +20,8 @@ Purity の[安定版](https://immutive.github.io/Immutive/Purity/ja/)と[開発�
 
 モノレポ移行前の StructuralView 4件と ValueCollections 5件は、[GitHub Releases](https://github.com/Immutive/Immutive/releases) で当時の説明と配布物を確認できます。[版の検出](../portal/releases_index.py)で各タグを[旧CI定義だけを除いた保存用コミット](../eng/provenance.json)と照合し、サイトの版一覧と転送先から除外します。タグの移動を検出した場合は生成を停止します。
 
+言語リンクにはヘッダーの表示時点で URL の節名を反映し、検索スクリプトの読み込み中に別の節に移っても追従します。旧版には配信用コピーの共通ヘッダーに同じ処理を加えます。タグのソース、保存済みアーカイブ、本文、配布物は変更しません。
+
 ## 配信の起点
 
 [統合ワークフロー](../.github/workflows/integration.yml) がサイトを生成し、[再利用する配信ワークフロー](../.github/workflows/pages-route.yml) に検査済みの `artifacts/project` を渡します。**main を選んで統合ワークフローを手動実行すると、条件が揃えば本番に反映されます。** 表示だけを確認する場合は PR またはローカル検査を使います。
