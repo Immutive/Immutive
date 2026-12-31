@@ -1,0 +1,55 @@
+# C# と実装 DLL の振る舞いを調べる
+
+[English](README.md) · [研究課題 #626](https://github.com/Immutive/Immutive/issues/626)
+
+同じ変数を二つの参照引数に渡すと、更新後の値が返るか。呼び出し元の外部状態は変わるか。実行せずに、同じ要約から両方を調べられる。研究版の仮称は Immutive.SemanticsAnalysis。配布や製品登録は行わない。
+
+## 使用例
+
+.NET SDK 10.0.405 で [src](src/Immutive.SemanticsAnalysis.csproj) をプロジェクト参照し、[単独の利用例](checks/Checks.csproj) と同じ SDK の Roslyn を参照する。入力は正常に束縛された C# のコンパイル、または対応する実装 PE のバイト列。次のメソッドを含むコンパイルを `compilation` とする。
+
+```csharp
+static class Counter
+{
+    public static int Step(ref int a, ref int b) { a = checked(a + 1); return b; }
+}
+static class Usage
+{
+    public static int F(int x) => Counter.Step(ref x, ref x);
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var session = new AnalysisSession(compilation);
+var f = session.Analyze("Usage.F");
+if (!f.Complete) { Console.WriteLine(f.Reason); return; }
+Console.WriteLine(f.ExternalWrites); // Never
+Console.WriteLine(f.Throws);         // May
+Console.WriteLine(f.Evaluate([41]).ReturnValue); // 42
+var safe = f.Verify(Property.ReturnsInputPlus,
+    new Precondition(0, int.MinValue, int.MaxValue - 1), offset: 1);
+Console.WriteLine(safe.Verdict); // Proved
+var failure = f.Verify(Property.NoOverflow);
+Console.WriteLine(failure.Counterexample!.Inputs[0]); // 2147483647
+
+var step = session.Analyze("Counter.Step");
+Console.WriteLine(step.Evaluate([41, 41], cells: [0, 0]).ReturnValue); // 42
+Console.WriteLine(step.Evaluate([41, 41], cells: [0, 1]).ReturnValue); // 41
+```
+
+`Evaluate` は要約を指定した点で読む。複数の参照引数がある場合は同じ格納場所に同じ ID を渡す。異なる初期値を同じ場所に指定すると例外になる。実際の対応が分からなければ `Verify` で全対応を調べる。入力値、位置、引数番号は署名順で、添字は 0 から始まる。
+
+## 保証と制限
+
+通常の静的 int メソッド、int / ref int 引数、局所整数、定数シフト、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードと固定した参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。
+
+- IL 単独は `new AnalysisSession(implementation: image)`、混在は `new AnalysisSession(compilation, image)`。混在時はソースから 1 個の公開実装 DLL への呼び出しに対応する。解析中に対象をロード・実行しない。
+- `Exits` に参照対応、差分制約、正常値またはオーバーフロー、外部引数の事後値、外部アクセス列、ソース位置・IL 位置を保持する。`Dependencies` で根拠と版を確認する。`TrustMathClamp` は既定で無効。明示的な契約を使う場合も上下限の順序を証明する。
+- `Compare(other, Observe.Return | Observe.Exception | Observe.ExternalState)` はアクセス履歴を除いた等価性を調べる。既定では履歴も比較する。`Project` は独自の領域で出口をまとめる。[例](checks/Program.cs) は書き込み回数の上限を求める。
+- `AnalysisOptions.Interactive` は 2,000 作業単位と 100 ms、既定の `Offline` は 50,000 単位。時間は協調的に検査し、Roslyn 呼び出しの途中での中断は保証しない。セッションは単一利用者用。`Update` には新しい入力をすべて渡し、変更後の問い合わせでも失効を確認する。
+
+## 検査
+
+このディレクトリで `dotnet run --project checks -c Release` を実行する。独立の仕様モデルは Linux と libz3.so.4 で `python3 checks/check_model.py`。Z3 はライブラリの実行時依存に含まれない。[検証記録](report.ja.md) に再現手順と適用限界を示す。

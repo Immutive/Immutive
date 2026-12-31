@@ -1,0 +1,251 @@
+using Immutive.SemanticsAnalysis;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+
+const string step = """
+public static class Counter
+{
+    public static int Step(ref int a, ref int b)
+    {
+        a = checked(a + 1);
+        return b;
+    }
+}
+""";
+const string caller = """
+public static class Usage
+{
+    public static int F(int x) => Counter.Step(ref x, ref x);
+}
+""";
+var source = Compile(step + "\n" + caller);
+var sourceOnly = new AnalysisSession(source);
+var summary = sourceOnly.Analyze("Usage.F");
+Require(summary.Complete, summary.Reason ?? "missing summary");
+Require(summary.Evaluate([41]).ReturnValue == 42, "updated local");
+Require(summary.Evaluate([int.MaxValue]).Overflow, "checked failure");
+
+static CSharpCompilation Compile(string code, string name = "Subject", params MetadataReference[] additional) =>
+    CSharpCompilation.Create(name, [CSharpSyntaxTree.ParseText(code, path: "test.cs")],
+        [MetadataReference.CreateFromFile(typeof(object).Assembly.Location), .. additional],
+        new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary, optimizationLevel: OptimizationLevel.Release));
+
+static void Require(bool condition, string detail)
+{
+    if (!condition) throw new Exception(detail);
+}
+Independent.Run();
+
+static byte[] Emit(CSharpCompilation compilation, bool referenceOnly = false)
+{
+    using var output = new MemoryStream();
+    var result = compilation.Emit(output, options: new Microsoft.CodeAnalysis.Emit.EmitOptions(
+        metadataOnly: referenceOnly, includePrivateMembers: !referenceOnly));
+    Require(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
+    return output.ToArray();
+}
+
+var dependency = Compile(step, "Library");
+byte[] image = Emit(dependency);
+var client = Compile(caller, "Client", MetadataReference.CreateFromImage(image));
+var mixed = new AnalysisSession(client, image);
+var ilOnly = new AnalysisSession(implementation: Emit(source));
+var old = sourceOnly.Analyze("Counter.Step");
+Require(old.Throws == Frequency.May && old.ExternalReads == Frequency.Must &&
+    old.ExternalWrites == Frequency.May && old.Exits.Length == 4, "separate normal and overflow exits");
+Require(old.Verify(Property.ReturnsInputPlus, new(0, int.MinValue, int.MaxValue - 1),
+    parameter: 0, offset: 1, cells: [0, 0]).Verdict == Verdict.Proved, "aliased relation");
+Require(old.Verify(Property.ReturnsInputPlus, new(0, int.MinValue, int.MaxValue - 1),
+    parameter: 1, cells: [0, 1]).Verdict == Verdict.Proved, "disjoint relation");
+Require(old.Verify(Property.ReturnsInputPlus, new(0, int.MinValue, int.MaxValue - 1),
+    parameter: 1, cells: [0, 0]).Verdict == Verdict.Refuted, "stale load rejected");
+
+foreach (var session in new[] { sourceOnly, ilOnly, mixed })
+{
+    var f = session.Analyze("Usage.F");
+    Require(f.Complete, f.Reason ?? "missing F");
+    Require(f.Compare(summary).Verdict == Verdict.Proved && f.Dependencies.Length == 2, "F relation");
+    Require(f.Verify(Property.NoExternalWrite).Verdict == Verdict.Proved &&
+        f.ExternalReads == Frequency.Never && f.Throws == Frequency.May, "effects vs failure");
+    var finding = f.Verify(Property.NoOverflow);
+    Require(finding is { Verdict: Verdict.Refuted, Counterexample.Inputs: [int.MaxValue] } &&
+        f.Evaluate([.. finding.Counterexample.Inputs]).Overflow, "exact counterexample");
+    Require(f.Verify(Property.ReturnsInputPlus, new(0, int.MinValue, int.MaxValue - 1), offset: 1)
+        .Verdict == Verdict.Proved, "safe domain");
+    Require(f.Verify(Property.NoOverflow, new(0, 4, 3)).Verdict == Verdict.Unknown, "no vacuous proof");
+    Require(f.Exits.Single(e => !e.Overflow).ReturnRange == (int.MinValue + 1, int.MaxValue), "range");
+    foreach (int input in new[] { int.MinValue, -1, 0, 41, int.MaxValue - 1, int.MaxValue })
+    {
+        var point = f.Evaluate([input]);
+        Require(point.ReturnValue == (input == int.MaxValue ? null : input + 1) &&
+            point.After.SequenceEqual([input]) && point.Writes.IsEmpty, "private argument");
+    }
+}
+Require(mixed.Analyze("Usage.F").Exits.All(e => e.Trace.Any(t => t.Contains("test.cs(")) &&
+    e.Trace.Any(t => t.Contains("IL_"))), "mixed provenance");
+
+foreach (var configuration in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+{
+    var dll = Emit(source.WithOptions(source.Options.WithOptimizationLevel(configuration)));
+    var stepIl = new AnalysisSession(implementation: dll).Analyze("Counter.Step");
+    Require(stepIl.Compare(old).Verdict == Verdict.Proved, stepIl.Reason ?? "IL relation");
+    var random = new Random(626);
+    for (int i = 0; i < 1000; i++)
+    {
+        int a = i % 19 == 0 ? int.MaxValue : (int)random.NextInt64(int.MinValue, 1L + int.MaxValue);
+        bool alias = i % 2 == 0;
+        int b = alias || i % 3 == 0 ? a : random.Next();
+        var point = stepIl.Evaluate([a, b], [0, alias ? 0 : 1]);
+        bool overflow = a == int.MaxValue;
+        int next = overflow ? a : a + 1;
+        Require(point.Overflow == overflow && point.ReturnValue == (overflow ? null : alias ? next : b) &&
+            point.After.SequenceEqual([next, alias ? next : b]) &&
+            point.Writes.Length == (overflow ? 0 : 1), "IL oracle");
+    }
+}
+
+byte[] wrap = Emit(Compile(step.Replace("checked", "unchecked"), "Library"));
+var changed = mixed.Update(client, wrap);
+var wrapped = changed.Analyze("Usage.F");
+Require(wrapped.Compare(new AnalysisSession(client, wrap).Analyze("Usage.F")).Verdict == Verdict.Proved &&
+    wrapped.Evaluate([int.MaxValue]).ReturnValue == int.MinValue &&
+    wrapped.Verify(Property.NoOverflow).Verdict == Verdict.Proved, "incremental DLL change");
+Require(summary.Compare(wrapped, Observe.Exception) is { Verdict: Verdict.Refuted, Counterexample.Inputs: [int.MaxValue] }
+    && summary.Compare(wrapped, Observe.ExternalState).Verdict == Verdict.Proved, "projection");
+var saved = new AnalysisSession(Compile(step.Replace("a = checked", "int old = b; a = checked")
+    .Replace("return b", "return old"))).Analyze("Counter.Step");
+Require(old.Compare(saved, Observe.ExternalState).Verdict == Verdict.Proved &&
+    old.Compare(saved, Observe.Return) is { Verdict: Verdict.Refuted, Counterexample.Cells: [0, 0] },
+    "read-before-write mutation");
+var same = mixed.Update(client, image);
+Require(ReferenceEquals(same.Analyze("Usage.F"), mixed.Analyze("Usage.F")) && same.Reused == 1, "validated reuse");
+foreach (var absent in new byte[]?[] { null, [1, 2], Emit(dependency, true), Emit(Compile(step, "Other")),
+    Emit(Compile(step.Replace("public static int Step", "private static int Step"), "Library")),
+    Emit(Compile(step.Replace("ref int b", "int b"), "Library")),
+    Emit(Compile(step.Replace("public static int Step", "static Counter() { } public static int Step"), "Library")) })
+{
+    var lost = mixed.Update(client, absent).Analyze("Usage.F");
+    Require(!lost.Complete && lost.Verify(Property.NoExternalWrite).Verdict == Verdict.Unknown &&
+        lost.ExternalWrites == Frequency.Unknown && lost.Compare(summary).Verdict == Verdict.Unknown, "unresolved DLL");
+}
+
+var rules = Compile("""
+public static class Rules
+{
+    public static int Sign(int x) => x < 0 ? -1 : 1;
+    public static int Clamp(int x) => x < 0 ? 0 : x > 100 ? 100 : x;
+    public static int Equivalent(int x) { if (x >= 100) return 100; if (x < 0) return 0; return x; }
+    public static int Guard(int x) => x != int.MaxValue && checked(x + 1) > x ? 1 : 0;
+    public static int Bound(int x) { int i = 0; while (i < 3) { i = i + 1; } return i; }
+    public static int Unbound(int x) { while (x > 0) { x = x - 1; } return x; }
+    public static int Sum(int x, int y) => x + y;
+    public static int User(int x) => x == 0 ? 0 : Sum(x, x);
+    public static int Bad(int x) => int.Parse(x.ToString());
+    public static int Stateful(int x) => ++count;
+    public static int Float(int x) => (int)(x + 1.0);
+    public static int Callback(int x) => ((System.Func<int>)(() => x))();
+    public static int Generic<T>(int x) => x;
+    public static int Null(int x) => ((string)null).Length;
+    public static async System.Threading.Tasks.Task<int> Async(int x) => await System.Threading.Tasks.Task.FromResult(x);
+    private static int count;
+}
+""");
+var rulesSource = new AnalysisSession(rules);
+var rulesIl = new AnalysisSession(implementation: Emit(rules));
+foreach (var session in new[] { rulesSource, rulesIl })
+{
+    var sign = session.Analyze("Rules.Sign");
+    Require(sign.Complete && sign.Evaluate([-1]).ReturnValue == -1, sign.Reason ?? "negative constant");
+    var clamp = session.Analyze("Rules.Clamp");
+    Require(clamp.Verify(Property.ReturnsInRange, minimum: 0, maximum: 100).Verdict == Verdict.Proved &&
+        clamp.Compare(session.Analyze("Rules.Equivalent")).Verdict == Verdict.Proved, clamp.Reason ?? "clamp");
+    var guard = session.Analyze("Rules.Guard");
+    Require(guard.Throws == Frequency.Never && guard.Evaluate([int.MaxValue]).ReturnValue == 0,
+        guard.Reason ?? "short circuit");
+    var bounded = session.Analyze("Rules.Bound");
+    Require(bounded.Complete && bounded.Evaluate([0]).ReturnValue == 3, bounded.Reason ?? "loop");
+    foreach (string name in new[] { "Bad", "Stateful", "Float", "Callback", "Generic", "Null", "Async", "User" })
+        Require(!session.Analyze("Rules." + name).Complete, "unsupported " + name);
+}
+Require(new AnalysisSession(rules, options: new(250)).Analyze("Rules.Unbound").Reason == "Work limit", "loop cap");
+Require(!rulesSource.Update(rules, options: new(1)).Analyze("Rules.Clamp").Complete, "limit change");
+Require(new AnalysisSession(rules, options: new(TimeLimit: TimeSpan.Zero)).Analyze("Rules.Clamp").Reason == "Time limit",
+    "timeout");
+try
+{
+    rulesSource.Analyze("Rules.Clamp", new CancellationToken(true));
+    throw new Exception("no cancellation");
+}
+catch (OperationCanceledException) { }
+Console.WriteLine("Passed independent, source/IL/mixed, contracts, mutation, observation, invalidation and limit checks.");
+
+var clampProgram = Compile("""
+public static class Range
+{
+    public static int Safe(int x, int l, int h) => l <= h ? System.Math.Clamp(x, l, h) : 0;
+    public static int Unsafe(int x, int l, int h) => System.Math.Clamp(x, l, h);
+    public static int Manual(int x, int l, int h) => l > h ? 0 : x < l ? l : x > h ? h : x;
+}
+""");
+var contract = new AnalysisOptions(TrustMathClamp: true);
+byte[] clampImage = Emit(clampProgram);
+foreach (var test in new[] { new AnalysisSession(clampProgram, options: contract),
+    new AnalysisSession(implementation: clampImage, options: contract) })
+{
+    var safe = test.Analyze("Range.Safe");
+    Require(safe.Complete && safe.Dependencies.Any(d => d.Kind == EvidenceKind.TrustedContract) &&
+        safe.Compare(test.Analyze("Range.Manual")).Verdict == Verdict.Proved, safe.Reason ?? "trusted clamp");
+    Require(!test.Analyze("Range.Unsafe").Complete, "conditional contract");
+    Require(!test.Update(clampProgram, clampImage, AnalysisOptions.Offline).Analyze("Range.Safe").Complete,
+        "trust withdrawn");
+}
+var shadow = Compile("""
+namespace System { public static class Math { public static int Clamp(int v,int l,int h) => 42; } }
+public static class Client { public static int Use(int x) => System.Math.Clamp(x, 1, 10); }
+""");
+foreach (var test in new[] { new AnalysisSession(shadow, options: contract),
+    new AnalysisSession(implementation: Emit(shadow), options: contract) })
+{
+    var actual = test.Analyze("Client.Use");
+    Require(actual.Complete && actual.Evaluate([4]).ReturnValue == 42 &&
+        actual.Dependencies.All(d => d.Kind != EvidenceKind.TrustedContract), "shadow framework type");
+}
+Console.WriteLine("Passed conditional contract, revocation and same-name method checks.");
+
+// Two methods can agree on results even when a compiler legitimately drops a dead load.
+var dead = Compile("public static class D { public static int Read(ref int a, ref int b) { int old = a; return b; } }");
+var d1 = new AnalysisSession(dead).Analyze("D.Read");
+var d2 = new AnalysisSession(implementation: Emit(dead)).Analyze("D.Read");
+Require(d1.Compare(d2, Observe.Exception | Observe.Return | Observe.ExternalState).Verdict == Verdict.Proved &&
+    d1.Compare(d2, Observe.Accesses).Verdict == Verdict.Refuted, "dead read is observation dependent");
+
+var init = Compile("""
+using System.Runtime.CompilerServices;
+public static class Module
+{
+    [ModuleInitializer] public static void Setup() { }
+    public static int Read(int x) => x;
+}
+""");
+foreach (var test in new[] { new AnalysisSession(init), new AnalysisSession(implementation: Emit(init)) })
+    Require(!test.Analyze("Module.Read").Complete, "module initialization");
+var error = Compile("public class Error { public static int Read(int x) => unknown; }");
+Require(!new AnalysisSession(error).Analyze("Error.Read").Complete, "compile errors");
+var setting = Compile("public class C { public static int Add(int x) => x + 1; }");
+var uncheckedSession = new AnalysisSession(setting);
+Require(uncheckedSession.Analyze("C.Add").Throws == Frequency.Never, "default unchecked");
+var checkedSetting = setting.WithOptions(setting.Options.WithOverflowChecks(true));
+Require(uncheckedSession.Update(checkedSetting).Analyze("C.Add").Throws == Frequency.May, "compiler setting");
+Console.WriteLine("Passed dead-load, module initialization, binding and checked-setting controls.");
+
+Require(old.CheckDisjointAccess([1, 2], old, [3, 2]).Verdict == Verdict.Proved, "shared read only");
+Require(old.CheckDisjointAccess([1, 2], old, [2, 3]).Verdict == Verdict.Unknown, "possible conflict");
+Require(old.CheckDisjointAccess([1, 1], old, [2, 2]).Verdict == Verdict.Proved, "separate writes");
+Require(old.Project(new WriteLimit()) == 1 && summary.Project(new WriteLimit()) == 0, "client domain");
+Console.WriteLine("Passed paired footprints and client projection.");
+
+sealed class WriteLimit : IExitDomain<int>
+{
+    public int Abstract(Exit exit) => exit.Accesses.Count(a => a.Write);
+    public int Join(int left, int right) => Math.Max(left, right);
+}
