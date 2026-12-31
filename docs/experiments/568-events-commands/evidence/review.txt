@@ -1,0 +1,98 @@
+10.0.405
+Contracts: converged paths, rejected event, prior occurrence, second command, cached rules, typed constraint vs rejection, vacuity, state/edge/product/queue limits OK.
+Values: immutable class, tuple, record, struct, ImmutableArray and nested ImmutableList; empty/multi/zero, invalid, cancellation and reentry checked.
+Equality: fresh buffers hit the 8-state budget; structural equality closed 2 states/4 steps; collapsing both hid a violation.
+#564 Document | command checks and terminal reachability
+  control reaches Document { Phase = Published, Copy = A } via [Approve Publish]
+  control reaches Document { Phase = Published, Copy = B } via [EditB Approve Publish]
+  control passed | 6 states, 24 steps
+  Missing | count [Approve Publish] | #564 replay [Approve Publish]
+  Extra | count [EditB] | authorization [EditB] | last approval [EditB] | #564 replay [EditB]
+  StalePayload | authorization [EditB Approve Publish] | last approval [EditB Approve Publish] | #564 replay [EditB Approve Publish]
+  State | last approval [Approve EditB Publish] | unreachable Document { Phase = Published, Copy = B } | control [EditB Approve Publish] diverged at 1 | #564 replay [EditB]
+  OverReject | unreachable Document { Phase = Published, Copy = B } | control [EditB Approve Publish] diverged at 1 | #564 replay [EditB]
+  OverAccept | count [Publish] | #564 replay [Publish]
+  History | count [Publish Approve Publish] | #564 replay [Publish Approve Publish]
+  Detected 7/7 before archived replays.
+#564 Station | command checks and terminal reachability
+  control reaches Station { Mode = Running, Ticket = 1 } via [Prepare Ready1 Start]
+  control reaches Station { Mode = Running, Ticket = 2 } via [Prepare Cancel Prepare Ready2 Start]
+  control passed | 9 states, 45 steps
+  Missing | count [Prepare Ready1 Start] | #564 replay [Prepare Ready1 Start]
+  Extra | count [Prepare Cancel] | authorization [Prepare Cancel] | last approval [Prepare Cancel] | #564 replay [Prepare Cancel]
+  StalePayload | authorization [Prepare Cancel Prepare Ready2 Start] | last approval [Prepare Cancel Prepare Ready2 Start] | #564 replay [Prepare Cancel Prepare Ready2 Start]
+  State | last approval [Prepare Ready1 Cancel Start] | unreachable Station { Mode = Running, Ticket = 2 } | control [Prepare Cancel Prepare Ready2 Start] diverged at 2 | #564 replay [Prepare Cancel]
+  OverReject | unreachable Station { Mode = Running, Ticket = 2 } | control [Prepare Cancel Prepare Ready2 Start] diverged at 2 | #564 replay [Prepare Cancel]
+  OverAccept | count [Start] | #564 replay [Start]
+  History | count [Prepare Start Ready1 Start] | #564 replay [Prepare Start Ready1 Start]
+  Detected 7/7 before archived replays.
+#568 Report | approval, routing, correlation, completion, alternative content
+  diagnostics: 12 states, 108 steps, 4 commands, 4 states with no accepted event (completed), 4 constraint rejections, 1 input never accepted (invalid edit)
+  None: control, commands=4, never accepted=1
+  KeepApproval: detected, commands=4, never accepted=1
+    approval: [Approve -> Edit(B) -> Publish(1)]
+  RejectAll: detected, commands=0, never accepted=9
+    path: unreachable; control [Edit(B) -> Approve -> Publish(1) -> Delivered(1)]
+    content: unreachable; control [Edit(B) -> Approve -> Publish(1) -> Delivered(1)]
+  FreezeDraft: initially missed, commands=4, never accepted=1
+    follow-up initial access: [Approve -> Edit(B)]
+    separate regression: [Edit(B)], expected accepted=True, observed=False
+  NoCommand: detected, commands=0, never accepted=1
+    routing: [Approve -> Publish(1)]
+  Duplicate: detected, commands=8, never accepted=1
+    routing: [Approve -> Publish(1)]
+  WrongDestination: detected, commands=4, never accepted=1
+    routing: [Approve -> Publish(1)]
+  StaleText: detected, commands=4, never accepted=1
+    approval: [Edit(B) -> Approve -> Publish(1)]
+  WrongReceipt: detected, commands=4, never accepted=1
+    correlation: [Approve -> Publish(1) -> Delivered(2)]
+  AcceptDuplicateReceipt: initially missed, commands=4, never accepted=1
+    follow-up terminal: [Approve -> Publish(1) -> Delivered(1) -> Delivered(1)]
+    separate regression: [Approve -> Publish(1) -> Delivered(1) -> Delivered(1)], expected accepted=False, observed=True
+  EditInFlight: initially missed, commands=4, never accepted=1
+    follow-up stable: [Approve -> Publish(1) -> Edit(B)]
+    separate regression: [Approve -> Publish(1) -> Edit(B)], expected accepted=False, observed=True
+  Detected 7/10 with five properties, 10/10 with three post-hoc requirements. Archived replays excluded.
+  FIFO None loss=False path=Satisfied []
+  FIFO None loss=True path=Violated [Input { Value = Approve { } } -> Input { Value = Publish { Id = 1, Destination = inside } } -> Lose { }]
+  FIFO NoCommand loss=False path=Violated []
+  omit Delivered(2): closed, target reachable, no path from [Approve -> Publish(2)]
+Drive alone: tickets 1/2, start trips 0/1, reset 1, at most two recorded trips. Replies can name unissued tickets. No delivery, actuator or timing guarantees.
+  reference: 22 states, 220 steps, command IDs OK, replies=Satisfied, accepted-only=Satisfied, all emergencies=Satisfied, latch path=Satisfied
+  ignore idle emergency: 17 states, 170 steps, command IDs OK, replies=Satisfied, accepted-only=Satisfied, all emergencies=Violated, latch path=Violated
+    replay inhibition: Emergency { } -> StartRequested { Ticket = 1, Trip = 0 } [fault: Drive { Mode = Starting, Ticket = 1, Trip = 0 }, reference: Drive { Mode = Latched, Ticket = 0, Trip = 1 }]
+    replay no latch path: StartRequested { Ticket = 2, Trip = 0 } -> Emergency { } -> Stopped { Ticket = 2 } -> Reset { Trip = 1 } [fault: Drive { Mode = Idle, Ticket = 2, Trip = 1 }, reference: Drive { Mode = Idle, Ticket = 2, Trip = 1 }]
+  ignore ticket: 22 states, 220 steps, command IDs OK, replies=Violated, accepted-only=Satisfied, all emergencies=Satisfied, latch path=Satisfied
+    replay reply: StartRequested { Ticket = 1, Trip = 0 } -> Started { Ticket = 2 } [fault: Drive { Mode = Running, Ticket = 1, Trip = 0 }, reference: Drive { Mode = Starting, Ticket = 1, Trip = 0 }]
+  ignore stop ticket: 22 states, 220 steps, command IDs OK, replies=Violated, accepted-only=Satisfied, all emergencies=Satisfied, latch path=Satisfied
+    replay reply: StartRequested { Ticket = 1, Trip = 0 } -> Emergency { } -> Stopped { Ticket = 2 } [fault: Drive { Mode = Latched, Ticket = 1, Trip = 1 }, reference: Drive { Mode = Stopping, Ticket = 1, Trip = 1 }]
+  ignore trip: 25 states, 250 steps, command IDs OK, replies=Violated, accepted-only=Satisfied, all emergencies=Satisfied, latch path=Violated
+    replay reply: Emergency { } -> Emergency { } -> Reset { Trip = 1 } [fault: Drive { Mode = Idle, Ticket = 0, Trip = 2 }, reference: Drive { Mode = Latched, Ticket = 0, Trip = 2 }]
+    replay no latch path: Emergency { } -> Emergency { } -> Reset { Trip = 1 } [fault: Drive { Mode = Idle, Ticket = 0, Trip = 2 }, reference: Drive { Mode = Latched, Ticket = 0, Trip = 2 }]
+  FIFO loss=False latch path=Satisfied []
+  FIFO loss=True latch path=Violated [Input { Value = StartRequested { Ticket = 1, Trip = 0 } } -> Input { Value = Emergency { } } -> Reply { } -> Lose { }]
+reference: 159 states, 2385 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Satisfied
+  Immediate inhibition is false: Start1 -> Emergency -> Take -> Apply(Start1)
+ignore idle emergency: 181 states, 2715 steps, closed=True, host=Violated, actuator=Satisfied, stop path=Violated
+  host: Emergency -> Start1 [Drive { Mode = Starting, Ticket = 1, Trip = 0 }, active=0]
+  path: Start2 -> Emergency -> Take -> Take -> Apply(Stop2) -> Deliver(Stop2) -> Reset1 [Drive { Mode = Idle, Ticket = 2, Trip = 1 }, active=0]
+ignore ticket: 178 states, 2670 steps, closed=True, host=Violated, actuator=Violated, stop path=Satisfied
+  host: Start1 -> Emergency -> Take -> Take -> Apply(Start1) -> Apply(Stop1) -> Deliver(Stop1) -> Reset1 -> Restart2 -> Deliver(Start1) [Drive { Mode = Running, Ticket = 2, Trip = 1 }, active=0]
+  actuator: Start1 -> Emergency -> Take -> Take -> Apply(Start1) -> Apply(Stop1) -> Deliver(Stop1) -> Reset1 -> Restart2 -> Deliver(Start1) [Drive { Mode = Running, Ticket = 2, Trip = 1 }, active=0]
+ignore stop ticket: 214 states, 3210 steps, closed=True, host=Violated, actuator=Violated, stop path=Satisfied
+  host: Start1 -> Emergency -> Take -> Take -> Apply(Stop1) -> Deliver(Stop1) -> Reset1 -> Restart2 -> Emergency -> Deliver(Stop1) [Drive { Mode = Latched, Ticket = 2, Trip = 2 }, active=0]
+  actuator: Start1 -> Emergency -> Take -> Take -> Apply(Stop1) -> Deliver(Stop1) -> Reset1 -> Restart2 -> Emergency -> Take -> Deliver(Stop1) -> Apply(Start2) [Drive { Mode = Latched, Ticket = 2, Trip = 2 }, active=2]
+ignore trip: 182 states, 2730 steps, closed=True, host=Violated, actuator=Satisfied, stop path=Violated
+  host: Emergency -> Emergency -> Reset1 [Drive { Mode = Idle, Ticket = 0, Trip = 2 }, active=0]
+  path: Emergency -> Emergency -> Reset1 [Drive { Mode = Idle, Ticket = 0, Trip = 2 }, active=0]
+no receiver cutoff: 184 states, 2760 steps, closed=True, host=Satisfied, actuator=Violated, stop path=Satisfied
+  actuator: Start1 -> Emergency -> Take -> Take -> Apply(Stop1) -> Apply(Start1) [Drive { Mode = Stopping, Ticket = 1, Trip = 1 }, active=1]
+one blocked worker: 42 states, 630 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Violated
+  path: Start1 [Drive { Mode = Starting, Ticket = 1, Trip = 0 }, active=0]
+two workers, first start blocked: 75 states, 1125 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Satisfied
+lost receipts: 268 states, 5092 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Violated
+  path: Start1 -> Emergency -> Take -> Take -> Apply(Stop1) -> Lose(Stop1) [Drive { Mode = Stopping, Ticket = 1, Trip = 1 }, active=0]
+budget=2: 2 states, 1 steps, closed=False, host=Inconclusive, actuator=Inconclusive, stop path=Inconclusive
+inadequate alphabet, no application: 24 states, 264 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Violated
+  path: Start1 [Drive { Mode = Starting, Ticket = 1, Trip = 0 }, active=0]

@@ -1,0 +1,13 @@
+Z3 version 5.5.0 - 64 bit
+increasing IDs: initial and preservation violations unsat, first request=1, Preserved
+missing order guard: ranges preserved, s=1, e=1, C# replay: Mismatch
+sequence: initial and preservation violations unsat, first request=1, Preserved
+invalid initial: initial=-1, factory replay: Initial
+invalid next: s=0, e=1, C# replay: State
+off by one: s=0, e=1, C# replay: Command
+unguarded increment: s=2147483647, e=1, C# replay: Overflow
+command overflow: s=2147483646, e=2147483647, C# replay: Overflow
+valid but stale: ranges preserved, s=1431655764, e=1431655765, C# replay: Mismatch
+reject all: Vacuous
+unsupported call: Call, Inconclusive
+unchecked wrap: Add, Inconclusive
