@@ -100,7 +100,7 @@ internal sealed class SummaryValidation
             string Value(Term t) => $"(+ {V(t.Parameter)} {Integer(t.Offset)})";
             string guard = string.Join(" ", exit.Guard.Select(b =>
                 $"(<= (- {V(b.Left)} {V(b.Right)}) {Integer(b.Maximum)})"));
-            if (exit.After.Length != arity ||
+            if (exit.After.Length != arity || exit.Overflow != (exit.ReturnValue == null) ||
                 exit.Accesses.Any(a => (uint)a.Parameter >= arity || exit.Cells[a.Parameter] != a.Parameter))
                 throw new InvalidOperationException("Invalid frame or noncanonical access");
             string events = string.Join(" ", exit.Accesses.Select(a => (a.Write ? "W" : "R") + a.Parameter));
@@ -113,7 +113,8 @@ internal sealed class SummaryValidation
     {
         bool[] signature = name switch { "F" => [false], "Clamp" => [false, false, false], _ => [true, true] };
         int[][] partitions = name switch { "F" => [[-1]], "Clamp" => [[-1, -1, -1]], _ => [[0, 0], [0, 1]] };
-        if (!summary.Complete || !summary.ByRef.SequenceEqual(signature) ||
+        string key = name == "Clamp" ? "Spectre.Console.Int32Extensions.Clamp" : "Client." + name;
+        if (!summary.Complete || summary.Method != key || !summary.ByRef.SequenceEqual(signature) ||
             !summary.Dependencies.Select(d => d.Kind).ToHashSet().SetEquals(evidence) ||
             summary.Exits.Any(e => !partitions.Any(p => e.Cells.SequenceEqual(p))))
             throw new InvalidOperationException(summary.Reason ?? $"Bad signature, partition or evidence: {name}");
@@ -124,6 +125,7 @@ internal sealed class SummaryValidation
             var rows = summary.Exits.Where(e => e.Cells.SequenceEqual(cells))
                 .Select(e => Row.Export(e, cells.Length)).ToArray();
             string label = $"{path} {name} [{string.Join(",", cells)}]";
+            script.AppendLine($"; exits {rows.Length} {label}");
             script.AppendLine("(push 1)");
             if (alias)
             {
@@ -131,7 +133,8 @@ internal sealed class SummaryValidation
                 Query($"(and (distinct x y) (not {Missing(rows)}))", false, label + " consistent alias guard");
                 script.AppendLine("(assert (= x y))");
             }
-            Query("true", true, label + " feasible inputs");
+            // Check equal-valued disjoint cells as well as the signed endpoints.
+            Query("(and (= x (- 2147483648)) (= y x) (= z 2147483647))", true, label + " feasible inputs");
             Query(Missing(rows), false, label + " coverage");
             Query(Overlap(rows), false, label + " exclusivity");
             foreach (var (row, index) in rows.Select((r, i) => (r, i)))

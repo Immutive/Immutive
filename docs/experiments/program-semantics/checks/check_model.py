@@ -28,29 +28,47 @@ def evaluate(source):
         z3.Z3_del_config(conf)
 
 def check_export(source, expected):
-    # A solver can accept a file truncated immediately after a complete query.
-    # Check entry points independently of the C# loop and of exit counts.
-    lines = source.splitlines()
+    # Z3 accepts a query prefix. Independently enumerate all expected entry
+    # points and require both reachability and a postcondition for each row.
+    lines = source.strip().splitlines()
     if lines[-1] not in ("; complete", "; complete with Spectre"):
         raise SystemExit("incomplete summary export")
-    required = {
-        f"{mode} {path} {name} {cells} coverage"
+    groups = {
+        f"{mode} {path} {name} {cells}"
         for mode in ("Debug", "Release")
         for path in ("source", "IL", "mixed")
         for name in ("Step", "Wrap", "F", "Before")
         for cells in (("[-1]",) if name == "F" else ("[0,0]", "[0,1]"))
     }
+    required = {("sat", "mutant " + label) for label in (
+        "lost failure", "duplicate exit", "extra wrap", "moved write",
+        "rollback", "saved old aliased value",
+    )}
     if lines[-1] == "; complete with Spectre":
-        required.add("Spectre Clamp [-1,-1,-1] coverage")
-    actual = [name for want, name in expected if want == "unsat" and name.endswith(" coverage")]
-    if len(actual) != len(required) or set(actual) != required:
-        raise SystemExit("missing or duplicate coverage check")
+        groups.add("Spectre Clamp [-1,-1,-1]")
+        required.add(("sat", "Clamp reversed bounds control"))
+    counts = re.findall(r"^; exits ([1-9][0-9]*) (.+)$", source, re.MULTILINE)
+    if len(counts) != len(groups) or {label for _, label in counts} != groups:
+        raise SystemExit("missing or duplicate group")
+    for count, label in counts:
+        required.add(("sat", label + " feasible inputs"))
+        required.add(("unsat", label + " coverage"))
+        required.add(("unsat", label + " exclusivity"))
+        if label.endswith("[0,0]"):
+            required.add(("unsat", label + " consistent alias guard"))
+        if int(count) > len(expected):
+            raise SystemExit("invalid exit count")
+        for index in range(int(count)):
+            required.add(("sat", f"{label} reachable {index}"))
+            required.add(("unsat", f"{label} postcondition {index}"))
+    if len(expected) != len(required) or set(expected) != required:
+        raise SystemExit("missing, duplicate or unexpected summary check")
 
 if __name__ == "__main__":
     path = pathlib.Path(sys.argv[1]) if len(sys.argv)>1 else pathlib.Path(__file__).with_name("oracle.smt2")
     source = path.read_text()
     expected = re.findall(r"\(check-sat\) ; expected (\w+) (.*)", source)
-    if source.startswith("; summary validation"):
+    if source.lstrip().startswith("; summary validation") or "; exits " in source:
         check_export(source, expected)
     if any(want not in ("sat", "unsat") for want, _ in expected):
         raise SystemExit("unsupported expected verdict")
