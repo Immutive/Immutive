@@ -7,15 +7,15 @@ namespace WorkflowLab;
 // One browser tab owns the journal. The simulated receiver keeps its own last receipt.
 internal sealed class AxisSession : IDisposable
 {
-    private readonly OperationJournal<Axis, Move, Motion> journal = new("axis", Machine.Initial);
+    private readonly OperationJournal<Axis, Move, Motion> journal = new("axis", Transition.Initial);
     private readonly Actuator device = new();
     private readonly BoundOperation<Axis, Move, Motion> runner;
     private long nextId;
 
-    public AxisSession() => runner = new Operation<Axis, Move, Motion>(Machine, "axis/v1").Bind(journal, device);
+    public AxisSession() => runner = new Operation<Axis, Move, Motion>(Transition, "axis/v1").Bind(journal, device);
 
     public int Position => journal.Current.State.Position;
-    public int ActualPosition => device.Receipt?.Motion.To ?? Machine.Initial.Position;
+    public int ActualPosition => device.Receipt?.Motion.To ?? Transition.Initial.Position;
     public int Moves => device.Moves;
     public bool Pending => journal.Pending is not null;
     public string Csv => device.Csv;
