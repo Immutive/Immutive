@@ -44,7 +44,7 @@ X、Y、Z は 0 または先頭ゼロのない非負整数、N は 1 から始�
 
 StructuralView、Invariants、ValueCollections、Immutability は 0.x を含む Alpha・Beta・RC を GitHub Releases に公開できる。**RollingStatistics の対象は `1.0.0-alpha.1` のみ。Purity の対象は安定版 `1.0.0` のみ。**
 
-現在の main 先端を対象とする[公開承認](#公開の実行)、版の一致、日英のリリースノート、既存の必須検査の成功が必要。CI は `prerelease=true`、`make_latest=false` とし、検査・添付の照合・公開後の再取得を安定版と同様に行う。サイトのある4製品のプレリリースは [Pages の転送先](pages-route.ja.md) を開発版とし、安定版の `latest`・マイナー別の入口を上書きしない。RollingStatistics のガイドは同梱 README、品質記録は Release 添付の `Immutive.RollingStatistics.json` から確認する。
+現在の main 先端を対象とする[公開承認](#公開の実行)、版の一致、日英のリリースノート、既存の必須検査の成功が必要。CI は `prerelease=true`、`make_latest=false` とし、検査・添付の照合・公開後の再取得を安定版と同様に行う。サイトのある製品のプレリリースは [Pages の転送先](pages-route.ja.md) を開発版とし、安定版の `latest`・マイナー別の入口を上書きしない。RollingStatistics のガイドは同梱 README、品質記録は Release 添付の `Immutive.RollingStatistics.json` から確認する。
 
 履歴（失敗したタグを含む）を製品単位で SemVer の順に比較し、同一版、段階の逆行、連番の逆行、既存の安定版以下の候補を拒否する。RC から同じ基底版の安定版への昇格は可能。過去タグの移管記録も比較に含める。非公開 RC と NuGet.org の別承認・配布保留は維持する。公開した旧タグ・添付は変更しない。
 

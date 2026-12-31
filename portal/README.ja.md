@@ -2,7 +2,7 @@
 
 [English](README.md) ・ [配信と復旧](../docs/pages-route.ja.md) ・ [共通デザイン](../design/README.md) ・ [統合 CI](../.github/workflows/integration.yml)
 
-同じ `/Immutive/` 配下に日英トップと4製品を組み立てます。配信用と品質確認用は別のディレクトリに出力します。以下のローカル手順は公開先を変更しません。
+同じ `/Immutive/` 配下に日英トップと5製品を組み立てます。配信用と品質確認用は別のディレクトリに出力します。以下のローカル手順は公開先を変更しません。
 
 | 出力 | 用途 |
 |---|---|
@@ -30,7 +30,7 @@ python3 -B portal/browser.py artifacts/apps --screens artifacts/app-screens
 
 ## 本番構成を再現する
 
-通常の製品タグの CI が公開と添付の再取得を終えたときや、main で統合ワークフローを手動実行したときは、4製品のサイトを再生成し、検査後に GitHub Actions から配信します。PR は公開しません。main への push では、前回の保存からの差分も含めて、対象サイトがある場合だけ生成・配信します。
+通常の製品タグの CI が公開と添付の再取得を終えたときや、main で統合ワークフローを手動実行したときは、5製品のサイトを再生成し、検査後に GitHub Actions から配信します。PR は公開しません。main への push では、前回の保存からの差分も含めて、対象サイトがある場合だけ生成・配信します。
 
 リポジトリ直下で、対象コミットと一致する作業ツリー、完全な Git 履歴と全タグを使います。GitHub CLI、Python 3.12、.NET SDK 10.0.405 と 11.0.101、Chromium、日本語フォント（例 Noto CJK）を用意してください。出力先はキャッシュを除き毎回新しいパスを使います。
 
@@ -61,7 +61,7 @@ python3 -B portal/browser.py artifacts/project --screens artifacts/screens
 
 配信後の検査に合格すると、[store.py](store.py) が公開サイト一式を `gh-pages` に親のない1コミットとして保存します。直前に main の先端を確認し、`--force-with-lease` で同時更新の上書きを防ぎます。`portal.json` の `commit` は組み立て時のコミット、`nextCommits` は各製品の `next/` の生成元、`releases` は版番号とタグが指すコミットの対応です。開発側のソース履歴とリリースタグは保持します。
 
-Immutability だけを更新する例です。先に上記の手順で最新の `artifacts/releases.json` を取得します。CI の[変更判定](../eng/integration_inputs.py)は、保存済みの台帳と公開中の台帳が一致し、生成元が HEAD の履歴にあり、他の3製品の生成に使う入力に影響がないことを確認します。手元では最新の `origin/gh-pages` を取得し、同じ条件を確認してから以下を実行します。初回や共通部分を変更した場合は上記の全体ビルドを使います。
+Immutability だけを更新する例です。先に上記の手順で最新の `artifacts/releases.json` を取得します。CI の[変更判定](../eng/integration_inputs.py)は、保存済みの台帳と公開中の台帳が一致し、生成元が HEAD の履歴にあり、他の4製品の生成に使う入力に影響がないことを確認します。手元では最新の `origin/gh-pages` を取得し、同じ条件を確認してから以下を実行します。初回や共通部分を変更した場合は上記の全体ビルドを使います。
 
 ```sh
 set -eu
@@ -69,7 +69,7 @@ lease=$(git rev-parse --verify refs/remotes/origin/gh-pages)
 LEASE="$lease" python3 -B eng/integration_inputs.py --extract
 env -u GH_TOKEN -u GITHUB_TOKEN python3 -B portal/site.py build \
   --reuse-site artifacts/reused --reuse-product StructuralView \
-  --reuse-product Invariants --reuse-product ValueCollections \
+  --reuse-product Invariants --reuse-product ValueCollections --reuse-product Purity \
   --cache artifacts/released --releases artifacts/releases.json --output artifacts/partial
 python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-parse HEAD)"
 ```

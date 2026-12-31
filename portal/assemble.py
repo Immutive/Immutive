@@ -228,8 +228,10 @@ def assemble_sv(site, archive):
 def entry_routes(name):
     for locale in ("", "ja/"):
         yield locale
-        if name == "ValueCollections":
+        if name in ("ValueCollections", "Purity"):
             yield locale + "api/"
+        if name == "Purity":
+            yield locale + "guide/"
 
 
 def redirect(name, route, target):

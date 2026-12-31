@@ -1,4 +1,4 @@
-"""Task-oriented entry for all four libraries."""
+"""Task-oriented entry for the product libraries."""
 from html import escape
 import re
 
@@ -43,6 +43,7 @@ def task_icon(name):
         "StructuralView": '<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/><path d="M6 8h1m-1 4h1m10-4h1m-1 8h1"/>',
         "Invariants": '<path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5ZM8 12l3 3 5-6"/>',
         "ValueCollections": '<path d="M7 4H4v16h3M17 4h3v16h-3M9 10h6m-6 4h6"/>',
+        "Purity": '<path d="M3 5h4l9 14h5m-4-4 4 4-4 4M3 19h4l3-5m4-5 2-4h5m-4-4 4 4-4 4"/>',
         "Immutability": '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 6v5m0 2v1"/>',
     }
     return ('<svg class="task-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" '
@@ -83,8 +84,8 @@ def start(lang, home, other, info, products, demo, choices, apps, report_ids):
 {task_icon(name)}<div><h3>{escape(purpose)}</h3><p>{escape(summary)}</p></div>
 <div class="destination">{link(href, name, True)}{version_links(lang, name, choices[name], report_ids)}</div></div>""")
     archive = link("reports/", t("パッケージ別の品質評価報告書", "Package quality reports")) if report_ids is not None else ""
-    combine = t("各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。",
-                "Use each library on its own or combine them. For orders, Immutability checks the order type, Invariants keeps quantities positive, ValueCollections compares line items and StructuralView shows what changed.")
+    combine = t("各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。Purity は料金計算が現在の時刻に依存すると知らせます。",
+                "Use each library on its own or combine them. For orders, Immutability checks the order type, Invariants keeps quantities positive, ValueCollections compares line items and StructuralView shows what changed. Purity flags fee calculations that depend on the current time.")
     return f"""{header(lang, home, other, products=products, playground=demo)}
 <main class="wrap portal" id="main" tabindex="-1">
 <section class="hero">

@@ -48,6 +48,7 @@ class DesignTests(unittest.TestCase):
                     if page.relative_to(site).as_posix() == "status/ja/index.html":
                         self.assertIn('<html lang="ja">', html)
                         self.assertNotIn('id="locale-switch"', html)
+                        self.assertIn('data-products="' + " ".join(views.PRODUCTS) + '"', html)
                         self.assertIn('href="../../portal.css"', html)
                     else:
                         self.assertIn('id="locale-switch"', html)

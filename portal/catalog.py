@@ -19,6 +19,7 @@ NAMES = {
     "Invariants": "TryCreate GenerateInvariantFactory 不変条件 生成 不正な値 検証 construction validation",
     "ValueCollections": "IValueList ValueList 値等価性 比較 リスト 一致 Equals collections equality record",
     "Immutability": "Immutable IMM001 IMM002 可変性 可変状態 不変性 診断 ビルド 警告 エラー analyzer mutable state build error",
+    "Purity": "Pure PureByDefault C# Roslyn 隠れた入力 時計 時刻 副作用 hidden inputs clock side effects analyzer",
 }
 
 
@@ -90,6 +91,13 @@ def write_catalog(site, lang, info, versions, apps):
             if name != "StructuralView" and 'id="quality"' in (site / path / "index.html").read_text(encoding="utf-8"):
                 add(name + (" の品質評価と制約" if ja else " quality and limitations"), group,
                     stage(version), path + "#quality", "quality checks limitations 品質 評価 検証 制約")
+            if name == "Purity":
+                add("Purity · " + ("属性と診断" if ja else "Attributes and diagnostics"), group,
+                    stage(version), path + "api/", "API Pure Impure PureByDefault AssumePure AssumePureWhen "
+                    "PURE001 PURE002 PURE003 PURE004 PURE005 PURE006 editorconfig")
+                add("Purity · " + ("実行例と検査の限界" if ja else "Examples and analysis limits"), group,
+                    stage(version), path + "guide/", "LINQ lambda ラムダ 例外 スタックトレース 条件 "
+                    "exceptions stack traces generics DateTime Invariants Immutability")
             if name == "ValueCollections":
                 add("ValueCollections API", group, stage(version), path + "api/", NAMES[name])
 

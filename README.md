@@ -20,7 +20,7 @@ Immutive is a set of .NET libraries for building software that helps people comp
 | Invariants | Create only valid models. | [Guide](https://immutive.github.io/Immutive/Invariants/) · [Source](products/StructuralView/src/Immutive.Invariants/) |
 | ValueCollections | Compare immutable collections by content. | [Guide](https://immutive.github.io/Immutive/ValueCollections/) · [API](https://immutive.github.io/Immutive/ValueCollections/api/) · [Example](products/ValueCollections/examples/QuickStart/) |
 | Immutability | Enforce immutability at build time. | [Guide](https://immutive.github.io/Immutive/Immutability/) · [Diagnostic rules](products/Immutability/README.md) · [Prototype comparison](docs/immutability-gap.md) |
-| Purity | Find hidden inputs that change the result of a C# calculation. | [Get started](products/Purity/) · [First example](products/Purity/examples/FirstCheck/Program.cs) |
+| Purity | Find hidden inputs that change the result of a C# calculation. | [Get started](https://immutive.github.io/Immutive/Purity/) · [API](https://immutive.github.io/Immutive/Purity/api/) · [Development](https://immutive.github.io/Immutive/Purity/next/) · [First example](products/Purity/examples/FirstCheck/Program.cs) |
 | Optimize (local beta) | Reuse integer totals after editing an immutable list. | [Build locally](products/Optimize/) |
 | Axes (source only) | Find positions on a grid or in recorded data, even after a correction breaks the spacing rule. | [Try it locally](products/Axes/) |
 | Interning (source only) | Share equal records and their children without losing differences such as decimal scale. | [Try it locally](products/Interning/) |

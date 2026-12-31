@@ -85,7 +85,7 @@ def check_page(page, lang, screens, name):
         raise AssertionError(f"{page.url} overflows viewport by {extra}px")
     if screens:
         page.screenshot(path=screens / f"{name}-{lang}-{page.viewport_size['width']}.png",
-                        full_page=name != "api", animations="disabled")
+                        full_page=name not in ("api", "Purity-guide"), animations="disabled")
 
 
 def check_navigation(page):
@@ -195,7 +195,22 @@ def check_portal(page, base, root, lang, screens):
         if urljoin(page.url, switcher.get_attribute("href")) not in (sv + locale, PROJECT_SV + locale):
             raise AssertionError(f"{product} changed the StructuralView destination")
         original = page.url
-        if product == "ValueCollections":
+        if product == "Purity":
+            expect(page.locator("article")).to_contain_text("DateTime.Today")
+            def follow(route):
+                if page.locator(".sidebar details:not([open])").count():
+                    page.locator(".sidebar summary").click()
+                page.locator(f'.sidebar a[href="{route}"]').click()
+
+            for section in ("api/", "guide/"):
+                follow("./" + section)
+                check_versions(page, root, base, product, lang, section)
+                check_reference(page, lang, screens, "Purity-" + section[:-1])
+                if section == "api/":
+                    expect(page.locator("article")).to_contain_text("PURE006")
+                    follow("../")
+            check_quality(page, original, lang)
+        elif product == "ValueCollections":
             page.locator('.start-links a[href="api/"]').click()
             check_versions(page, root, base, product, lang, "api/")
             check_reference(page, lang, screens, "api")
@@ -449,6 +464,12 @@ def check_search(page, base, root, lang, screens):
         query.fill("Playground")
         current = read(root / "StructuralView/versions.json")["versions"][0]
         expect(hits.first).to_have_attribute("href", base + "StructuralView/" + prefix(current) + locale + "playground/")
+    query.fill("PURE001")
+    versions = read(root / "Purity/versions.json")["versions"]
+    for kind in {channel(version) for version in versions}:
+        stage.select_option(kind)
+        version = next(v for v in versions if channel(v) == kind)
+        expect(hits.first).to_have_attribute("href", base + "Purity/" + prefix(version) + locale + "api/")
     query.fill("ＩＭＭ００２")
     versions = read(root / "Immutability/versions.json")["versions"]
     for kind in ("all", "stable", "preview", "dev"):

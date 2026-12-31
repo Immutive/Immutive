@@ -59,6 +59,12 @@
     "run": 52870573873,
     "attempt": 1
   },
+  "purity/v1.0.0": {
+    "commit": "b5ec9566187934cf16d0fe5509d525a4a54ad54b0bb9ce649ee89bccb7978cff",
+    "release_sha256": "d545ef8ad73d36e73e5cfd86c4d76a6a9b72dc547f58140917624fe175b396a5",
+    "run": 52872533002,
+    "attempt": 1
+  },
   "structuralview/v1.0.0": {
     "commit": "7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc",
     "release_sha256": "619093d83bd34507c18c2ed5f92d201c67efcf3d44c7305caeba8ed881c1cf98",

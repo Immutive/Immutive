@@ -4,7 +4,7 @@
   const repo = "Immutive/Immutive";
   const web = "https://github.com/" + repo;
   const api = "https://api.github.com";
-  const products = ["StructuralView", "Invariants", "ValueCollections", "Immutability"];
+  const products = document.getElementById("products").dataset.products.split(" ");
   const byId = id => document.getElementById(id);
   const minute = 60000;
   const clock = new Intl.DateTimeFormat("ja-JP", {
