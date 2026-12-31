@@ -34,12 +34,19 @@ public sealed class AnalysisSession
     public int Retained => cache.Count + previous.Count + affine.Count + previousAffine.Count;
 
     public AnalysisSession(CSharpCompilation? source = null, byte[]? implementation = null, AnalysisOptions? options = null)
+        : this(source, implementation, options, null) { }
+
+    private AnalysisSession(CSharpCompilation? source, byte[]? implementation, AnalysisOptions? options, IlModule? previousImage)
     {
         this.options = options ?? AnalysisOptions.Offline;
         this.source = source == null ? null : new Source(source);
         if (implementation != null)
         {
-            try { module = new IlModule(implementation); }
+            try
+            {
+                module = previousImage != null && previousImage.Matches(implementation)
+                    ? previousImage : new IlModule(implementation);
+            }
             catch (Exception ex) when (ex is BadImageFormatException or Unsupported or ArgumentException)
             {
                 moduleError = ex.Message;
@@ -51,7 +58,7 @@ public sealed class AnalysisSession
     public AnalysisSession Update(CSharpCompilation? source = null, byte[]? implementation = null,
         AnalysisOptions? options = null)
     {
-        var next = new AnalysisSession(source, implementation, options ?? this.options);
+        var next = new AnalysisSession(source, implementation, options ?? this.options, module);
         if (next.options == this.options)
         {
             foreach (var pair in cache) next.previous.Add(pair.Key, pair.Value);

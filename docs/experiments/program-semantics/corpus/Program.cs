@@ -6,7 +6,9 @@ using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
 // Inspect trusted SDK files as data. Never load an input assembly or invoke target methods.
-if (args.Length != 1) throw new ArgumentException("Supply the .NET SDK 10.0.405 directory");
+if (args is not ([_] or [_, "--reuse"]))
+    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse");
+var reuse = args.Length == 2 ? new Reanalysis() : null;
 string sdk = Path.GetFullPath(args[0]);
 string[] paths = [
     "Roslyn/bincore/Microsoft.CodeAnalysis.dll", "DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll",
@@ -47,6 +49,7 @@ foreach (var path in paths)
         var rva = header.ManagedNativeHeaderDirectory.RelativeVirtualAddress;
         Check(pe.GetSectionData(rva).GetReader(0, 4).ReadUInt32() == 0x00525452, path); // RTR\0
     }
+    var selectors = new List<string>();
     int candidates = 0, pub = 0, priv = 0, normal = 0, affine = 0, both = 0;
     // Separate sessions keep either API from warming the other one's body cache.
     var s = new AnalysisSession(implementation: image, options: AnalysisOptions.Offline);
@@ -79,6 +82,8 @@ foreach (var path in paths)
         candidates++;
         if (access == MethodAttributes.Public) pub++;
         if (access == MethodAttributes.Private) priv++;
+        string selector = key + "(" + string.Join(",", shape.Select(c => c == 'r' ? "ref int" : "int")) + ")";
+        if (reuse != null) selectors.Add(selector);
         var x = s.Analyze(key);
         var y = a.AnalyzeAffine(key);
         Record("Analyze", x.Reason);
@@ -87,7 +92,6 @@ foreach (var path in paths)
             Check(x.Reason == "Expected a managed IL image" && y.Reason == x.Reason, path);
         if (x.Reason?.EndsWith(": overloaded method", StringComparison.Ordinal) == true)
         {
-            string selector = key + "(" + string.Join(",", shape.Select(c => c == 'r' ? "ref int" : "int")) + ")";
             var selected = s.Analyze(selector);
             var formula = a.AnalyzeAffine(selector);
             Console.Error.WriteLine($"# {selector}\t{selected.Reason ?? "complete"}\t{formula.Reason ?? "complete"}");
@@ -140,12 +144,15 @@ foreach (var path in paths)
         string ry = y.Complete ? $"ok c={y.Constant} a={string.Join(',', y.Coefficients)}" : y.Reason!;
         Console.Error.WriteLine($"{path}\t{MetadataTokens.GetToken(h):X8}\t{access}\t{key}\t{shape}\t{rx}\t{ry}\t{il}");
     }
+    if (format == "IL") reuse?.Add(image, selectors);
     Console.WriteLine(string.Join('\t', path, md.GetAssemblyDefinition().Version, Convert.ToHexStringLower(SHA256.HashData(image)), format,
         md.MethodDefinitions.Count, candidates, pub, priv, normal, affine, both));
 }
 Check(maskCases == 2 && clampCases == 1 && exactCases == 1, "Expected the SDK 10.0.405 Linux x64 fixtures");
 Console.WriteLine("analysis\tunknown reason\tcount");
 foreach (var entry in reasons) Console.WriteLine($"{entry.Key}\t{entry.Value}");
+
+reuse?.Measure();
 
 static void CheckResult(Summary summary, int[] inputs, int expected)
 {

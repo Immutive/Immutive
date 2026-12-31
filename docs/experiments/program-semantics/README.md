@@ -67,6 +67,8 @@ Supported operations center on static int methods, int and ref int parameters, l
 
 If the first query is too slow, call `session.TryPrepareMethod("Usage.F", out var reason, cancellationToken)` on a host worker before querying. This preparatory step uses caller cancellation and runs outside the query budget. Success means the entry method was translated. Check the result of `Analyze` or `AnalyzeAffine` for unresolved callees and properties. Retrying with the same budget can time out again. Never run preparation and queries concurrently on one session.
 
+During `Update`, an exact byte match allows reuse of the private implementation snapshot. Supply all inputs on each update and keep them stable throughout the operation. Arrays may be reused after the call. [Reanalysis measurements](corpus/report.ja.md#同じ実装画像を渡したときの費用) cover unchanged DLLs.
+
 ## Checks
 
 Run `dotnet run --project checks -c Release` here. On Linux with libz3.so.4, run `python3 checks/check_model.py` to check an independent specification model. The library has no runtime dependency on Z3. The [research report in Japanese](report.ja.md) describes the checks and limits.

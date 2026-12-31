@@ -67,6 +67,8 @@ Console.WriteLine(twice.CoversAllInt32); // Refuted
 
 初回に時間がかかる場合は、ホストの作業スレッドで `session.TryPrepareMethod("Usage.F", out var reason, cancellationToken)` を先に呼べる。事前処理には問い合わせの時間・作業量制限を使わず、呼出し側のキャンセルを使う。成功が表すのは入口メソッドの変換まで。依存先や性質は、その後の `Analyze` / `AnalyzeAffine` で確認する。タイムアウト後に同じ予算で再試行しても再び時間切れになることがある。準備と問い合わせは同時に行わない。
 
+`Update` で実装画像の全バイトが一致した場合は非公開のコピーを再利用する。呼出し中は入力を変更せず、毎回すべての入力を指定する。終了後は渡した配列を再利用できる。[同じ DLL での測定](corpus/report.ja.md#同じ実装画像を渡したときの費用)を参照。
+
 ## 検査
 
 このディレクトリで `dotnet run --project checks -c Release` を実行する。独立の仕様モデルは Linux と libz3.so.4 で `python3 checks/check_model.py`。Z3 はライブラリの実行時依存に含まれない。[検証記録](report.ja.md) に再現手順と適用限界を示す。
