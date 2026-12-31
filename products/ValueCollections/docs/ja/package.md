@@ -6,7 +6,7 @@
 
 PackageId、アセンブリ名、ルート名前空間は `Immutive.ValueCollections` です。`netstandard2.0`と`net10.0`のアセット、ランタイムのXMLドキュメント、VC001・VC002・VC003 Analyzer、英日ドキュメント、エージェントスキルを含みます。実行環境とコンパイラーの組み合わせは[対応環境](compatibility.md)を参照してください。
 
-[GitHub Release 1.1.2](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2) から `.nupkg` をダウンロードし、同じ版の `release.json` にある SHA-256 と照合します。[導入例](../../README.ja.md#クイックスタート)と[1.1.2 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.2)を参照してください。
+[GitHub Release 1.1.3](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.3) から `.nupkg` をダウンロードし、同じ版の `release.json` にある SHA-256 と照合します。[導入例](../../README.ja.md#クイックスタート)と[1.1.3 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.3)を参照してください。
 
 旧版 1.0.1 と 1.0.2 は NuGet.org で一覧非表示・非推奨です。[配布手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を参照してください。
 
@@ -30,7 +30,7 @@ VC001・VC002・VC003は既定でエラーです。VC001は1.0.0では警告だ�
 
 VC002はライブラリの値コレクション型とライブラリ自身の更新用拡張メソッドに対する不変更新の戻り値を破棄した場合（直接の条件付き呼び出しを含む）のエラーです。戻り値を保持する（`values = values.Add(item)`）か、意図的な破棄を明示（`_ = values.Add(item)`）します。Builderの更新、標準不変インターフェース型からの呼び出し、ref/out引数のあるメソッド、外部メソッド・外部拡張メソッドはこの診断の対象外です。
 
-開発版では、C# のコレクション初期化子が暗黙に呼ぶ不変更新の `Add` も要素ごとに VC002 で検出します。公開済みの 1.1.2 ではこの誤りを検出できません。たとえば `var values = new ValueList<int>(new[] { 1 }) { 2 };` には `1` だけが残ります。初期化子が `Add(2)` の返すスナップショットを破棄するため、エラーは `2` を指します。`Items` が `IValueList<int>` 型の場合の `new Model { Items = { 2 } }` でも同じです。
+1.1.3 から、C# のコレクション初期化子が暗黙に呼ぶ不変更新の `Add` も要素ごとに VC002 で検出します。1.1.2 ではこの誤りを検出できません。たとえば `var values = new ValueList<int>(new[] { 1 }) { 2 };` には `1` だけが残ります。初期化子が `Add(2)` の返すスナップショットを破棄するため、エラーは `2` を指します。`Items` が `IValueList<int>` 型の場合の `new Model { Items = { 2 } }` でも同じです。
 
 両方の値をコンストラクターに渡すには `var values = new ValueList<int>(new[] { 1, 2 });` と書きます。C# 12 以降なら `ValueList<int> values = [1, 2];` でも両方の値が残ります。既存の値を編集するときは `values = values.SetItem(0, 3);` として結果の `[3, 2]` を保持します。変更可能な Builder では `var values = new ValueListBuilder<int> { 1, 2 }.Build();` のように初期化子が使えます。
 

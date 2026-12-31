@@ -2,17 +2,17 @@
 
 [English](../en/benchmarks.md) · [計算量仕様](complexity.md) · [旧142ケースCSV](../benchmark-results-49669180104.csv)
 
-[競合比較 CSV](../benchmark-results-e38b863-competitive.csv) · [e38b863](https://github.com/Immutive/Immutive/tree/e38b863c2ff78280edb66b90a5a55ac00eea81168f1015e89644a7e21ae07fcf/products/ValueCollections)
+[競合比較 CSV](../benchmark-results-9ba7f3d-competitive.csv) · [9ba7f3d](https://github.com/Immutive/Immutive/tree/9ba7f3d952708b9d5ef29b59d0f19b2e0c55fee7cae5571c2bb0e2b8eab97987/products/ValueCollections)
 
 ## 測定条件
 
-2026-12-30、共有 Linux x64、Intel Xeon Platinum 8573C、SDK 10.0.405、.NET 10.0.16、BenchmarkDotNet 0.15.8。列には 0 から 4,095 までの整数を昇順で使いました。集合の要素と辞書のキーには、乱数のシードを 42 に固定して並べ替えた同じ 4,096 個の整数を使いました。検索は64操作を1操作に換算し、辞書と集合のヒット率は50%。一括更新は16回の編集と最終スナップショットの生成。等価比較には同じ内容の別の値を使用。競合は BCL、Badeend.ValueCollections 0.3.2、ImTools.dll 4.0.0、TunnelVisionLabs.Collections.Trees 1.0.0-alpha.74。
+2026-12-30～2026-12-31、共有 Linux x64、Intel Xeon Platinum 8573C、SDK 10.0.405、.NET 10.0.16、BenchmarkDotNet 0.15.8。列には 0 から 4,095 までの整数を昇順で使いました。集合の要素と辞書のキーには、乱数のシードを 42 に固定して並べ替えた同じ 4,096 個の整数を使いました。検索は64操作を1操作に換算し、辞書と集合のヒット率は50%。一括更新は16回の編集と最終スナップショットの生成。等価比較には同じ内容の別の値を使用。競合は BCL、Badeend.ValueCollections 0.3.2、ImTools.dll 4.0.0、TunnelVisionLabs.Collections.Trees 1.0.0-alpha.74。
 
-別々の作業ディレクトリで辞書を CPU 1、集合を CPU 2、列を CPU 3 に固定し、並行して測定しました。CPU 0 と 4 でも別の処理が動きました。各ケースは起動1回、準備3回、計測3回です。CSV には表の114件と、実装や出力の条件が異なる11件を収録しました。125件のうち100件で99.9%信頼区間の半幅が平均を超えました。共有環境での少数の試行から速度の順位は判断できません。
+別々の作業ディレクトリで辞書を CPU 1、集合を CPU 2、列を CPU 3 に固定して測定しました。各ケースは起動1回、準備3回、計測3回です。CSV には表の114件と、実装や出力の条件が異なる11件を収録しました。125件のうち91件で99.9%信頼区間の半幅が平均を超えました。共有環境での少数の試行から速度の順位は判断できません。
 
-下表で比較する製品の集合は `ValueSet` と `ValueHashSet` です。ソート済み集合の `SetEquals` や `Add` の効果はこの表からは判断できません。[集合操作の計算量](complexity.md#set) ・ [前回の比較](../benchmark-results-27fd8eb-competitive.csv) ・ [前回の保持量](../benchmark-retained-27fd8eb.json)
+この比較はソート済み辞書やソート済み集合、独自の比較器を使う場合の費用を示しません。[計算量とメモリ](complexity.md) ・ [前回の比較](../benchmark-results-e38b863-competitive.csv) ・ [前回の保持量](../benchmark-retained-e38b863.json)
 
-辞書と集合の測定、動作確認の初回は BenchmarkDotNet が生成したプロジェクトのビルドが120秒で時間切れになりました。ビルドの上限だけを600秒に延ばし、計測条件は維持しました。再現するには、同じコミットの作業ディレクトリを3つ用意し、各製品ディレクトリで対応するブロックを並行して実行します。
+同じコミットの作業ディレクトリを3つ用意し、各製品ディレクトリで対応するブロックを並行して実行します。BenchmarkDotNet が生成するプロジェクトにはビルドの上限を600秒に設定しました。動作確認の Dry の結果は比較表に含めていません。
 
 ```sh
 export DOTNET_PROCESSOR_COUNT=1 NuGetAudit=false UseSharedCompilation=false
@@ -29,15 +29,12 @@ taskset -c 2 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Rel
 
 ```sh
 export DOTNET_PROCESSOR_COUNT=1 NuGetAudit=false UseSharedCompilation=false
-taskset -c 3 python3 -B benchmarks/run.py smoke
 taskset -c 3 dotnet build benchmarks/Immutive.ValueCollections.BenchmarkDotNet -c Release
+taskset -c 3 dotnet run --project benchmarks/Immutive.ValueCollections.Benchmarks -c Release -- --smoke
+taskset -c 3 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Release/net10.0/Immutive.ValueCollections.BenchmarkDotNet.dll --competition-smoke
+taskset -c 3 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Release/net10.0/Immutive.ValueCollections.BenchmarkDotNet.dll --list flat
+taskset -c 3 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Release/net10.0/Immutive.ValueCollections.BenchmarkDotNet.dll --filter '*PipelineSmokeBenchmarks*' --job Dry --artifacts "$PWD/artifacts/benchmarks/dry" --exporters json --buildTimeout 600
 taskset -c 3 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Release/net10.0/Immutive.ValueCollections.BenchmarkDotNet.dll --filter '*CompetitiveSequenceBenchmarks*' --artifacts "$PWD/artifacts/benchmarks/measurement/competitive-sequence" --exporters json --job short --buildTimeout 600
-```
-
-動作確認は時間の集計に含めません。動作確認の Dry ビルドで時間切れになった場合は、同じ製品ディレクトリで次の手順だけを再実行します。今回の再試行には CPU 4 を使いました。
-
-```sh
-taskset -c 4 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Release/net10.0/Immutive.ValueCollections.BenchmarkDotNet.dll --filter '*PipelineSmokeBenchmarks*' --job Dry --artifacts "$PWD/artifacts/benchmarks/dry" --exporters json --buildTimeout 600
 ```
 
 ## 利用上の判断
@@ -58,67 +55,67 @@ taskset -c 4 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Rel
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueArray = 1 | ValueList = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableArray | 64187.77 | 1022480.12 | 16440 | 2.84 / 0.50 | 6.78 / 13.01 |
-| BCL ImmutableList | 12327.90 | 49128.03 | 1176 | 0.55 / 0.04 | 1.30 / 0.93 |
-| **ValueArray** | 22567.46 | 209193.57 | 32928 | 1.00 / 1.00 | 2.38 / 26.05 |
-| **ValueList** | 9470.16 | 46260.09 | 1264 | 0.42 / 0.04 | 1.00 / 1.00 |
-| Badeend | 15076.96 | 68584.02 | 16456 | 0.67 / 0.50 | 1.59 / 13.02 |
-| Trees | 38819.97 | 80281.70 | 560 | 1.72 / 0.02 | 4.10 / 0.44 |
+| BCL ImmutableArray | 11872.37 | 90062.85 | 16440 | 1.00 / 0.50 | 3.46 / 13.01 |
+| BCL ImmutableList | 4580.61 | 42732.64 | 1176 | 0.39 / 0.04 | 1.33 / 0.93 |
+| **ValueArray** | 11863.31 | 37984.50 | 32888 | 1.00 / 1.00 | 3.46 / 26.02 |
+| **ValueList** | 3432.05 | 1427.33 | 1264 | 0.29 / 0.04 | 1.00 / 1.00 |
+| Badeend | 6511.76 | 13479.28 | 16456 | 0.55 / 0.50 | 1.90 / 13.02 |
+| Trees | 24685.45 | 23032.92 | 560 | 2.08 / 0.02 | 7.19 / 0.44 |
 
 **入力からの構築**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueArray = 1 | ValueList = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableArray | 10593.39 | 46000.61 | 16408 | 0.80 / 1.00 | 0.03 / 0.08 |
-| BCL ImmutableList | 370525.03 | 1242021.60 | 196632 | 27.94 / 11.95 | 1.19 / 1.00 |
-| **ValueArray** | 13262.65 | 105244.68 | 16448 | 1.00 / 1.00 | 0.04 / 0.08 |
-| **ValueList** | 310277.75 | 1533952.34 | 196672 | 23.39 / 11.96 | 1.00 / 1.00 |
-| Badeend | 8672.23 | 39702.01 | 16456 | 0.65 / 1.00 | 0.03 / 0.08 |
-| Trees | 489208.23 | 705733.00 | 45776 | 36.89 / 2.78 | 1.58 / 0.23 |
+| BCL ImmutableArray | 6171.15 | 17227.64 | 16408 | 0.96 / 1.00 | 0.03 / 0.08 |
+| BCL ImmutableList | 415252.16 | 637977.56 | 196632 | 64.78 / 11.95 | 2.16 / 1.00 |
+| **ValueArray** | 6410.42 | 11078.56 | 16448 | 1.00 / 1.00 | 0.03 / 0.08 |
+| **ValueList** | 192419.54 | 53924.12 | 196672 | 30.02 / 11.96 | 1.00 / 1.00 |
+| Badeend | 6447.48 | 15152.60 | 16456 | 1.01 / 1.00 | 0.03 / 0.08 |
+| Trees | 310472.76 | 397493.70 | 45776 | 48.43 / 2.78 | 1.61 / 0.23 |
 
 **全件列挙**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueArray = 1 | ValueList = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableArray | 6468.66 | 12454.66 | 0 | 0.29 / — | 0.09 / — |
-| BCL ImmutableList | 134374.22 | 202959.44 | 0 | 6.01 / — | 1.87 / — |
-| **ValueArray** | 22376.98 | 32656.40 | 0 | 1.00 / — | 0.31 / — |
-| **ValueList** | 72000.10 | 25845.93 | 0 | 3.22 / — | 1.00 / — |
-| Badeend | 5334.18 | 5847.67 | 0 | 0.24 / — | 0.07 / — |
-| Trees | 135936.50 | 225650.84 | 0 | 6.07 / — | 1.89 / — |
+| BCL ImmutableArray | 3482.85 | 1235.55 | 0 | 0.96 / — | 0.05 / — |
+| BCL ImmutableList | 117730.12 | 210326.21 | 0 | 32.55 / — | 1.82 / — |
+| **ValueArray** | 3617.37 | 2474.88 | 0 | 1.00 / — | 0.06 / — |
+| **ValueList** | 64586.17 | 109417.41 | 0 | 17.85 / — | 1.00 / — |
+| Badeend | 4216.98 | 4288.71 | 0 | 1.17 / — | 0.07 / — |
+| Trees | 101099.26 | 72399.10 | 0 | 27.95 / — | 1.57 / — |
 
 **独立した同内容の等価比較**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueArray = 1 | ValueList = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableArray | 521.79 | 578.62 | 0 | 1.00 / — | <0.01 / — |
-| BCL ImmutableList | 1073851.68 | 5578213.14 | 0 | 2065.13 / — | 4.88 / — |
-| **ValueArray** | 519.99 | 227.24 | 0 | 1.00 / — | <0.01 / — |
-| **ValueList** | 220072.20 | 159269.02 | 0 | 423.22 / — | 1.00 / — |
-| Badeend | 508.64 | 165.79 | 0 | 0.98 / — | <0.01 / — |
-| Trees | 1546341.50 | 770455.65 | 0 | 2973.78 / — | 7.03 / — |
+| BCL ImmutableArray | 418.22 | 153.83 | 0 | 1.00 / — | <0.01 / — |
+| BCL ImmutableList | 858845.25 | 1616247.07 | 0 | 2060.17 / — | 4.16 / — |
+| **ValueArray** | 416.88 | 192.69 | 0 | 1.00 / — | <0.01 / — |
+| **ValueList** | 206606.52 | 182523.17 | 0 | 495.60 / — | 1.00 / — |
+| Badeend | 1551.94 | 5988.73 | 0 | 3.72 / — | 0.01 / — |
+| Trees | 1314307.62 | 349858.13 | 0 | 3152.71 / — | 6.36 / — |
 
 **インデックス参照（1回当たり）**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueArray = 1 | ValueList = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableArray | 0.87 | 0.65 | 0 | 0.69 / — | 0.02 / — |
-| BCL ImmutableList | 25.29 | 5.75 | 0 | 20.06 / — | 0.54 / — |
-| **ValueArray** | 1.26 | 6.36 | 0 | 1.00 / — | 0.03 / — |
-| **ValueList** | 46.72 | 17.28 | 0 | 37.07 / — | 1.00 / — |
-| Badeend | 13.56 | 89.27 | 0 | 10.76 / — | 0.29 / — |
-| Trees | 159.75 | 278.78 | 0 | 126.73 / — | 3.42 / — |
+| BCL ImmutableArray | 0.74 | 0.27 | 0 | 0.82 / — | 0.03 / — |
+| BCL ImmutableList | 21.98 | 36.64 | 0 | 24.53 / — | 0.98 / — |
+| **ValueArray** | 0.90 | 0.48 | 0 | 1.00 / — | 0.04 / — |
+| **ValueList** | 22.37 | 29.38 | 0 | 24.96 / — | 1.00 / — |
+| Badeend | 1.31 | 1.32 | 0 | 1.46 / — | 0.06 / — |
+| Trees | 138.59 | 359.60 | 0 | 154.64 / — | 6.20 / — |
 
 **1件変更＋スナップショット**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueArray = 1 | ValueList = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableArray | 7507.39 | 44793.69 | 16408 | 1.44 / 1.00 | 60.80 / 146.50 |
-| BCL ImmutableList | 93.48 | 348.85 | 72 | 0.02 / <0.01 | 0.76 / 0.64 |
-| **ValueArray** | 5216.64 | 17328.20 | 16448 | 1.00 / 1.00 | 42.25 / 146.86 |
-| **ValueList** | 123.47 | 100.14 | 112 | 0.02 / 0.01 | 1.00 / 1.00 |
-| Badeend | 5604.67 | 19871.46 | 16456 | 1.07 / 1.00 | 45.39 / 146.93 |
-| Trees | 1399.74 | 4464.92 | 464 | 0.27 / 0.03 | 11.34 / 4.14 |
+| BCL ImmutableArray | 6876.33 | 23358.82 | 16408 | 1.40 / 1.00 | 98.48 / 146.50 |
+| BCL ImmutableList | 58.11 | 190.33 | 72 | 0.01 / <0.01 | 0.83 / 0.64 |
+| **ValueArray** | 4901.63 | 5821.88 | 16448 | 1.00 / 1.00 | 70.20 / 146.86 |
+| **ValueList** | 69.83 | 34.92 | 112 | 0.01 / 0.01 | 1.00 / 1.00 |
+| Badeend | 4953.21 | 7096.50 | 16456 | 1.01 / 1.00 | 70.94 / 146.93 |
+| Trees | 1423.15 | 7855.48 | 464 | 0.29 / 0.03 | 20.38 / 4.14 |
 
 ### 集合
 
@@ -126,67 +123,67 @@ taskset -c 4 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Rel
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueSet = 1 | ValueHashSet = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableHashSet | 61167.38 | 358979.02 | 5704 | 1.80 / 0.99 | 0.43 / 0.04 |
-| BCL FrozenSet | 629858.58 | 1498516.77 | 175304 | 18.51 / 30.31 | 4.47 / 1.12 |
-| **ValueSet** | 34028.47 | 449906.30 | 5784 | 1.00 / 1.00 | 0.24 / 0.04 |
-| **ValueHashSet** | 140801.94 | 3468342.73 | 155880 | 4.14 / 26.95 | 1.00 / 1.00 |
-| Badeend | 340327.03 | 1531232.19 | 77896 | 10.00 / 13.47 | 2.42 / 0.50 |
-| Trees | 397104.61 | 242949.11 | 4808 | 11.67 / 0.83 | 2.82 / 0.03 |
+| BCL ImmutableHashSet | 22804.49 | 216805.35 | 5704 | 1.25 / 0.99 | 0.27 / 0.04 |
+| BCL FrozenSet | 237841.34 | 126259.57 | 175304 | 13.06 / 30.31 | 2.86 / 1.12 |
+| **ValueSet** | 18213.03 | 38933.95 | 5784 | 1.00 / 1.00 | 0.22 / 0.04 |
+| **ValueHashSet** | 83244.56 | 237235.46 | 155880 | 4.57 / 26.95 | 1.00 / 1.00 |
+| Badeend | 138075.00 | 928291.38 | 77896 | 7.58 / 13.47 | 1.66 / 0.50 |
+| Trees | 146222.87 | 246575.34 | 4808 | 8.03 / 0.83 | 1.76 / 0.03 |
 
 **入力からの構築**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueSet = 1 | ValueHashSet = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableHashSet | 5487373.81 | 20477342.92 | 229456 | 0.98 / 1.00 | 43.21 / 2.94 |
-| BCL FrozenSet | 581155.94 | 822441.58 | 175241 | 0.10 / 0.76 | 4.58 / 2.25 |
-| **ValueSet** | 5606637.01 | 4125330.26 | 229488 | 1.00 / 1.00 | 44.15 / 2.94 |
-| **ValueHashSet** | 127000.78 | 70754.38 | 77936 | 0.02 / 0.34 | 1.00 / 1.00 |
-| Badeend | 231869.26 | 913283.21 | 77896 | 0.04 / 0.34 | 1.83 / 1.00 |
-| Trees | 23137419.10 | 77570850.60 | 344240 | 4.13 / 1.50 | 182.18 / 4.42 |
+| BCL ImmutableHashSet | 6084620.83 | 10699282.07 | 229456 | 0.94 / 1.00 | 22.58 / 2.94 |
+| BCL FrozenSet | 504914.83 | 553761.52 | 175240 | 0.08 / 0.76 | 1.87 / 2.25 |
+| **ValueSet** | 6481408.45 | 44848864.45 | 229488 | 1.00 / 1.00 | 24.05 / 2.94 |
+| **ValueHashSet** | 269463.68 | 656683.90 | 77968 | 0.04 / 0.34 | 1.00 / 1.00 |
+| Badeend | 214545.93 | 786228.85 | 77896 | 0.03 / 0.34 | 0.80 / 1.00 |
+| Trees | 75409735.60 | 46547218.25 | 344240 | 11.63 / 1.50 | 279.85 / 4.42 |
 
 **全件列挙**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueSet = 1 | ValueHashSet = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableHashSet | 1370588.35 | 1829605.58 | 0 | 1.03 / — | 29.09 / — |
-| BCL FrozenSet | 8765.40 | 51842.97 | 0 | 0.01 / — | 0.19 / — |
-| **ValueSet** | 1331912.31 | 2951304.63 | 0 | 1.00 / — | 28.27 / — |
-| **ValueHashSet** | 47120.30 | 224232.39 | 0 | 0.04 / — | 1.00 / — |
-| Badeend | 18570.34 | 30804.82 | 0 | 0.01 / — | 0.39 / — |
-| Trees | 426694.53 | 733415.14 | 0 | 0.32 / — | 9.06 / — |
+| BCL ImmutableHashSet | 460445.09 | 1536797.84 | 0 | 1.24 / — | 10.35 / — |
+| BCL FrozenSet | 7117.14 | 6212.78 | 0 | 0.02 / — | 0.16 / — |
+| **ValueSet** | 370742.74 | 60484.41 | 0 | 1.00 / — | 8.34 / — |
+| **ValueHashSet** | 44476.14 | 87725.60 | 0 | 0.12 / — | 1.00 / — |
+| Badeend | 18566.50 | 16777.38 | 0 | 0.05 / — | 0.42 / — |
+| Trees | 360287.27 | 893451.95 | 0 | 0.97 / — | 8.10 / — |
 
 **独立した同内容の等価比較**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueSet = 1 | ValueHashSet = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableHashSet | 6310879.78 | 23871479.47 | 78040 | 2.39 / — | 73.87 / — |
-| BCL FrozenSet | 227848.88 | 881064.03 | 0 | 0.09 / — | 2.67 / — |
-| **ValueSet** | 2637703.99 | 2847870.37 | 0 | 1.00 / — | 30.88 / — |
-| **ValueHashSet** | 85429.38 | 11418.15 | 0 | 0.03 / — | 1.00 / — |
-| Badeend | 64772.72 | 106987.40 | 0 | 0.02 / — | 0.76 / — |
-| Trees | 11329637.16 | 12443569.69 | 131752 | 4.30 / — | 132.62 / — |
+| BCL ImmutableHashSet | 4821024.60 | 13088509.52 | 78040 | 1.23 / — | 64.00 / — |
+| BCL FrozenSet | 40239.09 | 90815.75 | 0 | 0.01 / — | 0.53 / — |
+| **ValueSet** | 3914496.03 | 14168212.64 | 0 | 1.00 / — | 51.97 / — |
+| **ValueHashSet** | 75326.86 | 421310.39 | 0 | 0.02 / — | 1.00 / — |
+| Badeend | 48351.03 | 80288.15 | 0 | 0.01 / — | 0.64 / — |
+| Trees | 6017833.92 | 10348427.57 | 131757 | 1.54 / — | 79.89 / — |
 
 **集合検索（成功率50%）**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueSet = 1 | ValueHashSet = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableHashSet | 122.57 | 721.13 | 0 | 1.18 / — | 5.72 / — |
-| BCL FrozenSet | 14.96 | 57.22 | 0 | 0.14 / — | 0.70 / — |
-| **ValueSet** | 103.86 | 166.99 | 0 | 1.00 / — | 4.85 / — |
-| **ValueHashSet** | 21.43 | 49.14 | 0 | 0.21 / — | 1.00 / — |
-| Badeend | 164.89 | 239.01 | 0 | 1.59 / — | 7.69 / — |
-| Trees | 2052.72 | 8053.32 | 136 | 19.76 / — | 95.79 / — |
+| BCL ImmutableHashSet | 56.80 | 155.83 | 0 | 0.91 / — | 1.36 / — |
+| BCL FrozenSet | 6.98 | 4.69 | 0 | 0.11 / — | 0.17 / — |
+| **ValueSet** | 62.52 | 498.69 | 0 | 1.00 / — | 1.50 / — |
+| **ValueHashSet** | 41.79 | 332.54 | 0 | 0.67 / — | 1.00 / — |
+| Badeend | 8.32 | 11.41 | 0 | 0.13 / — | 0.20 / — |
+| Trees | 1326.99 | 2432.76 | 104 | 21.23 / — | 31.76 / — |
 
 **1件変更＋スナップショット**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueSet = 1 | ValueHashSet = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableHashSet | 1819.46 | 4650.04 | 832 | 0.99 / 0.96 | 0.05 / 0.01 |
-| BCL FrozenSet | 1389972.41 | 18946411.44 | 175248 | 759.90 / 202.83 | 36.23 / 2.25 |
-| **ValueSet** | 1829.15 | 5869.40 | 864 | 1.00 / 1.00 | 0.05 / 0.01 |
-| **ValueHashSet** | 38368.94 | 249503.52 | 77936 | 20.98 / 90.20 | 1.00 / 1.00 |
-| Badeend | 115503.18 | 476513.87 | 77896 | 63.15 / 90.16 | 3.01 / 1.00 |
-| Trees | 4499.34 | 1266.74 | 824 | 2.46 / 0.95 | 0.12 / 0.01 |
+| BCL ImmutableHashSet | 1283.04 | 4017.31 | 832 | 0.88 / 0.96 | 0.05 / 0.01 |
+| BCL FrozenSet | 323285.55 | 1372429.34 | 175248 | 221.74 / 202.83 | 12.41 / 2.25 |
+| **ValueSet** | 1457.95 | 5121.24 | 864 | 1.00 / 1.00 | 0.06 / 0.01 |
+| **ValueHashSet** | 26058.31 | 68204.60 | 77936 | 17.87 / 90.20 | 1.00 / 1.00 |
+| Badeend | 119320.96 | 221549.27 | 77896 | 81.84 / 90.16 | 4.58 / 1.00 |
+| Trees | 10696.63 | 20225.52 | 856 | 7.34 / 0.99 | 0.41 / 0.01 |
 
 ### 辞書
 
@@ -194,73 +191,73 @@ taskset -c 4 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Rel
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueDictionary = 1 | ValueHashDictionary = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableDictionary | 18196.85 | 139120.96 | 3176 | 0.41 / 0.96 | 0.08 / 0.02 |
-| BCL FrozenDictionary | 1399307.58 | 5865331.79 | 243904 | 31.44 / 73.47 | 5.91 / 1.25 |
-| **ValueDictionary** | 44512.28 | 115739.01 | 3320 | 1.00 / 1.00 | 0.19 / 0.02 |
-| **ValueHashDictionary** | 236676.38 | 759192.55 | 194833 | 5.32 / 58.68 | 1.00 / 1.00 |
-| Badeend (reusable) | 473809.97 | 721719.20 | 194672 | 10.64 / 58.64 | 2.00 / 1.00 |
-| ImTools | 12471.43 | 16710.40 | 5080 | 0.28 / 1.53 | 0.05 / 0.03 |
-| Trees | 495461.68 | 2406172.41 | 11584 | 11.13 / 3.49 | 2.09 / 0.06 |
+| BCL ImmutableDictionary | 8708.39 | 35435.57 | 3176 | 0.48 / 0.96 | 0.05 / 0.02 |
+| BCL FrozenDictionary | 480686.29 | 1115012.81 | 243904 | 26.67 / 73.47 | 2.62 / 1.25 |
+| **ValueDictionary** | 18026.50 | 64945.91 | 3320 | 1.00 / 1.00 | 0.10 / 0.02 |
+| **ValueHashDictionary** | 183592.36 | 52828.73 | 195217 | 10.18 / 58.80 | 1.00 / 1.00 |
+| Badeend (reusable) | 208413.36 | 247514.38 | 194672 | 11.56 / 58.64 | 1.14 / 1.00 |
+| ImTools | 25357.06 | 284212.56 | 5080 | 1.41 / 1.53 | 0.14 / 0.03 |
+| Trees | 1032928.01 | 3630072.62 | 11584 | 57.30 / 3.49 | 5.63 / 0.06 |
 
 **入力からの構築**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueDictionary = 1 | ValueHashDictionary = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableDictionary | 6429008.89 | 8200354.11 | 229448 | 0.89 / 1.00 | 20.64 / 2.35 |
-| BCL FrozenDictionary | 2057739.71 | 10776169.20 | 469215 | 0.29 / 2.04 | 6.61 / 4.82 |
-| **ValueDictionary** | 7196129.90 | 13791462.28 | 229480 | 1.00 / 1.00 | 23.10 / 2.36 |
-| **ValueHashDictionary** | 311513.83 | 635047.82 | 97432 | 0.04 / 0.42 | 1.00 / 1.00 |
-| Badeend | 131062.56 | 856846.94 | 97336 | 0.02 / 0.42 | 0.42 / 1.00 |
-| ImTools | 7936925.59 | 25237910.87 | 1359120 | 1.10 / 5.92 | 25.48 / 13.95 |
-| Trees | 21297403.47 | 38461746.22 | 390264 | 2.96 / 1.70 | 68.37 / 4.01 |
+| BCL ImmutableDictionary | 3727789.67 | 3660034.49 | 229448 | 1.55 / 1.00 | 20.86 / 2.35 |
+| BCL FrozenDictionary | 1697099.69 | 9136906.70 | 469185 | 0.71 / 2.04 | 9.50 / 4.82 |
+| **ValueDictionary** | 2397640.76 | 3823598.77 | 229480 | 1.00 / 1.00 | 13.42 / 2.36 |
+| **ValueHashDictionary** | 178671.97 | 650608.36 | 97432 | 0.07 / 0.42 | 1.00 / 1.00 |
+| Badeend | 61868.57 | 87204.56 | 97336 | 0.03 / 0.42 | 0.35 / 1.00 |
+| ImTools | 4347248.11 | 159375.13 | 1359120 | 1.81 / 5.92 | 24.33 / 13.95 |
+| Trees | 13115006.73 | 47978824.38 | 390232 | 5.47 / 1.70 | 73.40 / 4.01 |
 
 **全件列挙**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueDictionary = 1 | ValueHashDictionary = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableDictionary | 1485034.18 | 8271100.80 | 0 | 1.44 / — | 58.75 / — |
-| BCL FrozenDictionary | 18022.11 | 18697.55 | 0 | 0.02 / — | 0.71 / — |
-| **ValueDictionary** | 1028247.12 | 9669853.20 | 0 | 1.00 / — | 40.68 / — |
-| **ValueHashDictionary** | 25275.51 | 30781.69 | 0 | 0.02 / — | 1.00 / — |
-| Badeend | 25668.27 | 20591.03 | 0 | 0.02 / — | 1.02 / — |
-| ImTools | 908818.64 | 8807300.96 | 176 | 0.88 / — | 35.96 / — |
-| Trees | 433260.88 | 490922.15 | 0 | 0.42 / — | 17.14 / — |
+| BCL ImmutableDictionary | 232026.64 | 726562.08 | 0 | 1.32 / — | 27.09 / — |
+| BCL FrozenDictionary | 8958.23 | 6702.93 | 0 | 0.05 / — | 1.05 / — |
+| **ValueDictionary** | 176246.69 | 87756.93 | 0 | 1.00 / — | 20.58 / — |
+| **ValueHashDictionary** | 8565.14 | 17503.86 | 0 | 0.05 / — | 1.00 / — |
+| Badeend | 8813.86 | 6708.49 | 0 | 0.05 / — | 1.03 / — |
+| ImTools | 456470.83 | 5199720.46 | 176 | 2.59 / — | 53.29 / — |
+| Trees | 240831.41 | 479228.74 | 0 | 1.37 / — | 28.12 / — |
 
 **キー検索（成功率50%）**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueDictionary = 1 | ValueHashDictionary = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableDictionary | 109.69 | 147.54 | 0 | 1.48 / — | 7.13 / — |
-| BCL FrozenDictionary | 120.07 | 2092.85 | 0 | 1.62 / — | 7.80 / — |
-| **ValueDictionary** | 74.27 | 341.98 | 0 | 1.00 / — | 4.82 / — |
-| **ValueHashDictionary** | 15.39 | 23.74 | 0 | 0.21 / — | 1.00 / — |
-| Badeend | 14.21 | 15.16 | 0 | 0.19 / — | 0.92 / — |
-| ImTools | 133.42 | 642.38 | 0 | 1.80 / — | 8.67 / — |
-| Trees | 1641.33 | 981.07 | 136 | 22.10 / — | 106.63 / — |
+| BCL ImmutableDictionary | 42.35 | 7.86 | 0 | 0.74 / — | 6.93 / — |
+| BCL FrozenDictionary | 7.88 | 6.87 | 0 | 0.14 / — | 1.29 / — |
+| **ValueDictionary** | 57.47 | 228.02 | 0 | 1.00 / — | 9.41 / — |
+| **ValueHashDictionary** | 6.11 | 9.75 | 0 | 0.11 / — | 1.00 / — |
+| Badeend | 5.99 | 3.84 | 0 | 0.10 / — | 0.98 / — |
+| ImTools | 42.81 | 170.30 | 0 | 0.74 / — | 7.01 / — |
+| Trees | 1017.43 | 4539.44 | 136 | 17.70 / — | 166.55 / — |
 
 **1件変更＋スナップショット**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueDictionary = 1 | ValueHashDictionary = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableDictionary | 3726.45 | 6414.68 | 432 | 4.63 / 0.93 | 0.03 / <0.01 |
-| BCL FrozenDictionary | 1505152.30 | 5023666.20 | 243904 | 1870.26 / 525.66 | 13.68 / 2.50 |
-| **ValueDictionary** | 804.78 | 680.26 | 464 | 1.00 / 1.00 | 0.01 / <0.01 |
-| **ValueHashDictionary** | 110042.23 | 576669.36 | 97400 | 136.74 / 209.91 | 1.00 / 1.00 |
-| Badeend | 150261.13 | 737137.12 | 97336 | 186.71 / 209.78 | 1.37 / 1.00 |
-| ImTools | 235.31 | 240.88 | 200 | 0.29 / 0.43 | <0.01 / <0.01 |
-| Trees | 9626.42 | 9004.39 | 1824 | 11.96 / 3.93 | 0.09 / 0.02 |
+| BCL ImmutableDictionary | 368.23 | 362.41 | 432 | 0.81 / 0.93 | 0.01 / <0.01 |
+| BCL FrozenDictionary | 211104.40 | 1062088.41 | 243904 | 467.04 / 525.66 | 5.54 / 2.50 |
+| **ValueDictionary** | 452.01 | 2149.88 | 464 | 1.00 / 1.00 | 0.01 / <0.01 |
+| **ValueHashDictionary** | 38103.12 | 71083.58 | 97400 | 84.30 / 209.91 | 1.00 / 1.00 |
+| Badeend | 60661.52 | 286172.59 | 97336 | 134.20 / 209.78 | 1.59 / 1.00 |
+| ImTools | 181.61 | 660.34 | 200 | 0.40 / 0.43 | <0.01 / <0.01 |
+| Trees | 6693.90 | 11844.33 | 1824 | 14.81 / 3.93 | 0.18 / 0.02 |
 
 **独立した同内容の等価比較**
 
 | ライブラリ・実装 | ns/op | Error | B/op | ValueDictionary = 1 | ValueHashDictionary = 1 |
 |---|---:|---:|---:|---:|---:|
-| BCL ImmutableDictionary | 5161126.38 | 16011032.57 | 0 | 2.39 / — | 95.01 / — |
-| BCL FrozenDictionary | 51201.12 | 35320.68 | 0 | 0.02 / — | 0.94 / — |
-| **ValueDictionary** | 2161633.44 | 2862392.07 | 0 | 1.00 / — | 39.79 / — |
-| **ValueHashDictionary** | 54320.98 | 6348.96 | 0 | 0.03 / — | 1.00 / — |
-| Badeend | 48653.09 | 31884.56 | 0 | 0.02 / — | 0.90 / — |
-| ImTools | 1345822.19 | 3629842.09 | 176 | 0.62 / — | 24.78 / — |
-| Trees | 7572607.94 | 4868104.11 | 557056 | 3.50 / — | 139.40 / — |
+| BCL ImmutableDictionary | 1118522.49 | 592469.93 | 0 | 1.07 / — | 44.34 / — |
+| BCL FrozenDictionary | 20393.89 | 732.62 | 0 | 0.02 / — | 0.81 / — |
+| **ValueDictionary** | 1044784.19 | 1397681.58 | 0 | 1.00 / — | 41.41 / — |
+| **ValueHashDictionary** | 25228.30 | 5340.83 | 0 | 0.02 / — | 1.00 / — |
+| Badeend | 205460.49 | 1975512.44 | 0 | 0.20 / — | 8.14 / — |
+| ImTools | 804053.60 | 2190315.82 | 176 | 0.77 / — | 31.87 / — |
+| Trees | 3723228.45 | 3848364.86 | 525088 | 3.56 / — | 147.58 / — |
 
 
 <!-- competitive:end -->
@@ -279,7 +276,7 @@ taskset -c 4 dotnet benchmarks/Immutive.ValueCollections.BenchmarkDotNet/bin/Rel
 | ImTools | 197680 | 233952 |
 | Trees | 128568 | 190608 |
 
-[辞書の保持量の全試行](../benchmark-retained-e38b863.json)
+[辞書の保持量の全試行](../benchmark-retained-9ba7f3d.json)
 
 ## 過去の測定（2026-12-17）
 

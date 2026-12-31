@@ -25,14 +25,19 @@ public sealed class ValueSortedArrayDictionary<TKey, TValue> : IValueSortedDicti
         ImmutableSortedDictionary<TKey, TValue>.Builder items, IEqualityComparer<TKey> keyComparer)
     {
         var result = new SortedList<TKey, TValue>(items.Count, items.KeyComparer);
+        // A tree with known comparison policies already enforces key uniqueness.
+        HashSet<TKey>? seen = null;
+        if (!Sorting<TKey>.HasKnownSemantics(items.KeyComparer, keyComparer))
+        {
 #if NET10_0_OR_GREATER
-        var seen = new HashSet<TKey>(items.Count, keyComparer);
+            seen = new HashSet<TKey>(items.Count, keyComparer);
 #else
-        var seen = new HashSet<TKey>(keyComparer);
+            seen = new HashSet<TKey>(keyComparer);
 #endif
+        }
         foreach (var pair in items)
         {
-            if (!seen.Add(pair.Key))
+            if (seen is not null && !seen.Add(pair.Key))
                 throw new ArgumentException("Equal keys must compare as zero.", nameof(items));
             result.Add(pair.Key, pair.Value);
         }

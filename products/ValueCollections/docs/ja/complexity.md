@@ -72,6 +72,10 @@ Frozen は参照を重視した格納方式です。実行時に選択する内�
 
 [ValueCollectionExtensions](https://github.com/Immutive/Immutive/blob/main/products/ValueCollections/src/Immutive.ValueCollections/ValueCollectionExtensions.cs) の辞書一括操作は、組み込み実装に対してネイティブの永続操作または 1 つの Builder を使います。Hash/Frozen は各入力ごとのスナップショット全体コピーを避け、期待 `O(n + m)` のテーブル処理後に 1 回構築します。永続ハッシュは `O(m H(n + m))` に凍結処理を加えた上界、ソート済み木は `O(m log(n + m))` に凍結処理を加えた上界です。SortedArray 出力には最後の `O((n + m) log(n + m))` の構築が加わります。ハッシュ衝突時の条件と、`RemoveRange` の入力キー用バッファも適用されます。外部の `IValueDictionary` 実装には単一操作を反復するため、その更新コストに依存します。
 
+整数や文字列などで既定の比較規則を使う場合、`ValueSortedDictionary` と `ValueSortedSet` は構築や追加の前に同じ木を探索する手間を省きます。`ValueSortedDictionary` と `ValueDictionaryBuilder` の5形式では、`TryGetValue` で値を取得する前の存在確認も省きます。ソート済みの文字列には序数順を使います。独自のキーや比較器を使う場合は、従来どおり比較の整合性を検査します。
+
+同じ条件で、`SortedArray` の Builder は木が保証するキーの一意性を利用し、`Build()` 時に重複検査用のハッシュ表を作りません。出力配列は引き続き必要です。`ValueHashDictionary` の `SetItems` と `AddRange` は、空でない辞書の件数と比較器の参照が変わらなければ、内部で編集したコピーを結果に使います。元の辞書のコピーと入力のバッファは必要で、期待計算量は `O(n + m)` のままです。キーが増えた場合は確定時にもう一度コピーし、余分な容量を保持しないようにします。利用者が作った Builder の `Build()` は引き続き後続の編集から結果を隔離します。
+
 `ValueOrderedDictionary.AddRange` と `SetItems` は、呼び出しごとに 1 回コピーしてから編集します。期待時間は `O(n + m)`、結果の格納領域は最大 `O(n + m)` です。既存キーの位置を保ち、新規キーを入力順で末尾に追加します。`RemoveRange` もコピーは 1 回ですが、削除に成功するたびに後続エントリを移動します。実際に削除したキーを `r <= min(n, m)` 件とすると、期待時間の上界は `O(n + m + rn)`、出力領域は `O(n)` です。継承した標準インターフェースも、組み込み型ではこれらの一括操作を呼びます。外部実装は、一括操作とその計算量を自身で定義します。挿入順付きと順序を持たない辞書の値等価性は別のドメインです。
 
 順序付きストレージは、エントリのListと、キーから位置を求めるハッシュ索引を持ちます。途中への挿入・削除ではエントリを移動し、影響する位置を更新します。Builderの操作は期待`O(n)`で、キーのハッシュがすべて衝突する場合は`O(n²)`になり得ます。構築・コピーも衝突時の上界は`O(n²)`です。公開するstruct列挙子は追加領域`O(1)`でエントリを走査し、インターフェース経由の列挙ではboxingが発生する場合があります。
@@ -116,7 +120,7 @@ PriorityQueue の内部構造は、優先度をキーにしたソート済み辞
 | `ValueSetBuilder` / `Hash`・`Frozen` | 期待 `O(n)` | 検索・追加・削除は期待 `O(1)`。拡張・衝突で線形になる場合あり | ハッシュコピーまたは Frozen 再構築。毎回期待 `O(n)` |
 | `ValueDictionaryBuilder` / `PersistentHash`・`Sorted` | 形式・方針が一致すれば `O(1)` | キー操作 `H(n)` / `O(log n)` | ネイティブ凍結 `O(u + 1)` |
 | `ValueDictionaryBuilder` / `Hash`・`Frozen` | コピー・構築で期待 `O(n)` | キー操作は期待 `O(1)`。拡張・衝突で線形になる場合あり | ハッシュコピーまたは Frozen 再構築。毎回期待 `O(n)` |
-| `ValueDictionaryBuilder` / `SortedArray` | SortedArray から `O(n log n)` | 編集用にはソート済み木を使用。キー操作 `O(log n)` | 木を順に列挙し、キーの等価性を検証して再ソートせず末尾に追加。期待 `O(n log n)`、ハッシュ衝突時の上界 `O(n²)` |
+| `ValueDictionaryBuilder` / `SortedArray` | SortedArray から `O(n log n)` | 編集用にはソート済み木を使用。キー操作 `O(log n)` | 木を順に列挙し、再ソートせず末尾に追加。既知の比較規則なら `O(n log n)`。他の規則ではキーの等価性も検査し、期待 `O(n log n)`、ハッシュ衝突時の上界 `O(n²)` |
 | `ValueOrderedDictionaryBuilder` | 期待 `O(n)` | キー検索・追加・置換は期待 `O(1)`。途中挿入・削除 `O(n)` | 全体構築で期待 `O(n)` |
 | `ValueStackBuilder` | バッファ・反転処理 `O(n)` | Peek・Pop `O(1)`。Push は償却 `O(1)`、容量拡張時 `O(n)` | **`O(n)`**。一時配列にコピーし、永続 Stack のノードを構築 |
 | `ValueQueueBuilder` | コピー `O(n)` | Peek・Dequeue `O(1)`。Enqueue は償却 `O(1)`、容量拡張時 `O(n)` | 永続 Queue の構築 `O(n)` |

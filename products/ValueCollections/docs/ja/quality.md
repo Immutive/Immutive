@@ -2,7 +2,7 @@
 
 [English](../en/quality.md) · [対応環境](compatibility.md) · [性能比較](benchmarks.md)
 
-[1.1.2 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.2)でパッケージの内容と検査範囲を確認できます。[同じリリース](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2)からパッケージ、`Immutive.ValueCollections.json`、`release.json` を取得し、パッケージと品質 JSON のハッシュを `release.json` の `sha256` と `quality` にそれぞれ照合してください。品質 JSON は公開前の候補を検査した記録です。公開後のファイルの照合方法は[製品別の公開手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を参照してください。
+[1.1.3 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.ValueCollections-1.1.3)でパッケージの内容と検査範囲を確認できます。[同じリリース](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.3)からパッケージ、`Immutive.ValueCollections.json`、`release.json` を取得し、パッケージと品質 JSON のハッシュを `release.json` の `sha256` と `quality` にそれぞれ照合してください。品質 JSON は公開前の候補を検査した記録です。公開後のファイルの照合方法は[製品別の公開手順](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md)を参照してください。
 
 ## 過去の記録
 

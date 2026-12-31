@@ -6,7 +6,7 @@
 
 The package ID, assembly name, and root namespace are `Immutive.ValueCollections`. It contains `netstandard2.0` and `net10.0` assets, runtime XML documentation, the VC001, VC002 and VC003 analyzer, English/Japanese documentation, and the agent skill. See [supported environments](compatibility.md) for the runtime and compiler matrix.
 
-Download the `.nupkg` from [GitHub Release 1.1.2](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2) and verify its SHA-256 against `release.json` from the same release. See the [installation example](../../README.md#quick-start) and [quality report for 1.1.2](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.2).
+Download the `.nupkg` from [GitHub Release 1.1.3](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.3) and verify its SHA-256 against `release.json` from the same release. See the [installation example](../../README.md#quick-start) and [quality report for 1.1.3](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.3).
 
 Versions 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org. See the [release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md).
 
@@ -30,7 +30,7 @@ VC001, VC002 and VC003 are errors by default. VC001 was a warning in version 1.0
 
 VC002 is an error for discarded immutable update calls on library collection types and library-owned update extensions (including direct conditional calls). Retain the returned snapshot (`values = values.Add(item)`), or use an explicit discard (`_ = values.Add(item)`) when intentional. Builder mutations, calls via standard immutable interface types, ref/out methods and external methods/extensions are not analyzed by this rule.
 
-The development analyzer also reports VC002 on each element that calls an immutable `Add` through a C# collection initializer. Release 1.1.2 misses this case. For example, `var values = new ValueList<int>(new[] { 1 }) { 2 };` keeps only `1`. The initializer discards the snapshot returned by `Add(2)`, so the error points to `2`. The same applies to `new Model { Items = { 2 } }` when `Items` is an `IValueList<int>`.
+The analyzer in 1.1.3 also reports VC002 on each element that calls an immutable `Add` through a C# collection initializer. Release 1.1.2 misses this case. For example, `var values = new ValueList<int>(new[] { 1 }) { 2 };` keeps only `1`. The initializer discards the snapshot returned by `Add(2)`, so the error points to `2`. The same applies to `new Model { Items = { 2 } }` when `Items` is an `IValueList<int>`.
 
 Pass both items to the constructor, as in `var values = new ValueList<int>(new[] { 1, 2 });`. In C# 12 or later, `ValueList<int> values = [1, 2];` also keeps both items. To edit an existing snapshot, use `values = values.SetItem(0, 3);` to keep the result `[3, 2]`. A mutable builder also works with initializers, for example `var values = new ValueListBuilder<int> { 1, 2 }.Build();`.
 

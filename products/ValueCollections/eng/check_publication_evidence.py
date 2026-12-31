@@ -123,7 +123,7 @@ def normalize_props(data):
     return re.sub(rb"<Version>[^<]+</Version>", b"<Version>VERSION</Version>", data)
 
 
-# Measured at e38b863 on Linux. Only the release version is normalized.
+# Measured at 9ba7f3d on Linux. Only the release version is normalized.
 ANALYZER = "src/Immutive.ValueCollections.Analyzers"
 MEASURED_INPUTS = {
     ".config": "d7cfe65f8ca3d848ea9c8b58f98219946657b4dcb6b7bbef74fdee0540c74c42",
@@ -131,16 +131,12 @@ MEASURED_INPUTS = {
     "Directory.Build.targets": "a7eeccea5074684e557ffdddd2c241b5aabdc69d92e1ff25bb6665bafa2f4a3a",
     "benchmarks": "90522c6b48c79db53c7b46a89d84502b23b7158ddb1a117484feb5becee5019f",
     "global.json": "56e13cab5fc8bfcb4b5622bd54cbe1be3c0ec095b4b6e562ee0b4ae66f0f1056",
-    "src": "721d0c2367b97f7818ac58d01fc80baacd0840483d050f5ddcf557b0b32724f7",
-    ANALYZER: "51eb2156892de9a80cd4a91452c529a7fa0d10920b2ee0487eedef7b82ca30fe",
-}
-
-# #547 changes only build diagnostics. The published runtime measurements
-# still refer to e38b863. Pin the reviewed analyzer separately from that run.
-REVIEWED_INPUTS = {
-    **MEASURED_INPUTS,
+    "src": "70e32b039a97b388d58960cf071ade945458bf39a29d46fe3337f83919ba3cee",
     ANALYZER: "307ef4db783f8f1d451be07be9d100631abd141342a7b80d008395ba4ee154c0",
 }
+
+# This measurement includes the reviewed #547 analyzer. Keep both input groups pinned.
+REVIEWED_INPUTS = MEASURED_INPUTS.copy()
 
 
 def committed_inputs(root, head="HEAD"):
