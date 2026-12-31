@@ -666,6 +666,23 @@ public static class Shipping
 
 ## 移行時の注意
 
+### 1.1.0-alpha.2 から 1.1.0-alpha.3 への更新
+
+プレビュー版を復元し、新たな PURE001 の警告を確認してください。文字列の `GetHashCode()` は序数比較でもプロセスが変わると結果が変わり得ます。永続化するキーには元の識別子を使います。OS に依存する判断は計算の外で行い、選んだ方針を引数で渡します。
+
+```csharp
+using Immutive.Purity;
+
+static class Names
+{
+    [Pure] public static int Key(string id) => id.GetHashCode(); // PURE001
+    [Pure] public static string File(string id, bool appendExtension) =>
+        appendExtension ? id + ".txt" : id;
+}
+```
+
+`OperatingSystem.IsLinux()` が特定のランタイムで定数を返していても、対象の OS には依存します。比較方法によっては現在のカルチャを介して利用者のコードが実行されます。実装が単純でも読み取り専用の署名でも、スレッド安全性は保証できません。`Ascii.IsValid(byte)`、`byte.Sign(byte)`、`BinaryPrimitives.ReverseEndianness(int)` などの単一値を扱う呼び出しに契約を追加しました。Span に書き込むオーバーロードには別途検査が必要です。
+
 ### 1.1.0-alpha.1 から 1.1.0-alpha.2 への更新
 
 `"i".ToUpper()` は現在のカルチャを読みます。同じ入力が英語では `I`、トルコ語では `İ` になります。識別子には序数比較、言語の規則が必要な文章には目的に合うカルチャを選びます。`StringComparison.InvariantCultureIgnoreCase` は固定の言語規則を使い、`OrdinalIgnoreCase` は言語ごとの並べ替えを使いません。固定の規則でもランタイムや言語データのバージョンにより結果が変わる場合があります。`"i".ToUpper(null)` でも現在のカルチャが使われます。一方、`char.ToUpper('i', null)` は例外を投げます。画面表示に現在のカルチャが必要な場合は、表示側で判断し、計算に必要な値を引数で渡してください。
@@ -674,12 +691,20 @@ public static class Shipping
 
 ### 標準ライブラリの棚卸しを再現する
 
-SDK 10.0.405 と 11.0.101 を同じ場所に用意し、`products/Purity` で新しい出力先を指定して `python3 -B eng/framework_inventory.py --out bin/framework --check` を実行します。各 TSV にアセンブリ、名前空間、宣言 ID、メンバー種別、分類、判定規則が入ります。名前空間別の集計と `changes.tsv` で未分類や版の差分を調べられます。利用側のビルドでは参照パック全体を走査しません。
+SDK 10.0.405 と 11.0.101 を同じ場所に用意し、`products/Purity` で新しい出力先を指定して `python3 -B eng/framework_inventory.py --out bin/framework --check` を実行します。`10.0.16.tsv` または `11.0.1.tsv` を開き、宣言 ID で検索します。名前空間別の集計と `changes.tsv` で未登録の範囲や版の差分を調べられます。利用側のビルドで参照パックや実装 DLL 全体を走査することはありません。
+
+- `Category` と `Rule` は共用辞書の判定です。`Basis` は全宣言について、定数、保存先、仮想呼び出し先、コールバック、実装本体などの根拠や主な確認事項を示します。`Shape` で他の条件も確認できます。`out` 引数は書き込みの可能性を示します。
+- `Scope` は呼び出し、フィールド読み取り、getter、アクセサーのどれを説明しているかを示します。`Read` は主な入力、`Write` は外から観測できる書き込み先の候補です。getter の契約を setter には適用しません。引数の評価も別に検査します。
+- `Determinism` は実行環境を固定した場合の決定性、プロセス依存、OS 依存、変動、条件付き、未確認を区別します。実行環境の固定には同じプラットフォームと言語データを想定します。プロセスに依存するハッシュ値は、比較方法によって現在のカルチャにも依存します。`Exception` は解析で扱う例外リスク、`Condition` は呼び出しごとの確認事項です。`Unknown` でも副作用があり得ます。
+
+信頼できるローカルのランタイムを調べるには、新しい出力先で `--runtime` を追加します。対象コードを実行せずにメタデータと IL を読みます。`*-runtime.tsv` のランタイム、対象環境、アセンブリ、SHA-256、トークンでメソッドを特定できます。`*-review.tsv` は宣言 ID で実装候補と照合し、次に調べる点を示します。ID の一致だけでは実際に読み込む DLL は確定しません。`Getter` は setter を除外します。`Accessors` では書き込み元をトークン別に確認してください。`NoMatch`、`Abstract`、`NoIL` では実装が未確認です。
+
+例えば `List<T>.Add` にはインスタンスへの書き込みがあります。計算の外から観測できるかどうかは書き込み先に依存します。`IntegerLeafIL` は入力を読み込んで分岐せずに整数を処理する限定的な候補です。命令の到達可能性、呼び出し先の作用、JIT による置換、スレッド安全性は判定しません。検査結果から契約を自動承認することもありません。
 
 | Microsoft.NETCore.App.Ref | アセンブリ | 公開メンバー | 純粋 | 非純粋 | 条件付き | 未登録 |
 |---|---:|---:|---:|---:|---:|---:|
-| 10.0.16 | 167 | 52,442 | 681 | 397 | 197 | 51,167 |
-| 11.0.1 | 176 | 56,427 | 681 | 397 | 199 | 55,150 |
+| 10.0.16 | 167 | 52,442 | 695 | 436 | 197 | 51,114 |
+| 11.0.1 | 176 | 56,427 | 695 | 436 | 199 | 55,097 |
 
 公開型で宣言された公開メンバーをアセンブリごとに数え、コンストラクター、演算子、フィールド、イベントを含めます。アクセサーはプロパティやイベントにまとめ、暗黙のメンバー、型自体、継承による重複、対象パック外の製品は除きます。純粋でも例外の可能性があります。条件付きでは受け手や引数、例外条件を呼び出しごとに確認します。未登録でも LINQ、日時型、ローカルのビルダーなどの専用解析が扱える場合があります。この集計は辞書の登録状況を表します。実コードでの検証成功率は別に測ります。
 
@@ -711,7 +736,7 @@ sealed レコードを受け取る小さな静的メソッドを経由して、�
 
 [実コードの集計](tests/Field/README.md)では、1つの PURE003 の背景にある複数の宣言上の条件を記録します。通常は無効です。Roslyn のグローバル設定で `immutive_purity_include_blockers = true` を設定すると、診断を受け取るツールが `Diagnostic.Properties["Immutive.Purity.Blockers"]` から追加情報を読めます。調査のためにメソッドの宣言を再検査します。メッセージ、重大度、位置は変えません。詳細情報のない診断もあります。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.1.0-alpha.2.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.1.0-alpha.3.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
 
 信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-rc.4.nupkg` で指定すると、未導入・rc.4・候補版 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
 
