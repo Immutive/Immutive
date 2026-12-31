@@ -33,6 +33,8 @@ static class Rules
     [Pure] public static string Pad(string x) => (x ?? "").PadLeft(4, '0');
     [Pure] public static long Clock(object payload) => System.TimeProvider.System.GetUtcNow().Ticks;
     [Pure] public static string Name() => System.IO.Path.GetRandomFileName();
+    [Pure] public static bool Prefix(string text) => text.StartsWith("id");
+    [Pure] public static string Number(double value) => value.ToString();
     [Pure] public static int Cores() => System.Environment.ProcessorCount;
     [Pure] public static long FileTime(string path) => System.IO.File.GetLastWriteTimeUtc(path).Ticks;
     [Pure] public static bool Match(string a, string b) => string.Equals(a, b, System.StringComparison.Ordinal);
@@ -477,6 +479,7 @@ def consume(package, root, sdk, framework, examples):
     defaults = [("Invoice.Tax", "PURE001", "warning"), ("Rules.Cost", "PURE002", "note"),
                 ("Rules.Eager", "PURE002", "note"), ("Rules.Unverified", "PURE003", "warning"),
                 ("Rules.Clock", "PURE001", "warning"), ("Rules.Name", "PURE001", "warning"),
+                ("Rules.Prefix", "PURE001", "warning"), ("Rules.Number", "PURE001", "warning"),
                 ("Rules.Cores", "PURE001", "warning"), ("Rules.FileTime", "PURE001", "warning"),
                 ("Rules.UncheckedMode", "PURE003", "warning")]
     inputs = root / "Inputs.cs"

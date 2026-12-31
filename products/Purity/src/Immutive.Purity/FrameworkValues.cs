@@ -342,6 +342,12 @@ internal sealed partial class Inspection
             return call.Instance != null && CoreLibrary.NonNullString(call.Instance) &&
                 Argument(call, 0)?.ConstantValue.Value is int width && width >= 0 ||
                 MayFail(call, "string receiver may be null or padding width negative");
+        if (method.Name is "IndexOf" or "LastIndexOf" && text && p.Length is 3 or 4 &&
+            p[p.Length - 1].Type is INamedTypeSymbol comparisonType &&
+            FrameworkType(comparisonType, "System.StringComparison") &&
+            Argument(call, p.Length - 1) is { } comparisonValue && Guards.IsOrdinal(comparisonValue) &&
+            p.Skip(1).Take(p.Length - 2).All(a => a.Type.SpecialType == SpecialType.System_Int32))
+            return MayFail(call, "string argument or range may be invalid");
         if (method.Name == "Remove" && p.Length is 1 or 2 && p.All(a => a.Type.SpecialType == SpecialType.System_Int32) ||
             method.Name == "Insert" && p.Length == 2 && p[0].Type.SpecialType == SpecialType.System_Int32 &&
                 p[1].Type.SpecialType == SpecialType.System_String ||

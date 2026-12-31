@@ -172,14 +172,15 @@ foreach (var expression in new[] { "s != null & s.Length < 8", "s is not null ||
                                    "t is null || s.Length < 8", "string.IsNullOrEmpty(s) && s.Length < 8",
                                    "(s != null || t == null) && s.Length < 8" })
     await Check(expression, $"[Pure] static bool Short(string? s, string? t) => {expression};", partial, "s.Length");
-foreach (var expression in new[] { "s.ToUpper()", "s + 42", "s + (object)s", "string.Concat(s, (object)42)",
+await Check("ambient casing", "[Pure] static string Label(string s) => s.ToUpper();", effect);
+foreach (var expression in new[] { "s + 42", "s + (object)s", "string.Concat(s, (object)42)",
                                    "string.Concat(s, s, s, s, s)" })
     await Check(expression, $"[Pure] static string Label(string s) => {expression};", unknown);
 await Check("ordinal slice", "[Pure] static int Order(string a, string b) => string.CompareOrdinal(a, 0, b, 0, 1);",
     unknown);
 await Check("culture-sensitive equality", """
     [Pure] static bool Match(string s) => string.Equals(s, "id", StringComparison.CurrentCulture);
-    """, unknown);
+    """, effect);
 await Check("user conversion", "[Pure] static string Label(Code c) => c;", unknown, helpers: """
     readonly record struct Code(int Id) { public static implicit operator string(Code code) => "id"; }
     """);

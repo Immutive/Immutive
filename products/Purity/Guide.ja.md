@@ -95,7 +95,7 @@ public static bool MatchesCode(string a, string b, StringComparison mode) =>
 
 | 処理 | 適用条件 |
 |---|---|
-| 文字列 | 文字列同士の `+`、`==`、`!=`、`??`、`string.Empty`、`Length`、`IsNullOrEmpty`、`IsNullOrWhiteSpace`、文字列2～4個の `Concat` に対応します。数値の暗黙の書式化や `ToUpper()` は未確認です。 |
+| 文字列 | 文字列同士の `+`、`==`、`!=`、`??`、`string.Empty`、`Length`、`IsNullOrEmpty`、`IsNullOrWhiteSpace`、文字列2～4個の `Concat` に対応します。`ToUpper()` は現在のカルチャに依存するため PURE001 になります。仕様に合えば `ToUpperInvariant()` を使います。数値の暗黙の書式化は未確認になり得ます。 |
 | 比較 | 文字列2個の `string.CompareOrdinal` と静的な `string.Equals`、および後者に `Ordinal` または `OrdinalIgnoreCase` を指定する呼び出しが対象です。 |
 | 整数 | 同じ型の int または long に対する `Math.Min`、`Max`、`Abs`、`Clamp` を扱います。`Abs` は最小値を除外できないと PURE002 が出ます。int の場合は `Math.Abs((long)x)` で先に拡張できます。`Clamp` では定数のほか、比較・短絡評価・早期 return で `min <= max` を確認できます。 |
 
@@ -670,7 +670,7 @@ public static class Shipping
 
 新しいパッケージを復元し、CI でエラーに設定する前に、新たな PURE001 の警告を確認してください。`TimeProvider.System.GetUtcNow()` は、未確認の引数があるメソッドでも PURE001 になります。計算には必要な時刻を引数で渡します。引数で受け取る `TimeProvider` は固定時刻を返す可能性があるので未確認のままです。タイムスタンプやローカル時刻も同様です。ファイルの更新日時、ランダムなファイル名、`Environment.ProcessorCount` など実行環境への依存も PURE001 の対象に加わります。
 
-`Math.Sign(int)`、`BitOperations.PopCount(uint)`、ASCII 文字判定、`(text ?? "").PadLeft(4, '0')` などは仮定を追加せずに検証できます。`Math.Sign(double)` は NaN で例外を投げるため PURE002 です。変数で指定した幅も負の値になり得ます。文字列の置換には空でない検索文字列リテラルと序数比較を使います。カルチャに依存するオーバーロードは PURE003 になる場合があります。解決されたオーバーロードと引数を検査するので、引数の中に副作用があれば PURE001 になります。
+`Math.Sign(int)`、`BitOperations.PopCount(uint)`、ASCII 文字判定、`(text ?? "").PadLeft(4, '0')` などは仮定を追加せずに検証できます。`Math.Sign(double)` は NaN で例外を投げるため PURE002 です。変数で指定した幅も負の値になり得ます。文字列の置換には空でない検索文字列リテラルと序数比較を使います。`StartsWith(string)`、`int.Parse(string)`、`double.ToString()` は現在のカルチャに依存するため PURE001 の対象です。仕様に合えば `StringComparison.Ordinal` や `CultureInfo.InvariantCulture` を使います。比較方法が不明な場合は PURE003 になり得ます。解決されたオーバーロードと引数を検査するので、引数の中に副作用があれば PURE001 になります。
 
 ### rc.3 から rc.5 までの候補版からの更新
 

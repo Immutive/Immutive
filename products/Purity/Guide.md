@@ -95,7 +95,7 @@ The analyzer checks the resolved .NET core library method and inspects its argum
 
 | Operation | Conditions |
 |---|---|
-| Strings | Supports string-only `+`, `==`, `!=`, `??`, `string.Empty`, `Length`, `IsNullOrEmpty`, `IsNullOrWhiteSpace` and `Concat` with two to four strings. Implicit numeric formatting and `ToUpper()` remain unverified. |
+| Strings | Supports string-only `+`, `==`, `!=`, `??`, `string.Empty`, `Length`, `IsNullOrEmpty`, `IsNullOrWhiteSpace` and `Concat` with two to four strings. `ToUpper()` depends on the current culture and produces PURE001. Use `ToUpperInvariant()` when that matches your requirements. Implicit numeric formatting can remain unverified. |
 | Comparison | Supports two-string `string.CompareOrdinal` and static `string.Equals`. The latter also accepts a third argument proven to be `Ordinal` or `OrdinalIgnoreCase`. |
 | Integers | Supports `Math.Min`, `Max`, `Abs` and `Clamp` on matching int or long inputs. `Abs` produces PURE002 if the minimum value is possible. For int, widen first with `Math.Abs((long)x)`. For `Clamp`, establish `min <= max` with constants, a comparison, short-circuiting or an early return. |
 
@@ -669,7 +669,7 @@ public static class Shipping
 
 Restore the new package and review new PURE001 warnings before enabling errors in CI. A call to `TimeProvider.System.GetUtcNow()` now reports PURE001 even in a method with an unverified input. Pass the time into the calculation. A caller-supplied `TimeProvider` can return a fixed time and remains unverified. The same distinction applies to timestamps and local time. Reads of file metadata, random path names and process settings such as `Environment.ProcessorCount` can also trigger PURE001.
 
-`Math.Sign(int)`, `BitOperations.PopCount(uint)`, ASCII character tests and `(text ?? "").PadLeft(4, '0')` can now pass without an assumption. `Math.Sign(double)` can throw on NaN and reports PURE002. A variable padding width can be negative. For string replacement, use a nonempty literal search string and ordinal comparison. Culture-dependent overloads can still produce PURE003. The analyzer checks the resolved overload and its arguments. An effect inside an argument still produces PURE001.
+`Math.Sign(int)`, `BitOperations.PopCount(uint)`, ASCII character tests and `(text ?? "").PadLeft(4, '0')` can now pass without an assumption. `Math.Sign(double)` can throw on NaN and reports PURE002. A variable padding width can be negative. For string replacement, use a nonempty literal search string and ordinal comparison. `StartsWith(string)`, `int.Parse(string)` and `double.ToString()` use the current culture and can produce PURE001. Use `StringComparison.Ordinal` or `CultureInfo.InvariantCulture` if appropriate. An unknown comparison mode can still produce PURE003. The analyzer checks the resolved overload and its arguments. An effect inside an argument still produces PURE001.
 
 ### From rc.3 through rc.5
 

@@ -35,7 +35,7 @@ internal static class LocalBuilders
         await Check("literal search", "[Pure] static int Find(string s, int i) => s.IndexOfAny(['{', '}'], i);", risk);
         await Check("indexed search", "[Pure] static int Find(string s, int i) => s.IndexOf('}', i);", risk);
         await Check("slice range", "[Pure] static string Clip(string s, int i) => s.Substring(i,1);", risk);
-        await Check("culture dependent search", "[Pure] static int Find(string s, int i) => s.IndexOf(\"x\",i);", unknown);
+        await Check("culture dependent search", "[Pure] static int Find(string s, int i) => s.IndexOf(\"x\",i);", effect);
         await Check("unknown key", """
             [Pure] static string Key(string s) => s switch { "a" => "X", var token => throw new ArgumentException($"Unknown {token}") };
             """, risk);

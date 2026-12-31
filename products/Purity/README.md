@@ -10,7 +10,9 @@ For example, recalculating a quote can produce a different delivery fee for the 
 
 ## Check your first calculation
 
-Download `Immutive.Purity.1.1.0-alpha.1.nupkg` from [GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/purity/v1.1.0-alpha.1) or build it from source. The first example is a .NET 10 console app. Choose the starting point that matches what you have.
+For production, use [stable 1.0.0](https://github.com/Immutive/Immutive/releases/tag/purity/v1.0.0) and its installation instructions.
+
+To try the additional standard library checks, download `Immutive.Purity.1.1.0-alpha.1.nupkg` from the [preview release](https://github.com/Immutive/Immutive/releases/tag/purity/v1.1.0-alpha.1) or build it from source. The first example is a .NET 10 console app. Choose the starting point that matches what you have.
 
 **With the sample bundle**, use the .NET 10 SDK or a newer SDK with .NET 10 targeting and runtime support. The package is in `bin/feed`. Go straight to [running the sample](#run-the-calculation) in the extracted folder.
 
@@ -71,7 +73,7 @@ Restore `day ==`, repeat the build and run `dotnet run --project examples/FirstC
 
 The C# analyzer targets Roslyn 4.14 and later. A source generator adds the attributes to your compilation. Purity requires no runtime DLL or other Immutive product.
 
-Add this reference inside `<Project>` in your project file.
+For this preview, add this reference inside `<Project>` in your project file.
 
 ```xml
 <ItemGroup>

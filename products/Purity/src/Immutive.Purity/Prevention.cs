@@ -221,6 +221,10 @@ internal sealed partial class Inspection
     {
         switch (operation)
         {
+            case IInvocationOperation call when CurrentCultureCall(call) && !InterceptedQuery(call):
+                Report(PurityAnalyzer.Effect, call.Syntax.GetLocation(),
+                    $"uses the current culture in {MemberName(call.TargetMethod)}");
+                return true;
             case IInvocationOperation call when ExternalAction(call) && !InterceptedQuery(call):
                 Report(PurityAnalyzer.Effect, call.Syntax.GetLocation(), $"calls {MemberName(call.TargetMethod)}");
                 return true;
@@ -310,6 +314,45 @@ internal sealed partial class Inspection
             receiver = Model(init.SyntaxTree).GetOperation(init.Value, token);
         return receiver is IPropertyReferenceOperation { Property: { IsStatic: true, Name: "System" } property }
             && FrameworkType(property.ContainingType, "System.TimeProvider");
+    }
+
+    private bool CurrentCultureCall(IInvocationOperation call)
+    {
+        var method = call.TargetMethod;
+        var type = method.ContainingType.SpecialType;
+        var p = method.Parameters;
+        if (type == SpecialType.System_Char)
+            return method.IsStatic && method.Name is "ToUpper" or "ToLower" && p.Length == 1 &&
+                p[0].Type.SpecialType == SpecialType.System_Char;
+        if (type != SpecialType.System_String)
+        {
+            if (!CoreLibrary.Numeric(type)) return false;
+            // Keep explicit providers and integer fast paths separate.
+            if (method.Name == "Parse" && method.IsStatic)
+                return p.Length == 1 && p[0].Type.SpecialType == SpecialType.System_String;
+            return method.Name == "ToString" && !method.IsStatic &&
+                type is SpecialType.System_Decimal or SpecialType.System_Double or SpecialType.System_Single &&
+                (p.IsEmpty || p.Length == 1 && p[0].Type.SpecialType == SpecialType.System_String);
+        }
+
+        // Contains(string), Equals(string) and char searches default to ordinal.
+        // A variable StringComparison is not evidence of a culture dependency.
+        if (p.Length > 0 && p[p.Length - 1].Type is INamedTypeSymbol { Name: "StringComparison" } mode &&
+            FrameworkType(mode, "System.StringComparison"))
+            return Argument(call, p.Length - 1)?.ConstantValue.Value is
+                (int)System.StringComparison.CurrentCulture or (int)System.StringComparison.CurrentCultureIgnoreCase;
+        return method.Name switch
+        {
+            "ToUpper" or "ToLower" => p.IsEmpty,
+            "Compare" => p.Length is 2 or 5 || p.Length is 3 or 6 &&
+                p[p.Length - 1].Type.SpecialType == SpecialType.System_Boolean,
+            "CompareTo" or "StartsWith" or "EndsWith" => p.Length == 1 &&
+                p[0].Type.SpecialType == SpecialType.System_String,
+            "IndexOf" or "LastIndexOf" => p.Length is >= 1 and <= 3 &&
+                p[0].Type.SpecialType == SpecialType.System_String &&
+                p.Skip(1).All(a => a.Type.SpecialType == SpecialType.System_Int32),
+            _ => false
+        };
     }
 
     private bool ExternalAction(IInvocationOperation call)

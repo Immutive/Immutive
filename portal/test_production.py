@@ -65,10 +65,7 @@ class Publication(unittest.TestCase):
         docs = tag / "products/Purity"
         docs.mkdir(parents=True)
         for file in (assemble.ROOT / "products/Purity").glob("*.md"):
-            source = file.read_text(encoding="utf-8")
-            if file.name.startswith("README"):
-                source = source.replace("1.1.0-alpha.1", "1.0.0")
-            (docs / file.name).write_text(source + "\n\nTagged text.\n", encoding="utf-8")
+            (docs / file.name).write_text(file.read_text(encoding="utf-8") + "\n\nTagged text.\n", encoding="utf-8")
         sha = "e" * 64
         self.versions["Purity"] = {"1.0.0": sha}
         with patch.object(history, "checkout", return_value=nullcontext(tag)) as checkout:

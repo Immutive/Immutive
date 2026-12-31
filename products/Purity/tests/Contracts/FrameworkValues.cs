@@ -64,8 +64,8 @@ internal static class FrameworkValues
         await Check("string F(string s,int n) => (s ?? \"\").PadRight(n);", risk);
         await Check("bool F(string s) => (s ?? \"\").Contains('a');");
         await Check("string F(string s) => (s ?? \"\").Replace(\"a\", \"b\", StringComparison.OrdinalIgnoreCase);");
-        await Check("string F(string s) => (s ?? \"\").Replace(\"a\", \"b\", StringComparison.CurrentCulture);", unknown);
-        await Check("bool F(string s) => (s ?? \"\").StartsWith(\"a\");", unknown);
+        await Check("string F(string s) => (s ?? \"\").Replace(\"a\", \"b\", StringComparison.CurrentCulture);", effect);
+        await Check("bool F(string s) => (s ?? \"\").StartsWith(\"a\");", effect);
         await Check("int F(string s) => (s ?? \"\").IndexOf('a', 2);", risk);
         await Check("string F(string s) => (s ?? \"\").PadLeft(Environment.TickCount);", effect);
         foreach (string type in new[] { "sbyte", "byte", "short", "ushort", "uint", "ulong", "decimal", "float", "double" })
@@ -157,11 +157,24 @@ internal static class FrameworkValues
         await Check("bool F(string s, string t) => s != null && t != null && s.EndsWith(t, StringComparison.OrdinalIgnoreCase);");
         await Check("bool F(string s, string t) => s != null && s.Contains(t);", risk);
         await Check("bool F(string s) => s.StartsWith(\"X\", StringComparison.Ordinal);", risk);
-        await Check("bool F(string s) => s != null && s.StartsWith(\"X\");", unknown);
-        await Check("bool F(string s) => s != null && s.Contains(\"X\", StringComparison.CurrentCulture);", unknown);
+        await Check("bool F(string s) => s != null && s.StartsWith(\"X\");", effect);
+        await Check("bool F(string s) => s != null && s.Contains(\"X\", StringComparison.CurrentCulture);", effect);
         await Check("int F(string s) => s is null ? 0 : s.IndexOf(':');");
-        await Check("int F(string s) => s is null ? 0 : s.IndexOf(\"aa\");", unknown);
+        await Check("int F(string s) => s is null ? 0 : s.IndexOf(\"aa\");", effect);
         await Check("char F(char c) => char.ToUpperInvariant(c);");
+        await Check("char F(char c) => char.ToUpper(c);", effect);
+        await Check("string F(string s) => s.ToLower();", effect);
+        await Check("bool F(string s) => s.EndsWith(\"x\");", effect);
+        await Check("int F(string s) => s.LastIndexOf(\"x\");", effect);
+        await Check("int F(string s) => string.Compare(s, \"x\");", effect);
+        await Check("int F(string s) => s.CompareTo(\"x\");", effect);
+        await Check("bool F(string s) => s.StartsWith(\"x\", StringComparison.CurrentCultureIgnoreCase);", effect);
+        await Check("bool F(string s, StringComparison mode) => s.StartsWith(\"x\", mode);", unknown);
+        await Check("bool F(string s) => (s ?? \"\").StartsWith('x');");
+        await Check("bool F(string s) => (s ?? \"\").Contains(\"x\");");
+        await Check("bool F(string s) => (s ?? \"\").StartsWith(\"x\", StringComparison.InvariantCulture);", unknown);
+        await Check("int F(string s) => s.IndexOf(\"x\", 0, StringComparison.Ordinal);", risk);
+        await Check("int F(string s) => s.IndexOf(\"x\", 0, StringComparison.CurrentCulture);", effect);
         await Check("bool F(char c) => char.IsDigit(c);");
         await Check("string F(int n) => n.ToString(CultureInfo.InvariantCulture);");
         await Check("string F(decimal n) => n.ToString(\"0.##\", CultureInfo.InvariantCulture);");
@@ -171,12 +184,12 @@ internal static class FrameworkValues
         await Check("string F(decimal n, string format) => n.ToString(format, CultureInfo.InvariantCulture);", risk);
         await Check("string F(int n) => n.ToString(\"Q\", CultureInfo.InvariantCulture);", risk);
         await Check("string F(int n) => n.ToString(\"0.##\", CultureInfo.CurrentCulture);", effect, "CultureInfo.CurrentCulture");
-        await Check("string F(decimal n) => n.ToString(\"0.##\");", unknown);
+        await Check("string F(decimal n) => n.ToString(\"0.##\");", effect);
         await Check("string F(int n) => n.ToString(Environment.TickCount == n ? \"0\" : \"1\", CultureInfo.InvariantCulture);",
             effect, "Environment.TickCount");
-        await Check("string F(double n) => n.ToString();", unknown);
+        await Check("string F(double n) => n.ToString();", effect);
         await Check("int F(string s) => int.Parse(s, CultureInfo.InvariantCulture);", risk);
-        await Check("int F(string s) => int.Parse(s);", unknown);
+        await Check("int F(string s) => int.Parse(s);", effect);
 
         await Check("int F(int? n) => n ?? 0;");
         await Check("int? F(int n) => n > 0 ? n : null;");
