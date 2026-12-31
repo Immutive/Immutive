@@ -24,7 +24,7 @@
 | Invariants | `invariants/vX.Y.Z[-段階.N]` | 1パッケージ。Invariants を使う StructuralView も検査する |
 | ValueCollections | `valuecollections/vX.Y.Z[-段階.N]` | 1パッケージ。旧リポジトリの `v` は履歴用 |
 | Immutability | `immutability/vX.Y.Z[-段階.N]` | 1パッケージ。安定版は [1.0.0、1.0.1、1.1.0 の GitHub Release](immutability-release.md) のみ許可。両レジストリへの送信は無効 |
-| Purity | `purity/v1.0.0`、`purity/v1.1.0-alpha.1`、`purity/v1.1.0-alpha.2` | [初回安定版](../releases/purity/v1.0.0.md) と [標準 API の拡張](../releases/purity/v1.1.0-alpha.1.md)、[契約辞書](../releases/purity/v1.1.0-alpha.2.md) の各1パッケージを GitHub Release に限定。Linux と Windows で同じ DLL の契約、診断、利用例を検査。両レジストリへの送信は無効 |
+| Purity | `purity/v1.0.0`、`purity/v1.1.0-alpha.1`、`purity/v1.1.0-alpha.2`、`purity/v1.1.0-alpha.3` | [初回安定版](../releases/purity/v1.0.0.md) と [標準 API の拡張](../releases/purity/v1.1.0-alpha.1.md)、[契約辞書](../releases/purity/v1.1.0-alpha.2.md)、[作用の分類](../releases/purity/v1.1.0-alpha.3.md) の各1パッケージを GitHub Release に限定。Linux と Windows で同じ DLL の契約、診断、利用例を検査。両レジストリへの送信は無効 |
 | StateMachines | `statemachines/v1.0.0-rc.1` | [初回候補](../releases/statemachines/v1.0.0-rc.1.md)の1パッケージを GitHub Release に限定。レジストリ、非公開 RC と他の版は対象外 |
 | RollingStatistics | `rollingstatistics/v1.0.0-alpha.1` | [初回の1パッケージ](../releases/rollingstatistics/v1.0.0-alpha.1.md)だけ。GitHub Release に限定し、他の版やレジストリへの送信は無効 |
 
@@ -43,7 +43,7 @@
 
 X、Y、Z は 0 または先頭ゼロのない非負整数、N は 1 から始まる先頭ゼロのない正整数。段階名は小文字に限定し、同じ基底版・段階で N を単調増加させる。優先順位は SemVer の `alpha < beta < rc < 安定版`、同一段階は N の数値順。全段階を経る必要はない。一度発行した版は再利用しない。新規タグには `dev`、`preview`、`nightly`、ビルドメタデータなどを使わない。`dev.N` は従来どおりローカル・CI 候補専用。
 
-StructuralView、Invariants、ValueCollections、Immutability は 0.x を含む Alpha・Beta・RC を GitHub Releases に公開できる。**RollingStatistics の対象は `1.0.0-alpha.1` のみ。StateMachines の対象は `1.0.0-rc.1` のみ。Purity の対象は安定版 `1.0.0` と `1.1.0-alpha.1`、`1.1.0-alpha.2` のみ。**
+StructuralView、Invariants、ValueCollections、Immutability は 0.x を含む Alpha・Beta・RC を GitHub Releases に公開できる。**RollingStatistics の対象は `1.0.0-alpha.1` のみ。StateMachines の対象は `1.0.0-rc.1` のみ。Purity の対象は安定版 `1.0.0` と `1.1.0-alpha.1`、`1.1.0-alpha.2`、`1.1.0-alpha.3` のみ。**
 
 現在の main 先端を対象とする[公開承認](#公開の実行)、版の一致、日英のリリースノート、既存の必須検査の成功が必要。CI は `prerelease=true`、`make_latest=false` とし、検査・添付の照合・公開後の再取得を安定版と同様に行う。サイトのある製品のプレリリースは [Pages の転送先](pages-route.ja.md) を開発版とし、安定版の `latest`・マイナー別の入口を上書きしない。RollingStatistics のガイドは同梱 README、品質記録は Release 添付の `Immutive.RollingStatistics.json` から確認する。
 

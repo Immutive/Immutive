@@ -89,7 +89,8 @@ internal sealed partial class Inspection
                     $"uses the current culture in {MemberName(method)}");
                 return true;
             case FrameworkRule.Effect:
-                Report(PurityAnalyzer.Effect, call.Syntax.GetLocation(), $"calls {MemberName(method)}");
+                Report(PurityAnalyzer.Effect, call.Syntax.GetLocation(),
+                    $"{FrameworkEffects.Describe(method, rule).Action} {MemberName(method)}");
                 return true;
             default:
                 return false;

@@ -75,13 +75,17 @@ internal static class FrameworkCatalog
             "System.IO.File" or "System.IO.Directory" or "System.IO.Path" => assembly.Name == "System.IO.FileSystem",
             "System.Diagnostics.Stopwatch" => assembly.Name == "System.Diagnostics.DiagnosticSource",
             "System.Threading.Interlocked" => assembly.Name == "System.Threading",
+            "System.Buffers.Binary.BinaryPrimitives" => assembly.Name == "System.Memory",
             _ => false
         };
-        return facade && assembly.Identity.PublicKeyToken.AsSpan().SequenceEqual(FrameworkToken) &&
+        var token = assembly.Name == "System.Memory" ? MemoryToken : FrameworkToken;
+        return facade && assembly.Identity.PublicKeyToken.AsSpan().SequenceEqual(token) &&
             SymbolEqualityComparer.Default.Equals(type, compilation.GetTypeByMetadataName(name));
     }
 
     private static readonly byte[] FrameworkToken = [0xb0, 0x3f, 0x5f, 0x7f, 0x11, 0xd5, 0x0a, 0x3a];
+
+    private static readonly byte[] MemoryToken = [0xcc, 0x7b, 0x13, 0xff, 0xcd, 0x2d, 0xdd, 0x51];
 
     private static Dictionary<string, Family> Build()
     {
@@ -127,6 +131,7 @@ internal static class FrameworkCatalog
         {
             Methods(t, pure, "IsEvenInteger IsOddInteger IsPow2 LeadingZeroCount TrailingZeroCount PopCount", t);
             Methods(t, pure, "RotateLeft RotateRight", t, i);
+            Methods("System.Buffers.Binary.BinaryPrimitives", pure, "ReverseEndianness", t);
             Methods(t, pure, "GetHashCode");
             Methods(t, risk, "DivRem", t, t);
             Methods("System.Math", risk, "DivRem", t, t);
@@ -143,7 +148,7 @@ internal static class FrameworkCatalog
             }
             else
             {
-                Methods(t, pure, "Log2", t);
+                Methods(t, pure, "Log2 Sign", t);
                 Methods(t, pure, "ToString");
             }
         }
@@ -246,6 +251,8 @@ internal static class FrameworkCatalog
             "ToLowerInvariant ToUpperInvariant IsControl IsHighSurrogate IsLowSurrogate IsSurrogate IsNumber " +
             "IsPunctuation IsSeparator IsSymbol IsAscii IsAsciiDigit IsAsciiLetter IsAsciiLetterLower IsAsciiLetterUpper " +
             "IsAsciiLetterOrDigit IsAsciiHexDigit IsAsciiHexDigitLower IsAsciiHexDigitUpper GetNumericValue GetUnicodeCategory", c);
+        Methods("System.Text.Ascii", pure, "IsValid", c);
+        Methods("System.Text.Ascii", pure, "IsValid", "System.Byte");
         Methods(c, pure, "IsBetween", c, c, c);
         Methods(c, pure, "IsSurrogatePair", c, c);
         Methods(c, risk, "IsDigit IsLetter IsLetterOrDigit IsWhiteSpace IsLower IsUpper IsControl IsHighSurrogate " +
@@ -256,6 +263,11 @@ internal static class FrameworkCatalog
         Methods(c, culture, "ToLower ToUpper", c);
         Methods(c, provider, "ToLower ToUpper", c, info);
 
+        // The runtime salts string hashes per process, even with ordinal comparison.
+        Methods(s, FrameworkRule.Effect, "GetHashCode");
+        Methods(s, FrameworkRule.Effect, "GetHashCode", mode);
+        Methods(s, FrameworkRule.Effect, "GetHashCode", "System.ReadOnlySpan{System.Char}");
+        Methods(s, FrameworkRule.Effect, "GetHashCode", "System.ReadOnlySpan{System.Char}", mode);
         Methods(s, pure, "IsNullOrEmpty IsNullOrWhiteSpace", s);
         Methods(s, pure, "CompareOrdinal Equals Concat", s, s);
         Methods(s, pure, "Concat", s, s, s);
@@ -292,6 +304,10 @@ internal static class FrameworkCatalog
         Methods(s, comparison, "IndexOf LastIndexOf", s, i, mode);
         Methods(s, comparison, "IndexOf LastIndexOf", s, i, i, mode);
 
+        // Some runtime builds implement these as constant-returning IL.
+        // The result is still an implicit input of the deployed program.
+        Methods("System.OperatingSystem", FrameworkRule.Effect,
+            "IsAndroid IsBrowser IsFreeBSD IsIOS IsLinux IsMacCatalyst IsMacOS IsTvOS IsWasi IsWatchOS IsWindows");
         Reads("System.DateTime", "Now UtcNow Today");
         Reads("System.DateTimeOffset", "Now UtcNow");
         Reads("System.Globalization.CultureInfo", "CurrentCulture CurrentUICulture DefaultThreadCurrentCulture " +
@@ -307,7 +323,8 @@ internal static class FrameworkCatalog
             "InputEncoding OutputEncoding WindowHeight WindowWidth ForegroundColor BackgroundColor " +
             "Title CursorLeft CursorTop CursorVisible BufferHeight BufferWidth CapsLock NumberLock " +
             "LargestWindowWidth LargestWindowHeight WindowTop WindowLeft");
-        Reads("System.Threading.Thread", "CurrentThread");
+        Reads("System.Threading.Thread", "CurrentThread CurrentPrincipal");
+        Reads("System.AppDomain", "CurrentDomain");
         Reads("System.Threading.Tasks.Task", "CurrentId");
         Reads("System.Diagnostics.Debugger", "IsAttached");
         Effects("System.Console", "Write WriteLine Read ReadKey ReadLine Clear Beep SetOut SetIn SetError ResetColor " +
@@ -341,7 +358,11 @@ internal static class FrameworkCatalog
         Effects("System.Guid", "NewGuid CreateVersion7");
         Effects("System.GC", "GetTotalMemory GetGCMemoryInfo GetAllocatedBytesForCurrentThread GetTotalAllocatedBytes " +
             "CollectionCount Collect WaitForPendingFinalizers GetGeneration");
-        Effects("System.Threading.Thread", "Sleep Yield SpinWait");
+        Effects("System.GC", "GetTotalPauseDuration GetConfigurationVariables AddMemoryPressure RemoveMemoryPressure " +
+            "ReRegisterForFinalize SuppressFinalize RefreshMemoryLimit TryStartNoGCRegion EndNoGCRegion " +
+            "RegisterForFullGCNotification CancelFullGCNotification WaitForFullGCApproach WaitForFullGCComplete " +
+            "RegisterNoGCRegionCallback");
+        Effects("System.Threading.Thread", "Sleep Yield SpinWait GetCurrentProcessorId");
         Effects("System.Threading.Tasks.Task", "Run");
         Effects("System.Diagnostics.Debug", "Print Write WriteLine WriteIf WriteLineIf Fail");
         Reads("System.TimeProvider", "LocalTimeZone", FrameworkRule.Clock);

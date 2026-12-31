@@ -4,6 +4,12 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Immutive.Purity;
 
+if (args is ["--runtime", var directory, var output])
+{
+    RuntimeEvidence.Write(directory, output);
+    return;
+}
+
 // Inventory the declared public surface of a targeting pack, never the host runtime.
 if (args.Length != 2) throw new ArgumentException("Expected a Microsoft.NETCore.App.Ref version folder and output TSV");
 var pack = new DirectoryInfo(args[0]);
@@ -43,12 +49,13 @@ void Walk(INamespaceOrTypeSymbol container, string assembly)
             pending.Remove(symbol.ContainingType.ToDisplayString() + "." + symbol.Name);
         var key = assembly + "\t" + id;
         if (!rows.TryAdd(key, string.Join("\t", assembly, symbol.ContainingNamespace.ToDisplayString(),
-            id, symbol.Kind, FrameworkCatalog.Category(rule), rule)))
+            id, symbol.Kind, FrameworkCatalog.Category(rule), rule, Declaration.Describe(symbol, rule),
+            Declaration.Scope(symbol, rule))))
             throw new InvalidDataException("Duplicate API " + key);
     }
 }
 
-var contents = "Assembly\tNamespace\tId\tKind\tCategory\tRule\n" + string.Join("\n", rows.Values) + "\n";
+var contents = "Assembly\tNamespace\tId\tKind\tCategory\tRule\tBasis\tRead\tWrite\tDeterminism\tException\tCondition\tShape\tScope\n" + string.Join("\n", rows.Values) + "\n";
 File.WriteAllText(args[1], contents);
 File.WriteAllLines(args[1] + ".unmatched", pending.Order(StringComparer.Ordinal));
 Console.WriteLine($"{pack.Name} {tfm} {assemblies.Count} assemblies {rows.Count} public members");

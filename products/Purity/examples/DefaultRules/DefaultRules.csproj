@@ -6,6 +6,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Immutive.Immutability" Version="1.1.0" PrivateAssets="all" />
-    <PackageReference Include="Immutive.Purity" Version="1.1.0-alpha.2" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Purity" Version="1.1.0-alpha.3" PrivateAssets="all" />
   </ItemGroup>
 </Project>

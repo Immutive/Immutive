@@ -73,6 +73,31 @@ internal static class FrameworkValues
         await Check("long F() => Convert.ToInt64(Environment.TickCount);", effect, "Environment.TickCount");
         await Check("long F(object x) => GC.GetTotalAllocatedBytes(false);", effect);
         await Check("long F() => GC.GetAllocatedBytesForCurrentThread();", effect);
+        foreach (string os in new[] { "Android", "Browser", "FreeBSD", "IOS", "Linux", "MacCatalyst",
+            "MacOS", "TvOS", "Wasi", "WatchOS", "Windows" })
+            await Check($"bool F() => OperatingSystem.Is{os}();", effect, $"OperatingSystem.Is{os}()",
+                reason: "target platform");
+        await Check("bool F() => OperatingSystem.IsWindows();", extra:
+            "static class OperatingSystem { public static bool IsWindows() => true; }");
+        await Check("bool F() => OperatingSystem.IsWindows();", effect, "Environment.TickCount", extra:
+            "static class OperatingSystem { public static bool IsWindows() => Environment.TickCount > 0; }");
+        await Check("bool F() => false && OperatingSystem.IsLinux();");
+        foreach (string type in new[] { "byte", "ushort", "uint", "ulong" })
+            await Check($"int F({type} x) => {type}.Sign(x);");
+        await Check("int F() => uint.Sign((uint)Environment.TickCount);", effect, "Environment.TickCount");
+        await Check("bool F(char c) => System.Text.Ascii.IsValid(c);");
+        await Check("bool F(byte b) => System.Text.Ascii.IsValid(b);");
+        await Check("bool F() => System.Text.Ascii.IsValid(default(ReadOnlySpan<byte>));", unknown);
+        await Check("bool F() => System.Text.Ascii.IsValid((byte)Environment.TickCount);", effect, "Environment.TickCount");
+        foreach (string type in new[] { "byte", "sbyte", "short", "ushort", "int", "uint", "long", "ulong" })
+            await Check($"{type} F({type} x) => System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(x);");
+        await Check("int F() => System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(Environment.TickCount);",
+            effect, "Environment.TickCount");
+        await Check("void F() => System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(default(ReadOnlySpan<int>), default(Span<int>));",
+            unknown);
+        await Check("int F(int x) => System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(x);",
+            effect, "Environment.TickCount", extra: "namespace System.Buffers.Binary { static class BinaryPrimitives { " +
+            "public static int ReverseEndianness(int x) => Environment.TickCount; } }");
         await Check("bool F(char c) => char.IsBetween(c, 'a', 'z');");
         await Check("bool F(string s) => char.IsDigit(s, 0);", risk);
         await Check("string F() => 1234.ToString();");
@@ -140,7 +165,30 @@ internal static class FrameworkValues
             await Check($"bool F({type} x, {type} y) => ((IEquatable<{type}>)x).Equals(y);", unknown);
             await Check($"int F({type}? x) => x.GetHashCode();", unknown);
         }
-        await Check("int F(string x) => x.GetHashCode();", unknown);
+        await Check("int F(string x) => x.GetHashCode();", effect, "x.GetHashCode()", reason: "process-dependent hash");
+        await Check("int F(string x) => x.GetHashCode(StringComparison.Ordinal);", effect, reason: "process-dependent hash");
+        await Check("int F() => string.GetHashCode(default(ReadOnlySpan<char>));", effect, reason: "process-dependent hash");
+        await Check("int F() => string.GetHashCode(default(ReadOnlySpan<char>), StringComparison.OrdinalIgnoreCase);",
+            effect, reason: "process-dependent hash");
+        await Check("int F() => false ? \"x\".GetHashCode() : 42;");
+        await Check("int F(int x) => x.GetHashCode();");
+        await Check("int F() => System.Threading.Thread.GetCurrentProcessorId();", effect, reason: "runtime state");
+        await Check("bool F() => System.Threading.Thread.CurrentPrincipal == null;", effect);
+        await Check("int F() => AppDomain.CurrentDomain.Id;", effect);
+        await Check("TimeSpan F() => GC.GetTotalPauseDuration();", effect, reason: "runtime state");
+        await Check("void F() { _ = GC.GetConfigurationVariables(); }", effect);
+        await Check("void F() { GC.WaitForPendingFinalizers(); }", effect, reason: "runtime state");
+        await Check("void F() { System.Threading.Thread.Sleep(1); }", effect, reason: "runtime state");
+        await Check("int F() => System.Threading.Interlocked.Increment(ref Store.Total);", effect,
+            extra: "static class Store { public static int Total; }", reason: "may change an argument");
+        await Check("void F() { GC.Collect(); }", effect, reason: "may change external state");
+        await Check("void F() { GC.AddMemoryPressure(1); }", effect, reason: "may change external state");
+        await Check("void F() { System.IO.File.Delete(\"x\"); }", effect, reason: "may change external state");
+        await Check("bool F(string s) => System.IO.File.Exists(s);", effect, reason: "file system");
+        await Check("DateTimeOffset F() => TimeProvider.System.GetUtcNow();", effect, reason: "system clock");
+        await Check("Guid F() => Guid.NewGuid();", effect, reason: "randomness");
+        await Check("string F(string s) => s.ToUpper();", effect, reason: "current culture");
+        await Check("void F() { GC.Collect(); }", extra: "static class GC { public static void Collect() {} }");
         await Check("int F(User x) => x.GetHashCode();", unknown, extra:
             "readonly struct User { public override int GetHashCode() => Environment.TickCount; }");
         await Check("string F(char c) => new string(c, 0);");
@@ -303,7 +351,7 @@ internal static class FrameworkValues
 
         Console.WriteLine($"PASS Purity framework value contracts ({passed} cases)");
 
-        async Task Check(string code, string? expected = null, string? site = null, string extra = "")
+        async Task Check(string code, string? expected = null, string? site = null, string extra = "", string? reason = null)
         {
             var tree = CSharpSyntaxTree.ParseText($$"""
                 using System;
@@ -323,6 +371,7 @@ internal static class FrameworkValues
             if (expected == null ? diagnostics.Length != 0 :
                 diagnostics.Length != 1 || diagnostics[0].Id != expected ||
                 diagnostics[0].Severity != (expected == risk ? DiagnosticSeverity.Info : DiagnosticSeverity.Warning) ||
+                reason != null && !diagnostics[0].GetMessage().Contains(reason, StringComparison.Ordinal) ||
                 site != null && tree.GetText().ToString(diagnostics[0].Location.SourceSpan) != site)
                 throw new Exception($"{code}: expected {expected} {site}, got {string.Join(", ", diagnostics)}");
             passed++;

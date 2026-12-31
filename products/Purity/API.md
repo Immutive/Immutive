@@ -59,6 +59,8 @@ For signed division, excluding zero alone leaves the `MinValue / -1` case. For d
 
 A framework rule applies to a resolved member. The analyzer checks arguments and receivers even when a method is pure. For `string.Equals(a, b, mode)`, the two current-culture modes can produce PURE001. Ordinal and invariant modes have no implicit current culture. A mode that cannot be established can produce PURE003. Picking a fixed comparison can change the meaning of a comparison. Choose the appropriate semantics first.
 
+Review PURE001 before enabling errors. A process-dependent string hash can vary across runs even with `StringComparison.Ordinal`. An OS check such as `OperatingSystem.IsLinux()` can stay constant within one deployment. Neither guarantees the same output in another environment. Keep those choices at the boundary. PURE002 reports exception risk separately. A clean result does not imply thread safety or that a return value can be shared.
+
 ## Limit trust in external implementations
 
 In the [external DLL example](Guide.md#trust-specific-calls-into-another-dll), compare `App/Program.cs` with `Vendor/Rules.cs`. A normal build may expose only a DLL, leaving calls that Purity cannot verify with PURE003. Consider obtaining the value outside the calculation and passing it as an argument first.

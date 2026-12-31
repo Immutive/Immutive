@@ -665,6 +665,23 @@ public static class Shipping
 
 ## Upgrade notes
 
+### From 1.1.0-alpha.2 to 1.1.0-alpha.3
+
+Restore the preview package and review new PURE001 warnings. An identifier's `GetHashCode()` can change across processes, even for ordinal comparisons. Keep the identifier itself for persistence. When a decision depends on the host OS, make it at the boundary and pass the choice into the calculation.
+
+```csharp
+using Immutive.Purity;
+
+static class Names
+{
+    [Pure] public static int Key(string id) => id.GetHashCode(); // PURE001
+    [Pure] public static string File(string id, bool appendExtension) =>
+        appendExtension ? id + ".txt" : id;
+}
+```
+
+`OperatingSystem.IsLinux()` can be constant in a particular runtime image. It still depends on the target platform. Caller-selected comparison rules can invoke user code through the current culture. Neither an apparently simple implementation nor a read-only signature establishes thread safety. The scalar overloads of `Ascii.IsValid(byte)`, `byte.Sign(byte)` and `BinaryPrimitives.ReverseEndianness(int)` now have explicit contracts. Overloads writing to a span need separate analysis.
+
 ### From 1.1.0-alpha.1 to 1.1.0-alpha.2
 
 A call such as `"i".ToUpper()` depends on the current culture. The same input yields `I` in English and `İ` in Turkish. For identifiers use ordinal comparison. For text requiring linguistic rules choose the intended culture. `StringComparison.InvariantCultureIgnoreCase` applies fixed linguistic rules, while `OrdinalIgnoreCase` compares without linguistic sorting. Invariant rules can still vary between runtime or globalization data versions. Passing `null` to `"i".ToUpper(null)` also selects the current culture. The similar call `char.ToUpper('i', null)` throws instead. A user interface may legitimately need current culture. Keep that decision at the boundary and pass the result into the calculation.
@@ -673,12 +690,20 @@ The catalog recognizes more conversions, bit reinterpretations, math functions, 
 
 ### Reproduce the framework inventory
 
-From `products/Purity` with SDKs 10.0.405 and 11.0.101 installed in one location, run `python3 -B eng/framework_inventory.py --out bin/framework --check` with a new output folder. Each TSV lists assembly, namespace, declaration ID, member kind, category and rule. Namespace totals and `changes.tsv` help locate gaps and API changes. The analyzer does not scan reference packs during a consumer build.
+From `products/Purity` with SDKs 10.0.405 and 11.0.101 installed in one location, run `python3 -B eng/framework_inventory.py --out bin/framework --check` with a new output folder. Open `10.0.16.tsv` or `11.0.1.tsv` and search the declaration ID. Namespace totals and `changes.tsv` help locate gaps and API changes. Consumer builds scan neither complete packs nor implementation DLLs.
+
+- `Category` and `Rule` describe the shared catalog. `Basis` records the source or primary review step for every declaration. Examples include a constant, storage, a virtual target, a callback or a body to inspect. `Shape` lists additional constraints. An `out` parameter indicates a possible write.
+- `Scope` limits the description to the call, field read, getter or accessors. `Read` is the primary input and `Write` the potential visible write target. A getter contract never covers the setter. Check argument evaluation separately.
+- `Determinism` distinguishes fixed-runtime behavior, process or platform dependencies, variability, conditions and unknowns. Fixed runtime assumes the same platform and globalization data. Process-dependent hashes with a comparison mode can also vary with the current culture. `Exception` records modeled risks, not all possible failures. `Condition` identifies what to check at the call site. `Unknown` does not rule out effects.
+
+To inspect trusted local runtime images, add `--runtime` and use a fresh directory. The tool reads metadata and IL without running the inspected code. `*-runtime.tsv` identifies each method by runtime, target, assembly, SHA-256 and token. `*-review.tsv` matches possible bodies by declaration ID and suggests the next check. An ID match does not establish which assembly will load. `Getter` excludes setters. For `Accessors`, inspect the individual tokens before attributing a write. `NoMatch`, `Abstract` and `NoIL` leave the implementation unresolved.
+
+For example, `List<T>.Add` contains an instance write. Whether it escapes the calculation depends on the target. `IntegerLeafIL` identifies a narrow straight-line integer pattern that loads an input. The scan does not determine reachability, effects of callees, JIT substitutions or thread safety. Its results never grant a contract automatically.
 
 | Microsoft.NETCore.App.Ref | Assemblies | Members | Pure | Impure | Conditional | Unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| 10.0.16 | 167 | 52,442 | 681 | 397 | 197 | 51,167 |
-| 11.0.1 | 176 | 56,427 | 681 | 397 | 199 | 55,150 |
+| 10.0.16 | 167 | 52,442 | 695 | 436 | 197 | 51,114 |
+| 11.0.1 | 176 | 56,427 | 695 | 436 | 199 | 55,097 |
 
 Each public declaration on a public type counts once per assembly, including constructors, operators, fields and events. Accessors count with the property or event. Implicit members, types themselves, inherited copies and packages outside these packs are excluded. Pure includes calls that may throw. Conditional rules inspect the receiver, arguments or exception conditions. Unknown means no catalog entry. Other analyses such as LINQ, calendar values and local builders can still recognize those calls. Counts describe the dictionary, not the success rate on application code.
 
@@ -710,7 +735,7 @@ Version 1.0.0 establishes the compatibility baseline for attribute names, argume
 
 The [field census](tests/Field/README.md) records overlapping declaration requirements behind a single PURE003. For tool authors, the optional global Roslyn setting `immutive_purity_include_blockers = true` enables an additional declaration pass and puts details in `Diagnostic.Properties["Immutive.Purity.Blockers"]` where available. This is off by default. It keeps the original message, severity and location.
 
-On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.1.0-alpha.2.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
+On Linux, use a full checkout, build the package as above and install `dotnet-coverage` 18.12.0. Run `python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.1.0-alpha.3.nupkg --out bin/quality` to create a fresh report directory. Open `index.html` for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.
 
 Add `--baseline /path/to/Immutive.Purity.1.0.0-rc.4.nupkg` with a trusted local build to run six balanced rounds with no Purity, rc.4 and the candidate. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions use the same ModelContracts.ByDefault marker. Also supply `--companion /path/to/Immutive.Immutability.Analyzers.dll` from a trusted Immutability 1.1.0 build. Check `legacy.immutability_sha256` in both performance reports. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The [field study](tests/Field/README.md) counts the original 17 separately from new samples and from reviewed external assumptions.
 

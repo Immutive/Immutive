@@ -41,6 +41,12 @@ static class Rules
     [Pure] public static bool Compare(string s) => string.Equals(s, "ok", System.StringComparison.InvariantCultureIgnoreCase);
     [Pure] public static long Wide(uint n) => System.Convert.ToInt64(n);
     [Pure] public static int Narrow(long n) => System.Convert.ToInt32(n);
+    [Pure] public static int Hash() => "invoice".GetHashCode();
+    [Pure] public static int Count() => System.GC.CollectionCount(0);
+    [Pure] public static bool Platform() => System.OperatingSystem.IsLinux();
+    [Pure] public static int ByteSign(byte b) => byte.Sign(b);
+    [Pure] public static bool Valid(byte b) => System.Text.Ascii.IsValid(b);
+    [Pure] public static long Reverse(long value) => System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(value);
     [Pure] public static long Memory() => System.GC.GetAllocatedBytesForCurrentThread();
     [Pure] public static string AmbientNull() => "i".ToUpper(null);
     [Pure] public static char RejectNull() => char.ToUpper('i', null!);
@@ -490,6 +496,8 @@ def consume(package, root, sdk, framework, examples):
                 ("Rules.Eager", "PURE002", "note"), ("Rules.Unverified", "PURE003", "warning"),
                 ("Rules.Clock", "PURE001", "warning"), ("Rules.Name", "PURE001", "warning"),
                 ("Rules.AmbientNull", "PURE001", "warning"), ("Rules.RejectNull", "PURE002", "note"),
+                ("Rules.Platform", "PURE001", "warning"),
+                ("Rules.Hash", "PURE001", "warning"), ("Rules.Count", "PURE001", "warning"),
                 ("Rules.InvalidIndex", "PURE002", "note"),
                 ("Rules.Narrow", "PURE002", "note"), ("Rules.Memory", "PURE001", "warning"),
                 ("Rules.Prefix", "PURE001", "warning"), ("Rules.Number", "PURE001", "warning"),
@@ -854,7 +862,7 @@ def main():
     subprocess.run(["dotnet", "restore", contracts], cwd=ROOT, check=True)
     with TemporaryDirectory() as directory:
         root = Path(directory)
-        subprocess.run([sys.executable, "-B", "eng/framework_inventory.py", "--check",
+        subprocess.run([sys.executable, "-B", "eng/framework_inventory.py", "--check", "--runtime",
                         "--out", root / "inventory"], cwd=ROOT, check=True)
         feed = root / "feed"
         package = feed / f"{PACKAGE}.{VERSION}.nupkg"
