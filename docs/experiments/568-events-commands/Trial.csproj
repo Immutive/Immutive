@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;Examples/*.cs;Models/*.cs;Checks/*.cs;Threads/*.cs" />
+    <ProjectReference Include="Core/Core.csproj" />
+    <PackageReference Include="Immutive.StateMachines" Version="[0.1.0-rc.3]" />
+  </ItemGroup>
+</Project>
