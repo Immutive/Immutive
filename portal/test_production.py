@@ -123,12 +123,17 @@ class Publication(unittest.TestCase):
             for lang, up in (("", ""), ("ja/", "../")):
                 page = self.target / old / lang / "index.html"
                 target = prefix + up + "SemanticCollections/next/" + lang
-                self.assertIn(f'location.replace("{target}" + location.search + location.hash)',
-                              page.read_text(encoding="utf-8"))
+                script = page.read_text(encoding="utf-8")
+                self.assertIn(f'location.replace("{target}" + location.search + ', script)
+                self.assertIn('?? location.hash)', script)
+                guide = (page.parent / target / "index.html").read_text(encoding="utf-8")
+                for source, destination in assemble.AXES_SECTIONS.items():
+                    self.assertIn(f'"{source}": "{destination}"', script)
+                    self.assertIn(f'id="{destination[1:]}"', guide)
         self.assertEqual(list(assemble.axes_redirects({"Axes": [""]})), [])
         # A valid fallback link can mask a script that drops the bookmarked section.
         page = self.target / "Axes/next/ja/index.html"
-        self.reindex(page, page.read_text(encoding="utf-8").replace(" + location.hash", ""))
+        self.reindex(page, page.read_text(encoding="utf-8").replace(" ?? location.hash", ""))
         with self.assertRaisesRegex(ValueError, "Wrong guide redirect"):
             production.verify(self.target)
 

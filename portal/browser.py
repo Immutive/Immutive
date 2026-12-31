@@ -188,9 +188,11 @@ def check_portal(page, base, root, lang, screens):
         expect(page.locator("#locale-switch")).to_have_js_property("href", alternate)
         if name == "SemanticCollections" and page.viewport_size["width"] == 1280:
             for channel in ("", "next/"):
-                bookmark = "?source=guide#example"
-                page.goto(base + "Axes/" + channel + locale + bookmark)
-                expect(page).to_have_url(base + path + bookmark)
+                old = "#read-boundaries" if channel else "#quality"
+                new = "#query-times-and-scores-with-the-same-function" if channel else old
+                page.goto(base + "Axes/" + channel + locale + "?source=guide" + old)
+                expect(page).to_have_url(base + path + "?source=guide" + new)
+                expect(page.locator("h2" + new)).to_be_in_viewport()
         page.goto(home + "#development")
     page.goto(home)
     if (root / "examples/configuration-editor/index.html").is_file():
