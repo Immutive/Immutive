@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Stateless" Version="5.21.0"/>
+    <Compile Include="obj/Stock.cs" />
+    <ProjectReference Include="../../../../products/StateMachines/src/Immutive.StateMachines/Immutive.StateMachines.csproj"/>
+  </ItemGroup>
+</Project>

@@ -1,0 +1,53 @@
+Hand OK
+Immutive OK
+Stateless OK
+StateSmith OK
+engine	fault	happy	state	plans	history	shortest-history-witness
+Hand	None	False	False	False	False	-
+Hand	Guard	False	True	True	True	2,1
+Hand	RejectAll	True	True	True	True	1
+Hand	WrongTarget	False	True	True	True	2
+Hand	Trapped	True	True	True	True	2,-2
+Hand	MissingPlan	False	False	True	True	1
+Hand	Duplicate	False	False	True	True	1
+Hand	WrongQuantity	False	False	True	True	1
+Hand	LeakOnReject	False	False	True	True	-3
+Hand	AfterReject	False	False	False	True	-3,1
+Immutive	None	False	False	False	False	-
+Immutive	Guard	False	True	True	True	2,1
+Immutive	RejectAll	True	True	True	True	1
+Immutive	WrongTarget	False	True	True	True	2
+Immutive	Trapped	True	True	True	True	2,-2
+Immutive	MissingPlan	False	False	True	True	1
+Immutive	Duplicate	False	False	True	True	1
+Immutive	WrongQuantity	False	False	True	True	1
+Immutive	LeakOnReject	False	False	True	True	-3
+Immutive	AfterReject	False	False	False	True	-3,1
+Stateless	None	False	False	False	False	-
+Stateless	Guard	False	True	True	True	2,1
+Stateless	RejectAll	True	True	True	True	1
+Stateless	WrongTarget	False	True	True	True	2
+Stateless	Trapped	True	True	True	True	2,-2
+Stateless	MissingPlan	False	False	True	True	1
+Stateless	Duplicate	False	False	True	True	1
+Stateless	WrongQuantity	False	False	True	True	1
+Stateless	LeakOnReject	False	False	True	True	-3
+Stateless	AfterReject	False	False	False	True	-3,1
+StateSmith	None	False	False	False	False	-
+StateSmith	Guard	False	True	True	True	2,1
+StateSmith	RejectAll	True	True	True	True	1
+StateSmith	WrongTarget	False	True	True	True	2
+StateSmith	Trapped	True	True	True	True	2,-2
+StateSmith	MissingPlan	False	False	True	True	1
+StateSmith	Duplicate	False	False	True	True	1
+StateSmith	WrongQuantity	False	False	True	True	1
+StateSmith	LeakOnReject	False	False	True	True	-3
+StateSmith	AfterReject	False	False	False	True	-3,1
+Hand: failure-before-send=6, retry=6, refused-without-plan=15
+Immutive: failure-before-send=6, retry=6, refused-without-plan=15
+Stateless: failure-before-send=6, retry=6, refused-without-plan=15
+StateSmith: failure-before-send=6, retry=6, refused-without-plan=15
+Immutive: states=3, edges=21, can empty from every state, overflow unreachable.
+Broken guard: 2,1 reaches overflow. Omit +1: false assurance. Invariant blocks invalid plan.
+Two-state cutoff: Inconclusive. With last rejection: 42 edges, bad effect at -3,1.
+Failure before commit: Hand/Immutive retain 0. Inside callback: Stateless=1, StateSmith=ROOT.

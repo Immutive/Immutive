@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="StateSmith" Version="0.22.2"/>
+  </ItemGroup>
+</Project>

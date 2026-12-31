@@ -1,0 +1,10 @@
+@startuml Stock
+[*] --> Empty
+Empty --> One : Adjust [units == 1] / plan(1);
+Empty --> Full : Adjust [units == 2] / plan(2);
+One --> Full : Adjust [units == 1] / plan(1);
+One --> Empty : Adjust [units == -1] / plan(-1);
+Full --> One : Adjust [units == -1] / plan(-1);
+Full --> Empty : Adjust [units == -2] / plan(-2);
+Full --> Overflow : Adjust [units == 1 && bypass] / plan(1);
+@enduml
