@@ -1,0 +1,106 @@
+Factory steps=13 roots=5 held/undo/redo/branch/throw=ok
+Budget inputs=36 rules=5 targets/order/ja/en/two-sessions=ok
+OriginalKeyIndex duplicate-before-null depends on requested key=ok
+vc-1-read scans=1 hits=511 updates=0 bypasses=0
+vc-2-read scans=172 hits=0 updates=0 bypasses=340
+vc-2-edit scans=256 hits=0 updates=256 bypasses=0
+vc-16-read scans=172 hits=0 updates=0 bypasses=340
+vc-16-edit scans=32 hits=0 updates=480 bypasses=0
+vc-128-read scans=172 hits=0 updates=0 bypasses=340
+vc-128-edit scans=4 hits=0 updates=508 bypasses=0
+tree-1-0 step=0 node-terms=4096
+tree-1-0 step=0 fold-terms=4096
+tree-1-0 step=1 node-terms=32
+tree-1-0 step=1 fold-terms=1
+tree-1-0 step=2 node-terms=0
+tree-1-0 step=2 fold-terms=1
+tree-1-0 step=3 node-terms=32
+tree-1-0 step=3 fold-terms=1
+tree-1-0 step=4 node-terms=0
+tree-1-0 step=4 fold-terms=1
+tree-1-0 step=5 node-terms=0
+tree-1-0 step=5 fold-terms=1
+tree-1-0 step=6 node-terms=0
+tree-1-0 step=6 fold-terms=1
+tree-1-0 step=7 node-terms=0
+tree-1-0 step=7 fold-terms=1
+tree-1-32 step=0 node-terms=4096
+tree-1-32 step=0 fold-terms=4096
+tree-1-32 step=1 node-terms=32
+tree-1-32 step=1 fold-terms=1
+tree-1-32 step=2 node-terms=0
+tree-1-32 step=2 fold-terms=1
+tree-1-32 step=3 node-terms=32
+tree-1-32 step=3 fold-terms=1
+tree-1-32 step=4 node-terms=0
+tree-1-32 step=4 fold-terms=1
+tree-1-32 step=5 node-terms=0
+tree-1-32 step=5 fold-terms=1
+tree-1-32 step=6 node-terms=0
+tree-1-32 step=6 fold-terms=1
+tree-1-32 step=7 node-terms=0
+tree-1-32 step=7 fold-terms=1
+tree-32-0 step=0 node-terms=4096
+tree-32-0 step=0 fold-terms=4096
+tree-32-0 step=1 node-terms=1024
+tree-32-0 step=1 fold-terms=32
+tree-32-0 step=2 node-terms=0
+tree-32-0 step=2 fold-terms=32
+tree-32-0 step=3 node-terms=1024
+tree-32-0 step=3 fold-terms=32
+tree-32-0 step=4 node-terms=0
+tree-32-0 step=4 fold-terms=32
+tree-32-0 step=5 node-terms=0
+tree-32-0 step=5 fold-terms=32
+tree-32-0 step=6 node-terms=0
+tree-32-0 step=6 fold-terms=32
+tree-32-0 step=7 node-terms=0
+tree-32-0 step=7 fold-terms=32
+tree-32-32 step=0 node-terms=4096
+tree-32-32 step=0 fold-terms=4096
+tree-32-32 step=1 node-terms=1024
+tree-32-32 step=1 fold-terms=32
+tree-32-32 step=2 node-terms=0
+tree-32-32 step=2 fold-terms=32
+tree-32-32 step=3 node-terms=1024
+tree-32-32 step=3 fold-terms=32
+tree-32-32 step=4 node-terms=0
+tree-32-32 step=4 fold-terms=32
+tree-32-32 step=5 node-terms=0
+tree-32-32 step=5 fold-terms=32
+tree-32-32 step=6 node-terms=0
+tree-32-32 step=6 fold-terms=32
+tree-32-32 step=7 node-terms=0
+tree-32-32 step=7 fold-terms=32
+tree-128-0 step=0 node-terms=4096
+tree-128-0 step=0 fold-terms=4096
+tree-128-0 step=1 node-terms=4096
+tree-128-0 step=1 fold-terms=128
+tree-128-0 step=2 node-terms=0
+tree-128-0 step=2 fold-terms=128
+tree-128-0 step=3 node-terms=4096
+tree-128-0 step=3 fold-terms=128
+tree-128-0 step=4 node-terms=0
+tree-128-0 step=4 fold-terms=128
+tree-128-0 step=5 node-terms=0
+tree-128-0 step=5 fold-terms=128
+tree-128-0 step=6 node-terms=0
+tree-128-0 step=6 fold-terms=128
+tree-128-0 step=7 node-terms=0
+tree-128-0 step=7 fold-terms=128
+tree-128-32 step=0 node-terms=4096
+tree-128-32 step=0 fold-terms=4096
+tree-128-32 step=1 node-terms=4096
+tree-128-32 step=1 fold-terms=128
+tree-128-32 step=2 node-terms=0
+tree-128-32 step=2 fold-terms=128
+tree-128-32 step=3 node-terms=4096
+tree-128-32 step=3 fold-terms=128
+tree-128-32 step=4 node-terms=0
+tree-128-32 step=4 fold-terms=128
+tree-128-32 step=5 node-terms=0
+tree-128-32 step=5 fold-terms=128
+tree-128-32 step=6 node-terms=0
+tree-128-32 step=6 fold-terms=128
+tree-128-32 step=7 node-terms=0
+tree-128-32 step=7 fold-terms=128
