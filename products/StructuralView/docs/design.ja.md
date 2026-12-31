@@ -283,6 +283,7 @@ dotnet run --project tests/DisplayContracts -c Release -f net10.0
 - [編集](../tests/InvariantsEditingContracts/Program.cs)では、入力が途中でも下書きに保持し、型変換後の値で同じ規則を評価します。項目の識別、除外、行キー、比較規則にはスキーマを使います。表示単位の変換は入力から保存値に戻す処理と組にします。明示的な `StructureFactory` がなければ、生成エディターは [`TryBuild`](../src/StructuralView.Editing/EditSession.cs) で変更したモデルを再構築するときに `Create` を呼びます。独自のファクトリを指定すると、そちらが優先されます。[版番号を進める例](../tests/InvariantsEditingContracts/Program.cs)では独自ファクトリから `Create` に委譲し、下書き検証が無効でも不正な数量の保存を防ぎます。確認できる警告や非同期の問い合わせは構築条件から分けます。
 - [`SameInput`](../src/StructuralView.Validation/RuleCache.cs) は、スキーマが編集として受け入れた値を規則から区別できるかを判定します。下書きと構築後で同じ日時の警告は保存先が拒否しても 1 件です。同じ瞬間でオフセットが変わった場合や同じ ticks で `Kind` が変わった場合は[再判定します](../tests/InvariantsEditingContracts/Program.cs)。
 - [配布物での検査](../eng/verify_invariants.py)では単独導入と Editing 経由の導入を分けて、型内の直接構築、書き換え、未対応の検証を拒否します。生成ファクトリは Reflection を使いません。スキーマ経由の検証には、規則、属性、文字列の null 許容情報が必要です。Native AOT では[整数の項目間規則](../tests/StructuralView.AotSmoke/GuardedRange.cs)と[配送の確定](../tests/InvariantsEditingContracts/Consignment.cs)を検査します。
+- [任意の開発ツール](../tests/InvariantsContracts/compare.py)は規則を二重に管理せずに済むよう、信頼済みのビルドから単純な整数規則を読み取ります。範囲を限定してファクトリで列挙する方法と、区間演算で確実に不成立の領域を除く方法があります。探索条件を固定したまま宣言を外して矛盾を調べ、非対応の命令や探索の中断時には未確定とします。集計と確定判断はアプリが担います。
 
 [例 50](../site/Scenarios/Case50.cs) で、終了を 20 に固定して開始を 7 から 33 に変えます。開始の値はどちらも許容範囲内です。33 にすると前後関係の制約に違反し、1 件のエラーに開始と終了の両方が表示されます。
 

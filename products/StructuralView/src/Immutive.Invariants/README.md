@@ -12,15 +12,15 @@ The .NET 10 package includes a C# source generator and analyzer. It works withou
 
 ## Install in the model project
 
-Download `Immutive.Invariants.1.5.0.nupkg` from [GitHub Release 1.5.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.5.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
+Download `Immutive.Invariants.1.6.0.nupkg` from [GitHub Release 1.6.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.6.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
 
-**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.5.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
+**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.6.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
 
 **Existing project or multiple sources.** Keep your existing sources and mappings. A single `--source` overrides the configured sources for that restore and can prevent other packages from resolving.
 
 1. Use a trusted folder containing only this package, here `./packages` next to the repository's `NuGet.Config`. Add `<add key="invariants" value="./packages" />` inside its `packageSources`. If this section contains `<clear />`, add the source after it. The directive removes earlier sources.
 2. If Package Source Mapping is enabled, add `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` inside `packageSourceMapping`. Here too, place the entry after any `<clear />` in this section. Use the same unique key in both places. Map only this ID and keep existing dependencies on their approved sources. With central management and multiple sources, missing mappings can cause `NU1507`. In that case, configure mappings too, including approved sources for existing direct and transitive dependencies. If another source explicitly maps the same ID, resolve which source to use first.
-3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.5.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.5.0" />` to the model project.
+3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.6.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.6.0" />` to the model project.
 4. Run `dotnet restore` in the model project without `--source`. Keep the folder available for future restores, including on build agents. If `NU1100` mentions Package Source Mapping, check the listed package ID, source key and folder before changing the target framework. Correct the mapping and retry.
 
 ## Try the generated factory
@@ -103,7 +103,7 @@ StructuralView users can share these resources with Validation and Editing via `
 
 ## Find the nearest order quantity
 
-**Available since 1.1.0.** Use the downloaded `Immutive.Invariants.1.5.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.5.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.5.0`. Replace the console project's `Program.cs` with the example below.
+**Available since 1.1.0.** Use the downloaded `Immutive.Invariants.1.6.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.6.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.6.0`. Replace the console project's `Program.cs` with the example below.
 
 A customer wants 41 units. There are 40 in stock, each unit costs ¥395, the budget is ¥15,548 and packs contain three units. The sales screen can offer the closest valid quantity using the same rule that checks an order at submission.
 
@@ -275,12 +275,12 @@ The generator combines the first 128 eligible comparisons in declaration order a
 
 ## Analyze valid inputs and changes
 
-Which orders between 36 and 45 units stop fitting when stock drops from 40 to 38? Use the same `OrderLine` from [the order example](#find-the-nearest-order-quantity). The optional tool in 1.5.0 runs the real `TryCreate` for each input in scope.
+Which orders between 36 and 45 units stop fitting when stock drops from 40 to 38? Use the same `OrderLine` from [the order example](#find-the-nearest-order-quantity). The optional `--analyze` command, introduced in 1.5.0, runs the real `TryCreate` for each input in scope.
 
 **Use trusted builds and synthetic data.** The tool executes code with its own process privileges and prints inputs and violations. Use deterministic, side-effect-free rules. Avoid instrumented builds and production environments. A row limit cannot interrupt a single factory call.
 
 1. Build the order example in a .NET 10 console project named `Orders` with `dotnet build -c Release`. Substitute the DLL name if your project has a different name.
-2. Open the 1.5.0 nupkg as a ZIP and extract `tools/CompareInvariants.cs.txt` with its directory. Keep the model's dependencies beside the DLL.
+2. Open the 1.6.0 nupkg as a ZIP and extract `tools/CompareInvariants.cs.txt` with its directory. Keep the model's dependencies beside the DLL.
 3. Run this from the project directory using a compatible .NET SDK (10 or later). No application startup or model change is needed.
 
 ```sh
@@ -294,6 +294,50 @@ The first `Accepted Quantity: 36, 39` becomes `Accepted Quantity: 36`. The `Newl
 - Read a successful example, counts and examples grouped by rejection pattern, and counts and examples for each kind of difference. When only one input varies, consecutive accepted values form intervals. The tool displays up to 12 intervals and 12 rejection patterns per side and flags omissions. Rules may share codes and members. Reported violations do not establish a minimal conflict or prescribe a fix.
 - The last input varies fastest. The default cap is 4,096 rows. Set a different bound with `--limit 10000`. Representative examples are checked again. Fix known values first since the number of rows is the product of all interval sizes.
 - On completion, a single run exits with 0 for at least one match or 1 for none. A comparison exits with 0 for no observed difference or 1 for a difference. Truncation, errors and unsupported inputs exit with 2. `Incomplete` covers only the visited prefix, even if a difference was seen. Check consent and current inventory in the application before committing a change.
+
+## Find a witness or a minimal conflict
+
+All 40 units are reserved. Can you take another order for 0 to 100 units? Invariants 1.6.0 can show why no quantity works and what changes if one unit becomes available.
+
+In a .NET 10 console project named `Orders`, [install 1.6.0](#install-in-the-model-project) and add this `Allocation.cs` beside `Orders.csproj`. Keep `Program.cs` in place.
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using Immutive.Invariants;
+
+[GenerateInvariantFactory]
+public sealed partial class Allocation
+{
+    [Range(0, 100)] public int OnHand { get; }
+    [Range(0, 100)] public int Reserved { get; }
+    [Range(1, 100)] public int Quantity { get; }
+
+    [Invariant(nameof(Reserved), nameof(Quantity), nameof(OnHand), Code = "Stock")]
+    private static bool Fits(int reserved, int quantity, int onHand) => reserved + quantity <= onHand;
+}
+```
+
+Extract `tools/CompareInvariants.cs.txt` from the 1.6.0 package into the project, preserving the `tools` directory. **Use only trusted, uninstrumented builds and synthetic data.** The tool runs the rules and the generated factory and prints inputs. Use deterministic rules without side effects. Run these commands from the project directory with .NET SDK 10 or later.
+
+```sh
+dotnet build Orders.csproj -c Release
+dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/Orders.dll Allocation OnHand=40 Reserved=40 Quantity=0..100 --minimum
+```
+
+The tool exits with 1 and reports `Conflict: Range(Quantity), Fits`. Zero fits the stock limit but fails the minimum quantity. One meets the minimum but exceeds available stock. The `Without` lines show inputs that satisfy the remaining rules **in this conflict** when you omit one declaration. Other rules can still fail. `Fits` is the method name. Its violation code is `Stock`.
+
+With 39 units reserved, ask for one valid order.
+
+```sh
+dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/Orders.dll Allocation OnHand=40 Reserved=39 Quantity=0..100
+```
+
+The tool confirms `Witness: OnHand=40, Reserved=39, Quantity=1` with `TryCreate` and exits with 0. Recheck current stock in the application before saving.
+
+- Use case-sensitive `Name=N` or inclusive `Name=MIN..MAX`. The search keeps these bounds fixed. Omitted inputs span all signed 32-bit integers. Each declared `Range` counts as one rule that can be removed.
+- By default, removing any one rule from the reported conflict makes the rest of that set feasible. Another conflict may have fewer rules. `--minimum` checks smaller sets and returns one with the fewest rules. This can take exponentially more work.
+- The tool splits input ranges and can rule out entire regions at once. `--limit N` bounds the number of regions checked across the whole search (default 4,096), including conflict checks. If the search runs out of budget, encounters unsupported code or errors, or fails to reproduce a result, it exits with 2. Feasibility remains undetermined.
+- Use an ordinary C# build with up to 64 non-nullable `int` inputs and 128 rules. The tool reads compiled instructions (up to 512 bytes per predicate). It supports loading arguments and constants, signed comparisons, equality and unchecked 32-bit addition and subtraction with wraparound. For branches, helper calls or checked arithmetic, try [`--analyze`](#analyze-valid-inputs-and-changes) over a small range.
 
 ## Compare two versions of a rule
 

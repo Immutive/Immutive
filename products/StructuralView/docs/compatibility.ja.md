@@ -16,6 +16,8 @@ Invariants 1.4.0 は[規則の組合せの矛盾を示す INV005](../src/Immutiv
 
 Invariants 1.5.0 の[入力範囲の解析](../src/Immutive.Invariants/README.ja.md#成立範囲と変更の影響を調べる)には、パッケージから任意ツールだけを取り出して使えます。既存の比較コマンド、生成器、実行時 API に変更はありません。
 
+広い範囲で[成立例か矛盾する規則を探す](../src/Immutive.Invariants/README.ja.md#成立例か矛盾する規則を探す)には、Invariants 1.6.0 のツールを取り出します。新しい `--solve` は宣言した範囲を個別に外せる規則として扱い、省略した入力は符号付き32ビット整数の全域から探します。`--analyze` の既定の範囲は従来通りです。実行時の依存や外部ソルバーの追加は不要です。
+
 ## Invariants 1.1.0 をビルドして使う場合
 
 StructuralView 1.1.0 は引き続き Invariants 1.0.0 から使えます。[受注可能な数量の提案](../src/Immutive.Invariants/README.ja.md#希望に最も近い受注可能な数量を探す)を試すには、ビルドした `Immutive.Invariants` 1.1.0 を直接参照し、モデルと呼び出し側を一緒に再ビルドします。既存の `Create` と `TryCreate` の呼び出しはそのまま使えます。候補が 0 件で `IsComplete == false` なら、受注できる数量があるかは未確定です。利用者が提案を受け入れ、アプリが在庫を再確認するまで元の注文を維持してください。

@@ -28,6 +28,8 @@ Invariants 1.4.0 では `Start >= 30`、`Start <= End`、`End <= 20` を別々�
 
 Invariants 1.5.0 の[任意の解析ツール]({{github}}/src/Immutive.Invariants/README.ja.md#成立範囲と変更の影響を調べる)で、信頼済みのビルドに対して `--analyze Factories.dll Factories.DeliveryWindow End=20 --change End=19` を試すと、開始20だけが新たに拒否されます。ツールは入力例を表示します。未完了の場合は確認した部分だけの結果です。
 
+1.6.0 では[同じツール]({{github}}/src/Immutive.Invariants/README.ja.md#成立例か矛盾する規則を探す)で信頼済みの Release ビルドを指定し、`--solve Factories.dll Factories.DeliveryWindow Start=21 End=0..20 --minimum` を試せます。この範囲では `InOrder` だけで全候補が除外されます。`Start=20` に変えると `End=20` が見つかります。未対応の命令や完了前の上限到達は終了値 2 です。
+
 ## ファクトリを選ぶ {#create}
 
 次は `Main` の抜粋です。終了を 20 分に固定し、開始だけを 10 分から 30 分に変えます。

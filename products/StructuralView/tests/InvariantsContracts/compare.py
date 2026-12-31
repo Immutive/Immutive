@@ -73,6 +73,88 @@ return Reading.Create(100).Percent == 100 && !Reading.TryCreate(101, out _, out 
             subprocess.run(["dotnet", "run", "--no-restore"], cwd=app, env=cold, check=True)
 
 
+def check_solve(run, tool, edges):
+    def solve(model, *args, expected=0, witness=None, contains=()):
+        text = run("run", "--file", tool, "--", "--solve", edges, model, *args, expected=expected)
+        if any(fragment not in text for fragment in contains):
+            raise ValueError(text)
+        witnesses = [line for line in text.splitlines() if line.startswith("Witness:")]
+        if witnesses != ([f"Witness: {witness}"] if expected == 0 else []):
+            raise ValueError(text)
+        conflict_markers = ("Conflict:", "Without ", "Inclusion-minimal", "Minimum cardinality")
+        if expected != 1 and any(s in text for s in conflict_markers):
+            raise ValueError(text)
+        if expected == 2 and "Search incomplete:" not in text:
+            raise ValueError(text)
+        return text
+
+    def conflict(model, scope, names, evaluate, *options):
+        kind = "Minimum cardinality" if "--minimum" in options else "Inclusion-minimal"
+        text = solve(model, *scope, *options, expected=1,
+                     contains=[kind, "Examples satisfy only the remaining rules of the conflict."])
+        reports = re.findall(r"^Conflict: (.+)$", text, re.M)
+        rows = re.findall(r"^Without (.+?): (.+)$", text, re.M)
+        if (len(reports) != 1 or sorted(reports[0].split(", ")) != sorted(names)
+                or sorted(removed for removed, _ in rows) != sorted(names)):
+            raise ValueError(text)
+        for removed, row in rows:
+            fields = row.split(", ")
+            point = {key: int(value) for key, value in (field.split("=") for field in fields)}
+            if len(fields) != len(scope):
+                raise ValueError(text)
+            for assignment in scope:
+                key, bounds = assignment.split("=")
+                ends = bounds.split("..")
+                if not int(ends[0]) <= point[key] <= int(ends[-1]):
+                    raise ValueError(text)
+            # Another independent conflict may still reject this example.
+            passes = evaluate(point)
+            if {name for name in names if not passes[name]} != {removed}:
+                raise ValueError(text)
+
+    def allocation(point):
+        r, q = point["Reserved"], point["Quantity"]
+        total = (r + q + 2**31) % 2**32 - 2**31
+        return {"Range(Reserved)": 0 <= r <= 100, "Range(Quantity)": 1 <= q <= 100,
+                "Fits": total <= point["OnHand"]}
+
+    stock = ("OnHand=40", "Reserved=13..2147483647")
+    solve("Allocation", *stock, "Quantity=27..2147483647", witness="OnHand=40, Reserved=13, Quantity=27")
+    short = (*stock, "Quantity=28..2147483647")
+    # Removing either range lets the sum wrap. The initial rejection, each of
+    # three deletions and each of three examples take one box, in any rule order.
+    conflict("Allocation", short, ["Range(Reserved)", "Range(Quantity)", "Fits"], allocation, "--limit", "7")
+    # Stop during deletion, after partial examples, or after all singleton
+    # checks but before checking pairs for minimum cardinality.
+    for options in [("--limit", "2"), ("--limit", "6"), ("--minimum", "--limit", "7")]:
+        solve("Allocation", *short, *options, expected=2, contains=["Search limit reached"])
+
+    # Omitted Offset spans all Int32 values. Subtracting -1 from Int32.MaxValue wraps to Int32.MinValue.
+    solve("Delta", "Number=2147483646..2147483647", "--limit", "1", expected=2, contains=["Search limit reached"])
+    solve("Delta", "Number=2147483646..2147483647", witness="Number=2147483647, Offset=-1")
+
+    def disjoint(point):
+        x, y, z = point["X"], point["Y"], point["Z"]
+        return {"Positive": x > 0, "Zero": x == 0, "Floor": y >= 1, "Order": y <= z, "Ceiling": z <= 0}
+
+    # The first two methods share both their code and input. Deleting them
+    # leaves a different irreducible conflict with three methods.
+    bits = ("X=0..1", "Y=0..1", "Z=0..1")
+    conflict("Disjoint", bits, ["Floor", "Order", "Ceiling"], disjoint)
+    conflict("Disjoint", bits, ["Positive", "Zero"], disjoint, "--minimum")
+
+    # Even an impossible range must not hide an unsupported rule.
+    for model, value, reason in [("Fault", "Value=4", "Unsupported instruction"),
+                                 ("CheckedSum", "Value=2147483647", "Unsupported instruction"),
+                                 ("Division", "Value=0", "Unsupported instruction"),
+                                 ("Special", "Value=1", "Unsupported signature"),
+                                 ("Optional", "Value=1", "int inputs")]:
+        solve(model, value, expected=2, contains=[reason])
+    for bad in [("OnHand=1", "OnHand=2"), ("--minimum", "--minimum"), ("--limit", "0"), ("--change", "OnHand=2")]:
+        solve("Allocation", *bad, expected=2)
+    print("Verified integer witnesses, conflict examples, two minimality guarantees and incomplete searches.")
+
+
 def check(package, root):
     # Restore only this candidate, even when a released package has the same version.
     feed = root / "feed"
@@ -253,6 +335,43 @@ return 0;"""
     [Range(0, 0)] public int Number { get; }
     [Invariant(nameof(Number))] private static bool Change(int n) => state = !state;
 }
+[GenerateInvariantFactory] public sealed partial record Allocation {
+    [Range(0, 100)] public int OnHand { get; }
+    [Range(0, 100)] public int Reserved { get; }
+    [Range(1, 100)] public int Quantity { get; }
+    [Invariant(nameof(Reserved), nameof(Quantity), nameof(OnHand), Code = "Stock")]
+    private static bool Fits(int reserved, int quantity, int onHand) => reserved + quantity <= onHand;
+}
+[GenerateInvariantFactory] public sealed partial class Delta {
+    public int Number { get; }
+    public int Offset { get; }
+    [Invariant(nameof(Offset))] private static bool Negative(int d) => d == -1;
+    [Invariant(nameof(Number), nameof(Offset))] private static bool Wrap(int n, int d) =>
+        unchecked(n - d) == int.MinValue;
+}
+[GenerateInvariantFactory] public sealed partial class Disjoint {
+    public int X { get; }
+    public int Y { get; }
+    public int Z { get; }
+    [Invariant(nameof(X), Code = "Shared")] private static bool Positive(int x) => x > 0;
+    [Invariant(nameof(X), Code = "Shared")] private static bool Zero(int x) => x == 0;
+    [Invariant(nameof(Y), Code = "Shared")] private static bool Floor(int y) => y >= 1;
+    [Invariant(nameof(Y), nameof(Z), Code = "Shared")] private static bool Order(int y, int z) => y <= z;
+    [Invariant(nameof(Z), Code = "Shared")] private static bool Ceiling(int z) => z <= 0;
+}
+[GenerateInvariantFactory] public sealed partial class CheckedSum {
+    public int Value { get; }
+    [Invariant(nameof(Value))] private static bool Check(int n) => checked(n + 1) == 0;
+}
+[GenerateInvariantFactory] public sealed partial class Division {
+    public int Value { get; }
+    [Invariant(nameof(Value))] private static bool Check(int n) => 6 / n == 2;
+}
+[GenerateInvariantFactory] public sealed partial class Special {
+    public int Value { get; }
+    [System.Runtime.CompilerServices.SpecialName]
+    [Invariant(nameof(Value))] private static bool Check(int n) => n > 0;
+}
 """, "Console.WriteLine(0);")
     analyze(edges, "Free", "Number=2147483646..2147483647", contains=["Complete: 2", "accepted 1"])
     analyze(edges, "Free", "Number=-2147483648..2147483647", "--limit", "2", expected=2,
@@ -264,6 +383,7 @@ return 0;"""
     analyze(edges, "Fault", expected=2, contains=["Factory failed"])
     analyze(edges, "Changing", expected=2, contains=["changed on replay"])
     print("Verified sparse intervals, integer extremes, exceptions and a failed replay.")
+    check_solve(run, tool, edges)
 
     # Only a dependency changes. Keep the application bytes and its resolution metadata intact.
     policy = root / "Policy"
