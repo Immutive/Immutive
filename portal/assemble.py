@@ -15,7 +15,7 @@ from urllib.parse import unquote, urlsplit
 import example_apps
 from views import PRODUCTS, render
 from shell import brand
-from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, check_guide_index, guide_index, prefix, stage
+from catalog import GUIDE_PREVIEWS, PROJECT, PROJECT_SV, QUALITY_POLICY, check_guide_index, guide_index, prefix, stage
 from releases_index import catalog, route
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,7 +93,7 @@ def check_links(root, files, base="/", *, with_product=False, guides=None):
             app_urls = set(example_apps.routes(root, lang).values())
             locale = "ja/" if lang == "ja" else ""
             # Old snapshots linked to the listing. Public previews still point to downloads there.
-            local_guides = {locale + "#" + name: "preview" if name == "RollingStatistics" else "dev"
+            local_guides = {locale + "#" + name: "preview" if name in GUIDE_PREVIEWS else "dev"
                             for name in guides}
             local_guides.update({name + "/next/" + locale + section: "dev"
                                  for name, sections in guides.items() for section in sections})

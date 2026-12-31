@@ -100,6 +100,18 @@ Console.WriteLine($"{proposal.Current} {proposal.CanRedo}");
 
 ## 実行と導入
 
+[GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/statemachines/v1.0.0-rc.1) から `Immutive.StateMachines.1.0.0-rc.1.nupkg` を空のフォルダーに保存し、SHA-256 を添付の `release.json` と照合します。同じ版を手元でビルド済みの場合は、復元前に `NUGET_PACKAGES` に新しいフォルダーを指定してください。
+
+新しい .NET 10 プロジェクトで上のカウンターを試せます。`/path/to/packages` は保存先の絶対パスに置き換えます。パッケージを追加したら `Program.cs` をカウンターの例に置き換え、`dotnet run --no-restore` を実行します。最後に `Satisfied` と表示されます。
+
+```sh
+dotnet new console -n CounterApp -f net10.0 --no-restore
+cd CounterApp
+dotnet add package Immutive.StateMachines --version "[1.0.0-rc.1]" --source /path/to/packages
+```
+
+既存プロジェクトでは最後の1行だけを実行します。今後の新規復元でもそのフォルダーを NuGet のソースに含めてください。角括弧でパッケージの版を固定します。NuGet の追加依存はありません。索引版と倉庫の例、一括検証は Linux と libsqlite3.so.0（SQLite 3.37 以降）を使います。
+
 [ソースツリー](https://github.com/Immutive/Immutive/tree/main/products/StateMachines) の `products/StateMachines` で .NET SDK 10.0.405（または同じ 10.0.4xx 帯の新しいパッチ）を使い、`dotnet pack src/Immutive.StateMachines -c Release` でローカルパッケージを作ります。最後の2例には Linux と SQLite 3.37 以降も必要です。
 
 ```sh
@@ -116,12 +128,6 @@ dotnet run --project samples/Group -c Release
 ```
 
 `Counter` は4件の結果と通知、検査結果を表示します。`Commands` は報告書と装置制御を試します。`Edits` は現在値と候補値をやり直しの可否とともに2行出力します。`Operations` では、注文の明細編集、装置への払出し依頼、データの取込み、レポートの発行を試します。各例は通常時と応答喪失時の状態、拒否時の無送信、同じ依頼の再提出を検査します。4業務とも同じ `ReconcileFromFile` で外部の記録を照合し、再オープン後も送信が1回であることを確かめます。
-
-既存の .NET 10 プロジェクトでは、`/path/to/packages` を nupkg のあるディレクトリの絶対パスに置き換えます。今後の新規復元でもそのフォルダーを NuGet のソースに含めてください。角括弧でパッケージの版を固定します。NuGet の追加依存はありません。索引版と倉庫の例、一括検証は Linux と libsqlite3.so.0（SQLite 3.37 以降）を使います。
-
-```sh
-dotnet add package Immutive.StateMachines --version "[1.0.0-rc.1]" --source /path/to/packages
-```
 
 **nupkg だけで試す場合** は、書き込み可能な新しいフォルダーに展開し、[Directory.Build.props](Directory.Build.props) と `samples` の位置関係を保ちます。パッケージには復元元の設定がないため、展開したフォルダーで元の nupkg の保存先を指定します。別の例を試すときも、プロジェクトごとに復元して `--no-restore` で実行します。
 

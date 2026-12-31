@@ -79,8 +79,8 @@ def development(lang, choices):
     for name, (status, purpose, detail) in catalog.development(lang).items():
         guide = rel + name + "/next/" + locale
         actions = link(guide, "導入手順" if ja else "Get started", True)
-        if name == "RollingStatistics":
-            release = catalog.REPO + "/releases/tag/rollingstatistics/v" + catalog.ROLLING_PREVIEW
+        if name in catalog.GUIDE_PREVIEWS:
+            release = f"{catalog.REPO}/releases/tag/{name.lower()}/v{catalog.GUIDE_PREVIEWS[name]}"
             actions += link(release, "配布物" if ja else "Downloads", True)
         if "workflows/" in guides[name]:
             actions += link(guide + "workflows/",
