@@ -87,11 +87,11 @@ def development(lang):
                      t("不変リストを編集した後も合計を再利用する", "Reuse totals after editing an immutable list"),
                      t("対応する LINQ の整数集計では、1件の変更に合わせて合計を更新できます。",
                        "For supported LINQ sums of integers, update the total after a single edit.")),
-        "StateMachines": (t("ローカル検証用", "Local testing"),
+        "StateMachines": (description(lang, GUIDE_PREVIEWS["StateMachines"]),
                           t("外部操作の応答が途切れても処理を再開する", "Recover after a lost response"),
                           t("状態の変更を C# で一度定義し、操作を再送できる条件を確認してから復旧します。",
                             "Define state transitions once in C# and check when an external operation can be retried.")),
-        "RollingStatistics": (description(lang, ROLLING_PREVIEW),
+        "RollingStatistics": (description(lang, GUIDE_PREVIEWS["RollingStatistics"]),
                               t("直近の測定値から統計を更新する", "Track statistics for a moving window"),
                               t("測定値を追加するたびに、平均、標本分散、最小値、最大値を取得できます。",
                                 "Read the mean, sample variance, minimum and maximum as each measurement arrives.")),
@@ -108,7 +108,11 @@ def development(lang):
     return result
 
 
-ROLLING_PREVIEW = "1.0.0-alpha.1"
+# Public packages with a main-only guide. Keep downloads separate from the guide.
+GUIDE_PREVIEWS = {
+    "RollingStatistics": "1.0.0-alpha.1",
+    "StateMachines": "1.0.0-rc.1",
+}
 
 
 def guide_labels(lang):
@@ -202,7 +206,7 @@ def write_catalog(site, lang, info, versions, apps):
         add(name + " · " + purpose, group, "dev", path, detail)
         for section in guides[name][1:]:
             add(name + " · " + guide_labels(lang)[section], group, "dev", path + section)
-        if name == "RollingStatistics":
+        if name in GUIDE_PREVIEWS:
             add(name + " · " + label, "Immutive." + name, "preview", locale + "#" + name, detail)
 
     add("品質保証方針" if ja else "Quality policy", "Immutive", "dev", QUALITY_POLICY, "quality policy 品質保証方針")

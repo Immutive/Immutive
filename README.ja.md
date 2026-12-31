@@ -25,10 +25,10 @@ Immutive は、利用者が目的を安全かつ高効率に達成できるソ�
 | Axes（ソースのみ） | 生成した座標も記録した座標も、補正で間隔が変わった後まで正しい位置を検索する | [ガイド](https://immutive.github.io/Immutive/Axes/ja/) · [ソース](products/Axes/README.ja.md) |
 | Interning（ソースのみ） | 小数の桁の違いを保ちながら、同じ構造のレコードとその子を共有する | [ガイド](https://immutive.github.io/Immutive/Interning/ja/) · [ソース](products/Interning/README.ja.md) |
 | Memoization（ソースのみ） | 不変な入力の一致条件と保持期間を決めて計算結果を再利用する | [ガイド](https://immutive.github.io/Immutive/Memoization/ja/) · [ソース](products/Memoization/README.ja.md) |
-| StateMachines（1.0.0-rc.1 候補） | イベントを処理し、コマンドを発行し、同じ遷移で反例を探す | [ガイド](https://immutive.github.io/Immutive/StateMachines/ja/) · [ソース](products/StateMachines/README.ja.md) · [使用例](https://immutive.github.io/Immutive/StateMachines/ja/workflows/) |
+| StateMachines（[1.0.0-rc.1](https://github.com/Immutive/Immutive/releases/tag/statemachines/v1.0.0-rc.1)） | イベントを処理し、コマンドを発行し、同じ遷移で反例を探す | [ガイド](https://immutive.github.io/Immutive/StateMachines/ja/) · [ソース](products/StateMachines/README.ja.md) · [使用例](https://immutive.github.io/Immutive/StateMachines/ja/workflows/) |
 | RollingStatistics（プレビュー） | 直近の測定値から平均、標本分散、最小値、最大値を更新する | [ガイド](https://immutive.github.io/Immutive/RollingStatistics/ja/) · [ソース](products/RollingStatistics/README.ja.md) |
 
-**各製品の開発先はこのリポジトリです。** Optimize、Axes、Interning、Memoization、StateMachines はソースから試せる開発版です。 [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。旧 StructuralView 0.4.0 と ValueCollections 1.0.1・1.0.2 は NuGet.org で一覧非表示・非推奨です。次の安定版は [製品別の GitHub Releases](https://github.com/Immutive/Immutive/releases) で案内します。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
+**各製品の開発先はこのリポジトリです。** Optimize、Axes、Interning、Memoization はソースから試せる開発版です。 [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。旧 StructuralView 0.4.0 と ValueCollections 1.0.1・1.0.2 は NuGet.org で一覧非表示・非推奨です。次の安定版は [製品別の GitHub Releases](https://github.com/Immutive/Immutive/releases) で案内します。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
 
 ## 製品計画と移行
 

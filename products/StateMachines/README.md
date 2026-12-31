@@ -100,6 +100,18 @@ The original history can still redo 12. Assign `edits = proposal` only after a s
 
 ## Run and install
 
+Download `Immutive.StateMachines.1.0.0-rc.1.nupkg` from [GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/statemachines/v1.0.0-rc.1) into an empty directory. Compare its SHA-256 with the entry in `release.json`. If you have already built the same version locally, set `NUGET_PACKAGES` to a new directory before restoring.
+
+To try the counter above in a fresh .NET 10 project, substitute the absolute download directory for `/path/to/packages`. After adding the package, replace `Program.cs` with the counter example and run `dotnet run --no-restore`. The last line should be `Satisfied`.
+
+```sh
+dotnet new console -n CounterApp -f net10.0 --no-restore
+cd CounterApp
+dotnet add package Immutive.StateMachines --version "[1.0.0-rc.1]" --source /path/to/packages
+```
+
+In an existing project, run only the last line. Keep the directory available as a NuGet source for future clean restores. There are no additional NuGet dependencies. The indexed and warehouse samples and full verification require Linux with libsqlite3.so.0 (SQLite 3.37+). Square brackets pin the exact package version.
+
 In the [source checkout](https://github.com/Immutive/Immutive/tree/main/products/StateMachines), open `products/StateMachines` and run `dotnet pack src/Immutive.StateMachines -c Release` with .NET SDK 10.0.405 or a later patch in the 10.0.4xx feature band. The last two examples also require Linux and SQLite 3.37 or later.
 
 ```sh
@@ -116,12 +128,6 @@ dotnet run --project samples/Group -c Release
 ```
 
 `Counter` prints four event results, one notification and a verdict. `Commands` exercises reporting and device control. `Edits` prints the current and proposed values with their redo flags. `Operations` exercises editing an order line, dispensing from a device, importing a batch and publishing a report. Each example checks the normal and lost-reply paths, rejection without dispatch and repeat submissions. All four use the same `ReconcileFromFile` procedure to verify an external receipt and check that the dispatch count stays at one after reopening.
-
-For an existing .NET 10 project, replace `/path/to/packages` with the absolute directory containing the nupkg. Keep the directory available as a NuGet source for future clean restores. There are no additional NuGet dependencies. The indexed and warehouse samples and full verification require Linux with libsqlite3.so.0 (SQLite 3.37+). Square brackets pin the exact package version.
-
-```sh
-dotnet add package Immutive.StateMachines --version "[1.0.0-rc.1]" --source /path/to/packages
-```
 
 **With only the nupkg**, extract it into a new writable folder. Keep [Directory.Build.props](Directory.Build.props) alongside `samples`. The archive omits feed settings. In the extracted folder, restore from the directory containing the original nupkg. Repeat the restore for each sample you use and run it with `--no-restore`.
 

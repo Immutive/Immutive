@@ -511,7 +511,7 @@ def check_search(page, base, root, lang, screens):
         query.fill("Playground")
         current = read(root / "StructuralView/versions.json")["versions"][0]
         expect(hits.first).to_have_attribute("href", base + "StructuralView/" + prefix(current) + locale + "playground/")
-    for name, kind in (("Axes", "dev"), ("RollingStatistics", "preview")):
+    for name, kind in (("Axes", "dev"), ("RollingStatistics", "preview"), ("StateMachines", "preview")):
         query.fill(name)
         stage.select_option(kind)
         target = home + "#" + name if kind == "preview" else base + name + "/next/" + locale

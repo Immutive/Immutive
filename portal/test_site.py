@@ -128,7 +128,7 @@ class SiteTests(unittest.TestCase):
         self.assertTrue((self.initial / "RollingStatistics/next/ja/index.html").is_file())
         self.assertIsNone(assemble.read(self.initial / "RollingStatistics/versions.json")["latest"])
 
-    def test_state_machines_rc_is_searchable_as_a_candidate_only(self):
+    def test_state_machines_download_is_separate_from_main_and_candidate_reports(self):
         folder, report = self.quality(package="Immutive.StateMachines", version="1.0.0-rc.1")
         assemble.build(self.initial, quality=folder)
         self.assertEqual(assemble.read(self.initial / "StateMachines/versions.json"),
@@ -136,6 +136,11 @@ class SiteTests(unittest.TestCase):
         for lang, prefix in (("en", ""), ("ja", "ja/")):
             rows = assemble.read(self.initial / f"catalog.{lang}.json")
             self.assertIn(["dev", "StateMachines/next/" + prefix], [r[2:4] for r in rows])
+            self.assertIn(["preview", prefix + "#StateMachines"], [r[2:4] for r in rows])
+            home = (self.initial / prefix / "index.html").read_text(encoding="utf-8")
+            card = home.split('<article id="StateMachines"', 1)[1].split("</article>", 1)[0]
+            self.assertIn("1.0.0-rc.1", card)
+            self.assertIn('href="https://github.com/Immutive/Immutive/releases/tag/statemachines/v1.0.0-rc.1"', card)
             self.assertEqual([r[2:4] for r in rows if r[0] == "Immutive.StateMachines 1.0.0-rc.1"],
                              [["candidate", "quality/" + report]])
             archive = (self.initial / prefix / "reports/index.html").read_text(encoding="utf-8")
