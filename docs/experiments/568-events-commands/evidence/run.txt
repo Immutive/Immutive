@@ -1,0 +1,63 @@
+Drive: Starting -> Stopping -> Latched. Late completion refused.
+Report: B with 2 lines confirmed once. Wrong id, duplicate and in-flight edit refused.
+reference: 159 states, 2385 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Satisfied
+  Immediate inhibition is false: Start1 -> Emergency -> Take -> Apply(Start1)
+ignore idle emergency: 181 states, 2715 steps, closed=True, host=Violated, actuator=Satisfied, stop path=Violated
+  host: Emergency -> Start1 [Drive { Mode = Starting, Ticket = 1, Trip = 0 }, active=0]
+  path: Start2 -> Emergency -> Take -> Take -> Apply(Stop2) -> Deliver(Stop2) -> Reset1 [Drive { Mode = Idle, Ticket = 2, Trip = 1 }, active=0]
+ignore ticket: 178 states, 2670 steps, closed=True, host=Violated, actuator=Violated, stop path=Satisfied
+  host: Start1 -> Emergency -> Take -> Take -> Apply(Start1) -> Apply(Stop1) -> Deliver(Stop1) -> Reset1 -> Restart2 -> Deliver(Start1) [Drive { Mode = Running, Ticket = 2, Trip = 1 }, active=0]
+  actuator: Start1 -> Emergency -> Take -> Take -> Apply(Start1) -> Apply(Stop1) -> Deliver(Stop1) -> Reset1 -> Restart2 -> Deliver(Start1) [Drive { Mode = Running, Ticket = 2, Trip = 1 }, active=0]
+ignore stop ticket: 214 states, 3210 steps, closed=True, host=Violated, actuator=Violated, stop path=Satisfied
+  host: Start1 -> Emergency -> Take -> Take -> Apply(Stop1) -> Deliver(Stop1) -> Reset1 -> Restart2 -> Emergency -> Deliver(Stop1) [Drive { Mode = Latched, Ticket = 2, Trip = 2 }, active=0]
+  actuator: Start1 -> Emergency -> Take -> Take -> Apply(Stop1) -> Deliver(Stop1) -> Reset1 -> Restart2 -> Emergency -> Take -> Deliver(Stop1) -> Apply(Start2) [Drive { Mode = Latched, Ticket = 2, Trip = 2 }, active=2]
+ignore trip: 182 states, 2730 steps, closed=True, host=Violated, actuator=Satisfied, stop path=Violated
+  host: Emergency -> Emergency -> Reset1 [Drive { Mode = Idle, Ticket = 0, Trip = 2 }, active=0]
+  path: Emergency -> Emergency -> Reset1 [Drive { Mode = Idle, Ticket = 0, Trip = 2 }, active=0]
+no receiver cutoff: 184 states, 2760 steps, closed=True, host=Satisfied, actuator=Violated, stop path=Satisfied
+  actuator: Start1 -> Emergency -> Take -> Take -> Apply(Stop1) -> Apply(Start1) [Drive { Mode = Stopping, Ticket = 1, Trip = 1 }, active=1]
+one blocked worker: 42 states, 630 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Violated
+  path: Start1 [Drive { Mode = Starting, Ticket = 1, Trip = 0 }, active=0]
+two workers, first start blocked: 75 states, 1125 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Satisfied
+lost receipts: 268 states, 5092 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Violated
+  path: Start1 -> Emergency -> Take -> Take -> Apply(Stop1) -> Lose(Stop1) [Drive { Mode = Stopping, Ticket = 1, Trip = 1 }, active=0]
+budget=2: 2 states, 1 steps, closed=False, host=Inconclusive, actuator=Inconclusive, stop path=Inconclusive
+inadequate alphabet, no application: 24 states, 264 steps, closed=True, host=Satisfied, actuator=Satisfied, stop path=Violated
+  path: Start1 [Drive { Mode = Starting, Ticket = 1, Trip = 0 }, active=0]
+Two events, one reader (snapshot -> take) | 12 sequential schedules, 8 outcomes
+Atomic           31 states, 34 transitions, 12 schedules, 0 distinct illegal terminal outcomes
+Locked           67 states, 70 transitions, 12 schedules, 0 distinct illegal terminal outcomes
+Instance         89 states, 110 transitions, 30 schedules, 0 distinct illegal terminal outcomes
+  Allowed take before state write | C.snapshot(empty) -> A.read(empty) -> A.enqueue -> C.take(A)
+Unlocked         272 states, 386 transitions, 560 schedules, 40 distinct illegal terminal outcomes
+  EmptyAfterCommit | A.read(empty) -> A.write(A) -> C.snapshot(A) -> C.take(empty)
+  Reordered | A.read(empty) -> A.write(A) -> B.read(A) -> B.write(AB) -> B.enqueue -> A.enqueue
+  LostUpdate | A.read(empty) -> B.read(empty) -> A.write(A) -> A.enqueue -> B.write(B) -> B.enqueue
+Split            151 states, 192 transitions, 90 schedules, 16 distinct illegal terminal outcomes
+  EmptyAfterCommit | A.read(empty) -> A.write(A) -> C.snapshot(A) -> C.take(empty)
+  Reordered | A.read(empty) -> A.write(A) -> B.read(A) -> B.write(AB) -> B.enqueue -> A.enqueue
+UnlockedSnapshot 97 states, 134 transitions, 90 schedules, 0 distinct illegal terminal outcomes
+Two events, one reader (take -> snapshot) | 12 sequential schedules, 10 outcomes
+Atomic           31 states, 32 transitions, 12 schedules, 0 distinct illegal terminal outcomes
+Locked           67 states, 68 transitions, 12 schedules, 0 distinct illegal terminal outcomes
+Instance         89 states, 102 transitions, 30 schedules, 0 distinct illegal terminal outcomes
+  Allowed take before state write | A.read(empty) -> A.enqueue -> C.take(A)
+Unlocked         212 states, 302 transitions, 560 schedules, 26 distinct illegal terminal outcomes
+  Reordered | A.read(empty) -> A.write(A) -> B.read(A) -> B.write(AB) -> B.enqueue -> A.enqueue
+  LostUpdate | A.read(empty) -> B.read(empty) -> A.write(A) -> A.enqueue -> B.write(B) -> B.enqueue
+Split            119 states, 150 transitions, 90 schedules, 8 distinct illegal terminal outcomes
+  Reordered | A.read(empty) -> A.write(A) -> B.read(A) -> B.write(AB) -> B.enqueue -> A.enqueue
+UnlockedSnapshot 111 states, 144 transitions, 90 schedules, 2 distinct illegal terminal outcomes
+  StaleSnapshot | A.read(empty) -> A.enqueue -> C.take(A) -> C.snapshot(empty)
+Finite model of two successful single-tag events and one reader. Assumes sequentially consistent steps and atomic FIFO operations.
+Paused start, workers=1, cutoff=True: Stopping, after release: Latched, simulated motor running=False
+Paused start, workers=2, cutoff=False: Latched, after release: Latched, simulated motor running=True
+Paused start, workers=2, cutoff=True: Latched, after release: Latched, simulated motor running=False
+Start/emergency: 128 barrier races matched a legal order; both orders forced separately.
+Threads: 1284 calls, 257 batches, one paused reader, stale snapshot and FIFO inversion detected.
+Values: immutable class, tuple, record, struct, ImmutableArray and nested ImmutableList; empty/multi/zero, invalid, cancellation and reentry checked.
+Equality: fresh buffers hit the 8-state budget; structural equality closed 2 states/4 steps; collapsing both hid a violation.
+Report: 12 states, 108 steps; typed commands, edit invalidation, matching receipts and publication paths checked.
+Cost: 4000 mixed events matched the handwritten receipts, versions and commands.
+hand: p50 85.1, p95 161.6 ns/event; 8.00 B/event, 11.75 M events/s
+machine: p50 78.2, p95 159.2 ns/event; 8.00 B/event, 12.79 M events/s
