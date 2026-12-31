@@ -14,6 +14,8 @@ For [partial checks](../src/Immutive.Invariants/README.md#check-incomplete-input
 
 Invariants 1.4.0 adds [INV005 for conflicting rules](../src/Immutive.Invariants/README.md#find-conflicting-rules). Rebuild the model project and review any severity overrides in .editorconfig. The default is informational. Existing factory calls, runtime checks and the StructuralView dependency floor stay the same.
 
+Extract the optional tool from Invariants 1.5.0 to [analyze a range of inputs](../src/Immutive.Invariants/README.md#analyze-valid-inputs-and-changes). Existing comparison commands, the generator and the runtime API are unchanged.
+
 ## Using the Invariants 1.1.0 build
 
 StructuralView 1.1.0 still accepts Invariants 1.0.0. For [quantity suggestions](../src/Immutive.Invariants/README.md#find-the-nearest-order-quantity), reference the 1.1.0 build of `Immutive.Invariants` directly and rebuild models and callers together. Existing `Create` and `TryCreate` calls need no changes. A search with no matches and `IsComplete == false` leaves feasibility unknown. Keep the original order until the user accepts a suggestion and the application rechecks stock.

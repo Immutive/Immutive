@@ -26,6 +26,8 @@ With Invariants 1.3.0, enable `GeneratePartial = true` to check `new DeliveryWin
 
 With Invariants 1.4.0, three separate rules requiring `Start >= 30`, `Start <= End` and `End <= 20` trigger [INV005](../api/generator/#INV005). If the deadline can move to 30, updating that bound permits a window from 30 to 30. An absent diagnostic does not prove feasibility.
 
+With the [optional analysis tool]({{github}}/src/Immutive.Invariants/README.md#analyze-valid-inputs-and-changes) in Invariants 1.5.0, try `--analyze Factories.dll Factories.DeliveryWindow End=20 --change End=19` on a trusted build. Only start time 20 becomes invalid. The tool prints example inputs. Incomplete runs cover only the rows checked.
+
 ## Choose a factory {#create}
 
 In this excerpt from `Main`, keep the end at 20 minutes and change only the start from 10 to 30 minutes.
