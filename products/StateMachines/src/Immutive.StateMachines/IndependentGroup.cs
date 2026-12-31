@@ -45,7 +45,7 @@ public sealed class IndependentGroup<S, I, E> : IDisposable
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(id);
             ArgumentNullException.ThrowIfNull(state);
-            if (!operation.Machine.Valid(state))
+            if (!operation.Transition.Valid(state))
                 throw new ArgumentException("Invalid initial state.", nameof(initial));
             roster.Add(id, state);
         }

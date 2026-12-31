@@ -40,12 +40,12 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
     private bool Matches(in JournalEntry<TState, TInput, TEffect> entry) =>
         entry.Definition == operation.Definition && entry.Receiver == contract &&
         entry.Assumptions == operation.Assumptions && entry.Guarantee == operation.Guarantee &&
-        operation.Machine.Valid(entry.Before) && operation.Machine.Valid(entry.After);
+        operation.Transition.Valid(entry.Before) && operation.Transition.Valid(entry.After);
 
     private bool Matches(in OperationJournal<TState, TInput, TEffect>.Closed entry) =>
         entry.Policy.Definition == operation.Definition && entry.Policy.Receiver == contract &&
         entry.Policy.Assumptions == operation.Assumptions && entry.Policy.Guarantee == operation.Guarantee &&
-        operation.Machine.Valid(entry.Before) && operation.Machine.Valid(entry.After);
+        operation.Transition.Valid(entry.Before) && operation.Transition.Valid(entry.After);
 
     private Execution<TState> Reconcile(RequestKey key, long version, ResolutionEvidence? evidence)
     {

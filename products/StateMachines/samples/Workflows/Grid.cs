@@ -23,7 +23,7 @@ internal static class Grid
     internal sealed record Plan(int Limit, Rows<Team> Teams);
     internal sealed record Edit(int Team, int Job, int Units);
 
-    internal static readonly StateMachine<Plan, Edit, Plan> Machine = new(
+    internal static readonly Transition<Plan, Edit, Plan> Transition = new(
         new Plan(14, new([
             new Team(10, 10, new([new Job(1, 2), new Job(2, 3)])),
             new Team(20, 10, new([new Job(1, 3), new Job(2, 2)]))

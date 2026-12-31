@@ -4,7 +4,20 @@
 
 For a million small numeric updates the struct rule came close to the handwritten median. For durable work, reducing the number of storage commits made the largest difference. Both conclusions depend on the workload.
 
-These measurements use the [beta implementation](https://github.com/Immutive/Immutive/tree/6635ccfe3e7297115f2c8b2afdc795281831e8cda590b5bad53a58455d0d24fd/products/StateMachines). A later change checks space for resolution evidence before writing. Large records incur extra serialization.
+## Handling events and issuing commands
+
+For rc.4 we sent one million events on one thread. Both implementations lock, guard reentry, check source and target, maintain versions and return rejection reasons and immutable command arrays. Each eight events contain four acceptances, two explicit refusals and two invalid proposals. Times are medians of 16 pairs in each of five processes. Ratios are medians of paired ratios. Bytes are maxima per million including startup.
+
+| Commands per proposal | Hand ns/event | Handle ns/event | Ratio | Hand B | Handle B |
+|---|---:|---:|---:|---:|---:|
+| 0 | 47.87 | 72.01 | 1.52 | 80 | 112 |
+| 1 | 55.55 | 80.63 | 1.44 | 24,000,080 | 24,000,112 |
+
+[Samples](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/handle-samples.csv) and [summary](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/handle-costs.csv) cover the two handling cases from `--measure` below. One value-type command per proposal costs both implementations 24 MB across 750,000 arrays. Empty sequences allocate nothing per event after startup. The generic decision and result path adds about 25 ns/event. Immutable arrays let callers keep their commands safely. These figures exclude contention, external execution and storage.
+
+## Earlier measurements
+
+The measurements below use the [beta implementation](https://github.com/Immutive/Immutive/tree/6635ccfe3e7297115f2c8b2afdc795281831e8cda590b5bad53a58455d0d24fd/products/StateMachines). A later change checks space for resolution evidence before writing. Large records incur extra serialization.
 
 ## In-memory transitions
 

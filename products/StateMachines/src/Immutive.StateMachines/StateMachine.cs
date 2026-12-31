@@ -1,117 +1,121 @@
-using System.Runtime.CompilerServices;
+using System.Collections.Immutable;
 
 namespace Immutive.StateMachines;
 
-/// <summary>Implement on a readonly struct for local transitions in a tight loop.</summary>
-/// <remarks>Keep both methods pure and use immutable values. No initial state is stored.</remarks>
-public interface ITransitionRule<TState, TInput> where TState : notnull where TInput : notnull
-{
-    /// <summary>Check both the source and the proposed target.</summary>
-    bool IsValid(TState state);
+/// <summary>One consistent observation of a state machine. Versions are local to that machine.</summary>
+public readonly record struct Snapshot<TState>(long Version, TState State) where TState : notnull;
 
-    /// <summary>Propose a transition for a valid source without side effects.</summary>
-    Decision<TState> Decide(TState state, TInput input);
+/// <summary>The outcome of handling an event, captured before the next event can change the state.</summary>
+public readonly struct EventResult<TState> where TState : notnull
+{
+    private readonly StepResult<TState> step;
+
+    internal EventResult(long version, StepResult<TState> step) => (Version, this.step) = (version, step);
+
+    /// <summary>Number of accepted events so far, including this event if accepted.</summary>
+    public long Version { get; }
+    /// <summary>The state immediately after this event.</summary>
+    public TState State => step.State;
+    /// <summary>True when the proposal passed all checks.</summary>
+    public bool Accepted => step.Accepted;
+    /// <summary>The reason for rejection, or null on acceptance.</summary>
+    public string? Error => step.Error;
 }
 
-/// <summary>Run a local rule without constructing delegates.</summary>
-public static class TransitionRuleExtensions
+/// <summary>The outcome of one event and its immutable commands. Enumerating again repeats the same values.</summary>
+public readonly struct EventResult<TState, TCommand> where TState : notnull where TCommand : notnull
 {
-    /// <summary>Check the supplied state on every call, including the first one. A rejection keeps it intact.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static StepResult<TState> Step<TState, TInput, TRule>(this TRule rule, TState state, TInput input)
-        where TState : notnull where TInput : notnull where TRule : struct, ITransitionRule<TState, TInput>
+    private readonly StepResult<TState, TCommand> step;
+
+    internal EventResult(long version, StepResult<TState, TCommand> step) => (Version, this.step) = (version, step);
+
+    /// <summary>Number of accepted events so far, including this event if accepted.</summary>
+    public long Version { get; }
+    /// <summary>The state immediately after this event.</summary>
+    public TState State => step.State;
+    /// <summary>True when accepted, even if no command was issued.</summary>
+    public bool Accepted => step.Accepted;
+    /// <summary>The reason for rejection, or null on acceptance.</summary>
+    public string? Error => step.Error;
+    /// <summary>Commands for this event only, in issuance order. Empty on rejection.</summary>
+    public ImmutableArray<TCommand> Commands => step.Commands;
+    /// <summary>Enumerate this result directly without holding the machine lock.</summary>
+    public ImmutableArray<TCommand>.Enumerator GetEnumerator() => Commands.GetEnumerator();
+}
+
+/// <summary>Owns one in-memory state and serializes events. Create with Transition.Start().</summary>
+public sealed class StateMachine<TState, TEvent> where TState : notnull where TEvent : notnull
+{
+    private readonly Transition<TState, TEvent> transition;
+    private readonly StateOwner<TState> owner;
+
+    internal StateMachine(Transition<TState, TEvent> transition)
+        => (this.transition, owner) = (transition, new(transition.Initial));
+
+    /// <summary>Read the state and version together.</summary>
+    public Snapshot<TState> Current => owner.Current;
+
+    /// <summary>Evaluate once. Only acceptance advances the version. Recursive handling is invalid.</summary>
+    public EventResult<TState> Handle(TEvent input)
     {
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(input);
-        if (!rule.IsValid(state)) return new(state, Invariant<TState>.InvalidSource);
-        var decision = rule.Decide(state, input);
-        if (!decision.Accepted) return StepResult<TState>.Declined(state, decision.Error);
-        return rule.IsValid(decision.Next) ? new(decision.Next, null) : new(state, Invariant<TState>.InvalidTarget);
+        using var scope = owner.Enter();
+        var step = transition.Step(owner.State, input);
+        return new(owner.Commit(step.Accepted, step.State), step);
     }
 }
 
-/// <summary>A reusable transition rule. The caller owns the current immutable state.</summary>
-/// <remarks>Use deterministic, side-effect-free delegates and deeply immutable inputs and states.</remarks>
-public sealed class StateMachine<TState, TInput> where TState : notnull where TInput : notnull
+/// <summary>Serializes events and issues each accepted event's commands to its caller.</summary>
+/// <remarks>Created by Transition.Start(). There is no queue, command execution or durable delivery.
+/// Concurrent callers may observe results out of version order. Keep transitions pure and short.</remarks>
+public sealed class StateMachine<TState, TEvent, TCommand>
+    where TState : notnull where TEvent : notnull where TCommand : notnull
 {
-    private readonly Rule rule;
+    private readonly Transition<TState, TEvent, TCommand> transition;
+    private readonly StateOwner<TState> owner;
 
-    private readonly struct Rule(Func<TState, TInput, Decision<TState>> decide, Invariant<TState> invariant)
-        : ITransitionRule<TState, TInput>
+    internal StateMachine(Transition<TState, TEvent, TCommand> transition)
+        => (this.transition, owner) = (transition, new(transition.Initial));
+
+    /// <summary>Read the state and version together.</summary>
+    public Snapshot<TState> Current => owner.Current;
+
+    /// <summary>Return one event's commands with its committed state, version and decision.</summary>
+    /// <remarks>Rejection or an exception leaves state and version unchanged. Accepted events with
+    /// zero commands still advance the version. Recursive handling on this machine throws.</remarks>
+    public EventResult<TState, TCommand> Handle(TEvent input)
     {
-        public bool IsValid(TState state) => invariant.Allows(state);
-        public Decision<TState> Decide(TState state, TInput input) => decide(state, input);
+        using var scope = owner.Enter();
+        var step = transition.Step(owner.State, input);
+        return new(owner.Commit(step.Accepted, step.State), step);
     }
-
-    /// <summary>Check the initial state and retain the rule and optional invariant.</summary>
-    public StateMachine(TState initial, Func<TState, TInput, Decision<TState>> decide,
-        Func<TState, bool>? isValid = null)
-    {
-        ArgumentNullException.ThrowIfNull(decide);
-        rule = new(decide, new(initial, isValid));
-        Initial = initial;
-    }
-
-    /// <summary>The validated starting value.</summary>
-    public TState Initial { get; }
-
-    /// <summary>Evaluate once for a valid source. A rejection preserves the source.</summary>
-    /// <exception cref="InvalidOperationException">The rule returned an uninitialized decision.</exception>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public StepResult<TState> Step(TState state, TInput input) => rule.Step(state, input);
 }
 
-/// <summary>A pure transition rule proposing one external effect on acceptance.</summary>
-/// <remarks>State, input and effect must be deeply immutable. Step never performs I/O.</remarks>
-public sealed class StateMachine<TState, TInput, TEffect>
-    where TState : notnull where TInput : notnull where TEffect : notnull
+// Enter spans exactly one decision and commit. There is no retry of user code after contention.
+internal sealed class StateOwner<TState>(TState initial) where TState : notnull
 {
-    private readonly Func<TState, TInput, Decision<TState, TEffect>> decide;
-    private readonly Invariant<TState> invariant;
+    private readonly Lock gate = new();
+    private long version;
+    internal TState State { get; private set; } = initial;
 
-    /// <summary>Check the initial state and retain the rule and optional invariant.</summary>
-    public StateMachine(TState initial, Func<TState, TInput, Decision<TState, TEffect>> decide,
-        Func<TState, bool>? isValid = null)
+    internal Snapshot<TState> Current
     {
-        ArgumentNullException.ThrowIfNull(decide);
-        invariant = new(initial, isValid);
-        Initial = initial;
-        this.decide = decide;
+        get { lock (gate) return new(version, State); }
     }
 
-    /// <summary>The validated starting value.</summary>
-    public TState Initial { get; }
-
-    /// <summary>Check source and target, returning a plan. Commit only after the effect succeeds.</summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public StepResult<TState, TEffect> Step(TState state, TInput input)
+    internal Lock.Scope Enter()
     {
-        ArgumentNullException.ThrowIfNull(state);
-        ArgumentNullException.ThrowIfNull(input);
-        if (!invariant.Allows(state)) return new(new(state, Invariant<TState>.InvalidSource), default!);
-        var proposal = decide(state, input);
-        var change = proposal.Change;
-        if (!change.Accepted) return new(StepResult<TState>.Declined(state, change.Error), default!);
-        return invariant.Allows(change.Next)
-            ? new(new(change.Next, null), proposal.Effect)
-            : new(new(state, Invariant<TState>.InvalidTarget), default!);
+        if (gate.IsHeldByCurrentThread)
+            throw new InvalidOperationException("Cannot handle another event during a transition on this machine.");
+        return gate.EnterScope();
     }
 
-    internal bool Valid(TState state) => state is not null && invariant.Allows(state);
-}
-
-internal readonly struct Invariant<TState> where TState : notnull
-{
-    internal const string InvalidSource = "Invalid source state.";
-    internal const string InvalidTarget = "Invalid target state.";
-    private readonly Func<TState, bool>? predicate;
-
-    internal Invariant(TState initial, Func<TState, bool>? predicate)
+    internal long Commit(bool accepted, TState state)
     {
-        ArgumentNullException.ThrowIfNull(initial);
-        this.predicate = predicate;
-        if (!Allows(initial)) throw new ArgumentException("Invalid initial state.", nameof(initial));
+        if (accepted)
+        {
+            version = checked(version + 1);
+            State = state;
+        }
+        return version;
     }
-
-    internal bool Allows(TState state) => predicate == null || predicate(state);
 }

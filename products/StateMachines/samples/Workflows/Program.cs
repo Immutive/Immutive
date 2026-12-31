@@ -27,17 +27,17 @@ internal static class Program
             switch (args[0], args.Length)
             {
                 case ("grid", 6):
-                    return Run(folder, create, version, "grid", Grid.Machine,
+                    return Run(folder, create, version, "grid", Grid.Transition,
                         [new Grid.Edit(Number(3), Number(4), Number(5))], Grid.Render);
                 case ("device", 6) when args[5] is "closed" or "open":
-                    return Run(folder, create, version, "device", Device.Machine,
+                    return Run(folder, create, version, "device", Device.Transition,
                         [new Device.Move(Number(3), Number(4), args[5] == "closed")], Device.Simulate);
                 case ("import", 4):
-                    return Run(folder, create, version, "import", Import.Machine, Import.Read(args[3]), Import.Render);
+                    return Run(folder, create, version, "import", Import.Transition, Import.Read(args[3]), Import.Render);
                 case ("report", 8):
                     var source = new Report.Source(Number(3), Number(4), Number(5));
                     var counts = new Report.Inputs(new(source, Number(6)), new(source, Number(7)));
-                    return Run(folder, create, version, "report", Report.Machine, [counts], Report.Render);
+                    return Run(folder, create, version, "report", Report.Transition, [counts], Report.Render);
                 default:
                     throw new ArgumentException(Usage);
             }
@@ -51,7 +51,7 @@ internal static class Program
     }
 
     internal static int Run<S, I, E>(
-        string folder, bool create, long version, string resource, StateMachine<S, I, E> machine,
+        string folder, bool create, long version, string resource, Transition<S, I, E> transition,
         IEnumerable<I> inputs, Func<E, string> render)
         where S : notnull where I : notnull where E : notnull
     {
@@ -62,9 +62,9 @@ internal static class Program
         }
         var path = Path.Combine(folder, "state.log");
         using var journal = create
-            ? OperationJournal<S, I, E>.CreateFile(path, resource, machine.Initial)
-            : OperationJournal<S, I, E>.OpenFile(path, resource, machine.Initial);
-        var operation = new Operation<S, I, E>(machine, resource + "/v1");
+            ? OperationJournal<S, I, E>.CreateFile(path, resource, transition.Initial)
+            : OperationJournal<S, I, E>.OpenFile(path, resource, transition.Initial);
+        var operation = new Operation<S, I, E>(transition, resource + "/v1");
         var output = new Output<E>(folder, render);
         var app = operation.Bind(journal, output);
 

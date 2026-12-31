@@ -10,7 +10,7 @@ internal static class Report
     internal readonly record struct Inputs(Summary Selected, Summary Verified);
     internal readonly record struct Publication(Source Source, int Both);
 
-    internal static readonly StateMachine<int, Inputs, Publication> Machine = new(
+    internal static readonly Transition<int, Inputs, Publication> Transition = new(
         0, Prepare, lastRevision => lastRevision >= 0);
 
     private static Decision<int, Publication> Prepare(int lastRevision, Inputs input)

@@ -11,7 +11,7 @@ internal static class Search
         var actual = new ReceiverContract(ReplaySafety.Deduplicated, day);
         var declared = new ReceiverContract(ReplaySafety.Deduplicated, day * 3);
         var bounds = new Assumptions(day * 2, TimeSpan.Zero, true);
-        var machine = new StateMachine<Device.Station, Device.Release, Device.Dispense>(
+        var machine = new Transition<Device.Station, Device.Release, Device.Dispense>(
             new(8), Device.Decide, state => state.Stock >= 0);
         var op = new Operation<Device.Station, Device.Release, Device.Dispense>(
             machine, "device/v1", bounds, Guarantee.AtMostOnce);

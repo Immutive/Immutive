@@ -5,6 +5,7 @@ using Immutive.StateMachines;
 
 Console.WriteLine("case,sample,operations,hand_ns,api_ns,hand_bytes,api_bytes,checksum");
 Local.Run();
+Handling.Run();
 
 Integrated.Run();
 
@@ -57,7 +58,7 @@ internal static class Local
     }
 
     private static readonly CounterRule Counter = new();
-    private static readonly StateMachine<int, Command> Machine = new(1,
+    private static readonly Transition<int, Command> Machine = new(1,
         static (state, input) => Counter.Decide(state, input), Rule.Valid);
 
     public static void Run()

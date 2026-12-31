@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 
 namespace Immutive.StateMachines;
@@ -27,23 +28,29 @@ public readonly struct Decision<TState> where TState : notnull
     }
 }
 
-/// <summary>A rule's proposal for a transition with one external effect.</summary>
-public readonly struct Decision<TState, TEffect> where TState : notnull where TEffect : notnull
+/// <summary>Propose a state with an ordered command sequence, or reject the event.</summary>
+public readonly struct Decision<TState, TCommand> where TState : notnull where TCommand : notnull
 {
     internal readonly Decision<TState> Change;
-    internal readonly TEffect Effect;
+    internal readonly ImmutableArray<TCommand> Commands;
 
-    private Decision(Decision<TState> change, TEffect effect) => (Change, Effect) = (change, effect);
-
-    /// <summary>Propose a state and an immutable description of the required effect.</summary>
-    public static Decision<TState, TEffect> Accept(TState next, TEffect effect)
+    /// <summary>Propose the next state with zero or more deeply immutable commands.</summary>
+    public Decision(TState next, params ImmutableArray<TCommand> commands)
     {
-        ArgumentNullException.ThrowIfNull(effect);
-        return new(Decision<TState>.Accept(next), effect);
+        Change = Decision<TState>.Accept(next);
+        if (commands.IsDefault) throw new ArgumentException("Uninitialized commands.", nameof(commands));
+        if (default(TCommand) is null)
+            foreach (var command in commands) ArgumentNullException.ThrowIfNull(command);
+        Commands = commands;
     }
 
-    /// <summary>Keep the input state without issuing an effect.</summary>
-    public static Decision<TState, TEffect> Reject(string error) => new(Decision<TState>.Reject(error), default!);
+    private Decision(Decision<TState> rejection) => Change = rejection;
+
+    /// <summary>Propose a state and one command, as required by a durable operation.</summary>
+    public static Decision<TState, TCommand> Accept(TState next, TCommand command) => new(next, command);
+
+    /// <summary>Keep the current state without issuing commands.</summary>
+    public static Decision<TState, TCommand> Reject(string error) => new(Decision<TState>.Reject(error));
 }
 
 /// <summary>The result of evaluating a local transition.</summary>
@@ -70,13 +77,14 @@ public readonly struct StepResult<TState> where TState : notnull
     public string? Error { get; }
 }
 
-/// <summary>A checked plan. No external operation has run yet.</summary>
-public readonly struct StepResult<TState, TEffect> where TState : notnull where TEffect : notnull
+/// <summary>A checked transition. No commands have been executed.</summary>
+public readonly struct StepResult<TState, TCommand> where TState : notnull where TCommand : notnull
 {
     private readonly StepResult<TState> result;
-    private readonly TEffect effect;
+    private readonly ImmutableArray<TCommand> commands;
 
-    internal StepResult(StepResult<TState> result, TEffect effect) => (this.result, this.effect) = (result, effect);
+    internal StepResult(StepResult<TState> result, ImmutableArray<TCommand> commands)
+        => (this.result, this.commands) = (result, commands);
 
     /// <summary>True if both the proposal and its state were accepted.</summary>
     public bool Accepted => result.Accepted;
@@ -87,6 +95,6 @@ public readonly struct StepResult<TState, TEffect> where TState : notnull where 
     /// <summary>The reason for rejection, or null for an accepted transition.</summary>
     public string? Error => result.Error;
 
-    /// <summary>The proposed effect. Throws if no plan was accepted.</summary>
-    public TEffect Effect => Accepted ? effect : throw new InvalidOperationException("No accepted effect.");
+    /// <summary>Commands in proposal order. Empty on rejection or a command-free acceptance.</summary>
+    public ImmutableArray<TCommand> Commands => Accepted ? commands : [];
 }

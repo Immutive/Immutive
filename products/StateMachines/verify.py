@@ -140,10 +140,10 @@ def check_readmes(path, package, binary):
         dll = build(caller, "App", binary)
         check(run(caller, "dotnet", dll) == expected, f"Unexpected README output {index}")
 
-    # In the last, previously successful project, change only the types of the command and effect.
+    # In the last, previously successful project, change only the types of the event and command.
     (caller / "Program.cs").write_text('''using Immutive.StateMachines;
-var m = new StateMachine<int, int>(0, (s, i) => Decision<int>.Accept(s + i));
-m.Step(0, "invalid");
+var m = new Transition<int, int>(0, (s, i) => Decision<int>.Accept(s + i));
+m.Start().Handle("invalid");
 Decision<int, string>.Accept(1, 42);
 ''', encoding="utf-8")
     failure = subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release", "-v", "quiet"],
@@ -151,7 +151,7 @@ Decision<int, string>.Accept(1, 42);
     for line in (3, 4):
         check(failure.returncode and re.search(rf"Program.cs\({line},\d+\): error CS1503", failure.stdout),
               failure.stdout + failure.stderr)
-    print("Both READMEs matched. Standalone apps passed. Wrong command and effect rejected.")
+    print("Both READMEs matched. Standalone apps passed. Wrong event and command rejected.")
 
 
 def check_unpacked(folder, package, binary):
@@ -185,30 +185,26 @@ def check_rebuild(work, package, binary):
 
 
 def check_upgrade(work, previous, binary, rebuilt):
-    beta = "0.1.0-beta.1"
     with ZipFile(previous) as archive:
         metadata = ET.fromstring(archive.read(NAME + ".nuspec")).find("{*}metadata")
-        check(metadata.findtext("{*}id") == NAME and metadata.findtext("{*}version") == beta,
-              f"Expected {NAME} {beta}")
+        version = metadata.findtext("{*}version")
+        check(metadata.findtext("{*}id") == NAME and version in {"0.1.0-beta.1", "0.1.0-rc.3"},
+              f"Expected {NAME} beta.1 or rc.3")
         original = archive.read(f"lib/net10.0/{DLL}")
     check(original != binary, "Both package versions have identical assemblies")
-    shutil.copyfile(previous, work / "packages" / f"{NAME}.{beta}.nupkg")
+    shutil.copyfile(previous, work / "packages" / f"{NAME}.{version}.nupkg")
     caller = work / "old-client"
     shutil.copytree(work / "tests/Upgrade", caller, ignore=shutil.ignore_patterns("bin", "obj"))
-    old = build(caller, "Upgrade", original, f"-p:StateMachinesVersion={beta}")
-    swapped = work / "old-client-with-new-library"
-    shutil.copytree(old.parent, swapped)
-    (swapped / DLL).write_bytes(binary)
+    old = build(caller, "Upgrade", original, f"-p:StateMachinesVersion={version}", "-p:DefineConstants=LEGACY")
     stores = ["file", "indexed"] if sys.platform.startswith("linux") else ["file"]
     for store in stores:
-        for mode, reader in (("rebuilt", rebuilt), ("binary", swapped / old.name)):
-            target = work / f"{mode}-{store}"
-            run(work, "dotnet", old, "write", store, target)
-            if store == "file":
-                expected = base64.b64decode((caller / "beta1.log.b64").read_bytes())
-                check((target / "host.log").read_bytes() == expected, "Beta file fixture changed")
-            run(work, "dotnet", reader, "read", store, target)
-            print(f"{store} {mode}: {beta} -> {VERSION} passed.")
+        target = work / f"upgrade-{store}"
+        run(work, "dotnet", old, "write", store, target)
+        if store == "file":
+            expected = base64.b64decode((caller / "beta1.log.b64").read_bytes())
+            check((target / "host.log").read_bytes() == expected, "Beta file fixture changed")
+        run(work, "dotnet", rebuilt, "read", store, target)
+        print(f"{store} rebuilt: {version} -> {VERSION} passed.")
 
 
 def measure(folder, dll):
@@ -220,7 +216,7 @@ def measure(folder, dll):
     for process in range(5):
         samples = run(dll.parent, "dotnet", dll, env=environment)
         batch = list(csv.DictReader(samples.splitlines()))
-        check(len(batch) == 8 * 16, "Missing benchmark pairs")
+        check(len(batch) == 10 * 16, "Missing benchmark pairs")
         rows.extend(dict(process=process, **sample) for sample in batch)
     costs = []
     for case in dict.fromkeys(row["case"] for row in rows):
@@ -245,7 +241,7 @@ def main():
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument("--package", type=Path, help="Use this local .nupkg instead of building one")
     args.add_argument("--output", type=Path, help="Copy the verified package into this folder")
-    args.add_argument("--upgrade-from", type=Path, help="Also run a trusted local beta.1 writer and its unchanged client")
+    args.add_argument("--upgrade-from", type=Path, help="Also run a trusted local beta.1 or rc.3 writer and the migrated client")
     args.add_argument("--measure", type=Path, help="Write benchmark samples and medians to this folder")
     args.add_argument("--z3", help="Also check symbolic claims and all exported replay decisions with Z3")
     args.add_argument("--repo", type=Path, help="Also check the samples with the analyzers in this Immutive checkout")
@@ -269,11 +265,6 @@ def main():
         if options.package is None:
             start = perf_counter()
             pack = ["dotnet", "pack", "src/" + NAME, "-c", "Release"]
-            if options.upgrade_from:
-                baseline = work / "baseline.nupkg"
-                shutil.copyfile(options.upgrade_from, baseline)
-                pack.extend(["-p:EnablePackageValidation=true", "-p:ApiCompatEnableRuleCannotChangeParameterName=true",
-                             f"-p:PackageValidationBaselinePath={baseline}"])
             subprocess.run(pack, cwd=work, check=True, timeout=180)
             print(f"Pack incl. restore {(perf_counter()-start)*1000:.0f} ms")
         else:
@@ -291,7 +282,8 @@ def main():
         check(run(work, "dotnet", independent) == "east Completed 2\nwest NeedsReview",
               "Expected progress while another receiver was stopped")
         for app in ("samples/Counter", "samples/Operations", "samples/Recovery", "samples/Local",
-                    "samples/Verification", "tests/ModelChecking", "tests/Contracts", "tests/Assumptions", "tests/Workflows"):
+                    "samples/Verification", "samples/Commands", "tests/CommandChecks",
+                    "tests/Handling", "tests/ModelChecking", "tests/Contracts", "tests/Assumptions", "tests/Workflows"):
             dll = build(work / app, next((work / app).glob("*.csproj")).stem, binary)
             subprocess.run(["dotnet", dll], cwd=work, check=True, timeout=120)
         v2 = build(work / "tests/RestartV2", "RestartV2", binary)

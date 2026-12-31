@@ -22,7 +22,7 @@ internal static class Faults
     public static async Task Run()
     {
         int decisions = 0;
-        var machine = new StateMachine<int, int, int>(8, (stock, quantity) =>
+        var machine = new Transition<int, int, int>(8, (stock, quantity) =>
         {
             decisions++;
             return quantity > 0 ? Decision<int, int>.Accept(stock - quantity, quantity)

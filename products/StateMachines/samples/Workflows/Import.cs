@@ -9,7 +9,7 @@ internal static class Import
     internal readonly record struct Totals(long Count, long Sum, long Limit);
     internal readonly record struct Page(string Lines);
 
-    internal static readonly StateMachine<Totals, Page, Totals> Machine = new(
+    internal static readonly Transition<Totals, Page, Totals> Transition = new(
         new(0, 0, 100_000_000), Transform, totals => totals.Sum >= 0 && totals.Sum <= totals.Limit);
 
     internal static IEnumerable<Page> Read(string path) =>

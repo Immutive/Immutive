@@ -1,10 +1,10 @@
 using Immutive.StateMachines;
 using Operations;
 
-var machine = new StateMachine<Device.Station, Device.Release, Device.Dispense>(
+var transition = new Transition<Device.Station, Device.Release, Device.Dispense>(
     new(8), Device.Decide, s => s.Stock >= 0);
 var release = new Operation<Device.Station, Device.Release, Device.Dispense>(
-    machine, "release/v1",
+    transition, "release/v1",
     new Assumptions(TimeSpan.FromHours(48), TimeSpan.Zero, RecoveryWithinWindow: true),
     Guarantee.AtMostOnce);
 
@@ -12,7 +12,7 @@ foreach (int hours in new[] { 23, 24, 48 })
 {
     var device = new Simulator();
     var journal = new OperationJournal<Device.Station, Device.Release, Device.Dispense>(
-        "station-1", machine.Initial);
+        "station-1", transition.Initial);
     var runner = release.Bind(journal, device, device);
     var first = await runner.ExecuteAsync("A", 0, new(3, GuardClosed: true));
     var next = runner.Execute("B", 0, new(1, GuardClosed: true));

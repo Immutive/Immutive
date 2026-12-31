@@ -16,6 +16,7 @@ try
         CheckPair(a, b);
     CheckRecovery();
     CheckSharedStock();
+    CheckCommandCount();
     GroupedBusiness.Check(folder.FullName);
     Console.WriteLine("16 independent pairs matched the oracle before and after restart. Retry cutoff and ABA passed.");
     Console.WriteLine("Two names for one unit allowed two withdrawals. One shared resource allowed only one.");
@@ -104,6 +105,31 @@ void CheckRecovery()
     Require(restored.Pending("b")?.Status == NeedsReview);
     Require(port.Calls.Count == 4 && port.Writes.Count == 3);
     Require(port.Calls[2].Key == new RequestKey("a", "job"));
+}
+
+void CheckCommandCount()
+{
+    var port = new Port();
+    var path = Path.Join(folder.FullName, "arity");
+    var operation = new Operation<int, int, int>(new(0, (s, n) => n switch
+    {
+        0 => new(s),
+        1 => new(s - 1, 1),
+        _ => new(s - 2, 1, 1)
+    }), "one");
+    using var group = Group.Create(path, path + ".witness", initial, operation, port, port);
+    foreach (int n in new[] { 0, 2 })
+    {
+        try
+        {
+            group.Execute(new Request("a", "first", 0, 1), new Request("b", "second", 0, n));
+            throw new Exception("Invalid command count accepted");
+        }
+        catch (InvalidOperationException) { }
+        Require(port.Calls.Count == 0 && group.Pending("a") == null && group.Pending("b") == null);
+    }
+    Require(group.Execute(new Request("a", "first", 0, 1), new Request("b", "second", 0, 1))
+        .All(r => r.Status == Completed) && port.Calls.Count == 2);
 }
 
 void CheckSharedStock()

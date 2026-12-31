@@ -1,13 +1,18 @@
 using System.Runtime.CompilerServices;
 using Immutive.StateMachines;
 using static Immutive.StateMachines.ExecutionStatus;
+#if LEGACY
+using Rule = Immutive.StateMachines.StateMachine<int, int, int>;
+#else
+using Rule = Immutive.StateMachines.Transition<int, int, int>;
+#endif
 using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
 using WrongModel = Immutive.StateMachines.OperationJournal<int, long, int>;
 
 const string resource = "counter";
 const int initial = 10;
 const string priorEffects = "A+1;B+2;C+3;";
-var rule = new StateMachine<int, int, int>(initial,
+var rule = new Rule(initial,
     (state, amount) => Decision<int, int>.Accept(state + amount, amount), state => state >= 0);
 var operation = new Operation<int, int, int>(rule, "add/v1");
 
@@ -63,7 +68,7 @@ void Run(string directory, bool indexed, bool write)
     }
     catch (InvalidDataException) { }
 
-    var scaled = new StateMachine<int, int, int>(initial,
+    var scaled = new Rule(initial,
         (state, amount) => Decision<int, int>.Accept(state + amount, 2 * amount), state => state >= 0);
     var updated = new Operation<int, int, int>(scaled, "scaled/v2");
     var proof = new ResolutionEvidence(new(resource, "C"), 2, Resolution.Applied, "receiver/C");
@@ -75,17 +80,25 @@ void Run(string directory, bool indexed, bool write)
 
         // Compare on the isolated copy without resuming or sending the pending request.
         var saved = pending ?? throw new InvalidDataException("Expected a pending request.");
-        var limit = new StateMachine<int, int, int>(initial,
+        var limit = new Rule(initial,
             (state, amount) => amount > 2 ? Decision<int, int>.Reject("limit")
                                          : Decision<int, int>.Accept(state + amount, amount));
-        bool MatchesPlan(StateMachine<int, int, int> candidate)
+        bool MatchesPlan(Rule candidate)
         {
             var plan = candidate.Step(saved.Before, saved.Input);
+#if LEGACY
             return plan.Accepted && plan.State == saved.After && plan.Effect == saved.Effect;
+#else
+            return plan.Accepted && plan.State == saved.After && plan.Commands is [var effect] && effect == saved.Effect;
+#endif
         }
         Check(MatchesPlan(rule) && !MatchesPlan(limit) && !MatchesPlan(scaled));
         Check(limit.Step(saved.Before, saved.Input) is { Accepted: false, State: 13 });
+#if LEGACY
         Check(scaled.Step(saved.Before, saved.Input) is { Accepted: true, State: 16, Effect: 6 });
+#else
+        Check(scaled.Step(saved.Before, saved.Input) is { Accepted: true, State: 16, Commands: [6] });
+#endif
         Check(journal.Pending == pending && device.Calls == 0);
 
         var incompatible = new Operation<int, int, int>(rule, "add/v2").Bind(journal, device, device);

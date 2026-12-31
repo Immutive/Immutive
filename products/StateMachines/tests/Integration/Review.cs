@@ -63,13 +63,39 @@ internal static class Review
             Throws<ObjectDisposedException>(() => app.Resume("A"));
             Throws<ObjectDisposedException>(() => _ = app.Current);
         }
+        CheckCommandCount();
         CheckDifferentPolicies();
         Console.WriteLine("Applied and fenced non-application preserved across restart, no resend or rollback.");
     }
 
+    private static void CheckCommandCount()
+    {
+        var transition = new Transition<int, int, int>(0, (s, n) => n switch
+        {
+            0 => new(s + 1),
+            1 => new(s + 1, 7),
+            _ => new(s + 1, 7, 9)
+        });
+        var operation = new Operation<int, int, int>(transition, "single");
+        List<Entry> log = [];
+        using var journal = new OperationJournal<int, int, int>("counter", 0, log.Add);
+        var port = new Port();
+        var owner = operation.Bind(journal, port);
+        foreach (int count in new[] { 0, 2 })
+        {
+            Throws<InvalidOperationException>(() => owner.Execute("A", 0, count));
+            Throws<InvalidOperationException>(() => owner.ExecuteAsync("A", 0, count).GetAwaiter().GetResult());
+            Throws<InvalidOperationException>(() => Immutive.StateMachines.Testing.ReplayExplorer.Explore(
+                operation, count, port.Contract, port.Contract, [TimeSpan.Zero]));
+            Check(log.Count == 0 && port.Calls == 0 && journal.Pending == null &&
+                  owner.Current == new ResourceSnapshot<int>(0, 0, null));
+        }
+        Check(owner.Execute("A", 0, 1).Status == Uncertain && journal.Pending?.Effect == 7 && port.Calls == 1);
+    }
+
     private static void CheckDifferentPolicies()
     {
-        var machine = new StateMachine<int, int, int>(0,
+        var machine = new Transition<int, int, int>(0,
             (s, i) => Decision<int, int>.Accept(s + i, i), s => s >= 0);
         var policy = new Assumptions(TimeSpan.FromMinutes(1), TimeSpan.Zero, true);
         var first = new Operation<int, int, int>(machine, "count", policy, Guarantee.AtMostOnce);

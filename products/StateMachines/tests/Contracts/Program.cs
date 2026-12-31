@@ -38,11 +38,11 @@ Decision<int> Decide(int old, int command)
     calls++;
     return command == 0 ? Decision<int>.Reject("zero") : Decision<int>.Accept(old + command);
 }
-var machine = new StateMachine<int, int>(0, Decide, i => i is >= 0 and <= 3);
-Throws<ArgumentException>(() => new StateMachine<int, int>(-1, Decide, i => i >= 0));
-Throws<ArgumentNullException>(() => new StateMachine<int, int>(0, null!));
+var machine = new Transition<int, int>(0, Decide, i => i is >= 0 and <= 3);
+Throws<ArgumentException>(() => new Transition<int, int>(-1, Decide, i => i >= 0));
+Throws<ArgumentNullException>(() => new Transition<int, int>(0, null!));
 Throws<ArgumentException>(() => Decision<int>.Reject(" "));
-Throws<InvalidOperationException>(() => new StateMachine<int, int>(0, (_, _) => default).Step(0, 1));
+Throws<InvalidOperationException>(() => new Transition<int, int>(0, (_, _) => default).Step(0, 1));
 Throws<InvalidOperationException>(() => _ = default(StepResult<int>).State);
 for (int state = -1; state <= 4; state++)
 for (int delta = -4; delta <= 4; delta++)
@@ -61,9 +61,9 @@ for (int delta = -4; delta <= 4; delta++)
 }
 
 Throws<InvalidOperationException>(() => new RangeRule(3).Step(0, int.MinValue));
-Throws<ArgumentNullException>(() => new StateMachine<int, string>(0, (_, _) => default).Step(0, null!));
+Throws<ArgumentNullException>(() => new Transition<int, string>(0, (_, _) => default).Step(0, null!));
 var order = new Order(new Line(2));
-var change = new StateMachine<Order, int, string>(order,
+var change = new Transition<Order, int, string>(order,
     (s, count) => count == 0 ? Decision<Order, string>.Reject("required")
         : Decision<Order, string>.Accept(s with { Line = new(count) }, "write"),
     s => s.Line.Count > 0);
@@ -71,18 +71,18 @@ foreach (int count in new[] { -1, 0 })
 {
     var result = change.Step(order, count);
     Check(!result.Accepted && ReferenceEquals(result.State, order), "Rejection lost original");
-    Throws<InvalidOperationException>(() => _ = result.Effect);
+    Check(result.Commands.IsEmpty, "Command on rejection");
 }
 
 var updated = change.Step(order, 5);
-Check(updated.Accepted && updated.Effect == "write" && updated.State.Line.Count == 5 &&
+Check(updated.Accepted && updated.Commands is ["write"] && updated.State.Line.Count == 5 &&
     change.Initial.Line.Count == 2 && ReferenceEquals(order, change.Initial), "Mutated source");
 Throws<ArgumentNullException>(() => change.Step(null!, 1));
 Throws<ArgumentNullException>(() => Decision<Order, int>.Accept(null!, 1));
 Throws<ArgumentNullException>(() => Decision<Order, string>.Accept(order, null!));
-Throws<InvalidOperationException>(() => new StateMachine<int, int, int>(0, (_, _) => default).Step(0, 0));
-var zero = new StateMachine<int, int, int>(1, (_, _) => Decision<int, int>.Accept(0, 0)).Step(1, 1);
-Check(zero.Accepted && zero.State == 0 && zero.Effect == 0, "Valid zero rejected");
+Throws<InvalidOperationException>(() => new Transition<int, int, int>(0, (_, _) => default).Step(0, 0));
+var zero = new Transition<int, int, int>(1, (_, _) => Decision<int, int>.Accept(0, 0)).Step(1, 1);
+Check(zero.Accepted && zero.State == 0 && zero.Commands is [0], "Valid zero rejected");
 Console.WriteLine("Local contracts passed (54 state/input pairs, immutable records and invalid decisions).");
 
 sealed record Line(int Count);

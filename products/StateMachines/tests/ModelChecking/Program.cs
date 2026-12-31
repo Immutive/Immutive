@@ -4,7 +4,7 @@ using Immutive.StateMachines.Verification;
 using static Immutive.StateMachines.Verification.Verdict;
 
 CheckLimits();
-CheckEffects();
+CheckCommands();
 CheckMemory();
 CheckEquality();
 CheckArgumentsAndExceptions();
@@ -19,7 +19,7 @@ static void CheckTable(int table)
     int[] states = [0, 1, 2];
     int[] inputs = [0, 1];
     int Choice(int state, int input) => (table >> (2 * (2 * state + input))) & 3;
-    var machine = new StateMachine<int, int>(0, (s, i) => Choice(s, i) == 3
+    var transition = new Transition<int, int>(0, (s, i) => Choice(s, i) == 3
         ? Decision<int>.Reject("blocked")
         : Decision<int>.Accept(Choice(s, i)));
 
@@ -36,7 +36,7 @@ static void CheckTable(int table)
                 distance[s, t] = Math.Min(distance[s, t], distance[s, via] + distance[via, t]);
 
     int[] reachable = states.Where(s => distance[0, s] < infinity).ToArray();
-    var graph = machine.Explore(inputs, maxStates: reachable.Length, maxTransitions: 2 * reachable.Length);
+    var graph = transition.Explore(inputs, maxStates: reachable.Length, maxTransitions: 2 * reachable.Length);
     Require(graph.IsComplete && graph.StateCount == reachable.Length && graph.TransitionCount == 2 * reachable.Length);
     Expect(graph.EveryStep((s, i, r) => Choice(s, i) == 3
         ? !r.Accepted && r.State == s && r.Error == "blocked"
@@ -66,11 +66,11 @@ static void CheckTable(int table)
     {
         bool found = shortest < infinity;
         var expected = found ? onHit : onHit == Satisfied ? Violated : Satisfied;
-        int before = -1, input = -1, state = machine.Initial;
+        int before = -1, input = -1, state = transition.Initial;
         foreach (int item in result.Trace)
         {
             Require(item is 0 or 1);
-            (before, input, state) = (state, item, machine.Step(state, item).State);
+            (before, input, state) = (state, item, transition.Step(state, item).State);
         }
         if (result.Verdict != expected || result.Trace.Length != (found ? shortest : 0)
             || (found && !matches(before, input, state)))
@@ -81,7 +81,7 @@ static void CheckTable(int table)
 
 static void CheckLimits()
 {
-    var count = new StateMachine<int, int>(0, (s, i) => Decision<int>.Accept(s + i));
+    var count = new Transition<int, int>(0, (s, i) => Decision<int>.Accept(s + i));
     // The first input wins ties, even when this is the entire retained prefix.
     var tie = count.Explore([2, 1], maxStates: 3, maxTransitions: 2);
     Expect(tie.CanReach(s => s > 0), Satisfied, 2);
@@ -102,37 +102,64 @@ static void CheckLimits()
     }
 }
 
-static void CheckEffects()
+static void CheckCommands()
 {
-    var machine = new StateMachine<int, int, string>(5, (s, i) => i switch
+    int evaluations = 0;
+    var transition = new Transition<int, int, string>(5, (s, i) =>
     {
-        0 => Decision<int, string>.Accept(s, "stay"),
-        1 => Decision<int, string>.Reject("closed"),
-        2 => Decision<int, string>.Accept(-1, "invalid"),
-        _ => Decision<int, string>.Accept(6, "move")
-    }, s => s >= 0);
-    var graph = machine.Explore([0, 1, 2, 3], maxStates: 2);
-    Require(graph.IsComplete && graph.StateCount == 2 && graph.TransitionCount == 8);
-    Expect(graph.Always(s => s >= 0), Satisfied);
-    Expect(graph.CanReach(s => s == 6), Satisfied, 3);
-    Expect(graph.EveryStep((s, i, r) =>
-    {
-        if (!r.Accepted) Throws<InvalidOperationException>(() => _ = r.Effect);
+        evaluations++;
         return i switch
         {
-            0 => r.Accepted && r.State == s && r.Effect == "stay",
-            1 => !r.Accepted && r.State == s && r.Error == "closed",
-            2 => !r.Accepted && r.State == s && r.Error == "Invalid target state.",
-            _ => r.Accepted && r.State == 6 && r.Effect == "move"
+            0 => Decision<int, string>.Accept(s, "stay"),
+            1 => Decision<int, string>.Reject("closed"),
+            2 => Decision<int, string>.Accept(-1, "invalid"),
+            3 => new Decision<int, string>(6, "move", "notify", "move"),
+            _ => new Decision<int, string>(s)
         };
+    }, s => s >= 0);
+    var graph = transition.Explore([0, 1, 2, 3, 4], maxStates: 2);
+    Require(graph.IsComplete && graph.StateCount == 2 && graph.TransitionCount == 10);
+    Expect(graph.Always(s => s >= 0), Satisfied);
+    Expect(graph.CanReach(s => s == 6), Satisfied, 3);
+    Expect(graph.EveryStep((s, i, r) => i switch
+    {
+        0 => r.Accepted && r.State == s && r.Commands is ["stay"],
+        1 => !r.Accepted && r.State == s && r.Error == "closed" && r.Commands.IsEmpty,
+        2 => !r.Accepted && r.State == s && r.Error == "Invalid target state." && r.Commands.IsEmpty,
+        3 => r.Accepted && r.State == 6 && r.Commands is ["move", "notify", "move"],
+        _ => r.Accepted && r.State == s && r.Commands.IsEmpty
     }), Satisfied);
-    Expect(graph.EveryStep((s, _, r) => s != 6 || !r.Accepted || r.Effect != "stay"), Violated, 3, 0);
     Expect(graph.EveryStep((_, i, r) => i != 2 || r.Accepted), Violated, 2);
+
+    var observed = new List<(int, int, string)>();
+    Expect(graph.EveryCommand((state, input, command) =>
+    {
+        observed.Add((state, input, command));
+        return true;
+    }), Satisfied);
+    Require(observed.SequenceEqual([
+        (5, 0, "stay"), (5, 3, "move"), (5, 3, "notify"), (5, 3, "move"),
+        (6, 0, "stay"), (6, 3, "move"), (6, 3, "notify"), (6, 3, "move")]));
+    Expect(graph.EveryCommand((s, _, c) => s != 6 || c != "notify"), Violated, 3, 3);
+    Expect(graph.EveryCommand((s, _, c) => s != 6 || c != "stay"), Violated, 3, 0);
+    Throws<ArgumentNullException>(() => graph.EveryCommand(null!));
+    Throws<ApplicationException>(() => graph.EveryCommand((_, _, _) => throw new ApplicationException()));
+    Require(evaluations == graph.TransitionCount);
+
+    // All commands can satisfy a property even when every accepted step omits a required command.
+    var silent = transition.Explore([1, 2, 4], maxStates: 1);
+    Expect(silent.EveryCommand((_, _, _) => false), Satisfied);
+    Expect(silent.EveryStep((_, _, r) => !r.Accepted || !r.Commands.IsEmpty), Violated, 4);
+
+    var prefix = transition.Explore([0, 3], maxStates: 1);
+    Require(!prefix.IsComplete && prefix.TransitionCount == 1);
+    Expect(prefix.EveryCommand((_, _, c) => c == "stay"), Inconclusive);
+    Expect(prefix.EveryCommand((_, _, c) => c != "stay"), Violated, 0);
 }
 
 static void CheckEquality()
 {
-    var toggle = new StateMachine<Switch, int>(new(false),
+    var toggle = new Transition<Switch, int>(new(false),
         (s, _) => Decision<Switch>.Accept(new(!s.On)));
     var graph = toggle.Explore([7], maxStates: 2);
     Require(graph.IsComplete && graph.StateCount == 2 && graph.TransitionCount == 2);
@@ -143,35 +170,48 @@ static void CheckEquality()
 static void CheckMemory()
 {
     // A refusal changes only the observer. Never merge these two histories.
-    var machine = new StateMachine<int, int>(0, (s, _) => Decision<int>.Reject("no"));
-    var seen = machine.Explore([0], false, (_, _, result) => !result.Accepted, maxStates: 2);
+    var transition = new Transition<int, int>(0, (s, _) => Decision<int>.Reject("no"));
+    var seen = transition.Explore([0], false, (_, _, result) => !result.Accepted, maxStates: 2);
     Require(seen.IsComplete && seen.StateCount == 2 && seen.TransitionCount == 2);
     Expect(seen.Always(s => !s.Memory), Violated, 0);
     Expect(seen.EveryStep((s, _, _) => !s.Memory), Violated, 0, 0);
     Expect(seen.CanReachFromEveryState(s => !s.Memory), Violated, 0);
-    var cut = machine.Explore([0], false, (_, _, _) => true, maxStates: 1);
+    var cut = transition.Explore([0], false, (_, _, _) => true, maxStates: 1);
     Require(!cut.IsComplete);
     Expect(cut.Always(s => !s.Memory), Inconclusive);
-    Throws<ArgumentNullException>(() => machine.Explore([0], "", (_, _, _) => null!, 1));
+    Throws<ArgumentNullException>(() => transition.Explore([0], "", (_, _, _) => null!, 1));
 
-    var plan = new StateMachine<int, int, int>(0, (s, i) => i == 0
-        ? Decision<int, int>.Reject("no") : Decision<int, int>.Accept(s, 7));
-    var plans = plan.Explore([0, 1], 0, (last, _, r) => r.Accepted ? r.Effect : last, maxStates: 2);
+    var plan = new Transition<int, int, int>(0, (s, i) => i == 0
+        ? Decision<int, int>.Reject("no") : new Decision<int, int>(s, 7, 8));
+    int observations = 0;
+    int Remember(int last, int input, StepResult<int, int> result)
+    {
+        observations++;
+        return result.Accepted ? result.Commands[0] : -1;
+    }
+    var plans = plan.Explore([0, 1], 0, Remember, maxStates: 3);
+    Require(plans.IsComplete && plans.StateCount == 3 && plans.TransitionCount == 6);
     Expect(plans.CanReach(s => s.Memory == 7), Satisfied, 1);
-    Expect(plans.EveryStep((s, _, r) => !r.Accepted || r.Effect != s.Memory), Violated, 1, 1);
+    Expect(plans.EveryCommand((s, i, _) => s.State == 0 && i == 1), Satisfied);
+    Expect(plans.EveryCommand((s, _, c) => c != s.Memory), Violated, 1, 1);
+    Expect(plans.EveryCommand((s, _, c) => s.Memory != -1 || c != 8), Violated, 0, 1);
+    Require(observations == plans.TransitionCount);
+    var partial = plan.Explore([0, 1], 0, Remember, maxStates: 3, maxTransitions: 2);
+    Expect(partial.EveryCommand((s, _, c) => s.Memory != -1 || c != 8), Inconclusive);
+    Expect(partial.EveryCommand((_, _, c) => c != 8), Violated, 1);
 }
 
 static void CheckArgumentsAndExceptions()
 {
-    var machine = new StateMachine<int, string>(0, (_, i) => i == "ok"
+    var transition = new Transition<int, string>(0, (_, i) => i == "ok"
         ? Decision<int>.Accept(0) : throw new ApplicationException());
-    Throws<ArgumentNullException>(() => machine.Explore(null!, 1));
-    Throws<ArgumentNullException>(() => machine.Explore([null!], 1));
-    Throws<ArgumentException>(() => machine.Explore([], 1));
-    Throws<ArgumentOutOfRangeException>(() => machine.Explore(["ok"], 0));
-    Throws<ArgumentOutOfRangeException>(() => machine.Explore(["ok"], 1, 0));
-    Throws<ApplicationException>(() => machine.Explore(["ok", "fail"], 1));
-    var graph = machine.Explore(["ok", "fail"], maxStates: 1, maxTransitions: 1);
+    Throws<ArgumentNullException>(() => transition.Explore(null!, 1));
+    Throws<ArgumentNullException>(() => transition.Explore([null!], 1));
+    Throws<ArgumentException>(() => transition.Explore([], 1));
+    Throws<ArgumentOutOfRangeException>(() => transition.Explore(["ok"], 0));
+    Throws<ArgumentOutOfRangeException>(() => transition.Explore(["ok"], 1, 0));
+    Throws<ApplicationException>(() => transition.Explore(["ok", "fail"], 1));
+    var graph = transition.Explore(["ok", "fail"], maxStates: 1, maxTransitions: 1);
     Require(!graph.IsComplete && graph.TransitionCount == 1);
     Throws<ApplicationException>(() => graph.Always(_ => throw new ApplicationException()));
     Throws<ApplicationException>(() => graph.EveryStep((_, _, _) => throw new ApplicationException()));
