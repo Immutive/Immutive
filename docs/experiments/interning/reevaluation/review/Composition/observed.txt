@@ -1,0 +1,16 @@
+.NET 10.0.16, server GC False
+Identity: A, B, corrected, A, unshared. Calls 1, 1, 2, 2, 3
+Default value comparison reproduced the mistake: 1.00 instead of 1.0
+Retained by bounded memo, collected after eviction, then computed once on reload
+.NET 10.0.16, server GC True
+Identity: A, B, corrected, A, unshared. Calls 1, 1, 2, 2, 3
+Default value comparison reproduced the mistake: 1.00 instead of 1.0
+Retained by bounded memo, collected after eviction, then computed once on reload
+.NET 11.0.1, server GC False
+Identity: A, B, corrected, A, unshared. Calls 1, 1, 2, 2, 3
+Default value comparison reproduced the mistake: 1.00 instead of 1.0
+Retained by bounded memo, collected after eviction, then computed once on reload
+.NET 11.0.1, server GC True
+Identity: A, B, corrected, A, unshared. Calls 1, 1, 2, 2, 3
+Default value comparison reproduced the mistake: 1.00 instead of 1.0
+Retained by bounded memo, collected after eviction, then computed once on reload

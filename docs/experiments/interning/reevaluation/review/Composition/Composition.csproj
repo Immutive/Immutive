@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(IntegratedRoot)/products/Interning/sample/Models/Models.csproj" />
+    <ProjectReference Include="$(IntegratedRoot)/products/Memoization/src/Immutive.Memoization/Immutive.Memoization.csproj" />
+  </ItemGroup>
+</Project>
