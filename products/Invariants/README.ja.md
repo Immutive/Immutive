@@ -4,7 +4,7 @@
 
 Invariants は条件を満たすデータだけでモデルを作ります。たとえば、終了時刻が開始時刻より前の配達時間帯を拒否できます。
 
-[GitHub Release 1.4.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.4.0) から `.nupkg` をダウンロードします。[導入手順と使用例](../StructuralView/src/Immutive.Invariants/README.ja.md)に沿って、生成された `Create` と `TryCreate` を試せます。StructuralView は不要です。
+[GitHub Release 1.5.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.5.0) から `.nupkg` をダウンロードします。[導入手順と使用例](../StructuralView/src/Immutive.Invariants/README.ja.md)に沿って、生成された `Create` と `TryCreate` を試せます。StructuralView は不要です。
 
 1.1.0 では、同じ `TryCreate` の規則で[希望に最も近い受注可能な数量を探せます](../StructuralView/src/Immutive.Invariants/README.ja.md#希望に最も近い受注可能な数量を探す)。希望が 41 個なら、4 件の判定で 39 個を提案できます。上限を 3 件にすると、受注できる数量があるかはまだ分かりません。テスト用に作った入力で変更前後の規則を比較する機能も試せます。
 
@@ -13,6 +13,8 @@ Invariants は条件を満たすデータだけでモデルを作ります。た
 1.3.0 では[入力途中で判定できる規則を調べる](../StructuralView/src/Immutive.Invariants/README.ja.md#入力途中で判定できる規則を調べる)ことができ、違反した範囲の両端も取得できます。全項目がそろい、規則を満たすとモデルを取得できます。
 
 1.4.0 ではビルド時に[同時に満たせない規則を調べる](../StructuralView/src/Immutive.Invariants/README.ja.md#同時に満たせない規則を調べる)ことができます。整数比較の組合せが矛盾すると INV005 が関係する規則を示します。
+
+1.5.0 では、在庫の変更で受けられなくなる注文を[指定範囲の解析](../StructuralView/src/Immutive.Invariants/README.ja.md#成立範囲と変更の影響を調べる)で特定できます。任意ツールが信頼済みのビルドのファクトリを呼び、成立例と拒否理由を表示します。
 
 ## 契約テストを実行する
 

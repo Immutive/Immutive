@@ -169,6 +169,35 @@ def check(package, root):
 
     after = build("after", changed, "DiagnosticChecks.Run();")
     run(after)
+    # Analysis tests execute the archived file, with an ordinary, uninstrumented factory.
+    def analyze(dll, model, *args, expected=0, contains=()):
+        text = run("run", "--file", tool, "--", "--analyze", dll, model, *args, expected=expected)
+        if any(fragment not in text for fragment in contains) or (expected == 2 and "Complete:" in text):
+            raise ValueError(text)
+        return text
+
+    analyze(before, "Limits", "Left=2", "--change", "Left=1", expected=1,
+            contains=["Accepted Right: 2..4", "Accepted Right: 1..4", "Newly accepted: 1 ", "Left=1, Right=1"])
+    analyze(before, "Limits", "Left=4", "Right=1..3", expected=1,
+            contains=["Complete: 3", "accepted 0, rejected 3", "3 x rejected", "Order"])
+    analyze(before, "Limits", "Left=4", "--limit", "3", expected=2,
+            contains=["Incomplete: 3", "accepted 0, rejected 3"])
+    analyze(before, "Limits", "Left=4", "--limit", "4", contains=["Complete: 4", "Accepted Right: 4"])
+    analyze(before, "Limits", "--limit", "2", "--change", "Left=1", expected=2, contains=["fixed input"])
+    analyze(before, "Limits", "Left=2", "--change", "Left=3", "--limit", "2", expected=2,
+            contains=["Incomplete: 2", "Newly rejected: 1 "])
+    analyze(before, "Limits", "Left=0", "Right=0", "--change", "Left=5", expected=1,
+            contains=["Different violations: 1 ", "RangeAttribute", "Order"])
+    analyze(before, "Limits", "--against", strict, expected=1,
+            contains=["Complete: 16", "accepted 10", "accepted 6", "Newly rejected: 4 "])
+    analyze(after, "Limits", "--against", before, expected=1,
+            contains=["Complete: 16", "Newly accepted: 4 ", "RangeAttribute"])
+    analyze(before, "Limits", "--against", copy / before.name, contains=[notice, "Changed outcomes: 0"])
+    for bad in [("Left=2", "Left=3"), ("Unknown=1",), ("Left=2..1",), ("Left=2147483648",),
+                ("--change", "Left=1", "--against", strict), ("--limit", "0"), ("--test", "unused.cs")]:
+        analyze(before, "Limits", *bad, expected=2, contains=["incomplete"])
+    print("Compared bounded scopes, partial results, fixed facts, changes in violations and two builds.")
+
     # Among the first six equal pairs, (1, 1) fails only Left and (4, 4) only Right.
     # Both report RangeAttribute. Reverse the builds to check the before side too.
     narrower = build("narrower", changed.replace("[Range(1, 4)]", "[Range(2, 4)]"), "DiagnosticChecks.Run();")
@@ -204,6 +233,37 @@ return 0;"""
         raise ValueError(f"Unexpected failure: {failure}")
     run(build("fixed", source, replay))
     print("Existing checks passed twice. Generated test passed, caught the change and passed after repair.")
+
+    edges = build("edges", source + """
+
+[GenerateInvariantFactory] public sealed partial class Free {
+    public int Number { get; }
+    [Invariant(nameof(Number))] private static bool Even(int n) => n % 2 == 0;
+}
+[GenerateInvariantFactory] public sealed partial class Fault {
+    [Range(0, 3)] public int Value { get; }
+    [Invariant(nameof(Value))] private static bool Check(int n) =>
+        n == 2 ? throw new ArgumentException("Factory failed") : n > 3;
+}
+[GenerateInvariantFactory] public sealed partial class Optional {
+    [Range(0, 3)] public int? Value { get; }
+}
+[GenerateInvariantFactory] public sealed partial class Changing {
+    private static bool state;
+    [Range(0, 0)] public int Number { get; }
+    [Invariant(nameof(Number))] private static bool Change(int n) => state = !state;
+}
+""", "Console.WriteLine(0);")
+    analyze(edges, "Free", "Number=2147483646..2147483647", contains=["Complete: 2", "accepted 1"])
+    analyze(edges, "Free", "Number=-2147483648..2147483647", "--limit", "2", expected=2,
+            contains=["Incomplete: 2", "accepted 1"])
+    analyze(edges, "Free", "Number=-2..2", contains=["Accepted Number: -2, 0, 2"])
+    analyze(edges, "Free", "Number=0..26", contains=["accepted 14", "more intervals omitted"])
+    analyze(edges, "Free", expected=2, contains=["Missing range"])
+    analyze(edges, "Optional", expected=2, contains=["requires int inputs"])
+    analyze(edges, "Fault", expected=2, contains=["Factory failed"])
+    analyze(edges, "Changing", expected=2, contains=["changed on replay"])
+    print("Verified sparse intervals, integer extremes, exceptions and a failed replay.")
 
     # Only a dependency changes. Keep the application bytes and its resolution metadata intact.
     policy = root / "Policy"

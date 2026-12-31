@@ -3,6 +3,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from zipfile import ZipFile
 
 from verify_matrix import TARGETS, launch
 
@@ -48,8 +49,25 @@ def verify(root, feed, version, env, *, standalone_only=False, invariants_versio
                 if code.count(creation) != 1 or code.index("return false;") > code.index(creation):
                     raise ValueError("Construct exactly once, after rejecting invalid input")
         if package == "Immutive.Invariants":
+            if standalone_only and not floor:
+                # The opt-in file is intentionally absent from the library and from normal builds.
+                with ZipFile(feed / f"{package}.{requested}.nupkg") as archive:
+                    tool = archive.extract("tools/CompareInvariants.cs.txt", root)
+                for target in TARGETS:
+                    dll = app / "bin/Release" / target / f"{name}.dll"
+                    check_analysis(root, env, tool, dll)
             add_attribute_collision(app, feed, env)
         check_diagnostics(app, build, env, standalone=package == "Immutive.Invariants", floor=floor)
+
+
+def check_analysis(root, env, tool, dll):
+    result = subprocess.run(["dotnet", "run", "--file", tool, "--", "--analyze", dll, "Limits",
+                             "Left=1", "--change", "Left=3"], cwd=root, env=env, text=True,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    expected = ("Complete: 4 inputs", "Accepted Right: 1..4", "Accepted Right: 3..4", "Newly rejected: 2 ")
+    if result.returncode != 1 or not all(item in result.stdout for item in expected):
+        raise ValueError(f"Unexpected analysis of {dll}: {result.stdout}")
+    print(f"Verified scoped analysis in the package against {dll.parent.name}", flush=True)
 
 
 def add_attribute_collision(app, feed, env):
