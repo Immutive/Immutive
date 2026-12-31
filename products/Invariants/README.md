@@ -4,7 +4,7 @@
 
 Invariants creates models only when their values satisfy your rules. For example, reject a delivery window that ends before it starts.
 
-Download the `.nupkg` from [GitHub Release 1.5.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.5.0). Follow the [installation and example](../StructuralView/src/Immutive.Invariants/README.md) to try the generated `Create` and `TryCreate` methods without StructuralView.
+Download the `.nupkg` from [GitHub Release 1.6.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.6.0). Follow the [installation and example](../StructuralView/src/Immutive.Invariants/README.md) to try the generated `Create` and `TryCreate` methods without StructuralView.
 
 [Find the nearest acceptable order quantity](../StructuralView/src/Immutive.Invariants/README.md#find-the-nearest-order-quantity) with the same `TryCreate` rules. The example checks four quantities and suggests 39 for a request of 41. With a limit of three checks the answer is still unknown. This build also lets you compare two versions of a rule on synthetic test inputs.
 
@@ -15,6 +15,8 @@ In 1.3.0, [check incomplete input](../StructuralView/src/Immutive.Invariants/REA
 In 1.4.0, [find conflicting rules](../StructuralView/src/Immutive.Invariants/README.md#find-conflicting-rules) before running the application. INV005 reports a group of integer comparisons that cannot all pass.
 
 In 1.5.0, [analyze a range of inputs](../StructuralView/src/Immutive.Invariants/README.md#analyze-valid-inputs-and-changes) to see which orders stop fitting when inventory changes. The optional tool calls the factory in a trusted build and shows valid examples and reasons for rejection.
+
+In 1.6.0, [find a witness or a minimal conflict](../StructuralView/src/Immutive.Invariants/README.md#find-a-witness-or-a-minimal-conflict) across large integer ranges. For a fully reserved item, see why no quantity meets both the order minimum and the stock limit. Unsupported rules and interrupted searches leave the result open.
 
 ## Run the contracts
 

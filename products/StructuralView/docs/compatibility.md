@@ -16,6 +16,8 @@ Invariants 1.4.0 adds [INV005 for conflicting rules](../src/Immutive.Invariants/
 
 Extract the optional tool from Invariants 1.5.0 to [analyze a range of inputs](../src/Immutive.Invariants/README.md#analyze-valid-inputs-and-changes). Existing comparison commands, the generator and the runtime API are unchanged.
 
+For [witnesses and minimal conflicts](../src/Immutive.Invariants/README.md#find-a-witness-or-a-minimal-conflict), extract the tool from Invariants 1.6.0. The new `--solve` mode treats each declared range as a removable rule and searches the entire signed 32-bit domain for omitted inputs. The defaults for `--analyze` are unchanged. No new runtime or solver dependency is required.
+
 ## Using the Invariants 1.1.0 build
 
 StructuralView 1.1.0 still accepts Invariants 1.0.0. For [quantity suggestions](../src/Immutive.Invariants/README.md#find-the-nearest-order-quantity), reference the 1.1.0 build of `Immutive.Invariants` directly and rebuild models and callers together. Existing `Create` and `TryCreate` calls need no changes. A search with no matches and `IsComplete == false` leaves feasibility unknown. Keep the original order until the user accepts a suggestion and the application rechecks stock.

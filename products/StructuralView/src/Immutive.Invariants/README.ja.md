@@ -12,15 +12,15 @@
 
 ## モデルのプロジェクトに導入する
 
-[GitHub Release 1.5.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.5.0) から `Immutive.Invariants.1.5.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
+[GitHub Release 1.6.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.6.0) から `Immutive.Invariants.1.6.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
 
-**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.5.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
+**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.6.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
 
 **既存のプロジェクトや複数の取得元を使う場合。** 既存の取得元と割り当てを残します。`--source` でフォルダーを一つだけ指定すると、その復元では設定済みの取得元が使われず、他のパッケージを取得できない場合があります。
 
 1. このパッケージだけを置く信頼できるフォルダーを用意します。ここではリポジトリの `NuGet.Config` と同じ階層の `./packages` にファイルを置き、`packageSources` に `<add key="invariants" value="./packages" />` を追加します。この節に `<clear />` があれば、その後に追加します。それより前の取得元は消去されます。
 2. Package Source Mapping が有効なら、`packageSourceMapping` に `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` を追加します。この節でも `<clear />` があれば、その後に追加します。両方で同じ未使用のキーを使います。この ID だけを割り当て、既存の依存は元の許可済みの取得元から復元します。中央管理で複数の取得元を使い、割り当てがない場合は `NU1507` が発生することがあります。その場合も割り当てを設定し、既存の直接・推移依存を含めて承認済みの取得元に対応付けます。ほかの取得元にも同じ ID が明示されている場合は、どこから復元するかを先に確認してください。
-3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.5.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.5.0" />` だけを追加します。
+3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.6.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.6.0" />` だけを追加します。
 4. モデルのプロジェクトで `--source` を付けずに `dotnet restore` を実行します。再復元に備え、ビルド環境にも同じフォルダーとファイルを用意します。`NU1100` に Package Source Mapping と表示されたら、対象フレームワークを変更する前に、表示された ID、取得元のキーとフォルダーを確認します。割り当てを直して再実行します。
 
 ## 生成されたファクトリを試す
@@ -103,7 +103,7 @@ StructuralView ではモデルの `[StructureDisplayResource(typeof(Text))]` で
 
 ## 希望に最も近い受注可能な数量を探す
 
-**1.1.0 以降で使えます。** 入手した `Immutive.Invariants.1.5.0.nupkg` か、上の手順でビルドしたファイルを使います。バージョンの集中管理やソースのマッピングがない新しいコンソールプロジェクトでは、ファイルを `./packages` に置いて `dotnet package add Immutive.Invariants --version 1.5.0 --source ./packages` を実行します。既存プロジェクトでは上の導入手順で版を `1.5.0` に読み替えます。コンソールプロジェクトの `Program.cs` を次のコードに置き換えてください。
+**1.1.0 以降で使えます。** 入手した `Immutive.Invariants.1.6.0.nupkg` か、上の手順でビルドしたファイルを使います。バージョンの集中管理やソースのマッピングがない新しいコンソールプロジェクトでは、ファイルを `./packages` に置いて `dotnet package add Immutive.Invariants --version 1.6.0 --source ./packages` を実行します。既存プロジェクトでは上の導入手順で版を `1.6.0` に読み替えます。コンソールプロジェクトの `Program.cs` を次のコードに置き換えてください。
 
 希望は 41 個、在庫は 40 個、単価は 395 円、予算は 15,548 円です。3 個単位で販売します。受注時の判定と同じ規則を使い、受注画面で希望に最も近い数量を提案できます。
 
@@ -275,12 +275,12 @@ public sealed partial class QueueLimits
 
 ## 成立範囲と変更の影響を調べる
 
-在庫が40個から38個に減ったとき、36〜45個の注文のうち、どれが新たに受けられなくなるでしょうか。[受注の例](#希望に最も近い受注可能な数量を探す) の `OrderLine` をそのまま使えます。1.5.0 の任意ツールは、指定範囲の各入力を実際の `TryCreate` で検査します。
+在庫が40個から38個に減ったとき、36〜45個の注文のうち、どれが新たに受けられなくなるでしょうか。[受注の例](#希望に最も近い受注可能な数量を探す) の `OrderLine` をそのまま使えます。1.5.0 で追加した `--analyze` は、指定範囲の各入力を実際の `TryCreate` で検査します。
 
 **信頼できるビルドと架空のデータを使ってください。** ツールは同じプロセスの権限でコードを実行し、入力や違反を表示します。決定的で副作用のない規則を使い、記録用ビルドや本番環境での実行は避けてください。探索件数の上限は1回の呼び出し時間を制限しません。
 
 1. 受注の例を `Orders` という .NET 10 コンソールプロジェクトで `dotnet build -c Release` します。プロジェクト名が違う場合は次の DLL 名を置き換えてください。
-2. 1.5.0 の nupkg を ZIP として開き、`tools/CompareInvariants.cs.txt` をディレクトリごと取り出します。モデルの実行に必要な依存ファイルは DLL と同じ場所に残します。
+2. 1.6.0 の nupkg を ZIP として開き、`tools/CompareInvariants.cs.txt` をディレクトリごと取り出します。モデルの実行に必要な依存ファイルは DLL と同じ場所に残します。
 3. プロジェクトのディレクトリで、モデルに対応した .NET SDK 10 以降を使って実行します。アプリの起動やモデルの書き換えは不要です。
 
 ```sh
@@ -294,6 +294,50 @@ dotnet run --file tools/CompareInvariants.cs.txt -- --analyze bin/Release/net10.
 - 成立例、拒否の組合せ別の件数と例、比較時は差の種類ごとの件数と例を表示します。可変項目が1つなら連続する成立値をまとめます。区間と拒否の組合せは各12件まで表示し、省略を明記します。複数の規則が同じコードと対象を持ち得ます。違反の一覧は最小の矛盾集合や修正方法を示すものではありません。
 - 最後の入力から先に値を増やし、既定で最大4,096組を調べます。`--limit 10000` のように上限を変えられます。代表例は再検査します。組合せ数は各範囲の大きさの積なので、まず分かっている値を固定してください。
 - 全件終了時、単独なら成立ありで0、なしで1です。比較なら差なしで0、差ありで1です。打ち切り、エラー、対象外は2です。`Incomplete` は先頭部分の観測だけです。途中で差を見つけても2を返します。実際の注文を変更・確定する前に、アプリ側で承諾と最新の在庫を確認してください。
+
+## 成立例か矛盾する規則を探す
+
+在庫40個がすべて予約済みのとき、0〜100個の範囲で新たに受注できる数量はあるでしょうか。Invariants 1.6.0 では、どの数量も受けられない理由と、予約が1個減ったときに受けられる数量を確認できます。
+
+`Orders` という名前の .NET 10 コンソールプロジェクトに [1.6.0 を導入](#モデルのプロジェクトに導入する)し、`Orders.csproj` と同じディレクトリに次の `Allocation.cs` を追加します。`Program.cs` はそのまま残します。
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using Immutive.Invariants;
+
+[GenerateInvariantFactory]
+public sealed partial class Allocation
+{
+    [Range(0, 100)] public int OnHand { get; }
+    [Range(0, 100)] public int Reserved { get; }
+    [Range(1, 100)] public int Quantity { get; }
+
+    [Invariant(nameof(Reserved), nameof(Quantity), nameof(OnHand), Code = "Stock")]
+    private static bool Fits(int reserved, int quantity, int onHand) => reserved + quantity <= onHand;
+}
+```
+
+1.6.0 のパッケージから `tools/CompareInvariants.cs.txt` をディレクトリごとプロジェクトに取り出します。**入力記録を有効にしていない信頼済みのビルドと架空のデータだけを使ってください。** ツールは規則と生成ファクトリを実行し、入力を表示します。規則は同じ入力で常に同じ結果を返し、副作用のないものにします。プロジェクトのディレクトリで .NET SDK 10 以降を使って実行します。
+
+```sh
+dotnet build Orders.csproj -c Release
+dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/Orders.dll Allocation OnHand=40 Reserved=40 Quantity=0..100 --minimum
+```
+
+`Conflict: Range(Quantity), Fits` と表示され、終了値は 1 です。0個は在庫に収まりますが、注文数の下限に届きません。1個は下限を満たしますが、在庫が足りません。`Without` の各行は、宣言を1件外したときに**表示された組合せの残りの規則**を満たす入力です。組合せに含まれない規則に違反する場合もあります。`Fits` はメソッド名です。違反コードは `Stock` です。
+
+次に、予約済みの数量を39個にして成立例を1件探します。
+
+```sh
+dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/Orders.dll Allocation OnHand=40 Reserved=39 Quantity=0..100
+```
+
+ツールは `TryCreate` で成立を確認し、`Witness: OnHand=40, Reserved=39, Quantity=1` を表示します。終了値は 0 です。保存前にはアプリで最新の在庫を確認してください。
+
+- 大文字・小文字を区別し、`項目名=整数` または両端を含む `項目名=下限..上限` で探索範囲を固定します。省略した項目は符号付き32ビット整数の全域を使います。宣言した `Range` はそれぞれ、個別に外せる規則1件として数えます。
+- 既定では、表示された組合せからどの規則を1件外しても残りが成立します。より少ない規則で矛盾する別の組合せがあるかもしれません。`--minimum` は少ない件数の組合せも調べ、規則数が最も少ないものを1組返します。調べる組合せは指数的に増える場合があります。
+- ツールは探索範囲を分割し、成立しない領域をまとめて除外します。`--limit N` は矛盾の確認も含めて調べる領域数の上限で、既定は 4,096 です。完了前の上限到達、非対応のコード、エラー、再実行時の不一致では終了値は 2 となり、成立するかは未確定です。
+- 通常の C# ビルドで、入力は null 非許容の `int` が最大64項目、規則は最大128件です。コンパイル後の命令を規則メソッドごとに最大512バイトまで読み取ります。引数と定数の読み込み、符号付き比較、等値判定、あふれると折り返す32ビットの加減算に対応します。分岐、他のメソッドの呼び出し、`checked` 演算がある場合は、範囲を絞って [`--analyze`](#成立範囲と変更の影響を調べる) を試してください。
 
 ## 変更前後の規則を比較する
 

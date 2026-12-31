@@ -67,7 +67,16 @@ def check_analysis(root, env, tool, dll):
     expected = ("Complete: 4 inputs", "Accepted Right: 1..4", "Accepted Right: 3..4", "Newly rejected: 2 ")
     if result.returncode != 1 or not all(item in result.stdout for item in expected):
         raise ValueError(f"Unexpected analysis of {dll}: {result.stdout}")
-    print(f"Verified scoped analysis in the package against {dll.parent.name}", flush=True)
+    for left, status, expected_text in [
+        (2, 0, "Witness: Left=2, Right=2"),
+        (4, 1, "Conflict: Order"),
+    ]:
+        result = subprocess.run(["dotnet", "run", "--file", tool, "--", "--solve", dll, "Limits",
+                                 f"Left={left}", "Right=1..2", "--minimum"], cwd=root, env=env, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if result.returncode != status or expected_text not in result.stdout.splitlines():
+            raise ValueError(f"Unexpected search result for {dll}: {result.stdout}")
+    print(f"Verified scoped analysis and search in the package against {dll.parent.name}", flush=True)
 
 
 def add_attribute_collision(app, feed, env):

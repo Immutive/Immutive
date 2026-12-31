@@ -7,6 +7,8 @@ using System.Collections;
 using System.Globalization;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Reflection.Metadata;
+using Axis = Analysis.Axis;
 using System.Runtime.Loader;
 using System.Text;
 using System.Text.Json;
@@ -22,6 +24,11 @@ const string usage = """
     Enumerates int inputs (defaults to declared ranges). Limit: 4096 rows. Runs trusted, deterministic factories only.
     Compare acceptance and ordered violation codes and members only. Inputs and violations are printed.
     Exit 0: complete with a match (comparison: unchanged); 1: complete without a match (comparison: changed); 2: incomplete or invalid.
+
+    dotnet run --file CompareInvariants.cs -- --solve APP.dll Namespace.Model [Name=N | Name=MIN..MAX]... [--minimum] [--limit N]
+    Find one witness or an inclusion-minimal conflict. --minimum checks for a smallest conflict.
+    Fixed scope defaults to all int values. Range attributes are rules. Budget: 4096 boxes across all searches.
+    Trusted generated factories with supported integer instructions only. Exit 0: witness, 1: conflict, 2: incomplete or invalid.
     """;
 if (args is ["--help"] or ["-h"])
 {
@@ -32,6 +39,7 @@ if (args is ["--help"] or ["-h"])
 try
 {
     if (args.Length < 3) throw new ArgumentException(usage);
+    if (args[0] == "--solve") return Solver.Run(args);
     if (args[0] == "--analyze") return Analysis.Run(args);
     int limit = 4096;
     string? output = null, directory = null;
@@ -112,7 +120,8 @@ try
 }
 catch (Exception ex)
 {
-    Console.Error.WriteLine($"Comparison incomplete: {ex.GetBaseException().Message}");
+    string operation = args.FirstOrDefault() == "--solve" ? "Search" : "Comparison";
+    Console.Error.WriteLine($"{operation} incomplete: {ex.GetBaseException().Message}");
     return 2;
 }
 
@@ -172,6 +181,7 @@ sealed class Build(string path) : AssemblyLoadContext
 sealed class Factory
 {
     readonly MethodInfo create;
+    internal Type Model => create.DeclaringType!;
     readonly PropertyInfo code, members;
     internal string? AssemblyName => create.DeclaringType!.Assembly.GetName().Name;
     internal string? ModelName => create.DeclaringType!.FullName;
@@ -467,7 +477,7 @@ static class Regression
 // and helper calls. Never infer feasibility between the observed points.
 static class Analysis
 {
-    readonly record struct Axis(int Min, int Max)
+    internal readonly record struct Axis(int Min, int Max)
     {
         public override string ToString() => Min == Max ? $"{Min}" : $"{Min}..{Max}";
 
@@ -685,5 +695,286 @@ static class Analysis
                 Console.WriteLine($"  {group.Count} x {group.Result.Description} (example: {Show(group.Example)})");
             if (unlisted != 0) Console.WriteLine($"  Other rejection patterns: {unlisted} inputs (details omitted)");
         }
+    }
+}
+
+// Search a conjunction over a fixed input box. An omitted input has the full
+// Int32 domain. A declared Range is a removable rule, never an implicit premise.
+sealed class Solver(Factory factory, Axis[] scope, int limit)
+{
+    static readonly Axis All = new(int.MinValue, int.MaxValue);
+    static Axis Point(int n) => new(n, n);
+    int boxes;
+
+    internal static int Run(string[] args)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+        var factory = new Factory(args[1], args[2]);
+        if (factory.Inputs.Length > 64 || factory.Inputs.Any(x => x.Type != typeof(int)))
+            throw new NotSupportedException("--solve requires at most 64 int inputs.");
+        var scope = Enumerable.Repeat(All, factory.Inputs.Length).ToArray();
+        var seen = new HashSet<string>();
+        bool minimum = false;
+        int limit = 4096;
+        for (int i = 3; i < args.Length; i++)
+        {
+            if (args[i] == "--minimum" && seen.Add(args[i])) { minimum = true; continue; }
+            if (args[i] == "--limit" && seen.Add(args[i]) && ++i < args.Length &&
+                int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out limit) && limit > 0)
+                continue;
+            if (i == args.Length || args[i].StartsWith("--", StringComparison.Ordinal))
+                throw new ArgumentException("Invalid or duplicate solver option.");
+            var (name, axis) = Axis.Parse(args[i]);
+            int index = Array.FindIndex(factory.Inputs, p => p.Name == name);
+            if (index < 0 || !seen.Add(name)) throw new ArgumentException($"Unknown or repeated input: {name}.");
+            scope[index] = axis;
+        }
+        return new Solver(factory, scope, limit).Report(minimum);
+    }
+
+    sealed record Rule(string Name, string Code, int[] Inputs, Axis? Range, Func<Axis[], Axis> Test, MethodInfo? Method);
+
+    IEnumerable<Rule> ReadRules()
+    {
+        for (int i = 0; i < scope.Length; i++)
+        {
+            if (factory.Ranges[i] is not { } r) continue;
+            var property = factory.Model.GetProperty(factory.Inputs[i].Name)!;
+            if (!property.CustomAttributes.Any(a =>
+                a.AttributeType == typeof(System.ComponentModel.DataAnnotations.RangeAttribute) && a.NamedArguments.Count == 0))
+                throw new NotSupportedException($"Unsupported range: {property.Name}.");
+            int index = i;
+            var range = new Axis(r.Min, r.Max);
+            yield return new($"Range({property.Name})", "RangeAttribute", [i], range, x =>
+            {
+                var a = x[index];
+                return Truth(a.Min >= r.Min && a.Max <= r.Max, a.Max < r.Min || a.Min > r.Max);
+            }, null);
+        }
+
+        var type = factory.Model;
+        var library = type.CustomAttributes.Single(a =>
+            a.AttributeType.FullName == "Immutive.Invariants.GenerateInvariantFactoryAttribute").AttributeType.Assembly;
+        var invariant = library.GetType("Immutive.Invariants.InvariantAttribute", throwOnError: true);
+        foreach (var method in type.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Static |
+                                               BindingFlags.Public | BindingFlags.NonPublic))
+        {
+            var rule = method.CustomAttributes.SingleOrDefault(a => a.AttributeType == invariant);
+            if (rule == null) continue;
+            var names = (IList<CustomAttributeTypedArgument>)rule.ConstructorArguments.Single().Value!;
+            var inputs = names.Select(n => Array.FindIndex(factory.Inputs, p => p.Name == (string)n.Value!)).ToArray();
+            if (method.IsSpecialName || method.Name.Contains('<') || method.IsGenericMethod ||
+                inputs.Length == 0 || inputs.Contains(-1) || method.ReturnType != typeof(bool) ||
+                !method.GetParameters().Select(p => p.ParameterType).SequenceEqual(inputs.Select(i => typeof(int))))
+                throw new NotSupportedException($"Unsupported signature: {method.Name}.");
+            var code = rule.NamedArguments.FirstOrDefault(a => a.MemberName == "Code").TypedValue.Value as string;
+            yield return new(method.Name, code ?? method.Name, inputs, null, ReadTest(method, inputs), method);
+        }
+    }
+
+    // Interpret only straight-line, side-effect-free int expressions from trusted
+    // C# builds. Decode *every* rule before pruning, even if a range alone fails.
+    static Func<Axis[], Axis> ReadTest(MethodInfo method, int[] inputs)
+    {
+        var body = method.GetMethodBody();
+        if (body?.GetILAsByteArray() is not { Length: <= 512 } il || body.ExceptionHandlingClauses.Count != 0)
+            throw new NotSupportedException($"Unsupported body: {method.Name}.");
+        var stack = new Stack<Func<Axis[], Axis>>();
+        for (int i = 0; i < il.Length;)
+        {
+            int key = il[i++];
+            if (key == 0xfe) key = 0xfe00 | il[i++];
+            var op = (ILOpCode)key;
+            switch (op)
+            {
+                case ILOpCode.Nop: break;
+                case >= ILOpCode.Ldarg_0 and <= ILOpCode.Ldarg_3:
+                case ILOpCode.Ldarg_s:
+                    int index = inputs[op == ILOpCode.Ldarg_s ? il[i++] : op - ILOpCode.Ldarg_0];
+                    stack.Push(x => x[index]);
+                    break;
+                case >= ILOpCode.Ldc_i4_m1 and <= ILOpCode.Ldc_i4:
+                    int value = op switch
+                    {
+                        ILOpCode.Ldc_i4_s => unchecked((sbyte)il[i++]),
+                        ILOpCode.Ldc_i4 => BinaryPrimitives.ReadInt32LittleEndian(il.AsSpan(i)),
+                        _ => (int)op - (int)ILOpCode.Ldc_i4_0
+                    };
+                    if (op == ILOpCode.Ldc_i4) i += 4;
+                    stack.Push(_ => Point(value));
+                    break;
+                case ILOpCode.Add or ILOpCode.Sub or ILOpCode.Ceq or ILOpCode.Cgt or ILOpCode.Clt:
+                    var right = stack.Pop();
+                    var left = stack.Pop();
+                    stack.Push(x => Binary(op, left(x), right(x)));
+                    break;
+                case ILOpCode.Ret when stack.Count == 1 && i == il.Length:
+                    return stack.Pop();
+                default:
+                    throw new NotSupportedException($"Unsupported instruction {op} in {method.Name}. Try --analyze.");
+            }
+        }
+        throw new NotSupportedException($"Missing return in {method.Name}.");
+    }
+
+    static Axis Truth(bool always, bool never) => always ? Point(1) : never ? Point(0) : new(0, 1);
+    static Axis Binary(ILOpCode op, Axis a, Axis b) => op switch
+    {
+        ILOpCode.Ceq => Truth(a.Min == a.Max && a == b, a.Max < b.Min || a.Min > b.Max),
+        ILOpCode.Cgt => Truth(a.Min > b.Max, a.Max <= b.Min),
+        ILOpCode.Clt => Truth(a.Max < b.Min, a.Min >= b.Max),
+        ILOpCode.Add => Wrap((long)a.Min + b.Min, (long)a.Max + b.Max),
+        ILOpCode.Sub => Wrap((long)a.Min - b.Max, (long)a.Max - b.Min),
+        _ => throw new NotSupportedException()
+    };
+
+    // A sum or difference of two Int32s can wrap at most once in either
+    // direction. If some values wrap and some do not, keep the whole domain.
+    static Axis Wrap(long lo, long hi) =>
+        (lo < int.MinValue && hi >= int.MinValue) || (lo <= int.MaxValue && hi > int.MaxValue)
+            ? All : new(unchecked((int)lo), unchecked((int)hi));
+
+    // Each visited box either proves failure, gives a concrete example or is
+    // partitioned into disjoint exhaustive halves. No budget reset between calls.
+    int[]? Find(Rule[] rules)
+    {
+        var root = scope.ToArray();
+        foreach (var rule in rules)
+        {
+            if (rule.Range is not { } bounds) continue;
+            ref Axis a = ref root[rule.Inputs[0]];
+            a = new(Math.Max(a.Min, bounds.Min), Math.Min(a.Max, bounds.Max));
+        }
+        var pending = new Stack<Axis[]>();
+        pending.Push(root);
+        while (pending.TryPop(out var box))
+        {
+            if (boxes == limit) throw new InvalidOperationException($"Search limit reached ({limit} boxes).");
+            boxes++;
+            if (box.Any(a => a.Min > a.Max)) continue;
+            int split = -1, fewest = int.MaxValue;
+            bool rejected = false;
+            foreach (var rule in rules)
+            {
+                Axis result = rule.Test(box);
+                if (result.Max == 0) { rejected = true; break; }
+                if (result.Min == 1) continue;
+                // Prefer a rule with few free inputs, then its widest axis.
+                int count = 0, widest = -1;
+                long width = 0;
+                foreach (int i in rule.Inputs)
+                {
+                    long span = (long)box[i].Max - box[i].Min;
+                    if (span > 0) count++;
+                    if (span > width) (widest, width) = (i, span);
+                }
+                if (count < fewest) (fewest, split) = (count, widest);
+            }
+            if (rejected) continue;
+            foreach (bool high in (ReadOnlySpan<bool>)[false, true])
+            {
+                var point = box.Select(a => Point(high ? a.Max : a.Min)).ToArray();
+                if (rules.All(rule => rule.Test(point) == Point(1))) return point.Select(a => a.Min).ToArray();
+            }
+            if (split < 0) throw new InvalidOperationException("Inconclusive evaluation.");
+            var axis = box[split];
+            int mid = axis.Min + (int)(((long)axis.Max - axis.Min) / 2);
+            var upper = box.ToArray();
+            upper[split] = new(mid + 1, axis.Max);
+            box[split] = new(axis.Min, mid);
+            pending.Push(upper);
+            pending.Push(box);
+        }
+        return null;
+    }
+
+    Rule[] Conflict(Rule[] rules, bool minimum)
+    {
+        // If deleting a rule admits a witness, that witness still works
+        // without the rule after any other deletions. One pass is sufficient.
+        var core = rules;
+        foreach (var rule in rules)
+        {
+            var less = core.Where(r => r != rule).ToArray();
+            if (Find(less) == null) core = less;
+        }
+        if (minimum)
+            for (int size = 1; size < core.Length; size++)
+                foreach (var subset in Subsets(rules, size))
+                    if (Find(subset) == null) return subset;
+        return core;
+    }
+
+    static IEnumerable<Rule[]> Subsets(Rule[] rules, int size)
+    {
+        var subset = new Rule[size];
+        return Next(0, 0);
+        IEnumerable<Rule[]> Next(int start, int depth)
+        {
+            if (depth == size) { yield return subset.ToArray(); yield break; }
+            for (int i = start; i <= rules.Length - size + depth; i++)
+            {
+                subset[depth] = rules[i];
+                foreach (var next in Next(i + 1, depth + 1)) yield return next;
+            }
+        }
+    }
+
+    string Show(IEnumerable<Axis> axes) =>
+        string.Join(", ", axes.Select((v, i) => $"{factory.Inputs[i].Name}={v}"));
+
+    string Replay(Rule[] all, Rule[] enabled, Rule? removed, int[] row)
+    {
+        var point = row.Select(Point).ToArray();
+        var errors = factory.Call(row.Cast<object?>().ToArray()).Errors.ToList();
+        foreach (var rule in all)
+        {
+            bool holds = rule.Range is { } bounds
+                ? row[rule.Inputs[0]] >= bounds.Min && row[rule.Inputs[0]] <= bounds.Max
+                : (bool)rule.Method!.Invoke(null, rule.Inputs.Select(i => (object)row[i]).ToArray())!;
+            if (!holds)
+            {
+                // Rule order in metadata need not match generator order. Match
+                // the multiset of codes with their ordered member names.
+                int index = errors.FindIndex(e => e.Code == rule.Code &&
+                    e.Members.SequenceEqual(rule.Inputs.Select(i => factory.Inputs[i].Name)));
+                if (index < 0) throw new InvalidOperationException($"Missing violation for {rule.Name}.");
+                errors.RemoveAt(index);
+            }
+            if (rule.Test(point) != Point(holds ? 1 : 0) || (!holds && enabled.Contains(rule)) ||
+                (holds && removed == rule)) throw new InvalidOperationException($"Replay failed for {rule.Name}.");
+        }
+        if (errors.Count != 0)
+            throw new InvalidOperationException("TryCreate disagrees with the declared rules.");
+        return Show(point);
+    }
+
+    int Report(bool minimum)
+    {
+        var rules = ReadRules().ToArray();
+        if (rules.Length is 0 or > 128 || rules.Select(r => r.Name).Distinct().Count() != rules.Length)
+            throw new NotSupportedException("Expected 1 to 128 distinct rule names.");
+        Console.WriteLine($"{factory.ModelName} - fixed search scope: {Show(scope)}");
+        if (Find(rules) is { } row)
+        {
+            Console.WriteLine($"Witness: {Replay(rules, rules, null, row)}");
+            Console.WriteLine($"Boxes checked: {boxes}");
+            return 0;
+        }
+        // Tautologies in the fixed scope cannot occur in any minimal conflict.
+        var core = Conflict(rules.Where(r => r.Test(scope) != Point(1)).ToArray(), minimum);
+        var examples = new List<string>();
+        foreach (var rule in core)
+        {
+            var less = core.Where(r => r != rule).ToArray();
+            var witness = Find(less) ?? throw new InvalidOperationException("Conflict could not be confirmed.");
+            examples.Add($"Without {rule.Name}: {Replay(rules, less, rule, witness)}");
+        }
+        Console.WriteLine(minimum ? "Minimum cardinality in this scope." : "Inclusion-minimal in this scope.");
+        Console.WriteLine($"Conflict: {string.Join(", ", core.Select(r => r.Name))}");
+        Console.WriteLine("Examples satisfy only the remaining rules of the conflict. Other rules may fail.");
+        foreach (string example in examples) Console.WriteLine(example);
+        Console.WriteLine($"Boxes checked: {boxes}");
+        return 1;
     }
 }
