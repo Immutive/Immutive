@@ -39,12 +39,17 @@ internal static class Interruption
         instance.Handle(new Emergency());
         instance.TryRead(out _);
         instance.Handle(new Stopped(1));
-        instance.Handle(new Reset());
-        instance.Handle(new StartRequested(2));
+        instance.Handle(new Reset(1));
+        instance.Handle(new StartRequested(2, 1));
         if (instance.Handle(new Started(1)).Accepted || instance.Handle(new Stopped(1)).Accepted ||
-            instance.Snapshot.State != new Drive(Mode.Starting, 2) ||
+            instance.Snapshot.State != new Drive(Mode.Starting, 2, 1) ||
             !instance.Handle(new Started(2)).Accepted || instance.Handle(new Started(2)).Accepted)
             throw new Exception("Old or duplicated receipt changed a newer generation");
+        instance.Handle(new Emergency());
+        if (instance.Handle(new Stopped(1)).Accepted ||
+            instance.Snapshot.State != new Drive(Mode.Stopping, 2, 2) ||
+            !instance.Handle(new Stopped(2)).Accepted || instance.Handle(new Stopped(2)).Accepted)
+            throw new Exception("Old stop receipt cleared a newer pending stop");
     }
 
     private static async Task PausedStart(int workers, bool protect, CancellationToken token)
@@ -115,7 +120,7 @@ internal static class Interruption
             {
                 if (machine.Snapshot.Version != 1 || machine.TryRead(out _)) throw new Exception("After stop");
             }
-            else if (machine.Snapshot != new Snapshot<Drive>(2, new(Mode.Stopping, 1)) ||
+            else if (machine.Snapshot != new Snapshot<Drive>(2, new(Mode.Stopping, 1, 1)) ||
                 !machine.TryRead(out var a) || a.Version != 1 || a.Commands.Single() != new MotorCommand(Motion.Start, 1) ||
                 !machine.TryRead(out var b) || b.Version != 2 || b.Commands.Single() != new MotorCommand(Motion.Stop, 1) ||
                 machine.TryRead(out _)) throw new Exception("Torn or reordered update");
@@ -126,6 +131,8 @@ internal static class Interruption
             var instance = DriveControl.Machine.CreateInstance();
             instance.Handle(startFirst ? new StartRequested(1) : new Emergency());
             instance.Handle(startFirst ? new Emergency() : new StartRequested(1));
+            if (instance.Snapshot.State.Mode != (startFirst ? Mode.Stopping : Mode.Latched))
+                throw new Exception("Wrong winner");
             Check(instance);
         }
         Console.WriteLine($"Start/emergency: {n} barrier races matched a legal order; both orders forced separately.");

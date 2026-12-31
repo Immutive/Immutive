@@ -10,8 +10,8 @@ namespace Trial;
 internal static class Plant
 {
     private enum Slot : byte { None, Queued, Executing, Reply, Answered, Lost, Suppressed }
-    private enum What { Start1, Start2, Emergency, Reset, Take, Apply, Deliver, Lose }
-    private enum Defect { None, IgnoreIdleStop, IgnoreTicket }
+    private enum What { Start1, Start2, Restart1, Restart2, Emergency, Reset1, Take, Apply, Deliver, Lose }
+    private enum Defect { None, IgnoreIdleStop, IgnoreTicket, IgnoreStopTicket, IgnoreTrip }
     private readonly record struct Move(What Op, int Index = -1)
     {
         public override string ToString() => Index < 0 ? Op.ToString() :
@@ -38,7 +38,7 @@ internal static class Plant
     private static Move[] Alphabet(Options o)
     {
         var actions = new List<Move> { new(What.Start1), new(What.Start2), new(What.Emergency),
-            new(What.Reset), new(What.Take) };
+            new(What.Restart1), new(What.Restart2), new(What.Reset1), new(What.Take) };
         for (int i = 0; i < 4; ++i)
         {
             if (!o.OmitApply) actions.Add(new(What.Apply, i));
@@ -59,12 +59,20 @@ internal static class Plant
         var actual = DriveControl.Machine.Step(w.Host, input);
         if (o.Bug == Defect.IgnoreTicket && input is Started && w.Host.Mode == Mode.Starting)
             actual = DriveControl.Machine.Step(w.Host, new Started(w.Host.Ticket));
+        if (o.Bug == Defect.IgnoreStopTicket && input is Stopped && w.Host.Mode == Mode.Stopping)
+            actual = DriveControl.Machine.Step(w.Host, new Stopped(w.Host.Ticket));
+        if (o.Bug == Defect.IgnoreTrip && input is Reset && w.Host.Mode == Mode.Latched)
+            actual = DriveControl.Machine.Step(w.Host, new Reset(w.Host.Trip));
         if (!actual.Accepted)
         {
             if (actual.State != w.Host || !actual.Commands.IsEmpty) throw new Exception("Refusal changed state");
             return w;
         }
-        if (input is Started ack && ack.Ticket != w.Host.Ticket) w = w with { WrongAck = true };
+        if (input is Started ack && ack.Ticket != w.Host.Ticket ||
+            input is Stopped stop && stop.Ticket != w.Host.Ticket ||
+            input is Reset clear && clear.Trip != w.Host.Trip ||
+            input is StartRequested request && request.Trip != w.Host.Trip)
+            w = w with { WrongAck = true };
         if (input is Reset) w = w with { Tripped = false };
         foreach (var command in actual.Commands)
         {
@@ -85,8 +93,11 @@ internal static class Plant
         {
             case What.Start1: return Input(w, new StartRequested(1), o);
             case What.Start2: return Input(w, new StartRequested(2), o);
-            case What.Emergency: return Input(w, new Emergency(), o);
-            case What.Reset: return Input(w, new Reset(), o);
+            case What.Restart1: return Input(w, new StartRequested(1, 1), o);
+            case What.Restart2: return Input(w, new StartRequested(2, 1), o);
+            // At most two emergency incidents; only the first has a reset in this alphabet.
+            case What.Emergency: return w.Host.Trip == 2 ? w : Input(w, new Emergency(), o);
+            case What.Reset1: return Input(w, new Reset(1), o);
             case What.Take:
                 int busy = 0, first = -1;
                 for (int k = 0; k < 4; k++)
@@ -157,6 +168,14 @@ internal static class Plant
         }
         if (software.Verdict != host || physical.Verdict != actuator || progress.Verdict != stopPath ||
             graph.IsComplete != (host != Inconclusive)) throw new Exception($"Unexpected verdict: {name}");
+        if (name == "reference")
+        {
+            // This is strictly stronger than PlantSafe and intentionally fails.
+            var instant = graph.EveryStep((w, a, result) =>
+                !(w.Tripped && w.Active == 0 && result.State.Active != 0));
+            if (instant.Verdict != Violated) throw new Exception("Missed post-emergency application");
+            Console.WriteLine($"  Immediate inhibition is false: {string.Join(" -> ", instant.Trace)}");
+        }
         if (name == "reference" && graph.CanReach(w =>
             w.Host.Mode == Mode.Latched && w.S1 == Slot.Executing).Verdict != Satisfied)
             throw new Exception("Missing overlap");
@@ -167,6 +186,8 @@ internal static class Plant
         Check("reference", new(), Satisfied, Satisfied, Satisfied);
         Check("ignore idle emergency", new(Bug: Defect.IgnoreIdleStop), Violated, Satisfied, Violated);
         Check("ignore ticket", new(Bug: Defect.IgnoreTicket), Violated, Violated, Satisfied);
+        Check("ignore stop ticket", new(Bug: Defect.IgnoreStopTicket), Violated, Violated, Satisfied);
+        Check("ignore trip", new(Bug: Defect.IgnoreTrip), Violated, Satisfied, Violated);
         Check("no receiver cutoff", new(Fence: false), Satisfied, Violated, Satisfied);
         Check("one blocked worker", new(Workers: 1, FreezeStart1: true), Satisfied, Satisfied, Violated);
         Check("two workers, first start blocked", new(FreezeStart1: true), Satisfied, Satisfied, Satisfied);

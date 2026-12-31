@@ -6,7 +6,8 @@ namespace Trial;
 public readonly record struct Snapshot<S>(long Version, S State) where S : notnull;
 public readonly record struct Receipt<S>(long Version, S State, string? Error) where S : notnull
 {
-    public bool Accepted => Error is null;
+    private readonly bool initialized = true;
+    public bool Accepted => initialized && Error is null;
 }
 public readonly record struct Batch<C>(long Version, ImmutableArray<C> Commands) where C : notnull;
 

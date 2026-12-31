@@ -33,7 +33,8 @@ public readonly struct Transition<S,C> where S : notnull where C : notnull
 public readonly record struct Step<S,C>(S State, ImmutableArray<C> Commands, string? Error)
     where S : notnull where C : notnull
 {
-    public bool Accepted => Error is null;
+    private readonly bool initialized = true;
+    public bool Accepted => initialized && Error is null;
 }
 
 // A definition is safe to share if the functions are pure and its data is deeply immutable.
