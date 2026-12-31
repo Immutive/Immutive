@@ -1,0 +1,30 @@
+net10.0 round=1
+  Total generator execution time: 2.105 seconds.
+     0.953   45      Immutive.StructuralView.Generator.StructureSchemaGenerator
+Optics.Station.Editing.g.cs 3379 bytes
+Optics.Station.StructureSchema.g.cs 7144 bytes
+net10.0 round=2
+  Total generator execution time: 2.030 seconds.
+     0.852   41      Immutive.StructuralView.Generator.StructureSchemaGenerator
+Optics.Station.Editing.g.cs 3379 bytes
+Optics.Station.StructureSchema.g.cs 7144 bytes
+net10.0 round=3
+  Total generator execution time: 2.271 seconds.
+     1.022   45      Immutive.StructuralView.Generator.StructureSchemaGenerator
+Optics.Station.Editing.g.cs 3379 bytes
+Optics.Station.StructureSchema.g.cs 7144 bytes
+net11.0 round=1
+  Total generator execution time: 1.249 seconds.
+     0.770   61      Immutive.StructuralView.Generator.StructureSchemaGenerator
+Optics.Station.Editing.g.cs 3379 bytes
+Optics.Station.StructureSchema.g.cs 7144 bytes
+net11.0 round=2
+  Total generator execution time: 1.281 seconds.
+     0.743   57      Immutive.StructuralView.Generator.StructureSchemaGenerator
+Optics.Station.Editing.g.cs 3379 bytes
+Optics.Station.StructureSchema.g.cs 7144 bytes
+net11.0 round=3
+  Total generator execution time: 1.146 seconds.
+     0.661   57      Immutive.StructuralView.Generator.StructureSchemaGenerator
+Optics.Station.Editing.g.cs 3379 bytes
+Optics.Station.StructureSchema.g.cs 7144 bytes
