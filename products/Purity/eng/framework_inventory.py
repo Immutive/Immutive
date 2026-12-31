@@ -11,8 +11,8 @@ ROOT = Path(__file__).resolve().parents[1]
 TOOL = ROOT / "tools/FrameworkInventory"
 # Fingerprint the ordered API identities and decisions, not just the totals.
 PACKS = {
-    "10.0.16": "e7d5a63f7c4b5083a17dc4fe6f7762ca636b29d2c37d8525c2c6046fd072966b",
-    "11.0.1": "6302a1ca5da1c61726e20045d5d532d5ac3eabe23e939a6c13267d98145531a0",
+    "10.0.16": "15534a310c0af07543b3466ccefcdf60868591fbbffb1b8ab4d8ef5688b5104d",
+    "11.0.1": "79c6f5546412db5eb70480fdc1811f97d6b8952bf28119b75258aa2b3197aa93",
 }
 CATEGORIES = ("Pure", "Impure", "Conditional", "Unknown")
 

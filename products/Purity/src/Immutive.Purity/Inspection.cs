@@ -602,6 +602,11 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     {
         switch (op)
         {
+            // The catalog already classified this null literal for the exact overload.
+            case IConversionOperation { OperatorMethod: null, Operand: ILiteralOperation { Type: null,
+                ConstantValue: { HasValue: true, Value: null } },
+                Parent: IArgumentOperation { Parent: IInvocationOperation call } }
+                when FrameworkCatalog.Lookup(compilation, call.TargetMethod) == FrameworkRule.Provider:
             case IConversionOperation when limitedReads?.Contains(op) == true && NullLiteral(op):
             case IConversionOperation { OperatorMethod: null, Type.SpecialType: SpecialType.System_String,
                 Operand: ILiteralOperation { Type: null, ConstantValue: { HasValue: true, Value: null } } }:

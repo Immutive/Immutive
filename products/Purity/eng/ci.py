@@ -42,6 +42,9 @@ static class Rules
     [Pure] public static long Wide(uint n) => System.Convert.ToInt64(n);
     [Pure] public static int Narrow(long n) => System.Convert.ToInt32(n);
     [Pure] public static long Memory() => System.GC.GetAllocatedBytesForCurrentThread();
+    [Pure] public static string AmbientNull() => "i".ToUpper(null);
+    [Pure] public static char RejectNull() => char.ToUpper('i', null!);
+    [Pure] public static string InvalidIndex() => "x".Remove(-1);
     [Pure] public static int Cores() => System.Environment.ProcessorCount;
     [Pure] public static long FileTime(string path) => System.IO.File.GetLastWriteTimeUtc(path).Ticks;
     [Pure] public static bool Match(string a, string b) => string.Equals(a, b, System.StringComparison.Ordinal);
@@ -486,6 +489,8 @@ def consume(package, root, sdk, framework, examples):
     defaults = [("Invoice.Tax", "PURE001", "warning"), ("Rules.Cost", "PURE002", "note"),
                 ("Rules.Eager", "PURE002", "note"), ("Rules.Unverified", "PURE003", "warning"),
                 ("Rules.Clock", "PURE001", "warning"), ("Rules.Name", "PURE001", "warning"),
+                ("Rules.AmbientNull", "PURE001", "warning"), ("Rules.RejectNull", "PURE002", "note"),
+                ("Rules.InvalidIndex", "PURE002", "note"),
                 ("Rules.Narrow", "PURE002", "note"), ("Rules.Memory", "PURE001", "warning"),
                 ("Rules.Prefix", "PURE001", "warning"), ("Rules.Number", "PURE001", "warning"),
                 ("Rules.Cores", "PURE001", "warning"), ("Rules.FileTime", "PURE001", "warning"),

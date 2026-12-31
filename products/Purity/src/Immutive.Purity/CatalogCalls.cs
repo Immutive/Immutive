@@ -64,7 +64,9 @@ internal sealed partial class Inspection
                 var provider = Argument(call, p.Length - 1);
                 if (provider?.ConstantValue is { HasValue: true, Value: null })
                 {
-                    if (method.Name is "StartsWith" or "EndsWith") goto case FrameworkRule.Culture;
+                    // String falls back to CurrentCulture. Char throws instead.
+                    if (method.ContainingType.SpecialType == SpecialType.System_String)
+                        goto case FrameworkRule.Culture;
                     return MayFail(call, "culture may be null");
                 }
                 if (provider is not IPropertyReferenceOperation read || !IsInvariant(read)) return false;

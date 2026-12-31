@@ -282,7 +282,8 @@ internal static class FrameworkCatalog
         Methods(s, text, "Replace", s, s, mode);
         Methods(s, text, "StartsWith EndsWith IndexOf LastIndexOf Equals Contains", s, mode);
         Methods(s, text, "Contains IndexOf", c, mode);
-        Methods(s, text, "PadLeft PadRight Remove", i);
+        Methods(s, text, "PadLeft PadRight", i);
+        Methods(s, risk, "Remove", i);
         Methods(s, text, "PadLeft PadRight", i, c);
         Methods(s, risk, "IndexOf LastIndexOf", c, i);
         Methods(s, risk, "IndexOf LastIndexOf", c, i, i);

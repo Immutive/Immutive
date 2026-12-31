@@ -667,7 +667,7 @@ public static class Shipping
 
 ### From 1.1.0-alpha.1 to 1.1.0-alpha.2
 
-A call such as `"i".ToUpper()` depends on the current culture. The same input yields `I` in English and `İ` in Turkish. For identifiers use ordinal comparison. For text requiring linguistic rules choose the intended culture. `StringComparison.InvariantCultureIgnoreCase` applies fixed linguistic rules, while `OrdinalIgnoreCase` compares without linguistic sorting. Invariant rules can still vary between runtime or globalization data versions. A user interface may legitimately need current culture. Keep that decision at the boundary and pass the result into the calculation.
+A call such as `"i".ToUpper()` depends on the current culture. The same input yields `I` in English and `İ` in Turkish. For identifiers use ordinal comparison. For text requiring linguistic rules choose the intended culture. `StringComparison.InvariantCultureIgnoreCase` applies fixed linguistic rules, while `OrdinalIgnoreCase` compares without linguistic sorting. Invariant rules can still vary between runtime or globalization data versions. Passing `null` to `"i".ToUpper(null)` also selects the current culture. The similar call `char.ToUpper('i', null)` throws instead. A user interface may legitimately need current culture. Keep that decision at the boundary and pass the result into the calculation.
 
 The catalog recognizes more conversions, bit reinterpretations, math functions, string searches and casing with `CultureInfo.InvariantCulture`. `Convert.ToInt64(uint)` is safe, while `Convert.ToInt32(long)` can overflow (PURE002). The default representation of a nonnegative integer constant needs no sign. Negative constants can use the current negative sign (PURE001). An unknown signed value may still yield PURE003. Review new warnings for ambient state such as `GC.GetAllocatedBytesForCurrentThread()` before treating warnings as errors. Existing attributes and severities are unchanged.
 
@@ -677,8 +677,8 @@ From `products/Purity` with SDKs 10.0.405 and 11.0.101 installed in one location
 
 | Microsoft.NETCore.App.Ref | Assemblies | Members | Pure | Impure | Conditional | Unknown |
 |---|---:|---:|---:|---:|---:|---:|
-| 10.0.16 | 167 | 52,442 | 680 | 397 | 198 | 51,167 |
-| 11.0.1 | 176 | 56,427 | 680 | 397 | 200 | 55,150 |
+| 10.0.16 | 167 | 52,442 | 681 | 397 | 197 | 51,167 |
+| 11.0.1 | 176 | 56,427 | 681 | 397 | 199 | 55,150 |
 
 Each public declaration on a public type counts once per assembly, including constructors, operators, fields and events. Accessors count with the property or event. Implicit members, types themselves, inherited copies and packages outside these packs are excluded. Pure includes calls that may throw. Conditional rules inspect the receiver, arguments or exception conditions. Unknown means no catalog entry. Other analyses such as LINQ, calendar values and local builders can still recognize those calls. Counts describe the dictionary, not the success rate on application code.
 

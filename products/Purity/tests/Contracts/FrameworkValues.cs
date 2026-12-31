@@ -43,6 +43,13 @@ internal static class FrameworkValues
         await Check("bool F(int x) => int.IsOddInteger(x) && int.IsPositive(x);");
         await Check("bool F(uint x) => uint.IsPow2(x);");
         await Check("uint F(uint x) => uint.RotateLeft(x, Environment.ProcessorCount);", effect);
+        await Check("string F() => \"i\".ToUpper(null);", effect);
+        await Check("string F() => \"I\".ToLower(null);", effect);
+        await Check("char F() => char.ToUpper('i', null);", risk);
+        await Check("char F() => char.ToLower('I', null);", risk);
+        await Check("string F() => \"x\".Remove(-1);", risk);
+        await Check("string F(string s, int start) => s.Remove(start);", risk);
+        await Check("string F() => \"x\".Remove(Environment.TickCount);", effect);
         await Check("int F(int x) => Math.Sign(x);");
         await Check("int F(float x) => Math.Sign(x);", risk);
         await Check("float F(float x) => Math.Abs(x);");
