@@ -27,6 +27,15 @@
 .examples .app-name{display:block;margin-bottom:var(--space-1);font-weight:var(--medium)}
 .examples .start-links .button{min-width:9rem}
 .chooser h2{margin-bottom:var(--space-2)}
+.dev-jump{font-size:var(--label);margin-bottom:var(--space-2)}
+.development{margin-block:var(--space-6);line-height:var(--reading)}
+.development nav{margin-bottom:var(--space-6)}
+.development .projects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));column-gap:var(--space-6)}
+.projects article{display:flex;flex-direction:column;border-top:var(--border);padding:var(--space-5) var(--space-2)}
+.projects article:target{background:var(--soft)}
+.projects h3{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.projects p{font-size:var(--label);margin:var(--space-2) 0;flex:1}
+.projects .start-links{margin:0;font-size:var(--label)}
 .task{display:grid;position:relative;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--space-5);border-bottom:var(--border);padding:18px var(--space-2)}
 .task-icon{color:var(--blue)}
 .task p,.together{font-size:15px;line-height:1.7}
@@ -61,6 +70,8 @@
 .product>h2{font-size:20px;margin:var(--space-4) 0 var(--space-2)}
 .product p,.product .notice{line-height:var(--reading)}
 .product .preview,.product .notice{margin-block:var(--space-5)}
+.reference>pre{margin-block:var(--space-4);padding:var(--space-4);border-radius:var(--radius-lg)}
+.reference .source-file pre{padding:var(--space-1) 0 var(--space-2)}
 .product pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .product-name{font-size:17px;font-weight:600;padding-left:var(--space-4);border-left:var(--border);margin-left:-1vw}
 .bar:has(#version){column-gap:min(2vw,var(--space-8))}

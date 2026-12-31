@@ -81,7 +81,7 @@ def adapt(site, commit):
         path.write_text(text, encoding="utf-8")
     for lang in ("", "ja"):
         home = (site / lang / "index.html").read_text(encoding="utf-8")
-        for folder in ("", "StructuralView/", "Invariants/", "ValueCollections/", "Immutability/"):
+        for folder in ("", "StructuralView/", "Invariants/", "ValueCollections/", "Immutability/", "Purity/"):
             url = PORTAL + folder + ("ja/" if lang else "")
             if f'href="{url}"' not in home:
                 raise ValueError(f"Missing project navigation to {url}")

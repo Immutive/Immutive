@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Deployment and recovery](../docs/pages-route.md) · [Design system (Japanese)](../design/README.md) · [Integration CI](../.github/workflows/integration.yml)
 
-Build the bilingual index and four product sites under `/Immutive/`. Keep deployable files separate from candidate reports. These local commands do not publish anything.
+Build the bilingual index and five product sites under `/Immutive/`. Keep deployable files separate from candidate reports. These local commands do not publish anything.
 
 | Output | Purpose |
 |---|---|
@@ -30,7 +30,7 @@ The pinned [SQLite archive](../examples/BusinessDataManagement/storage.ja.md) is
 
 ## Reproduce the Pages build
 
-After a normal product tag workflow publishes and checks its downloads, or when you run integration manually on main, CI rebuilds all four sites and deploys through GitHub Actions after verification. PRs never deploy. A main push builds and deploys only when a site is affected, including changes since the last saved site.
+After a normal product tag workflow publishes and checks its downloads, or when you run integration manually on main, CI rebuilds all five sites and deploys through GitHub Actions after verification. PRs never deploy. A main push builds and deploys only when a site is affected, including changes since the last saved site.
 
 Run from a clean checkout at the intended commit with full history and all tags. Use GitHub CLI, Python 3.12, .NET SDKs 10.0.405 and 11.0.101, Chromium and a Japanese font. Use fresh output paths except for the release cache.
 
@@ -61,7 +61,7 @@ For the nine releases from before the monorepo, find the product tag (for exampl
 
 After the live checks pass, [store.py](store.py) saves the complete site on `gh-pages` as a single parentless commit. It checks the current main SHA and uses a lease on the previous branch tip to avoid overwriting concurrent updates. In `portal.json`, `commit` identifies the assembly, `nextCommits` records the source commit for each product’s `next/` tree and `releases` maps exact versions to tag commits. Keep all release tags and source history.
 
-For example, to rebuild Immutability alone, first obtain a fresh `artifacts/releases.json` as above. The [CI planner](../eng/integration_inputs.py) checks that the saved and live manifests match, the recorded commits are ancestors of HEAD and no inputs to the other three sites have changed. Fetch the latest `origin/gh-pages` and check these conditions before running the example locally. A first build or a shared change calls for the full build above.
+For example, to rebuild Immutability alone, first obtain a fresh `artifacts/releases.json` as above. The [CI planner](../eng/integration_inputs.py) checks that the saved and live manifests match, the recorded commits are ancestors of HEAD and no inputs to the other four sites have changed. Fetch the latest `origin/gh-pages` and check these conditions before running the example locally. A first build or a shared change calls for the full build above.
 
 ```sh
 set -eu
@@ -69,7 +69,7 @@ lease=$(git rev-parse --verify refs/remotes/origin/gh-pages)
 LEASE="$lease" python3 -B eng/integration_inputs.py --extract
 env -u GH_TOKEN -u GITHUB_TOKEN python3 -B portal/site.py build \
   --reuse-site artifacts/reused --reuse-product StructuralView \
-  --reuse-product Invariants --reuse-product ValueCollections \
+  --reuse-product Invariants --reuse-product ValueCollections --reuse-product Purity \
   --cache artifacts/released --releases artifacts/releases.json --output artifacts/partial
 python3 -B portal/production.py verify artifacts/partial --commit "$(git rev-parse HEAD)"
 ```

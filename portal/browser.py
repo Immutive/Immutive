@@ -12,7 +12,7 @@ from urllib.parse import urljoin, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from assemble import Links, PRODUCTS, entry_routes, read, report_targets, verify
-from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, has_sv, prefix, stage as channel
+from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, development, has_sv, prefix, stage as channel
 from live import PROJECT_URL
 from status_browser import check_status
 from factory_browser import check_factory
@@ -85,7 +85,7 @@ def check_page(page, lang, screens, name):
         raise AssertionError(f"{page.url} overflows viewport by {extra}px")
     if screens:
         page.screenshot(path=screens / f"{name}-{lang}-{page.viewport_size['width']}.png",
-                        full_page=name != "api", animations="disabled")
+                        full_page=name not in ("api", "Purity-guide"), animations="disabled")
 
 
 def check_navigation(page):
@@ -173,6 +173,11 @@ def check_portal(page, base, root, lang, screens):
     page.goto(home)
     check_page(page, lang, screens, "home")
     check_navigation(page)
+    page.locator('a[href="#development"]').click()
+    expect(page.locator("#development")).to_be_in_viewport()
+    expect(page.locator(".development nav a")).to_have_text(list(PRODUCTS))
+    expect(page.locator(".projects article")).to_have_count(len(development(lang)))
+    page.goto(home)
     if (root / "examples/configuration-editor/index.html").is_file():
         check_examples(page, base, home, lang, screens)
     if (root / "examples/factory-simulator/index.html").is_file():
@@ -195,7 +200,21 @@ def check_portal(page, base, root, lang, screens):
         if urljoin(page.url, switcher.get_attribute("href")) not in (sv + locale, PROJECT_SV + locale):
             raise AssertionError(f"{product} changed the StructuralView destination")
         original = page.url
-        if product == "ValueCollections":
+        if product == "Purity":
+            expect(page.locator("article")).to_contain_text("DateTime.Today")
+            for section, route in (("api/", "./api/"), ("guide/", "../guide/")):
+                # The shared deferred script collapses the initially open navigation on small screens.
+                mobile = page.viewport_size["width"] in (390, 768)
+                expect(page.locator(".sidebar details")).to_have_js_property("open", not mobile)
+                if mobile:
+                    page.locator(".sidebar summary").click()
+                page.locator(f'.sidebar a[href="{route}"]').click()
+                check_versions(page, root, base, product, lang, section)
+                check_reference(page, lang, screens, "Purity-" + section[:-1])
+                if section == "api/":
+                    expect(page.locator("article")).to_contain_text("PURE006")
+            check_quality(page, original, lang)
+        elif product == "ValueCollections":
             page.locator('.start-links a[href="api/"]').click()
             check_versions(page, root, base, product, lang, "api/")
             check_reference(page, lang, screens, "api")
@@ -449,6 +468,16 @@ def check_search(page, base, root, lang, screens):
         query.fill("Playground")
         current = read(root / "StructuralView/versions.json")["versions"][0]
         expect(hits.first).to_have_attribute("href", base + "StructuralView/" + prefix(current) + locale + "playground/")
+    for name, kind in (("Axes", "dev"), ("RollingStatistics", "preview")):
+        query.fill(name)
+        stage.select_option(kind)
+        expect(hits.first).to_have_attribute("href", home + "#" + name)
+    query.fill("PURE001")
+    versions = read(root / "Purity/versions.json")["versions"]
+    for kind in {channel(version) for version in versions}:
+        stage.select_option(kind)
+        version = next(v for v in versions if channel(v) == kind)
+        expect(hits.first).to_have_attribute("href", base + "Purity/" + prefix(version) + locale + "api/")
     query.fill("ＩＭＭ００２")
     versions = read(root / "Immutability/versions.json")["versions"]
     for kind in ("all", "stable", "preview", "dev"):
@@ -651,7 +680,7 @@ def run(root, screens, published=False, candidates=False):
                 if width == 1280 and not candidates:
                     check_aliases(page, base, root)
                 if not candidates and (root / "status/ja/index.html").is_file():
-                    check_status(page, base, screens, PRODUCTS)
+                    check_status(page, base, screens, (*PRODUCTS, *development("ja")))
                 if errors:
                     raise AssertionError(errors)
                 page.close()

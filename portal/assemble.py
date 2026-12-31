@@ -14,7 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 import example_apps
 from views import PRODUCTS, render
-from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, prefix, stage
+from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, development, development_channel, prefix, stage
 from releases_index import catalog, route
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -89,6 +89,8 @@ def check_links(root, files, base="/", *, with_product=False):
             require(key in files, f"Missing {key}")
             rows = read(root / key)
             app_urls = set(example_apps.routes(root, lang).values())
+            local_guides = {("ja/" if lang == "ja" else "") + "#" + name: development_channel(name)
+                            for name in development(lang)}
             require(rows and isinstance(rows, list), "Empty search data")
             for row in rows:
                 require(isinstance(row, list) and len(row) == 5 and all(isinstance(v, str) for v in row),
@@ -101,6 +103,8 @@ def check_links(root, files, base="/", *, with_product=False):
                 if channel == "archive":
                     require(target == "ValueCollections/" + ("ja/" if lang == "ja" else "") + "report/",
                             "Unexpected archived report")
+                elif target in local_guides:
+                    require(channel == local_guides[target], "Wrong development guide channel")
                 elif target == QUALITY_POLICY or target in app_urls:
                     require(channel == "dev", "Only main includes site policy and example apps")
                 elif channel != "candidate":
@@ -228,8 +232,10 @@ def assemble_sv(site, archive):
 def entry_routes(name):
     for locale in ("", "ja/"):
         yield locale
-        if name == "ValueCollections":
+        if name in ("ValueCollections", "Purity"):
             yield locale + "api/"
+        if name == "Purity":
+            yield locale + "guide/"
 
 
 def redirect(name, route, target):

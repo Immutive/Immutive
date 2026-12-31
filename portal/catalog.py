@@ -19,7 +19,47 @@ NAMES = {
     "Invariants": "TryCreate GenerateInvariantFactory 不変条件 生成 不正な値 検証 construction validation",
     "ValueCollections": "IValueList ValueList 値等価性 比較 リスト 一致 Equals collections equality record",
     "Immutability": "Immutable IMM001 IMM002 可変性 可変状態 不変性 診断 ビルド 警告 エラー analyzer mutable state build error",
+    "Purity": "Pure PureByDefault C# Roslyn 隠れた入力 時計 時刻 副作用 hidden inputs clock side effects analyzer",
 }
+
+
+def development(lang):
+    """Products with a bilingual source guide but no versioned Pages tree."""
+    def t(ja, en):
+        return ja if lang == "ja" else en
+
+    source = t("ソースのみ", "Source only")
+    return {
+        "Axes": (source, t("規則的な座標と記録した座標を検索する",
+                           "Search a grid or a sequence of recorded positions"),
+                 t("時刻を補正して間隔が変わっても、指定時刻以降の最初のフレームを探せます。",
+                   "Find the first frame at or after a timestamp, even when a correction changes the spacing.")),
+        "Interning": (source, t("同じ内容のレコードと子要素を共有する", "Share repeated records and their children"),
+                      t("小数の桁数などの違いを保ちながら、取り込み単位で重複するデータを共有します。",
+                        "Share equal values within one import while preserving differences such as decimal scale.")),
+        "Memoization": (source, t("同じ入力の計算結果を再利用する", "Reuse calculations for matching inputs"),
+                        t("不変な入力をどう比較し、いつまで結果を保持するかを選べます。",
+                          "Choose how to compare immutable inputs and how long to keep each result.")),
+        "Optimize": (t("ローカル β 版", "Local beta"),
+                     t("不変リストを編集した後も合計を再利用する", "Reuse totals after editing an immutable list"),
+                     t("対応する LINQ の整数集計では、1件の変更に合わせて合計を更新できます。",
+                       "For supported LINQ sums of integers, update the total after a single edit.")),
+        "StateMachines": (t("ローカル検証用", "Local testing"),
+                          t("外部操作の応答が途切れても処理を再開する", "Recover after a lost response"),
+                          t("状態の変更を C# で一度定義し、操作を再送できる条件を確認してから復旧します。",
+                            "Define state transitions once in C# and check when an external operation can be retried.")),
+        "RollingStatistics": (description(lang, ROLLING_PREVIEW),
+                              t("直近の測定値から統計を更新する", "Track statistics for a moving window"),
+                              t("測定値を追加するたびに、平均、標本分散、最小値、最大値を取得できます。",
+                                "Read the mean, sample variance, minimum and maximum as each measurement arrives.")),
+    }
+
+
+ROLLING_PREVIEW = "1.0.0-alpha.1"
+
+
+def development_channel(name):
+    return "preview" if name == "RollingStatistics" else "dev"
 
 
 def localized(path, ja):
@@ -90,8 +130,19 @@ def write_catalog(site, lang, info, versions, apps):
             if name != "StructuralView" and 'id="quality"' in (site / path / "index.html").read_text(encoding="utf-8"):
                 add(name + (" の品質評価と制約" if ja else " quality and limitations"), group,
                     stage(version), path + "#quality", "quality checks limitations 品質 評価 検証 制約")
+            if name == "Purity":
+                add("Purity · " + ("属性と診断" if ja else "Attributes and diagnostics"), group,
+                    stage(version), path + "api/", "API Pure Impure PureByDefault AssumePure AssumePureWhen "
+                    "PURE001 PURE002 PURE003 PURE004 PURE005 PURE006 editorconfig")
+                add("Purity · " + ("実行例と検査の限界" if ja else "Examples and analysis limits"), group,
+                    stage(version), path + "guide/", "LINQ lambda ラムダ 例外 スタックトレース 条件 "
+                    "exceptions stack traces generics DateTime Invariants Immutability")
             if name == "ValueCollections":
                 add("ValueCollections API", group, stage(version), path + "api/", NAMES[name])
+
+    for name, (label, purpose, detail) in development(lang).items():
+        add(name + " · " + purpose, "Immutive." + name + " · " + label, development_channel(name),
+            locale + "#" + name, detail)
 
     add("品質保証方針" if ja else "Quality policy", "Immutive", "dev", QUALITY_POLICY, "quality policy 品質保証方針")
     for name, url in apps.items():

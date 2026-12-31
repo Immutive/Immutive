@@ -18,7 +18,7 @@ def product_source(commit, view="blob"):
 def products(lang):
     locale = "ja/" if lang == "ja" else ""
     return {"Immutive": PORTAL + locale, **{name: PORTAL + name + "/" + locale
-            for name in ("StructuralView", "Invariants", "ValueCollections", "Immutability")}}
+            for name in ("StructuralView", "Invariants", "ValueCollections", "Immutability", "Purity")}}
 
 
 def dress_report(path, revision):

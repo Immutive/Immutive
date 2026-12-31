@@ -34,6 +34,10 @@ def generate(target, name, version, commit):
                            cwd=source, check=True)
             subprocess.run([sys.executable, RELEASES, "snapshot", "--source", snapshot, "--archive", target,
                             "--version", version, "--sha", commit], cwd=ROOT, check=True)
+        elif name == "Purity" and version == "1.0.0":
+            # The first release predates its site. Read the three paired documents from the tag.
+            import purity
+            purity.render(target, version, commit, source / "products/Purity")
         else:
             subprocess.run([sys.executable, "-B", "-c",
                             "from pathlib import Path; import sys, views; "

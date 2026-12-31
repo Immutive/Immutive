@@ -116,7 +116,9 @@ def preflight(root, commit, fetch=get):
     require(previous.get("mode") in ("project-sv", "pages"), "Unknown published site")
     # The last single-product deployment had no release versions.
     old = previous["releases"] if previous["mode"] == "pages" else {SV: {}}
-    require(set(old) == (set(PRODUCTS) if previous["mode"] == "pages" else {SV}), "Incomplete previous index")
+    # Only the previous deployment may predate the addition of Purity. New builds require all sites.
+    allowed = (set(PRODUCTS), set(PRODUCTS) - {"Purity"}) if previous["mode"] == "pages" else ({SV},)
+    require(set(old) in allowed, "Incomplete previous index")
     legacy = "reports/index.html" not in previous.get("files", {})
     for name, versions in old.items():
         status, body = fetch(PROJECT_URL + name + "/versions.json")
@@ -149,7 +151,8 @@ def hosted(root, commit):
                 checks.add(name + "/" + path)
         for version in listing["versions"]:
             folder = name + "/" + prefix(version)
-            checks.update(folder + slug for slug in ("site.json", "index.html", "ja/index.html"))
+            checks.add(folder + "site.json")
+            checks.update(folder + route + "index.html" for route in entry_routes(name))
         for route in entry_routes(name):
             checks.add(name + "/" + route + "index.html")
     for lang in ("", "ja/"):

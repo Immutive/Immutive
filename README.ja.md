@@ -20,7 +20,7 @@ Immutive は、利用者が目的を安全かつ高効率に達成できるソ�
 | Invariants | 条件を満たすモデルだけを作る | [コード](products/StructuralView/src/Immutive.Invariants/) ・ [ガイド](https://immutive.github.io/Immutive/Invariants/ja/) |
 | ValueCollections | 不変コレクションを中身で比べる | [ガイド](https://immutive.github.io/Immutive/ValueCollections/ja/) ・ [API](https://immutive.github.io/Immutive/ValueCollections/ja/api/) ・ [実行例](products/ValueCollections/examples/QuickStart/) |
 | Immutability | データ構造の不変性をビルドの合格条件にする | [ガイド](https://immutive.github.io/Immutive/Immutability/ja/) ・ [診断一覧](products/Immutability/README.ja.md) ・ [試作との対応](docs/immutability-gap.md) |
-| Purity | C# の計算結果を変える隠れた入力を見つける | [使い始める](products/Purity/README.ja.md) ・ [最初の例](products/Purity/examples/FirstCheck/Program.cs) |
+| Purity | C# の計算結果を変える隠れた入力を見つける | [使い始める](https://immutive.github.io/Immutive/Purity/ja/) ・ [API](https://immutive.github.io/Immutive/Purity/ja/api/) ・ [開発版](https://immutive.github.io/Immutive/Purity/next/ja/) ・ [最初の例](products/Purity/examples/FirstCheck/Program.cs) |
 | Optimize（ローカル検証用 beta） | 不変リストの編集後に整数集計を再利用する | [ローカルで試す](products/Optimize/README.ja.md) |
 | Axes（ソースのみ） | 生成した座標も記録した座標も、補正で間隔が変わった後まで正しい位置を検索する | [ローカルで試す](products/Axes/README.ja.md) |
 | Interning（ソースのみ） | 小数の桁の違いを保ちながら、同じ構造のレコードとその子を共有する | [ローカルで試す](products/Interning/README.ja.md) |

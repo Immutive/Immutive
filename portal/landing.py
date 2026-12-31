@@ -1,4 +1,4 @@
-"""Task-oriented entry for all four libraries."""
+"""Task-oriented entry for the product libraries."""
 from html import escape
 import re
 
@@ -43,6 +43,7 @@ def task_icon(name):
         "StructuralView": '<rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/><path d="M6 8h1m-1 4h1m10-4h1m-1 8h1"/>',
         "Invariants": '<path d="M12 2 4 5v6c0 5 4 9 8 11 4-2 8-6 8-11V5ZM8 12l3 3 5-6"/>',
         "ValueCollections": '<path d="M7 4H4v16h3M17 4h3v16h-3M9 10h6m-6 4h6"/>',
+        "Purity": '<path d="M3 5h4l9 14h5m-4-4 4 4-4 4M3 19h4l3-5m4-5 2-4h5m-4-4 4 4-4 4"/>',
         "Immutability": '<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6M10 6v5m0 2v1"/>',
     }
     return ('<svg class="task-icon" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" '
@@ -66,6 +67,35 @@ def version_links(lang, name, entries, report_ids):
 <div class="version-links">{"".join(links)}</div></details>"""
 
 
+def development(lang, choices):
+    ja = lang == "ja"
+    title = "開発版を試す" if ja else "Try development builds"
+    heading = "開発中の製品" if ja else "Libraries in development"
+    readme = "README.ja.md" if ja else "README.md"
+    links = [link(url, name) for name, versions in choices.items() for url, version in versions if version == "next"]
+    entries = []
+    for name, (status, purpose, detail) in catalog.development(lang).items():
+        guide = catalog.SOURCES + name + "/" + readme
+        actions = link(guide, "導入手順" if ja else "Get started", True)
+        if name == "RollingStatistics":
+            release = catalog.REPO + "/releases/tag/rollingstatistics/v" + catalog.ROLLING_PREVIEW
+            actions += link(release, "配布物" if ja else "Downloads", True)
+        elif name == "StateMachines":
+            actions += link(catalog.SOURCES + name + "/samples/Workflows/" + readme,
+                            "実行例" if ja else "Examples", True)
+        entries.append(f"""<article id="{name}" tabindex="-1">
+<h3>{name} <span class="badge">{status}</span></h3>
+<p><strong>{purpose}</strong><br>{detail}</p><div class="start-links">{actions}</div></article>""")
+    note = ("main の内容は安定版と異なることがあります。各製品の開発版のガイドを直接開けます。" if ja else
+            "Open each library’s guide for main. Features may differ from stable releases.")
+    intro = ("ソースから試す手順と公開プレビューの入手先を GitHub で案内しています。" if ja else
+             "Follow the guides on GitHub to build from source or download a public preview.")
+    return f"""<section class="chooser development" aria-labelledby="development">
+<h2 id="development">{title}</h2><p>{note}</p>
+<nav class="start-links" aria-label="{title}">{"".join(links)}</nav>
+<h2>{heading}</h2><p>{intro}</p><div class="projects">{"".join(entries)}</div></section>"""
+
+
 def start(lang, home, other, info, products, demo, choices, apps, report_ids):
     def t(ja, en):
         return ja if lang == "ja" else en
@@ -83,8 +113,8 @@ def start(lang, home, other, info, products, demo, choices, apps, report_ids):
 {task_icon(name)}<div><h3>{escape(purpose)}</h3><p>{escape(summary)}</p></div>
 <div class="destination">{link(href, name, True)}{version_links(lang, name, choices[name], report_ids)}</div></div>""")
     archive = link("reports/", t("パッケージ別の品質評価報告書", "Package quality reports")) if report_ids is not None else ""
-    combine = t("各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。",
-                "Use each library on its own or combine them. For orders, Immutability checks the order type, Invariants keeps quantities positive, ValueCollections compares line items and StructuralView shows what changed.")
+    combine = t("各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。Purity は料金計算が現在の時刻に依存すると知らせます。",
+                "Use each library on its own or combine them. For orders, Immutability checks the order type, Invariants keeps quantities positive, ValueCollections compares line items and StructuralView shows what changed. Purity flags fee calculations that depend on the current time.")
     return f"""{header(lang, home, other, products=products, playground=demo)}
 <main class="wrap portal" id="main" tabindex="-1">
 <section class="hero">
@@ -102,9 +132,11 @@ def start(lang, home, other, info, products, demo, choices, apps, report_ids):
 <span><code>False</code> {t("2 つ目が 2 → 3","Second ID 2 → 3")}</span></div></figure>
 </section>
 <section class="chooser" id="versions" aria-labelledby="libraries"><h2 id="libraries">{t("課題から製品を選ぶ","Which library do I need?")}</h2>
+<p class="dev-jump">{link("#development", t("開発版と開発中の製品", "Development builds and libraries in progress"), True)}</p>
 {"".join(entries)}
 <p class="together">{combine}</p>
-<p>{archive}</p></section>"""
+<p>{archive}</p></section>
+{development(lang, choices)}"""
 
 
 def examples(lang, apps, rel):

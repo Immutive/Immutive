@@ -143,6 +143,9 @@ def product_info(lang):
         "Immutability": (t("不変性をビルドの合格条件にする", "Enforce immutability at build time"),
                          t("[Immutable] を付けた型に配列を追加すると、既定では警告が出ます。エラーに設定すれば、ビルドを止められます。",
                            "Adding an array to a type marked [Immutable] triggers a warning by default. Treat it as an error to stop the build.")),
+        "Purity": (t("計算結果を変える隠れた入力を見つける", "Find hidden inputs that change calculation results"),
+                   t("C# の計算が引数にない時刻や変更可能な設定を読むと、ビルド時に原因と呼び出し経路を確認できます。",
+                     "When a C# calculation reads the clock or mutable settings, see the source and call path at build time.")),
     }
 
 
@@ -188,6 +191,9 @@ def guides(site, name, lang, version, commit, rel):
 
 def render_product(site, name, version, commit, base=catalog.PROJECT):
     """Write only this product/version. Its navigation reads the current product index at runtime."""
+    if name == "Purity":
+        import purity
+        return purity.render(site, version, commit, FOLDER.parent / "products/Purity")
     if name not in EXAMPLES:
         raise ValueError(f"Not a portal product: {name}")
     branch = name + "/" + catalog.prefix(version)
@@ -272,6 +278,9 @@ def render_status(site, commit):
     rows = json.loads((FOLDER.parent / "docs/decisions.json").read_bytes())["decisions"]
     page = (source / "ja/index.html").read_text(encoding="utf-8")
     page = page.replace("{{BRAND}}", brand.logo("../../ja/")).replace("{{COMMIT}}", escape(commit))
+    page = page.replace("{{PRODUCTS}}", " ".join(PRODUCTS))
+    stages = {name: detail[0] for name, detail in catalog.development("ja").items()}
+    page = page.replace("{{DEVELOPMENT}}", escape(json.dumps(stages, ensure_ascii=False)))
     page = page.replace("{{DECISIONS}}", "\n".join(map(decision_html, rows)))
     (target / "ja/index.html").write_text(page, encoding="utf-8")
     (target / "status.css").write_text(brand.css(source / "status.css"), encoding="utf-8")

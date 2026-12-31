@@ -4,7 +4,9 @@
   const repo = "Immutive/Immutive";
   const web = "https://github.com/" + repo;
   const api = "https://api.github.com";
-  const products = ["StructuralView", "Invariants", "ValueCollections", "Immutability"];
+  const listing = document.getElementById("products").dataset;
+  const products = listing.products.split(" ");
+  const development = JSON.parse(listing.development);
   const byId = id => document.getElementById(id);
   const minute = 60000;
   const clock = new Intl.DateTimeFormat("ja-JP", {
@@ -796,8 +798,8 @@
     }
     const versions = byId("versions");
     versions.replaceChildren();
-    for (const name of products) {
-      const product = sources[name];
+    for (const name of [...products, ...Object.keys(development)]) {
+      const product = sources[name] ?? {value: development[name], failed: false};
       const area = "area-" + name;
       const count = issues.filter(i => label(i, area)).length;
       const row = el("div", null, "line");

@@ -665,7 +665,7 @@ def navigation(page, base, lang, packages):
         expect(home).to_be_visible()
         page.keyboard.press("Tab")
         expect(home).to_be_focused()
-        for product in ("StructuralView", "Invariants", "ValueCollections", "Immutability"):
+        for product in ("StructuralView", "Invariants", "ValueCollections", "Immutability", "Purity"):
             target = f"https://immutive.github.io/Immutive/{product}/" + ("ja/" if lang == "ja" else "")
             expect(page.locator(f'.switcher a[href="{target}"]')).to_have_text(product)
         if "Immutive.Invariants" in packages:

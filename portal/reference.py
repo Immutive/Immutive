@@ -1,4 +1,4 @@
-"""Render versioned ValueCollections contracts and a separate historical release record."""
+"""Render the supported Markdown subset and the ValueCollections contracts and historical record."""
 from html import escape
 from pathlib import Path
 import re
@@ -9,16 +9,18 @@ from shell import brand, footer, header, switch_targets
 
 DOCS = Path(__file__).resolve().parents[1] / "products/ValueCollections/docs"
 LEGACY = "https://github.com/Immutive/ValueCollections/"
-# The two guides use a small subset of Markdown. Never pass through raw HTML or arbitrary URLs.
+# The guides use a small subset of Markdown. Never pass through raw HTML or arbitrary URLs.
 TOKEN = re.compile(r"`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)]+)\)")
 
 
-def inline(text, source):
+def inline(text, source, local=None):
     parts, end = [], 0
     for token in TOKEN.finditer(text):
         parts.append(escape(text[end:token.start()]))
         code, strong, label, href = token.groups()
-        if href:
+        if local and href in local:
+            parts.append(f'<a href="{escape(local[href])}">{inline(label, source)}</a>')
+        elif href:
             for base in (LEGACY + "blob/main/", catalog.VC):
                 if href.startswith(base):
                     href = source.split("/docs/", 1)[0] + "/" + href.removeprefix(base)
@@ -46,8 +48,8 @@ def inline(text, source):
     return "".join(parts)
 
 
-def table(block, source, heading):
-    head, align, *rows = [[inline(cell.strip(), source) for cell in line.strip("|").split("|")]
+def table(block, source, heading, local=None):
+    head, align, *rows = [[inline(cell.strip(), source, local) for cell in line.strip("|").split("|")]
                           for line in block.splitlines()]
     if (not rows or any(len(row) != len(head) for row in [align, *rows])
             or any(not re.fullmatch(r":?-{3,}:?", cell) for cell in align)):
@@ -65,25 +67,32 @@ def table(block, source, heading):
             f'<table class="{kind}"><thead><tr>{columns}</tr></thead><tbody>{body}</tbody></table></div>')
 
 
-def article(blocks, source):
+def article(blocks, source, *, local=None, anchors=None):
     content, toc = [], []
     anchor = "title"
     for block in blocks:
-        if block.startswith(("## ", "### ")):
+        if block.startswith("```"):
+            import landing
+            lang, code = block[3:].removesuffix("\n```").split("\n", 1)
+            if lang == "csharp":
+                content.append(landing.code(code))
+            else:
+                content.append(f'<pre tabindex="0"><code>{escape(code)}</code></pre>')
+        elif block.startswith(("## ", "### ")):
             level, title = block.split(" ", 1)
             tag = "h" + str(len(level))
-            anchor = re.sub(r"[^\w]+", "-", title.lower()).strip("-")
+            anchor = anchors[title] if anchors else re.sub(r"[^\w]+", "-", title.lower()).strip("-")
             toc.append(f'<a href="#{anchor}">{escape(title)}</a>')
             content.append(f'<{tag} id="{anchor}">{escape(title)}</{tag}>')
         elif block.startswith("|"):
-            content.append(table(block, source, anchor))
+            content.append(table(block, source, anchor, local))
         elif block.startswith("- "):
-            content.append("<ul>" + "".join(f"<li>{inline(line[2:], source)}</li>"
+            content.append("<ul>" + "".join(f"<li>{inline(line[2:], source, local)}</li>"
                                              for line in block.splitlines()) + "</ul>")
-        elif block.startswith("**"):
+        elif not local and block.startswith("**"):
             content.append(f'<div class="notice warning" role="note">{inline(block, source)}</div>')
         else:
-            content.append(f"<p>{inline(block, source)}</p>")
+            content.append(f"<p>{inline(block, source, local)}</p>")
     return "\n".join(content), "".join(toc)
 
 

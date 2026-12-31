@@ -2,7 +2,7 @@
 
 [English](pages-route.md) ・ [公開サイト](https://immutive.github.io/Immutive/ja/) ・ [生成と検査](../portal/README.ja.md) ・ [移行記録 #3](https://github.com/Immutive/Immutive/issues/3) ・ [作業記録 #7](https://github.com/Immutive/Immutive/issues/7)
 
-**GitHub Actions から Immutive/Immutive の `/Immutive/` に配信します。** 日英のトップ、検索、404 と4製品のドキュメントを一緒に配信します。配信後の検査に合格したサイト一式を、次回の再利用に備えて `gh-pages` に保存します。サイトの更新でタグやパッケージを発行することはありません。
+**GitHub Actions から Immutive/Immutive の `/Immutive/` に配信します。** 日英のトップ、検索、404 と5製品のドキュメントを一緒に配信します。配信後の検査に合格したサイト一式を、次回の再利用に備えて `gh-pages` に保存します。サイトの更新でタグやパッケージを発行することはありません。
 
 | パス | 内容 |
 |---|---|
@@ -14,7 +14,9 @@
 
 各メジャー（0.x を含む）の最新安定版だけをタグから生成します。旧安定版とマイナー別の URL は同じメジャーの最新版へ、プレリリースは開発版へ転送します。現行ルートの言語、クエリ、フラグメントを維持します。旧版のダウンロードや廃止ページは転送対象外です。品質報告書は各 GitHub Release に保持し、[パッケージ別の一覧](https://immutive.github.io/Immutive/ja/reports/)から参照できます。StructuralView の API には宣言を照合できた版を表示し、系列の初版を確認できる場合だけ導入版を示します。
 
-製品名は `StructuralView`、`Invariants`、`ValueCollections`、`Immutability` です。各製品の `versions.json` で `versions[0]` が既定版、`latest` は最新安定版です。公開プレビューだけなら `latest` は `null` です。検証中のパッケージの品質候補を含む `artifacts/preview` は配信対象外です。RollingStatistics と Purity には版別のサイトがありません。[GitHub Release](release-route.md) のパッケージに日英 README を同梱し、品質報告を添付します。
+製品名は `StructuralView`、`Invariants`、`ValueCollections`、`Immutability`、`Purity` です。各製品の `versions.json` で `versions[0]` が既定版、`latest` は最新安定版です。公開プレビューだけなら `latest` は `null` です。検証中のパッケージの品質候補を含む `artifacts/preview` は配信対象外です。開発中のほかの製品は[一覧](https://immutive.github.io/Immutive/ja/#development)から main の日英 README に移動できます。RollingStatistics の公開プレビューには配布物のリンクもあります。[GitHub Release](release-route.md) のパッケージに日英 README を同梱し、品質報告を添付します。
+
+Purity の[安定版](https://immutive.github.io/Immutive/Purity/ja/)と[開発版](https://immutive.github.io/Immutive/Purity/next/ja/)はそれぞれ `ja/` の後ろに `api/` を加えると属性と診断、`guide/` を加えると実行例と制約を読めます。英語では `ja/` を省きます。初回安定版はサイトの追加前に公開したため、`purity/v1.0.0` にある README、API、Guide を読み取ります。main の変更は `next` に反映します。
 
 モノレポ移行前の StructuralView 4件と ValueCollections 5件は、[GitHub Releases](https://github.com/Immutive/Immutive/releases) で当時の説明と配布物を確認できます。[版の検出](../portal/releases_index.py)で各タグを[旧CI定義だけを除いた保存用コミット](../eng/provenance.json)と照合し、サイトの版一覧と転送先から除外します。タグの移動を検出した場合は生成を停止します。
 
@@ -26,8 +28,8 @@
 |---|---|
 | Pull request | 影響を受ける製品サイトを生成・検査。対象がなければ省略。公開なし。 |
 | Push to main | 前回の保存以降の変更も含めて対象を判定。生成が必要な場合に限り検査後に配信。 |
-| 週次、日曜 04:40 JST（土曜 19:40 UTC） | 4製品のサイトと11パッケージを再生成。混合版、候補の品質報告、製品別の復旧を検査し、リリースの予行を実施。配信とブランチ更新はなし。 |
-| `workflow_dispatch` on main | 現在の main と公開版一覧から4製品のサイトを再生成し、検査後に配信。週次のパッケージ統合試験は別途実施。 |
+| 週次、日曜 04:40 JST（土曜 19:40 UTC） | 5製品のサイトと11パッケージを再生成。混合版、候補の品質報告、製品別の復旧を検査し、リリースの予行を実施。配信とブランチ更新はなし。 |
+| `workflow_dispatch` on main | 現在の main と公開版一覧から5製品のサイトを再生成し、検査後に配信。週次のパッケージ統合試験は別途実施。 |
 | [Product tag release](../.github/workflows/release-route.yml) からの通知（手動実行・製品タグの push） | 公開後に添付を再取得して照合し、`repository_dispatch` の `product-release-verified` を送信。main で公開版一覧とタグを再取得し、全サイトを再生成。製品タグは該当する固定版の生成元。 |
 | GitHub Release `published` | [通知](../.github/workflows/pages-release.yml)の成功を `workflow_run` で受けて main から全サイトを再生成。 |
 

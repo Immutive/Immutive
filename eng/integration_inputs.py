@@ -11,7 +11,7 @@ if __package__:
 else:
     from route import OFFLINE_CHECKS, SHA, documentation
 
-SV, INV, VC, IMM = SITES = ("StructuralView", "Invariants", "ValueCollections", "Immutability")
+SV, INV, VC, IMM, PURITY = SITES = ("StructuralView", "Invariants", "ValueCollections", "Immutability", "Purity")
 ALL = frozenset(SITES)
 # No Pages build reads these standalone experiments.
 # Keep new directories and the applications themselves on the full-build path.
@@ -36,7 +36,7 @@ def affected(pairs):
             return ALL
         # These products have their own checks and no published site.
         if documentation(path) or path.startswith(RESEARCH) or path.startswith(
-                ("checks/Immutability/", "products/RollingStatistics/", "checks/Purity/", "products/Purity/",
+                ("checks/Immutability/", "products/RollingStatistics/", "checks/Purity/",
                  "checks/Optimize/", "products/Optimize/", "products/StateMachines/", "products/Memoization/",
                  "products/Interning/", "products/Axes/")):
             continue

@@ -66,7 +66,7 @@ class Discovery(unittest.TestCase):
         self.assertEqual(index.published(self.main), {
             "StructuralView": {"0.5.0": self.first},
             "Invariants": {"1.0.0-preview.1": self.main},
-            "ValueCollections": {}, "Immutability": {},
+            "ValueCollections": {}, "Immutability": {}, "Purity": {},
         })
         self.assertEqual(self.fetch.call_args_list, [
             call(["gh", "api", "repos/Immutive/Immutive/releases?per_page=100&page=1"]),
@@ -91,7 +91,7 @@ class Discovery(unittest.TestCase):
             self.fetch.return_value = json.dumps(rows + [release("structuralview/v0.5.0")])
             self.assertEqual(index.published(self.first), {
                 "StructuralView": {"0.5.0": self.first},
-                "ValueCollections": {}, "Immutability": {}, "Invariants": {},
+                "ValueCollections": {}, "Immutability": {}, "Purity": {}, "Invariants": {},
             })
             self.fetch.return_value = json.dumps(rows + rows[:1])
             with self.assertRaisesRegex(ValueError, "Duplicate release"):
@@ -113,12 +113,19 @@ class Discovery(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Wrong release channel"):
                 index.published(self.main)
 
+    def test_first_purity_release_is_the_default_alongside_main(self):
+        self.git("tag", "purity/v1.0.0")
+        self.fetch.return_value = json.dumps([release("purity/v1.0.0")])
+        versions = index.published(self.main)["Purity"]
+        self.assertEqual(versions, {"1.0.0": self.main})
+        self.assertEqual(index.catalog(versions), {"latest": "1.0.0", "versions": ["1.0.0", "next"]})
+
     def test_package_without_product_site_does_not_add_a_pages_tree(self):
         tag = "rollingstatistics/v1.0.0-alpha.1"
         self.git("tag", tag)
         self.fetch.return_value = json.dumps([release(tag, preview=True)])
         self.assertEqual(index.published(self.main), {
-            "StructuralView": {}, "Invariants": {}, "ValueCollections": {}, "Immutability": {},
+            "StructuralView": {}, "Invariants": {}, "ValueCollections": {}, "Immutability": {}, "Purity": {},
         })
 
     def test_reject_inconsistent_or_repeated_releases(self):

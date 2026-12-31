@@ -2,7 +2,7 @@
 
 [日本語](pages-route.ja.md) · [Live site](https://immutive.github.io/Immutive/) · [Build and test](../portal/README.md) · [Migration #3](https://github.com/Immutive/Immutive/issues/3) · [Operations #7](https://github.com/Immutive/Immutive/issues/7)
 
-**GitHub Actions deploys one project site at `/Immutive/`.** It includes both languages, search, the shared 404 page and documentation for four products. After the live checks pass, `gh-pages` stores the verified site for reuse. Deploying documentation creates no tags or packages.
+**GitHub Actions deploys one project site at `/Immutive/`.** It includes both languages, search, the shared 404 page and documentation for five products. After the live checks pass, `gh-pages` stores the verified site for reuse. Deploying documentation creates no tags or packages.
 
 | Path | Contents |
 |---|---|
@@ -14,7 +14,9 @@
 
 Build only the newest stable release of each major (including 0.x) and next. Older stable and minor URLs go to the same major’s newest stable release. Prereleases go to next. Redirects preserve language, query and fragment on supported routes, excluding removed pages and downloads. [Package reports](https://immutive.github.io/Immutive/reports/) link to evidence retained on each GitHub Release. StructuralView shows verified signature availability and only claims a starting version for a confirmed initial major release.
 
-Use `StructuralView`, `Invariants`, `ValueCollections` or `Immutability` for `{Product}`. In each product’s `versions.json`, `versions[0]` selects the default. The `latest` field is reserved for a stable release and remains `null` until one exists. Candidate quality reports stay in the separate `artifacts/preview` build. RollingStatistics and Purity have no versioned site. Each [release](release-route.md) provides both README files in the package and the quality report as an attachment.
+Use `StructuralView`, `Invariants`, `ValueCollections`, `Immutability` or `Purity` for `{Product}`. In each product’s `versions.json`, `versions[0]` selects the default. The `latest` field is reserved for a stable release and remains `null` until one exists. Candidate quality reports stay in the separate `artifacts/preview` build. Other [libraries in development](https://immutive.github.io/Immutive/#development) link to bilingual README files on main. RollingStatistics also links to the public preview download. Each [release](release-route.md) provides both README files in the package and the quality report as an attachment.
+
+Purity offers a [stable guide](https://immutive.github.io/Immutive/Purity/) and a [development guide](https://immutive.github.io/Immutive/Purity/next/). Append `api/` for attributes and diagnostics or `guide/` for examples and limits after the optional `ja/`. The first release predates the site. Its pages use the README, API and Guide from `purity/v1.0.0`. Changes on main update `next` independently.
 
 For the four StructuralView and five ValueCollections releases that predate the monorepo, use [GitHub Releases](https://github.com/Immutive/Immutive/releases) for the original notes and downloads. [Release discovery](../portal/releases_index.py) checks their tags against the [archive commits](../eng/provenance.json) that omit only the retired workflows and excludes them from the site’s version list and redirects. A moved tag stops the build.
 
@@ -26,8 +28,8 @@ The [integration workflow](../.github/workflows/integration.yml) builds the site
 |---|---|
 | Pull request | Build and check affected sites without deploying. Skip site work if no site is affected. |
 | Push to main | Include changes since the last saved site. Deploy only when a build is needed and checks pass. |
-| Weekly, Saturday 19:40 UTC (Sunday 04:40 JST) | Rebuild all four sites and eleven packages. Check mixed versions, candidate reports and isolated recovery, and rehearse release packaging. No deployment or branch update. |
-| `workflow_dispatch` on main | Rebuild all four sites from current main and the live release list, then deploy after checks. The weekly package tests run separately. |
+| Weekly, Saturday 19:40 UTC (Sunday 04:40 JST) | Rebuild all five sites and eleven packages. Check mixed versions, candidate reports and isolated recovery, and rehearse release packaging. No deployment or branch update. |
+| `workflow_dispatch` on main | Rebuild all five sites from current main and the live release list, then deploy after checks. The weekly package tests run separately. |
 | Notification from the [product tag workflow](../.github/workflows/release-route.yml) | After verifying the published assets, the workflow sends the `product-release-verified` type of `repository_dispatch`. The site build reads the public releases and tags again on main and rebuilds all sites. The tag supplies only its own version’s sources. |
 | GitHub Release `published` | A successful [notification](../.github/workflows/pages-release.yml) triggers the same full site build on main. |
 

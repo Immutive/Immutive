@@ -4,10 +4,10 @@ import json
 
 if __package__:
     from . import route
-    from .integration_inputs import diff, affected, outputs, reusable, ALL, SV, INV, VC, IMM
+    from .integration_inputs import diff, affected, outputs, reusable, ALL, SV, INV, VC, IMM, PURITY
 else:
     import route
-    from integration_inputs import diff, affected, outputs, reusable, ALL, SV, INV, VC, IMM
+    from integration_inputs import diff, affected, outputs, reusable, ALL, SV, INV, VC, IMM, PURITY
 
 
 class Integration(unittest.TestCase):
@@ -139,7 +139,8 @@ sleep() { :; }
         self.assertEqual(affected(["M", "products/RollingStatistics/README.md"]), set())
         self.assertEqual(affected(["M", "products/ValueCollections/eng/test_release.py"]), set())
         self.assertEqual(affected(["M", "checks/Immutability/consumer.py"]), set())
-        self.assertEqual(affected(["M", "products/Purity/src/PurityAnalyzer.cs"]), set())
+        for path in ("src/PurityAnalyzer.cs", "README.ja.md", "API.md", "Guide.ja.md", "examples/FirstCheck/Program.cs"):
+            self.assertEqual(affected(["M", "products/Purity/" + path]), {PURITY})
         self.assertEqual(affected(["M", "products/Optimize/README.md"]), set())
         self.assertEqual(affected(["A", "products/Axes/src/Immutive.Axes/OrderedAxis.cs"]), set())
         self.assertEqual(affected(["A", "products/Interning/src/Immutive.Interning/InterningContext.cs"]), set())
@@ -188,7 +189,7 @@ sleep() { :; }
                         diff=lambda a,b: {VC} if a == base else {SV},
                         reusable=lambda *args: ALL):
             push = outputs("push", base, head)
-            self.assertEqual(set(push["reuse"].split()), {IMM, INV})
+            self.assertEqual(set(push["reuse"].split()), {IMM, INV, PURITY})
             self.assertTrue(push["sv"])
             for event in ("workflow_dispatch", "schedule", "workflow_run", "repository_dispatch"):
                 plan = outputs(event, base, head)

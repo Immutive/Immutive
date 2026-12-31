@@ -59,6 +59,34 @@ class Publication(unittest.TestCase):
         production.verify(dest, self.commit)
         return dest
 
+    def test_purity_first_release_reads_tagged_docs_and_keeps_main_separate(self):
+        from contextlib import nullcontext
+        tag = self.root / "tag"
+        docs = tag / "products/Purity"
+        docs.mkdir(parents=True)
+        for file in (assemble.ROOT / "products/Purity").glob("*.md"):
+            (docs / file.name).write_text(file.read_text(encoding="utf-8") + "\n\nTagged text.\n", encoding="utf-8")
+        sha = "e" * 64
+        self.versions["Purity"] = {"1.0.0": sha}
+        with patch.object(history, "checkout", return_value=nullcontext(tag)) as checkout:
+            site = self.build()
+            checkout.assert_called_once_with(sha)
+        for lang, locale in (("en", ""), ("ja", "ja/")):
+            rows = assemble.read(site / f"catalog.{lang}.json")
+            for version, revision in (("v/1.0.0", sha), ("next", self.commit)):
+                path = f"Purity/{version}/{locale}"
+                self.assertIn(path + "api/", [row[3] for row in rows if "PURE001" in row[4]])
+                for section in ("", "api/", "guide/"):
+                    html = (site / path / section / "index.html").read_text(encoding="utf-8")
+                    self.assertEqual("Tagged text." in html, version != "next")
+                    self.assertIn(f"/blob/{revision}/products/Purity/", html)
+                    self.assertIn(f'data-route="{locale}{section}"', html)
+                    self.assertNotRegex(html, r'\.md#|```')
+                intro = (site / path / "index.html").read_text(encoding="utf-8")
+                self.assertEqual("--packages ./bin/packages" in intro, version == "next")
+                self.assertEqual("/releases/tag/purity/v1.0.0" in intro, version != "next")
+                self.assertIn('href="./guide/#find-a-hidden-input-in-a-helper"', intro)
+
     def reindex(self, file, data):
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text(data, encoding="utf-8")
@@ -252,6 +280,11 @@ class Publication(unittest.TestCase):
             return 200, json.dumps(production.catalog(previous["releases"][key]))
 
         production.preflight(self.target, self.commit, fetch)
+        previous["releases"].pop("Purity")
+        production.preflight(self.target, self.commit, fetch)
+        with patch.dict(previous, releases={"StructuralView": {}, "Invariants": {}}):
+            with self.assertRaisesRegex(ValueError, "Incomplete previous index"):
+                production.preflight(self.target, self.commit, fetch)
         previous["releases"]["Invariants"]["1.0.0"] = "b" * 40
         with self.assertRaisesRegex(ValueError, "Preserve"):
             production.preflight(self.target, self.commit, fetch)
@@ -316,7 +349,7 @@ class Publication(unittest.TestCase):
         first = self.build()
         new = "a" * 64
         other = self.root / "other"
-        reused = ["StructuralView", "Invariants", "ValueCollections"]
+        reused = ["StructuralView", "Invariants", "ValueCollections", "Purity"]
         with patch.object(assemble.subprocess, "check_output", return_value=new), \
                 patch.object(views, "render_product", wraps=views.render_product) as render, \
                 patch.object(views, "EXAMPLES", {**views.EXAMPLES, "Immutability": "Changed example"}):
@@ -333,7 +366,7 @@ class Publication(unittest.TestCase):
         chained = self.root / "chained"
         with patch.object(assemble.subprocess, "check_output", return_value="b" * 64):
             assemble.build(chained, releases=self.index, cache=self.cache, reuse_site=other,
-                           reuse_product=["StructuralView", "Invariants", "Immutability"])
+                           reuse_product=["StructuralView", "Invariants", "Immutability", "Purity"])
         origins = production.verify(chained, "b" * 64)["nextCommits"]
         self.assertEqual(origins, {**metadata["nextCommits"], "ValueCollections": "b" * 64})
         overlay = self.root / "overlay"
