@@ -50,6 +50,12 @@
       "packages": ["Immutive.Optimize"],
       "dependsOn": []
     },
+    "axes": {
+      "root": "products/Axes",
+      "tagPrefix": null,
+      "packages": [],
+      "dependsOn": []
+    },
     "interning": {
       "root": "products/Interning",
       "tagPrefix": null,

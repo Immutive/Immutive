@@ -24,12 +24,13 @@ OPTIMIZE = "optimize"
 STATE_MACHINES = "statemachines"
 MEMOIZATION = "memoization"
 INTERNING = "interning"
-CHECK_PRODUCTS = (*PRODUCTS, OPTIMIZE, STATE_MACHINES, MEMOIZATION, INTERNING)
+AXES = "axes"
+CHECK_PRODUCTS = (*PRODUCTS, OPTIMIZE, STATE_MACHINES, MEMOIZATION, INTERNING, AXES)
 SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability",
          ROLLING: "products/RollingStatistics", PURITY: "products/Purity", OPTIMIZE: "products/Optimize",
          STATE_MACHINES: "products/StateMachines", MEMOIZATION: "products/Memoization",
-         INTERNING: "products/Interning"}
+         INTERNING: "products/Interning", AXES: "products/Axes"}
 SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 PRERELEASE_NUMBER = r"[1-9][0-9]*"
@@ -81,7 +82,7 @@ def check_manifest(root=ROOT):
     expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
                 INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], ROLLING: [ROLLING_ID], PURITY: [PURITY_ID],
                 OPTIMIZE: ["Immutive.Optimize"], STATE_MACHINES: ["Immutive.StateMachines"],
-                MEMOIZATION: [], INTERNING: []}
+                MEMOIZATION: [], INTERNING: [], AXES: []}
     for name, product in products.items():
         prefix = name + "/v" if name in PRODUCTS else None
         require(set(product) == {"tagPrefix", "root", "packages", "dependsOn"}
@@ -113,6 +114,8 @@ def scope(path):
         return {OPTIMIZE}
     if parts[1] == "StateMachines":
         return {STATE_MACHINES}
+    if parts[1] == "Axes":
+        return {AXES}
     if parts[1] == "Interning":
         return {INTERNING}
     if parts[1] == "Memoization":
@@ -226,6 +229,7 @@ def audit(products, root=ROOT):
                 projects[project.resolve()] = (source_owner(path, relative), src)
     # Audit source-only products without registering them for packaging.
     source_only = {MEMOIZATION: ("Immutive.Memoization",),
+                   AXES: ("Immutive.Axes",),
                    INTERNING: ("Immutive.Interning", "Immutive.Interning.Generator")}
     for owner, names in source_only.items():
         expected = {(root / ROOTS[owner] / "src" / n / (n + ".csproj")).resolve() for n in names}

@@ -141,6 +141,7 @@ sleep() { :; }
         self.assertEqual(affected(["M", "checks/Immutability/consumer.py"]), set())
         self.assertEqual(affected(["M", "products/Purity/src/PurityAnalyzer.cs"]), set())
         self.assertEqual(affected(["M", "products/Optimize/README.md"]), set())
+        self.assertEqual(affected(["A", "products/Axes/src/Immutive.Axes/OrderedAxis.cs"]), set())
         self.assertEqual(affected(["A", "products/Interning/src/Immutive.Interning/InterningContext.cs"]), set())
         self.assertEqual(affected(["A", "products/Memoization/src/Immutive.Memoization/Memoize.cs"]), set())
         self.assertEqual(affected(["A", "products/StateMachines/README.md"]), set())

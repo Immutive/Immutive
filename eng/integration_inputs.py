@@ -38,7 +38,7 @@ def affected(pairs):
         if documentation(path) or path.startswith(RESEARCH) or path.startswith(
                 ("checks/Immutability/", "products/RollingStatistics/", "checks/Purity/", "products/Purity/",
                  "checks/Optimize/", "products/Optimize/", "products/StateMachines/", "products/Memoization/",
-                 "products/Interning/")):
+                 "products/Interning/", "products/Axes/")):
             continue
         root, _, sub = path.partition("/")
         name, _, item = sub.partition("/")

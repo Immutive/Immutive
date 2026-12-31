@@ -14,7 +14,7 @@ else:
 
 FIELDS = ("AI-Design", "AI-Implementation", "AI-Tests", "Evidence", "Remaining")
 PRODUCTS = ("StructuralView", "Invariants", "ValueCollections", "Immutability", "Purity", "Optimize", "StateMachines",
-            "RollingStatistics", "Memoization", "Interning")
+            "RollingStatistics", "Memoization", "Interning", "Axes")
 PLACEHOLDER = re.compile(r"TODO|TBD|FIXME|placeholder|プレースホルダー|後で記入|あとで記入|未記入|"
                          r"(?:記入|入力|記載)してください|<!--|\.\.\.|…{2,}|[○〇×□]{2,}", re.I)
 
