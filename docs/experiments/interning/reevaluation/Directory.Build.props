@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+    <Version>0.1.0-dev.1</Version>
+  </PropertyGroup>
+</Project>

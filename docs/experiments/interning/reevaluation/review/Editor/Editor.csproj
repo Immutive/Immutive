@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Immutive.Interning" HintPath="../../src/Immutive.Interning/bin/Release/net10.0/Immutive.Interning.dll" />
+    <Analyzer Include="../../src/Immutive.Interning.Generator/bin/Release/netstandard2.0/Immutive.Interning.Generator.dll" />
+  </ItemGroup>
+</Project>

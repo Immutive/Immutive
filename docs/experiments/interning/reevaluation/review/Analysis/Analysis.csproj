@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Immutive.Interning/Immutive.Interning.csproj" />
+    <ProjectReference Include="../../src/Immutive.Interning.Generator/Immutive.Interning.Generator.csproj" />
+    <ProjectReference Include="../../../../../../products/Immutability/src/Immutive.Immutability/Immutive.Immutability.csproj" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+  </ItemGroup>
+</Project>
