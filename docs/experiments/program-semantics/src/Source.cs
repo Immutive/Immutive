@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using System.Text.Json;
+using System.Runtime.InteropServices;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -10,12 +10,17 @@ namespace Immutive.SemanticsAnalysis;
 internal sealed class Source(CSharpCompilation compilation)
 {
     private bool validated;
+    private readonly HashSet<INamedTypeSymbol> checkedTypes = new(SymbolEqualityComparer.Default);
+    private static readonly SymbolDisplayFormat NamespaceFormat = SymbolDisplayFormat.CSharpErrorMessageFormat
+        .RemoveMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers);
 
     private void Validate(CancellationToken token)
     {
         if (validated) return;
         if (compilation.GetDiagnostics(token).Any(d => d.Severity == DiagnosticSeverity.Error))
             throw new Unsupported("Compilation has errors");
+        if (compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.Name == "ReferenceAssemblyAttribute"))
+            throw new Unsupported("Reference assembly has no implementation");
         foreach (var tree in compilation.SyntaxTrees)
         {
             var root = tree.GetRoot(token);
@@ -39,11 +44,22 @@ internal sealed class Source(CSharpCompilation compilation)
         if (separator < 1) return null;
         var type = compilation.Assembly.GetTypeByMetadataName(key[..separator]);
         if (type == null) return null;
-        if (type.GetMembers(key[(separator + 1)..]) is not [IMethodSymbol method])
+        var selector = MethodSelector.Parse(key[(separator + 1)..]);
+        var members = type.GetMembers(selector.Name);
+        if (selector.Parameters != null)
+            members = [.. members.OfType<IMethodSymbol>().Where(selector.Matches)];
+        if (members is not [IMethodSymbol method])
             throw new Unsupported($"{key}: missing or ambiguous source method");
         Check(method);
-        if (!type.StaticConstructors.IsEmpty)
-            throw new Unsupported($"{key}: type initializer");
+        if (!checkedTypes.Contains(type))
+        {
+            // A const decimal needs runtime storage. Roslyn synthesizes its
+            // initializer during emit, outside the source symbol member list.
+            if (!type.StaticConstructors.IsEmpty || type.GetMembers().Any(m =>
+                m is IFieldSymbol { IsConst: true, Type.SpecialType: SpecialType.System_Decimal }))
+                throw new Unsupported($"{key}: type initializer");
+            checkedTypes.Add(type);
+        }
         if (method.DeclaringSyntaxReferences is not [var reference] ||
             reference.GetSyntax(token) is not MethodDeclarationSyntax declaration ||
             compilation.GetSemanticModel(declaration.SyntaxTree).GetOperation(declaration, token)
@@ -54,8 +70,36 @@ internal sealed class Source(CSharpCompilation compilation)
         lower.Emit(block);
         bool[] refs = method.Parameters.Select(p => p.RefKind == RefKind.Ref).ToArray();
         // Include resolved bindings, checked flags, argument shapes and locations in validation.
-        byte[] encoding = JsonSerializer.SerializeToUtf8Bytes(new { key, refs, lower.LocalCount, lower.Code });
-        return new(key, Convert.ToHexStringLower(SHA256.HashData(encoding)), refs, lower.LocalCount, [.. lower.Code]);
+        var code = lower.Code.ToArray();
+        return new(key, Fingerprint(key, refs, lower.LocalCount, code), refs, lower.LocalCount, code);
+    }
+
+    // This is a session-local fingerprint. Frame all strings by code unit count
+    // (including null vs empty) and include every field of every lowered operation.
+    private static string Fingerprint(string key, bool[] refs, int locals, Instruction[] code)
+    {
+        using var stream = new MemoryStream();
+        using var output = new BinaryWriter(stream);
+        void WriteText(string? value)
+        {
+            output.Write(value?.Length ?? -1);
+            if (value != null) output.Write(MemoryMarshal.AsBytes(value.AsSpan()));
+        }
+        WriteText(key);
+        output.Write(refs.Length);
+        foreach (bool r in refs) output.Write(r);
+        output.Write(locals);
+        output.Write(code.Length);
+        foreach (var op in code)
+        {
+            output.Write((int)op.Code);
+            WriteText(op.Location);
+            output.Write(op.Operand);
+            WriteText(op.Target);
+            WriteText(op.Shape);
+            WriteText(op.Assembly);
+        }
+        return Convert.ToHexStringLower(SHA256.HashData(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
     }
 
     private static void Check(IMethodSymbol m)
@@ -149,9 +193,24 @@ internal sealed class Source(CSharpCompilation compilation)
                     Add(address ? Op.LocalAddress : Op.Local, index);
                     break;
                 case IExpressionStatementOperation { Operation: ISimpleAssignmentOperation { IsRef: false } set }:
-                    Emit(set.Target, address: true);
-                    Emit(set.Value);
-                    Add(Op.Write);
+                    // Plain by-value slots have no receiver evaluation or observable address.
+                    // Keep the address on the stack for writes through a managed reference.
+                    if (set.Target is ILocalReferenceOperation target && locals.TryGetValue(target.Local, out int localSlot))
+                    {
+                        Emit(set.Value);
+                        Add(Op.StoreLocal, localSlot);
+                    }
+                    else if (set.Target is IParameterReferenceOperation { Parameter.RefKind: RefKind.None } destination)
+                    {
+                        Emit(set.Value);
+                        Add(Op.StoreArgument, destination.Parameter.Ordinal);
+                    }
+                    else
+                    {
+                        Emit(set.Target, address: true);
+                        Emit(set.Value);
+                        Add(Op.Write);
+                    }
                     break;
                 case IExpressionStatementOperation { Operation: IInvocationOperation call }:
                     Emit(call);
@@ -174,9 +233,11 @@ internal sealed class Source(CSharpCompilation compilation)
                         break;
                     }
                     var ns = callee.ContainingNamespace;
-                    var key = (ns.IsGlobalNamespace ? "" : ns.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) + ".")
+                    var key = (ns.IsGlobalNamespace ? "" : ns.ToDisplayString(NamespaceFormat) + ".")
                               + callee.ContainingType.MetadataName + "." + callee.MetadataName;
                     bool local = SymbolEqualityComparer.Default.Equals(callee.ContainingAssembly, compilation.Assembly);
+                    if (!local || callee.ContainingType.GetMembers(callee.Name).Length > 1)
+                        key = MethodSelector.Qualify(key, callee.Parameters.Select(p => p.RefKind == RefKind.Ref));
                     Code.Add(new(Op.Call, site, Target: key,
                         Shape: new string(callee.Parameters.Select(p => p.RefKind == RefKind.Ref ? 'r' : 'v').ToArray()),
                         Assembly: local ? null : callee.ContainingAssembly.Identity.GetDisplayName()));
@@ -200,6 +261,11 @@ internal sealed class Source(CSharpCompilation compilation)
                     Emit(loop.Body);
                     Add(Op.Branch, start);
                     Patch(done);
+                    break;
+                case IUnaryOperation { OperatorKind: UnaryOperatorKind.Minus, OperatorMethod: null,
+                    IsLifted: false, IsChecked: false, Operand.Type.SpecialType: SpecialType.System_Int32 } negative:
+                    Emit(negative.Operand);
+                    Add(Op.Neg);
                     break;
                 case IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, OperatorMethod: null, IsLifted: false } not
                     when not.Operand.Type?.SpecialType == SpecialType.System_Boolean:

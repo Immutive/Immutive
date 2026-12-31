@@ -41,14 +41,31 @@ Console.WriteLine(step.Evaluate([41, 41], cells: [0, 1]).ReturnValue); // 41
 
 `Evaluate` reads the derived relation at a point. For multiple refs, supply one ID per argument. Equal IDs designate one location and must have equal initial values. A conflicting assignment throws. If aliasing is unknown, use `Verify` over all partitions. Parameter indices start at zero in signature order.
 
+For unchecked sums and constant multiples, inspect the coefficients and constant across every wrap. Add `public static int Twice(int x) => unchecked(2 * x);` to `Usage` above.
+
+```csharp
+var twice = session.AnalyzeAffine("Usage.Twice");
+if (!twice.Complete) { Console.WriteLine(twice.Reason); return; }
+Console.WriteLine(twice.Evaluate([int.MinValue])); // 0
+Console.WriteLine(twice.CoversAllInt32); // Refuted
+```
+
+The result is always even, so some Int32 values cannot occur. `AnalyzeAffine` handles straight-line value computations and their direct calls. Checked arithmetic, conditional branches and operations through references yield unknown for this query.
+
+For overloads, supply the exact parameter list, such as `Counter.Step(ref int,ref int)`. An ambiguous name alone yields unknown. Use `()` for an exact zero-parameter method. Only ordinary static, non-generic methods qualify.
+
+Use metadata names, omitting C# identifier escapes such as `@`. Reference assemblies and methods with unresolved type initialization yield unknown. Even a decimal constant in another partial declaration may introduce a type initializer.
+
 ## Guarantees and limitations
 
-Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, fixed bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
+Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
 
 - Use `new AnalysisSession(implementation: image)` for IL or `new AnalysisSession(compilation, image)` for calls from source into one public implementation DLL. Analysis never loads or runs the subject.
 - `Exits` gives alias partitions, difference constraints, normal values or overflow, post-state, external accesses and source or IL locations. Check `Dependencies` for provenance and versions. The optional `TrustMathClamp` contract still requires ordered bounds.
 - `Compare(other, Observe.Return | Observe.Exception | Observe.ExternalState)` excludes access history. The default includes it. `Project` folds exits into a custom domain. The [example](checks/Program.cs) bounds writes.
 - `AnalysisOptions.Interactive` allows 2,000 units and 100 ms. The default `Offline` allows 50,000 units. Timeouts are cooperative and can overshoot during Roslyn calls. Use one consumer per session. Pass the entire next snapshot to `Update` for on-demand revalidation.
+
+If the first query is too slow, call `session.TryPrepareMethod("Usage.F", out var reason, cancellationToken)` on a host worker before querying. This preparatory step uses caller cancellation and runs outside the query budget. Success means the entry method was translated. Check the result of `Analyze` or `AnalyzeAffine` for unresolved callees and properties. Retrying with the same budget can time out again. Never run preparation and queries concurrently on one session.
 
 ## Checks
 

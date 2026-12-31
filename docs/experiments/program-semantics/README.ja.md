@@ -41,14 +41,31 @@ Console.WriteLine(step.Evaluate([41, 41], cells: [0, 1]).ReturnValue); // 41
 
 `Evaluate` は要約を指定した点で読む。複数の参照引数がある場合は同じ格納場所に同じ ID を渡す。異なる初期値を同じ場所に指定すると例外になる。実際の対応が分からなければ `Verify` で全対応を調べる。入力値、位置、引数番号は署名順で、添字は 0 から始まる。
 
+加算と定数倍だけの unchecked 式では、係数と定数から折返しを含む全入力の関係を調べられる。上の `Usage` に `public static int Twice(int x) => unchecked(2 * x);` を加えた場合を示す。
+
+```csharp
+var twice = session.AnalyzeAffine("Usage.Twice");
+if (!twice.Complete) { Console.WriteLine(twice.Reason); return; }
+Console.WriteLine(twice.Evaluate([int.MinValue])); // 0
+Console.WriteLine(twice.CoversAllInt32); // Refuted
+```
+
+偶数しか返らないため、全 Int32 値を取るという主張には反例がある。`AnalyzeAffine` は直線的な値引数の計算とその直接呼出しを対象とする。checked、条件分岐、参照の操作はこの問い合わせでは未確認になる。
+
+同名のメソッドが複数あるときは `Counter.Step(ref int,ref int)` のように引数の型を指定する。曖昧な名前だけでは未確認。引数なしは `()` と書く。通常の非総称 static メソッドに限り、暗黙の型変換は行わない。
+
+参照専用の入力や、型初期化の影響を除外できないメソッドは未確認とする。別の部分宣言にある decimal 定数も型初期化を伴い得る。名前にはメタデータの表記を使い、C# の識別子の先頭に付ける `@` は省く。
+
 ## 保証と制限
 
-通常の静的 int メソッド、int / ref int 引数、局所整数、定数シフト、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードと固定した参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。
+通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。
 
 - IL 単独は `new AnalysisSession(implementation: image)`、混在は `new AnalysisSession(compilation, image)`。混在時はソースから 1 個の公開実装 DLL への呼び出しに対応する。解析中に対象をロード・実行しない。
 - `Exits` に参照対応、差分制約、正常値またはオーバーフロー、外部引数の事後値、外部アクセス列、ソース位置・IL 位置を保持する。`Dependencies` で根拠と版を確認する。`TrustMathClamp` は既定で無効。明示的な契約を使う場合も上下限の順序を証明する。
 - `Compare(other, Observe.Return | Observe.Exception | Observe.ExternalState)` はアクセス履歴を除いた等価性を調べる。既定では履歴も比較する。`Project` は独自の領域で出口をまとめる。[例](checks/Program.cs) は書き込み回数の上限を求める。
 - `AnalysisOptions.Interactive` は 2,000 作業単位と 100 ms、既定の `Offline` は 50,000 単位。時間は協調的に検査し、Roslyn 呼び出しの途中での中断は保証しない。セッションは単一利用者用。`Update` には新しい入力をすべて渡し、変更後の問い合わせでも失効を確認する。
+
+初回に時間がかかる場合は、ホストの作業スレッドで `session.TryPrepareMethod("Usage.F", out var reason, cancellationToken)` を先に呼べる。事前処理には問い合わせの時間・作業量制限を使わず、呼出し側のキャンセルを使う。成功が表すのは入口メソッドの変換まで。依存先や性質は、その後の `Analyze` / `AnalyzeAffine` で確認する。タイムアウト後に同じ予算で再試行しても再び時間切れになることがある。準備と問い合わせは同時に行わない。
 
 ## 検査
 

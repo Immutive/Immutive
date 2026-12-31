@@ -196,7 +196,9 @@ foreach (var test in new[] { new AnalysisSession(clampProgram, options: contract
     Require(safe.Complete && safe.Dependencies.Any(d => d.Kind == EvidenceKind.TrustedContract) &&
         safe.Compare(test.Analyze("Range.Manual")).Verdict == Verdict.Proved, safe.Reason ?? "trusted clamp");
     Require(!test.Analyze("Range.Unsafe").Complete, "conditional contract");
-    Require(!test.Update(clampProgram, clampImage, AnalysisOptions.Offline).Analyze("Range.Safe").Complete,
+    bool fromIL = safe.Dependencies.Any(d => d.Kind == EvidenceKind.IL);
+    Require(!test.Update(fromIL ? null : clampProgram, fromIL ? clampImage : null, AnalysisOptions.Offline)
+        .Analyze("Range.Safe").Complete,
         "trust withdrawn");
 }
 var shadow = Compile("""
@@ -243,6 +245,203 @@ Require(old.CheckDisjointAccess([1, 2], old, [2, 3]).Verdict == Verdict.Unknown,
 Require(old.CheckDisjointAccess([1, 1], old, [2, 2]).Verdict == Verdict.Proved, "separate writes");
 Require(old.Project(new WriteLimit()) == 1 && summary.Project(new WriteLimit()) == 0, "client domain");
 Console.WriteLine("Passed paired footprints and client projection.");
+
+var arithmetic = Compile("""
+public static class Arithmetic
+{
+    public static int Mix(int x, int y) => unchecked(x * 16777619 + y - 3);
+    public static int Same(int x, int y) => unchecked(16777618 * x + x - (3 - y));
+    public static int Other(int x, int y) => unchecked(16777618 * x + y - 3);
+    public static int Both(int x) => Mix(x, x);
+    public static int Next(int x) => unchecked(-x);
+    public static int Twice(int x) => unchecked(2 * x);
+    public static int Assign(int x) { int y = x; y = y * 3; x = x - y; return x; }
+    public static int Nonlinear(int x) => x * x;
+    public static int Strict(int x) => checked(x * 16777619);
+    public static int Guard(int x) => unchecked(2 * x) == 0 ? checked(x - 1) : x;
+    public static int Store(ref int x) { x = 1; return x; }
+    public static int Hidden(int x) => System.Environment.TickCount * 0;
+}
+""");
+var simple = new AnalysisSession(arithmetic);
+var debugMath = arithmetic.WithOptions(arithmetic.Options.WithOptimizationLevel(OptimizationLevel.Debug));
+foreach (var test in new[] { simple, new AnalysisSession(implementation: Emit(arithmetic)),
+    new AnalysisSession(implementation: Emit(debugMath)) })
+{
+    var mix = test.AnalyzeAffine("Arithmetic.Mix");
+    Require(mix.Complete && mix.Coefficients.SequenceEqual([16777619, 1]) && mix.Constant == -3,
+        mix.Reason ?? "affine coefficient");
+    Require(mix.Compare(test.AnalyzeAffine("Arithmetic.Same")).Verdict == Verdict.Proved, "normal form");
+    Require(ReferenceEquals(mix, test.AnalyzeAffine("Arithmetic.Mix")), "same-snapshot affine hit");
+    try
+    {
+        test.AnalyzeAffine("Arithmetic.Mix", new CancellationToken(true));
+        throw new Exception("missed cancellation on cached affine result");
+    }
+    catch (OperationCanceledException) { }
+    var changedExpression = test.AnalyzeAffine("Arithmetic.Other");
+    var diff = mix.Compare(changedExpression);
+    Require(diff is { Verdict: Verdict.Refuted, Counterexample: { } point } &&
+        mix.Evaluate([.. point.Inputs]) != changedExpression.Evaluate([.. point.Inputs]), "unit witness");
+    var both = test.AnalyzeAffine("Arithmetic.Both");
+    Require(both.CoversAllInt32 == Verdict.Refuted && both.Evaluate([int.MinValue]) == -3, "composition");
+    Require(test.AnalyzeAffine("Arithmetic.Next").Evaluate([int.MinValue]) == int.MinValue, "negate min");
+    var assigned = test.AnalyzeAffine("Arithmetic.Assign");
+    Require(assigned.Complete && assigned.Coefficients.SequenceEqual([-2]), assigned.Reason ?? "private stores");
+    var twice = test.AnalyzeAffine("Arithmetic.Twice");
+    Require(twice.CoversAllInt32 == Verdict.Refuted && twice.ExcludedValue == 1 && twice.Evaluate([int.MinValue]) == 0, "even factor");
+    foreach (var key in new[] { "Nonlinear", "Strict", "Guard", "Store", "Hidden" })
+    {
+        var rejected = test.AnalyzeAffine("Arithmetic." + key);
+        Require(!rejected.Complete && rejected.CoversAllInt32 == Verdict.Unknown &&
+            rejected.Compare(mix).Verdict == Verdict.Unknown, "affine cutoff " + key);
+    }
+    Require(!test.Analyze("Arithmetic.Mix").Complete, "no implicit conversion to ordered constraints");
+}
+var newArithmetic = Compile(arithmetic.SyntaxTrees.Single().ToString().Replace("16777619", "16777620"));
+var edit = simple.Update(newArithmetic).AnalyzeAffine("Arithmetic.Both");
+Require(edit.CoversAllInt32 == Verdict.Proved &&
+    edit.Compare(new AnalysisSession(newArithmetic).AnalyzeAffine("Arithmetic.Both")).Verdict == Verdict.Proved,
+    "affine transitive invalidation");
+Require(simple.Update(arithmetic, options: new(1)).AnalyzeAffine("Arithmetic.Both").Reason == "Work limit",
+    "affine query budget");
+var prices = Compile("public static class Prices { public static int Net(int a, int b) => a * 3 + b; }", "Prices");
+var rates = Emit(prices);
+var bill = Compile("public static class Bill { public static int Cost(int a) => Prices.Net(a + 1, a * 2); }",
+    "Billing", MetadataReference.CreateFromImage(rates));
+var pricing = new AnalysisSession(bill, rates);
+var cost = pricing.AnalyzeAffine("Bill.Cost");
+Require(cost.Complete && cost.Coefficients.SequenceEqual([5]) && cost.Constant == 3 &&
+    cost.Dependencies.Select(d => d.Kind).ToHashSet().SetEquals([EvidenceKind.IL, EvidenceKind.Source]),
+    cost.Reason ?? "mixed affine call");
+var revision = Emit(Compile(prices.SyntaxTrees.Single().ToString().Replace("a * 3", "a * 4"), "Prices"));
+var changedCost = pricing.Update(bill, revision).AnalyzeAffine("Bill.Cost");
+Require(changedCost.Coefficients.SequenceEqual([6]) && cost.Compare(changedCost).Verdict == Verdict.Refuted &&
+    changedCost.Compare(new AnalysisSession(bill, revision).AnalyzeAffine("Bill.Cost")).Verdict == Verdict.Proved,
+    "affine IL invalidation");
+Require(!pricing.Update(bill).AnalyzeAffine("Bill.Cost").Complete, "withdrawn IL dependency");
+Console.WriteLine("Passed modular arithmetic, substitution, mutation and invalidation.");
+
+const string overloads = """
+public static class Group
+{
+    public static int K(int x) => unchecked(x * 3 + 1);
+    private static int K(ref int x) { x = checked(x + 1); return x; }
+    public static int K(int x, int y) => unchecked(x - y);
+    public static int K<T>(int x) => -17;
+    public static int K(long x) => 17;
+    public static int K() => K(2);
+    public static int A(int x) => K(x);
+    public static int B(int x) => K(ref x);
+    public static int D(int x) => K(x, x);
+    public static int Only<T>(int x) => 1;
+}
+""";
+var group = Compile(overloads, "GroupLibrary");
+var bySource = new AnalysisSession(group);
+foreach (var test in new[] { bySource, new AnalysisSession(implementation: Emit(group)),
+    new AnalysisSession(implementation: Emit(group.WithOptions(group.Options.WithOptimizationLevel(OptimizationLevel.Debug)))) })
+{
+    Require(!test.Analyze("Group.K").Complete && !test.AnalyzeAffine("Group.K").Complete, "ambiguous name");
+    Require(!test.Analyze("Group.Only(int)").Complete && !test.AnalyzeAffine("Group.K(ref int,int)").Complete,
+        "no match");
+    var byReference = test.Analyze("Group.K(ref int)");
+    Require(byReference.Complete && byReference.Evaluate([3]).ReturnValue == 4 &&
+        byReference.ExternalWrites == Frequency.May && byReference.Evaluate([int.MaxValue]).Overflow,
+        byReference.Reason ?? "ref overload");
+    Require(test.AnalyzeAffine("Group.K(int)").Evaluate([3]) == 10 &&
+        test.AnalyzeAffine("Group.K(int,int)").Evaluate([3, 2]) == 1 &&
+        test.AnalyzeAffine("Group.K()").Evaluate([]) == 7, "value overloads");
+    Require(test.AnalyzeAffine("Group.A").Evaluate([6]) == 19 &&
+        test.AnalyzeAffine("Group.D").Evaluate([6]) == 0, "bound overloads");
+    var through = test.Analyze("Group.B");
+    Require(through.Throws == Frequency.May && through.ExternalWrites == Frequency.Never &&
+        through.Dependencies.Any(d => d.Method == "Group.K(ref int)"), "private overloaded dependency");
+}
+var replaceGroup = Compile(overloads.Replace("x * 3", "x * 5"), "GroupLibrary");
+var reselected = bySource.Update(replaceGroup);
+Require(reselected.AnalyzeAffine("Group.A").Evaluate([6]) == 31 &&
+    ReferenceEquals(reselected.Analyze("Group.B"), bySource.Analyze("Group.B")), "independent overload edits");
+var externalGroup = Compile("public static class Use { public static int A(int x) => Group.K(x); }",
+    "UseGroup", MetadataReference.CreateFromImage(Emit(group)));
+var groupSession = new AnalysisSession(externalGroup, Emit(group));
+Require(groupSession.AnalyzeAffine("Use.A").Evaluate([2]) == 7, "external overloaded call");
+var hidden = Compile(overloads.Replace("public static int K(int x)", "private static int K(int x)"), "GroupLibrary");
+Require(!groupSession.Update(externalGroup, Emit(hidden)).AnalyzeAffine("Use.A").Complete, "private replacement");
+Console.WriteLine("Passed exact signature selection, unresolved overloads and selective invalidation.");
+
+const string original = """
+    public static partial class Init { public static int F(int x) => x + 1; }
+    public static class Wrapper { public static int G(int x) => Init.F(x); }
+    """;
+var initBaseline = new AnalysisSession(Compile(original));
+Require(initBaseline.Analyze("Wrapper.G").Complete && initBaseline.AnalyzeAffine("Wrapper.G").Complete,
+    "ordinary static type");
+foreach (var mode in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+{
+    var decimalConstant = Compile(original + "\npublic static partial class Init { const decimal N = 17.5m; }");
+    decimalConstant = decimalConstant.WithOptions(decimalConstant.Options.WithOptimizationLevel(mode));
+    Require(decimalConstant.Assembly.GetTypeByMetadataName("Init")!.StaticConstructors.IsEmpty,
+        "Roslyn fixture must exercise the hidden initializer case");
+    var referenceMarked = Compile("[assembly: System.Runtime.CompilerServices.ReferenceAssembly]\n" + original);
+    referenceMarked = referenceMarked.WithOptions(referenceMarked.Options.WithOptimizationLevel(mode));
+    foreach (var change in new[] { decimalConstant, referenceMarked })
+    {
+        foreach (var test in new[] { initBaseline.Update(change), new AnalysisSession(change),
+            new AnalysisSession(implementation: Emit(change)) })
+        foreach (string key in new[] { "Init.F", "Wrapper.G" })
+            Require(!test.Analyze(key).Complete && !test.AnalyzeAffine(key).Complete,
+                "hidden initializer or reference assembly: " + key);
+    }
+}
+var allowed = Compile(original + "\npublic static partial class Init { const int N = 17; }");
+Require(initBaseline.Update(allowed).Analyze("Wrapper.G").Complete &&
+    new AnalysisSession(implementation: Emit(allowed)).AnalyzeAffine("Wrapper.G").Complete,
+    "metadata literal needs no initialization");
+const string escaped = """
+    namespace @class.@event { public static class V { public static int Pick(int x) => x + 3; } }
+    """;
+const string useEscaped = "public static class Entry { public static int G(int x) => @class.@event.V.Pick(x); }";
+var escapedImage = Emit(Compile(escaped, "Escaped"));
+var together = Compile(escaped + "\n" + useEscaped);
+foreach (var test in new[] { new AnalysisSession(together),
+    new AnalysisSession(implementation: Emit(together)),
+    new AnalysisSession(Compile(useEscaped, "Caller", MetadataReference.CreateFromImage(escapedImage)), escapedImage) })
+    Require(test.Analyze("Entry.G").Evaluate([4]).ReturnValue == 7 &&
+        test.AnalyzeAffine("Entry.G").Evaluate([4]) == 7, "namespace identity");
+Console.WriteLine("Passed synthesized initializer, reference assembly and escaped namespace checks.");
+
+foreach (var test in new[] { new AnalysisSession(source), new AnalysisSession(client, image),
+    new AnalysisSession(implementation: Emit(source)) })
+{
+    Require(test.TryPrepareMethod("Usage.F", out var reason) && reason == null &&
+        test.Retained == 0 && test.Computed == 0, reason ?? "only prepare the caller");
+    Require(test.Analyze("Usage.F").Compare(summary).Verdict == Verdict.Proved, "prepared binding");
+    Require(!test.TryPrepareMethod("Invalid.Method", out var missing) && missing != null, "missing entry");
+    using var canceled = new CancellationTokenSource();
+    canceled.Cancel();
+    try
+    {
+        test.TryPrepareMethod("Usage.F", out _, canceled.Token);
+        throw new Exception("prepared lookup skipped cancellation");
+    }
+    catch (OperationCanceledException e) when (e.CancellationToken == canceled.Token) { }
+}
+var callerOnly = new AnalysisSession(client);
+Require(callerOnly.TryPrepareMethod("Usage.F", out _) && !callerOnly.Analyze("Usage.F").Complete,
+    "binding the caller cannot establish the callee");
+var preparedGroup = new AnalysisSession(group);
+Require(preparedGroup.TryPrepareMethod("Group.A", out _) &&
+    preparedGroup.AnalyzeAffine("Group.A").Evaluate([2]) == 7 &&
+    preparedGroup.Update(replaceGroup).AnalyzeAffine("Group.A").Evaluate([2]) == 11, "edited callee");
+foreach (var limit in new[] { new AnalysisOptions(0), new AnalysisOptions(TimeLimit: TimeSpan.Zero) })
+{
+    var limited = new AnalysisSession(group, options: limit);
+    string expected = limit.WorkLimit == 0 ? "Work limit" : "Time limit";
+    Require(limited.TryPrepareMethod("Group.A", out _) && limited.Analyze("Group.A").Reason == expected &&
+        limited.AnalyzeAffine("Group.A").Reason == expected && limited.Retained == 0, "budget after preparation");
+}
+Console.WriteLine("Passed preparation, canceled lookup, missing callees and budget controls.");
 
 sealed class WriteLimit : IExitDomain<int>
 {
