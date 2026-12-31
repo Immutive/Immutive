@@ -8,6 +8,8 @@ using System.Globalization;
 using System.Reflection;
 using System.Reflection.Emit;
 using System.Reflection.Metadata;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using Axis = Analysis.Axis;
 using System.Runtime.Loader;
 using System.Text;
@@ -25,7 +27,8 @@ const string usage = """
     Compare acceptance and ordered violation codes and members only. Inputs and violations are printed.
     Exit 0: complete with a match (comparison: unchanged); 1: complete without a match (comparison: changed); 2: incomplete or invalid.
 
-    dotnet run --file CompareInvariants.cs -- --solve APP.dll Namespace.Model [Name=N | Name=MIN..MAX]... [--minimum] [--limit N]
+    dotnet run --file CompareInvariants.cs -- --solve APP.dll Namespace.Model [Name=N | Name=MIN..MAX]... [--minimum] [--limit N] [--z3]
+    Spike #623 only: --z3 loads libz3.so.4 (Linux). Limit counts solver queries.
     Find one witness or an inclusion-minimal conflict. --minimum checks for a smallest conflict.
     Fixed scope defaults to all int values. Range attributes are rules. Budget: 4096 boxes across all searches.
     Trusted generated factories with supported integer instructions only. Exit 0: witness, 1: conflict, 2: incomplete or invalid.
@@ -700,11 +703,12 @@ static class Analysis
 
 // Search a conjunction over a fixed input box. An omitted input has the full
 // Int32 domain. A declared Range is a removable rule, never an implicit premise.
-sealed class Solver(Factory factory, Axis[] scope, int limit)
+sealed class Solver(Factory factory, Axis[] scope, int limit, bool useZ3)
 {
     static readonly Axis All = new(int.MinValue, int.MaxValue);
     static Axis Point(int n) => new(n, n);
     int boxes;
+    Rule[] allRules = [];
 
     internal static int Run(string[] args)
     {
@@ -714,10 +718,11 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
             throw new NotSupportedException("--solve requires at most 64 int inputs.");
         var scope = Enumerable.Repeat(All, factory.Inputs.Length).ToArray();
         var seen = new HashSet<string>();
-        bool minimum = false;
+        bool minimum = false, z3 = false;
         int limit = 4096;
         for (int i = 3; i < args.Length; i++)
         {
+            if (args[i] == "--z3" && seen.Add(args[i])) { z3 = true; continue; }
             if (args[i] == "--minimum" && seen.Add(args[i])) { minimum = true; continue; }
             if (args[i] == "--limit" && seen.Add(args[i]) && ++i < args.Length &&
                 int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out limit) && limit > 0)
@@ -729,10 +734,10 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
             if (index < 0 || !seen.Add(name)) throw new ArgumentException($"Unknown or repeated input: {name}.");
             scope[index] = axis;
         }
-        return new Solver(factory, scope, limit).Report(minimum);
+        return new Solver(factory, scope, limit, z3).Report(minimum);
     }
 
-    sealed record Rule(string Name, string Code, int[] Inputs, Axis? Range, Func<Axis[], Axis> Test, MethodInfo? Method);
+    sealed record Rule(string Name, string Code, int[] Inputs, Axis? Range, Func<Axis[], Axis> Test, MethodInfo? Method, string? Smt = null);
 
     IEnumerable<Rule> ReadRules()
     {
@@ -768,18 +773,19 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
                 !method.GetParameters().Select(p => p.ParameterType).SequenceEqual(inputs.Select(i => typeof(int))))
                 throw new NotSupportedException($"Unsupported signature: {method.Name}.");
             var code = rule.NamedArguments.FirstOrDefault(a => a.MemberName == "Code").TypedValue.Value as string;
-            yield return new(method.Name, code ?? method.Name, inputs, null, ReadTest(method, inputs), method);
+            var term = ReadTest(method, inputs);
+            yield return new(method.Name, code ?? method.Name, inputs, null, term.Eval, method, term.Smt);
         }
     }
 
     // Interpret only straight-line, side-effect-free int expressions from trusted
     // C# builds. Decode *every* rule before pruning, even if a range alone fails.
-    static Func<Axis[], Axis> ReadTest(MethodInfo method, int[] inputs)
+    static Term ReadTest(MethodInfo method, int[] inputs)
     {
         var body = method.GetMethodBody();
         if (body?.GetILAsByteArray() is not { Length: <= 512 } il || body.ExceptionHandlingClauses.Count != 0)
             throw new NotSupportedException($"Unsupported body: {method.Name}.");
-        var stack = new Stack<Func<Axis[], Axis>>();
+        var stack = new Stack<Term>();
         for (int i = 0; i < il.Length;)
         {
             int key = il[i++];
@@ -791,7 +797,7 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
                 case >= ILOpCode.Ldarg_0 and <= ILOpCode.Ldarg_3:
                 case ILOpCode.Ldarg_s:
                     int index = inputs[op == ILOpCode.Ldarg_s ? il[i++] : op - ILOpCode.Ldarg_0];
-                    stack.Push(x => x[index]);
+                    stack.Push(new(x => x[index], $"x{index}"));
                     break;
                 case >= ILOpCode.Ldc_i4_m1 and <= ILOpCode.Ldc_i4:
                     int value = op switch
@@ -801,12 +807,12 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
                         _ => (int)op - (int)ILOpCode.Ldc_i4_0
                     };
                     if (op == ILOpCode.Ldc_i4) i += 4;
-                    stack.Push(_ => Point(value));
+                    stack.Push(new(_ => Point(value), Bv(value)));
                     break;
                 case ILOpCode.Add or ILOpCode.Sub or ILOpCode.Ceq or ILOpCode.Cgt or ILOpCode.Clt:
                     var right = stack.Pop();
                     var left = stack.Pop();
-                    stack.Push(x => Binary(op, left(x), right(x)));
+                    stack.Push(Combine(op, left, right));
                     break;
                 case ILOpCode.Ret when stack.Count == 1 && i == il.Length:
                     return stack.Pop();
@@ -834,6 +840,86 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
         (lo < int.MinValue && hi >= int.MinValue) || (lo <= int.MaxValue && hi > int.MaxValue)
             ? All : new(unchecked((int)lo), unchecked((int)hi));
 
+    // Spike #623. This process loads the system library only for --z3.
+    // No user-supplied names enter SMT-LIB. Every term has sort (_ BitVec 32).
+    // CLI comparisons produce an Int32 0 or 1, including nested comparisons.
+    sealed record Term(Func<Axis[], Axis> Eval, string Smt);
+    static string Bv(int n) => $"#x{unchecked((uint)n):x8}";
+
+    static Term Combine(ILOpCode op, Term a, Term b)
+    {
+        string code = op switch
+        {
+            ILOpCode.Add => "bvadd", ILOpCode.Sub => "bvsub",
+            ILOpCode.Ceq => "=", ILOpCode.Cgt => "bvsgt", ILOpCode.Clt => "bvslt",
+            _ => throw new NotSupportedException()
+        };
+        string expr = $"({code} {a.Smt} {b.Smt})";
+        if (op is not (ILOpCode.Add or ILOpCode.Sub)) expr = $"(ite {expr} {Bv(1)} {Bv(0)})";
+        return new(x => Binary(op, a.Eval(x), b.Eval(x)), expr);
+    }
+
+    static class Native
+    {
+        const string Library = "libz3.so.4";
+        [DllImport(Library)] static extern IntPtr Z3_mk_config();
+        [DllImport(Library)] static extern IntPtr Z3_mk_context(IntPtr config);
+        [DllImport(Library)] static extern void Z3_del_config(IntPtr config);
+        [DllImport(Library)] static extern void Z3_del_context(IntPtr ctx);
+        [DllImport(Library)] static extern void Z3_set_error_handler(IntPtr ctx, IntPtr handler);
+        [DllImport(Library)] static extern int Z3_get_error_code(IntPtr ctx);
+        [DllImport(Library)] static extern IntPtr Z3_eval_smtlib2_string(IntPtr ctx, string command);
+
+        internal static int[]? Query(Axis[] box, Rule[] enabled)
+        {
+            IntPtr config = Z3_mk_config();
+            if (config == IntPtr.Zero) throw new InvalidOperationException("Z3 initialization failed.");
+            IntPtr ctx;
+            try { ctx = Z3_mk_context(config); }
+            finally { Z3_del_config(config); }
+            if (ctx == IntPtr.Zero) throw new InvalidOperationException("Z3 context creation failed.");
+            try
+            {
+                Z3_set_error_handler(ctx, IntPtr.Zero);
+                string Run(string command)
+                {
+                    var output = Marshal.PtrToStringUTF8(Z3_eval_smtlib2_string(ctx, command))?.Trim();
+                    if (output == null || Z3_get_error_code(ctx) != 0)
+                        throw new InvalidOperationException("Z3 error: " + output);
+                    return output;
+                }
+                var script = new StringBuilder("(set-option :timeout 3000) (set-logic QF_BV)\n");
+                for (int i = 0; i < box.Length; i++)
+                {
+                    script.AppendLine($"(declare-const x{i} (_ BitVec 32))");
+                    script.AppendLine($"(assert (bvsle {Bv(box[i].Min)} x{i}))");
+                    script.AppendLine($"(assert (bvsle x{i} {Bv(box[i].Max)}))");
+                }
+                foreach (var rule in enabled)
+                    if (rule.Range == null) script.AppendLine($"(assert (= {rule.Smt} {Bv(1)}))");
+                string status = Run(script.Append("(check-sat)").ToString());
+                if (status == "unsat") return null;
+                if (status != "sat") throw new InvalidOperationException("Z3 inconclusive: " + status);
+
+                var row = new int[box.Length];
+                for (int i = 0; i < box.Length; i++)
+                {
+                    string answer = Run($"(get-value (x{i}))");
+                    var match = Regex.Match(answer, $@"^\(\s*\(x{i}\s+#x([0-9a-fA-F]{{8}})\)\s*\)$");
+                    if (!match.Success) throw new InvalidOperationException("Unknown Z3 response: " + answer);
+                    row[i] = unchecked((int)Convert.ToUInt32(match.Groups[1].Value, 16));
+                    if (row[i] < box[i].Min || row[i] > box[i].Max)
+                        throw new InvalidOperationException("Z3 result outside scope.");
+                }
+                var point = row.Select(Point).ToArray();
+                if (enabled.Any(r => r.Test(point) != Point(1)))
+                    throw new InvalidOperationException("Z3 result did not pass the concrete checks.");
+                return row;
+            }
+            finally { Z3_del_context(ctx); }
+        }
+    }
+
     // Each visited box either proves failure, gives a concrete example or is
     // partitioned into disjoint exhaustive halves. No budget reset between calls.
     int[]? Find(Rule[] rules)
@@ -844,6 +930,14 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
             if (rule.Range is not { } bounds) continue;
             ref Axis a = ref root[rule.Inputs[0]];
             a = new(Math.Max(a.Min, bounds.Min), Math.Min(a.Max, bounds.Max));
+        }
+        if (useZ3)
+        {
+            if (boxes == limit) throw new InvalidOperationException($"Search limit reached ({limit} queries).");
+            boxes++;
+            var result = Native.Query(root, rules);
+            if (result != null) Replay(allRules, rules, null, result);
+            return result;
         }
         var pending = new Stack<Axis[]>();
         pending.Push(root);
@@ -951,14 +1045,14 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
 
     int Report(bool minimum)
     {
-        var rules = ReadRules().ToArray();
+        var rules = allRules = ReadRules().ToArray();
         if (rules.Length is 0 or > 128 || rules.Select(r => r.Name).Distinct().Count() != rules.Length)
             throw new NotSupportedException("Expected 1 to 128 distinct rule names.");
         Console.WriteLine($"{factory.ModelName} - fixed search scope: {Show(scope)}");
         if (Find(rules) is { } row)
         {
             Console.WriteLine($"Witness: {Replay(rules, rules, null, row)}");
-            Console.WriteLine($"Boxes checked: {boxes}");
+            Console.WriteLine(useZ3 ? $"Z3 queries: {boxes}" : $"Boxes checked: {boxes}");
             return 0;
         }
         // Tautologies in the fixed scope cannot occur in any minimal conflict.
@@ -974,7 +1068,7 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
         Console.WriteLine($"Conflict: {string.Join(", ", core.Select(r => r.Name))}");
         Console.WriteLine("Examples satisfy only the remaining rules of the conflict. Other rules may fail.");
         foreach (string example in examples) Console.WriteLine(example);
-        Console.WriteLine($"Boxes checked: {boxes}");
+        Console.WriteLine(useZ3 ? $"Z3 queries: {boxes}" : $"Boxes checked: {boxes}");
         return 1;
     }
 }

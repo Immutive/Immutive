@@ -1,17 +1,23 @@
 """Compare the released enumerator and the prototype using two applications."""
+import argparse
 import re
 import subprocess
-import sys
 import time
 from pathlib import Path
 
 import app
 
-tool, old = map(Path, sys.argv[1:])
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("tool", type=Path)
+parser.add_argument("old", type=Path)
+parser.add_argument("--z3", action="store_true", help="Use Z3 for --solve.")
+args = parser.parse_args()
 
 
 def invoke(dll, model, bounds, status, *options, baseline=False):
-    mode, exe = ("--analyze", old) if baseline else ("--solve", tool)
+    mode, exe = ("--analyze", args.old) if baseline else ("--solve", args.tool)
+    if args.z3 and not baseline:
+        options += ("--z3",)
     start = time.monotonic()
     process = subprocess.run(["dotnet", exe, mode, dll, model, *bounds, *options],
                              text=True, capture_output=True, timeout=30)
@@ -33,9 +39,13 @@ def test(dll, model, bounds, status):
         before = invoke(dll, model, bounds, 2, baseline=True)
         if "4096 inputs" not in before:
             raise AssertionError(before)
-    if batch or status == 1:
+    probes = [(), ("--minimum",)]
+    # A single Z3 call can supply the Batch witness. A conflict still needs minimization.
+    if batch and args.z3 and status == 0:
+        probes.insert(0, ("--limit", "1"))
+    elif batch or status == 1:
         invoke(dll, model, bounds, 2, "--limit", "1")
-    for options in [(), ("--minimum",)]:
+    for options in probes:
         out = invoke(dll, model, bounds, status, *options)
         if not status:
             expected = ", ".join(["Reserved=19", "L1=2", *[f"L{i}=1" for i in range(2, 21)]]) if batch else (
@@ -45,7 +55,7 @@ def test(dll, model, bounds, status):
             continue
 
         core = re.search(r"^Conflict: (.+)$", out, re.M).group(1).split(", ")
-        if ("Minimum cardinality" if options else "Inclusion-minimal") not in out:
+        if ("Minimum cardinality" if "--minimum" in options else "Inclusion-minimal") not in out:
             raise AssertionError(out)
         if budget:
             if core not in (["Ordered"], ["Fits"]):

@@ -1,6 +1,6 @@
 """Build real Invariants 1.5.0 models and exhaust small domains and all rule subsets.
 
-python3 matrix.py Immutive.Invariants.1.5.0.nupkg [path/to/tool.dll]
+python3 matrix.py Immutive.Invariants.1.5.0.nupkg [path/to/tool.dll [--z3]]
 Omit the tool to build the fixtures and print only the independent expectations.
 """
 
@@ -115,11 +115,13 @@ def build(root, nupkg, models):
     return root / "bin/Release/net10.0/Matrix.dll"
 
 
-def check(tool, dll, name, axes, witnesses, cores, minimum):
+def check(tool, dll, name, axes, witnesses, cores, minimum, z3=False):
     bounds = [f"{x}={lo}..{hi}" for x, (lo, hi) in zip("ABC", axes)]
     cmd = ["dotnet", tool, "--solve", dll, name, *bounds]
     if minimum:
         cmd.append("--minimum")
+    if z3:
+        cmd.append("--z3")
     result = subprocess.run(cmd, text=True, capture_output=True, timeout=60)
     lines = [s for s in result.stdout.splitlines() if s.startswith(("Witness:", "Conflict:"))]
     line = lines[0] if len(lines) == 1 else ""
@@ -136,7 +138,7 @@ def check(tool, dll, name, axes, witnesses, cores, minimum):
         if result.returncode == 1 and len(names) == len(set(names)) and set(names) in cores:
             return
         expected = f"one of {[sorted(core) for core in cores]}"
-    raise AssertionError(f"{name} {bounds} minimum={minimum} expected {expected}, "
+    raise AssertionError(f"{name} {bounds} minimum={minimum} z3={z3} expected {expected}, "
                          f"exit {result.returncode}\n{result.stdout}\n{result.stderr}")
 
 
@@ -144,7 +146,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("nupkg", type=Path)
     parser.add_argument("tool", type=Path, nargs="?")
+    parser.add_argument("--z3", action="store_true", help="Use Z3 for --solve.")
     args = parser.parse_args()
+    if args.z3 and not args.tool:
+        parser.error("--z3 requires the tool DLL")
     cases = {name: (axes, {f"Rule{i}": expr for i, expr in enumerate(expressions)})
              for name, (axes, *expressions) in CASES.items()}
     with TemporaryDirectory() as directory:
@@ -155,7 +160,7 @@ def main():
             print(f"{name}: witnesses={len(witnesses)}, core sizes={sorted(map(len, cores))}")
             if args.tool:
                 for minimum in (False, True):
-                    check(args.tool, dll, name, axes, witnesses, cores, minimum)
+                    check(args.tool, dll, name, axes, witnesses, cores, minimum, args.z3)
     print(f"{len(cases)} models, {2 * len(cases) if args.tool else 0} solver checks")
 
 
