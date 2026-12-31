@@ -45,10 +45,16 @@ class Destinations(unittest.TestCase):
         self.assertEqual(rr.target(route.PURITY, "1.0.0", "github-release", []), tag)
         alpha = "1.1.0-alpha.1"
         self.assertEqual(rr.target(route.PURITY, alpha, "github-release", [tag]), "purity/v" + alpha)
+        prior = [tag, "purity/v" + alpha]
+        second = "1.1.0-alpha.2"
+        self.assertEqual(rr.target(route.PURITY, second, "github-release", prior), "purity/v" + second)
+        for dest in ("nuget.org", "github-packages", "github-release"):
+            with self.assertRaises(ValueError):
+                rr.target(route.PURITY, second, dest, prior + (["purity/v" + second] if dest == "github-release" else []))
         for version, dest, known in [
             (alpha, "github-release", [tag, "purity/v" + alpha]),
             (alpha, "nuget.org", []), (alpha, "github-packages", []),
-            ("1.1.0-alpha.2", "github-release", []), ("1.1.0", "github-release", []),
+            ("1.1.0-alpha.3", "github-release", []), ("1.1.0", "github-release", []),
             ("1.0.0", "nuget.org", []), ("1.0.0-rc.1", "github-packages", []),
             ("1.0.0", "github-release", [tag]), ("1.0.1", "github-release", []),
             ("1.0.0-rc.5", "github-release", []),

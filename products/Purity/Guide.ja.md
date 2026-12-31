@@ -96,7 +96,7 @@ public static bool MatchesCode(string a, string b, StringComparison mode) =>
 | 処理 | 適用条件 |
 |---|---|
 | 文字列 | 文字列同士の `+`、`==`、`!=`、`??`、`string.Empty`、`Length`、`IsNullOrEmpty`、`IsNullOrWhiteSpace`、文字列2～4個の `Concat` に対応します。`ToUpper()` は現在のカルチャに依存するため PURE001 になります。仕様に合えば `ToUpperInvariant()` を使います。数値の暗黙の書式化は未確認になり得ます。 |
-| 比較 | 文字列2個の `string.CompareOrdinal` と静的な `string.Equals`、および後者に `Ordinal` または `OrdinalIgnoreCase` を指定する呼び出しが対象です。 |
+| 比較 | 文字列2個の `string.CompareOrdinal` と静的な `string.Equals`、および後者に序数比較か固定カルチャでの比較を指定する呼び出しが対象です。現在のカルチャは隠れた入力になります。 |
 | 整数 | 同じ型の int または long に対する `Math.Min`、`Max`、`Abs`、`Clamp` を扱います。`Abs` は最小値を除外できないと PURE002 が出ます。int の場合は `Math.Abs((long)x)` で先に拡張できます。`Clamp` では定数のほか、比較・短絡評価・早期 return で `min <= max` を確認できます。 |
 
 `dotnet_diagnostic.PURE003.severity = none` で診断を抑制しても、実装は未確認のままです。
@@ -666,6 +666,23 @@ public static class Shipping
 
 ## 移行時の注意
 
+### 1.1.0-alpha.1 から 1.1.0-alpha.2 への更新
+
+`"i".ToUpper()` は現在のカルチャを読みます。同じ入力が英語では `I`、トルコ語では `İ` になります。識別子には序数比較、言語の規則が必要な文章には目的に合うカルチャを選びます。`StringComparison.InvariantCultureIgnoreCase` は固定の言語規則を使い、`OrdinalIgnoreCase` は言語ごとの並べ替えを使いません。固定の規則でもランタイムや言語データのバージョンにより結果が変わる場合があります。`"i".ToUpper(null)` でも現在のカルチャが使われます。一方、`char.ToUpper('i', null)` は例外を投げます。画面表示に現在のカルチャが必要な場合は、表示側で判断し、計算に必要な値を引数で渡してください。
+
+数値変換、ビット表現の変換、数学関数、文字列検索、`CultureInfo.InvariantCulture` を指定した大文字・小文字変換への対応を広げました。`Convert.ToInt64(uint)` は安全で、`Convert.ToInt32(long)` は範囲を超える可能性があります（PURE002）。非負の整数定数の既定の文字列化には符号が不要です。負の定数は現在の負号に依存します（PURE001）。符号が不明な整数は PURE003 が残る場合があります。警告をエラーにする前に `GC.GetAllocatedBytesForCurrentThread()` など新たな外部依存の警告を確認してください。既存の属性と重大度は維持しています。
+
+### 標準ライブラリの棚卸しを再現する
+
+SDK 10.0.405 と 11.0.101 を同じ場所に用意し、`products/Purity` で新しい出力先を指定して `python3 -B eng/framework_inventory.py --out bin/framework --check` を実行します。各 TSV にアセンブリ、名前空間、宣言 ID、メンバー種別、分類、判定規則が入ります。名前空間別の集計と `changes.tsv` で未分類や版の差分を調べられます。利用側のビルドでは参照パック全体を走査しません。
+
+| Microsoft.NETCore.App.Ref | アセンブリ | 公開メンバー | 純粋 | 非純粋 | 条件付き | 未登録 |
+|---|---:|---:|---:|---:|---:|---:|
+| 10.0.16 | 167 | 52,442 | 681 | 397 | 197 | 51,167 |
+| 11.0.1 | 176 | 56,427 | 681 | 397 | 199 | 55,150 |
+
+公開型で宣言された公開メンバーをアセンブリごとに数え、コンストラクター、演算子、フィールド、イベントを含めます。アクセサーはプロパティやイベントにまとめ、暗黙のメンバー、型自体、継承による重複、対象パック外の製品は除きます。純粋でも例外の可能性があります。条件付きでは受け手や引数、例外条件を呼び出しごとに確認します。未登録でも LINQ、日時型、ローカルのビルダーなどの専用解析が扱える場合があります。この集計は辞書の登録状況を表します。実コードでの検証成功率は別に測ります。
+
 ### 1.0.0 から 1.1.0-alpha.1 への更新
 
 新しいパッケージを復元し、CI でエラーに設定する前に、新たな PURE001 の警告を確認してください。`TimeProvider.System.GetUtcNow()` は、未確認の引数があるメソッドでも PURE001 になります。計算には必要な時刻を引数で渡します。引数で受け取る `TimeProvider` は固定時刻を返す可能性があるので未確認のままです。タイムスタンプやローカル時刻も同様です。ファイルの更新日時、ランダムなファイル名、`Environment.ProcessorCount` など実行環境への依存も PURE001 の対象に加わります。
@@ -694,7 +711,7 @@ sealed レコードを受け取る小さな静的メソッドを経由して、�
 
 [実コードの集計](tests/Field/README.md)では、1つの PURE003 の背景にある複数の宣言上の条件を記録します。通常は無効です。Roslyn のグローバル設定で `immutive_purity_include_blockers = true` を設定すると、診断を受け取るツールが `Diagnostic.Properties["Immutive.Purity.Blockers"]` から追加情報を読めます。調査のためにメソッドの宣言を再検査します。メッセージ、重大度、位置は変えません。詳細情報のない診断もあります。
 
-Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.1.0-alpha.1.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
+Linux のソース一式で、上のビルド後に `dotnet-coverage` 18.12.0 を用意し、`python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.1.0-alpha.2.nupkg --out bin/quality` を実行すると、新しいフォルダーに品質記録を作成します。`index.html` から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。
 
 信頼できる手元のビルドを `--baseline /path/to/Immutive.Purity.1.0.0-rc.4.nupkg` で指定すると、未導入・rc.4・候補版 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も `--companion /path/to/Immutive.Immutability.Analyzers.dll` で指定し、両方の測定結果で `legacy.immutability_sha256` の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。[実コードの選定条件](tests/Field/README.md) に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。
 

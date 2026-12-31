@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import textwrap
 from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
@@ -35,6 +36,15 @@ static class Rules
     [Pure] public static string Name() => System.IO.Path.GetRandomFileName();
     [Pure] public static bool Prefix(string text) => text.StartsWith("id");
     [Pure] public static string Number(double value) => value.ToString();
+    [Pure] public static double Hypotenuse(double x, double y) => double.Hypot(x, y);
+    [Pure] public static string Fixed(string s) => (s ?? "").ToUpper(System.Globalization.CultureInfo.InvariantCulture);
+    [Pure] public static bool Compare(string s) => string.Equals(s, "ok", System.StringComparison.InvariantCultureIgnoreCase);
+    [Pure] public static long Wide(uint n) => System.Convert.ToInt64(n);
+    [Pure] public static int Narrow(long n) => System.Convert.ToInt32(n);
+    [Pure] public static long Memory() => System.GC.GetAllocatedBytesForCurrentThread();
+    [Pure] public static string AmbientNull() => "i".ToUpper(null);
+    [Pure] public static char RejectNull() => char.ToUpper('i', null!);
+    [Pure] public static string InvalidIndex() => "x".Remove(-1);
     [Pure] public static int Cores() => System.Environment.ProcessorCount;
     [Pure] public static long FileTime(string path) => System.IO.File.GetLastWriteTimeUtc(path).Ticks;
     [Pure] public static bool Match(string a, string b) => string.Equals(a, b, System.StringComparison.Ordinal);
@@ -479,6 +489,9 @@ def consume(package, root, sdk, framework, examples):
     defaults = [("Invoice.Tax", "PURE001", "warning"), ("Rules.Cost", "PURE002", "note"),
                 ("Rules.Eager", "PURE002", "note"), ("Rules.Unverified", "PURE003", "warning"),
                 ("Rules.Clock", "PURE001", "warning"), ("Rules.Name", "PURE001", "warning"),
+                ("Rules.AmbientNull", "PURE001", "warning"), ("Rules.RejectNull", "PURE002", "note"),
+                ("Rules.InvalidIndex", "PURE002", "note"),
+                ("Rules.Narrow", "PURE002", "note"), ("Rules.Memory", "PURE001", "warning"),
                 ("Rules.Prefix", "PURE001", "warning"), ("Rules.Number", "PURE001", "warning"),
                 ("Rules.Cores", "PURE001", "warning"), ("Rules.FileTime", "PURE001", "warning"),
                 ("Rules.UncheckedMode", "PURE003", "warning")]
@@ -841,6 +854,8 @@ def main():
     subprocess.run(["dotnet", "restore", contracts], cwd=ROOT, check=True)
     with TemporaryDirectory() as directory:
         root = Path(directory)
+        subprocess.run([sys.executable, "-B", "eng/framework_inventory.py", "--check",
+                        "--out", root / "inventory"], cwd=ROOT, check=True)
         feed = root / "feed"
         package = feed / f"{PACKAGE}.{VERSION}.nupkg"
         if release is None:

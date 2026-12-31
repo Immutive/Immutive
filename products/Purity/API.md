@@ -55,6 +55,10 @@ In a Roslyn host that supports code fixes, preview widening the operands of a ch
 
 For signed division, excluding zero alone leaves the `MinValue / -1` case. For division and remainder, the analyzer recognizes a positive divisor when the same int or long parameter is tested in `q > 0 && p / q <= limit`, `q > 0 ? p / q : 0` or an early return such as `if (q <= 0) return false;` immediately before the final return. Choose the fallback that fits your rule. For rules allowing negative divisors, the analyzer also recognizes separate exclusions such as `q != 0 && q != -1`. More complex guards may still produce PURE002.
 
+### How built-in rules apply
+
+A framework rule applies to a resolved member. The analyzer checks arguments and receivers even when a method is pure. For `string.Equals(a, b, mode)`, the two current-culture modes can produce PURE001. Ordinal and invariant modes have no implicit current culture. A mode that cannot be established can produce PURE003. Picking a fixed comparison can change the meaning of a comparison. Choose the appropriate semantics first.
+
 ## Limit trust in external implementations
 
 In the [external DLL example](Guide.md#trust-specific-calls-into-another-dll), compare `App/Program.cs` with `Vendor/Rules.cs`. A normal build may expose only a DLL, leaving calls that Purity cannot verify with PURE003. Consider obtaining the value outside the calculation and passing it as an argument first.

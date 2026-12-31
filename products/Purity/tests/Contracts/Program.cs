@@ -177,7 +177,7 @@ foreach (var expression in new[] { "s + 42", "s + (object)s", "string.Concat(s, 
                                    "string.Concat(s, s, s, s, s)" })
     await Check(expression, $"[Pure] static string Label(string s) => {expression};", unknown);
 await Check("ordinal slice", "[Pure] static int Order(string a, string b) => string.CompareOrdinal(a, 0, b, 0, 1);",
-    unknown);
+    partial);
 await Check("culture-sensitive equality", """
     [Pure] static bool Match(string s) => string.Equals(s, "id", StringComparison.CurrentCulture);
     """, effect);

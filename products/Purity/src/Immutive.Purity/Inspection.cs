@@ -396,6 +396,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             SymbolEqualityComparer.Default.Equals(local.Local.ContainingSymbol, captureOwner) &&
             StableInitializer(local.Local, allowCapture: true) != null) return false;
         if (LocalBuilder(op, owner)) return true;
+        if (op is IInvocationOperation framework && CatalogCall(framework)) return true;
         if (DirectEffect(op, owner)) return true;
         if (TryValidation(op, owner)) return true;
         if (TryFrameworkValue(op)) return true;
@@ -540,7 +541,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 return true;
             case IPropertyReferenceOperation { Property: { IsIndexer: false, GetMethod: { } getter } property } access:
                 CheckNull(access, access.Instance);
-                if (Ambient(property) || MutableAutoProperty(property))
+                if (MutableAutoProperty(property))
                     State(op, property);
                 else if (limitedReads?.Contains(access) != true && !StoredProperty(property) && !CheckProjectReference(access, getter))
                     target = getter;
@@ -575,8 +576,8 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                     Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), "intercepted call");
                 else
                 {
-                    var contract = CoreLibrary.Resolve(call, compilation, Stable);
-                    if (!contract.Recognized && assumptions.For(call.TargetMethod) is { } external)
+                    CallContract contract = default;
+                    if (assumptions.For(call.TargetMethod) is { } external)
                     {
                         contract = external.Resolve(call, Stable);
                         if (contract.UnmetCondition == null)
@@ -601,6 +602,11 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     {
         switch (op)
         {
+            // The catalog already classified this null literal for the exact overload.
+            case IConversionOperation { OperatorMethod: null, Operand: ILiteralOperation { Type: null,
+                ConstantValue: { HasValue: true, Value: null } },
+                Parent: IArgumentOperation { Parent: IInvocationOperation call } }
+                when FrameworkCatalog.Lookup(compilation, call.TargetMethod) == FrameworkRule.Provider:
             case IConversionOperation when limitedReads?.Contains(op) == true && NullLiteral(op):
             case IConversionOperation { OperatorMethod: null, Type.SpecialType: SpecialType.System_String,
                 Operand: ILiteralOperation { Type: null, ConstantValue: { HasValue: true, Value: null } } }:
@@ -710,15 +716,6 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     private bool FrameworkType(INamedTypeSymbol type, string name) =>
         SymbolEqualityComparer.Default.Equals(type,
             compilation.GetSpecialType(SpecialType.System_Object).ContainingAssembly.GetTypeByMetadataName(name));
-
-    private bool Ambient(IPropertySymbol property) => property.IsStatic && property.Name switch
-    {
-        "Now" or "UtcNow" => property.ContainingType.SpecialType == SpecialType.System_DateTime ||
-                            FrameworkType(property.ContainingType, "System.DateTimeOffset"),
-        "Today" => property.ContainingType.SpecialType == SpecialType.System_DateTime,
-        "TickCount" or "TickCount64" => FrameworkType(property.ContainingType, "System.Environment"),
-        _ => false
-    };
 
     private bool MutableAutoProperty(IPropertySymbol property) =>
         property.IsStatic && property.SetMethod != null &&

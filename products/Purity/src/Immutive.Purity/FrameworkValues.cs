@@ -176,62 +176,6 @@ internal sealed partial class Inspection
         var p = method.Parameters;
         if (NullableValue(type) != null)
             return method.Name == "GetValueOrDefault" && p.Length <= 1;
-        if (type.SpecialType == SpecialType.System_String && !method.IsStatic)
-            return StringCall(call, method);
-        if (type.SpecialType == SpecialType.System_Char && method.IsStatic &&
-            p.Length == 1 && p[0].Type.SpecialType == SpecialType.System_Char)
-            return method.Name is "IsDigit" or "IsLetter" or "IsLetterOrDigit" or "IsWhiteSpace" or
-                "IsLower" or "IsUpper" or "ToLowerInvariant" or "ToUpperInvariant" or "IsControl" or
-                "IsHighSurrogate" or "IsLowSurrogate" or "IsSurrogate" or "IsNumber" or "IsPunctuation" or
-                "IsSeparator" or "IsSymbol" or "IsAscii" or "IsAsciiDigit" or "IsAsciiLetter" or
-                "IsAsciiLetterLower" or "IsAsciiLetterUpper" or "IsAsciiLetterOrDigit" or "IsAsciiHexDigit" or
-                "IsAsciiHexDigitLower" or "IsAsciiHexDigitUpper" or "GetNumericValue" or "GetUnicodeCategory";
-        // Only exact primitive overloads, never the object/interface forms.
-        if (!method.IsStatic && call.Instance?.Type?.SpecialType == type.SpecialType &&
-            (type.SpecialType is SpecialType.System_Char or SpecialType.System_Boolean ||
-                CoreLibrary.Numeric(type.SpecialType)) && p.Length == 1 && p[0].RefKind == RefKind.None &&
-            p[0].Type.SpecialType == type.SpecialType && method.Name is "Equals" or "CompareTo") return true;
-        if (method.IsStatic && p.Length is 1 or 2 && p.All(a => a.RefKind == RefKind.None) &&
-            p[0].Type.SpecialType is >= SpecialType.System_SByte and <= SpecialType.System_UInt64 &&
-            (type.SpecialType == p[0].Type.SpecialType ||
-                type.Name == "BitOperations" && (FrameworkType(type, "System.Numerics.BitOperations") ||
-                    LibraryType(type, "System.Runtime", "System.Numerics.BitOperations"))))
-        {
-            if (p.Length == 1 && method.Name is "IsPow2" or "LeadingZeroCount" or "TrailingZeroCount" or
-                "PopCount" or "IsEvenInteger" or "IsOddInteger" or "IsPositive" or "IsNegative" or
-                "RoundUpToPowerOf2") return true;
-            if (p.Length == 1 && method.Name == "Log2" && p[0].Type.SpecialType is
-                SpecialType.System_UInt32 or SpecialType.System_UInt64) return true;
-            if (p.Length == 2 && p[1].Type.SpecialType == SpecialType.System_Int32 &&
-                method.Name is "RotateLeft" or "RotateRight") return true;
-        }
-        if (CoreLibrary.Numeric(type.SpecialType))
-        {
-            if (type.SpecialType is SpecialType.System_Single or SpecialType.System_Double)
-            {
-                if (method.IsStatic && p.Length == 1 && p[0].Type.SpecialType == type.SpecialType)
-                    return method.Name is "IsNaN" or "IsInfinity" or "IsFinite" or "IsNegativeInfinity" or
-                        "IsPositiveInfinity" or "IsNegative" or "IsPositive" or "IsNormal" or "IsSubnormal" or
-                        "IsInteger" or "IsEvenInteger" or "IsOddInteger" or "IsRealNumber";
-                // Only the exact primitive implementations. No boxed/object dispatch
-                // or guarantee that hash values persist across runtimes.
-                if (!method.IsStatic && call.Instance?.Type?.SpecialType == type.SpecialType)
-                {
-                    if (method.Name == "GetHashCode")
-                        return method.ReturnType.SpecialType == SpecialType.System_Int32 && p.IsEmpty;
-                }
-            }
-            if (method.Name == "ToString" && !method.IsStatic && p.Length == 1 && InvariantProvider(call, 0))
-                return true;
-            if (method.Name == "ToString" && !method.IsStatic && p.Length == 2 &&
-                p[0].Type.SpecialType == SpecialType.System_String && InvariantProvider(call, 1))
-                return Argument(call, 0)?.ConstantValue.Value is string format && NumericFormat(format, type.SpecialType) ||
-                    MayFail(call, "numeric format may be invalid");
-            if (method.Name == "Parse" && method.IsStatic && p.Length == 2 &&
-                p[0].Type.SpecialType == SpecialType.System_String && InvariantProvider(call, 1))
-                return MayFail(call, "numeric text may be invalid or outside its range");
-            return false;
-        }
         if (!CalendarOrId(type)) return false;
         if (method.IsStatic && method.Name is "Compare" or "Equals" && p.Length == 2 ||
             !method.IsStatic && method.Name is "CompareTo" or "Equals" && p.Length == 1)
@@ -245,11 +189,6 @@ internal sealed partial class Inspection
         }
         if (type.Name == "Guid")
         {
-            if (method.Name is "NewGuid" or "CreateVersion7")
-            {
-                Report(PurityAnalyzer.Effect, call.Syntax.GetLocation(), "generates a random identifier");
-                return true;
-            }
             if (method.Name == "Parse" && p.Length == 1 && p[0].Type.SpecialType == SpecialType.System_String)
                 return MayFail(call, "identifier text may be invalid");
             return method.Name == "ToString" && (p.IsEmpty ||
@@ -318,57 +257,4 @@ internal sealed partial class Inspection
         Argument(call, index) is IConversionOperation { IsImplicit: true, OperatorMethod: null,
             Conversion.IsReference: true, Operand: IPropertyReferenceOperation read } && IsInvariant(read);
 
-    private bool StringCall(IInvocationOperation call, IMethodSymbol method)
-    {
-        var p = method.Parameters;
-        bool mode = p.Length == 2 && p[1].Type is INamedTypeSymbol comparison &&
-            FrameworkType(comparison, "System.StringComparison");
-        if (mode && (Argument(call, 1) is not { } value || !Guards.IsOrdinal(value))) return false;
-        bool text = p.Length != 0 && p[0].Type.SpecialType == SpecialType.System_String;
-        bool character = p.Length != 0 && p[0].Type.SpecialType == SpecialType.System_Char;
-        if (method.Name == "Replace" && p.Length is 2 or 3 && text &&
-            p[1].Type.SpecialType == SpecialType.System_String)
-        {
-            if (p.Length == 3 && (p[2].Type is not INamedTypeSymbol kind ||
-                !FrameworkType(kind, "System.StringComparison") || Argument(call, 2) is not { } option ||
-                !Guards.IsOrdinal(option))) return false;
-            return call.Instance != null && CoreLibrary.NonNullString(call.Instance) &&
-                Argument(call, 0)?.ConstantValue.Value is string { Length: > 0 } ||
-                MayFail(call, "string receiver may be null or old value may be empty or null");
-        }
-        if (method.Name is "PadLeft" or "PadRight" && p.Length is 1 or 2 &&
-            p[0].Type.SpecialType == SpecialType.System_Int32 &&
-            (p.Length == 1 || p[1].Type.SpecialType == SpecialType.System_Char))
-            return call.Instance != null && CoreLibrary.NonNullString(call.Instance) &&
-                Argument(call, 0)?.ConstantValue.Value is int width && width >= 0 ||
-                MayFail(call, "string receiver may be null or padding width negative");
-        if (method.Name is "IndexOf" or "LastIndexOf" && text && p.Length is 3 or 4 &&
-            p[p.Length - 1].Type is INamedTypeSymbol comparisonType &&
-            FrameworkType(comparisonType, "System.StringComparison") &&
-            Argument(call, p.Length - 1) is { } comparisonValue && Guards.IsOrdinal(comparisonValue) &&
-            p.Skip(1).Take(p.Length - 2).All(a => a.Type.SpecialType == SpecialType.System_Int32))
-            return MayFail(call, "string argument or range may be invalid");
-        if (method.Name == "Remove" && p.Length is 1 or 2 && p.All(a => a.Type.SpecialType == SpecialType.System_Int32) ||
-            method.Name == "Insert" && p.Length == 2 && p[0].Type.SpecialType == SpecialType.System_Int32 &&
-                p[1].Type.SpecialType == SpecialType.System_String ||
-            method.Name is "IndexOf" or "LastIndexOf" && character && p.Length is 2 or 3 &&
-                p.Skip(1).All(a => a.Type.SpecialType == SpecialType.System_Int32))
-            return MayFail(call, "string argument or range may be invalid");
-        bool supported = method.Name switch
-        {
-            "Trim" or "TrimStart" or "TrimEnd" => p.IsEmpty || character && p.Length == 1,
-            "ToLowerInvariant" or "ToUpperInvariant" => p.IsEmpty,
-            "Equals" => text && (mode || p.Length == 1),
-            "Contains" => (text || character) && (mode || p.Length == 1),
-            "StartsWith" or "EndsWith" or "IndexOf" or "LastIndexOf" => text && mode ||
-                p.Length == 1 && p[0].Type.SpecialType == SpecialType.System_Char,
-            "Replace" => p.Length == 2 && p.All(a => a.Type.SpecialType == SpecialType.System_Char),
-            _ => false
-        };
-        if (!supported) return false;
-        if (call.Instance == null || !CoreLibrary.NonNullString(call.Instance) ||
-            text && method.Name != "Equals" && (Argument(call, 0) is not { } arg || !CoreLibrary.NonNullString(arg)))
-            MayFail(call, "string receiver or search text may be null");
-        return true;
-    }
 }
