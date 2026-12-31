@@ -14,7 +14,7 @@
 
 各メジャー（0.x を含む）の最新安定版だけをタグから生成します。旧安定版とマイナー別の URL は同じメジャーの最新版へ、プレリリースは開発版へ転送します。現行ルートの言語、クエリ、フラグメントを維持します。旧版のダウンロードや廃止ページは転送対象外です。品質報告書は各 GitHub Release に保持し、[パッケージ別の一覧](https://immutive.github.io/Immutive/ja/reports/)から参照できます。StructuralView の API には宣言を照合できた版を表示し、系列の初版を確認できる場合だけ導入版を示します。
 
-製品名は `StructuralView`、`Invariants`、`ValueCollections`、`Immutability`、`Purity` です。各製品の `versions.json` で `versions[0]` が既定版、`latest` は最新安定版です。公開プレビューだけなら `latest` は `null` です。検証中のパッケージの品質候補を含む `artifacts/preview` は配信対象外です。RollingStatistics には版別のサイトがありません。[GitHub Release](release-route.md) のパッケージに日英 README を同梱し、品質報告を添付します。
+製品名は `StructuralView`、`Invariants`、`ValueCollections`、`Immutability`、`Purity` です。各製品の `versions.json` で `versions[0]` が既定版、`latest` は最新安定版です。公開プレビューだけなら `latest` は `null` です。検証中のパッケージの品質候補を含む `artifacts/preview` は配信対象外です。開発中のほかの製品は[一覧](https://immutive.github.io/Immutive/ja/#development)から main の日英 README に移動できます。RollingStatistics の公開プレビューには配布物のリンクもあります。[GitHub Release](release-route.md) のパッケージに日英 README を同梱し、品質報告を添付します。
 
 Purity の[安定版](https://immutive.github.io/Immutive/Purity/ja/)と[開発版](https://immutive.github.io/Immutive/Purity/next/ja/)はそれぞれ `ja/` の後ろに `api/` を加えると属性と診断、`guide/` を加えると実行例と制約を読めます。英語では `ja/` を省きます。初回安定版はサイトの追加前に公開したため、`purity/v1.0.0` にある README、API、Guide を読み取ります。main の変更は `next` に反映します。
 

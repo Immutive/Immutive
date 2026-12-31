@@ -279,6 +279,8 @@ def render_status(site, commit):
     page = (source / "ja/index.html").read_text(encoding="utf-8")
     page = page.replace("{{BRAND}}", brand.logo("../../ja/")).replace("{{COMMIT}}", escape(commit))
     page = page.replace("{{PRODUCTS}}", " ".join(PRODUCTS))
+    stages = {name: detail[0] for name, detail in catalog.development("ja").items()}
+    page = page.replace("{{DEVELOPMENT}}", escape(json.dumps(stages, ensure_ascii=False)))
     page = page.replace("{{DECISIONS}}", "\n".join(map(decision_html, rows)))
     (target / "ja/index.html").write_text(page, encoding="utf-8")
     (target / "status.css").write_text(brand.css(source / "status.css"), encoding="utf-8")

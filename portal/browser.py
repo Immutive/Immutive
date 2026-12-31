@@ -12,7 +12,7 @@ from urllib.parse import urljoin, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from assemble import Links, PRODUCTS, entry_routes, read, report_targets, verify
-from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, has_sv, prefix, stage as channel
+from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, development, has_sv, prefix, stage as channel
 from live import PROJECT_URL
 from status_browser import check_status
 from factory_browser import check_factory
@@ -173,6 +173,11 @@ def check_portal(page, base, root, lang, screens):
     page.goto(home)
     check_page(page, lang, screens, "home")
     check_navigation(page)
+    page.locator('a[href="#development"]').click()
+    expect(page.locator("#development")).to_be_in_viewport()
+    expect(page.locator(".development nav a")).to_have_text(list(PRODUCTS))
+    expect(page.locator(".projects article")).to_have_count(len(development(lang)))
+    page.goto(home)
     if (root / "examples/configuration-editor/index.html").is_file():
         check_examples(page, base, home, lang, screens)
     if (root / "examples/factory-simulator/index.html").is_file():
@@ -464,6 +469,10 @@ def check_search(page, base, root, lang, screens):
         query.fill("Playground")
         current = read(root / "StructuralView/versions.json")["versions"][0]
         expect(hits.first).to_have_attribute("href", base + "StructuralView/" + prefix(current) + locale + "playground/")
+    for name, kind in (("Axes", "dev"), ("RollingStatistics", "preview")):
+        query.fill(name)
+        stage.select_option(kind)
+        expect(hits.first).to_have_attribute("href", home + "#" + name)
     query.fill("PURE001")
     versions = read(root / "Purity/versions.json")["versions"]
     for kind in {channel(version) for version in versions}:
@@ -672,7 +681,7 @@ def run(root, screens, published=False, candidates=False):
                 if width == 1280 and not candidates:
                     check_aliases(page, base, root)
                 if not candidates and (root / "status/ja/index.html").is_file():
-                    check_status(page, base, screens, PRODUCTS)
+                    check_status(page, base, screens, (*PRODUCTS, *development("ja")))
                 if errors:
                     raise AssertionError(errors)
                 page.close()

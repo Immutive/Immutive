@@ -93,6 +93,26 @@ class DesignTests(unittest.TestCase):
                             self.assertIn(ja if lang == "ja" else en, html)
                             self.assertIn("StateMachines", hits[0][4])
 
+    def test_development_guides_cover_products_without_versioned_sites(self):
+        import catalog
+        products = json.loads((ROOT / "eng/products.json").read_bytes())["products"]
+        with tempfile.TemporaryDirectory() as name:
+            site = Path(name) / "site"
+            assemble.build(site)
+            for lang, locale, readme in [("ja", "ja/", "README.ja.md"), ("en", "", "README.md")]:
+                home = (site / locale / "index.html").read_text(encoding="utf-8")
+                rows = assemble.read(site / f"catalog.{lang}.json")
+                guides = catalog.development(lang)
+                self.assertFalse(set(guides) & set(views.PRODUCTS))
+                self.assertEqual(set(products), {name.lower() for name in (*views.PRODUCTS, *guides)})
+                for product in guides:
+                    self.assertTrue((ROOT / "products" / product / readme).is_file())
+                    self.assertIn(catalog.SOURCES + product + "/" + readme, home)
+                    kinds = [row[2] for row in rows if row[3] == locale + "#" + product]
+                    self.assertEqual(kinds, ["preview" if product == "RollingStatistics" else "dev"])
+                    self.assertFalse((site / product / "versions.json").exists())
+                self.assertIn("releases/tag/rollingstatistics/v1.0.0-alpha.1", home)
+
     def test_one_local_version_list_per_task(self):
         with tempfile.TemporaryDirectory() as name:
             site = Path(name)
