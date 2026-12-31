@@ -10,11 +10,13 @@ void Compare<S, I, E>(S state, I input, Func<S, I, Decision<S, E>> actual,
                       Func<S, I, (S State, E Effect, string? Error)> projection)
     where S : notnull where I : notnull where E : notnull
 {
-    var outcome = new StateMachine<S, I, E>(state, actual).Step(state, input);
+    var outcome = new Transition<S, I, E>(state, actual).Step(state, input);
     var expected = projection(state, input);
     if (outcome.Accepted != (expected.Error == null) || outcome.Error != expected.Error
         || !EqualityComparer<S>.Default.Equals(outcome.State, expected.State)
-        || (outcome.Accepted && !EqualityComparer<E>.Default.Equals(outcome.Effect, expected.Effect)))
+        || (outcome.Accepted && (outcome.Commands is not [var command] ||
+            !EqualityComparer<E>.Default.Equals(command, expected.Effect)))
+        || (!outcome.Accepted && !outcome.Commands.IsEmpty))
         throw new InvalidOperationException($"Projection mismatch for {state}, {input}");
     if (outcome.Accepted) accepted++;
     else rejected++;

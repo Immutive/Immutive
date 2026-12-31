@@ -6,7 +6,7 @@ internal enum DataError { None, Number, Limit }
 
 internal sealed class DataSession
 {
-    private Totals totals = Machine.Initial;
+    private Totals totals = Transition.Initial;
     public long Count => totals.Count;
     public long Sum => totals.Sum;
     public long Batches { get; private set; }
@@ -20,7 +20,7 @@ internal sealed class DataSession
         using var reader = new StringReader(lines);
         for (int i = 0; i < 3 && reader.ReadLine() is { } line; i++)
         {
-            var step = Machine.Step(Machine.Initial, new(line));
+            var step = Transition.Step(Transition.Initial, new(line));
             if (!step.Accepted) yield break;
             yield return (line, step.State.Sum);
         }
@@ -32,7 +32,7 @@ internal sealed class DataSession
         var text = lines.Replace("\r\n", "\n").Replace('\r', '\n');
         if (text.EndsWith('\n')) text = text[..^1];
 
-        var result = Machine.Step(totals, new(text));
+        var result = Transition.Step(totals, new(text));
         if (!result.Accepted)
         {
             FindError(text);
@@ -55,11 +55,11 @@ internal sealed class DataSession
         {
             line++;
             var row = new Page(text[range]);
-            var step = Machine.Step(candidate, row);
+            var step = Transition.Step(candidate, row);
             if (!step.Accepted)
             {
                 ErrorLine = line;
-                Error = Machine.Step(candidate with { Limit = long.MaxValue }, row).Accepted
+                Error = Transition.Step(candidate with { Limit = long.MaxValue }, row).Accepted
                     ? DataError.Limit : DataError.Number;
                 return;
             }

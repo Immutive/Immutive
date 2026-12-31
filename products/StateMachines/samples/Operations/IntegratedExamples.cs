@@ -15,7 +15,7 @@ internal static class IntegratedExamples
         foreach (bool useAsync in new[] { false, true })
         {
             // One resource, one owner. In a real application this log needs durable atomic appends.
-            var initial = operation.Machine.Initial;
+            var initial = operation.Transition.Initial;
             var log = new List<JournalEntry<S, I, E>>();
             var endpoint = new SimulatedEndpoint<E>(safety, loseReply);
             var receiver = new Receiver<E>(resource, endpoint);
@@ -84,7 +84,7 @@ internal static class IntegratedExamples
         const string id = "job";
         var folder = Directory.CreateTempSubdirectory();
         var path = Path.Combine(folder.FullName, "journal");
-        var initial = operation.Machine.Initial;
+        var initial = operation.Transition.Initial;
         var endpoint = new SimulatedEndpoint<E>(ReplaySafety.None, loseFirstReply: true);
         var receiver = new Receiver<E>(resource, endpoint);
         try
@@ -147,14 +147,14 @@ internal static class IntegratedExamples
         }
     }
 
-    public static void CheckPopulations(StateMachine<Report.Catalog, Report.Inputs, Report.Publish> report)
+    public static void CheckPopulations(Transition<Report.Catalog, Report.Inputs, Report.Publish> report)
     {
         // Same revision, size and counts. Only the authenticated population identity differs.
         Report.Inputs same = new(new(1, 7, 4, 4), new(1, 7, 4, 2));
         var other = same with { Shipped = same.Shipped with { PopulationId = 2 } };
         var plan = report.Step(report.Initial, same);
         var rejected = report.Step(report.Initial, other);
-        if (!plan.Accepted || plan.Effect.PaidAndShipped != 2 || rejected.Accepted ||
+        if (!plan.Accepted || plan.Commands.Single().PaidAndShipped != 2 || rejected.Accepted ||
             rejected.Error != "different populations" || rejected.State != report.Initial)
             throw new InvalidOperationException("Population identity was ignored.");
     }

@@ -24,57 +24,77 @@ public static class ModelChecker
 {
     /// <summary>Start at Initial. Stop before storing a state or transition beyond either positive limit.</summary>
     public static StateSpace<TState, TInput, StepResult<TState>> Explore<TState, TInput>(
-        this StateMachine<TState, TInput> machine, IReadOnlyList<TInput> inputs, int maxStates,
+        this Transition<TState, TInput> transition, IReadOnlyList<TInput> inputs, int maxStates,
         int maxTransitions = 100_000) where TState : notnull where TInput : notnull
     {
-        ArgumentNullException.ThrowIfNull(machine);
-        return new(machine.Initial, (state, input) =>
+        ArgumentNullException.ThrowIfNull(transition);
+        return new(transition.Initial, (state, input) =>
         {
-            var step = machine.Step(state, input);
+            var step = transition.Step(state, input);
             return (step.State, step);
         }, inputs, maxStates, maxTransitions);
     }
 
-    /// <summary>Explore plans assuming each accepted effect succeeds. No effect runs.
+    /// <summary>Explore transitions and their commands without running them. Supply any replies as inputs.
     /// Stop before storing a state or transition beyond either positive limit.</summary>
-    public static StateSpace<TState, TInput, StepResult<TState, TEffect>> Explore<TState, TInput, TEffect>(
-        this StateMachine<TState, TInput, TEffect> machine, IReadOnlyList<TInput> inputs, int maxStates,
-        int maxTransitions = 100_000) where TState : notnull where TInput : notnull where TEffect : notnull
+    public static StateSpace<TState, TInput, StepResult<TState, TCommand>> Explore<TState, TInput, TCommand>(
+        this Transition<TState, TInput, TCommand> transition, IReadOnlyList<TInput> inputs, int maxStates,
+        int maxTransitions = 100_000) where TState : notnull where TInput : notnull where TCommand : notnull
     {
-        ArgumentNullException.ThrowIfNull(machine);
-        return new(machine.Initial, (state, input) =>
+        ArgumentNullException.ThrowIfNull(transition);
+        return new(transition.Initial, (state, input) =>
         {
-            var step = machine.Step(state, input);
+            var step = transition.Step(state, input);
             return (step.State, step);
         }, inputs, maxStates, maxTransitions);
     }
 
     /// <summary>Track a finite observation alongside the state. Update it after every step,
-    /// including refused commands. The limit counts distinct pairs.</summary>
+    /// including refused inputs. The limit counts distinct pairs.</summary>
     public static StateSpace<(TState State, TMemory Memory), TInput, StepResult<TState>>
-        Explore<TState, TInput, TMemory>(this StateMachine<TState, TInput> machine,
+        Explore<TState, TInput, TMemory>(this Transition<TState, TInput> transition,
             IReadOnlyList<TInput> inputs, TMemory initialMemory,
             Func<TMemory, TInput, StepResult<TState>, TMemory> remember,
             int maxStates, int maxTransitions = 100_000)
         where TState : notnull where TInput : notnull where TMemory : notnull
     {
-        ArgumentNullException.ThrowIfNull(machine);
-        return Observe(machine.Initial, machine.Step, result => result.State, inputs,
+        ArgumentNullException.ThrowIfNull(transition);
+        return Observe(transition.Initial, transition.Step, result => result.State, inputs,
             initialMemory, remember, maxStates, maxTransitions);
     }
 
-    /// <summary>Track a finite observation of all plans and refusals, assuming accepted effects succeed.
-    /// The limit counts distinct pairs. No effect runs.</summary>
-    public static StateSpace<(TState State, TMemory Memory), TInput, StepResult<TState, TEffect>>
-        Explore<TState, TInput, TEffect, TMemory>(this StateMachine<TState, TInput, TEffect> machine,
+    /// <summary>Track a finite observation of all steps, including refusals and command lists.
+    /// The limit counts distinct pairs. No command runs. Supply any replies as inputs.</summary>
+    public static StateSpace<(TState State, TMemory Memory), TInput, StepResult<TState, TCommand>>
+        Explore<TState, TInput, TCommand, TMemory>(this Transition<TState, TInput, TCommand> transition,
             IReadOnlyList<TInput> inputs, TMemory initialMemory,
-            Func<TMemory, TInput, StepResult<TState, TEffect>, TMemory> remember,
+            Func<TMemory, TInput, StepResult<TState, TCommand>, TMemory> remember,
             int maxStates, int maxTransitions = 100_000)
-        where TState : notnull where TInput : notnull where TEffect : notnull where TMemory : notnull
+        where TState : notnull where TInput : notnull where TCommand : notnull where TMemory : notnull
     {
-        ArgumentNullException.ThrowIfNull(machine);
-        return Observe(machine.Initial, machine.Step, result => result.State, inputs,
+        ArgumentNullException.ThrowIfNull(transition);
+        return Observe(transition.Initial, transition.Step, result => result.State, inputs,
             initialMemory, remember, maxStates, maxTransitions);
+    }
+
+    /// <summary>Check each retained command in order against the source state and input.
+    /// With memory, the source is the (State, Memory) pair before this input.</summary>
+    /// <remarks>Reuses the graph without rerunning transitions. A violation gives a shortest input trace.
+    /// Otherwise incomplete exploration is inconclusive. A complete graph with no commands satisfies
+    /// any command property. Use EveryStep to check that a required command was issued.</remarks>
+    public static CheckResult<TInput> EveryCommand<TNode, TInput, TState, TCommand>(
+        this StateSpace<TNode, TInput, StepResult<TState, TCommand>> graph,
+        Func<TNode, TInput, TCommand, bool> property)
+        where TNode : notnull where TInput : notnull where TState : notnull where TCommand : notnull
+    {
+        ArgumentNullException.ThrowIfNull(graph);
+        ArgumentNullException.ThrowIfNull(property);
+        return graph.EveryStep((before, input, step) =>
+        {
+            foreach (var command in step.Commands)
+                if (!property(before, input, command)) return false;
+            return true;
+        });
     }
 
     private static StateSpace<(TState State, TMemory Memory), TInput, TResult> Observe<TState, TInput, TResult, TMemory>(

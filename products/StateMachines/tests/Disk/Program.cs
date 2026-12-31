@@ -42,7 +42,7 @@ switch (command)
 using var journal = command is "before" or "after"
     ? Journal.CreateFile(path, resource, stock)
     : Journal.OpenFile(path, resource, stock);
-var machine = new StateMachine<int, int, int>(stock, (s, amount) => amount > 0
+var machine = new Transition<int, int, int>(stock, (s, amount) => amount > 0
     ? Decision<int, int>.Accept(s - amount, amount)
     : Decision<int, int>.Reject("Invalid quantity"), s => s >= 0);
 var op = new Operation<int, int, int>(machine, "release/v1",

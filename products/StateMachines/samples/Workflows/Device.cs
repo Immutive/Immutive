@@ -10,7 +10,7 @@ internal static class Device
     internal readonly record struct Move(int Target, int Speed, bool GuardClosed);
     internal readonly record struct Motion(int From, int To, int Speed);
 
-    internal static readonly StateMachine<Axis, Move, Motion> Machine = new(new(0, 100), Plan,
+    internal static readonly Transition<Axis, Move, Motion> Transition = new(new(0, 100), Plan,
         axis => axis.Position >= 0 && axis.Position <= axis.TravelLimit);
 
     private static Decision<Axis, Motion> Plan(Axis axis, Move move)

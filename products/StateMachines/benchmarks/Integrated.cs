@@ -29,7 +29,7 @@ internal static class Integrated
     }
 
     private static Operation<int, Command, Delta> Define() =>
-        new(new StateMachine<int, Command, Delta>(1, Decide, Rule.Valid), Definition, Bounds, Goal);
+        new(new Transition<int, Command, Delta>(1, Decide, Rule.Valid), Definition, Bounds, Goal);
 
     public static void Run()
     {

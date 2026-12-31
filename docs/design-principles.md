@@ -37,7 +37,7 @@ C# の型・属性・関数で意味を一度定義し、そこから比較、�
 | 実行器が状態を確定する条件 | 発行先の確認を得て完了を記録した | 装置の起動を確認して完了を記録した |
 | 検査器で確かめる性質 | 未承認の文面を送る計画が生じない | 古い応答で起動する計画が生じない |
 
-報告書の `Publish` と装置の `Start` は利用側が名付ける入力である。どちらにも同じ [`Step(state, input)`](../products/StateMachines/src/Immutive.StateMachines/StateMachine.cs) が使える。発行や起動を表すメソッドを状態機械に一つずつ足す必要はない。検査器は指定した入力の範囲で計画を調べる。外部で実際に何が起きたかは、実行時に受信先の契約と応答に基づいて判断する。応答を失い、適用の有無を確認できなければ、依頼を未確定のまま残す。
+報告書の `Publish` と装置の `Start` は利用側が名付ける入力である。どちらにも同じ [`Step(state, input)`](../products/StateMachines/src/Immutive.StateMachines/Transition.cs) が使える。発行や起動を表すメソッドを状態機械に一つずつ足す必要はない。検査器は指定した入力の範囲で計画を調べる。外部で実際に何が起きたかは、実行時に受信先の契約と応答に基づいて判断する。応答を失い、適用の有無を確認できなければ、依頼を未確定のまま残す。
 
 例えば統計のライブラリなら、[`SampleVariance`](../products/RollingStatistics/src/Immutive.RollingStatistics/WindowStatistics.cs) は温度にも処理時間にも使える。どの値で警報を出すかはそれぞれの利用側が決める。
 

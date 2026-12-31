@@ -15,7 +15,7 @@ internal static class Booking
 
     private static int Count(Guests booked) => BitOperations.PopCount((uint)booked);
 
-    private static StateMachine<Guests, Request> Create(bool blockCancellationWhenFull) =>
+    private static Transition<Guests, Request> Create(bool blockCancellationWhenFull) =>
         new(Guests.None, (booked, request) =>
         {
             if (request.Action == Action.Reserve)

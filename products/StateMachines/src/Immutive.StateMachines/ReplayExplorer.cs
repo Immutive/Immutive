@@ -81,7 +81,7 @@ public static class ReplayExplorer
         actual.Validate();
         if (retryTimes.Any(t => t < TimeSpan.Zero || t > DateTimeOffset.MaxValue - DateTimeOffset.UnixEpoch))
             throw new ArgumentOutOfRangeException(nameof(retryTimes));
-        if (!operation.Machine.Step(operation.Machine.Initial, input).Accepted)
+        if (!operation.Plan(operation.Transition.Initial, input).Accepted)
             return new(SearchStatus.RejectedInput, 0, 0, 0, null, []);
         int seen = 0, completed = 0, reviews = 0;
         var queue = new Queue<Attempt[]>();
@@ -125,8 +125,8 @@ public static class ReplayExplorer
             throw new ArgumentException("A trace starts with an attempt at zero.", nameof(trace));
         actual.Validate();
         var port = new Simulation<E>(declared, actual);
-        var initial = operation.Machine.Initial;
-        var plan = operation.Machine.Step(initial, input);
+        var initial = operation.Transition.Initial;
+        var plan = operation.Plan(initial, input);
         if (!plan.Accepted) throw new ArgumentException("Replay requires an accepted input.", nameof(input));
         List<JournalEntry<S, I, E>> log = [];
         status = default;
@@ -143,7 +143,7 @@ public static class ReplayExplorer
             status = result.Status;
             if (port.Writes > 1 && (operation.Guarantee == Guarantee.AtMostOnce ||
                 actual.Safety != ReplaySafety.Idempotent)) return "duplicate application";
-            if (port.Writes > 0 && !EqualityComparer<E>.Default.Equals(plan.Effect, port.Last))
+            if (port.Writes > 0 && !EqualityComparer<E>.Default.Equals(plan.Commands[0], port.Last))
                 return "effect changed";
             if (status == ExecutionStatus.Completed)
             {

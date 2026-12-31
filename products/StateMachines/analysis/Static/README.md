@@ -13,7 +13,7 @@ python3 -B analysis/Static/check.py
 python3 -B analysis/Static/check.py --repo /path/to/Immutive
 ```
 
-By default the script extracts the DLL from `packages/Immutive.StateMachines.0.1.0-rc.3.nupkg`. Use `--package` to supply another path. It compiles the checkout's two analyzers and marker generators directly against the SDK's Roslyn assemblies in a temporary directory. No restore or installation of analyzer packages is involved. The check uses `ModelContracts.ByDefault`, `PureByDefault` and checked arithmetic.
+By default the script extracts the DLL from `packages/Immutive.StateMachines.0.1.0-rc.4.nupkg`. Use `--package` to supply another path. It compiles the checkout's two analyzers and marker generators directly against the SDK's Roslyn assemblies in a temporary directory. No restore or installation of analyzer packages is involved. The check uses `ModelContracts.ByDefault`, `PureByDefault` and checked arithmetic.
 
 ## Reading the result
 

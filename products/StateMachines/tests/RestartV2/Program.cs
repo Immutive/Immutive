@@ -33,7 +33,7 @@ void Append(Entry entry)
 }
 
 int decisions = 0;
-var machine = new StateMachine<Device.Station, Device.Release, Device.Dispense>(new(8),
+var machine = new Transition<Device.Station, Device.Release, Device.Dispense>(new(8),
     (state, input) => { decisions++; return Device.Decide(state, input); }, s => s.Stock >= 0);
 var op = new Operation<Device.Station, Device.Release, Device.Dispense>(machine, "release/v1",
     new(TimeSpan.FromHours(48), TimeSpan.Zero, false), Guarantee.AtMostOnce);

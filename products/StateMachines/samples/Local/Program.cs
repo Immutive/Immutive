@@ -1,24 +1,24 @@
 using Immutive.StateMachines;
 using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
 
-var machine = new StateMachine<int, int, int>(8, (stock, count) => count > 0
+var transition = new Transition<int, int, int>(8, (stock, count) => count > 0
     ? Decision<int, int>.Accept(stock - count, count)
     : Decision<int, int>.Reject("Use a positive quantity."), stock => stock >= 0);
-var release = new Operation<int, int, int>(machine, "release/v1");
+var release = new Operation<int, int, int>(transition, "release/v1");
 
 var device = new SimulatedDevice();
 var folder = Directory.CreateTempSubdirectory();
 var path = Path.Combine(folder.FullName, "station.log");
 try
 {
-    using (var journal = Journal.CreateFile(path, "station", machine.Initial))
+    using (var journal = Journal.CreateFile(path, "station", transition.Initial))
     {
         var app = release.Bind(journal, device);
         Console.WriteLine(app.Execute("A", 0, 3).Status);
     }
 
     // The device has its own records and survives closing the host.
-    using (var journal = Journal.OpenFile(path, "station", machine.Initial))
+    using (var journal = Journal.OpenFile(path, "station", transition.Initial))
     {
         var app = release.Bind(journal, device);
         if (journal.Pending is not { } plan) return;

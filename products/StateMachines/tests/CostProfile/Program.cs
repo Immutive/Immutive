@@ -56,7 +56,7 @@ internal static class Program
                 : Decision<Total>.Accept(new(checked(state.Count + 1), checked(state.Balance + delta)));
     }
 
-    private static readonly StateMachine<Total, int> Machine = new(default, new Rule().Decide, new Rule().IsValid);
+    private static readonly Transition<Total, int> Machine = new(default, new Rule().Decide, new Rule().IsValid);
 
     private static (Total State, string? Error) Hand(Total state, int delta)
     {

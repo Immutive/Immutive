@@ -8,7 +8,7 @@ internal sealed class ReportSession
 {
     private Publication? published;
     public int? Both => published?.Both;
-    public int Revision => published?.Source.Revision ?? Machine.Initial;
+    public int Revision => published?.Source.Revision ?? Transition.Initial;
     public string Csv => published is { } report ? Render(report) : "";
     public ReportError Error { get; private set; }
 
@@ -24,14 +24,14 @@ internal sealed class ReportSession
 
     private Publication? Plan(Inputs input)
     {
-        var result = Machine.Step(Revision, input);
+        var result = Transition.Step(Revision, input);
         if (result.Accepted)
         {
             Error = ReportError.None;
-            return result.Effect;
+            return result.Commands.Single();
         }
 
-        // Classify a refusal for the bilingual UI. Only Machine.Step decides acceptance.
+        // Classify a refusal for the bilingual UI. Only Transition.Step decides acceptance.
         var (source, selected) = input.Selected;
         var (other, verified) = input.Verified;
         Error = source != other || source.PopulationId <= 0 ? ReportError.Source

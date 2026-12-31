@@ -25,38 +25,38 @@ internal static class Checks
         var folder = worker ? new DirectoryInfo(args[2]) : Directory.CreateTempSubdirectory();
         try
         {
-            await Check("grid", Grid.Machine, new(20, 1, 5), new(10, 1, 4),
+            await Check("grid", Grid.Transition, new(20, 1, 5), new(10, 1, 4),
                 invalid: new(20, 9, 0), constraint: new(20, 1, 8),
                 expected: new Grid.Plan(14, new([
                     new Grid.Team(10, 10, new([new Grid.Job(1, 2), new Grid.Job(2, 3)])),
                     new Grid.Team(20, 10, new([new Grid.Job(1, 5), new Grid.Job(2, 2)]))
                 ])),
                 "team,job,units\n10,1,2\n10,2,3\n20,1,5\n20,2,2\n", Grid.Render);
-            await Check("device", Device.Machine, new(12, 5, true), new(2, 3, true),
+            await Check("device", Device.Transition, new(12, 5, true), new(2, 3, true),
                 invalid: new(12, 5, false), constraint: new(101, 5, true), expected: new Device.Axis(12, 100),
                 "tick,position\n0,0\n1,5\n2,10\n3,12\n", Device.Simulate);
-            await Check("import", Import.Machine, new("2\n3\n5"), new("8"),
+            await Check("import", Import.Transition, new("2\n3\n5"), new("8"),
                 invalid: new("2\n-3"), constraint: new("50000001"), expected: new Import.Totals(3, 20, 100_000_000),
                 "count,scaled_sum\n3,20\n", Import.Render);
             var source = new Report.Source(42, 1, 10);
             var newer = source with { Revision = 2 };
-            await Check("report", Report.Machine, new(new(source, 10), new(source, 6)),
+            await Check("report", Report.Transition, new(new(source, 10), new(source, 6)),
                 new(new(newer, 3), new(newer, 10)),
                 invalid: new(new(source, 11), new(source, 6)),
                 constraint: new(new(source, 10), new(source with { PopulationId = 41 }, 6)), expected: 1,
                 "population,revision,size,selected_and_verified\n42,1,10,6\n", Report.Render);
             if (worker) throw new InvalidOperationException("Did not interrupt a workflow.");
 
-            var first = Grid.Machine.Initial;
-            var edit = Grid.Machine.Step(first, new(20, 1, 5));
+            var first = Grid.Transition.Initial;
+            var edit = Grid.Transition.Step(first, new(20, 1, 5));
             Require(ReferenceEquals(first.Teams.Values[0], edit.State.Teams.Values[0]) &&
                 first.Teams.Values[1].Jobs.Values[0].Units == 3 &&
-                Grid.Machine.Step(first, new(20, 1, 7)).Accepted, "Path sharing and plan limit");
-            var reduced = Grid.Machine.Step(first, new(10, 2, 0)).State;
-            Require(!Grid.Machine.Step(reduced, new(20, 1, 9)).Accepted, "Team over limit, plan within limit");
-            Require(!Report.Machine.Step(0, new(new(source, 4), new(source, 6))).Accepted,
+                Grid.Transition.Step(first, new(20, 1, 7)).Accepted, "Path sharing and plan limit");
+            var reduced = Grid.Transition.Step(first, new(10, 2, 0)).State;
+            Require(!Grid.Transition.Step(reduced, new(20, 1, 9)).Accepted, "Team over limit, plan within limit");
+            Require(!Report.Transition.Step(0, new(new(source, 4), new(source, 6))).Accepted,
                 "Do not invent an intersection when the summary is ambiguous.");
-            Require(!Import.Machine.Step(Import.Machine.Initial, new("1\0")).Accepted,
+            Require(!Import.Transition.Step(Import.Transition.Initial, new("1\0")).Accepted,
                 "A trailing NUL is not a digit.");
             CheckCommands(folder.FullName);
             CheckPageRetry(folder.FullName);
@@ -64,7 +64,7 @@ internal static class Checks
         }
         finally { if (!worker) folder.Delete(recursive: true); }
 
-        async Task Check<S, I, E>(string name, StateMachine<S, I, E> machine, I input, I second, I invalid,
+        async Task Check<S, I, E>(string name, Transition<S, I, E> machine, I input, I second, I invalid,
             I constraint, S expected, string csv, Func<E, string> render)
             where S : notnull where I : notnull where E : notnull
         {
@@ -88,7 +88,7 @@ internal static class Checks
             }
 
             var plan = machine.Step(machine.Initial, input);
-            Require(plan.Accepted && Equals(plan.State, expected) && render(plan.Effect) == csv,
+            Require(plan.Accepted && Equals(plan.State, expected) && render(plan.Commands.Single()) == csv,
                 name + " independent state and output");
             await CheckDispatch(operation, input, second, invalid, constraint, expected);
             CheckReplay(machine, input);
@@ -102,7 +102,7 @@ internal static class Checks
         I input, I second, I invalid, I constraint, S expected)
         where S : notnull where I : notnull where E : notnull
     {
-        var initial = op.Machine.Initial;
+        var initial = op.Transition.Initial;
         using var first = new OperationJournal<S, I, E>("first", initial);
         using var other = new OperationJournal<S, I, E>("other", initial);
         var port = new Receiver<E>((_, _) => EffectOutcome.Confirmed);
@@ -151,7 +151,7 @@ internal static class Checks
         public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch + Elapsed;
     }
 
-    private static void CheckReplay<S, I, E>(StateMachine<S, I, E> machine, I input)
+    private static void CheckReplay<S, I, E>(Transition<S, I, E> machine, I input)
         where S : notnull where I : notnull where E : notnull
     {
         var op = new Operation<S, I, E>(machine, "replay", new(TimeSpan.FromSeconds(20),
@@ -199,7 +199,7 @@ internal static class Checks
     private static async Task CheckRestart<S, I, E>(string folder, string name, Operation<S, I, E> operation,
         I input, S expected, Func<E, string> render, string csv) where S : notnull where I : notnull where E : notnull
     {
-        var machine = operation.Machine;
+        var machine = operation.Transition;
         string path = Path.Combine(folder, "state.log");
         string output = Path.Combine(folder, "0.csv");
         using (OperationJournal<S, I, E>.CreateFile(path, name, machine.Initial)) { }
@@ -246,7 +246,7 @@ internal static class Checks
     {
         string path = Path.Combine(folder, "state.log");
         string stale = path + ".stale";
-        var initial = operation.Machine.Initial;
+        var initial = operation.Transition.Initial;
         var output = new Output<E>(folder, render);
         using (var journal = OperationJournal<S, I, E>.CreateFile(path, name, initial))
         {
@@ -267,7 +267,7 @@ internal static class Checks
                 Require(output.Inspect(journal) == null, "Expected gap after verified non-publication");
             }
         }
-        Require(Program.Run(folder, false, 2, name, operation.Machine, [input], render) == 0 &&
+        Require(Program.Run(folder, false, 2, name, operation.Transition, [input], render) == 0 &&
             File.ReadAllText(Path.Combine(folder, "2.csv")) == csv, "Next version after two fenced requests");
         using var current = OperationJournal<S, I, E>.OpenFile(path, name, initial);
         Require(output.Inspect(current) == null, "Keep both gaps after a later successful request");
@@ -317,7 +317,7 @@ internal static class Checks
                 File.ReadAllText(Path.Combine(folder, "1.csv")) == "count,scaled_sum\n16385,32774\n",
                 "Correct the last reading and replay both pages without reapplying them");
         using var journal = OperationJournal<Import.Totals, Import.Page, Import.Totals>.OpenFile(
-            Path.Combine(folder, "state.log"), "import", Import.Machine.Initial);
+            Path.Combine(folder, "state.log"), "import", Import.Transition.Initial);
         Require(journal.Current == new ResourceSnapshot<Import.Totals>(2, new(16_385, 32_774, 100_000_000), null),
             "Two accepted pages after reopening");
     }
@@ -334,16 +334,16 @@ internal static class Checks
         // Only an explicit new resource may create a journal, even if an output survives.
         var orphan = Directory.CreateDirectory(Path.Combine(root, "orphan")).FullName;
         File.Copy(Path.Combine(grid, "0.csv"), Path.Combine(orphan, "0.csv"));
-        RejectFile(() => Program.Run(orphan, true, 0, "grid", Grid.Machine, [new Grid.Edit(20, 1, 5)], Grid.Render));
+        RejectFile(() => Program.Run(orphan, true, 0, "grid", Grid.Transition, [new Grid.Edit(20, 1, 5)], Grid.Render));
         try
         {
-            Program.Run(orphan, false, 0, "grid", Grid.Machine, [new Grid.Edit(20, 1, 5)], Grid.Render);
+            Program.Run(orphan, false, 0, "grid", Grid.Transition, [new Grid.Edit(20, 1, 5)], Grid.Render);
             throw new InvalidOperationException("Recreated a missing journal.");
         }
         catch (FileNotFoundException) { }
         Require(!File.Exists(Path.Combine(orphan, "state.log")), "Missing journal must stay missing");
-        RejectFile(() => Program.Run(grid, false, 1, "device", Device.Machine, [new Device.Move(10, 2, true)], Device.Simulate));
-        RejectFile(() => Program.Run(grid, false, 2, "grid", Grid.Machine, [new Grid.Edit(20, 1, 5)], Grid.Render));
+        RejectFile(() => Program.Run(grid, false, 1, "device", Device.Transition, [new Device.Move(10, 2, true)], Device.Simulate));
+        RejectFile(() => Program.Run(grid, false, 2, "grid", Grid.Transition, [new Grid.Edit(20, 1, 5)], Grid.Render));
         Require(Program.Main(["grid", grid, "0", "20", "1", "5"]) == 0 &&
             Program.Main(["grid", grid, "1", "10", "1", "4"]) == 0 &&
             File.ReadAllText(Path.Combine(grid, "1.csv")) == "team,job,units\n10,1,4\n10,2,3\n20,1,5\n20,2,2\n",

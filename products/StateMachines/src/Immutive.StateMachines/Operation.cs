@@ -5,21 +5,32 @@ public sealed class Operation<TState, TInput, TEffect>
     where TState : notnull where TInput : notnull where TEffect : notnull
 {
     /// <summary>Define the operation once. Change the definition when rules, encodings or receiver identity change.
+    /// Each acceptance must have exactly one command or execution throws before recording or sending.
     /// The default requires at most one application and stops for review after a lost reply.</summary>
-    public Operation(StateMachine<TState, TInput, TEffect> machine, string definition,
+    public Operation(Transition<TState, TInput, TEffect> transition, string definition,
         Assumptions assumptions = default, Guarantee guarantee = Guarantee.AtMostOnce)
     {
-        ArgumentNullException.ThrowIfNull(machine);
+        ArgumentNullException.ThrowIfNull(transition);
         ArgumentException.ThrowIfNullOrWhiteSpace(definition);
         assumptions.Validate(guarantee);
-        Machine = machine;
+        Transition = transition;
         Definition = definition;
         Assumptions = assumptions;
         Guarantee = guarantee;
     }
 
-    /// <summary>The pure planning operation, including the state invariant.</summary>
-    public StateMachine<TState, TInput, TEffect> Machine { get; }
+    /// <summary>The pure rule. Each acceptance must emit exactly one command.</summary>
+    public Transition<TState, TInput, TEffect> Transition { get; }
+    // Durable requests own one effect and one receipt. Reject an invalid definition
+    // before preparing any entry, including in a group or replay simulation.
+    internal StepResult<TState, TEffect> Plan(TState state, TInput input)
+    {
+        var plan = Transition.Step(state, input);
+        if (plan.Accepted && plan.Commands.Length != 1)
+            throw new InvalidOperationException("Operation requires exactly one command per accepted event.");
+        return plan;
+    }
+
     /// <summary>Identity of the rule and its external meaning.</summary>
     public string Definition { get; }
     /// <summary>Recovery and delay bounds supplied by the host.</summary>
@@ -64,7 +75,7 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
         this.clock = clock;
         contract = receiver.Contract;
         contract.Validate();
-        if (!operation.Machine.Valid(journal.Current.State))
+        if (!operation.Transition.Valid(journal.Current.State))
             throw new ArgumentException("Invalid journal state.", nameof(journal));
     }
 
@@ -185,14 +196,14 @@ public sealed partial class BoundOperation<TState, TInput, TEffect>
             return false;
         }
         if (current.Version != version.Value || current.Version == long.MaxValue) return false;
-        var plan = operation.Machine.Step(current.State, input);
+        var plan = operation.Plan(current.State, input);
         if (!plan.Accepted)
         {
             result = new(ExecutionStatus.Rejected, current.State, plan.Error);
             return false;
         }
         entry = new(new(journal.ResourceId, id), operation.Definition, current.Version, current.State,
-            input, plan.State, plan.Effect, operation.Assumptions, operation.Guarantee, contract,
+            input, plan.State, plan.Commands[0], operation.Assumptions, operation.Guarantee, contract,
             clock.GetUtcNow(), ExecutionStatus.Uncertain);
         if (batch) return true;
         journal.Save(entry);

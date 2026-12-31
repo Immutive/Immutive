@@ -1,42 +1,56 @@
 # Immutive.StateMachines
 
-[English](README.md) · .NET 10 · 0.1.0-rc.3 · ローカル検証用のリリース候補
+[English](README.md) · .NET 10 · 0.1.0-rc.4 · ローカル検証用のリリース候補
 
-普通の C# で判断を一度定義し、外部操作の応答が消えても、再送できる条件を確認してから復旧できます。
+普通の C# で遷移を一度定義し、イベントを安全に処理してコマンドを受け取り、同じ定義で反例を探せます。
 
 [4つのコマンドを試す](samples/Workflows/README.ja.md) · [API と障害対応](API.ja.md) · [検証と性能](#検証と性能)
 
 ## 上限を超えたら直前の値を保つ
 
-0〜3 のカウンターに 1、1、0、−1 を順に渡します。2回目は上限を超え、3回目は入力そのものが無効です。どちらの後も値は 3 のままです。
+0〜3 のカウンターに 1、1、0、−1 を順に渡します。2回目は上限を超え、3回目は入力そのものが無効です。どちらの後も値は 3 のままです。上限に達したときだけ通知コマンドが出るかも調べます。
 
 ```csharp
 using Immutive.StateMachines;
+using Immutive.StateMachines.Verification;
 
-var counter = new StateMachine<int, int>(
+var transition = new Transition<int, int, string>(
     initial: 2,
-    decide: (count, delta) => delta is -1 or 1
-        ? Decision<int>.Accept(count + delta)
-        : Decision<int>.Reject("Use +1 or -1."),
+    decide: (count, delta) => delta switch
+    {
+        1 when count == 2 => new(3, "Limit reached"),
+        1 or -1 => new(count + delta),
+        _ => Decision<int, string>.Reject("Use +1 or -1.")
+    },
     isValid: count => count is >= 0 and <= 3);
 
-var state = counter.Initial;
+var counter = transition.Start();
 foreach (var delta in new[] { 1, 1, 0, -1 })
 {
-    var result = counter.Step(state, delta);
-    state = result.State;
-    Console.WriteLine($"{state} {result.Error ?? "OK"}");
+    var result = counter.Handle(delta);
+    Console.WriteLine($"v{result.Version} {result.State} {result.Error ?? "OK"}");
+    foreach (var command in result) Console.WriteLine(command);
 }
+
+var model = transition.Explore([-1, 0, 1], maxStates: 4);
+var check = model.EveryCommand((before, delta, _) => before + delta == 3);
+Console.WriteLine(check.Verdict);
 ```
 
 ```text
-3 OK
-3 Invalid target state.
-3 Use +1 or -1.
-2 OK
+v1 3 OK
+Limit reached
+v1 3 Invalid target state.
+v1 3 Use +1 or -1.
+v2 2 OK
+Satisfied
 ```
 
-`Initial` は検査済みの出発点です。現在値は呼び出す側が持ちます。`Step` はまず元の状態を検査し、許される場合だけ `decide` を1回呼びます。`Accept` の提案が `isValid` に通れば `Accepted` が真になり、`State` が次の値になります。拒否時の `Error` は説明用です。
+`Transition` は初期値と純粋な判断を持つ不変の定義です。`Start()` ごとに独立した `StateMachine` が生まれます。`Handle` はイベントを1件処理し、結果とコマンドを一緒に返します。1回目は通知が1件、最後は0件で、どちらも受理です。途中の拒否では版も進みません。
+
+- 拒否理由が不要なら `foreach (var command in counter.Handle(delta))` と直接書けます。取り出したコマンドの実行と実行順は呼び出し側の責務です。再列挙すると同じコマンドを再び読みます。
+- `counter.Current` で状態と版を一緒に取得できます。並行入力の確定順は受理結果の `Version` で分かります。呼び出し側が結果を使う順は前後します。内部に配送キューはなく、結果を捨てたりプロセスが停止したりすると未処理のコマンドは失われます。
+- 自分で状態を持つときは `transition.Step(state, delta)`、コマンドが不要なら `Transition<S,E>` を使います。[報告書と装置制御](samples/Commands/README.ja.md) は応答待ちや遅延した通知もイベントとして扱います。
 
 | 状況 | 結果と対処 |
 | --- | --- |
@@ -52,7 +66,7 @@ foreach (var delta in new[] { 1, 1, 0, -1 })
 
 「一度承認すれば、編集した後でも公開できる」という誤りを見つけるには、承認と公開の間に編集を挟む必要があります。[報告書の例](samples/Verification/Program.cs) は、実行用の判断にこの誤りを入れ、最短の反例 `Approve → Edit → Publish` を修正前後の両方で再生します。全操作を拒否しても禁止事項は守れるので、公開できることも検査します。
 
-上のカウンターなら `using Immutive.StateMachines.Verification;` を先頭に加え、`var model = counter.Explore([-1, 0, 1], maxStates: 4);` で指定した入力だけを調べます。`model.CanReach(s => s == 0)` は `Satisfied` と最短列 `[-1, -1]` を返します。上限で探索が止まり、結論が出なければ `Inconclusive` です。アプリ本体から検査を呼び出す必要はありません。
+上の `EveryCommand` は発行したすべてのコマンドを検査します。発行漏れは `EveryStep` で件数も検査してください。`model.CanReach(s => s == 0)` は `Satisfied` と最短列 `[-1, -1]` を返します。上限で探索が止まり、結論が出なければ `Inconclusive` です。アプリ本体から検査を呼び出す必要はありません。
 
 [予約と取消](samples/Verification/Booking.cs) では、定員を守っても満員から戻れない誤りが見つかります。[モデル検査の前提と結果](API.ja.md#有限状態のモデル検査) で、操作の選び方、履歴の扱い、保証範囲を確認してください。
 
@@ -85,6 +99,7 @@ Console.WriteLine($"{proposal.Current} {proposal.CanRedo}");
 
 ```sh
 dotnet run --project samples/Counter -c Release
+dotnet run --project samples/Commands -c Release
 dotnet run --project samples/Edits -c Release
 dotnet run --project samples/Verification -c Release
 dotnet run --project samples/Operations -c Release
@@ -95,12 +110,12 @@ dotnet run --project samples/Indexed -c Release
 dotnet run --project samples/Group -c Release
 ```
 
-`Counter` はカウンターの結果を4行、`Edits` は現在値と候補値をやり直しの可否とともに2行出力します。`Operations` では、注文の明細編集、装置への払出し依頼、データの取込み、レポートの発行を試します。各例は通常時と応答喪失時の状態、拒否時の無送信、同じ依頼の再提出を検査します。4業務とも同じ `ReconcileFromFile` で外部の記録を照合し、再オープン後も送信が1回であることを確かめます。
+`Counter` は4件の結果と通知、検査結果を表示します。`Commands` は報告書と装置制御を試します。`Edits` は現在値と候補値をやり直しの可否とともに2行出力します。`Operations` では、注文の明細編集、装置への払出し依頼、データの取込み、レポートの発行を試します。各例は通常時と応答喪失時の状態、拒否時の無送信、同じ依頼の再提出を検査します。4業務とも同じ `ReconcileFromFile` で外部の記録を照合し、再オープン後も送信が1回であることを確かめます。
 
 既存の .NET 10 プロジェクトでは、`/path/to/packages` を nupkg のあるディレクトリの絶対パスに置き換えます。今後の新規復元でもそのフォルダーを NuGet のソースに含めてください。角括弧でパッケージの版を固定します。NuGet の追加依存はありません。索引版と倉庫の例、一括検証は Linux と libsqlite3.so.0（SQLite 3.37 以降）を使います。
 
 ```sh
-dotnet add package Immutive.StateMachines --version "[0.1.0-rc.3]" --source /path/to/packages
+dotnet add package Immutive.StateMachines --version "[0.1.0-rc.4]" --source /path/to/packages
 ```
 
 **nupkg だけで試す場合** は、書き込み可能な新しいフォルダーに展開し、[Directory.Build.props](Directory.Build.props) と `samples` の位置関係を保ちます。パッケージには復元元の設定がないため、展開したフォルダーで元の nupkg の保存先を指定します。別の例を試すときも、プロジェクトごとに復元して `--no-restore` で実行します。
@@ -118,10 +133,10 @@ dotnet run -c Release --no-restore --project samples/Workflows -- grid first-pla
 using Immutive.StateMachines;
 using Operations;
 
-var machine = new StateMachine<Device.Station, Device.Release, Device.Dispense>(
+var transition = new Transition<Device.Station, Device.Release, Device.Dispense>(
     new(8), Device.Decide, s => s.Stock >= 0);
 var release = new Operation<Device.Station, Device.Release, Device.Dispense>(
-    machine, "release/v1",
+    transition, "release/v1",
     new Assumptions(TimeSpan.FromHours(48), TimeSpan.Zero, RecoveryWithinWindow: true),
     Guarantee.AtMostOnce);
 
@@ -129,7 +144,7 @@ foreach (int hours in new[] { 23, 24, 48 })
 {
     var device = new Simulator();
     var journal = new OperationJournal<Device.Station, Device.Release, Device.Dispense>(
-        "station-1", machine.Initial);
+        "station-1", transition.Initial);
     var runner = release.Bind(journal, device, device);
     var first = await runner.ExecuteAsync("A", 0, new(3, GuardClosed: true));
     var next = runner.Execute("B", 0, new(1, GuardClosed: true));
@@ -178,7 +193,7 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 
 ### 何を引き受けるか
 
-- `StateMachine<S,I,E>.Step` は外部操作の計画だけを作ります。`Operation` が同じ判断を同期・非同期・探索で使います。1遷移に1操作です。注文編集と報告は同じ結果の再適用を許す `SameOutcome`、払出しと加算は2回の物理的な書き込みも禁じる `AtMostOnce` を使います。
+- `Operation` に渡す遷移は受理時に必ず1件のコマンドを提案します。`Operation` が同じ判断を同期・非同期・探索で使います。件数が違えば記録・送信前に例外になります。注文編集と報告は同じ結果の再適用を許す `SameOutcome`、払出しと加算は2回の物理的な書き込みも禁じる `AtMostOnce` を使います。
 - `Execute` と `ExecuteAsync` に同じ論理依頼の ID、元の版、入力を渡します。拒否なら `Rejected` で新規記録と送信はありません。受理すれば対象ごとに1件だけ未解決の計画を保存し、送信します。保存は同期、受け手は同期または非同期です。1回の呼び出しで試す送信は最大1回です。
 - `Resume` と `ResumeAsync` は同じ ID の計画を再利用します。判断の再計算はありません。自動処理では受け手の `Confirmed` と完了記録の保存後に `Completed` となり、現在値と版が進みます。`Resume("A")` は A の当時の結果です。8 → 5 → 2 と進んだ後、A の結果は 5、`runner.Current.State` は 2 です。
 - `Conflict` は版や同一 ID の内容、定義、相手の宣言などが一致しない場合、`NotFound` は依頼が見つからない場合です。いずれも `Busy` と同様に `HasState` が偽です。未送信と決めつけず、保存先と現在値を確認してください。
@@ -193,7 +208,7 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 - `OperationJournal` の既定はメモリ上です。組み込みのファイル以外の保存先を使う場合は、記録を不可分に永続化してから返す `append` と、同じ初期値からの全履歴 `history` が必要です。書き込み例外後は利用を禁止し、正本から再構築します。[再起動テスト](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/RestartV2) は書き込みの間でプロセスを終了します。途中で壊れた媒体や実機の電源断は対象外です。
 - 対象ごとに全プロセスを通じて1つの所有者だけが同じログを使います。複数ランナーは同じジャーナルを共有します。ログを途中で切らず、ID を再利用せず、状態・入力・作用は永続化前後で値の等価性を保ちます。規則、機器や保存形式の変更時は定義 ID を変え、以前の未完了分を元の定義で解決します。履歴使用量は依頼数に比例します。
 - 同一キーと効果を相手が原子的に記録し、1回の呼び出しに隠れた重複送信がなく、再起動をまたいで経過時間を過小評価しないことが必要です。負の経過時間は拒否しますが、`TimeProvider.System` だけでは時計のずれを防げません。安全装置や作業直前の物理的なガードは受け手が別途保証します。
-- 既定の `new Operation<S,I,E>(machine, "v1")` は `AtMostOnce` を要求し、応答消失後の自動再送を許可しません。条件を指定した場合は `LastSafeRetry` が最初の記録に使った時刻からの再送可能な最大経過時間です。値がなければ照合が必要です。
+- 既定の `new Operation<S,I,E>(transition, "v1")` は `AtMostOnce` を要求し、応答消失後の自動再送を許可しません。条件を指定した場合は `LastSafeRetry` が最初の記録に使った時刻からの再送可能な最大経過時間です。値がなければ照合が必要です。
 
 ## ファイルから再開し、要確認の依頼を解決する
 
@@ -203,24 +218,24 @@ sealed class Simulator : TimeProvider, IReceiver<Device.Dispense>
 using Immutive.StateMachines;
 using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
 
-var machine = new StateMachine<int, int, int>(8, (stock, count) => count > 0
+var transition = new Transition<int, int, int>(8, (stock, count) => count > 0
     ? Decision<int, int>.Accept(stock - count, count)
     : Decision<int, int>.Reject("Use a positive quantity."), stock => stock >= 0);
-var release = new Operation<int, int, int>(machine, "release/v1");
+var release = new Operation<int, int, int>(transition, "release/v1");
 
 var device = new SimulatedDevice();
 var folder = Directory.CreateTempSubdirectory();
 var path = Path.Combine(folder.FullName, "station.log");
 try
 {
-    using (var journal = Journal.CreateFile(path, "station", machine.Initial))
+    using (var journal = Journal.CreateFile(path, "station", transition.Initial))
     {
         var app = release.Bind(journal, device);
         Console.WriteLine(app.Execute("A", 0, 3).Status);
     }
 
     // The device has its own records and survives closing the host.
-    using (var journal = Journal.OpenFile(path, "station", machine.Initial))
+    using (var journal = Journal.OpenFile(path, "station", transition.Initial))
     {
         var app = release.Bind(journal, device);
         if (journal.Pending is not { } plan) return;
@@ -476,14 +491,14 @@ readonly struct CounterRule : ITransitionRule<int, int>
 
 ```sh
 python3 -B verify.py
-python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.3.nupkg
+python3 -B verify.py --package packages/Immutive.StateMachines.0.1.0-rc.4.nupkg
 python3 -B verify.py --measure artifacts/measurements
 python3 -B verify.py --z3 z3 --repo /path/to/Immutive
 ```
 
 パッケージから新しいプロジェクトを作り、復元した DLL、日英の使用例、型の誤り、復旧、取消と生成した回帰テストを照合します。Linux ではこのページの7プログラムと SQLite の障害試験も実行します。
 
-- [更新の検査](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Upgrade) では、旧版で確定した2件と応答を失った1件を読み、過去の応答と最新値を区別します。信頼できる [β版のソース](https://github.com/Immutive/Immutive/tree/36fef220bc986afcd274f8f60bd410b9677cb7a570a7b6a339c50de3b1a60773/products/StateMachines) を別の場所で同様に pack し、`python3 -B verify.py --upgrade-from /path/to/Immutive.StateMachines.0.1.0-beta.1.nupkg` を実行すると、旧版で書き、再ビルドしたアプリと旧アプリの DLL で読みます。Linux では索引版も検査します。ソースからのビルド時は SDK が公開 API と引数名を β 版と比較します。[実運用での更新条件](API.ja.md#更新前の確認) を確認してください。
+- [更新の検査](https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Upgrade) では、旧版で確定した2件と応答を失った1件を読み、過去の応答と最新値を区別します。信頼できる [β版のソース](https://github.com/Immutive/Immutive/tree/36fef220bc986afcd274f8f60bd410b9677cb7a570a7b6a339c50de3b1a60773/products/StateMachines) を別の場所で同様に pack し、`python3 -B verify.py --upgrade-from /path/to/Immutive.StateMachines.0.1.0-beta.1.nupkg` を実行すると、旧版で書き、移行して再ビルドしたアプリで読みます。rc.3 のパッケージも指定できます。DLL だけの差し替えには対応しません。Linux では索引版も検査します。[実運用での更新条件](API.ja.md#更新前の確認) を確認してください。
 - [業務別の検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs) は、全4例で出力直後に子プロセスを強制終了し、同じ依頼の出力を照合して再開します。生産機器や物理的な電源断は未検証です。
 - [受付と再送](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Assumptions/README.ja.md) は独立に定義した10,000通りの操作列と1,008件の時間条件を照合します。[Z3 による検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Proof/README.ja.md) は到着順と遅延の数式モデルを扱い、実行時の504判定とも比較します。
 - [コンパイル時の検査](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Static/README.ja.md) では Immutability と Purity で可変参照と時計依存を検出できます。外部 DLL の型付き判断の純粋性は未確認です。生成は検出した反例の回帰テストに限定しています。
