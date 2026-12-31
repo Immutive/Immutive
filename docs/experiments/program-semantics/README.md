@@ -1,0 +1,55 @@
+# Inspect the behavior of C# and implementation assemblies
+
+[日本語](README.ja.md) · [Research issue #626](https://github.com/Immutive/Immutive/issues/626)
+
+Passing one variable to two reference parameters can change the return value. Use one summary to check the result and whether the caller writes outside its frame. Immutive.SemanticsAnalysis is a working name for this unpublished research library.
+
+## Example
+
+Use .NET SDK 10.0.405, reference the [library project](src/Immutive.SemanticsAnalysis.csproj) and the SDK Roslyn assemblies as in the [independent consumer](checks/Checks.csproj). Let `compilation` be a successfully bound C# compilation with these methods.
+
+```csharp
+static class Counter
+{
+    public static int Step(ref int a, ref int b) { a = checked(a + 1); return b; }
+}
+static class Usage
+{
+    public static int F(int x) => Counter.Step(ref x, ref x);
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var session = new AnalysisSession(compilation);
+var f = session.Analyze("Usage.F");
+if (!f.Complete) { Console.WriteLine(f.Reason); return; }
+Console.WriteLine(f.ExternalWrites); // Never
+Console.WriteLine(f.Throws);         // May
+Console.WriteLine(f.Evaluate([41]).ReturnValue); // 42
+var safe = f.Verify(Property.ReturnsInputPlus,
+    new Precondition(0, int.MinValue, int.MaxValue - 1), offset: 1);
+Console.WriteLine(safe.Verdict); // Proved
+var failure = f.Verify(Property.NoOverflow);
+Console.WriteLine(failure.Counterexample!.Inputs[0]); // 2147483647
+
+var step = session.Analyze("Counter.Step");
+Console.WriteLine(step.Evaluate([41, 41], cells: [0, 0]).ReturnValue); // 42
+Console.WriteLine(step.Evaluate([41, 41], cells: [0, 1]).ReturnValue); // 41
+```
+
+`Evaluate` reads the derived relation at a point. For multiple refs, supply one ID per argument. Equal IDs designate one location and must have equal initial values. A conflicting assignment throws. If aliasing is unknown, use `Verify` over all partitions. Parameter indices start at zero in signature order.
+
+## Guarantees and limitations
+
+Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, fixed bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
+
+- Use `new AnalysisSession(implementation: image)` for IL or `new AnalysisSession(compilation, image)` for calls from source into one public implementation DLL. Analysis never loads or runs the subject.
+- `Exits` gives alias partitions, difference constraints, normal values or overflow, post-state, external accesses and source or IL locations. Check `Dependencies` for provenance and versions. The optional `TrustMathClamp` contract still requires ordered bounds.
+- `Compare(other, Observe.Return | Observe.Exception | Observe.ExternalState)` excludes access history. The default includes it. `Project` folds exits into a custom domain. The [example](checks/Program.cs) bounds writes.
+- `AnalysisOptions.Interactive` allows 2,000 units and 100 ms. The default `Offline` allows 50,000 units. Timeouts are cooperative and can overshoot during Roslyn calls. Use one consumer per session. Pass the entire next snapshot to `Update` for on-demand revalidation.
+
+## Checks
+
+Run `dotnet run --project checks -c Release` here. On Linux with libz3.so.4, run `python3 checks/check_model.py` to check an independent specification model. The library has no runtime dependency on Z3. The [research report in Japanese](report.ja.md) describes the checks and limits.

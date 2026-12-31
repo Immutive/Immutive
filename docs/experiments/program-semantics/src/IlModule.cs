@@ -1,0 +1,165 @@
+using System.Collections.Immutable;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
+using Microsoft.CodeAnalysis;
+
+namespace Immutive.SemanticsAnalysis;
+
+// Trusted Roslyn output. Bind identity, dependencies and evidence to one immutable
+// snapshot. Never load the target into the runtime or execute its initializers.
+internal sealed class IlModule
+{
+    private readonly ImmutableArray<byte> image;
+    internal string Identity { get; }
+    internal string Version { get; }
+
+    internal IlModule(byte[] bytes)
+    {
+        image = ImmutableArray.CreateRange(bytes);
+        Version = Convert.ToHexStringLower(SHA256.HashData(image.AsSpan()));
+        using var pe = new PEReader(image);
+        if (!pe.HasMetadata || pe.PEHeaders.CorHeader is not { } header ||
+            !header.Flags.HasFlag(CorFlags.ILOnly) || header.ManagedNativeHeaderDirectory.Size != 0)
+            throw new Unsupported("Expected a managed IL image");
+        var md = pe.GetMetadataReader();
+        if (!md.IsAssembly || md.AssemblyFiles.Count != 0)
+            throw new Unsupported("Expected a single-module assembly");
+        var assembly = md.GetAssemblyDefinition();
+        if ((assembly.Flags & (AssemblyFlags.Retargetable | AssemblyFlags.ContentTypeMask)) != 0)
+            throw new Unsupported("Unsupported assembly identity");
+        Identity = new AssemblyIdentity(md.GetString(assembly.Name), assembly.Version, md.GetString(assembly.Culture),
+            md.GetBlobContent(assembly.PublicKey), hasPublicKey: !assembly.PublicKey.IsNil).GetDisplayName();
+    }
+
+    internal Body? Resolve(string key, CancellationToken token, bool external = false)
+    {
+        token.ThrowIfCancellationRequested();
+        using var pe = new PEReader(image);
+        var md = pe.GetMetadataReader();
+        if (HasAttribute(md, md.GetAssemblyDefinition().GetCustomAttributes(), "ReferenceAssemblyAttribute"))
+            throw new Unsupported($"{key}: reference assembly has no implementation");
+        if (HasInitializer(md, md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1))))
+            throw new Unsupported($"{key}: module initializer");
+
+        int separator = key.LastIndexOf('.');
+        if (separator <= 0) return null;
+        string typeName = key[..separator], methodName = key[(separator + 1)..];
+        foreach (var handle in md.TypeDefinitions)
+        {
+            token.ThrowIfCancellationRequested();
+            var type = md.GetTypeDefinition(handle);
+            if (type.IsNested || TypeName(md, type) != typeName) continue;
+            MethodDefinitionHandle selected = default;
+            foreach (var candidate in type.GetMethods())
+            {
+                if (!md.StringComparer.Equals(md.GetMethodDefinition(candidate).Name, methodName)) continue;
+                if (!selected.IsNil) throw new Unsupported($"{key}: overloaded method");
+                selected = candidate;
+            }
+            if (selected.IsNil) return null;
+            if (HasInitializer(md, type)) throw new Unsupported($"{key}: type initializer");
+            var definition = md.GetMethodDefinition(selected);
+            if (external && ((definition.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public ||
+                (type.Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public))
+                throw new Unsupported($"{key}: external target is not public");
+            var byRef = Parameters(md, definition, key);
+            var body = pe.GetMethodBody(definition.RelativeVirtualAddress);
+            if (!body.ExceptionRegions.IsEmpty) throw new Unsupported($"{key}: exception handlers");
+            var locals = Locals(md, body, key);
+            var code = IlDecoder.Decode(md, body.GetILReader(), key, byRef, locals, token);
+            return new Body(key, Version, byRef, locals.Length, code);
+        }
+        return null;
+    }
+
+    internal static Instruction Call(MetadataReader md, int token, string location)
+    {
+        var handle = MetadataTokens.EntityHandle(token);
+        if (handle.Kind == HandleKind.MemberReference && ClampContract.Matches(md, (MemberReferenceHandle)handle))
+            return new(Op.Clamp, location);
+        if (handle.Kind != HandleKind.MethodDefinition)
+            throw new Unsupported($"{location}: external or generic call");
+        var method = md.GetMethodDefinition((MethodDefinitionHandle)handle);
+        var type = md.GetTypeDefinition(method.GetDeclaringType());
+        string name = md.GetString(method.Name);
+        if (type.IsNested || name.Contains('.')) throw new Unsupported($"{location}: unsupported call target");
+        string key = $"{TypeName(md, type)}.{name}";
+        var byRef = Parameters(md, method, location);
+        return new Instruction(Op.Call, location, Target: key, Shape: new string(byRef.Select(r => r ? 'r' : 'v').ToArray()));
+    }
+
+    private static string TypeName(MetadataReader md, TypeDefinition type) =>
+        type.Namespace.IsNil ? md.GetString(type.Name) : $"{md.GetString(type.Namespace)}.{md.GetString(type.Name)}";
+
+    private static bool HasInitializer(MetadataReader md, TypeDefinition type) =>
+        type.GetMethods().Any(m => md.StringComparer.Equals(md.GetMethodDefinition(m).Name, ".cctor"));
+
+    private static bool HasAttribute(MetadataReader md, CustomAttributeHandleCollection attributes, string name)
+    {
+        foreach (var attribute in attributes)
+        {
+            var constructor = md.GetCustomAttribute(attribute).Constructor;
+            var owner = constructor.Kind == HandleKind.MethodDefinition
+                ? md.GetMethodDefinition((MethodDefinitionHandle)constructor).GetDeclaringType()
+                : md.GetMemberReference((MemberReferenceHandle)constructor).Parent;
+            if (owner.Kind == HandleKind.TypeReference && md.StringComparer.Equals(md.GetTypeReference((TypeReferenceHandle)owner).Name, name) ||
+                owner.Kind == HandleKind.TypeDefinition && md.StringComparer.Equals(md.GetTypeDefinition((TypeDefinitionHandle)owner).Name, name))
+                return true;
+        }
+        return false;
+    }
+
+    // ECMA-335 II.23.2.1. Only the static default convention, I4 return,
+    // and unmodified I4 or BYREF I4 parameters have a representation here.
+    private static bool[] Parameters(MetadataReader md, MethodDefinition method, string location)
+    {
+        const MethodImplAttributes optimization = MethodImplAttributes.NoInlining | MethodImplAttributes.NoOptimization |
+            MethodImplAttributes.AggressiveInlining | MethodImplAttributes.AggressiveOptimization;
+        if (method.RelativeVirtualAddress == 0 || !method.Attributes.HasFlag(MethodAttributes.Static) ||
+            (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.PinvokeImpl | MethodAttributes.SpecialName)) != 0 ||
+            (method.ImplAttributes & ~optimization) != 0 ||
+            md.GetTypeDefinition(method.GetDeclaringType()).GetGenericParameters().Count != 0 ||
+            HasAttribute(md, method.GetCustomAttributes(), "UnmanagedCallersOnlyAttribute"))
+            throw new Unsupported($"{location}: expected an ordinary managed static method");
+
+        var signature = md.GetBlobReader(method.Signature);
+        if (signature.ReadSignatureHeader().RawValue != 0 ||
+            method.GetParameters().Any(p => (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))
+            throw new Unsupported($"{location}: unsupported method signature");
+        int count = signature.ReadCompressedInteger();
+        if (signature.ReadSignatureTypeCode() != SignatureTypeCode.Int32)
+            throw new Unsupported($"{location}: expected int return");
+        var byRef = new bool[count];
+        for (int i = 0; i < count; i++)
+        {
+            var kind = signature.ReadSignatureTypeCode();
+            byRef[i] = kind == SignatureTypeCode.ByReference;
+            if ((byRef[i] ? signature.ReadSignatureTypeCode() : kind) != SignatureTypeCode.Int32)
+                throw new Unsupported($"{location}: expected int or ref int parameter");
+        }
+        if (signature.RemainingBytes != 0) throw new Unsupported($"{location}: trailing parameter data");
+        return byRef;
+    }
+
+    private static SignatureTypeCode[] Locals(MetadataReader md, MethodBodyBlock body, string key)
+    {
+        if (body.LocalSignature.IsNil) return [];
+        var signature = md.GetBlobReader(md.GetStandaloneSignature(body.LocalSignature).Signature);
+        if (!body.LocalVariablesInitialized || signature.ReadSignatureHeader().Kind != SignatureKind.LocalVariables)
+            throw new Unsupported($"{key}: expected initialized locals");
+        var locals = new SignatureTypeCode[signature.ReadCompressedInteger()];
+        for (int i = 0; i < locals.Length; i++)
+        {
+            // Debug builds store comparison results in bool temporaries.
+            // Their canonical 0/1 values use I4 on the stack. Reject ldloca on bool.
+            locals[i] = signature.ReadSignatureTypeCode();
+            if (locals[i] is not (SignatureTypeCode.Int32 or SignatureTypeCode.Boolean))
+                throw new Unsupported($"{key}: unsupported local type");
+        }
+        if (signature.RemainingBytes != 0) throw new Unsupported($"{key}: trailing local data");
+        return locals;
+    }
+}
