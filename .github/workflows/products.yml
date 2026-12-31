@@ -20,6 +20,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       scope: ${{ steps.plan.outputs.scope }}
+      release: ${{ steps.plan.outputs.release }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -34,6 +35,37 @@ jobs:
           scope=$(python3 eng/route.py --base "$BASE" --head "$GITHUB_SHA")
           echo "scope=$scope" >> "$GITHUB_OUTPUT"
           echo "$scope" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            notes=$(git diff --name-only --diff-filter=AM "$BASE" "$GITHUB_SHA" -- 'releases/*/v*.md')
+            if [[ -n "$notes" ]]; then echo "release=true" >> "$GITHUB_OUTPUT"; fi
+          fi
+  rehearse:
+    needs: route
+    if: needs.route.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          dotnet-version: |
+            10.0.405
+            11.0.101
+      - name: Rehearse new release notes with the integrated feed, without uploading files
+        env:
+          IMMUTIVE_INVARIANTS_MINIMUM_SHA256: ${{ vars.IMMUTIVE_INVARIANTS_MINIMUM_SHA256 }}
+        run: |
+          set -euo pipefail
+          feed="$RUNNER_TEMP/feed"
+          python3 -u eng/integrate.py --feed "$feed"
+          python3 -u eng/mixed_trial.py --feed "$feed"
+          for step in build verify; do
+            python3 assurance/report.py "$step" --feed "$feed" --out "$RUNNER_TEMP/quality" --commit "$GITHUB_SHA"
+          done
+          python3 eng/release_route.py rehearse --commit "$GITHUB_SHA" --feed "$feed"
   verify:
     needs: route
     if: fromJSON(needs.route.outputs.scope).direct[0] != null

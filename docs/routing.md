@@ -35,6 +35,7 @@ StructuralView.Validation が Invariants を参照する。開発時の ProjectR
 | 製品の PR | Linux と Windows で変更した製品の `python eng/ci.py`。パッケージのある製品は NuGet を Linux で検査。Immutability、RollingStatistics、Purity、Optimize、StateMachines は両 OS で自身のパッケージを利用して検査する |
 | サイトの変更 | [配信用サイト](pages-route.ja.md)の変更対象と共通の索引を検査。共通デザインの変更、初回、信頼できる前回の出力がない場合は全体を生成する |
 | main | 更新が必要なサイトを公開する。製品の全ビルドを繰り返さない |
+| リリースノートの追加・変更を含む PR | 読み取り専用で統合フィード、混合版、品質記録と配布の予行を検査する。パッケージをアップロードしない |
 | リリース前 | [製品別の公開条件](release-route.md)と12パッケージの組み合わせを確認する |
 | 週次 | 全製品の通常検査、パッケージ統合、依存下限・異版、利用側、性能、品質候補、復元を検査する。配布しない |
 
