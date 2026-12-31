@@ -71,6 +71,7 @@ internal sealed partial class Inspection
         {
             token.ThrowIfCancellationRequested();
             if (--conditionBudget < 0) return false;
+            if (Skipped(child)) return true;
             IOperation condition;
             bool needsTrue;
             if (parent is IConditionalOperation choice && child != choice.Condition)

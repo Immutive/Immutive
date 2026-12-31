@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class ReadmeTests(unittest.TestCase):
     def test_stable_installation_entry(self):
         # A development build can be ahead of the release offered to new users.
-        for name in ("StructuralView", "Invariants", "Immutability", "ValueCollections"):
+        for name in ("StructuralView", "Invariants", "Immutability", "ValueCollections", "Purity"):
             folders = [ROOT / "products" / name]
             if name == "Invariants":
                 folders.append(ROOT / "products/StructuralView/src/Immutive.Invariants")

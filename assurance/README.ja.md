@@ -2,11 +2,11 @@
 
 [English](README.md)
 
-[組織の品質方針と展開計画](https://github.com/Immutive/Immutive/issues/39) の E0・E1・E4・E6 に関する試行。Immutive.RollingStatistics を含む全10パッケージの開発候補を扱う。製品ごとの既存検査、公開済みレポート、配布承認の条件は維持する。
+[組織の品質方針と展開計画](https://github.com/Immutive/Immutive/issues/39) の E0・E1・E4・E6 に関する試行。Immutive.Purity を含む全11パッケージの開発候補を扱う。製品ごとの既存検査、公開済みレポート、配布承認の条件は維持する。
 
 ## 再現手順
 
-リポジトリのルートで実行する。既に同じコミットの10個の nupkg があれば最初の pack は省略できる。比較対象には元のファイルを使う。再パックするとバイト列が変わる場合がある。
+リポジトリのルートで実行する。既に同じコミットの11個の nupkg があれば最初の pack は省略できる。比較対象には元のファイルを使う。再パックするとバイト列が変わる場合がある。
 
 ```sh
 work=$(mktemp -d)
@@ -44,7 +44,7 @@ E1 の試行読取器は、既存の両形式が `schema: 1` でも、パッケ�
 
 | 種別 | 入力 | 評価範囲 |
 |---|---|---|
-| `candidate-v1` | 現行のパッケージ別 `report.json`、または配布単位の `quality/<ID>.json` | 5製品の10 ID。パッケージ同一性、DLL、依存を照合し、契約・カバレッジ・性能・互換性・導入負担は `unverified` を維持。Immutability の診断記録があれば、その SDK・ケース行列を別途照合。 |
+| `candidate-v1` | 現行のパッケージ別 `report.json`、または配布単位の `quality/<ID>.json` | 6製品の11 ID。パッケージ同一性、DLL、依存を照合し、契約・カバレッジ・性能・互換性・導入負担は `unverified` を維持。Immutability の診断記録があれば、その SDK・ケース行列を別途照合。 |
 | `measured-source-v1` | [変更していない v1 実装](v1/README.md)が受け付ける元の実測 JSON | ValueCollections または Invariants のみ。必須検査・測定値は旧実装の製品別条件に従う。 |
 | `measured-report-v1` | それに対応する生成済み `quality.json` | 同じ旧評価範囲に加え、生成された段階とパッケージ容量を照合。 |
 

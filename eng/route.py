@@ -12,19 +12,18 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 if __package__:
-    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, VC_PROJECT_URL
+    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, PURITY_ID, VC_PROJECT_URL
 else:
-    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, VC_PROJECT_URL
+    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, PURITY_ID, VC_PROJECT_URL
 
 ROOT = Path(__file__).resolve().parents[1]
 # Tag, candidate and assurance readers share the release units.
-SV, INV, VC, IMM, ROLLING = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability",
-                                        "rollingstatistics")
-PURITY = "purity"
+SV, INV, VC, IMM, ROLLING, PURITY = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability",
+                                        "rollingstatistics", "purity")
 OPTIMIZE = "optimize"
 STATE_MACHINES = "statemachines"
 MEMOIZATION = "memoization"
-CHECK_PRODUCTS = (*PRODUCTS, PURITY, OPTIMIZE, STATE_MACHINES, MEMOIZATION)
+CHECK_PRODUCTS = (*PRODUCTS, OPTIMIZE, STATE_MACHINES, MEMOIZATION)
 SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability",
          ROLLING: "products/RollingStatistics", PURITY: "products/Purity", OPTIMIZE: "products/Optimize",
@@ -78,7 +77,7 @@ def check_manifest(root=ROOT):
     products = read(root / "eng/products.json")
     require(set(products) == set(CHECK_PRODUCTS), "Unexpected product set")
     expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
-                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], ROLLING: [ROLLING_ID], PURITY: ["Immutive.Purity"],
+                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], ROLLING: [ROLLING_ID], PURITY: [PURITY_ID],
                 OPTIMIZE: ["Immutive.Optimize"], STATE_MACHINES: ["Immutive.StateMachines"],
                 MEMOIZATION: []}
     for name, product in products.items():
@@ -363,7 +362,7 @@ def inspect_candidate(products, key, version, feed, head, *, tag=None, dependenc
         with ZipFile(BytesIO(data)) as archive:
             names = archive.namelist()
             require(len({n.casefold() for n in names}) == len(names), "Duplicate archive entry")
-            assembly = (f"analyzers/dotnet/cs/{package}.Analyzers.dll" if key == IMM
+            assembly = (f"analyzers/dotnet/cs/{package}.Analyzers.dll" if key in (IMM, PURITY)
                         else f"lib/{'net10.0-windows7.0' if package.endswith(('.Wpf', '.WinForms')) else 'net10.0'}/{package}.dll")
             require(assembly in names and archive.read(assembly).startswith(b"MZ"), f"Missing {assembly}")
             specs = [n for n in archive.namelist() if n.casefold().endswith(".nuspec")]

@@ -119,6 +119,8 @@ class TagRelease(unittest.TestCase):
         for key, spec in self.rules.items():
             base = "0.5.0" if key in (route.SV, route.INV) else "2.0.0"
             versions = [f"{base}-{stage}.1" for stage in ("alpha", "beta", "rc")]
+            if key == route.PURITY:
+                versions = ["1.0.0"]
             if key == route.ROLLING:
                 versions = ["1.0.0-alpha.1"]
             for version in versions:
@@ -145,7 +147,7 @@ class TagRelease(unittest.TestCase):
                         patch.object(h, "git", side_effect=[SHA, SHA, tag] * 2), \
                         patch.object(h, "GitHub", return_value=api):
                     h.main()
-                    self.assertTrue(api.rows[0]["prerelease"])
+                    self.assertEqual(api.rows[0]["prerelease"], "-" in version)
                     self.assertFalse(api.rows[0]["draft"])
                     self.assertEqual(api.writes[-1][2], dict(draft=False, make_latest="false"))
                     self.assertEqual(len(api.data), expected)

@@ -66,7 +66,8 @@ internal sealed partial class Inspection
 
     private void CheckNull(IOperation access, IOperation? receiver)
     {
-        if (receiver?.Type?.IsReferenceType == true &&
+        // A later null risk cannot displace an existing primary diagnostic.
+        if (result == null && receiver?.Type?.IsReferenceType == true &&
             receiver is not (IInstanceReferenceOperation or IObjectCreationOperation or IWithOperation) &&
             !(receiver is ILocalReferenceOperation local && StableInitializer(local.Local)?.Value is
                 BaseObjectCreationExpressionSyntax or WithExpressionSyntax) &&
@@ -151,6 +152,6 @@ internal sealed partial class Inspection
             method.Parameters.Any(p => p.RefKind != RefKind.None || !Input(p.Type)))
             Report(PurityAnalyzer.Unknown, entry, "unsupported lambda signature");
         Visit(lambda.Body, method, 0);
-        return result;
+        return Complete();
     }
 }

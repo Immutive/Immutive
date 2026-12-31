@@ -21,7 +21,7 @@ def directory(key):
 
 def check(key, release_packages=None):
     command = [sys.executable, "eng/ci.py"]
-    if key in (IMM, ROLLING) and release_packages is not None:
+    if key in (IMM, ROLLING, PURITY) and release_packages is not None:
         command += ["--release-packages", str(release_packages.resolve())]
     subprocess.run(command, cwd=directory(key), check=True)
 

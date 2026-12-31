@@ -117,7 +117,7 @@ internal sealed partial class Inspection
             foreach (var member in declaration.Members)
             {
                 token.ThrowIfCancellationRequested();
-                if (remaining < 0 || assumptions.IsEmpty && result?.Descriptor == PurityAnalyzer.Effect) return;
+                if (remaining < 0 || Finished) return;
                 if (member is FieldDeclarationSyntax field &&
                     !field.Modifiers.Any(SyntaxKind.StaticKeyword) && !field.Modifiers.Any(SyntaxKind.ConstKeyword))
                 {
