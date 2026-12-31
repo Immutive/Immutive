@@ -26,7 +26,7 @@ def sample(feed, commit=COMMIT):
         ver = props.findtext("PropertyGroup/" + ("InvariantsVersion" if key == r.INV else "Version"))
         for name in product["packages"]:
             tfm = "net10.0-windows7.0" if name.endswith((".Wpf", ".WinForms")) else "net10.0"
-            path = (f"analyzers/dotnet/cs/{name}.Analyzers" if key == r.IMM else f"lib/{tfm}/{name}")
+            path = (f"analyzers/dotnet/cs/{name}.Analyzers" if key in (r.IMM, r.PURITY) else f"lib/{tfm}/{name}")
             deps = "".join(f'<dependency id="{d}" version="{floor if d == r.INV_ID else ver}"/>'
                            for d in sorted(r.EXPECTED[name]))
             with ZipFile(feed / f"{name}.{ver}.nupkg", "w") as z:
@@ -154,7 +154,7 @@ class Quality(unittest.TestCase):
             self.build()
             self.verify()
         index = json.loads((self.out / "index.json").read_bytes())
-        self.assertEqual(11, len(index["packages"]))
+        self.assertEqual(12, len(index["packages"]))
         row, = [p for p in index["packages"] if p["id"] == name]
         detail = json.loads((self.out / row["json"]).read_bytes())
         self.assertEqual(data[name][1:], [detail["scope"], detail["pending"]])

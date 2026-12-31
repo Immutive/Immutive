@@ -5,6 +5,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Immutive.Purity" Version="1.0.0-rc.3" PrivateAssets="all" />
+    <PackageReference Include="Immutive.Purity" Version="1.0.0" PrivateAssets="all" />
   </ItemGroup>
 </Project>

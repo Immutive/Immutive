@@ -14,12 +14,13 @@ SV, VC, IMM, ROLLING = (PRODUCTS / p for p in ("StructuralView", "ValueCollectio
 CORE, INV, COLL = "Immutive.StructuralView", "Immutive.Invariants", "Immutive.ValueCollections"
 IMM_ID = "Immutive.Immutability"
 ROLLING_ID = "Immutive.RollingStatistics"
+PURITY_ID = "Immutive.Purity"
 VC_PROJECT_URL = "https://github.com/Immutive/Immutive/tree/main/products/ValueCollections"
 VAL, EDIT = CORE + ".Validation", CORE + ".Editing"
 EXPECTED = {
     CORE: set(), INV: set(), VAL: {CORE, INV}, EDIT: {CORE, VAL},
     CORE + ".Blazor": {EDIT}, CORE + ".WinForms": {EDIT}, CORE + ".Wpf": {EDIT},
-    COLL: set(), IMM_ID: set(), ROLLING_ID: set(),
+    COLL: set(), IMM_ID: set(), ROLLING_ID: set(), PURITY_ID: set(),
 }
 
 SMOKE = """
@@ -65,6 +66,7 @@ public sealed partial class Window
     public int Start { get; }
     public int End { get; }
     [Invariant(nameof(Start), nameof(End), Code = "Order")]
+    [Immutive.Purity.Pure]
     private static bool Ordered(int start, int end) => start <= end;
 }
 
@@ -211,7 +213,7 @@ def pack(feed, *, reviewed_floor=None, only=None):
     for name, dependencies in EXPECTED.items():
         if only is not None and name not in only:
             continue
-        root = {COLL: VC, IMM_ID: IMM, ROLLING_ID: ROLLING}.get(name, SV)
+        root = {COLL: VC, IMM_ID: IMM, ROLLING_ID: ROLLING, PURITY_ID: PRODUCTS / "Purity"}.get(name, SV)
         project = name.removeprefix("Immutive.") if name.startswith(CORE) else name
         flags = ["-p:RepositoryUrl=https://github.com/Immutive/Immutive"]
         if name == COLL:
@@ -257,7 +259,7 @@ def consume(folder, feed, versions):
     models = MODELS + "".join(
         f"[Immutable] sealed class Case{line} {{ public readonly {field} Data = default!; }}\n"
         for line, (field, _) in cases.items())
-    names = (CORE, INV, COLL, IMM_ID, ROLLING_ID)
+    names = (CORE, INV, COLL, IMM_ID, ROLLING_ID, PURITY_ID)
     refs = "".join(f'<PackageReference Include="{name}" Version="[{versions[name]}]" />' for name in names)
     for sdk, tfm in (("10.0.405", "net10.0"), ("11.0.101", "net11.0")):
         client = folder / tfm

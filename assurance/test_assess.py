@@ -58,7 +58,7 @@ class Assessment(unittest.TestCase):
             test_evidence.sample(self.samples.feed)
             files = report.render(self.samples.feed, test_evidence.COMMIT)
             self.samples.rows = [json.loads(v) for k, v in files.items() if k.endswith("report.json")]
-            self.assertEqual(len(self.samples.rows), 11)
+            self.assertEqual(len(self.samples.rows), 12)
             for row in self.samples.rows:
                 with self.subTest(package=row["id"]):
                     rules, data = self.example(row["id"])

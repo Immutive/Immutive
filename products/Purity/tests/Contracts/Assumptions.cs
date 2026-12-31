@@ -23,6 +23,13 @@ internal static class Assumptions
             public static bool Flag(bool enabled = true) => enabled;
             public static bool Format(string key) => key == "ok";
             public static long Scale(long scale) => scale;
+            public static int Read(byte mode) => mode;
+            public static int Read(sbyte mode) => mode;
+            public static int Read(short mode) => mode;
+            public static int Read(ushort mode) => mode;
+            public static int Read(uint mode) => (int)mode;
+            public static int Read(ulong mode) => (int)mode;
+            public static int Read(char mode) => mode;
             public static bool Sign(double x) => double.IsNegative(x);
             public static int Ref(ref int x) => x;
             private static int slot;
@@ -60,6 +67,23 @@ internal static class Assumptions
         const string floating = "AssumePureWhen(typeof(C), nameof(C.Sign), typeof(double), WhenParameter = \"x\", Is = 0.0)";
         await Check("signed zero cannot establish trust", [floating], "[Pure] static bool F() => C.Sign(-0.0);",
             [Invalid(floating), Unknown("C.Sign(-0.0)")]);
+        // A constant of the right numeric value but the wrong type does not opt in.
+        foreach (var (kind, literal) in new[]
+        {
+            ("byte", "(byte)1"), ("sbyte", "(sbyte)1"), ("short", "(short)1"),
+            ("ushort", "(ushort)1"), ("uint", "1u"), ("ulong", "1UL"), ("char", "'a'")
+        })
+        {
+            var prefix = $"AssumePureWhen(typeof(C), nameof(C.Read), typeof({kind}), WhenParameter = \"mode\", Is = ";
+            var valid = prefix + literal + ")";
+            var typedCall = $"C.Read({literal})";
+            var body = $"[Pure] static int F() => {typedCall};";
+            await Check("typed " + kind, [valid], body, [Used(typedCall, valid)]);
+            await Check("unknown " + kind, [valid], $"[Pure] static int F({kind} v) => C.Read(v);",
+                [Unknown("C.Read(v)")]);
+            var mismatch = prefix + "1)";
+            await Check("wrong type " + kind, [mismatch], body, [Invalid(mismatch), Unknown(typedCall)]);
+        }
         await Check("explicit trust", [Tax], TaxRule, [Used("C.Tax(p, 2)", Tax)]);
         await Check("helper in another document", [Tax], "[Pure] static int Cost(int p) => Helper.Tax(p);",
             [Used("Cost", Tax)], traceFile: "Helper.cs", helper: "static class Helper { public static int Tax(int p) => C.Tax(p, 2); }");

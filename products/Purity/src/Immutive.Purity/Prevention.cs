@@ -1,3 +1,4 @@
+using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -9,47 +10,151 @@ internal sealed partial class Inspection
 {
     private System.Collections.Generic.HashSet<SyntaxNode>? deadStatements;
 
-    // Use C#'s bound constants, not a textual test. In particular, neither
-    // a user-defined conditional operator nor eager &/| can skip its operand.
+    // Fold only operations whose language semantics rule out evaluation.
+    // Still visit the condition itself, including any calls on the left.
     private bool Skipped(IOperation op)
     {
+        if (op is IInvocationOperation call && Omitted(call)) return true;
         switch (op.Parent)
         {
-            case IConditionalOperation branch when branch.Condition.ConstantValue is { HasValue: true, Value: bool test }:
+            case IConditionalOperation branch when op != branch.Condition && Truth(branch.Condition) is bool test:
                 return op == (test ? branch.WhenFalse : branch.WhenTrue);
             case IBinaryOperation { OperatorMethod: null, IsLifted: false } binary when
-                op == binary.RightOperand && binary.LeftOperand.ConstantValue is { HasValue: true, Value: bool left }:
-                return binary.OperatorKind == (left ? BinaryOperatorKind.ConditionalOr : BinaryOperatorKind.ConditionalAnd);
+                op == binary.RightOperand && binary.OperatorKind is
+                    BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr:
+                return Truth(binary.LeftOperand) == (binary.OperatorKind == BinaryOperatorKind.ConditionalOr);
+            case IConditionalAccessOperation access when access.WhenNotNull == op:
+                return access.Operation.ConstantValue is { HasValue: true, Value: null };
             case ICoalesceOperation coalesce when op == coalesce.WhenNull:
-                return coalesce.Value.ConstantValue is { HasValue: true, Value: not null };
-            case IWhileLoopOperation { ConditionIsTop: true, Condition.ConstantValue: { HasValue: true, Value: false } } loop:
-                return op == loop.Body;
-            case IForLoopOperation { Condition.ConstantValue: { HasValue: true, Value: false } } loop:
-                return op == loop.Body || loop.AtLoopBottom.Contains(op);
-            case IBlockOperation when op.Syntax is StatementSyntax statement && statement.Parent is BlockSyntax block:
-                // A label or a jump can invalidate a purely lexical test.
-                // Ask Roslyn only at a potential break in straight-line flow.
-                if (statement is LabeledStatementSyntax or LocalFunctionStatementSyntax) return false;
-                if (deadStatements?.Contains(statement) == true) return true;
-                var previous = statement.GetFirstToken().GetPreviousToken().Parent;
-                if (previous is not (ReturnStatementSyntax or ThrowStatementSyntax or BreakStatementSyntax or
-                    ContinueStatementSyntax or GotoStatementSyntax or BlockSyntax)) return false;
-                if (Model(statement.SyntaxTree).AnalyzeControlFlow(statement) is not
-                    { Succeeded: true, StartPointIsReachable: false }) return false;
-                int i = block.Statements.IndexOf(statement);
-                if (i < 0) return false;
-                // Do not cross a potential jump target. Bound the extra
-                // scan even when the remainder of the block is enormous.
-                for (int j = i + 1; j < block.Statements.Count && j - i < remaining; j++)
-                {
-                    token.ThrowIfCancellationRequested();
-                    if (block.Statements[j] is LabeledStatementSyntax) break;
-                    (deadStatements ??= []).Add(block.Statements[j]);
-                }
-                return true;
+                return Present(coalesce.Value);
+            case IWhileLoopOperation loop:
+                if (loop.ConditionIsTop) return op == loop.Body && loop.Condition != null && Truth(loop.Condition) == false;
+                return op == loop.Condition && NoIteration(loop.Body);
+            case IForLoopOperation loop when op == loop.Body || loop.AtLoopBottom.Contains(op):
+                return loop.Condition != null && Truth(loop.Condition) == false ||
+                    op != loop.Body && NoIteration(loop.Body);
+            case ISwitchExpressionArmOperation arm when arm.Value == op || arm.Guard == op:
+                return arm.Value == op && arm.Guard != null && Truth(arm.Guard) == false ||
+                    arm.Parent is ISwitchExpressionOperation { Value: { } value } &&
+                    arm.Pattern is IConstantPatternOperation { Value: { } match } &&
+                    value.ConstantValue.HasValue && match.ConstantValue.HasValue &&
+                    SymbolEqualityComparer.Default.Equals(value.Type, match.Type) &&
+                    !Equals(value.ConstantValue.Value, match.ConstantValue.Value);
+            case IBlockOperation or ISwitchCaseOperation when op.Syntax is StatementSyntax statement:
+                return Unreachable(statement);
             default:
                 return false;
         }
+    }
+
+    private static bool? Truth(IOperation value, int depth = 0)
+    {
+        if (value.ConstantValue is { HasValue: true, Value: bool b }) return b;
+        if (depth >= 8) return null;
+        if (value is IBinaryOperation { OperatorMethod: null, IsLifted: false } binary &&
+            binary.OperatorKind is BinaryOperatorKind.ConditionalAnd or BinaryOperatorKind.ConditionalOr &&
+            binary.Type?.SpecialType == SpecialType.System_Boolean)
+        {
+            var stop = binary.OperatorKind == BinaryOperatorKind.ConditionalOr;
+            if (binary.RightOperand.ConstantValue is { HasValue: true, Value: bool right } && right == stop ||
+                Truth(binary.LeftOperand, depth + 1) == stop) return stop;
+        }
+        return null;
+    }
+
+    private static bool Present(IOperation value, int depth = 0)
+    {
+        if (value.ConstantValue is { HasValue: true, Value: not null }) return true;
+        if (depth >= 8) return false;
+        if (value.Type is { IsValueType: true } type &&
+            type.OriginalDefinition.SpecialType != SpecialType.System_Nullable_T) return true;
+        return value switch
+        {
+            IConversionOperation { Conversion.IsNullable: true, OperatorMethod: null } lift =>
+                Present(lift.Operand, depth + 1),
+            IConditionalAccessOperation access => Present(access.Operation, depth + 1) &&
+                Present(access.WhenNotNull, depth + 1),
+            ICoalesceOperation { ValueConversion.IsUserDefined: false } coalesce =>
+                Present(coalesce.WhenNull, depth + 1),
+            IConditionalOperation { WhenFalse: { } other } choice =>
+                Present(choice.WhenTrue, depth + 1) && Present(other, depth + 1),
+            _ => false
+        };
+    }
+
+    private bool NoIteration(IOperation body)
+    {
+        if (body.Syntax is not StatementSyntax syntax) return false;
+        return contracts.Unreachable(Model(syntax.SyntaxTree), syntax, token, iteration: true);
+    }
+
+    private bool Unreachable(StatementSyntax statement)
+    {
+        if (statement is LabeledStatementSyntax or LocalFunctionStatementSyntax) return false;
+        // Control flow is a property of the bound source, not the caller.
+        if (statement.Parent is SwitchSectionSyntax section)
+        {
+            if (section.Parent is not SwitchStatementSyntax sw ||
+                !Model(sw.SyntaxTree).GetConstantValue(sw.Expression, token).HasValue) return false;
+            return contracts.Unreachable(Model(statement.SyntaxTree), statement, token);
+        }
+        if (statement.Parent is not BlockSyntax block) return false;
+        if (deadStatements?.Contains(statement) == true) return true;
+        var previous = statement.GetFirstToken().GetPreviousToken().Parent;
+        if (previous is not (ReturnStatementSyntax or ThrowStatementSyntax or BreakStatementSyntax or
+            ContinueStatementSyntax or GotoStatementSyntax or BlockSyntax or SwitchStatementSyntax)) return false;
+        // Most early returns are guarded. If the guard can be false it
+        // cannot make the next statement unreachable on its own.
+        var outer = previous is BlockSyntax closing ? closing.Parent : previous.Parent;
+        if (outer is IfStatementSyntax { Else: null } guard && guard.Parent == block &&
+            Model(guard.SyntaxTree).GetConstantValue(guard.Condition, token) is not { HasValue: true, Value: true })
+            return false;
+        if (!contracts.Unreachable(Model(statement.SyntaxTree), statement, token)) return false;
+        int i = block.Statements.IndexOf(statement);
+        if (i < 0) return false;
+        for (int j = i + 1; j < block.Statements.Count && j - i < remaining; j++)
+        {
+            token.ThrowIfCancellationRequested();
+            if (block.Statements[j] is LabeledStatementSyntax) break;
+            (deadStatements ??= []).Add(block.Statements[j]);
+        }
+        return true;
+    }
+
+    // A call omitted by ConditionalAttribute does not evaluate its arguments.
+    // The symbols come from the caller's file, including #define / #undef.
+    private bool Omitted(IInvocationOperation call)
+    {
+        var target = call.TargetMethod;
+        if (!target.IsConditional || !target.ReturnsVoid) return false;
+        bool found = false;
+        for (IMethodSymbol? method = target; method != null; method = method.OverriddenMethod)
+        {
+            token.ThrowIfCancellationRequested();
+            foreach (var attribute in method.GetAttributes())
+            {
+                if (attribute.AttributeClass is not { Name: "ConditionalAttribute" } type ||
+                    !FrameworkType(type, "System.Diagnostics.ConditionalAttribute")) continue;
+                if (attribute.ConstructorArguments.Length != 1 || attribute.ConstructorArguments[0].Value is not string symbol) return false;
+                found = true;
+                var tree = call.Syntax.SyntaxTree;
+                bool defined = tree.Options.PreprocessorSymbolNames.Contains(symbol);
+                var top = tree.GetRoot(token);
+                if (top.ContainsDirectives)
+                    foreach (var trivia in top.GetFirstToken(includeZeroWidth: true).LeadingTrivia)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (trivia.IsKind(SyntaxKind.DefineDirectiveTrivia) &&
+                            trivia.GetStructure() is DefineDirectiveTriviaSyntax { IsActive: true } add &&
+                            add.Name.ValueText == symbol) defined = true;
+                        if (trivia.IsKind(SyntaxKind.UndefDirectiveTrivia) &&
+                            trivia.GetStructure() is UndefDirectiveTriviaSyntax { IsActive: true } remove &&
+                            remove.Name.ValueText == symbol) defined = false;
+                    }
+                if (defined) return false;
+            }
+        }
+        return found;
     }
 
     private bool InvokeLocal(IInvocationOperation call, IMethodSymbol owner, int level)

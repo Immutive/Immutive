@@ -174,7 +174,7 @@ class Boundaries(unittest.TestCase):
             r.manifest(self.root)
 
     def test_development_products_are_checked_but_not_released(self):
-        for key, package in ((r.PURITY, "Immutive.Purity"), (r.OPTIMIZE, "Immutive.Optimize"),
+        for key, package in ((r.OPTIMIZE, "Immutive.Optimize"),
                              (r.STATE_MACHINES, "Immutive.StateMachines"), (r.MEMOIZATION, None)):
             with self.subTest(key=key):
                 products = r.check_manifest()
@@ -248,8 +248,8 @@ class Boundaries(unittest.TestCase):
         for package in self.rules[key]["packages"]:
             with ZipFile(feed / f"{package}.{version}.nupkg", "w") as archive:
                 tfm = "net10.0-windows7.0" if package.endswith((".Wpf", ".WinForms")) else "net10.0"
-                folder = "analyzers/dotnet/cs" if key == r.IMM else f"lib/{tfm}"
-                suffix = ".Analyzers" if key == r.IMM else ""
+                folder = "analyzers/dotnet/cs" if key in (r.IMM, r.PURITY) else f"lib/{tfm}"
+                suffix = ".Analyzers" if key in (r.IMM, r.PURITY) else ""
                 archive.writestr(f"{folder}/{package}{suffix}.dll", b"MZ")
                 metadata = dependency
                 if key == r.VC and "projectUrl" not in metadata:

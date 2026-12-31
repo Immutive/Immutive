@@ -40,7 +40,7 @@
     },
     "purity": {
       "root": "products/Purity",
-      "tagPrefix": null,
+      "tagPrefix": "purity/v",
       "packages": ["Immutive.Purity"],
       "dependsOn": []
     },
