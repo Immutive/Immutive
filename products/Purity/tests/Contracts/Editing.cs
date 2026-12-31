@@ -38,7 +38,7 @@ internal static class Editing
         SyntaxTree? helper = null;
         await Edit("n + delta");
         await Edit("n + Environment.TickCount", "PURE001", "Environment.TickCount");
-        await Edit("Math.Sign(n)", "PURE003", "Math.Sign(n)");
+        await Edit("HashCode.Combine(n)", "PURE003", "HashCode.Combine(n)");
         await Edit("n / delta", "PURE002", "n / delta");
         await Edit("n +", incomplete: true);
         await Edit("n + delta");

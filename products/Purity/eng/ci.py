@@ -27,7 +27,14 @@ PROBE = """
 static class Rules
 {
     [Pure] public static long Cost(int price, int quantity) => checked((long)(price * quantity));
+    [Pure] public static int Unverified(int x) => System.HashCode.Combine(x);
     [Pure] public static int Sign(int x) => System.Math.Sign(x);
+    [Pure] public static int Bits(uint x) => System.Numerics.BitOperations.PopCount(x);
+    [Pure] public static string Pad(string x) => (x ?? "").PadLeft(4, '0');
+    [Pure] public static long Clock(object payload) => System.TimeProvider.System.GetUtcNow().Ticks;
+    [Pure] public static string Name() => System.IO.Path.GetRandomFileName();
+    [Pure] public static int Cores() => System.Environment.ProcessorCount;
+    [Pure] public static long FileTime(string path) => System.IO.File.GetLastWriteTimeUtc(path).Ticks;
     [Pure] public static bool Match(string a, string b) => string.Equals(a, b, System.StringComparison.Ordinal);
     [Pure] public static bool UncheckedMode(string a, string b, System.StringComparison mode) => string.Equals(a, b, mode);
     [Pure] public static int Length(string s) => s?.Length ?? 0;
@@ -80,7 +87,7 @@ public static class Billing
     [Impure] public static int Read() => 5;
     public static int Fee() => Read();
     public static int Unit(int quantity) => 100 / quantity;
-    public static int Direction(int amount) => Math.Sign(amount);
+    public static int Direction(int amount) => HashCode.Combine(amount);
 }
 """
 
@@ -468,7 +475,9 @@ def consume(package, root, sdk, framework, examples):
     probe.write_text(examples["csharp"] + PROBE, encoding="utf-8")
     config.write_text("root = true\n", encoding="utf-8")
     defaults = [("Invoice.Tax", "PURE001", "warning"), ("Rules.Cost", "PURE002", "note"),
-                ("Rules.Eager", "PURE002", "note"), ("Rules.Sign", "PURE003", "warning"),
+                ("Rules.Eager", "PURE002", "note"), ("Rules.Unverified", "PURE003", "warning"),
+                ("Rules.Clock", "PURE001", "warning"), ("Rules.Name", "PURE001", "warning"),
+                ("Rules.Cores", "PURE001", "warning"), ("Rules.FileTime", "PURE001", "warning"),
                 ("Rules.UncheckedMode", "PURE003", "warning")]
     inputs = root / "Inputs.cs"
     inputs.write_text("#nullable enable\n" + examples["inputs"], encoding="utf-8")
@@ -528,7 +537,7 @@ public static class Fees
 {
     [Impure] public static int ReadRate() => 8;
     public static int Rate() => ReadRate();
-    public static int Direction(int amount) => Math.Sign(amount);
+    public static int Direction(int amount) => HashCode.Combine(amount);
 }
 """
 

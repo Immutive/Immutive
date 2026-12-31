@@ -32,8 +32,8 @@ def target(key, version, destination, tags):
         require(destination == "github-release" and version == "1.0.0-rc.1",
                 "Only StateMachines 1.0.0-rc.1 may use GitHub Releases. Registries are disabled.")
     if key == route.PURITY:
-        require(destination == "github-release" and version == "1.0.0",
-                "Only Purity 1.0.0 may use GitHub Releases. Registries are disabled.")
+        require(destination == "github-release" and version in {"1.0.0", "1.1.0-alpha.1"},
+                "Only Purity 1.0.0 and 1.1.0-alpha.1 may use GitHub Releases. Registries are disabled.")
     if key == route.ROLLING:
         require(destination == "github-release" and version == "1.0.0-alpha.1",
                 "Only RollingStatistics 1.0.0-alpha.1 may use GitHub Releases. Registries are disabled.")

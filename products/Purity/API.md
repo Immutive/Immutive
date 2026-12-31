@@ -24,7 +24,7 @@ Add `using Immutive.Purity;` to use these five attributes. The generator creates
 |---|---|---|---|
 | PURE001 | Warning | Error | The calculation crosses an `[Impure]` boundary or encounters an effect such as mutable static state, a clock, console output or a write to caller storage. Pass a snapshot as input and move writes to the caller. |
 | PURE002 | Info | Info | An explicit throw, arithmetic operation or null dereference may interrupt the calculation. For two int inputs, use `checked((long)p * q)` to widen before multiplication. Widening the result in `checked((long)(p * q))` is too late. |
-| PURE003 | Warning | Error | The analyzer cannot establish purity. Inspect the indicated signature, call or operation. External calls such as `Math.Sign(x)` remain unverified. |
+| PURE003 | Warning | Error | The analyzer cannot establish purity. Inspect the indicated signature, call or operation. External calls such as `HashCode.Combine(x)` remain unverified. |
 | PURE004 | Warning | Error | An assumption is invalid. Check the exact parameter list, condition name, value type and duplicate declarations. |
 | PURE005 | Info | Info | This call relies on a consumer assumption. Follow the related locations to the declarations and check the implementation. |
 | PURE006 | Error | Error | Both `[Pure]` and `[Impure]` apply to the same declaration. Keep just one. |

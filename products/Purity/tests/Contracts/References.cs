@@ -19,7 +19,7 @@ internal static class References
         await Check(source.ToMetadataReference(), "");
         await Check(Compile("Domain", bad).ToMetadataReference(), "", "PURE001");
         await Check(Compile("Domain", "20 / x").ToMetadataReference(), "", "PURE002");
-        await Check(Compile("Domain", "System.Math.Sign(x)").ToMetadataReference(), "", "PURE003");
+        await Check(Compile("Domain", "System.HashCode.Combine(x)").ToMetadataReference(), "", "PURE003");
         await Check(Compile("Domain", good, "").ToMetadataReference(), "", "PURE003");
         await Check(Compile("Domain", good, "[Impure]").ToMetadataReference(), "", "PURE001");
         await Check(image, "", "PURE003"); // A binary marker alone proves nothing.

@@ -364,7 +364,7 @@ await Check("synchronized", """
     static int Id(int x) => x;
     """, unknown);
 
-await Check("external", "[Pure] static int Sign(int x) => Math.Sign(x);", unknown);
+await Check("external", "[Pure] static int Sign(int x) => HashCode.Combine(x);", unknown);
 await Check("recursion", """
     [Pure] static int A(int x) => B(x);
     static int B(int x) => A(x);
@@ -386,9 +386,9 @@ await Check("unused receiver", "[Pure] int Id(int x) => x;");
 await Check("observed receiver", "int rate; [Pure] int Id(int x) => x + rate;", unknown);
 await Check("local function", "static int Run() { [Pure] static int F() => 1; return F(); }", unknown);
 await Check("unsupported parameter", "[Pure] static int Length(int[] xs) => xs.Length;", unknown);
-await Check("unknown outranks partial", "[Pure] static int Price(int p, int q) => p / q + Math.Sign(p);",
+await Check("unknown outranks partial", "[Pure] static int Price(int p, int q) => p / q + HashCode.Combine(p);",
     unknown);
-await Check("effect outranks unknown", "[Pure] static int Price(int p, int q) => p / q + Math.Sign(p) + State.Rate;",
+await Check("effect outranks unknown", "[Pure] static int Price(int p, int q) => p / q + HashCode.Combine(p) + State.Rate;",
     effect, "State.Rate");
 await Check("selective suppression", """
     #pragma warning disable PURE001

@@ -12,6 +12,62 @@ internal static class FrameworkValues
         int passed = 0;
         var baseline = CSharpCompilation.Create("Values", references: framework,
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        foreach (string clock in new[] { "GetUtcNow()", "GetLocalNow()", "GetTimestamp()" })
+        {
+            string read = "TimeProvider.System." + clock;
+            string result = clock == "GetTimestamp()" ? "long" : "DateTimeOffset";
+            await Check($"{result} F() => {read};", effect, read);
+            await Check($"{result} F(object o) => {read};", effect, read);
+            await Check($"{result} F(TimeProvider p) => p.{clock};", unknown);
+        }
+        await Check("long F() { var c = TimeProvider.System; return c.GetUtcNow().Ticks; }", effect);
+        await Check("long F() => Clock.GetTimestamp();", extra:
+            "static class Clock { public static long GetTimestamp() => 17; }");
+        await Check("long F() => TimeProvider.System.GetTimestamp();", unknown, extra:
+            "class TimeProvider { public static TimeProvider System => new(); public long GetTimestamp() => 1; }");
+        await Check("long F() => false ? TimeProvider.System.GetTimestamp() : 42;");
+        foreach (string expr in new[] { "System.IO.Path.GetRandomFileName()", "System.IO.Path.GetTempPath()",
+            "System.IO.File.GetLastWriteTimeUtc(s)", "System.IO.File.GetAttributes(s)",
+            "System.IO.Directory.GetCreationTime(s)", "System.IO.Directory.EnumerateFiles(s)",
+            "Environment.ProcessorCount", "Environment.CommandLine", "Environment.WorkingSet",
+            "Environment.ExpandEnvironmentVariables(s)", "TimeZoneInfo.GetSystemTimeZones()" })
+            await Check($"int F(string s) {{ _ = {expr}; return 1; }}", effect, expr);
+        await Check("string F() => TimeProvider.System.LocalTimeZone.Id;", effect);
+        await Check("string F(TimeProvider p) => p.LocalTimeZone.Id;", unknown);
+        await Check("long F(TimeProvider p) { var c = TimeProvider.System; c = p; return c.GetTimestamp(); }", unknown);
+        await Check("int F(uint x) => System.Numerics.BitOperations.PopCount(x);");
+        await Check("uint F(uint x) => System.Numerics.BitOperations.RotateRight(x, 3);");
+        await Check("int F(uint x) => System.Numerics.BitOperations.Log2(x);");
+        await Check("int F(ulong x) => System.Numerics.BitOperations.LeadingZeroCount(x);");
+        await Check("int F(int x) => int.PopCount(x) + int.TrailingZeroCount(x);");
+        await Check("bool F(int x) => int.IsOddInteger(x) && int.IsPositive(x);");
+        await Check("bool F(uint x) => uint.IsPow2(x);");
+        await Check("uint F(uint x) => uint.RotateLeft(x, Environment.ProcessorCount);", effect);
+        await Check("int F(int x) => Math.Sign(x);");
+        await Check("int F(double x) => Math.Sign(x);", risk);
+        await Check("int F(float x) => MathF.Sign(x);", risk);
+        await Check("int F(int x) => Math.Sign(x + Environment.TickCount);", effect);
+        foreach (var name in new[] { "Acosh", "Asinh", "Atanh", "Cosh", "Sinh", "Tanh", "BitIncrement", "BitDecrement" })
+            await Check($"double F(double x) => Math.{name}(x);");
+        await Check("double F(double x) => Math.CopySign(x, -1d);");
+        await Check("double F(double x) => Math.FusedMultiplyAdd(x,x,x);");
+        await Check("int F(double x) => Math.ILogB(x);");
+        await Check("double F(double x) => Math.ScaleB(x,3);");
+        await Check("bool F(char c) => char.IsAsciiDigit(c) || char.IsPunctuation(c);");
+        await Check("bool F(char c) => char.IsUpper(c) && c.Equals('X');");
+        await Check("bool F(double x) => double.IsNormal(x) || double.IsSubnormal(x);");
+        await Check("int F(decimal x) => x.CompareTo(0m);");
+        await Check("bool F(int x) => x.Equals(0);");
+        await Check("string F(string s) => (s ?? \"\").Trim('-').Replace(\"a\", \"b\");");
+        await Check("string F(string s) => (s ?? \"\").Replace(\"\", \"a\");", risk);
+        await Check("string F(string s) => (s ?? \"\").PadLeft(6,'0');");
+        await Check("string F(string s,int n) => (s ?? \"\").PadRight(n);", risk);
+        await Check("bool F(string s) => (s ?? \"\").Contains('a');");
+        await Check("string F(string s) => (s ?? \"\").Replace(\"a\", \"b\", StringComparison.OrdinalIgnoreCase);");
+        await Check("string F(string s) => (s ?? \"\").Replace(\"a\", \"b\", StringComparison.CurrentCulture);", unknown);
+        await Check("bool F(string s) => (s ?? \"\").StartsWith(\"a\");", unknown);
+        await Check("int F(string s) => (s ?? \"\").IndexOf('a', 2);", risk);
+        await Check("string F(string s) => (s ?? \"\").PadLeft(Environment.TickCount);", effect);
         foreach (string type in new[] { "sbyte", "byte", "short", "ushort", "uint", "ulong", "decimal", "float", "double" })
         {
             await Check($"{type} F({type} v) => Math.Min(v, {type}.MaxValue);");
@@ -183,7 +239,7 @@ internal static class FrameworkValues
         await Check("int F(Day p) => p.Year;", effect, "Environment.TickCount",
             "readonly struct Day { public int Year => Environment.TickCount; }");
         await Check("int F() => System.MathF.Abs(0);", unknown, extra:
-            "namespace System { static class MathF { public static int Abs(int x) => Math.Sign(x); } }");
+            "namespace System { static class MathF { public static int Abs(int x) => HashCode.Combine(x); } }");
 
         Console.WriteLine($"PASS Purity framework value contracts ({passed} cases)");
 

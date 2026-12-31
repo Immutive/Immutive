@@ -10,7 +10,7 @@ Immutive.Purity は C# 用の Roslyn アナライザーです。計算が引数�
 
 ## 最初の計算を検査する
 
-[GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/purity/v1.0.0) から `Immutive.Purity.1.0.0.nupkg` を取得するか、ソースからビルドします。最初の例は .NET 10 のコンソールアプリです。次のうち該当する手順で準備してください。
+[GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/purity/v1.1.0-alpha.1) から `Immutive.Purity.1.1.0-alpha.1.nupkg` を取得するか、ソースからビルドします。最初の例は .NET 10 のコンソールアプリです。次のうち該当する手順で準備してください。
 
 **サンプル一式を展開した場合**　.NET 10 SDK または .NET 10 をビルド・実行できる新しい SDK を使います。`bin/feed` にパッケージがあるので、展開先で [復元と実行](#実行結果を確認する) に進みます。
 
@@ -75,7 +75,7 @@ Roslyn 4.14 以降を対象とする C# 用のアナライザーです。ソー�
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Immutive.Purity" Version="1.0.0" PrivateAssets="all" />
+  <PackageReference Include="Immutive.Purity" Version="1.1.0-alpha.1" PrivateAssets="all" />
 </ItemGroup>
 ```
 

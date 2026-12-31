@@ -11,7 +11,7 @@ on:
         type: string
         required: true
   push:
-    tags: ['structuralview/v*', 'invariants/v*', 'valuecollections/v*', 'immutability/v*', 'rollingstatistics/v1.0.0-alpha.1', 'purity/v1.0.0', 'statemachines/v1.0.0-rc.1']
+    tags: ['structuralview/v*', 'invariants/v*', 'valuecollections/v*', 'immutability/v*', 'rollingstatistics/v1.0.0-alpha.1', 'purity/v1.0.0', 'purity/v1.1.0-alpha.1', 'statemachines/v1.0.0-rc.1']
 permissions:
   contents: read
 concurrency:
@@ -115,7 +115,8 @@ jobs:
        startsWith(inputs.tag || github.ref_name, 'immutability/v') ||
        (inputs.tag || github.ref_name) == 'rollingstatistics/v1.0.0-alpha.1' ||
        (inputs.tag || github.ref_name) == 'statemachines/v1.0.0-rc.1' ||
-       (inputs.tag || github.ref_name) == 'purity/v1.0.0')
+       (inputs.tag || github.ref_name) == 'purity/v1.0.0' ||
+       (inputs.tag || github.ref_name) == 'purity/v1.1.0-alpha.1')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -10,7 +10,7 @@ For example, recalculating a quote can produce a different delivery fee for the 
 
 ## Check your first calculation
 
-Download `Immutive.Purity.1.0.0.nupkg` from [GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/purity/v1.0.0) or build it from source. The first example is a .NET 10 console app. Choose the starting point that matches what you have.
+Download `Immutive.Purity.1.1.0-alpha.1.nupkg` from [GitHub Releases](https://github.com/Immutive/Immutive/releases/tag/purity/v1.1.0-alpha.1) or build it from source. The first example is a .NET 10 console app. Choose the starting point that matches what you have.
 
 **With the sample bundle**, use the .NET 10 SDK or a newer SDK with .NET 10 targeting and runtime support. The package is in `bin/feed`. Go straight to [running the sample](#run-the-calculation) in the extracted folder.
 
@@ -75,7 +75,7 @@ Add this reference inside `<Project>` in your project file.
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="Immutive.Purity" Version="1.0.0" PrivateAssets="all" />
+  <PackageReference Include="Immutive.Purity" Version="1.1.0-alpha.1" PrivateAssets="all" />
 </ItemGroup>
 ```
 
