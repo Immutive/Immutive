@@ -119,7 +119,7 @@ class SiteTests(unittest.TestCase):
         other = self.path / "recovered"
         with patch.object(guides, "render", side_effect=AssertionError("Must retain snapshot guides")):
             assemble.build(other, previous=self.initial, product="Immutability")
-        self.assertEqual(assemble.inventory(self.initial / "Axes"), assemble.inventory(other / "Axes"))
+        self.assertEqual(assemble.inventory(self.initial / "SemanticCollections"), assemble.inventory(other / "SemanticCollections"))
 
     def test_preview_keeps_the_candidate_separate_from_a_development_guide(self):
         folder, report = self.quality(package="Immutive.RollingStatistics")

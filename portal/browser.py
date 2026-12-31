@@ -183,9 +183,14 @@ def check_portal(page, base, root, lang, screens):
         expect(guide).to_have_js_property("href", base + path)
         guide.click()
         check_versions(page, root, base, name, lang)
-        check_page(page, lang, screens if name == "Axes" else None, name)
+        check_page(page, lang, screens if name == "SemanticCollections" else None, name)
         alternate = base + name + "/next/" + ("" if locale else "ja/")
         expect(page.locator("#locale-switch")).to_have_js_property("href", alternate)
+        if name == "SemanticCollections" and page.viewport_size["width"] == 1280:
+            for channel in ("", "next/"):
+                bookmark = "?source=guide#example"
+                page.goto(base + "Axes/" + channel + locale + bookmark)
+                expect(page).to_have_url(base + path + bookmark)
         page.goto(home + "#development")
     page.goto(home)
     if (root / "examples/configuration-editor/index.html").is_file():
@@ -511,7 +516,7 @@ def check_search(page, base, root, lang, screens):
         query.fill("Playground")
         current = read(root / "StructuralView/versions.json")["versions"][0]
         expect(hits.first).to_have_attribute("href", base + "StructuralView/" + prefix(current) + locale + "playground/")
-    for name, kind in (("Axes", "dev"), ("RollingStatistics", "preview"), ("StateMachines", "preview")):
+    for name, kind in (("SemanticCollections", "dev"), ("RollingStatistics", "preview"), ("StateMachines", "preview")):
         query.fill(name)
         stage.select_option(kind)
         target = home + "#" + name if kind == "preview" else base + name + "/next/" + locale

@@ -7,4 +7,7 @@
     <IsPackable>false</IsPackable>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Immutive.Collections.Abstractions/Immutive.Collections.Abstractions.csproj" />
+  </ItemGroup>
 </Project>

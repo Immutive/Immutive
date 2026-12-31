@@ -106,7 +106,7 @@ class Publication(unittest.TestCase):
 
     def test_unapproved_files_fail_even_if_reindexed(self):
         self.build()
-        for name in ("status/internal.json", "Axes/next/private.md", "examples/unknown/index.html",
+        for name in ("status/internal.json", "SemanticCollections/next/private.md", "examples/unknown/index.html",
                      "examples/business-data-management/storage/other.db",
                      "examples/business-data-management/storage/probe.mjs", "examples/configuration-editor/_framework/debug.wasm",
                      "quality/index.json", "Immutability/candidate.json", "StructuralView/next/candidate.json",
@@ -117,15 +117,30 @@ class Publication(unittest.TestCase):
                 production.verify(self.target)
             path.unlink()
 
+    def test_old_guide_links_follow_the_renamed_product(self):
+        self.build()
+        for old, prefix in (("Axes/", "../"), ("Axes/next/", "../../")):
+            for lang, up in (("", ""), ("ja/", "../")):
+                page = self.target / old / lang / "index.html"
+                target = prefix + up + "SemanticCollections/next/" + lang
+                self.assertIn(f'location.replace("{target}" + location.search + location.hash)',
+                              page.read_text(encoding="utf-8"))
+        self.assertEqual(list(assemble.axes_redirects({"Axes": [""]})), [])
+        # A valid fallback link can mask a script that drops the bookmarked section.
+        page = self.target / "Axes/next/ja/index.html"
+        self.reindex(page, page.read_text(encoding="utf-8").replace(" + location.hash", ""))
+        with self.assertRaisesRegex(ValueError, "Wrong guide redirect"):
+            production.verify(self.target)
+
     def test_guide_inventory_and_revision_are_checked_even_after_reindexing(self):
         self.build()
         with patch.object(production, "guide_index", return_value={"Future": [""]}):
             with self.assertRaisesRegex(ValueError, "Incomplete product guides"):
                 production.verify(self.target)
             production.verify(self.target, reuse=True)
-        path = self.target / "Axes/next/site.json"
+        path = self.target / "SemanticCollections/next/site.json"
         self.reindex(path, json.dumps(dict(version="next", sha="0"*len(self.commit))))
-        with self.assertRaisesRegex(ValueError, "Wrong guide revision for Axes"):
+        with self.assertRaisesRegex(ValueError, "Wrong guide revision for SemanticCollections"):
             production.verify(self.target)
 
     def test_status_is_rebuilt_from_main_even_when_reusing_all_products_from_an_older_site(self):

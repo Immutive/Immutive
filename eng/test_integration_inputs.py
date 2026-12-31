@@ -142,7 +142,7 @@ sleep() { :; }
         for path in ("src/PurityAnalyzer.cs", "README.ja.md", "API.md", "Guide.ja.md", "examples/FirstCheck/Program.cs"):
             self.assertEqual(affected(["M", "products/Purity/" + path]), {PURITY})
         self.assertEqual(affected(["M", "products/Optimize/README.md"]), {GUIDES})
-        self.assertEqual(affected(["A", "products/Axes/src/Immutive.Axes/OrderedAxis.cs"]), set())
+        self.assertEqual(affected(["A", "products/SemanticCollections/src/Immutive.SemanticCollections/SortedSequence.cs"]), set())
         self.assertEqual(affected(["A", "products/Interning/src/Immutive.Interning/InterningContext.cs"]), set())
         self.assertEqual(affected(["A", "products/Memoization/src/Immutive.Memoization/Memoize.cs"]), set())
         self.assertEqual(affected(["A", "products/StateMachines/README.md"]), ALL)
@@ -157,7 +157,7 @@ sleep() { :; }
     def test_new_and_updated_guides_always_rebuild_the_portal(self):
         for status in ("A", "D"):
             self.assertEqual(affected([status, "products/NewProduct/README.md"]), ALL)
-        for path in ("Axes/README.ja.md", "Interning/README.md", "Memoization/README.ja.md",
+        for path in ("SemanticCollections/README.ja.md", "Interning/README.md", "Memoization/README.ja.md",
                      "StateMachines/API.md", "StateMachines/PERFORMANCE.ja.md", "NewProduct/Guide.md"):
             self.assertEqual(affected(["M", "products/" + path]), {GUIDES})
         with patch.dict(outputs.__globals__, previous=lambda: ("a"*64, "b"*64),

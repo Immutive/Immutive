@@ -73,10 +73,10 @@ def development(lang):
 
     source = t("ソースのみ", "Source only")
     descriptions = {
-        "Axes": (source, t("規則的な座標と記録した座標を検索する",
-                           "Search a grid or a sequence of recorded positions"),
-                 t("時刻を補正して間隔が変わっても、指定時刻以降の最初のフレームを探せます。",
-                   "Find the first frame at or after a timestamp, even when a correction changes the spacing.")),
+        "SemanticCollections": (
+            source, t("整列済みの列から範囲を探す", "Find a range in a sorted sequence"),
+            t("昇順の時刻でも降順の得点でも、境界と同じ値をすべて数えられます。",
+              "Count all ties at both ends of a range in ascending times or descending scores.")),
         "Interning": (source, t("同じ内容のレコードと子要素を共有する", "Share repeated records and their children"),
                       t("小数の桁数などの違いを保ちながら、取り込み単位で重複するデータを共有します。",
                         "Share equal values within one import while preserving differences such as decimal scale.")),

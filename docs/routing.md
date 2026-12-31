@@ -11,12 +11,12 @@
 | rollingstatistics | RollingStatistics | RollingStatistics | 1 | rollingstatistics/v |
 | purity | Purity | Purity | 1 | purity/v |
 | optimize | Optimize | Optimize | 開発版1件 | なし |
-| axes | Axes | Axes | なし（ソースのみ） | なし |
+| semanticcollections | SemanticCollections | SemanticCollections | なし（ソースのみ） | なし |
 | interning | Interning | Interning | なし（ソースのみ） | なし |
 | memoization | Memoization | Memoization | なし（ソースのみ） | なし |
 | statemachines | StateMachines | StateMachines | 1 | statemachines/v |
 
-[Axes](../products/Axes/eng/ci.py)、[Memoization](../products/Memoization/eng/ci.py)、 [Interning](../products/Interning/eng/ci.py) はプロジェクト参照で利用例と契約を検査する。パッケージを作成せず、タグと公開経路を持たない。
+[SemanticCollections](../products/SemanticCollections/eng/ci.py)、[Memoization](../products/Memoization/eng/ci.py)、[Interning](../products/Interning/eng/ci.py) はプロジェクト参照で利用例と契約を検査する。パッケージを作成せず、タグと公開経路を持たない。SemanticCollections では契約だけを参照する利用例もビルドし、Immutive.Collections.Abstractions と Immutive.SemanticCollections を個別の DLL として検査する。
 
 [Optimize](../products/Optimize/eng/ci.py) は開発版のみ。`tagPrefix` は `null` で、製品検査で作ったパッケージを単独で検証する。
 
