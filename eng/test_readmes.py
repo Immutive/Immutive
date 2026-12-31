@@ -32,7 +32,7 @@ class ReadmeTests(unittest.TestCase):
                           "products/Immutability/eng/poc-imm", "products/Invariants", "products/StructuralView",
                           "products/ValueCollections", "products/Optimize", "products/StateMachines",
                           "products/StateMachines/samples/Workflows", "products/RollingStatistics",
-                          "products/Memoization"):
+                          "products/Memoization", "products/Interning"):
             with self.subTest(directory=directory):
                 folder = ROOT / directory
                 en, ja = [(folder / file).read_text(encoding="utf-8-sig")

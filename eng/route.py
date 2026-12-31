@@ -23,11 +23,13 @@ SV, INV, VC, IMM, ROLLING, PURITY = PRODUCTS = ("structuralview", "invariants", 
 OPTIMIZE = "optimize"
 STATE_MACHINES = "statemachines"
 MEMOIZATION = "memoization"
-CHECK_PRODUCTS = (*PRODUCTS, OPTIMIZE, STATE_MACHINES, MEMOIZATION)
+INTERNING = "interning"
+CHECK_PRODUCTS = (*PRODUCTS, OPTIMIZE, STATE_MACHINES, MEMOIZATION, INTERNING)
 SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability",
          ROLLING: "products/RollingStatistics", PURITY: "products/Purity", OPTIMIZE: "products/Optimize",
-         STATE_MACHINES: "products/StateMachines", MEMOIZATION: "products/Memoization"}
+         STATE_MACHINES: "products/StateMachines", MEMOIZATION: "products/Memoization",
+         INTERNING: "products/Interning"}
 SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 PRERELEASE_NUMBER = r"[1-9][0-9]*"
@@ -79,7 +81,7 @@ def check_manifest(root=ROOT):
     expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
                 INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], ROLLING: [ROLLING_ID], PURITY: [PURITY_ID],
                 OPTIMIZE: ["Immutive.Optimize"], STATE_MACHINES: ["Immutive.StateMachines"],
-                MEMOIZATION: []}
+                MEMOIZATION: [], INTERNING: []}
     for name, product in products.items():
         prefix = name + "/v" if name in PRODUCTS else None
         require(set(product) == {"tagPrefix", "root", "packages", "dependsOn"}
@@ -111,6 +113,8 @@ def scope(path):
         return {OPTIMIZE}
     if parts[1] == "StateMachines":
         return {STATE_MACHINES}
+    if parts[1] == "Interning":
+        return {INTERNING}
     if parts[1] == "Memoization":
         return {MEMOIZATION}
     if parts[1] == "Invariants":
@@ -220,10 +224,13 @@ def audit(products, root=ROOT):
             relative = project.relative_to(src)
             if not {"bin", "obj"}.intersection(relative.parts):
                 projects[project.resolve()] = (source_owner(path, relative), src)
-    # Source-only development product. Audit its boundary even without a package.
-    memo = (root / ROOTS[MEMOIZATION] / "src/Immutive.Memoization/Immutive.Memoization.csproj").resolve()
-    require([p for p, (key, _) in projects.items() if key == MEMOIZATION] == [memo],
-            "Expected one Memoization library")
+    # Audit source-only products without registering them for packaging.
+    source_only = {MEMOIZATION: ("Immutive.Memoization",),
+                   INTERNING: ("Immutive.Interning", "Immutive.Interning.Generator")}
+    for owner, names in source_only.items():
+        expected = {(root / ROOTS[owner] / "src" / n / (n + ".csproj")).resolve() for n in names}
+        require({p for p, (key, _) in projects.items() if key == owner} == expected,
+                f"Unexpected source projects for {owner}")
     found, links = set(), set()
     consumers = {name: [] for name in SHARED_INPUTS}
     incoming = set()
@@ -231,9 +238,9 @@ def audit(products, root=ROOT):
     for project, (key, src) in projects.items():
         xml = ET.parse(project)
         package = xml.findtext("PropertyGroup/PackageId") or xml.findtext("PropertyGroup/AssemblyName") or project.stem
-        if key == MEMOIZATION:
-            require(package == "Immutive.Memoization" and xml.findtext("PropertyGroup/IsPackable") == "false",
-                    "Memoization is source-only")
+        if key in source_only:
+            require(package == project.stem and xml.findtext("PropertyGroup/IsPackable") == "false",
+                    f"{key} is source-only")
         elif package in products[key]["packages"]:
             require(xml.findtext("PropertyGroup/IsPackable") != "false", f"Disabled package {package}")
             require(package not in found, f"Duplicate package project {project}")

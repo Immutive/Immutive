@@ -50,6 +50,12 @@
       "packages": ["Immutive.Optimize"],
       "dependsOn": []
     },
+    "interning": {
+      "root": "products/Interning",
+      "tagPrefix": null,
+      "packages": [],
+      "dependsOn": []
+    },
     "memoization": {
       "root": "products/Memoization",
       "tagPrefix": null,
