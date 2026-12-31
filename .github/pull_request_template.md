@@ -36,6 +36,7 @@ Remaining 残件と追跡先
 - Optimize 影響と理由
 - StateMachines 影響と理由
 - RollingStatistics 影響と理由
+- Memoization 影響と理由
 -->
 
 ## 人の判断

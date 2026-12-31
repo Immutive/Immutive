@@ -39,6 +39,7 @@ class Selection(unittest.TestCase):
             ("checks/Purity/consumer.py", [r.PURITY]),
             ("products/Optimize/src/Immutive.Optimize.Generator/Generator.cs", [r.OPTIMIZE]),
             ("products/Optimize/eng/ci.py", [r.OPTIMIZE]),
+            ("products/Memoization/src/Immutive.Memoization/Memoize.cs", [r.MEMOIZATION]),
             ("products/StateMachines/src/Immutive.StateMachines/Operation.cs", [r.STATE_MACHINES]),
             ("products/StateMachines/samples/Workflows/Program.cs", [r.STATE_MACHINES]),
             ("eng/products.json", all_products),
@@ -174,10 +175,10 @@ class Boundaries(unittest.TestCase):
 
     def test_development_products_are_checked_but_not_released(self):
         for key, package in ((r.PURITY, "Immutive.Purity"), (r.OPTIMIZE, "Immutive.Optimize"),
-                             (r.STATE_MACHINES, "Immutive.StateMachines")):
+                             (r.STATE_MACHINES, "Immutive.StateMachines"), (r.MEMOIZATION, None)):
             with self.subTest(key=key):
                 products = r.check_manifest()
-                self.assertEqual(products[key]["packages"], [package])
+                self.assertEqual(products[key]["packages"], [package] if package else [])
                 self.assertEqual(products[key]["dependsOn"], [])
                 self.assertNotIn(key, self.rules)
                 self.assertFalse(r.tag_version(key, "1.0.0"))
@@ -205,7 +206,8 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(audit["packages"], 13)
         self.assertEqual(audit["linkedSources"], [])
         self.assertEqual(len(audit["sharedInputs"]), 4)
-        for key, name in ((r.PURITY, "Immutive.Purity.CodeFixes"), (r.OPTIMIZE, "Immutive.Optimize.Generator")):
+        for key, name in ((r.PURITY, "Immutive.Purity.CodeFixes"), (r.OPTIMIZE, "Immutive.Optimize.Generator"),
+                          (r.MEMOIZATION, "Immutive.Memoization")):
             helper = self.root / r.ROOTS[key] / "src" / name / (name + ".csproj")
             original = helper.read_text()
             helper.write_text(original.replace("<IsPackable>false", "<IsPackable>true"))
@@ -229,7 +231,7 @@ class Boundaries(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     r.audit(products, self.root)
                 path.write_text(original)
-        for key in (r.IMM, r.ROLLING, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES):
+        for key in (r.IMM, r.ROLLING, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES, r.MEMOIZATION):
             target = next((self.root / r.ROOTS[key] / "src").glob("*/*.csproj"))
             initial = target.read_text()
             for edge in ('<PackageReference Include="Immutive.ValueCollections" />',

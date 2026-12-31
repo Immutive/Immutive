@@ -50,6 +50,12 @@
       "packages": ["Immutive.Optimize"],
       "dependsOn": []
     },
+    "memoization": {
+      "root": "products/Memoization",
+      "tagPrefix": null,
+      "packages": [],
+      "dependsOn": []
+    },
     "statemachines": {
       "root": "products/StateMachines",
       "tagPrefix": null,
