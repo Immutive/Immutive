@@ -41,7 +41,6 @@ static class Rules
     [Pure] public static bool Compare(string s) => string.Equals(s, "ok", System.StringComparison.InvariantCultureIgnoreCase);
     [Pure] public static long Wide(uint n) => System.Convert.ToInt64(n);
     [Pure] public static int Narrow(long n) => System.Convert.ToInt32(n);
-    [Pure] public static int Hash() => "invoice".GetHashCode();
     [Pure] public static int Count() => System.GC.CollectionCount(0);
     [Pure] public static bool Platform() => System.OperatingSystem.IsLinux();
     [Pure] public static int ByteSign(byte b) => byte.Sign(b);
@@ -303,8 +302,11 @@ def inspect_package(package):
     pair, = [code for lang, code in api if lang == "csharp"]
     if setup["first"] != (ROOT / "examples/FirstCheck/Program.cs").read_text(encoding="utf-8") or pair not in PAIR_PROBE:
         raise ValueError("Examples differ from FirstCheck or the external call test")
-    _, setup["pricing"], check, rule, external, snapshot, defaults, construction, projection, delivery, shipping, invoice, replay, setup["inputs"] = [
-        code for lang, code in english if lang == "csharp"]
+    snippets = [code for lang, code in english if lang == "csharp"]
+    if len(snippets) != 15:
+        raise ValueError("Update Guide consumer checks for the changed C# examples")
+    (_, setup["pricing"], check, rule, external, snapshot, defaults, construction, projection, delivery,
+     shipping, invoice, replay, setup["inputs"], setup["effects"]) = snippets
     (setup["invariants-output"], setup["external-output"], setup["snapshot-output"],
      setup["defaults-output"], setup["construction-output"], setup["projection-output"], setup["delivery-output"], setup["shipping-output"],
      setup["invoice-output"], setup["replay-output"]) = [
@@ -490,6 +492,8 @@ def consume(package, root, sdk, framework, examples):
     build = restore(package, root, framework, env, examples)
     probe = root / "Probe.cs"
     config = root / ".editorconfig"
+    effects = root / "Effects.cs"
+    effects.write_text(examples["effects"], encoding="utf-8")
     probe.write_text(examples["csharp"] + PROBE, encoding="utf-8")
     config.write_text("root = true\n", encoding="utf-8")
     defaults = [("Invoice.Tax", "PURE001", "warning"), ("Rules.Cost", "PURE002", "note"),
@@ -497,7 +501,7 @@ def consume(package, root, sdk, framework, examples):
                 ("Rules.Clock", "PURE001", "warning"), ("Rules.Name", "PURE001", "warning"),
                 ("Rules.AmbientNull", "PURE001", "warning"), ("Rules.RejectNull", "PURE002", "note"),
                 ("Rules.Platform", "PURE001", "warning"),
-                ("Rules.Hash", "PURE001", "warning"), ("Rules.Count", "PURE001", "warning"),
+                ("Names.Key", "PURE001", "warning"), ("Rules.Count", "PURE001", "warning"),
                 ("Rules.InvalidIndex", "PURE002", "note"),
                 ("Rules.Narrow", "PURE002", "note"), ("Rules.Memory", "PURE001", "warning"),
                 ("Rules.Prefix", "PURE001", "warning"), ("Rules.Number", "PURE001", "warning"),
@@ -515,6 +519,7 @@ def consume(package, root, sdk, framework, examples):
     config.write_text("root = true\n[*.cs]\ndotnet_diagnostic.PURE003.severity = none\n", encoding="utf-8")
     build("suppressed", [entry for entry in defaults if entry[1] != "PURE003"])
     config.write_text("root = true\n", encoding="utf-8")
+    effects.unlink()
     probe.unlink()
     build("quickstart", [])
     output = root / "bin/Release" / framework
