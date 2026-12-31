@@ -4,10 +4,10 @@ import json
 
 if __package__:
     from . import route
-    from .integration_inputs import diff, affected, outputs, reusable, ALL, SV, INV, VC, IMM, PURITY
+    from .integration_inputs import diff, affected, outputs, reusable, ALL, SV, INV, VC, IMM, PURITY, GUIDES
 else:
     import route
-    from integration_inputs import diff, affected, outputs, reusable, ALL, SV, INV, VC, IMM, PURITY
+    from integration_inputs import diff, affected, outputs, reusable, ALL, SV, INV, VC, IMM, PURITY, GUIDES
 
 
 class Integration(unittest.TestCase):
@@ -136,16 +136,16 @@ sleep() { :; }
     def test_product_scope(self):
         self.assertEqual(affected(["M", "products/ValueCollections/src/X.cs"]), {VC})
         self.assertEqual(affected(["M", "products/Immutability/README.md"]), {IMM})
-        self.assertEqual(affected(["M", "products/RollingStatistics/README.md"]), set())
+        self.assertEqual(affected(["M", "products/RollingStatistics/README.md"]), {GUIDES})
         self.assertEqual(affected(["M", "products/ValueCollections/eng/test_release.py"]), set())
         self.assertEqual(affected(["M", "checks/Immutability/consumer.py"]), set())
         for path in ("src/PurityAnalyzer.cs", "README.ja.md", "API.md", "Guide.ja.md", "examples/FirstCheck/Program.cs"):
             self.assertEqual(affected(["M", "products/Purity/" + path]), {PURITY})
-        self.assertEqual(affected(["M", "products/Optimize/README.md"]), set())
+        self.assertEqual(affected(["M", "products/Optimize/README.md"]), {GUIDES})
         self.assertEqual(affected(["A", "products/Axes/src/Immutive.Axes/OrderedAxis.cs"]), set())
         self.assertEqual(affected(["A", "products/Interning/src/Immutive.Interning/InterningContext.cs"]), set())
         self.assertEqual(affected(["A", "products/Memoization/src/Immutive.Memoization/Memoize.cs"]), set())
-        self.assertEqual(affected(["A", "products/StateMachines/README.md"]), set())
+        self.assertEqual(affected(["A", "products/StateMachines/README.md"]), ALL)
         self.assertEqual(affected(["D", "products/StateMachines/eng/ci.py", "M", "products/Invariants/README.md"]), {INV})
         self.assertEqual(affected(["D", "products/Optimize/eng/ci.py", "A", "products/Invariants/README.md"]), {INV})
         self.assertEqual(affected(["D", "products/Purity/eng/ci.py", "A", "products/Invariants/README.md"]), {INV})
@@ -153,6 +153,19 @@ sleep() { :; }
         self.assertEqual(affected(["M", "products/StructuralView/src/StructuralView/X.cs"]), {SV})
         self.assertEqual(affected(["M", "products/Unknown/src/X.cs"]), ALL)
         self.assertEqual(affected(["M", "products/Immutability/../X.cs"]), ALL)
+
+    def test_new_and_updated_guides_always_rebuild_the_portal(self):
+        for status in ("A", "D"):
+            self.assertEqual(affected([status, "products/NewProduct/README.md"]), ALL)
+        for path in ("Axes/README.ja.md", "Interning/README.md", "Memoization/README.ja.md",
+                     "StateMachines/API.md", "StateMachines/PERFORMANCE.ja.md", "NewProduct/Guide.md"):
+            self.assertEqual(affected(["M", "products/" + path]), {GUIDES})
+        with patch.dict(outputs.__globals__, previous=lambda: ("a"*64, "b"*64),
+                        diff=lambda *_: {GUIDES}, reusable=lambda *_: ALL):
+            plan = outputs("push", "b"*64, "c"*64)
+            self.assertTrue(plan["site"])
+            self.assertFalse(plan["sv"])
+            self.assertEqual(set(plan["reuse"].split()), ALL)
 
     def test_workflow_lab_and_its_inputs_rebuild_browser_apps(self):
         for path in ("examples/WorkflowLab/Browser/App.razor", "examples/WorkflowLab/Checks/Program.cs",

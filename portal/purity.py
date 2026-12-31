@@ -1,7 +1,6 @@
 """Build both locales of a Purity version from the paired documents shipped in that revision."""
 from html import escape
 from pathlib import Path
-import re
 
 import catalog
 import landing
@@ -12,40 +11,8 @@ from views import document, product_info, release_url
 ROUTES = {"README": "", "API": "api/", "Guide": "guide/"}
 
 
-def blocks(text):
-    # Preserve blank lines and Markdown-looking characters inside complete examples.
-    for i, part in enumerate(re.split(r"(^```\w*\n.*?^```$)", text, flags=re.S | re.M)):
-        if i % 2:
-            yield part
-        elif "```" in part:
-            raise ValueError("Unclosed code block")
-        elif part.strip():
-            yield from part.strip().split("\n\n")
-
-
-def slug(title):
-    return re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
-
-
 def read_docs(folder, suffix):
-    return {key: list(blocks((folder / (key + suffix)).read_text(encoding="utf-8"))) for key in ROUTES}
-
-
-def headings(parts):
-    return [part.split(" ", 1) for part in parts if part.startswith(("## ", "### "))]
-
-
-def anchors(english, docs):
-    # The language switch keeps the fragment. Give corresponding sections the same ID in both locales.
-    result = {}
-    for key in ROUTES:
-        ids = {}
-        for (level, title), (other, label) in zip(headings(english[key]), headings(docs[key]), strict=True):
-            if level != other or label in ids or slug(title) in ids.values():
-                raise ValueError(f"Check paired headings in Purity {key}")
-            ids[label] = slug(title)
-        result[key] = ids
-    return result
+    return {key: list(reference.blocks((folder / (key + suffix)).read_text(encoding="utf-8"))) for key in ROUTES}
 
 
 def local_links(current, suffix, ids):
@@ -55,7 +22,7 @@ def local_links(current, suffix, ids):
         name = key + suffix
         urls[name] = base + route
         for title, anchor in ids[key].items():
-            fragment = "#" + slug(title)
+            fragment = "#" + reference.slug(title)
             urls[name + fragment] = base + route + "#" + anchor
             if key == current:
                 urls[fragment] = "#" + anchor
@@ -96,7 +63,7 @@ def render(site, version, commit, folder):
         suffix = ".ja.md" if ja else ".md"
         locale = "ja/" if ja else ""
         docs = read_docs(folder, suffix) if ja else english
-        ids = anchors(english, docs)
+        ids = reference.anchors(english, docs)
         labels = {"README": "使い始める" if ja else "Get started",
                   "API": "属性と診断" if ja else "Attributes and diagnostics",
                   "Guide": "実行例と検査の限界" if ja else "Examples and analysis limits"}

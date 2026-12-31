@@ -10,7 +10,7 @@ from urllib.request import build_opener
 import assemble
 import example_apps
 from assemble import Links, PRODUCTS, SV, entry_routes, read, require
-from catalog import PROJECT, PROJECT_SV, prefix
+from catalog import PROJECT, PROJECT_SV, guide_index, prefix
 from live import Direct, PROJECT_URL, get
 from releases_index import catalog
 
@@ -83,12 +83,16 @@ def verify(root, commit=None, *, reuse=False):
         allowed.update(name for name in files if name.startswith("examples/"))
     sv_files = {file.removeprefix(SV + "/") for file in files if file.startswith(SV + "/")}
     check_product(root / SV, sv_files, catalog(metadata["releases"][SV]), metadata["releases"][SV])
-    for name in PRODUCTS[1:]:
-        listing = catalog(metadata["releases"][name])
-        allowed.update(name + "/" + route for route in check_aliases(root / name, name, listing, metadata["releases"][name]))
+    guides = metadata.get("guides", {})
+    if not reuse:
+        require(guides == guide_index(), "Incomplete product guides")
+    for name in (*PRODUCTS[1:], *guides):
+        releases = metadata["releases"].get(name, {})
+        listing = catalog(releases)
+        allowed.update(name + "/" + route for route in check_aliases(root / name, name, listing, releases))
         versions = listing["versions"]
         allowed.add(name + "/versions.json")
-        for route in entry_routes(name):
+        for route in entry_routes(name, guides.get(name)):
             alias = f"{name}/{route}index.html"
             allowed.add(alias)
             target = "../" * route.count("/") + prefix(versions[0]) + route
@@ -143,6 +147,8 @@ def hosted(root, commit):
             checks.update(name for name in files if name.startswith(f"examples/{slug}/"))
     checks.update(f"examples/{example_apps.ORDERS}/storage/{name}"
                   for name in ("client.mjs", "worker.mjs", "database.mjs", "catalogue.db", "sqlite/sqlite3.wasm"))
+    for name in metadata["guides"]:
+        checks.update(key for key in files if key.startswith(name + "/"))
     for name in PRODUCTS:
         checks.add(name + "/versions.json")
         listing = catalog(metadata["releases"][name])

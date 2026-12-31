@@ -13,6 +13,46 @@ LEGACY = "https://github.com/Immutive/ValueCollections/"
 TOKEN = re.compile(r"`([^`]+)`|\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)]+)\)")
 
 
+def blocks(text):
+    # Preserve blank lines and Markdown-looking characters inside complete examples.
+    for i, part in enumerate(re.split(r"(^```\w*\n.*?^```$)", text, flags=re.S | re.M)):
+        if i % 2:
+            yield part
+        elif "```" in part:
+            raise ValueError("Unclosed code block")
+        elif part.strip():
+            for piece in re.split(r"(^#{1,3} [^\n]+$)", part, flags=re.M):
+                if piece.strip():
+                    yield from re.split(r"\n\s*\n", piece.strip())
+
+
+def slug(title):
+    return re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+
+
+def headings(parts):
+    return [part.split(" ", 1) for part in parts if part.startswith(("## ", "### "))]
+
+
+def anchors(english, docs, *, reserved=()):
+    # The language switch keeps the fragment. Give corresponding sections the same ID in both locales.
+    result = {}
+    for key in english:
+        ids = {}
+        original, translated = headings(english[key]), headings(docs[key])
+        if len(original) != len(translated):
+            raise ValueError(f"Check paired headings in {key}")
+        for (level, title), (other, label) in zip(original, translated):
+            anchor = slug(title)
+            if anchor in reserved:
+                anchor = "section-" + anchor
+            if not anchor or level != other or label in ids or anchor in ids.values():
+                raise ValueError(f"Check paired headings in {key}")
+            ids[label] = anchor
+        result[key] = ids
+    return result
+
+
 def inline(text, source, local=None):
     parts, end = [], 0
     for token in TOKEN.finditer(text):
@@ -86,9 +126,11 @@ def article(blocks, source, *, local=None, anchors=None):
             content.append(f'<{tag} id="{anchor}">{escape(title)}</{tag}>')
         elif block.startswith("|"):
             content.append(table(block, source, anchor, local))
-        elif block.startswith("- "):
-            content.append("<ul>" + "".join(f"<li>{inline(line[2:], source, local)}</li>"
-                                             for line in block.splitlines()) + "</ul>")
+        elif block.startswith(("- ", "* ")) or re.match(r"\d+\. ", block):
+            tag = "ol" if block[0].isdigit() else "ul"
+            items = re.split(r"^(?:[-*]|\d+\.) ", block, flags=re.M)[1:]
+            content.append(f"<{tag}>" + "".join(f"<li>{inline(item.strip(), source, local)}</li>"
+                                                 for item in items) + f"</{tag}>")
         elif not local and block.startswith("**"):
             content.append(f'<div class="notice warning" role="note">{inline(block, source)}</div>')
         else:

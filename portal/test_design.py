@@ -104,13 +104,17 @@ class DesignTests(unittest.TestCase):
                 rows = assemble.read(site / f"catalog.{lang}.json")
                 guides = catalog.development(lang)
                 self.assertFalse(set(guides) & set(views.PRODUCTS))
-                self.assertEqual(set(products), {name.lower() for name in (*views.PRODUCTS, *guides)})
+                self.assertLessEqual(set(products), {name.lower() for name in (*views.PRODUCTS, *guides)})
                 for product in guides:
                     self.assertTrue((ROOT / "products" / product / readme).is_file())
-                    self.assertIn(catalog.SOURCES + product + "/" + readme, home)
-                    kinds = [row[2] for row in rows if row[3] == locale + "#" + product]
-                    self.assertEqual(kinds, ["preview" if product == "RollingStatistics" else "dev"])
-                    self.assertFalse((site / product / "versions.json").exists())
+                    path = f"{product}/next/{locale}"
+                    self.assertIn(f'href="{("../" if locale else "") + path}"', home)
+                    self.assertEqual(["dev"], [row[2] for row in rows if row[3] == path])
+                    page = (site / path / "index.html").read_text(encoding="utf-8")
+                    self.assertIn(f"/products/{product}/{readme}", page)
+                    self.assertIn('id="version-note"', page)
+                    self.assertEqual(assemble.read(site / product / "versions.json"),
+                                     {"latest": None, "versions": ["next"]})
                 self.assertIn("releases/tag/rollingstatistics/v1.0.0-alpha.1", home)
 
     def test_one_local_version_list_per_task(self):

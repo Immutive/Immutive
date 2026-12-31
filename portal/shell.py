@@ -17,6 +17,8 @@ def link(url, label, arrow=False):
 def switch_targets(site, rel, locale, version=None):
     """Frozen releases link to each product's entry route, never to a guessed version."""
     targets = {name: rel + name + "/" + locale for name in catalog.NAMES}
+    if version in (None, "next"):
+        targets.update({name: rel + name + "/next/" + locale for name in catalog.guide_index()})
     if version in (None, "next") and not catalog.has_sv(site):
         targets["StructuralView"] = catalog.PROJECT_SV + locale
     return targets

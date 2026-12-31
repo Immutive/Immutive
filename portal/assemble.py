@@ -14,7 +14,7 @@ from urllib.parse import unquote, urlsplit
 
 import example_apps
 from views import PRODUCTS, render
-from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, development, development_channel, prefix, stage
+from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, check_guide_index, guide_index, prefix, stage
 from releases_index import catalog, route
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -75,7 +75,8 @@ def report_targets(site):
     return pages[0] & pages[1]
 
 
-def check_links(root, files, base="/", *, with_product=False):
+def check_links(root, files, base="/", *, with_product=False, guides=None):
+    guides = guide_index() if guides is None else guides
     pages = {}
     for name in files:
         if name.endswith(".html"):
@@ -89,8 +90,12 @@ def check_links(root, files, base="/", *, with_product=False):
             require(key in files, f"Missing {key}")
             rows = read(root / key)
             app_urls = set(example_apps.routes(root, lang).values())
-            local_guides = {("ja/" if lang == "ja" else "") + "#" + name: development_channel(name)
-                            for name in development(lang)}
+            locale = "ja/" if lang == "ja" else ""
+            # Old snapshots linked to the listing. Public previews still point to downloads there.
+            local_guides = {locale + "#" + name: "preview" if name == "RollingStatistics" else "dev"
+                            for name in guides}
+            local_guides.update({name + "/next/" + locale + section: "dev"
+                                 for name, sections in guides.items() for section in sections})
             require(rows and isinstance(rows, list), "Empty search data")
             for row in rows:
                 require(isinstance(row, list) and len(row) == 5 and all(isinstance(v, str) for v in row),
@@ -172,9 +177,16 @@ def verify(root, limit=LIMIT):
             require(info["version"] == version and info["sha"] == sha, "Wrong product revision")
             for lang in ("", "ja"):
                 require((folder / lang / "index.html").is_file(), "Missing localized page")
+    guides = check_guide_index(metadata.get("guides", {}))
+    for name, sections in guides.items():
+        require(read(root / name / "versions.json") == catalog({}), f"Unexpected release for {name}")
+        require(read(root / name / "next/site.json") == dict(version="next", sha=metadata["commit"]),
+                f"Wrong guide revision for {name}")
+        for path in entry_routes(name, sections):
+            require((root / name / "next" / path / "index.html").is_file(), f"Missing guide for {name}/{path}")
     if (root / "examples").exists():
         example_apps.verify(root, files)
-    pages, links = check_links(root, files, PROJECT, with_product=(root / SV).exists())
+    pages, links = check_links(root, files, PROJECT, with_product=(root / SV).exists(), guides=metadata.get("guides"))
     print(f"Verified {pages} HTML, {links} local references, {len(files)+1} files, {size:,} bytes")
     return metadata
 
@@ -229,8 +241,12 @@ def assemble_sv(site, archive):
     require(result.returncode == 0, f"StructuralView archive rejected: {result.stderr}")
 
 
-def entry_routes(name):
+def entry_routes(name, sections=None):
     for locale in ("", "ja/"):
+        if sections is not None:
+            for section in sections:
+                yield locale + section
+            continue
         yield locale
         if name in ("ValueCollections", "Purity"):
             yield locale + "api/"
@@ -283,10 +299,10 @@ def policy_footer(path, *, copied=False):
             f"Invalid quality policy link in {path}")
 
 
-def entries(site, name, versions):
+def entries(site, name, versions, sections=None):
     folder = site / name
     (folder / "versions.json").write_text(json.dumps(versions))
-    for route in entry_routes(name):
+    for route in entry_routes(name, sections):
         path = folder / route
         path.mkdir(parents=True, exist_ok=True)
         target = "../" * route.count("/") + prefix(versions["versions"][0]) + route
@@ -387,11 +403,20 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
         if not previous:
             from quality_archive import write_archive
             write_archive(site, index if public else {})
+        # These guides are small and share the portal revision. Never read them from a release cache.
+        guides = guide_index()
+        if previous:
+            require(before.get("guides", {}) == guides, "Rebuild the site when guide routes change")
         render(site, refresh, base=PROJECT, versions=versions, commit=commit, next_commits=sources,
-               report_ids=report_targets(site))
+               report_ids=report_targets(site), refresh_guides=not previous)
         for locale in ("", "ja"):
             policy_footer(site / locale / "index.html")
             policy_footer(site / "ValueCollections" / locale / "report/index.html")
+        for name, sections in guides.items():
+            for route in entry_routes(name, sections):
+                policy_footer(site / name / "next" / route / "index.html")
+            (site / name / "next/site.json").write_text(json.dumps(dict(version="next", sha=commit)))
+            entries(site, name, catalog({}), sections)
         for name in PRODUCTS[1:]:
             for version in versions[name]["versions"]:
                 for route in entry_routes(name):
@@ -406,7 +431,7 @@ def build(output, previous=None, product=None, restore=None, sv_archive=None, qu
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 dest.write_text(body, encoding="utf-8")
         metadata = dict(schema=2, mode="pages" if public else "preview", commit=commit,
-                        nextCommits=sources, releases=index, files=inventory(site))
+                        nextCommits=sources, releases=index, guides=guides, files=inventory(site))
         (site / "portal.json").write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
         verify(site, limit)
         site.rename(output)

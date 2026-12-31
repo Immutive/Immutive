@@ -1,6 +1,7 @@
 """Build localized search entries only from checked, versioned sources."""
 from html import escape
 import json
+from pathlib import Path
 import re
 from urllib.parse import urlsplit, unquote
 
@@ -23,13 +24,55 @@ NAMES = {
 }
 
 
+PRODUCT_ROOT = Path(__file__).resolve().parents[1] / "products"
+# Only reader-facing documents are eligible. Never recursively copy a product directory.
+GUIDE_DOCS = {"": "README", "api/": "API", "guide/": "Guide", "performance/": "PERFORMANCE",
+              "workflows/": "samples/Workflows/README"}
+RESERVED = {"ja", "examples", "status", "quality", "reports", "development", "libraries", "versions",
+            "main", "primary", "search", "menu", "query", "lookup", "hits", "stage", "products",
+            "locale-switch", "search-open", "search-title", "close-search", "found", "more"}
+
+
+def check_guide_index(index):
+    if not isinstance(index, dict):
+        raise ValueError("Invalid guide index")
+    seen = RESERVED | {name.lower() for name in NAMES}
+    for name, routes in index.items():
+        if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]*", name) or name.lower() in seen or
+                not isinstance(routes, list) or "" not in routes or
+                routes != [route for route in GUIDE_DOCS if route in routes]):
+            raise ValueError(f"Invalid product name or guide routes: {name}")
+        seen.add(name.lower())
+    return index
+
+
+def guide_index():
+    index = {}
+    for folder in sorted(PRODUCT_ROOT.iterdir()):
+        if folder.is_symlink():
+            raise ValueError(f"Unexpected product link: {folder}")
+        if not folder.is_dir() or folder.name in NAMES:
+            continue
+        routes = []
+        for route, stem in GUIDE_DOCS.items():
+            files = [folder / (stem + suffix) for suffix in (".md", ".ja.md")]
+            if route and not any(p.exists() or p.is_symlink() for p in files):
+                continue
+            for path in files:
+                if path.is_symlink() or not path.is_file() or path.resolve() != path.absolute():
+                    raise ValueError(f"Expected a regular bilingual guide: {path}")
+            routes.append(route)
+        index[folder.name] = routes
+    return check_guide_index(index)
+
+
 def development(lang):
     """Products with a bilingual source guide but no versioned Pages tree."""
     def t(ja, en):
         return ja if lang == "ja" else en
 
     source = t("ソースのみ", "Source only")
-    return {
+    descriptions = {
         "Axes": (source, t("規則的な座標と記録した座標を検索する",
                            "Search a grid or a sequence of recorded positions"),
                  t("時刻を補正して間隔が変わっても、指定時刻以降の最初のフレームを探せます。",
@@ -53,13 +96,25 @@ def development(lang):
                               t("測定値を追加するたびに、平均、標本分散、最小値、最大値を取得できます。",
                                 "Read the mean, sample variance, minimum and maximum as each measurement arrives.")),
     }
+    names = guide_index()
+    result = {name: row for name, row in descriptions.items() if name in names}
+    for name in names:
+        if name not in result:
+            file = PRODUCT_ROOT / name / t("README.ja.md", "README.md")
+            intro = next((line.strip() for line in file.read_text(encoding="utf-8-sig").splitlines()
+                          if line.strip() and not line.startswith(("#", "[", "```", "<", "|"))), "")
+            intro = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", intro).replace("`", "").replace("**", "")
+            result[name] = (description(lang, "next"), intro[:150] or name, "")
+    return result
 
 
 ROLLING_PREVIEW = "1.0.0-alpha.1"
 
 
-def development_channel(name):
-    return "preview" if name == "RollingStatistics" else "dev"
+def guide_labels(lang):
+    return ({"": "使い始める", "api/": "API", "guide/": "使い方", "performance/": "性能", "workflows/": "実行例"}
+            if lang == "ja" else
+            {"": "Get started", "api/": "API", "guide/": "Guide", "performance/": "Performance", "workflows/": "Examples"})
 
 
 def localized(path, ja):
@@ -140,9 +195,15 @@ def write_catalog(site, lang, info, versions, apps):
             if name == "ValueCollections":
                 add("ValueCollections API", group, stage(version), path + "api/", NAMES[name])
 
+    guides = guide_index()
     for name, (label, purpose, detail) in development(lang).items():
-        add(name + " · " + purpose, "Immutive." + name + " · " + label, development_channel(name),
-            locale + "#" + name, detail)
+        path = name + "/next/" + locale
+        group = "Immutive." + name + " · next"
+        add(name + " · " + purpose, group, "dev", path, detail)
+        for section in guides[name][1:]:
+            add(name + " · " + guide_labels(lang)[section], group, "dev", path + section)
+        if name == "RollingStatistics":
+            add(name + " · " + label, "Immutive." + name, "preview", locale + "#" + name, detail)
 
     add("品質保証方針" if ja else "Quality policy", "Immutive", "dev", QUALITY_POLICY, "quality policy 品質保証方針")
     for name, url in apps.items():

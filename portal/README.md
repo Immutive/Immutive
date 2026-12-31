@@ -2,7 +2,7 @@
 
 [日本語](README.ja.md) · [Deployment and recovery](../docs/pages-route.md) · [Design system (Japanese)](../design/README.md) · [Integration CI](../.github/workflows/integration.yml)
 
-Build the bilingual index and five product sites under `/Immutive/`. Keep deployable files separate from candidate reports. These local commands do not publish anything.
+Build the bilingual index and guides for every directory in `products/` under `/Immutive/`. Keep deployable files separate from candidate reports. These local commands do not publish anything.
 
 | Output | Purpose |
 |---|---|
@@ -10,6 +10,13 @@ Build the bilingual index and five product sites under `/Immutive/`. Keep deploy
 | `artifacts/preview` | Local review of candidate reports and search. Never deploy this directory. |
 | `artifacts/released` | Reusable per-commit cache, kept outside both sites. |
 | `artifacts/screens` | Screenshots for visual review. |
+
+## Add a product guide
+
+1. Add `products/{Product}/README.md` and `README.ja.md` together. Use the product name as the directory name and start with a short description of what the library does. The build discovers the folder and adds it to the product menu, [development list](https://immutive.github.io/Immutive/#development) and search. No separate site registration is needed.
+2. For products without a dedicated generator, the two guides appear at `/{Product}/next/` and `/{Product}/next/ja/` under the project root. The product roots redirect there. Optional pairs named `API`, `Guide`, `PERFORMANCE` and `samples/Workflows/README` with the same two extensions add `api/`, `guide/`, `performance/` and `workflows/` respectively. Other files stay in the repository.
+3. Use paragraphs, links, lists, tables and fenced code examples. Match the order and levels of `##` and `###` headings across languages so readers can switch languages within a section. A missing translation or incompatible heading structure fails the build.
+4. Review the PR build. On main, even a documentation-only change updates Pages after checks pass. Versioned releases and package distribution have separate workflows.
 
 ## Try the browser examples
 
@@ -30,7 +37,7 @@ The pinned [SQLite archive](../examples/BusinessDataManagement/storage.ja.md) is
 
 ## Reproduce the Pages build
 
-After a normal product tag workflow publishes and checks its downloads, or when you run integration manually on main, CI rebuilds all five sites and deploys through GitHub Actions after verification. PRs never deploy. A main push builds and deploys only when a site is affected, including changes since the last saved site.
+After a normal product tag workflow publishes and checks its downloads, or when you run integration manually on main, CI rebuilds all product guides and deploys through GitHub Actions after verification. PRs never deploy. A main push builds and deploys only when a site is affected, including changes since the last saved site.
 
 Run from a clean checkout at the intended commit with full history and all tags. Use GitHub CLI, Python 3.12, .NET SDKs 10.0.405 and 11.0.101, Chromium and a Japanese font. Use fresh output paths except for the release cache.
 

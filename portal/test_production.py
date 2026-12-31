@@ -106,7 +106,7 @@ class Publication(unittest.TestCase):
 
     def test_unapproved_files_fail_even_if_reindexed(self):
         self.build()
-        for name in ("status/internal.json", "examples/unknown/index.html",
+        for name in ("status/internal.json", "Axes/next/private.md", "examples/unknown/index.html",
                      "examples/business-data-management/storage/other.db",
                      "examples/business-data-management/storage/probe.mjs", "examples/configuration-editor/_framework/debug.wasm",
                      "quality/index.json", "Immutability/candidate.json", "StructuralView/next/candidate.json",
@@ -116,6 +116,17 @@ class Publication(unittest.TestCase):
                 self.reindex(path, "{}")
                 production.verify(self.target)
             path.unlink()
+
+    def test_guide_inventory_and_revision_are_checked_even_after_reindexing(self):
+        self.build()
+        with patch.object(production, "guide_index", return_value={"Future": [""]}):
+            with self.assertRaisesRegex(ValueError, "Incomplete product guides"):
+                production.verify(self.target)
+            production.verify(self.target, reuse=True)
+        path = self.target / "Axes/next/site.json"
+        self.reindex(path, json.dumps(dict(version="next", sha="0"*len(self.commit))))
+        with self.assertRaisesRegex(ValueError, "Wrong guide revision for Axes"):
+            production.verify(self.target)
 
     def test_status_is_rebuilt_from_main_even_when_reusing_all_products_from_an_older_site(self):
         self.index.write_text(json.dumps(self.versions))

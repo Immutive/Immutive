@@ -287,7 +287,8 @@ def render_status(site, commit):
     (target / "status.js").write_bytes((source / "status.js").read_bytes())
 
 
-def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, next_commits=None, report_ids=None):
+def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, next_commits=None,
+           report_ids=None, refresh_guides=True):
     if commit is None:
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=FOLDER, text=True).strip()
     if next_commits is None:
@@ -302,6 +303,9 @@ def render(site, refresh, base=catalog.PROJECT, *, versions=None, commit=None, n
     for file in ("lookup.js", "versions.js"):
         source = (FOLDER / file).read_text(encoding="utf-8")
         (site / file).write_text((brand.script() if file == "lookup.js" else "") + source, encoding="utf-8")
+    if refresh_guides:
+        import guides
+        guides.render(site, catalog.guide_index(), commit)
     render_status(site, commit)
     catalog.not_found(site, base)
     for name in refresh:
