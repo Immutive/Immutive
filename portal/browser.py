@@ -202,18 +202,17 @@ def check_portal(page, base, root, lang, screens):
         original = page.url
         if product == "Purity":
             expect(page.locator("article")).to_contain_text("DateTime.Today")
-            def follow(route):
-                if page.locator(".sidebar details:not([open])").count():
+            for section, route in (("api/", "./api/"), ("guide/", "../guide/")):
+                # The shared deferred script collapses the initially open navigation on small screens.
+                mobile = page.viewport_size["width"] in (390, 768)
+                expect(page.locator(".sidebar details")).to_have_js_property("open", not mobile)
+                if mobile:
                     page.locator(".sidebar summary").click()
                 page.locator(f'.sidebar a[href="{route}"]').click()
-
-            for section in ("api/", "guide/"):
-                follow("./" + section)
                 check_versions(page, root, base, product, lang, section)
                 check_reference(page, lang, screens, "Purity-" + section[:-1])
                 if section == "api/":
                     expect(page.locator("article")).to_contain_text("PURE006")
-                    follow("../")
             check_quality(page, original, lang)
         elif product == "ValueCollections":
             page.locator('.start-links a[href="api/"]').click()
