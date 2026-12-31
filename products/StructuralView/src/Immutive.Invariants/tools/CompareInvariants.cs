@@ -1,5 +1,5 @@
 #:property PublishAot=false
-// Run with .NET SDK 10+ on trusted application builds only. This calls both factories.
+// Run with .NET SDK 10+ on trusted application builds only. This executes the supplied factories.
 // The application is shipped as source under tools/, never as a build target or analyzer.
 #nullable enable
 using System.Buffers.Binary;
@@ -17,6 +17,11 @@ const string usage = """
     Exit 0: no difference observed (not proof); 1: examples found; 2: incomplete or invalid.
     --inputs replays captured test calls first. --explore also varies integers around test inputs or defaults.
     --test creates a new C# file that asserts the previous behavior. Review before adopting.
+
+    dotnet run --file CompareInvariants.cs -- --analyze APP.dll Namespace.Model [Name=N | Name=MIN..MAX]... [--change Name=N | --against OTHER.dll] [--limit N]
+    Enumerates int inputs (defaults to declared ranges). Limit: 4096 rows. Runs trusted, deterministic factories only.
+    Compare acceptance and ordered violation codes and members only. Inputs and violations are printed.
+    Exit 0: complete with a match (comparison: unchanged); 1: complete without a match (comparison: changed); 2: incomplete or invalid.
     """;
 if (args is ["--help"] or ["-h"])
 {
@@ -27,6 +32,7 @@ if (args is ["--help"] or ["-h"])
 try
 {
     if (args.Length < 3) throw new ArgumentException(usage);
+    if (args[0] == "--analyze") return Analysis.Run(args);
     int limit = 4096;
     string? output = null, directory = null;
     bool explore = false;
@@ -51,8 +57,7 @@ try
     var after = new Factory(args[1], args[2]);
     if (!before.Inputs.SequenceEqual(after.Inputs))
         throw new NotSupportedException("Input names, order or types changed. Check positional callers before comparing.");
-    if (SameContents(args[0], args[1]))
-        Console.WriteLine("The two application DLLs have identical bytes. If you expected a change, rebuild and check both paths. Dependencies may differ.");
+    Build.WarnIfSame(args[0], args[1]);
     var axes = before.Inputs.Select((p, i) => Samples.Values(p.Type, before.Ranges[i], after.Ranges[i],
         before.Hints[p.Name].Concat(after.Hints[p.Name]))).ToArray();
     var examples = new Dictionary<string, Example>();
@@ -111,23 +116,6 @@ catch (Exception ex)
     return 2;
 }
 
-// Equal application bytes say nothing about the resolved dependencies. Still run both factories.
-static bool SameContents(string first, string second)
-{
-    using var left = File.OpenRead(first);
-    using var right = File.OpenRead(second);
-    if (left.Length != right.Length) return false;
-    Span<byte> a = stackalloc byte[4096];
-    Span<byte> b = stackalloc byte[4096];
-    int count;
-    while ((count = left.Read(a)) != 0)
-    {
-        right.ReadExactly(b[..count]);
-        if (!a[..count].SequenceEqual(b[..count])) return false;
-    }
-    return right.ReadByte() == -1;
-}
-
 sealed record Failure(string Code, string[] Members);
 sealed record Observation(bool Accepted, Failure[] Errors)
 {
@@ -150,6 +138,29 @@ sealed record Example(object?[] Input, Observation Before, Observation After, st
 // Resolve dependencies separately, even if the two builds have identical assembly names.
 sealed class Build(string path) : AssemblyLoadContext
 {
+    internal static void WarnIfSame(string first, string second)
+    {
+        if (SameContents(first, second))
+            Console.WriteLine("The two application DLLs have identical bytes. If you expected a change, rebuild and check both paths. Dependencies may differ.");
+    }
+
+    // Equal application bytes say nothing about the resolved dependencies. Still run both factories.
+    static bool SameContents(string first, string second)
+    {
+        using var left = File.OpenRead(first);
+        using var right = File.OpenRead(second);
+        if (left.Length != right.Length) return false;
+        Span<byte> a = stackalloc byte[4096];
+        Span<byte> b = stackalloc byte[4096];
+        int count;
+        while ((count = left.Read(a)) != 0)
+        {
+            right.ReadExactly(b[..count]);
+            if (!a[..count].SequenceEqual(b[..count])) return false;
+        }
+        return right.ReadByte() == -1;
+    }
+
     readonly AssemblyDependencyResolver resolver = new(path);
     protected override Assembly? Load(AssemblyName name)
     {
@@ -449,5 +460,230 @@ static class Regression
              .AppendLine("        }");
         }
         return s.AppendLine("    }").AppendLine("}").ToString();
+    }
+}
+
+// Use the actual generated factory as the decision procedure, including for arithmetic
+// and helper calls. Never infer feasibility between the observed points.
+static class Analysis
+{
+    readonly record struct Axis(int Min, int Max)
+    {
+        public override string ToString() => Min == Max ? $"{Min}" : $"{Min}..{Max}";
+
+        internal static (string Name, Axis Values) Parse(string assignment)
+        {
+            var parts = assignment.Split('=', 2);
+            if (parts.Length == 2 && parts[0].Length > 0)
+            {
+                var ends = parts[1].Split("..", StringSplitOptions.None);
+                if (ends.Length <= 2 &&
+                    int.TryParse(ends[0], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int min) &&
+                    int.TryParse(ends[^1], NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out int max) &&
+                    min <= max) return (parts[0], new Axis(min, max));
+            }
+            throw new ArgumentException($"Expected Name=N or Name=MIN..MAX, got '{assignment}'.");
+        }
+    }
+
+    internal static int Run(string[] args)
+    {
+        int limit = 4096;
+        string? change = null, against = null;
+        var specified = new Dictionary<string, Axis>();
+        var seen = new HashSet<string>();
+        for (int i = 3; i < args.Length; i++)
+        {
+            string arg = args[i];
+            if (!arg.StartsWith("--", StringComparison.Ordinal))
+            {
+                var (name, values) = Axis.Parse(arg);
+                if (!specified.TryAdd(name, values)) throw new ArgumentException($"Repeated input: {name}.");
+                continue;
+            }
+            if (!seen.Add(arg) || ++i == args.Length) throw new ArgumentException($"Repeated or incomplete {arg}.");
+            switch (arg)
+            {
+                case "--limit" when int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out limit)
+                    && limit > 0: break;
+                case "--change": change = args[i]; break;
+                case "--against": against = args[i]; break;
+                default: throw new ArgumentException($"Unknown option or invalid value for {arg}.");
+            }
+        }
+        if (change != null && against != null) throw new ArgumentException("Use either --change or --against.");
+        var factory = new Factory(args[1], args[2]);
+        var other = against == null ? factory : new Factory(against, args[2]);
+        if (!factory.Inputs.SequenceEqual(other.Inputs))
+            throw new NotSupportedException("Input names, order or types changed.");
+        if (against != null) Build.WarnIfSame(args[1], against);
+        var axes = factory.Inputs.Select((p, i) =>
+        {
+            if (p.Type != typeof(int)) throw new NotSupportedException($"Analysis requires int inputs: {p.Name}.");
+            if (specified.Remove(p.Name, out var values)) return values;
+            if (factory.Ranges[i] is not { } a || other.Ranges[i] is not { } b)
+                throw new ArgumentException($"Missing range. Supply {p.Name}=MIN..MAX or a fixed value.");
+            return new Axis(Math.Min(a.Min, b.Min), Math.Max(a.Max, b.Max));
+        }).ToArray();
+        if (specified.Count > 0) throw new ArgumentException($"Unknown input: {specified.Keys.First()}.");
+        var alternative = axes.ToArray();
+        if (change != null)
+        {
+            var (name, value) = Axis.Parse(change);
+            int index = Array.FindIndex(factory.Inputs, p => p.Name == name);
+            if (index < 0 || axes[index].Min != axes[index].Max || value.Min != value.Max)
+                throw new ArgumentException($"--change requires a fixed input on both sides: {name}.");
+            alternative[index] = value;
+        }
+
+        bool compare = change != null || against != null;
+        return Enumerate(factory, axes, other, alternative, compare, limit);
+    }
+
+    sealed record Point(object?[] Values, Observation Outcome);
+    sealed class Change(Point before, Point after)
+    {
+        internal readonly Point Before = before, After = after;
+        internal int Count;
+    }
+
+    static int Enumerate(Factory factory, Axis[] axes, Factory other, Axis[] alternative, bool compare, int limit)
+    {
+        int[] varying = [.. Enumerable.Range(0, axes.Length).Where(i => axes[i].Min != axes[i].Max)];
+        int axis = varying.Length == 1 ? varying[0] : -1;
+        var before = new Summary(factory, axes, axis);
+        var after = compare ? new Summary(other, alternative, axis) : null;
+        var differences = new Dictionary<string, Change>();
+        int count = 0;
+        bool more;
+        do
+        {
+            var left = before.Visit();
+            if (after != null)
+            {
+                var right = after.Visit();
+                if (!left.SameAs(right))
+                {
+                    string kind = left.Accepted ? "Newly rejected" : right.Accepted ? "Newly accepted" : "Different violations";
+                    if (!differences.TryGetValue(kind, out var d))
+                        differences.Add(kind, d = new(new([..before.Input], left), new([..after.Input], right)));
+                    d.Count++;
+                }
+            }
+            count++;
+            more = before.Advance();
+            after?.Advance();
+        } while (more && count < limit);
+
+        // Verify displayed examples again before printing any result.
+        before.Replay();
+        after?.Replay();
+        foreach (var d in differences.Values)
+        {
+            Check(factory, d.Before.Values, d.Before.Outcome);
+            Check(other, d.After.Values, d.After.Outcome);
+        }
+        Console.WriteLine($"{factory.ModelName} - " + (more
+            ? $"Incomplete: {count} inputs (limit reached, prefix only)."
+            : $"Complete: {count} inputs in the displayed scope."));
+        before.Print(after == null ? "Scope" : "Before");
+        if (after != null)
+        {
+            after.Print("After");
+            Console.WriteLine($"Changed outcomes: {differences.Values.Sum(d => d.Count)}");
+            foreach (var (kind, d) in differences)
+            {
+                Console.WriteLine($"{kind}: {d.Count} (one example)");
+                Console.WriteLine($"  Before ({before.Show(d.Before.Values)}): {d.Before.Outcome.Description}");
+                Console.WriteLine($"  After ({after.Show(d.After.Values)}): {d.After.Outcome.Description}");
+            }
+        }
+        if (more) return 2;
+        if (after == null) return before.Accepted == 0 ? 1 : 0;
+        return differences.Count > 0 ? 1 : 0;
+    }
+
+    static void Check(Factory factory, object?[] input, Observation expected)
+    {
+        if (!factory.Call(input).SameAs(expected))
+            throw new InvalidOperationException("Factory results changed on replay. Check determinism.");
+    }
+
+    sealed class Summary(Factory factory, Axis[] axes, int axis)
+    {
+        const int DisplayLimit = 12;
+        readonly List<Axis> runs = [];
+        readonly List<Group> groups = [];
+        int unlisted, rejected;
+        bool clipped;
+        object?[]? first;
+        internal readonly object?[] Input = [..axes.Select(v => (object?)v.Min)];
+        internal int Accepted { get; private set; }
+        sealed class Group(Observation result, object?[] example)
+        {
+            internal readonly Observation Result = result;
+            internal readonly object?[] Example = example;
+            internal int Count;
+        }
+
+        internal Observation Visit()
+        {
+            var result = factory.Call(Input);
+            if (result.Accepted)
+            {
+                first ??= [..Input];
+                Accepted++;
+                if (axis >= 0 && !clipped)
+                {
+                    int n = (int)Input[axis]!;
+                    if (runs.Count > 0 && runs[^1].Max == (long)n - 1)
+                        runs[^1] = new(runs[^1].Min, n);
+                    else if (runs.Count < DisplayLimit) runs.Add(new(n, n));
+                    else clipped = true;
+                }
+            }
+            else
+            {
+                rejected++;
+                var group = groups.Find(g => g.Result.SameAs(result));
+                if (group == null && groups.Count < DisplayLimit) groups.Add(group = new(result, [..Input]));
+                if (group == null) unlisted++;
+                else group.Count++;
+            }
+            return result;
+        }
+
+        // Mixed-radix counter, last input fastest. No range length or product can overflow.
+        internal bool Advance()
+        {
+            for (int i = axes.Length - 1; i >= 0; i--)
+            {
+                int n = (int)Input[i]!;
+                if (n < axes[i].Max) { Input[i] = n + 1; return true; }
+                if (n != axes[i].Min) Input[i] = axes[i].Min;
+            }
+            return false;
+        }
+
+        internal void Replay()
+        {
+            if (first != null) Check(factory, first, new(true, []));
+            foreach (var group in groups) Check(factory, group.Example, group.Result);
+        }
+
+        internal string Show<T>(T[] row) =>
+            string.Join(", ", factory.Inputs.Select((p, i) => $"{p.Name}={row[i]}"));
+
+        internal void Print(string label)
+        {
+            Console.WriteLine($"{label} ({Show(axes)}): accepted {Accepted}, rejected {rejected}");
+            if (first != null) Console.WriteLine($"  First accepted: {Show(first)}");
+            if (runs.Count != 0)
+                Console.WriteLine($"  Accepted {factory.Inputs[axis].Name}: {string.Join(", ", runs)}" +
+                    (clipped ? ", ... (more intervals omitted)" : ""));
+            foreach (var group in groups)
+                Console.WriteLine($"  {group.Count} x {group.Result.Description} (example: {Show(group.Example)})");
+            if (unlisted != 0) Console.WriteLine($"  Other rejection patterns: {unlisted} inputs (details omitted)");
+        }
     }
 }
