@@ -37,7 +37,8 @@ def affected(pairs):
         # These products have their own checks and no published site.
         if documentation(path) or path.startswith(RESEARCH) or path.startswith(
                 ("checks/Immutability/", "products/RollingStatistics/", "checks/Purity/", "products/Purity/",
-                 "checks/Optimize/", "products/Optimize/", "products/StateMachines/", "products/Memoization/")):
+                 "checks/Optimize/", "products/Optimize/", "products/StateMachines/", "products/Memoization/",
+                 "products/Interning/")):
             continue
         root, _, sub = path.partition("/")
         name, _, item = sub.partition("/")

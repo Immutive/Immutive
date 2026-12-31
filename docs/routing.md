@@ -11,10 +11,11 @@
 | rollingstatistics | RollingStatistics | RollingStatistics | 1 | rollingstatistics/v |
 | purity | Purity | Purity | 1 | purity/v |
 | optimize | Optimize | Optimize | 開発版1件 | なし |
+| interning | Interning | Interning | なし（ソースのみ） | なし |
 | memoization | Memoization | Memoization | なし（ソースのみ） | なし |
 | statemachines | StateMachines | StateMachines | 開発版1件 | なし |
 
-[Memoization](../products/Memoization/eng/ci.py) はプロジェクト参照で利用例と契約を検査する。パッケージを作成せず、タグと公開経路を持たない。
+[Memoization](../products/Memoization/eng/ci.py) と [Interning](../products/Interning/eng/ci.py) はプロジェクト参照で利用例と契約を検査する。パッケージを作成せず、タグと公開経路を持たない。
 
 [Optimize](../products/Optimize/eng/ci.py)、[StateMachines](../products/StateMachines/eng/ci.py) は開発版のみ。StateMachines の SQLite 保存試験は Linux で実行する。製品定義の `tagPrefix` は `null` で、それぞれの製品検査がローカルで作ったパッケージを単独で検証する。
 

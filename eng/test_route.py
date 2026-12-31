@@ -39,6 +39,7 @@ class Selection(unittest.TestCase):
             ("checks/Purity/consumer.py", [r.PURITY]),
             ("products/Optimize/src/Immutive.Optimize.Generator/Generator.cs", [r.OPTIMIZE]),
             ("products/Optimize/eng/ci.py", [r.OPTIMIZE]),
+            ("products/Interning/src/Immutive.Interning/InterningContext.cs", [r.INTERNING]),
             ("products/Memoization/src/Immutive.Memoization/Memoize.cs", [r.MEMOIZATION]),
             ("products/StateMachines/src/Immutive.StateMachines/Operation.cs", [r.STATE_MACHINES]),
             ("products/StateMachines/samples/Workflows/Program.cs", [r.STATE_MACHINES]),
@@ -175,7 +176,7 @@ class Boundaries(unittest.TestCase):
 
     def test_development_products_are_checked_but_not_released(self):
         for key, package in ((r.OPTIMIZE, "Immutive.Optimize"),
-                             (r.STATE_MACHINES, "Immutive.StateMachines"), (r.MEMOIZATION, None)):
+                             (r.STATE_MACHINES, "Immutive.StateMachines"), (r.MEMOIZATION, None), (r.INTERNING, None)):
             with self.subTest(key=key):
                 products = r.check_manifest()
                 self.assertEqual(products[key]["packages"], [package] if package else [])
@@ -207,7 +208,8 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(audit["linkedSources"], [])
         self.assertEqual(len(audit["sharedInputs"]), 4)
         for key, name in ((r.PURITY, "Immutive.Purity.CodeFixes"), (r.OPTIMIZE, "Immutive.Optimize.Generator"),
-                          (r.MEMOIZATION, "Immutive.Memoization")):
+                          (r.MEMOIZATION, "Immutive.Memoization"), (r.INTERNING, "Immutive.Interning"),
+                          (r.INTERNING, "Immutive.Interning.Generator")):
             helper = self.root / r.ROOTS[key] / "src" / name / (name + ".csproj")
             original = helper.read_text()
             helper.write_text(original.replace("<IsPackable>false", "<IsPackable>true"))
@@ -231,7 +233,7 @@ class Boundaries(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     r.audit(products, self.root)
                 path.write_text(original)
-        for key in (r.IMM, r.ROLLING, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES, r.MEMOIZATION):
+        for key in (r.IMM, r.ROLLING, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES, r.MEMOIZATION, r.INTERNING):
             target = next((self.root / r.ROOTS[key] / "src").glob("*/*.csproj"))
             initial = target.read_text()
             for edge in ('<PackageReference Include="Immutive.ValueCollections" />',
