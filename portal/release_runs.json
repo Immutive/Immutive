@@ -59,6 +59,12 @@
     "run": 52870573873,
     "attempt": 1
   },
+  "invariants/v1.6.0": {
+    "commit": "2f8418c4cf464dde10d356358b553cb61fe907d0fceb03c8dab492dd49da06e9",
+    "release_sha256": "6ebbbd3469cc9a3d49a02a9dce2fd204861276ee46abf3a4a85acce11b028b2f",
+    "run": 53048378409,
+    "attempt": 1
+  },
   "purity/v1.0.0": {
     "commit": "b5ec9566187934cf16d0fe5509d525a4a54ad54b0bb9ce649ee89bccb7978cff",
     "release_sha256": "d545ef8ad73d36e73e5cfd86c4d76a6a9b72dc547f58140917624fe175b396a5",
