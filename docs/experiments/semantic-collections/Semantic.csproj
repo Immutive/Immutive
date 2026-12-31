@@ -9,6 +9,7 @@
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Remove="revisit/**/*.cs" />
     <PackageReference Include="C5" Version="[3.0.0]" />
     <PackageReference Include="MathNet.Numerics" Version="[5.0.0]" />
     <PackageReference Include="Immutive.ValueCollections" Version="[1.0.2]" ExcludeAssets="analyzers" />
