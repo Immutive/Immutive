@@ -250,7 +250,9 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
     /// <summary>Adds the item to the mutable buffer.</summary>
     public bool Add(T item)
     {
-        if (items is ImmutableSortedSet<T>.Builder sorted && sorted.TryGetValue(item, out var actual))
+        if (items is ImmutableSortedSet<T>.Builder sorted
+            && !Sorting<T>.HasKnownSemantics(sorted.KeyComparer, ElementComparer)
+            && sorted.TryGetValue(item, out var actual))
             Sorting<T>.RequireSame(item, actual, ElementComparer);
         return items.Add(item);
     }
@@ -375,6 +377,7 @@ public sealed class ValueSetBuilder<T> : ISet<T>, IReadOnlyCollection<T>
 public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<TKey, TValue> where TKey : notnull
 {
     private IDictionary<TKey, TValue> items;
+    private readonly bool knownKeys;
     /// <summary>Creates a thread-confined builder using the selected policy or immutable source snapshot.</summary>
     public ValueDictionaryBuilder(ValueDictionaryStorage storage = ValueDictionaryStorage.PersistentHash, IEqualityComparer<TKey>? keyComparer = null, IEqualityComparer<TValue>? valueComparer = null, IComparer<TKey>? orderingComparer = null)
         : this(Array.Empty<KeyValuePair<TKey, TValue>>(), storage, keyComparer, valueComparer, orderingComparer) { }
@@ -389,6 +392,9 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
             ? Sorting<TKey>.Resolve(orderingComparer ?? (items as IValueSortedDictionary<TKey,TValue>)?.OrderingComparer, KeyComparer)
             : orderingComparer is null ? null : throw new ArgumentException("Ordering requires sorted storage.", nameof(orderingComparer));
         Storage = storage;
+        knownKeys = OrderingComparer is null
+            ? Sorting<TKey>.HasKnownEquality(KeyComparer)
+            : Sorting<TKey>.HasKnownSemantics(OrderingComparer, KeyComparer);
         if (storage == ValueDictionaryStorage.PersistentHash)
         {
             if (items is ValueDictionary<TKey, TValue> map && ReferenceEquals(map.KeyComparer, KeyComparer) && ReferenceEquals(map.ValueComparer, ValueComparer))
@@ -436,7 +442,8 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
     public IEnumerable<TValue> Values => items.Values;
     private void ValidateKey(TKey key)
     {
-        if (items is ImmutableSortedDictionary<TKey, TValue>.Builder sorted && sorted.TryGetKey(key, out var actual))
+        if (!Sorting<TKey>.CanSkipKeyCheck(knownKeys, key) && items is ImmutableSortedDictionary<TKey, TValue>.Builder sorted
+            && sorted.TryGetKey(key, out var actual))
             Sorting<TKey>.RequireSame(key, actual, KeyComparer);
     }
     /// <summary>Gets or sets the indexed element or associated value.</summary>
@@ -452,7 +459,7 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
     /// <summary>Attempts to retrieve the associated value; returns false if the key is absent.</summary>
     public bool TryGetValue(TKey key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out TValue value)
     {
-        if (ContainsKey(key)) return items.TryGetValue(key, out value);
+        if (Sorting<TKey>.CanSkipKeyCheck(knownKeys, key) || ContainsKey(key)) return items.TryGetValue(key, out value);
         value = default; return false;
     }
 
@@ -506,6 +513,13 @@ public sealed class ValueDictionaryBuilder<TKey, TValue> : IReadOnlyDictionary<T
         ValueDictionaryStorage.Frozen => ValueFrozenDictionary<TKey, TValue>.Snapshot((Dictionary<TKey, TValue>)items, KeyComparer, ValueComparer),
         _ => throw new ArgumentOutOfRangeException(nameof(Storage))
     };
+    // Only for a private builder cloned for AddRange/SetItems. With no growth
+    // the copy is already compact. Keep Build when rehashing can call user code.
+    internal IValueDictionary<TKey, TValue> FinishBatch(int originalCount)
+        => Storage == ValueDictionaryStorage.Hash && knownKeys && originalCount > 0
+            && Count == originalCount && ReferenceEquals(((Dictionary<TKey, TValue>)items).Comparer, KeyComparer)
+            ? MoveToImmutable() : Build();
+
     /// <summary>Returns an immutable snapshot and resets this builder to empty while retaining its storage and comparison policies.</summary>
     /// <remarks>
     /// Hash storage transfers its private table in O(1) time without copying entries. Other storage uses Build followed by Clear.

@@ -85,7 +85,7 @@ internal sealed partial class Inspection
         {
             Inspect(TypedFactory(definition) ? method : definition, site, depth + 1);
             // An earlier unknown does not make a dead callback reachable.
-            if (result?.Descriptor != PurityAnalyzer.Effect)
+            if (!Finished)
                 inactive = InactiveCallbacks(call, definition);
         }
 

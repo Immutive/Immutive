@@ -40,7 +40,7 @@
     },
     "purity": {
       "root": "products/Purity",
-      "tagPrefix": null,
+      "tagPrefix": "purity/v",
       "packages": ["Immutive.Purity"],
       "dependsOn": []
     },
@@ -48,6 +48,24 @@
       "root": "products/Optimize",
       "tagPrefix": null,
       "packages": ["Immutive.Optimize"],
+      "dependsOn": []
+    },
+    "axes": {
+      "root": "products/Axes",
+      "tagPrefix": null,
+      "packages": [],
+      "dependsOn": []
+    },
+    "interning": {
+      "root": "products/Interning",
+      "tagPrefix": null,
+      "packages": [],
+      "dependsOn": []
+    },
+    "memoization": {
+      "root": "products/Memoization",
+      "tagPrefix": null,
+      "packages": [],
       "dependsOn": []
     },
     "statemachines": {

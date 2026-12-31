@@ -20,6 +20,17 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
     private Dictionary<ISymbol, DataFlowAnalysis?>? flowCache;
     private readonly List<IMethodSymbol?> path = [];
     private Diagnostic? result;
+    private string? effectPath, effectReason;
+    private List<Location>? related;
+    private const int RelatedLimit = 16;
+
+    private bool Finished => assumptions.IsEmpty && result?.Descriptor == PurityAnalyzer.Effect &&
+        related?.Count >= RelatedLimit;
+
+    private Diagnostic? Complete() =>
+        related == null ? result : Diagnostic.Create(PurityAnalyzer.Effect, result!.Location, result.Severity,
+            additionalLocations: result.AdditionalLocations.Concat(related), properties: result.Properties,
+            messageArgs: [effectPath!, effectReason!]);
     private Location root = Location.None;
     private Location firstCall = Location.None;
     private bool inRootInitializer;
@@ -67,21 +78,34 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
         root = entry;
         SetFactoryScope(method);
         Inspect(method, entry, 0);
-        return result;
+        return Complete();
     }
 
     // A single actionable finding per entry point. Keep searching after an unsupported
     // expression so it cannot hide a known effect elsewhere in the same calculation.
     private void Report(DiagnosticDescriptor rule, Location site, string reason, string? referencedPath = null)
     {
-        if (result != null && (result.Descriptor == PurityAnalyzer.Effect ||
-            result.Descriptor == rule || rule == PurityAnalyzer.MayThrow)) return;
+        if (result?.Descriptor == PurityAnalyzer.Effect)
+        {
+            // Keep the original obligation, reason and call path. Link later
+            // effects in this entry without reporting duplicate diagnostics.
+            if (rule == PurityAnalyzer.Effect && !(related?.Count >= RelatedLimit))
+            {
+                var location = contracts.PureByDefault && path.Count > 1 ? firstCall : site;
+                if (!location.Equals(result.Location) && !result.AdditionalLocations.Contains(location) &&
+                    related?.Contains(location) != true)
+                    (related ??= []).Add(location);
+            }
+            return;
+        }
+        if (result != null && (result.Descriptor == rule || rule == PurityAnalyzer.MayThrow)) return;
         // In assembly mode each method has its own obligation. Anchor an
         // indirect finding at this caller's edge so live document analysis
         // can show it even when the body is in a different or generated file.
         bool indirect = contracts.PureByDefault && path.Count > 1 && !site.Equals(firstCall);
         var displayPath = DisplayPath();
         if (referencedPath != null) displayPath += " -> " + referencedPath;
+        if (rule == PurityAnalyzer.Effect) (effectPath, effectReason) = (displayPath, reason);
         if (consumer != null) referenceFinding = (displayPath, reason);
         result = Diagnostic.Create(rule, inRootInitializer ? root : indirect ? firstCall : site, contracts.Severity(rule),
             additionalLocations: inRootInitializer ? [site] : indirect ? [site, root] : path.Count > 1 ? [root] : null,
@@ -253,7 +277,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             !compilation.ContainsSyntaxTree(sources[0].SyntaxTree)) return null;
         var model = Model(sources[0].SyntaxTree);
         var syntax = sources[0].GetSyntax(token);
-        return path.Count > 1 ? contracts.BindHelper(model, syntax, token) : model.GetOperation(syntax, token);
+        return model.GetOperation(syntax, token);
     }
 
     // Walk children in source order with one enumerator per level. Keeping
@@ -285,6 +309,22 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                      OperationKind.VariableDeclaration or OperationKind.VariableInitializer ||
                      op is IArgumentOperation { ArgumentKind: ArgumentKind.Explicit, Parameter.RefKind: RefKind.None,
                          InConversion.IsUserDefined: false, OutConversion.IsUserDefined: false })
+            {
+                if (op.ChildOperations.Count != 0) children.Push(op.ChildOperations.GetEnumerator());
+            }
+            // Once unverified, reasoning about the value of these nodes
+            // cannot improve the verdict. Walk their children in the same
+            // order. Dispatch, state, delegates and writes always use their
+            // usual checks, including when nested inside an operand.
+            else if (result != null && result.Descriptor != PurityAnalyzer.MayThrow &&
+                op.Kind is OperationKind.Literal or OperationKind.DefaultValue or OperationKind.LocalReference or
+                    OperationKind.InstanceReference or OperationKind.ParameterReference or OperationKind.Argument or
+                    OperationKind.VariableDeclarator or OperationKind.Conditional or OperationKind.Coalesce or
+                    OperationKind.Switch or OperationKind.SwitchExpression or OperationKind.SwitchExpressionArm or
+                    OperationKind.SwitchCase or OperationKind.Binary or OperationKind.Unary or
+                    OperationKind.IsPattern or OperationKind.Loop or OperationKind.Throw or OperationKind.Branch or
+                    OperationKind.IsType or OperationKind.TypeOf or OperationKind.Tuple or OperationKind.Conversion or
+                    OperationKind.ConditionalAccess or OperationKind.ConditionalAccessInstance)
             {
                 if (op.ChildOperations.Count != 0) children.Push(op.ChildOperations.GetEnumerator());
             }
@@ -326,7 +366,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
                 if (target != null)
                 {
                     Inspect(BindTarget(target, owner), op.Syntax.GetLocation(), level + 1);
-                    if (result?.Descriptor == PurityAnalyzer.Unknown && op is IInvocationOperation caller)
+                    if (result != null && op is IInvocationOperation caller && result.Descriptor != PurityAnalyzer.MayThrow)
                         InspectDirectCallbacks(caller, owner, level);
                 }
                 if (op.ChildOperations.Count != 0) children.Push(op.ChildOperations.GetEnumerator());
@@ -337,7 +377,7 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
             {
                 if (children.Count == start) return;
                 var iterator = children.Pop();
-                if (remaining < 0 || assumptions.IsEmpty && result?.Descriptor == PurityAnalyzer.Effect ||
+                if (remaining < 0 || Finished ||
                     !iterator.MoveNext()) continue;
                 children.Push(iterator);
                 op = iterator.Current;
@@ -592,8 +632,11 @@ internal sealed partial class Inspection(Compilation compilation, CancellationTo
 
     private bool Unsupported(IOperation op)
     {
-        if (EncodingOperation(op)) return true;
-        Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), $"unsupported {op.Kind}");
+        if (result == null || result.Descriptor == PurityAnalyzer.MayThrow)
+        {
+            if (EncodingOperation(op)) return true;
+            Report(PurityAnalyzer.Unknown, op.Syntax.GetLocation(), $"unsupported {op.Kind}");
+        }
         // These bodies are not evaluated by declaring them.
         return op is not (ILocalFunctionOperation or IAnonymousFunctionOperation);
     }

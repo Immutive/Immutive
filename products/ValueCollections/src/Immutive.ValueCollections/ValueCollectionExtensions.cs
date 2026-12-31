@@ -322,7 +322,7 @@ public static class ValueCollectionExtensions
         Guard.NotNull(source, nameof(source));
         Guard.NotNull(items, nameof(items));
         if (source is ValueDictionary<TKey, TValue> persistent) return persistent.AddRange(items);
-        if (IsBuiltIn(source)) { var b = source.ToBuilder(); b.AddRange(items); return b.Build(); }
+        if (IsBuiltIn(source)) { var b = source.ToBuilder(); b.AddRange(items); return b.FinishBatch(source.Count); }
         return items.Aggregate(source, (result, item) => result.Add(item.Key, item.Value));
     }
 
@@ -333,7 +333,7 @@ public static class ValueCollectionExtensions
         Guard.NotNull(source, nameof(source));
         Guard.NotNull(items, nameof(items));
         if (source is ValueDictionary<TKey, TValue> persistent) return persistent.SetItems(items);
-        if (IsBuiltIn(source)) { var b = source.ToBuilder(); b.SetItems(items); return b.Build(); }
+        if (IsBuiltIn(source)) { var b = source.ToBuilder(); b.SetItems(items); return b.FinishBatch(source.Count); }
         return items.Aggregate(source, (result, item) => result.SetItem(item.Key, item.Value));
     }
 

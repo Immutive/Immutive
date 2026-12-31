@@ -110,7 +110,7 @@ class Evidence(unittest.TestCase):
         return evidence.read(kind, source, package, expected, digest)
 
     def test_all_candidates_keep_unmeasured_results(self):
-        self.assertEqual(10, len(self.rows))
+        self.assertEqual(11, len(self.rows))
         for row in self.rows:
             with self.subTest(package=row["id"]):
                 package, data, expected = self.fixture(row)

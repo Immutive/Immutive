@@ -12,22 +12,25 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 if __package__:
-    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, VC_PROJECT_URL
+    from .packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, PURITY_ID, VC_PROJECT_URL
 else:
-    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, VC_PROJECT_URL
+    from packages import COLL, CORE, EXPECTED, IMM_ID, INV as INV_ID, ROLLING_ID, PURITY_ID, VC_PROJECT_URL
 
 ROOT = Path(__file__).resolve().parents[1]
 # Tag, candidate and assurance readers share the release units.
-SV, INV, VC, IMM, ROLLING = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability",
-                                        "rollingstatistics")
-PURITY = "purity"
+SV, INV, VC, IMM, ROLLING, PURITY = PRODUCTS = ("structuralview", "invariants", "valuecollections", "immutability",
+                                        "rollingstatistics", "purity")
 OPTIMIZE = "optimize"
 STATE_MACHINES = "statemachines"
-CHECK_PRODUCTS = (*PRODUCTS, PURITY, OPTIMIZE, STATE_MACHINES)
+MEMOIZATION = "memoization"
+INTERNING = "interning"
+AXES = "axes"
+CHECK_PRODUCTS = (*PRODUCTS, OPTIMIZE, STATE_MACHINES, MEMOIZATION, INTERNING, AXES)
 SV_ROOT = "products/StructuralView"
 ROOTS = {SV: SV_ROOT, INV: SV_ROOT, VC: "products/ValueCollections", IMM: "products/Immutability",
          ROLLING: "products/RollingStatistics", PURITY: "products/Purity", OPTIMIZE: "products/Optimize",
-         STATE_MACHINES: "products/StateMachines"}
+         STATE_MACHINES: "products/StateMachines", MEMOIZATION: "products/Memoization",
+         INTERNING: "products/Interning", AXES: "products/Axes"}
 SHA = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
 VERSION = r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}"
 PRERELEASE_NUMBER = r"[1-9][0-9]*"
@@ -77,8 +80,9 @@ def check_manifest(root=ROOT):
     products = read(root / "eng/products.json")
     require(set(products) == set(CHECK_PRODUCTS), "Unexpected product set")
     expected = {SV: [p for p in EXPECTED if p == CORE or p.startswith(CORE + ".")],
-                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], ROLLING: [ROLLING_ID], PURITY: ["Immutive.Purity"],
-                OPTIMIZE: ["Immutive.Optimize"], STATE_MACHINES: ["Immutive.StateMachines"]}
+                INV: [INV_ID], VC: [COLL], IMM: [IMM_ID], ROLLING: [ROLLING_ID], PURITY: [PURITY_ID],
+                OPTIMIZE: ["Immutive.Optimize"], STATE_MACHINES: ["Immutive.StateMachines"],
+                MEMOIZATION: [], INTERNING: [], AXES: []}
     for name, product in products.items():
         prefix = name + "/v" if name in PRODUCTS else None
         require(set(product) == {"tagPrefix", "root", "packages", "dependsOn"}
@@ -110,6 +114,12 @@ def scope(path):
         return {OPTIMIZE}
     if parts[1] == "StateMachines":
         return {STATE_MACHINES}
+    if parts[1] == "Axes":
+        return {AXES}
+    if parts[1] == "Interning":
+        return {INTERNING}
+    if parts[1] == "Memoization":
+        return {MEMOIZATION}
     if parts[1] == "Invariants":
         return {INV}
     if parts[1] != "StructuralView":
@@ -217,6 +227,14 @@ def audit(products, root=ROOT):
             relative = project.relative_to(src)
             if not {"bin", "obj"}.intersection(relative.parts):
                 projects[project.resolve()] = (source_owner(path, relative), src)
+    # Audit source-only products without registering them for packaging.
+    source_only = {MEMOIZATION: ("Immutive.Memoization",),
+                   AXES: ("Immutive.Axes",),
+                   INTERNING: ("Immutive.Interning", "Immutive.Interning.Generator")}
+    for owner, names in source_only.items():
+        expected = {(root / ROOTS[owner] / "src" / n / (n + ".csproj")).resolve() for n in names}
+        require({p for p, (key, _) in projects.items() if key == owner} == expected,
+                f"Unexpected source projects for {owner}")
     found, links = set(), set()
     consumers = {name: [] for name in SHARED_INPUTS}
     incoming = set()
@@ -224,7 +242,10 @@ def audit(products, root=ROOT):
     for project, (key, src) in projects.items():
         xml = ET.parse(project)
         package = xml.findtext("PropertyGroup/PackageId") or xml.findtext("PropertyGroup/AssemblyName") or project.stem
-        if package in products[key]["packages"]:
+        if key in source_only:
+            require(package == project.stem and xml.findtext("PropertyGroup/IsPackable") == "false",
+                    f"{key} is source-only")
+        elif package in products[key]["packages"]:
             require(xml.findtext("PropertyGroup/IsPackable") != "false", f"Disabled package {package}")
             require(package not in found, f"Duplicate package project {project}")
             found.add(package)
@@ -352,7 +373,7 @@ def inspect_candidate(products, key, version, feed, head, *, tag=None, dependenc
         with ZipFile(BytesIO(data)) as archive:
             names = archive.namelist()
             require(len({n.casefold() for n in names}) == len(names), "Duplicate archive entry")
-            assembly = (f"analyzers/dotnet/cs/{package}.Analyzers.dll" if key == IMM
+            assembly = (f"analyzers/dotnet/cs/{package}.Analyzers.dll" if key in (IMM, PURITY)
                         else f"lib/{'net10.0-windows7.0' if package.endswith(('.Wpf', '.WinForms')) else 'net10.0'}/{package}.dll")
             require(assembly in names and archive.read(assembly).startswith(b"MZ"), f"Missing {assembly}")
             specs = [n for n in archive.namelist() if n.casefold().endswith(".nuspec")]

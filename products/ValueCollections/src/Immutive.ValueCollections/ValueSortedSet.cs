@@ -27,9 +27,10 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
         Guard.NotNull(orderingComparer, nameof(orderingComparer));
         ElementComparer = equalityComparer ?? EqualityComparer<T>.Default;
         var builder = ImmutableSortedSet.CreateBuilder<T>(orderingComparer);
+        bool known = Sorting<T>.HasKnownSemantics(orderingComparer, ElementComparer);
         foreach (var item in items)
         {
-            if (builder.TryGetValue(item, out var actual)) Sorting<T>.RequireSame(item, actual, ElementComparer);
+            if (!known && builder.TryGetValue(item, out var actual)) Sorting<T>.RequireSame(item, actual, ElementComparer);
             builder.Add(item);
         }
         this.items = builder.ToImmutable();
@@ -87,22 +88,7 @@ public sealed class ValueSortedSet<T> : IValueSortedSet<T>, IEquatable<ValueSort
         return false;
     }
 
-    // Some legacy runtimes hash equal NaNs differently. Keep floating-point
-    // membership on one path regardless of where a match occurs in the input.
-    // Native integers lack default ordering on older .NET Framework targets.
-    private static readonly bool BuiltInElement =
-        (typeof(T).IsPrimitive && typeof(T) != typeof(float) && typeof(T) != typeof(double)
-            && typeof(T) != typeof(IntPtr) && typeof(T) != typeof(UIntPtr))
-        || typeof(T).IsEnum
-        || typeof(T) == typeof(string) || typeof(T) == typeof(decimal) || typeof(T) == typeof(Guid)
-        || typeof(T) == typeof(TimeSpan) || typeof(T) == typeof(DateTime)
-#if NET6_0_OR_GREATER
-        || typeof(T) == typeof(DateOnly) || typeof(T) == typeof(TimeOnly)
-#endif
-        || typeof(T) == typeof(DateTimeOffset);
-    private bool HasKnownSemantics => BuiltInElement
-        && ReferenceEquals(OrderingComparer, Sorting<T>.Default)
-        && ReferenceEquals(ElementComparer, EqualityComparer<T>.Default);
+    private bool HasKnownSemantics => Sorting<T>.HasKnownSemantics(OrderingComparer, ElementComparer);
 
     /// <summary>Tests membership equivalence to the supplied elements under this set's equality policy.</summary>
     public bool SetEquals(IEnumerable<T> other)

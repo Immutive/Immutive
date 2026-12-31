@@ -26,6 +26,8 @@ Invariants 1.3.0 で `GeneratePartial = true` を指定して `new DeliveryWindo
 
 Invariants 1.4.0 では `Start >= 30`、`Start <= End`、`End <= 20` を別々の規則にすると [INV005](../api/generator/#INV005) が矛盾を示します。期限を 30 に延ばせる場合は上限を直すと開始も終了も 30 の時間帯が成立します。診断が出ない場合も成立は保証されません。
 
+Invariants 1.5.0 の[任意の解析ツール]({{github}}/src/Immutive.Invariants/README.ja.md#成立範囲と変更の影響を調べる)で、信頼済みのビルドに対して `--analyze Factories.dll Factories.DeliveryWindow End=20 --change End=19` を試すと、開始20だけが新たに拒否されます。ツールは入力例を表示します。未完了の場合は確認した部分だけの結果です。
+
 ## ファクトリを選ぶ {#create}
 
 次は `Main` の抜粋です。終了を 20 分に固定し、開始だけを 10 分から 30 分に変えます。

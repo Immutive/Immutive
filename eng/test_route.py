@@ -39,6 +39,9 @@ class Selection(unittest.TestCase):
             ("checks/Purity/consumer.py", [r.PURITY]),
             ("products/Optimize/src/Immutive.Optimize.Generator/Generator.cs", [r.OPTIMIZE]),
             ("products/Optimize/eng/ci.py", [r.OPTIMIZE]),
+            ("products/Axes/src/Immutive.Axes/OrderedAxis.cs", [r.AXES]),
+            ("products/Interning/src/Immutive.Interning/InterningContext.cs", [r.INTERNING]),
+            ("products/Memoization/src/Immutive.Memoization/Memoize.cs", [r.MEMOIZATION]),
             ("products/StateMachines/src/Immutive.StateMachines/Operation.cs", [r.STATE_MACHINES]),
             ("products/StateMachines/samples/Workflows/Program.cs", [r.STATE_MACHINES]),
             ("eng/products.json", all_products),
@@ -173,11 +176,12 @@ class Boundaries(unittest.TestCase):
             r.manifest(self.root)
 
     def test_development_products_are_checked_but_not_released(self):
-        for key, package in ((r.PURITY, "Immutive.Purity"), (r.OPTIMIZE, "Immutive.Optimize"),
-                             (r.STATE_MACHINES, "Immutive.StateMachines")):
+        for key, package in ((r.OPTIMIZE, "Immutive.Optimize"),
+                             (r.STATE_MACHINES, "Immutive.StateMachines"), (r.MEMOIZATION, None), (r.INTERNING, None),
+                             (r.AXES, None)):
             with self.subTest(key=key):
                 products = r.check_manifest()
-                self.assertEqual(products[key]["packages"], [package])
+                self.assertEqual(products[key]["packages"], [package] if package else [])
                 self.assertEqual(products[key]["dependsOn"], [])
                 self.assertNotIn(key, self.rules)
                 self.assertFalse(r.tag_version(key, "1.0.0"))
@@ -205,7 +209,9 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(audit["packages"], 13)
         self.assertEqual(audit["linkedSources"], [])
         self.assertEqual(len(audit["sharedInputs"]), 4)
-        for key, name in ((r.PURITY, "Immutive.Purity.CodeFixes"), (r.OPTIMIZE, "Immutive.Optimize.Generator")):
+        for key, name in ((r.PURITY, "Immutive.Purity.CodeFixes"), (r.OPTIMIZE, "Immutive.Optimize.Generator"),
+                          (r.MEMOIZATION, "Immutive.Memoization"), (r.INTERNING, "Immutive.Interning"),
+                          (r.INTERNING, "Immutive.Interning.Generator"), (r.AXES, "Immutive.Axes")):
             helper = self.root / r.ROOTS[key] / "src" / name / (name + ".csproj")
             original = helper.read_text()
             helper.write_text(original.replace("<IsPackable>false", "<IsPackable>true"))
@@ -229,7 +235,7 @@ class Boundaries(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     r.audit(products, self.root)
                 path.write_text(original)
-        for key in (r.IMM, r.ROLLING, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES):
+        for key in (r.IMM, r.ROLLING, r.PURITY, r.OPTIMIZE, r.STATE_MACHINES, r.MEMOIZATION, r.INTERNING, r.AXES):
             target = next((self.root / r.ROOTS[key] / "src").glob("*/*.csproj"))
             initial = target.read_text()
             for edge in ('<PackageReference Include="Immutive.ValueCollections" />',
@@ -246,8 +252,8 @@ class Boundaries(unittest.TestCase):
         for package in self.rules[key]["packages"]:
             with ZipFile(feed / f"{package}.{version}.nupkg", "w") as archive:
                 tfm = "net10.0-windows7.0" if package.endswith((".Wpf", ".WinForms")) else "net10.0"
-                folder = "analyzers/dotnet/cs" if key == r.IMM else f"lib/{tfm}"
-                suffix = ".Analyzers" if key == r.IMM else ""
+                folder = "analyzers/dotnet/cs" if key in (r.IMM, r.PURITY) else f"lib/{tfm}"
+                suffix = ".Analyzers" if key in (r.IMM, r.PURITY) else ""
                 archive.writestr(f"{folder}/{package}{suffix}.dll", b"MZ")
                 metadata = dependency
                 if key == r.VC and "projectUrl" not in metadata:

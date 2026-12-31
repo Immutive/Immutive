@@ -1,4 +1,8 @@
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace Immutive.Purity;
@@ -17,25 +21,54 @@ internal sealed class Contracts
     private readonly bool immutableByDefault;
     public bool PureByDefault { get; }
 
-    // Cross-file calls often revisit the same few helper trees. Keep their
-    // models only for this compilation and bound the number of retained trees.
-    // A miss or concurrent replacement only costs a fresh bind. Diagnostics,
-    // guards, analysis budgets and cancellation always belong to the caller.
-    private readonly SemanticModel?[] helpers = new SemanticModel?[8];
-    private int next;
+    // A compilation has one Contracts instance. The cross-file cache
+    // retains only models from this snapshot. Never cache a caller's
+    // inputs, stack or remaining analysis budget.
+    private ConcurrentDictionary<SyntaxTree, SemanticModel>? helpers;
+    private int treeCount;
 
     internal SemanticModel Model(Compilation compilation, SyntaxTree tree)
     {
-        for (int i = 0; i < helpers.Length; i++)
-        {
-            var cached = Volatile.Read(ref helpers[i]);
-            if (cached != null && cached.SyntaxTree == tree && cached.Compilation == compilation)
-                return cached;
-        }
+        var models = LazyInitializer.EnsureInitialized(ref helpers,
+            static () => new ConcurrentDictionary<SyntaxTree, SemanticModel>())!;
+        if (models.TryGetValue(tree, out var cached) && cached.Compilation == compilation) return cached;
         var model = compilation.GetSemanticModel(tree);
-        int slot = Interlocked.Increment(ref next) & (helpers.Length - 1);
-        Volatile.Write(ref helpers[slot], model);
+        if (Volatile.Read(ref treeCount) < 128)
+        {
+            lock (models)
+            {
+                if (treeCount < 128 && models.TryAdd(tree, model)) ++treeCount;
+            }
+        }
         return model;
+    }
+
+    private sealed class Reachability(SyntaxNode syntax, bool iteration, bool dead)
+    {
+        internal readonly SyntaxNode Syntax = syntax;
+        internal readonly bool Iteration = iteration;
+        internal readonly bool Dead = dead;
+    }
+
+    private Reachability?[]? reachability;
+
+    // Statement entry and loop continuation are different questions.
+    // Cache the answer only, never a flow graph or a diagnostic. A collision
+    // on this bounded table just means doing the control-flow query again.
+    internal bool Unreachable(SemanticModel model, StatementSyntax statement,
+        CancellationToken token, bool iteration = false)
+    {
+        token.ThrowIfCancellationRequested();
+        var slots = LazyInitializer.EnsureInitialized(ref reachability, static () => new Reachability?[1024])!;
+        int slot = (RuntimeHelpers.GetHashCode(statement) ^ (iteration ? 1 : 0)) & (slots.Length - 1);
+        var cached = Volatile.Read(ref slots[slot]);
+        if (cached != null && cached.Iteration == iteration && ReferenceEquals(cached.Syntax, statement)) return cached.Dead;
+        var flow = model.AnalyzeControlFlow(statement, statement);
+        bool dead = flow is { Succeeded: true } && (iteration
+            ? !flow.EndPointIsReachable && !flow.ExitPoints.Any(p => p is ContinueStatementSyntax)
+            : !flow.StartPointIsReachable);
+        Volatile.Write(ref slots[slot], new Reachability(statement, iteration, dead));
+        return dead;
     }
 
     // Successful primitive-only proofs. One immutable entry per kind in
@@ -49,22 +82,7 @@ internal sealed class Contracts
     internal volatile Proof<IMethodSymbol>? ScalarHelper;
     internal volatile Proof<INamedTypeSymbol>? ScalarStorage;
 
-    // Two bounded hints for repeated calls from different entry points.
-    // Only syntax binding and backing storage are shared. Each search still
-    // checks the entire body, limits, arguments and receiver independently.
-    private IOperation? lastBody;
     private IPropertySymbol? lastStorage;
-
-    internal IOperation? BindHelper(SemanticModel model, SyntaxNode syntax, CancellationToken token)
-    {
-        token.ThrowIfCancellationRequested();
-        var cached = Volatile.Read(ref lastBody);
-        if (cached != null && ReferenceEquals(model, cached.SemanticModel) &&
-            ReferenceEquals(syntax, cached.Syntax)) return cached;
-        var operation = model.GetOperation(syntax, token);
-        if (operation != null) Volatile.Write(ref lastBody, operation);
-        return operation;
-    }
 
     internal IPropertySymbol? LastStorage
     {

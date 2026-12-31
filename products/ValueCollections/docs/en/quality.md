@@ -2,7 +2,7 @@
 
 [日本語](../ja/quality.md) · [Supported environments](compatibility.md) · [Benchmarks](benchmarks.md)
 
-Open the [1.1.2 quality report](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.2) for the package inventory and the checks it covers. Download the package, `Immutive.ValueCollections.json` and `release.json` from the [same release](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.2). Check the package and JSON hashes against the `sha256` and `quality` entries in `release.json`, respectively. The JSON describes the candidate that was checked before publication. See the [release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md) for the checks on the published files.
+Open the [1.1.3 quality report](https://immutive.github.io/Immutive/reports/#Immutive.ValueCollections-1.1.3) for the package inventory and the checks it covers. Download the package, `Immutive.ValueCollections.json` and `release.json` from the [same release](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.3). Check the package and JSON hashes against the `sha256` and `quality` entries in `release.json`, respectively. The JSON describes the candidate that was checked before publication. See the [release process](https://github.com/Immutive/Immutive/blob/main/docs/release-route.md) for the checks on the published files.
 
 ## Earlier records
 

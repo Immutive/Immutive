@@ -7,10 +7,10 @@ from pathlib import Path
 
 if __package__:
     from . import packages
-    from .route import check_manifest, INV, IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES, ROOT
+    from .route import check_manifest, INV, IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES, MEMOIZATION, INTERNING, AXES, ROOT
 else:
     import packages
-    from route import check_manifest, INV, IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES, ROOT
+    from route import check_manifest, INV, IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES, MEMOIZATION, INTERNING, AXES, ROOT
 
 
 def directory(key):
@@ -21,12 +21,14 @@ def directory(key):
 
 def check(key, release_packages=None):
     command = [sys.executable, "eng/ci.py"]
-    if key in (IMM, ROLLING) and release_packages is not None:
+    if key in (IMM, ROLLING, PURITY) and release_packages is not None:
         command += ["--release-packages", str(release_packages.resolve())]
     subprocess.run(command, cwd=directory(key), check=True)
 
 
 def verify_package(key):
+    if key in (MEMOIZATION, INTERNING, AXES):
+        return  # Source-only. No package to verify.
     # These products consume their own packages on both OSes.
     if key not in (IMM, ROLLING, PURITY, OPTIMIZE, STATE_MACHINES):
         with TemporaryDirectory() as directory:

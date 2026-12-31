@@ -41,7 +41,7 @@
 ## GitHub Releases
 
 - [製品別の公開手順](docs/release-route.md)に従い、製品の版と日英の `releases/<タグ名>.md` を同じ PR で確認する。現在の main 先端を対象に、`main` で Product tag release を手動実行（`tag` は製品タグ名、`commit` は完全な SHA）するか、新規の製品タグを push すると、その製品・版の GitHub Release 公開承認になる。検査、下書きへの添付と照合、公開、再取得を CI が行う。
-- 開発や検査のために公開ワークフローを起動したり、公開タグを作ったりしない。[Immutability](docs/immutability-release.md) を含む公開対象4製品の alpha.N、beta.N、rc.N は共通の公開手順を使う。RollingStatistics は初回 1.0.0-alpha.1 の GitHub Release のみが対象。NuGet.org と非公開 RC は別承認。製品配下の旧公開ワークフローを起動しない。
+- 開発や検査のために公開ワークフローを起動したり、公開タグを作ったりしない。[Immutability](docs/immutability-release.md) を含む公開対象4製品の alpha.N、beta.N、rc.N は共通の公開手順を使う。RollingStatistics は初回 1.0.0-alpha.1、Purity は初回安定版 1.0.0 の GitHub Release のみが対象。NuGet.org と非公開 RC は別承認。製品配下の旧公開ワークフローを起動しない。
 
 ## Web サイトの変更
 

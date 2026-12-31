@@ -57,7 +57,7 @@ private static bool Unit(int amount, int quantity, int limit) =>
     quantity <= 0 || amount / quantity <= Math.Max(0, limit);
 ```
 
-数量が 0 以下なら、数量の誤りは `[Range(1, 100)]` に任せ、単価は計算しない。`||` を `|` に変えると右辺も実行され、ゼロ除算で検証が中断し得る。Purity がこの危険を `PURE002` で知らせる。[この例の設定](../products/Purity/examples/InvariantRules/.editorconfig)では、既定で情報レベルのこの診断をビルドエラーにしている。[実行手順と期待する出力](../products/Purity/README.ja.md#invariants-の規則を検査する)で確かめられる。
+数量が 0 以下なら、数量の誤りは `[Range(1, 100)]` に任せ、単価は計算しない。`||` を `|` に変えると右辺も実行され、ゼロ除算で検証が中断し得る。Purity がこの危険を `PURE002` で知らせる。[この例の設定](../products/Purity/examples/InvariantRules/.editorconfig)では、既定で情報レベルのこの診断をビルドエラーにしている。[実行手順と期待する出力](../products/Purity/Guide.ja.md#invariants-の規則を検査する)で確かめられる。
 
 | 製品 | この操作で頼れること | アプリが決めること |
 |---|---|---|
@@ -82,7 +82,7 @@ private static bool Unit(int amount, int quantity, int limit) =>
 - **明細は変わらないか。** 書き換え可能な配列を明細に加えると、Immutability は `IMM001` でその経路を示し、Purity は合計の計算を未確認（`PURE003`）とする。
 - **合計は明細だけで決まるか。** 元の明細のまま `Total()` で単価の代わりに `Environment.TickCount` を読むと、同じ明細でも時刻によって結果が変わる。Purity が `PURE001` で隠れた入力を知らせる。
 
-[別の DLL の税額計算を信頼する例](../products/Purity/README.ja.md#別の-dll-の処理を条件付きで信頼する)では、税率を引数で渡すオーバーロードだけを指定する。`PURE005` はその仮定に頼る箇所を示す。外部実装や型の初期化が変わったら仮定を再確認する。診断がなくても、正常終了や結果を再利用できる期間までは保証されない。
+[別の DLL の税額計算を信頼する例](../products/Purity/Guide.ja.md#別の-dll-の処理を条件付きで信頼する)では、税率を引数で渡すオーバーロードだけを指定する。`PURE005` はその仮定に頼る箇所を示す。外部実装や型の初期化が変わったら仮定を再確認する。診断がなくても、正常終了や結果を再利用できる期間までは保証されない。
 
 保存にも段階がある。[`EditSession`](../products/StructuralView/src/StructuralView.Editing/EditSession.cs) で `TryBuild` が成功しても検証や保存の成功は確定しない。候補を作った段階と保存先が受け入れた段階を区別し、拒否後にどの値が残るか、何を訂正・再確認すればよいかを示す。
 

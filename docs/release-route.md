@@ -8,7 +8,7 @@
 
 ## 公開前の必須検査
 
-製品のタグはリリース単位を指定する。全10パッケージを一時フィードで組み合わせ、依存下限と異版を検証する。配布対象のファイルは Linux と Windows で同じものを検査する。StructuralView と Invariants は利用側、品質、Native AOT の検査を行う。ValueCollections は [1.0.0 の原本](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.0.0)との API 互換性、Linux と Windows の同一バイト照合を必須にする。該当ジョブの失敗、取消、スキップは公開を止める。週次検査はタグや Release を作らない。
+製品のタグはリリース単位を指定する。全11パッケージを一時フィードで組み合わせ、依存下限と異版を検証する。配布対象のファイルは Linux と Windows で同じものを検査する。StructuralView と Invariants は利用側、品質、Native AOT の検査を行う。ValueCollections は [1.0.0 の原本](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.0.0)との API 互換性、Linux と Windows の同一バイト照合を必須にする。該当ジョブの失敗、取消、スキップは公開を止める。週次検査はタグや Release を作らない。
 
 移行した旧版の9件は[当時の配布物](retirement.md)を保持する。新たな版の採番には旧安定版を含める。移行前の alpha と RC は直前の安定版との比較リンクには使用しない。
 
@@ -24,6 +24,7 @@
 | Invariants | `invariants/vX.Y.Z[-段階.N]` | 1パッケージ。Invariants を使う StructuralView も検査する |
 | ValueCollections | `valuecollections/vX.Y.Z[-段階.N]` | 1パッケージ。旧リポジトリの `v` は履歴用 |
 | Immutability | `immutability/vX.Y.Z[-段階.N]` | 1パッケージ。安定版は [1.0.0、1.0.1、1.1.0 の GitHub Release](immutability-release.md) のみ許可。両レジストリへの送信は無効 |
+| Purity | `purity/v1.0.0` | [初回安定版](../releases/purity/v1.0.0.md) の1パッケージを GitHub Release に限定。Linux と Windows で同じ DLL の契約、診断、利用例を検査。両レジストリへの送信は無効 |
 | RollingStatistics | `rollingstatistics/v1.0.0-alpha.1` | [初回の1パッケージ](../releases/rollingstatistics/v1.0.0-alpha.1.md)だけ。GitHub Release に限定し、他の版やレジストリへの送信は無効 |
 
 安定版は 1.0.0 以降で、製品別タグと[移行時の記録](../eng/cutover.json)に残る安定版を上回る版にする。旧 StructuralView 0.4.0、ValueCollections 1.0.1 と 1.0.2 は一覧非表示・非推奨。非表示後も採番履歴に含める。
@@ -41,7 +42,7 @@
 
 X、Y、Z は 0 または先頭ゼロのない非負整数、N は 1 から始まる先頭ゼロのない正整数。段階名は小文字に限定し、同じ基底版・段階で N を単調増加させる。優先順位は SemVer の `alpha < beta < rc < 安定版`、同一段階は N の数値順。全段階を経る必要はない。一度発行した版は再利用しない。新規タグには `dev`、`preview`、`nightly`、ビルドメタデータなどを使わない。`dev.N` は従来どおりローカル・CI 候補専用。
 
-StructuralView、Invariants、ValueCollections、Immutability は 0.x を含む Alpha・Beta・RC を GitHub Releases に公開できる。**RollingStatistics は `1.0.0-alpha.1` のみ対象とする。**
+StructuralView、Invariants、ValueCollections、Immutability は 0.x を含む Alpha・Beta・RC を GitHub Releases に公開できる。**RollingStatistics の対象は `1.0.0-alpha.1` のみ。Purity の対象は安定版 `1.0.0` のみ。**
 
 現在の main 先端を対象とする[公開承認](#公開の実行)、版の一致、日英のリリースノート、既存の必須検査の成功が必要。CI は `prerelease=true`、`make_latest=false` とし、検査・添付の照合・公開後の再取得を安定版と同様に行う。サイトのある4製品のプレリリースは [Pages の転送先](pages-route.ja.md) を開発版とし、安定版の `latest`・マイナー別の入口を上書きしない。RollingStatistics のガイドは同梱 README、品質記録は Release 添付の `Immutive.RollingStatistics.json` から確認する。
 
