@@ -37,3 +37,30 @@
 dotnet build corpus/Corpus.csproj -c Release
 dotnet corpus/bin/Release/net10.0/Corpus.dll "$DOTNET_ROOT/sdk/10.0.405" > images.tsv 2> methods.tsv
 ```
+## 宣言型の初期化が済んだ後の追試
+
+**対象の型が入口より前に初期化を正常に終え、初期化処理中でもないと外部から仮定すると、型指定を併用した 48 件の判定数は 4 件から 6 件に増えた。** `Analyze` は 3 → 5 件、`AnalyzeAffine` は 3 件のまま。初期化で止まった 24 件は 11 型定義に属し、すべて `beforefieldinit` だが、これは初期化完了を意味しない（ECMA-335 I.8.9.5）。実際に `StringTable` の初期化には時計の読取りもある。初回の呼出しで初期化の作用や失敗がないとは保証できない。
+
+- 追加は Roslyn の非公開メソッド [`DynamicAnalysisDataWriter.GetCompressedIntegerLength`](https://github.com/dotnet/dotnet/blob/13555f31c663b9fca05fc48a172e8be68c334d5c/src/roslyn/src/Compilers/Core/Portable/PEWriter/MetadataWriter.DynamicAnalysis.cs#L96-L99) と [`MetadataHelpers.GetCompressedIntegerSize`](https://github.com/dotnet/dotnet/blob/13555f31c663b9fca05fc48a172e8be68c334d5c/src/roslyn/src/Compilers/Core/Portable/MetadataReader/MetadataHelpers.cs#L1104-L1119)。符号付きの `ble.s` と `bgt.s` で分岐方向は違うが、ともに 127 以下で 1、128～16,383 で 2、それ以上で 4 を返す。各 3 出口の制約と各 13 入力を照合し、この条件下で外部の読み書きと例外はなかった。
+- 残る 22 件で通常解析が次に止まる理由はビット演算・シフト 12 件（呼出先 1 件を含む）、静的フィールド 4 件、符号なし分岐 3 件、局所型 2 件、例外領域 1 件。ビット演算に対応した場合の判定数は未検証。
+
+実験ルートから Bash で固定版を一時展開し、既存の corpus で比較する。宣言型だけを仮定の対象にし、問い合わせごとにセッションを分ける。この切替は手元のコピーに限り、通常の API は初期化を未確認のまま扱う。
+
+```bash
+set -eu
+pin=028bcdd62f6620fcadb0791792c257d07051ccb8c3b8cf30b2244e90e085f4e0
+tmp=$(mktemp -d)
+git -C "$(git rev-parse --show-toplevel)" archive "$pin" docs/experiments/program-semantics/{src,corpus} | tar -xC "$tmp" --strip-components=3
+cd "$tmp"
+probe() {
+    dotnet build corpus -c Release
+    dotnet corpus/bin/Release/net10.0/Corpus.dll "$DOTNET_ROOT/sdk/10.0.405" > "$1-images.tsv" 2> "$1-methods.tsv"
+}
+probe base
+sed -i 's/if (HasInitializer(md, type))/if (HasInitializer(md, type) \&\& typeName != (string?)AppContext.GetData("owner"))/' src/IlModule.cs
+sed -i '/var x = s.Analyze(key);/i\        AppContext.SetData("owner", key[..key.LastIndexOf(".", StringComparison.Ordinal)]); s = new(implementation: image); a = new(implementation: image);' corpus/Program.cs
+sed -i '/if (x.Complete) normal++;/i\        if (x.Complete && name.StartsWith("GetCompressedInteger")) foreach (int z in new int[]{int.MinValue,-1,0,1,126,127,128,129,16382,16383,16384,16385,int.MaxValue}) CheckResult(x,[z],z < 128 ? 1 : z < 16384 ? 2 : 4);' corpus/Program.cs
+probe ready
+diff -u base-methods.tsv ready-methods.tsv || test "$?" -eq 1
+echo "$tmp"
+```

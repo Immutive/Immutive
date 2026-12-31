@@ -10,12 +10,17 @@ namespace Immutive.SemanticsAnalysis;
 internal sealed class Source(CSharpCompilation compilation)
 {
     private bool validated;
+    private readonly HashSet<INamedTypeSymbol> checkedTypes = new(SymbolEqualityComparer.Default);
+    private static readonly SymbolDisplayFormat NamespaceFormat = SymbolDisplayFormat.CSharpErrorMessageFormat
+        .RemoveMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.EscapeKeywordIdentifiers);
 
     private void Validate(CancellationToken token)
     {
         if (validated) return;
         if (compilation.GetDiagnostics(token).Any(d => d.Severity == DiagnosticSeverity.Error))
             throw new Unsupported("Compilation has errors");
+        if (compilation.Assembly.GetAttributes().Any(a => a.AttributeClass?.Name == "ReferenceAssemblyAttribute"))
+            throw new Unsupported("Reference assembly has no implementation");
         foreach (var tree in compilation.SyntaxTrees)
         {
             var root = tree.GetRoot(token);
@@ -46,8 +51,15 @@ internal sealed class Source(CSharpCompilation compilation)
         if (members is not [IMethodSymbol method])
             throw new Unsupported($"{key}: missing or ambiguous source method");
         Check(method);
-        if (!type.StaticConstructors.IsEmpty)
-            throw new Unsupported($"{key}: type initializer");
+        if (!checkedTypes.Contains(type))
+        {
+            // A const decimal needs runtime storage. Roslyn synthesizes its
+            // initializer during emit, outside the source symbol member list.
+            if (!type.StaticConstructors.IsEmpty || type.GetMembers().Any(m =>
+                m is IFieldSymbol { IsConst: true, Type.SpecialType: SpecialType.System_Decimal }))
+                throw new Unsupported($"{key}: type initializer");
+            checkedTypes.Add(type);
+        }
         if (method.DeclaringSyntaxReferences is not [var reference] ||
             reference.GetSyntax(token) is not MethodDeclarationSyntax declaration ||
             compilation.GetSemanticModel(declaration.SyntaxTree).GetOperation(declaration, token)
@@ -193,7 +205,7 @@ internal sealed class Source(CSharpCompilation compilation)
                         break;
                     }
                     var ns = callee.ContainingNamespace;
-                    var key = (ns.IsGlobalNamespace ? "" : ns.ToDisplayString(SymbolDisplayFormat.CSharpErrorMessageFormat) + ".")
+                    var key = (ns.IsGlobalNamespace ? "" : ns.ToDisplayString(NamespaceFormat) + ".")
                               + callee.ContainingType.MetadataName + "." + callee.MetadataName;
                     bool local = SymbolEqualityComparer.Default.Equals(callee.ContainingAssembly, compilation.Assembly);
                     if (!local || callee.ContainingType.GetMembers(callee.Name).Length > 1)

@@ -370,6 +370,47 @@ var hidden = Compile(overloads.Replace("public static int K(int x)", "private st
 Require(!groupSession.Update(externalGroup, Emit(hidden)).AnalyzeAffine("Use.A").Complete, "private replacement");
 Console.WriteLine("Passed exact signature selection, unresolved overloads and selective invalidation.");
 
+const string original = """
+    public static partial class Init { public static int F(int x) => x + 1; }
+    public static class Wrapper { public static int G(int x) => Init.F(x); }
+    """;
+var initBaseline = new AnalysisSession(Compile(original));
+Require(initBaseline.Analyze("Wrapper.G").Complete && initBaseline.AnalyzeAffine("Wrapper.G").Complete,
+    "ordinary static type");
+foreach (var mode in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+{
+    var decimalConstant = Compile(original + "\npublic static partial class Init { const decimal N = 17.5m; }");
+    decimalConstant = decimalConstant.WithOptions(decimalConstant.Options.WithOptimizationLevel(mode));
+    Require(decimalConstant.Assembly.GetTypeByMetadataName("Init")!.StaticConstructors.IsEmpty,
+        "Roslyn fixture must exercise the hidden initializer case");
+    var referenceMarked = Compile("[assembly: System.Runtime.CompilerServices.ReferenceAssembly]\n" + original);
+    referenceMarked = referenceMarked.WithOptions(referenceMarked.Options.WithOptimizationLevel(mode));
+    foreach (var change in new[] { decimalConstant, referenceMarked })
+    {
+        foreach (var test in new[] { initBaseline.Update(change), new AnalysisSession(change),
+            new AnalysisSession(implementation: Emit(change)) })
+        foreach (string key in new[] { "Init.F", "Wrapper.G" })
+            Require(!test.Analyze(key).Complete && !test.AnalyzeAffine(key).Complete,
+                "hidden initializer or reference assembly: " + key);
+    }
+}
+var allowed = Compile(original + "\npublic static partial class Init { const int N = 17; }");
+Require(initBaseline.Update(allowed).Analyze("Wrapper.G").Complete &&
+    new AnalysisSession(implementation: Emit(allowed)).AnalyzeAffine("Wrapper.G").Complete,
+    "metadata literal needs no initialization");
+const string escaped = """
+    namespace @class.@event { public static class V { public static int Pick(int x) => x + 3; } }
+    """;
+const string useEscaped = "public static class Entry { public static int G(int x) => @class.@event.V.Pick(x); }";
+var escapedImage = Emit(Compile(escaped, "Escaped"));
+var together = Compile(escaped + "\n" + useEscaped);
+foreach (var test in new[] { new AnalysisSession(together),
+    new AnalysisSession(implementation: Emit(together)),
+    new AnalysisSession(Compile(useEscaped, "Caller", MetadataReference.CreateFromImage(escapedImage)), escapedImage) })
+    Require(test.Analyze("Entry.G").Evaluate([4]).ReturnValue == 7 &&
+        test.AnalyzeAffine("Entry.G").Evaluate([4]) == 7, "namespace identity");
+Console.WriteLine("Passed synthesized initializer, reference assembly and escaped namespace checks.");
+
 sealed class WriteLimit : IExitDomain<int>
 {
     public int Abstract(Exit exit) => exit.Accesses.Count(a => a.Write);

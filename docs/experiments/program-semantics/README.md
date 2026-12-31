@@ -54,6 +54,8 @@ The result is always even, so some Int32 values cannot occur. `AnalyzeAffine` ha
 
 For overloads, supply the exact parameter list, such as `Counter.Step(ref int,ref int)`. An ambiguous name alone yields unknown. Use `()` for an exact zero-parameter method. Only ordinary static, non-generic methods qualify.
 
+Use metadata names, omitting C# identifier escapes such as `@`. Reference assemblies and methods with unresolved type initialization yield unknown. Even a decimal constant in another partial declaration may introduce a type initializer.
+
 ## Guarantees and limitations
 
 Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
