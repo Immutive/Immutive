@@ -12,8 +12,9 @@ internal static partial class Guards
 {
     private enum Fact { NonZero, NotMinusOne, ExcludesMinimum }
 
-    private static readonly ImmutableArray<object> OrdinalModes =
-        [(int)System.StringComparison.Ordinal, (int)System.StringComparison.OrdinalIgnoreCase];
+    private static readonly ImmutableArray<object> FixedModes =
+        [(int)System.StringComparison.Ordinal, (int)System.StringComparison.OrdinalIgnoreCase,
+         (int)System.StringComparison.InvariantCulture, (int)System.StringComparison.InvariantCultureIgnoreCase];
 
     internal static bool IsSafeDivisor(IOperation use, IParameterSymbol parameter) =>
         Proves(use, parameter, Fact.NonZero) && (SafeDividend(use) || Proves(use, parameter, Fact.NotMinusOne));
@@ -50,7 +51,7 @@ internal static partial class Guards
         Proves(use, parameter, Fact.ExcludesMinimum);
 
     // The caller has already matched the System.StringComparison parameter.
-    internal static bool IsOrdinal(IOperation argument) => IsOneOf(argument, OrdinalModes);
+    internal static bool IsFixedComparison(IOperation argument) => IsOneOf(argument, FixedModes);
 
     // The caller validates the parameter and allowed values against the resolved
     // signature. Keep Roslyn's boxed types, including unsigned enum constants.
