@@ -35,6 +35,8 @@ public readonly record struct Step<S,C>(S State, ImmutableArray<C> Commands, str
 {
     private readonly bool initialized = true;
     public bool Accepted => initialized && Error is null;
+    // Preserve why a proposed state was filtered. The text is never parsed.
+    public bool ConstraintRejected { get; internal init; }
 }
 
 // A definition is safe to share if the functions are pure and its data is deeply immutable.
@@ -56,11 +58,11 @@ public sealed class Machine<S,E,C> where S : notnull where E : notnull where C :
     {
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(input);
-        if (valid != null && !valid(state)) return new(state, [], "Invalid source state");
+        if (valid != null && !valid(state)) return new(state, [], "Invalid source state") { ConstraintRejected = true };
         var result = decide(state, input);
         if (!result.Accepted)
             return new(state, [], result.Error ?? throw new InvalidOperationException("Uninitialized transition"));
-        if (valid != null && !valid(result.Next)) return new(state, [], "Invalid target state");
+        if (valid != null && !valid(result.Next)) return new(state, [], "Invalid target state") { ConstraintRejected = true };
         return new(result.Next, result.Commands, null);
     }
 

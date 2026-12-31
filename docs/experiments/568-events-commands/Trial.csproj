@@ -4,7 +4,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;Examples/*.cs;Models/*.cs;Checks/*.cs;Threads/*.cs" />
+    <Compile Include="Program.cs;Examples/*.cs;Models/*.cs;Checks/*.cs;Threads/*.cs;Review/*.cs;Legacy/**/*.cs" />
     <ProjectReference Include="Core/Core.csproj" />
     <PackageReference Include="Immutive.StateMachines" Version="[0.1.0-rc.3]" />
   </ItemGroup>

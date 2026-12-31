@@ -1,32 +1,42 @@
-using static Immutive.StateMachines.Verification.Verdict;
+using Immutive.StateMachines.Verification;
+
 namespace Trial;
 
 internal static class ReportModel
 {
-    public static void Run()
-    {
-        var a = new Text("A", ["one"]);
-        var b = new Text("B", a.Lines.Add("two"));
-        var machine = Reports.Define(a);
-        Input[] events = [new Edit(a), new Edit(b), new Edit(new(" ", [])), new Approve(), new Withdraw(),
-            new Publish(1,"inside"), new Publish(2,"outside"), new Delivered(1), new Delivered(2)];
-        var model = machine.Explore(events, 32);
-        var safety = model.EveryStep((state, input, step) =>
-        {
-            if (!step.Accepted) return step.State == state && step.Commands.IsEmpty;
-            if (input is Publish p)
-                return state.Phase == Phase.Approved && step.State.Phase == Phase.Publishing &&
-                    step.Commands.SequenceEqual([new Publication(p.Id, p.Destination, state.Text)]);
-            if (!step.Commands.IsEmpty) return false;
-            if (input is Delivered d) return state.Phase == Phase.Publishing && d.Id == state.LastId &&
-                step.State.Phase == Phase.Published;
-            if (input is Edit e) return step.State.Phase == Phase.Draft && e.Text == step.State.Text;
-            return true;
-        });
-        var progress = model.CanReachFromEveryState(s => s.Phase == Phase.Published);
-        if (!model.IsComplete || safety.Verdict != Satisfied || progress.Verdict != Satisfied ||
-            model.CanReach(s => s.Phase == Phase.Published && s.Text == b).Verdict != Satisfied)
-            throw new Exception("Publication model failed");
-        Console.WriteLine($"Report: {model.StateCount} states, {model.TransitionCount} steps; typed commands, edit invalidation, matching receipts and publication paths checked.");
-    }
+    // Independent outcomes. No decision table, target constructors or Phase.Approved check.
+    private static CheckResult<Input> Approval(Observations<Report,Input,Publication> model) =>
+        model.TrackLast((e, result) => result.Accepted && e is Approve or Edit or Withdraw)
+             .EveryCommand((last, command) => last is { Event: Approve }
+                 && command.Text == last.Before.Text);
+
+    internal static bool Routing(Report _, Input e, Step<Report,Publication> result) =>
+        result.Accepted && e is Publish request
+            ? result.Commands is [var c] && c.Id == request.Id && c.Destination == request.Destination
+            : result.Commands.IsEmpty;
+
+    internal static bool Correlation(Report s, Input e, Step<Report,Publication> result) =>
+        !result.Accepted || e is not Delivered reply || reply.Id == s.LastId;
+
+    internal static bool Complete(Report state) => state.Phase == Phase.Published;
+
+    internal static (string Name, CheckResult<Input> Check)[] Requirements(
+        Observations<Report,Input,Publication> model, Text alternative) =>
+    [
+        ("approval", Approval(model)),
+        ("routing", model.EveryStep(Routing)),
+        ("correlation", model.EveryStep(Correlation)),
+        ("path", model.CanReachFromEveryState(Complete)),
+        ("content", model.CanReach(s => Complete(s) && s.Text == alternative))
+    ];
+
+    // Added after examining the missed faults. Compare possibilities, not a second decision table.
+    internal static (string Name, CheckResult<Input> Check)[] AdditionalRequirements(
+        Machine<Report,Input,Publication> machine, Observations<Report,Input,Publication> model) =>
+    [
+        ("initial access", model.EveryStep((_, e, r) =>
+            e is not Edit || !r.Accepted || machine.Step(machine.Initial, e).Accepted)),
+        ("terminal", model.EveryStep((s, _, r) => !Complete(s) || !r.Accepted)),
+        ("stable", model.EveryStep((s, _, r) => s.Phase != Phase.Publishing || r.State.Text == s.Text))
+    ];
 }
