@@ -13,7 +13,7 @@ python3 -B analysis/Static/check.py
 python3 -B analysis/Static/check.py --repo /path/to/Immutive
 ```
 
-既定では `packages/Immutive.StateMachines.0.1.0-rc.4.nupkg` から DLL を取り出します。別の場所にある場合は `--package` でファイルを指定します。作業用の一時ディレクトリで、チェックアウトにある2つの解析器と属性の生成器を SDK の Roslyn に対して直接コンパイルします。解析器のパッケージの復元やインストールは不要です。`ModelContracts.ByDefault`、`PureByDefault` と算術オーバーフロー検査を有効にします。
+既定では `packages/Immutive.StateMachines.1.0.0-rc.1.nupkg` から DLL を取り出します。別の場所にある場合は `--package` でファイルを指定します。作業用の一時ディレクトリで、チェックアウトにある2つの解析器と属性の生成器を SDK の Roslyn に対して直接コンパイルします。解析器のパッケージの復元やインストールは不要です。`ModelContracts.ByDefault`、`PureByDefault` と算術オーバーフロー検査を有効にします。
 
 ## 結果の読み方
 

@@ -1,11 +1,12 @@
 using System.Runtime.CompilerServices;
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
-using Group = Immutive.StateMachines.IndependentGroup<int, int, int>;
-using Request = Immutive.StateMachines.Submission<int>;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Group = Immutive.StateMachines.Recovery.IndependentGroup<int, int, int>;
+using Request = Immutive.StateMachines.Recovery.Submission<int>;
 
 // A positive quantity removes units. A negative one replenishes the stock.
-var stock = new Operation<int, int, int>(new(0, static (s, q) => Decision<int, int>.Accept(s - q, q),
+var stock = new Operation<int, int, int>(new(0, static (s, q) => Decision.Accept(s - q, q),
     static s => s >= 0), "stock/v1", new(TimeSpan.FromSeconds(5), TimeSpan.Zero, true), Guarantee.AtMostOnce);
 var initial = new Dictionary<string, int> { ["a"] = 4, ["b"] = 7 };
 var folder = Directory.CreateTempSubdirectory();
@@ -113,9 +114,9 @@ void CheckCommandCount()
     var path = Path.Join(folder.FullName, "arity");
     var operation = new Operation<int, int, int>(new(0, (s, n) => n switch
     {
-        0 => new(s),
-        1 => new(s - 1, 1),
-        _ => new(s - 2, 1, 1)
+        0 => Decision.Accept(s),
+        1 => Decision.Accept(s - 1, 1),
+        _ => Decision.Accept(s - 2, 1, 1)
     }), "one");
     using var group = Group.Create(path, path + ".witness", initial, operation, port, port);
     foreach (int n in new[] { 0, 2 })

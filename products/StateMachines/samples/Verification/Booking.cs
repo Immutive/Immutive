@@ -1,6 +1,7 @@
 using System.Numerics;
 using Immutive.StateMachines;
 using Immutive.StateMachines.Verification;
+using static Immutive.StateMachines.Decision;
 
 // Even a booking system that never overbooks can leave guests unable to cancel.
 internal static class Booking
@@ -20,13 +21,13 @@ internal static class Booking
         {
             if (request.Action == Action.Reserve)
             {
-                if (booked.HasFlag(request.Guest)) return Decision<Guests>.Reject("Already booked.");
-                if (Count(booked) == 2) return Decision<Guests>.Reject("Full.");
-                return Decision<Guests>.Accept(booked | request.Guest);
+                if (booked.HasFlag(request.Guest)) return Reject("Already booked.");
+                if (Count(booked) == 2) return Reject("Full.");
+                return Accept(booked | request.Guest);
             }
-            if (!booked.HasFlag(request.Guest)) return Decision<Guests>.Reject("No reservation.");
-            if (blockCancellationWhenFull && Count(booked) == 2) return Decision<Guests>.Reject("Full.");
-            return Decision<Guests>.Accept(booked & ~request.Guest);
+            if (!booked.HasFlag(request.Guest)) return Reject("No reservation.");
+            if (blockCancellationWhenFull && Count(booked) == 2) return Reject("Full.");
+            return Accept(booked & ~request.Guest);
         });
 
     internal static void Run()

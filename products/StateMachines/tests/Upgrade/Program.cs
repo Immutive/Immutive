@@ -1,19 +1,26 @@
 using System.Runtime.CompilerServices;
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
 #if LEGACY
 using Rule = Immutive.StateMachines.StateMachine<int, int, int>;
 #else
 using Rule = Immutive.StateMachines.Transition<int, int, int>;
 #endif
+#if LEGACY || RC4
+using static Immutive.StateMachines.ExecutionStatus;
 using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
 using WrongModel = Immutive.StateMachines.OperationJournal<int, long, int>;
+#else
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
+using WrongModel = Immutive.StateMachines.Recovery.OperationJournal<int, long, int>;
+#endif
 
 const string resource = "counter";
 const int initial = 10;
 const string priorEffects = "A+1;B+2;C+3;";
 var rule = new Rule(initial,
-    (state, amount) => Decision<int, int>.Accept(state + amount, amount), state => state >= 0);
+    (state, amount) => Add(state + amount, amount), state => state >= 0);
 var operation = new Operation<int, int, int>(rule, "add/v1");
 
 if (args.Length == 0)
@@ -34,6 +41,14 @@ else if (args is ["write" or "read", "file" or "indexed", var directory])
     Run(directory, args[1] == "indexed", args[0] == "write");
 else
     throw new ArgumentException("Usage: Upgrade [write|read file|indexed <directory>]");
+
+#if LEGACY || RC4
+static Decision<int, int> Add(int state, int amount) => Decision<int, int>.Accept(state, amount);
+static Decision<int, int> Limit() => Decision<int, int>.Reject("limit");
+#else
+static Decision<int, int> Add(int state, int amount) => Decision.Accept(state, amount);
+static Decision<int, int> Limit() => Decision.Reject("limit");
+#endif
 
 void Run(string directory, bool indexed, bool write)
 {
@@ -69,7 +84,7 @@ void Run(string directory, bool indexed, bool write)
     catch (InvalidDataException) { }
 
     var scaled = new Rule(initial,
-        (state, amount) => Decision<int, int>.Accept(state + amount, 2 * amount), state => state >= 0);
+        (state, amount) => Add(state + amount, 2 * amount), state => state >= 0);
     var updated = new Operation<int, int, int>(scaled, "scaled/v2");
     var proof = new ResolutionEvidence(new(resource, "C"), 2, Resolution.Applied, "receiver/C");
     using (var journal = Open())
@@ -81,8 +96,8 @@ void Run(string directory, bool indexed, bool write)
         // Compare on the isolated copy without resuming or sending the pending request.
         var saved = pending ?? throw new InvalidDataException("Expected a pending request.");
         var limit = new Rule(initial,
-            (state, amount) => amount > 2 ? Decision<int, int>.Reject("limit")
-                                         : Decision<int, int>.Accept(state + amount, amount));
+            (state, amount) => amount > 2 ? Limit()
+                                         : Add(state + amount, amount));
         bool MatchesPlan(Rule candidate)
         {
             var plan = candidate.Step(saved.Before, saved.Input);

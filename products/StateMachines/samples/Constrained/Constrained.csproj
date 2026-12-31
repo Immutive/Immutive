@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <InvariantsVersion Condition="'$(InvariantsVersion)' == ''">1.5.0</InvariantsVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Immutive.StateMachines" Version="[$(StateMachinesVersion)]" />
+    <PackageReference Include="Immutive.Invariants" Version="[$(InvariantsVersion)]" />
+  </ItemGroup>
+</Project>

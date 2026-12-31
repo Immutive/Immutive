@@ -14,13 +14,15 @@
 | axes | Axes | Axes | なし（ソースのみ） | なし |
 | interning | Interning | Interning | なし（ソースのみ） | なし |
 | memoization | Memoization | Memoization | なし（ソースのみ） | なし |
-| statemachines | StateMachines | StateMachines | 開発版1件 | なし |
+| statemachines | StateMachines | StateMachines | 1 | statemachines/v |
 
 [Axes](../products/Axes/eng/ci.py)、[Memoization](../products/Memoization/eng/ci.py)、 [Interning](../products/Interning/eng/ci.py) はプロジェクト参照で利用例と契約を検査する。パッケージを作成せず、タグと公開経路を持たない。
 
-[Optimize](../products/Optimize/eng/ci.py)、[StateMachines](../products/StateMachines/eng/ci.py) は開発版のみ。StateMachines の SQLite 保存試験は Linux で実行する。製品定義の `tagPrefix` は `null` で、それぞれの製品検査がローカルで作ったパッケージを単独で検証する。
+[Optimize](../products/Optimize/eng/ci.py) は開発版のみ。`tagPrefix` は `null` で、製品検査で作ったパッケージを単独で検証する。
 
-統合検査はタグ接頭辞を定義した6製品の11パッケージを対象とする。[Purity](../products/Purity/eng/ci.py) の公開対象は初回安定版 `1.0.0` に限る。[RollingStatistics](../products/RollingStatistics/README.ja.md) は初回の `1.0.0-alpha.1` だけを GitHub Release の対象とし、既存4製品の Pages と非公開 RC の予行には加えない。
+[StateMachines](../products/StateMachines/eng/ci.py) は初回候補 `1.0.0-rc.1` のみ GitHub Release が対象。統合フィードで Invariants と組み合わせて予約の例を実行する。製品本体にパッケージ依存はない。SQLite 保存試験は Linux で実行する。
+
+統合検査はタグ接頭辞を定義した7製品の12パッケージを対象とする。[Purity](../products/Purity/eng/ci.py) の公開対象は初回安定版 `1.0.0` に限る。[RollingStatistics](../products/RollingStatistics/README.ja.md) は初回の `1.0.0-alpha.1` だけを GitHub Release の対象とし、既存4製品の Pages と非公開 RC の予行には加えない。
 
 StructuralView.Validation が Invariants を参照する。開発時の ProjectReference とパッケージ検証時の PackageReference の両方を許可する。Validation が取り込む `RuleMessage.cs`、Invariants.Generator が取り込む `DisplayResourcePattern.cs`、両製品の共通設定と共通テストは両製品で検証する。Invariants に変更があっても StructuralView の版は自動更新しない。
 
@@ -33,7 +35,8 @@ StructuralView.Validation が Invariants を参照する。開発時の ProjectR
 | 製品の PR | Linux と Windows で変更した製品の `python eng/ci.py`。パッケージのある製品は NuGet を Linux で検査。Immutability、RollingStatistics、Purity、Optimize、StateMachines は両 OS で自身のパッケージを利用して検査する |
 | サイトの変更 | [配信用サイト](pages-route.ja.md)の変更対象と共通の索引を検査。共通デザインの変更、初回、信頼できる前回の出力がない場合は全体を生成する |
 | main | 更新が必要なサイトを公開する。製品の全ビルドを繰り返さない |
-| リリース前 | [製品別の公開条件](release-route.md)と11パッケージの組み合わせを確認する |
+| リリースノート、StateMachines の Invariants 併用例かその検査の変更を含む PR | 読み取り専用で統合フィード、混合版、品質記録と配布の予行を検査する。パッケージをアップロードしない |
+| リリース前 | [製品別の公開条件](release-route.md)と12パッケージの組み合わせを確認する |
 | 週次 | 全製品の通常検査、パッケージ統合、依存下限・異版、利用側、性能、品質候補、復元を検査する。配布しない |
 
 各製品のフォルダーで `python eng/ci.py` を実行する。Invariants は[独立した開発ディレクトリ](../products/Invariants/README.ja.md)へ展開できる。パッケージの検査を含める場合は、ルートで製品キーを指定する。
@@ -84,7 +87,7 @@ python3 eng/route.py --candidate immutability --version 1.0.0 \
 
 ## 最小依存版と併用試験
 
-`eng/integrate.py` は Invariants 作成後に、検証専用のキャッシュで StructuralView.Validation を `VerifiedInvariantsVersion` に対して pack する。復元したファイルの SHA-256 を最低版の入力と照合する。[公開済みの最低版](../eng/floor.py)は同じ版番号でも GitHub Release のファイルを使用する。開発版の Invariants は11パッケージの統合検査用に別に残す。環境変数 `IMMUTIVE_INVARIANTS_MINIMUM_SHA256` が指定されている場合も確認値の一致を求める。[公開前・混合版の扱い](release-route.md#プレリリースの採番)も参照。
+`eng/integrate.py` は Invariants 作成後に、検証専用のキャッシュで StructuralView.Validation を `VerifiedInvariantsVersion` に対して pack する。復元したファイルの SHA-256 を最低版の入力と照合する。[公開済みの最低版](../eng/floor.py)は同じ版番号でも GitHub Release のファイルを使用する。開発版の Invariants は12パッケージの統合検査用に別に残す。環境変数 `IMMUTIVE_INVARIANTS_MINIMUM_SHA256` が指定されている場合も確認値の一致を求める。[公開前・混合版の扱い](release-route.md#プレリリースの採番)も参照。
 
 オフラインで試すには、検証済みの最低版を `--minimum-file`、確認済み SHA-256 を `--minimum-sha256` で指定する。未公開の版にはこの方法を使う。版別の確認値がある場合は手動の指定にも同じ値を要求する。
 

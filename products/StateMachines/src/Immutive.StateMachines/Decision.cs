@@ -3,29 +3,55 @@ using System.Runtime.CompilerServices;
 
 namespace Immutive.StateMachines;
 
-/// <summary>A rule's proposal. Return Accept or Reject explicitly. A default decision is invalid.</summary>
+/// <summary>Propose a change or reject an event with types inferred from the values.</summary>
+public static class Decision
+{
+    /// <summary>Propose the next state without issuing commands.</summary>
+    public static Decision<TState> Accept<TState>(TState next) where TState : notnull => new(next);
+
+    /// <summary>Propose the next state and commands in issuance order.</summary>
+    public static Decision<TState, TCommand> Accept<TState, TCommand>(
+        TState next, params ImmutableArray<TCommand> commands)
+        where TState : notnull where TCommand : notnull => new(next, commands);
+
+    /// <summary>A refusal with a domain reason. Only valid when created by <see cref="Reject"/>.</summary>
+    public readonly struct Rejection
+    {
+        internal Rejection(string error) => Error = error;
+        internal string? Error { get; }
+    }
+
+    /// <summary>Keep the input state, issue no commands and report a nonempty domain reason.</summary>
+    public static Rejection Reject(string error)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+        return new(error);
+    }
+}
+
+/// <summary>A proposed next state or a rejection. A default decision is invalid.</summary>
 public readonly struct Decision<TState> where TState : notnull
 {
     internal readonly bool Accepted;
     internal readonly TState Next;
     internal readonly string? Error;
 
-    private Decision(bool accepted, TState next, string? error)
-        => (Accepted, Next, Error) = (accepted, next, error);
-
-    /// <summary>Propose the next state. The machine still checks its invariant.</summary>
-    public static Decision<TState> Accept(TState next)
+    /// <summary>Propose the next state. The transition still checks its invariant.</summary>
+    internal Decision(TState next)
     {
         ArgumentNullException.ThrowIfNull(next);
-        return new(true, next, null);
+        Next = next;
+        Accepted = true;
     }
 
-    /// <summary>Keep the input state and report a nonempty domain reason.</summary>
-    public static Decision<TState> Reject(string error)
+    private Decision(Decision.Rejection rejection)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(error);
-        return new(false, default!, error);
+        Next = default!;
+        Error = rejection.Error ?? throw new InvalidOperationException("Uninitialized rejection.");
     }
+
+    /// <summary>Use the reason returned by <see cref="Decision.Reject"/> for this state.</summary>
+    public static implicit operator Decision<TState>(Decision.Rejection rejection) => new(rejection);
 }
 
 /// <summary>Propose a state with an ordered command sequence, or reject the event.</summary>
@@ -35,22 +61,23 @@ public readonly struct Decision<TState, TCommand> where TState : notnull where T
     internal readonly ImmutableArray<TCommand> Commands;
 
     /// <summary>Propose the next state with zero or more deeply immutable commands.</summary>
-    public Decision(TState next, params ImmutableArray<TCommand> commands)
+    internal Decision(TState next, ImmutableArray<TCommand> commands)
     {
-        Change = Decision<TState>.Accept(next);
+        Change = new(next);
         if (commands.IsDefault) throw new ArgumentException("Uninitialized commands.", nameof(commands));
         if (default(TCommand) is null)
             foreach (var command in commands) ArgumentNullException.ThrowIfNull(command);
         Commands = commands;
     }
 
-    private Decision(Decision<TState> rejection) => Change = rejection;
+    private Decision(Decision<TState> change) => (Change, Commands) = (change, []);
 
-    /// <summary>Propose a state and one command, as required by a durable operation.</summary>
-    public static Decision<TState, TCommand> Accept(TState next, TCommand command) => new(next, command);
+    /// <summary>Use a state-only decision in a transition that can also issue commands.</summary>
+    public static implicit operator Decision<TState, TCommand>(Decision<TState> change) => new(change);
 
-    /// <summary>Keep the current state without issuing commands.</summary>
-    public static Decision<TState, TCommand> Reject(string error) => new(Decision<TState>.Reject(error));
+    /// <summary>Reject without issuing commands.</summary>
+    public static implicit operator Decision<TState, TCommand>(Decision.Rejection rejection) =>
+        new((Decision<TState>)rejection);
 }
 
 /// <summary>The result of evaluating a local transition.</summary>
@@ -64,7 +91,7 @@ public readonly struct StepResult<TState> where TState : notnull
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static StepResult<TState> Declined(TState source, string? error)
         => new(source, error ?? throw new InvalidOperationException(
-            "The rule must return Accept or Reject explicitly."));
+            "The rule must propose a state or reject explicitly."));
 
     /// <summary>True only for an explicit acceptance satisfying the invariant.</summary>
     public bool Accepted { get; }

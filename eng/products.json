@@ -70,7 +70,7 @@
     },
     "statemachines": {
       "root": "products/StateMachines",
-      "tagPrefix": null,
+      "tagPrefix": "statemachines/v",
       "packages": ["Immutive.StateMachines"],
       "dependsOn": []
     }

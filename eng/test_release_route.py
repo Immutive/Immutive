@@ -26,6 +26,20 @@ def passed_diagnostics(row):
 
 
 class Destinations(unittest.TestCase):
+    def test_state_machines_first_public_rc_only(self):
+        version = "1.0.0-rc.1"
+        tag = "statemachines/v" + version
+        self.assertEqual(rr.target(route.STATE_MACHINES, version, "github-release", []), tag)
+        for other in ("0.1.0-rc.4", "1.0.0-alpha.1", "1.0.0-beta.1", "1.0.0-rc.2", "1.0.0", "1.0.1-rc.1"):
+            with self.subTest(version=other), self.assertRaises(ValueError):
+                rr.target(route.STATE_MACHINES, other, "github-release", [])
+        for destination in ("nuget.org", "github-packages"):
+            for proposed in (version, "1.0.0"):
+                with self.subTest(destination=destination, version=proposed), self.assertRaises(ValueError):
+                    rr.target(route.STATE_MACHINES, proposed, destination, [])
+        with self.assertRaisesRegex(ValueError, "Version conflict"):
+            rr.target(route.STATE_MACHINES, version, "github-release", [tag])
+
     def test_purity_initial_release_only(self):
         tag = "purity/v1.0.0"
         self.assertEqual(rr.target(route.PURITY, "1.0.0", "github-release", []), tag)
@@ -49,14 +63,14 @@ class Destinations(unittest.TestCase):
                 version = "1.2.3-" + suffix
                 with self.subTest(key=key, version=version):
                     self.assertIsNone(rr.target(key, version, "rehearsal", []))
-                    if key in (route.ROLLING, route.PURITY):
+                    if key in (route.ROLLING, route.PURITY, route.STATE_MACHINES):
                         with self.assertRaises(ValueError):
                             rr.target(key, version, "github-release", [])
                     else:
                         self.assertEqual(rr.target(key, version, "github-release", []), key + "/v" + version)
                     with self.assertRaises(ValueError):
                         rr.target(key, version, "nuget.org", [])
-                    if suffix != "rc.1" or key in (route.IMM, route.ROLLING, route.PURITY):
+                    if suffix != "rc.1" or key in (route.IMM, route.ROLLING, route.PURITY, route.STATE_MACHINES):
                         with self.assertRaises(ValueError):
                             rr.target(key, version, "github-packages", [])
             with self.assertRaises(ValueError):
@@ -180,6 +194,7 @@ class Transfer(unittest.TestCase):
             route.IMM_ID: ("Immutability/tests/Contracts", "Analyzer"),
             "Immutive.Purity": ("Purity/tests/Contracts", "Hidden inputs"),
             "Immutive.RollingStatistics": ("RollingStatistics/tests/Contracts", "Rolling"),
+            "Immutive.StateMachines": ("StateMachines/tests/Contracts", "Transition"),
         }
         rows = {row["id"]: row for group in self.entries.values() for row in group}
         self.assertEqual(examples.keys(), rows.keys())

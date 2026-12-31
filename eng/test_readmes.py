@@ -31,6 +31,7 @@ class ReadmeTests(unittest.TestCase):
         for directory in (".", "portal", "assurance", "products/Immutability", "products/Purity",
                           "products/Immutability/eng/poc-imm", "products/Invariants", "products/StructuralView",
                           "products/ValueCollections", "products/Optimize", "products/StateMachines",
+                          "products/StateMachines/samples/Commands", "products/StateMachines/samples/Constrained",
                           "products/StateMachines/samples/Workflows", "products/RollingStatistics",
                           "products/Memoization", "products/Interning", "products/Axes"):
             with self.subTest(directory=directory):

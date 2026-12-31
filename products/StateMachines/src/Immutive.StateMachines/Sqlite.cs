@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32.SafeHandles;
 
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
 
 // Minimal Linux binding for indexed journals. Callers serialize access
 // to a connection and its statements, including disposal and copying column data.

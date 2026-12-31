@@ -20,8 +20,8 @@ static void CheckTable(int table)
     int[] inputs = [0, 1];
     int Choice(int state, int input) => (table >> (2 * (2 * state + input))) & 3;
     var transition = new Transition<int, int>(0, (s, i) => Choice(s, i) == 3
-        ? Decision<int>.Reject("blocked")
-        : Decision<int>.Accept(Choice(s, i)));
+        ? Decision.Reject("blocked")
+        : Decision.Accept(Choice(s, i)));
 
     // Floyd-Warshall over the raw table. Rejections and accepted self-loops
     // cannot shorten a path, but both must be observed by EveryStep.
@@ -81,7 +81,7 @@ static void CheckTable(int table)
 
 static void CheckLimits()
 {
-    var count = new Transition<int, int>(0, (s, i) => Decision<int>.Accept(s + i));
+    var count = new Transition<int, int>(0, (s, i) => Decision.Accept(s + i));
     // The first input wins ties, even when this is the entire retained prefix.
     var tie = count.Explore([2, 1], maxStates: 3, maxTransitions: 2);
     Expect(tie.CanReach(s => s > 0), Satisfied, 2);
@@ -110,11 +110,11 @@ static void CheckCommands()
         evaluations++;
         return i switch
         {
-            0 => Decision<int, string>.Accept(s, "stay"),
-            1 => Decision<int, string>.Reject("closed"),
-            2 => Decision<int, string>.Accept(-1, "invalid"),
-            3 => new Decision<int, string>(6, "move", "notify", "move"),
-            _ => new Decision<int, string>(s)
+            0 => Decision.Accept(s, "stay"),
+            1 => Decision.Reject("closed"),
+            2 => Decision.Accept(-1, "invalid"),
+            3 => Decision.Accept<int, string>(6, "move", "notify", "move"),
+            _ => Decision.Accept<int, string>(s)
         };
     }, s => s >= 0);
     var graph = transition.Explore([0, 1, 2, 3, 4], maxStates: 2);
@@ -160,7 +160,7 @@ static void CheckCommands()
 static void CheckEquality()
 {
     var toggle = new Transition<Switch, int>(new(false),
-        (s, _) => Decision<Switch>.Accept(new(!s.On)));
+        (s, _) => Decision.Accept(new Switch(!s.On)));
     var graph = toggle.Explore([7], maxStates: 2);
     Require(graph.IsComplete && graph.StateCount == 2 && graph.TransitionCount == 2);
     Expect(graph.CanReach(s => s.On), Satisfied, 7);
@@ -170,7 +170,7 @@ static void CheckEquality()
 static void CheckMemory()
 {
     // A refusal changes only the observer. Never merge these two histories.
-    var transition = new Transition<int, int>(0, (s, _) => Decision<int>.Reject("no"));
+    var transition = new Transition<int, int>(0, (s, _) => Decision.Reject("no"));
     var seen = transition.Explore([0], false, (_, _, result) => !result.Accepted, maxStates: 2);
     Require(seen.IsComplete && seen.StateCount == 2 && seen.TransitionCount == 2);
     Expect(seen.Always(s => !s.Memory), Violated, 0);
@@ -182,7 +182,7 @@ static void CheckMemory()
     Throws<ArgumentNullException>(() => transition.Explore([0], "", (_, _, _) => null!, 1));
 
     var plan = new Transition<int, int, int>(0, (s, i) => i == 0
-        ? Decision<int, int>.Reject("no") : new Decision<int, int>(s, 7, 8));
+        ? Decision.Reject("no") : Decision.Accept<int, int>(s, 7, 8));
     int observations = 0;
     int Remember(int last, int input, StepResult<int, int> result)
     {
@@ -204,7 +204,7 @@ static void CheckMemory()
 static void CheckArgumentsAndExceptions()
 {
     var transition = new Transition<int, string>(0, (_, i) => i == "ok"
-        ? Decision<int>.Accept(0) : throw new ApplicationException());
+        ? Decision.Accept(0) : throw new ApplicationException());
     Throws<ArgumentNullException>(() => transition.Explore(null!, 1));
     Throws<ArgumentNullException>(() => transition.Explore([null!], 1));
     Throws<ArgumentException>(() => transition.Explore([], 1));

@@ -7,7 +7,7 @@ If a device applied a command but lost the reply, keep its request ID. A new ID 
 | Need | API | What the application supplies |
 | --- | --- | --- |
 | Undo or redo edits | `History<T>` | Immutable values, maximum undo depth and when to adopt a proposal. |
-| Edit immutable values | `Transition<S,I>.Step` | A pure decision returning `Decision<S>.Accept(value)` or `Reject(reason)`, optionally a state predicate. Keep `result.State` even on rejection. |
+| Edit immutable values | `Transition<S,I>.Step` | A pure decision returning `Accept(value)` or `Reject(reason)`, optionally a state predicate. Keep `result.State` even on rejection. |
 | Plan commands | `Transition<S,E,C>.Step` | State, event and command types and a pure decision. The resulting `Commands` is an immutable array in issuance order. |
 | Manage current state | `transition.Start()` → `StateMachine.Handle` | Share one instance. The caller runs the issued commands. |
 | Run an effect | `Operation<S,I,E>.Bind` | Stable definition, one journal per logical resource and an `IReceiver<E>`. The initial journal value must be valid. The default policy stops after a lost reply. |
@@ -18,7 +18,11 @@ If a device applied a command but lost the reply, keep its request ID. A new ID 
 
 ## Defining transitions and owning state
 
-`Transition<S,E,C>` shares an initial value, a decision and an optional state constraint. Propose `new(next)`, `new(next, command)` or `new(next, first, second)`. Order and duplicates are preserved. Reject with `Decision<S,C>.Reject(reason)`. Use `Transition<S,E>` and `Decision<S>` for a rule that never issues commands.
+Import `using static Immutive.StateMachines.Decision;` for the following calls. `Transition<S,E,C>` shares an initial value, a decision and an optional state constraint. Propose `Accept(next)`, `Accept(next, command)` or `Accept(next, first, second)`. Order and duplicates are preserved. Reject with `Reject(reason)`. Use `Transition<S,E>` and `Decision<S>` for a rule that never issues commands.
+
+The [four workflows](samples/Operations/Business.cs) no longer repeat type arguments in each branch. Use `Accept(next)` to issue no command, even in a rule that can issue commands. A `Decision` is an unchecked proposal. A `StepResult` describes a checked computation. An `EventResult` also identifies the version observed by the machine when handling that event. Neither result confirms external execution.
+
+In [bookings](samples/Constrained/README.md), Invariants controls value construction, the transition proposes changes and the model checks when acceptance and dispatch are required. For recovery, import `Immutive.StateMachines.Recovery` and call `transition.AsOperation("v1")` on the same definition. One package shares the transition and results. Import the `Verification`, `Recovery` or `Testing` namespace for model checking, recovery or replay tests respectively. Only indexed storage loads SQLite.
 
 - `Step(state, input)` returns a `StepResult` for the supplied value. Each `Start()` creates an independent machine at the initial value and version zero. Other calls wait during decisions. Keep decisions short, free of I/O and waits. Recursive `Handle` on the same thread and machine throws.
 - The `EventResult` from `Handle(input)` captures `State` and `Version` immediately after that event. `Current` reads both together at observation time. Rejection returns `Accepted == false` and a reason, preserving state and version. Decision exceptions and version overflow propagate before commit. Every acceptance advances the version, even for self-loops and empty command sequences.
@@ -74,12 +78,15 @@ Both built-in stores limit individual JSON records to 16 MiB. Before admission t
 
 ## Before upgrading
 
-`0.1.0-rc.4` is a local candidate for evaluation before distribution. It targets .NET 10 on Linux and Windows with one owner and at most one unresolved effect per resource. Indexed journals and groups require Linux and SQLite 3.37+ (`libsqlite3.so.0`).
+`1.0.0-rc.1` is a release candidate. It targets .NET 10 on Linux and Windows with one owner and at most one unresolved effect per resource. Indexed journals and groups require Linux and SQLite 3.37+ (`libsqlite3.so.0`).
 
-- **Migrating from rc.3**. Rename pure `StateMachine<...>` definitions to `Transition<...>` and `operation.Machine` to `operation.Transition`. Read `Commands` on a proposed step and keep using `Effect` on journal entries. Update named arguments in `Decision.Accept` from `effect` to `command`, and in `Operation` and `ModelChecker.Explore` from `machine` to `transition`. Rebuild your application. A DLL-only swap breaks existing binaries.
-- **Public API.** Use the public types documented in the package XML. Branch on `Accepted` and `ExecutionStatus`. Error messages are for people. During 0.x, pin the package. A successful upgrade of one application does not establish source, binary or storage compatibility for others.
+- **From 0.1.0-rc.4** Add `using static Immutive.StateMachines.Decision;`. Replace `Decision<S,C>.Accept(next, cmd)` and `new(next, cmd)` with `Accept(next, cmd)`, and `Decision<S,C>.Reject(reason)` with `Reject(reason)`. For state alone, replace `Decision<S>.Accept(next)` with `Accept(next)`. Rename `command:` to `commands:`. Spell out types of nested constructors and use the intended literal type (for example `0L`) when inference needs help. To issue a derived command through a base type use `Accept<S,C>(next, cmd)`. Update recovery imports and aliases to `Immutive.StateMachines.Recovery`, including generated regressions, then rebuild clients.
+- **From 0.1.0-rc.3 and earlier** Also rename pure `StateMachine<...>` definitions to `Transition<...>` and `operation.Machine` to `operation.Transition`. Read `Commands` on a proposed step and keep using `Effect` on journal entries. Use the named argument `commands` for `Accept` and `transition` for `Operation` and `ModelChecker.Explore`.
+- **Public API.** Use the public types documented in the package XML. Branch on `Accepted` and `ExecutionStatus`. Error messages are for people. Pin the candidate version. A successful upgrade of one application does not establish source, binary or storage compatibility for others.
 - **Stored data.** Both built-in stores check the resource, initial value and assembly-qualified identities of the state, input and effect types. Even an assembly version change can prevent reopening. Existing requests require the same definition, assumptions, guarantee and receiver contract. A mismatch can yield `Conflict` even after a successful open. Use the public journal API to read records. Editing JSON or SQLite directly can invalidate recovery.
 - **Upgrade decision.** Pause intake, wait for active calls and close the owner. Isolate a complete copy from live receivers. Compare `Current`, `Pending` and historical receipts with the old application. Inspect `Pending` before calling `Resume`, which may send. If evidence differs, stop and reconcile. Never roll data back to undo an application update.
+
+Proposed 1.x commitments include unchanged state and version on rejection, a version increment per acceptance, ordered commands with duplicates, exploration of the same transition with an explicit inconclusive outcome, and request identity and retry rules in recovery. Avoid depending on message text, tie breaking between shortest traces or internal file layout.
 
 A stable release requires reviewed API and storage baselines, a documented migration path, and passing package, recovery and regression checks on each supported platform. Unresolved risks of lost or repeated effects block release.
 

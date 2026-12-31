@@ -29,11 +29,11 @@ static void CheckDecisions()
         calls++;
         return input switch
         {
-            "skip" => new(state),
-            "advance" => new(state + 1),
-            "emit" => new(state, 0),
-            "batch" => new(state + 1, state, 0, state),
-            _ => Decision<int, int>.Reject("blocked")
+            "skip" => Decision.Accept(state),
+            "advance" => Decision.Accept(state + 1),
+            "emit" => Decision.Accept(state, 0),
+            "batch" => Decision.Accept(state + 1, state, 0, state),
+            _ => Decision.Reject("blocked")
         };
     }
     static bool Valid(int value) => value is >= 0 and <= 2;
@@ -83,16 +83,16 @@ static void CheckDecisions()
 
 static void CheckFailures()
 {
-    Throws<ArgumentException>(() => new Decision<int, string>(0, default(ImmutableArray<string>)));
-    Throws<ArgumentNullException>(() => new Decision<int, string>(0, "ok", null!));
-    Throws<ArgumentException>(() => Decision<int, string>.Reject(" "));
+    Throws<ArgumentException>(() => Decision.Accept<int, string>(0, default(ImmutableArray<string>)));
+    Throws<ArgumentNullException>(() => Decision.Accept<int, string>(0, "ok", null!));
+    Throws<ArgumentException>(() => Decision.Reject(" "));
     StateMachine<int, string, int>? machine = null;
     Decision<int, int> Decide(int state, string input)
     {
         if (input == "nested") machine!.Handle("ok");
         if (input == "throw") throw new FormatException();
         if (input == "default") return default;
-        return new(input == "validate" ? 10 : state + 1, state);
+        return Decision.Accept(input == "validate" ? 10 : state + 1, state);
     }
     bool Valid(int state)
     {
@@ -117,7 +117,7 @@ static void CheckLocal()
     var rule = new Transition<int, int>(0, (state, delta) =>
     {
         if (delta == 99) machine!.Handle(1);
-        return delta < 0 ? Decision<int>.Reject("negative") : Decision<int>.Accept(state + delta);
+        return delta < 0 ? Decision.Reject("negative") : Decision.Accept(state + delta);
     }, isValid: state => state <= 2);
     machine = rule.Start();
     Require(machine.Current.Version == 0 && machine.Current.State == 0);
@@ -139,8 +139,8 @@ static async Task CheckConcurrentInputs()
     var machine = new Transition<int, int, Notice>(0, (total, id) =>
     {
         Interlocked.Increment(ref evaluations);
-        return id % 7 == 0 ? Decision<int, Notice>.Reject("blocked")
-            : new(total + id, new Notice(id, total), new Notice(id, total + id));
+        return id % 7 == 0 ? Decision.Reject("blocked")
+            : Decision.Accept(total + id, new Notice(id, total), new Notice(id, total + id));
     }).Start();
     using var ready = new Barrier(writers);
     var timeout = TimeSpan.FromSeconds(30);
@@ -185,7 +185,7 @@ static async Task CheckConcurrentInputs()
 
 static async Task CheckPausedReceiver()
 {
-    var machine = new Transition<int, int, Payload>(0, (s, id) => new(s + 1, new Payload(id))).Start();
+    var machine = new Transition<int, int, Payload>(0, (s, id) => Decision.Accept(s + 1, new Payload(id))).Start();
     var paused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
     var timeout = TimeSpan.FromSeconds(30);

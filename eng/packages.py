@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from time import monotonic
 from xml.etree import ElementTree as ET
@@ -15,12 +16,13 @@ CORE, INV, COLL = "Immutive.StructuralView", "Immutive.Invariants", "Immutive.Va
 IMM_ID = "Immutive.Immutability"
 ROLLING_ID = "Immutive.RollingStatistics"
 PURITY_ID = "Immutive.Purity"
+STATE_MACHINES_ID = "Immutive.StateMachines"
 VC_PROJECT_URL = "https://github.com/Immutive/Immutive/tree/main/products/ValueCollections"
 VAL, EDIT = CORE + ".Validation", CORE + ".Editing"
 EXPECTED = {
     CORE: set(), INV: set(), VAL: {CORE, INV}, EDIT: {CORE, VAL},
     CORE + ".Blazor": {EDIT}, CORE + ".WinForms": {EDIT}, CORE + ".Wpf": {EDIT},
-    COLL: set(), IMM_ID: set(), ROLLING_ID: set(), PURITY_ID: set(),
+    COLL: set(), IMM_ID: set(), ROLLING_ID: set(), PURITY_ID: set(), STATE_MACHINES_ID: set(),
 }
 
 SMOKE = """
@@ -28,6 +30,7 @@ global using Immutive.Immutability;
 using System.Collections.Immutable;
 using Immutive.Invariants;
 using Immutive.RollingStatistics;
+using Immutive.StateMachines;
 using Immutive.StructuralView;
 using Immutive.ValueCollections;
 
@@ -48,6 +51,12 @@ readings.Push(10);
 counts.Push(10);
 if (readings.Push(20).SampleVariance != 50 || counts.Push(20).Mean != 15)
     throw new Exception("Unexpected rolling statistics");
+
+var counter = new Transition<int, int>(0, (state, delta) => Decision.Accept(state + delta),
+    state => state >= 0).Start();
+if (counter.Handle(2) is not { Accepted: true, State: 2, Version: 1 } ||
+    counter.Handle(-3) is not { Accepted: false, State: 2, Version: 1 })
+    throw new Exception("Unexpected state or version after a rejected event");
 
 // The counterexample in the guide concerns the value of the same list after an alias write.
 int[] a = [1];
@@ -213,12 +222,17 @@ def pack(feed, *, reviewed_floor=None, only=None):
     for name, dependencies in EXPECTED.items():
         if only is not None and name not in only:
             continue
-        root = {COLL: VC, IMM_ID: IMM, ROLLING_ID: ROLLING, PURITY_ID: PRODUCTS / "Purity"}.get(name, SV)
+        root = {COLL: VC, IMM_ID: IMM, ROLLING_ID: ROLLING, PURITY_ID: PRODUCTS / "Purity",
+                STATE_MACHINES_ID: PRODUCTS / "StateMachines"}.get(name, SV)
         project = name.removeprefix("Immutive.") if name.startswith(CORE) else name
         flags = ["-p:RepositoryUrl=https://github.com/Immutive/Immutive"]
         if name == COLL:
             flags.append("-p:PackageProjectUrl=" + VC_PROJECT_URL)
-        if name == IMM_ID:
+        if name == STATE_MACHINES_ID:
+            # The product's standalone rebuild runs outside Git. Bind this package to the integrated checkout.
+            flags.extend(["-p:EnableSourceLink=true", "-p:EnableSourceControlManagerQueries=true",
+                          "-p:ContinuousIntegrationBuild=true", "-p:PublishRepositoryUrl=true"])
+        if name in (IMM_ID, STATE_MACHINES_ID):
             stamp = subprocess.check_output(["git", "log", "-1", "--pretty=%ct"], cwd=root, text=True)
             flags.append("-p:DeterministicTimestamp=" + stamp.strip())
         if name == VAL and reviewed_floor:
@@ -259,7 +273,7 @@ def consume(folder, feed, versions):
     models = MODELS + "".join(
         f"[Immutable] sealed class Case{line} {{ public readonly {field} Data = default!; }}\n"
         for line, (field, _) in cases.items())
-    names = (CORE, INV, COLL, IMM_ID, ROLLING_ID, PURITY_ID)
+    names = (CORE, INV, COLL, IMM_ID, ROLLING_ID, PURITY_ID, STATE_MACHINES_ID)
     refs = "".join(f'<PackageReference Include="{name}" Version="[{versions[name]}]" />' for name in names)
     for sdk, tfm in (("10.0.405", "net10.0"), ("11.0.101", "net11.0")):
         client = folder / tfm
@@ -297,6 +311,10 @@ def consume(folder, feed, versions):
         run(client, "build", "--no-restore", "-c", "Release", "-tl:off", "-clp:ErrorsOnly")
         check_diagnostics(client / "compiler.sarif", cases)
         run(client, "bin/Release/" + tfm + "/Client.dll")
+
+    # Exercise the two packages together without adding Invariants to the StateMachines release.
+    subprocess.run([sys.executable, "-B", "products/StateMachines/eng/ci.py", "--integration-feed", feed.resolve()],
+                   cwd=PRODUCTS.parent, check=True)
 
 
 if __name__ == "__main__":

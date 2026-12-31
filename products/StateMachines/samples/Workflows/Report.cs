@@ -1,4 +1,5 @@
 using Immutive.StateMachines;
+using static Immutive.StateMachines.Decision;
 
 namespace Workflows;
 
@@ -17,15 +18,15 @@ internal static class Report
     {
         var source = input.Selected.Source;
         if (source.PopulationId <= 0 || source != input.Verified.Source || source.Revision <= lastRevision)
-            return Decision<int, Publication>.Reject("Use a single population and a newer snapshot.");
+            return Reject("Use a single population and a newer snapshot.");
         int a = input.Selected.Count;
         int b = input.Verified.Count;
         if (a < 0 || b < 0 || a > source.Size || b > source.Size)
-            return Decision<int, Publication>.Reject("Counts must fit the population.");
+            return Reject("Counts must fit the population.");
         int min = Math.Max(0, a - (source.Size - b));
         if (min != Math.Min(a, b))
-            return Decision<int, Publication>.Reject("Read the source rows to determine the intersection.");
-        return Decision<int, Publication>.Accept(source.Revision, new(source, min));
+            return Reject("Read the source rows to determine the intersection.");
+        return Accept(source.Revision, new Publication(source, min));
     }
 
     internal static string Render(Publication report) =>

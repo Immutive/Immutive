@@ -1,4 +1,4 @@
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
 
 /// <summary>Conclusions established outside the host after an ambiguous operation.</summary>
 public enum Resolution

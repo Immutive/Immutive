@@ -14,8 +14,9 @@ class ManualRelease(TestCase):
                         GITHUB_REF_NAME="main", RELEASE_TAG=self.tag, RELEASE_COMMIT=self.sha)
 
     def test_both_triggers_select_the_same_product(self):
-        for product in ("immutability", "structuralview", "invariants", "valuecollections", "rollingstatistics"):
-            tag = product + ("/v1.0.0-alpha.1" if product == "rollingstatistics" else "/v2.0.0-alpha.1")
+        for tag in ("immutability/v2.0.0-alpha.1", "structuralview/v2.0.0-alpha.1",
+                    "invariants/v2.0.0-alpha.1", "valuecollections/v2.0.0-alpha.1",
+                    "rollingstatistics/v1.0.0-alpha.1", "purity/v1.0.0", "statemachines/v1.0.0-rc.1"):
             manual = dict(self.env, RELEASE_TAG=tag)
             pushed = dict(self.env, GITHUB_EVENT_NAME="push", GITHUB_REF_TYPE="tag", GITHUB_REF_NAME=tag,
                           RELEASE_TAG="", RELEASE_COMMIT="")

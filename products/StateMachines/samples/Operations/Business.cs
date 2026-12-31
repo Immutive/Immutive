@@ -1,4 +1,5 @@
 using Immutive.StateMachines;
+using static Immutive.StateMachines.Decision;
 
 namespace Operations;
 
@@ -13,9 +14,9 @@ internal static class Edit
     public static Decision<Order, SaveOrder> Decide(Order state, Change input)
     {
         if (input.Revision != state.Revision)
-            return Decision<Order, SaveOrder>.Reject("stale revision");
+            return Reject("stale revision");
         if (input.Row < 0 || input.Row > 1 || input.Quantity < 0 || input.Quantity > 100)
-            return Decision<Order, SaveOrder>.Reject("invalid cell");
+            return Reject("invalid cell");
 
         var group = state.Group;
         group = input.Row == 0
@@ -24,12 +25,12 @@ internal static class Edit
         long total = group.Reserved + (long)group.First.Quantity * group.First.UnitPrice
                                     + (long)group.Second.Quantity * group.Second.UnitPrice;
         if (total > state.Limit)
-            return Decision<Order, SaveOrder>.Reject("order limit");
+            return Reject("order limit");
         if (state.Revision == int.MaxValue)
-            return Decision<Order, SaveOrder>.Reject("revision exhausted");
+            return Reject("revision exhausted");
 
         var next = state with { Group = group, Revision = state.Revision + 1 };
-        return Decision<Order, SaveOrder>.Accept(next, new SaveOrder(state.Revision, next));
+        return Accept(next, new SaveOrder(state.Revision, next));
     }
 }
 
@@ -43,12 +44,12 @@ internal static class Device
     {
         // The device still needs a physical interlock at the time of motion.
         if (!input.GuardClosed)
-            return Decision<Station, Dispense>.Reject("open guard");
+            return Reject("open guard");
         if (input.Units <= 0 || input.Units > state.Stock)
-            return Decision<Station, Dispense>.Reject("invalid quantity");
+            return Reject("invalid quantity");
 
         var next = state with { Stock = state.Stock - input.Units };
-        return Decision<Station, Dispense>.Accept(next, new Dispense(input.Units));
+        return Accept(next, new Dispense(input.Units));
     }
 }
 
@@ -61,16 +62,16 @@ internal static class Import
     public static Decision<Totals, Append> Decide(Totals state, Batch input)
     {
         if (input.Offset != state.Count)
-            return Decision<Totals, Append>.Reject("wrong offset");
+            return Reject("wrong offset");
         if (input.First < 0 || input.Second < 0 || input.Third < 0)
-            return Decision<Totals, Append>.Reject("negative reading");
+            return Reject("negative reading");
 
         long delta = (long)input.First + input.Second + input.Third;
         if (state.Count > int.MaxValue - 3 || state.Sum > long.MaxValue - delta)
-            return Decision<Totals, Append>.Reject("aggregate overflow");
+            return Reject("aggregate overflow");
 
         var next = state with { Count = state.Count + 3, Sum = state.Sum + delta };
-        return Decision<Totals, Append>.Accept(next, new Append(input.Offset, delta));
+        return Accept(next, new Append(input.Offset, delta));
     }
 }
 
@@ -86,20 +87,20 @@ internal static class Report
         var a = input.Paid;
         var b = input.Shipped;
         if (a.Revision != b.Revision || a.Revision <= state.LastPublished)
-            return Decision<Catalog, Publish>.Reject("wrong revision");
+            return Reject("wrong revision");
         if (a.PopulationId <= 0 || a.PopulationId != b.PopulationId)
-            return Decision<Catalog, Publish>.Reject("different populations");
+            return Reject("different populations");
         if (a.Population != b.Population || a.Count < 0 || b.Count < 0
             || a.Count > a.Population || b.Count > b.Population)
-            return Decision<Catalog, Publish>.Reject("invalid summaries");
+            return Reject("invalid summaries");
 
         // For two subsets of the same population, publish only a forced intersection.
         int lower = Math.Max(0, a.Count - (a.Population - b.Count));
         int upper = Math.Min(a.Count, b.Count);
         if (lower != upper)
-            return Decision<Catalog, Publish>.Reject("need source rows");
+            return Reject("need source rows");
 
         var next = state with { LastPublished = a.Revision };
-        return Decision<Catalog, Publish>.Accept(next, new Publish(a.Revision, lower));
+        return Accept(next, new Publish(a.Revision, lower));
     }
 }

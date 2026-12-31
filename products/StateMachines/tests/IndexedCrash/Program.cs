@@ -1,6 +1,7 @@
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
 
 if (args.Length != 1 || !File.Exists("crash-test")) throw new ArgumentException("Run through check.py");
 string command = args[0];
@@ -18,7 +19,7 @@ if (command is "locked" or "stale")
 
 using var journal = command == "create" ? Journal.CreateIndexed(data, witness, station, initial) : Open();
 var operation = new Operation<int, int, int>(
-    new(initial, (s, quantity) => Decision<int, int>.Accept(s - quantity, quantity), s => s >= 0),
+    new(initial, (s, quantity) => Decision.Accept(s - quantity, quantity), s => s >= 0),
     "station/v1", new(TimeSpan.Zero, null, false), Guarantee.AtMostOnce);
 var app = operation.Bind(journal, new Device(command));
 var key = new RequestKey(station, "A");

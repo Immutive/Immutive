@@ -49,9 +49,9 @@ internal static class Program
     {
         var rule = new Transition<int, Input, int>(0, (state, e) => e switch
         {
-            Input.Mark => Decision<int, int>.Reject("Marked"),
-            Input.Send => new(state, 0, 1),
-            _ => new(state)
+            Input.Mark => Decision.Reject("Marked"),
+            Input.Send => Decision.Accept(state, 0, 1),
+            _ => Decision.Accept(state)
         });
         var events = Enum.GetValues<Input>();
         // All inputs lead to one state. Remembering a refusal doubles the state space.

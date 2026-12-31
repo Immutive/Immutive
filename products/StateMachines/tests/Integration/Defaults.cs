@@ -1,11 +1,12 @@
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 
 internal static class Defaults
 {
     internal static async Task Check()
     {
         var add = new Operation<int, int, int>(
-            new(0, (s, delta) => Decision<int, int>.Accept(s + delta, delta)), "add/v1");
+            new(0, (s, delta) => Decision.Accept(s + delta, delta)), "add/v1");
         var output = new SyncOnly();
         using var journal = new OperationJournal<int, int, int>("counter", 0);
         var runner = add.Bind(journal, output);

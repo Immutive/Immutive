@@ -1,9 +1,10 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Operations;
-using Entry = Immutive.StateMachines.JournalEntry<Operations.Device.Station, Operations.Device.Release, Operations.Device.Dispense>;
-using static Immutive.StateMachines.ExecutionStatus;
+using Entry = Immutive.StateMachines.Recovery.JournalEntry<Operations.Device.Station, Operations.Device.Release, Operations.Device.Dispense>;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
 
 // A single process owns a fresh directory. The test controller kills it only
 // between file replacements. These files are not a production store.

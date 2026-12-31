@@ -1,12 +1,13 @@
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
-using Group = Immutive.StateMachines.IndependentGroup<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Group = Immutive.StateMachines.Recovery.IndependentGroup<int, int, int>;
 
 if (args.Length != 1 || !File.Exists("group-test")) throw new ArgumentException("Run through check.py");
 const string data = "group.db", witness = "protected.db";
 var initial = new Dictionary<string, int> { ["L"] = 10, ["R"] = 20 };
 var operation = new Operation<int, int, int>(
-    new(10, (stock, qty) => Decision<int, int>.Accept(stock - qty, qty), stock => stock >= 0),
+    new(10, (stock, qty) => Decision.Accept(stock - qty, qty), stock => stock >= 0),
     "release/v1", new(TimeSpan.Zero, null, false), Guarantee.AtMostOnce);
 string command = args[0];
 var port = new Device(command);

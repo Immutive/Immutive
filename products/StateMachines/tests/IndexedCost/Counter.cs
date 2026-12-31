@@ -1,8 +1,9 @@
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
-using Entry = Immutive.StateMachines.JournalEntry<int, int, int>;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
-using Store = Immutive.StateMachines.IndexedStore<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Entry = Immutive.StateMachines.Recovery.JournalEntry<int, int, int>;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
+using Store = Immutive.StateMachines.Recovery.IndexedStore<int, int, int>;
 
 internal enum Case { Confirm, Lost, Review }
 
@@ -53,8 +54,8 @@ internal abstract class Counter : IDisposable
     private sealed class Api(Journal journal, Receiver port) : Counter
     {
         private static readonly Operation<int, int, int> Operation = new(
-            new(0, (s, i) => i is 1 or -1 ? Decision<int, int>.Accept(s + i, i)
-                : Decision<int, int>.Reject("Expected a unit step"), s => s is >= 0 and <= 1000),
+            new(0, (s, i) => i is 1 or -1 ? Decision.Accept(s + i, i)
+                : Decision.Reject("Expected a unit step"), s => s is >= 0 and <= 1000),
             Definition, Bounds, Guarantee.AtMostOnce);
         private readonly BoundOperation<int, int, int> app = Operation.Bind(journal, port);
 

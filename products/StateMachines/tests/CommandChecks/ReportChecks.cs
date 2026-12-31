@@ -23,22 +23,22 @@ internal static class ReportChecks
         new(Original.Initial, (s, e) =>
         {
             if (fault == Fault.RejectAll || fault == Fault.FreezeDraft && s.Phase == Phase.Draft && e is Edit)
-                return Decision<Report, Publication>.Reject("Disabled");
+                return Decision.Reject("Disabled");
             if (fault == Fault.AcceptDuplicateReceipt && s.Phase == Phase.Published && e is Delivered d && d.Id == s.LastId)
-                return new(s);
+                return Decision.Accept(s);
             if (fault == Fault.EditInFlight && s.Phase == Phase.Publishing && e is Edit { Text: "B" })
-                return new(s with { Text = "B" });
+                return Decision.Accept(s with { Text = "B" });
             var r = Original.Step(s, fault == Fault.WrongReceipt && e is Delivered ? new Delivered(s.LastId) : e);
-            if (!r.Accepted) return Decision<Report, Publication>.Reject(r.Error!);
-            if (fault == Fault.KeepApproval && e is Edit) return new(r.State with { Phase = s.Phase });
+            if (!r.Accepted) return Decision.Reject(r.Error!);
+            if (fault == Fault.KeepApproval && e is Edit) return Decision.Accept(r.State with { Phase = s.Phase });
             if (r.Commands is [var c])
             {
-                if (fault == Fault.NoCommand) return new(r.State);
-                if (fault == Fault.Duplicate) return new(r.State, c, c);
-                if (fault == Fault.WrongDestination) return new(r.State, c with { Destination = "other" });
-                if (fault == Fault.StaleText) return new(r.State, c with { Text = "A" });
+                if (fault == Fault.NoCommand) return Decision.Accept(r.State);
+                if (fault == Fault.Duplicate) return Decision.Accept(r.State, c, c);
+                if (fault == Fault.WrongDestination) return Decision.Accept(r.State, c with { Destination = "other" });
+                if (fault == Fault.StaleText) return Decision.Accept(r.State, c with { Text = "A" });
             }
-            return new(r.State, r.Commands);
+            return Decision.Accept(r.State, r.Commands);
         });
 
     private static bool Complete(Report state) => state.Phase == Phase.Published;
@@ -121,12 +121,12 @@ internal static class ReportChecks
     {
         var system = new Transition<(Report Report, long Pending), ReportEvent>((rule.Initial, 0), (s, e) =>
         {
-            if (e is Lost && allowLoss) return Decision<(Report, long)>.Accept((s.Report, 0));
-            if (e is Delivered d && d.Id != s.Pending) return Decision<(Report, long)>.Reject("No reply");
+            if (e is Lost && allowLoss) return Decision.Accept((s.Report, 0L));
+            if (e is Delivered d && d.Id != s.Pending) return Decision.Reject("No reply");
             var step = rule.Step(s.Report, e);
-            if (!step.Accepted) return Decision<(Report, long)>.Reject(step.Error!);
+            if (!step.Accepted) return Decision.Reject(step.Error!);
             long pending = step.Commands.IsEmpty ? 0 : step.Commands.Single().Id;
-            return Decision<(Report, long)>.Accept((step.State, pending));
+            return Decision.Accept((step.State, pending));
         });
         return system.Explore([.. Events, new Lost()], maxStates: 32)
             .CanReachFromEveryState(s => Complete(s.Report)).Verdict;

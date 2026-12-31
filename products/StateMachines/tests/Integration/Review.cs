@@ -1,6 +1,7 @@
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
-using Entry = Immutive.StateMachines.JournalEntry<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Entry = Immutive.StateMachines.Recovery.JournalEntry<int, int, int>;
 
 internal static class Review
 {
@@ -15,7 +16,7 @@ internal static class Review
             var evidence = new ResolutionEvidence(key, 0, outcome, "service ticket 42");
             var endpoint = new Port();
             var operation = new Operation<int, int, int>(
-                new(8, (s, i) => Decision<int, int>.Accept(s - i, i), s => s >= 0),
+                new(8, (s, i) => Decision.Accept(s - i, i), s => s >= 0),
                 "stock/v1", new(TimeSpan.FromMinutes(1), TimeSpan.Zero, true), Guarantee.AtMostOnce);
             using (var journal = new OperationJournal<int, int, int>("device", 8, saved.Add))
             {
@@ -72,9 +73,9 @@ internal static class Review
     {
         var transition = new Transition<int, int, int>(0, (s, n) => n switch
         {
-            0 => new(s + 1),
-            1 => new(s + 1, 7),
-            _ => new(s + 1, 7, 9)
+            0 => Decision.Accept(s + 1),
+            1 => Decision.Accept(s + 1, 7),
+            _ => Decision.Accept(s + 1, 7, 9)
         });
         var operation = new Operation<int, int, int>(transition, "single");
         List<Entry> log = [];
@@ -96,7 +97,7 @@ internal static class Review
     private static void CheckDifferentPolicies()
     {
         var machine = new Transition<int, int, int>(0,
-            (s, i) => Decision<int, int>.Accept(s + i, i), s => s >= 0);
+            (s, i) => Decision.Accept(s + i, i), s => s >= 0);
         var policy = new Assumptions(TimeSpan.FromMinutes(1), TimeSpan.Zero, true);
         var first = new Operation<int, int, int>(machine, "count", policy, Guarantee.AtMostOnce);
         var second = new Operation<int, int, int>(machine, "count",

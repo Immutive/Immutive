@@ -1,14 +1,15 @@
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
 using static System.TimeSpan;
-using Entry = Immutive.StateMachines.JournalEntry<int, int, int>;
+using Entry = Immutive.StateMachines.Recovery.JournalEntry<int, int, int>;
 
 // The receiver can dispense the last unit. Only the owner enforces inventory.
 // Different request IDs are distinct operations even on a deduplicating receiver.
 internal static class Program
 {
     private static Operation<int, int, int> Define(Assumptions bounds) =>
-        new(new(1, (stock, units) => Decision<int, int>.Accept(stock - units, units), stock => stock >= 0),
+        new(new(1, (stock, units) => Decision.Accept(stock - units, units), stock => stock >= 0),
             "stock/1", bounds, Guarantee.AtMostOnce);
 
     private enum Command { A, B, LoseA, LoseB, DropA, DropB, ResumeA, ResumeB, Expire, Restart }

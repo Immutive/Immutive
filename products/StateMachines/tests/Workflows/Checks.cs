@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
 
 namespace Workflows;
 

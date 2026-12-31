@@ -1,4 +1,15 @@
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
+
+/// <summary>Attach recovery requirements to a transition without repeating its three types.</summary>
+public static class OperationExtensions
+{
+    /// <summary>Every acceptance must issue one command. No journal is opened and no command is sent.</summary>
+    public static Operation<TState, TEvent, TCommand> AsOperation<TState, TEvent, TCommand>(
+        this Transition<TState, TEvent, TCommand> transition, string definition,
+        Assumptions assumptions = default, Guarantee guarantee = Guarantee.AtMostOnce)
+        where TState : notnull where TEvent : notnull where TCommand : notnull =>
+        new(transition, definition, assumptions, guarantee);
+}
 
 /// <summary>One reusable business rule and the conditions under which a lost reply can be retried.</summary>
 public sealed class Operation<TState, TInput, TEffect>

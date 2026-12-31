@@ -30,7 +30,7 @@ Purity の[安定版](https://immutive.github.io/Immutive/Purity/ja/)と[開発�
 |---|---|
 | Pull request | 影響を受ける製品サイトを生成・検査。対象がなければ省略。公開なし。 |
 | Push to main | 前回の保存以降の変更も含めて対象を判定。生成が必要な場合に限り検査後に配信。 |
-| 週次、日曜 04:40 JST（土曜 19:40 UTC） | 全製品のガイドと11パッケージを再生成。混合版、候補の品質報告、製品別の復旧を検査し、リリースの予行を実施。配信とブランチ更新はなし。 |
+| 週次、日曜 04:40 JST（土曜 19:40 UTC） | 全製品のガイドと12パッケージを再生成。混合版、候補の品質報告、製品別の復旧を検査し、リリースの予行を実施。配信とブランチ更新はなし。 |
 | `workflow_dispatch` on main | 現在の main と公開版一覧から全製品のガイドを再生成し、検査後に配信。週次のパッケージ統合試験は別途実施。 |
 | [Product tag release](../.github/workflows/release-route.yml) からの通知（手動実行・製品タグの push） | 公開後に添付を再取得して照合し、`repository_dispatch` の `product-release-verified` を送信。main で公開版一覧とタグを再取得し、全サイトを再生成。製品タグは該当する固定版の生成元。 |
 | GitHub Release `published` | [通知](../.github/workflows/pages-release.yml)の成功を `workflow_run` で受けて main から全サイトを再生成。 |

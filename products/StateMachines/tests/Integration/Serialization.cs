@@ -1,7 +1,8 @@
 using System.Text.Json.Serialization;
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Operations;
-using Journal = Immutive.StateMachines.OperationJournal<Operations.Edit.Order, Operations.Edit.Change, Operations.Edit.SaveOrder>;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<Operations.Edit.Order, Operations.Edit.Change, Operations.Edit.SaveOrder>;
 
 internal static class Serialization
 {

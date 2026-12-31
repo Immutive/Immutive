@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Immutive.StateMachines;
+using static Immutive.StateMachines.Decision;
 
 namespace Workflows;
 
@@ -50,16 +51,16 @@ internal static class Grid
     {
         var teams = plan.Teams.Values;
         int t = teams.FindIndex(team => team.Id == edit.Team);
-        if (t < 0) return Decision<Plan, Plan>.Reject("Unknown team.");
+        if (t < 0) return Reject("Unknown team.");
         var jobs = teams[t].Jobs.Values;
         int j = jobs.FindIndex(job => job.Id == edit.Job);
-        if (j < 0 || edit.Units < 0) return Decision<Plan, Plan>.Reject("Unknown job or negative units.");
+        if (j < 0 || edit.Units < 0) return Reject("Unknown job or negative units.");
 
         // Copy the edited path only. The invariant checks both levels before any export.
         var job = jobs[j] with { Units = edit.Units };
         var team = teams[t] with { Jobs = new(jobs.SetItem(j, job)) };
         var next = plan with { Teams = new(teams.SetItem(t, team)) };
-        return Decision<Plan, Plan>.Accept(next, next);
+        return Accept(next, next);
     }
 
     internal static string Render(Plan plan) =>

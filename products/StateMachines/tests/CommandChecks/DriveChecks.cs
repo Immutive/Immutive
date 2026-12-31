@@ -23,15 +23,15 @@ internal static class DriveChecks
         new(initial ?? DriveControl.Rules.Initial, (s, e) =>
         {
             // Bound the experiment to two recorded trips. Ignored emergencies do not count.
-            if (e is Emergency && s.Trip >= 2) return Decision<Drive, MotorCommand>.Reject("Trip bound");
+            if (e is Emergency && s.Trip >= 2) return Decision.Reject("Trip bound");
             if (fault == Fault.IgnoreIdleEmergency && e is Emergency && s.Mode == Mode.Idle)
-                return Decision<Drive, MotorCommand>.Reject("Ignored");
+                return Decision.Reject("Ignored");
             if (fault == Fault.IgnoreTicket && e is Started) e = new Started(s.Ticket);
             if (fault == Fault.IgnoreStopTicket && e is Stopped) e = new Stopped(s.Ticket);
             if (fault == Fault.IgnoreTrip && e is Reset) e = new Reset(s.Trip);
             var r = DriveControl.Rules.Step(s, e);
-            if (fault == Fault.MissingStop && s.Mode == Mode.Running && e is Emergency) return new(r.State);
-            return r.Accepted ? new(r.State, r.Commands) : Decision<Drive, MotorCommand>.Reject(r.Error!);
+            if (fault == Fault.MissingStop && s.Mode == Mode.Running && e is Emergency) return Decision.Accept(r.State);
+            return r.Accepted ? Decision.Accept(r.State, r.Commands) : Decision.Reject(r.Error!);
         });
 
     private static bool Latched(Drive s) => s.Mode == Mode.Latched;

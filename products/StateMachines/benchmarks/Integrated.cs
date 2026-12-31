@@ -1,8 +1,9 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Immutive.StateMachines;
-using Entry = Immutive.StateMachines.JournalEntry<int, Command, Delta>;
-using Result = (Immutive.StateMachines.ExecutionStatus Status, int State);
+using Immutive.StateMachines.Recovery;
+using Entry = Immutive.StateMachines.Recovery.JournalEntry<int, Command, Delta>;
+using Result = (Immutive.StateMachines.Recovery.ExecutionStatus Status, int State);
 
 /// <summary>Fresh in-memory journals. Both paths keep every receipt until the stream ends.</summary>
 internal static class Integrated
@@ -23,9 +24,9 @@ internal static class Integrated
 
     private static Decision<int, Delta> Decide(int state, Command input)
     {
-        if (input == Command.Cancel) return Decision<int, Delta>.Reject("cancelled");
+        if (input == Command.Cancel) return Decision.Reject("cancelled");
         int next = Rule.Next(state, input);
-        return Decision<int, Delta>.Accept(next, new Delta(next - state));
+        return Decision.Accept(next, new Delta(next - state));
     }
 
     private static Operation<int, Command, Delta> Define() =>

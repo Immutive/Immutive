@@ -1,10 +1,11 @@
 using Immutive.StateMachines;
-using Journal = Immutive.StateMachines.OperationJournal<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<int, int, int>;
 
 // Two independent counters have no shared limit or external ordering requirement.
 // Start one attempt per owner. A real host must also bound the number of active owners.
 var increment = new Operation<int, int, int>(
-    new(0, (n, delta) => Decision<int, int>.Accept(checked(n + delta), delta)), "add/v1");
+    new(0, (n, delta) => Decision.Accept(checked(n + delta), delta)), "add/v1");
 using var west = new Journal("west", 0);
 using var east = new Journal("east", 0);
 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));

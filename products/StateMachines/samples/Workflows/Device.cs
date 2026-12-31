@@ -1,5 +1,6 @@
 using System.Text;
 using Immutive.StateMachines;
+using static Immutive.StateMachines.Decision;
 
 namespace Workflows;
 
@@ -16,9 +17,9 @@ internal static class Device
     private static Decision<Axis, Motion> Plan(Axis axis, Move move)
     {
         if (!move.GuardClosed || move.Speed is < 1 or > 25)
-            return Decision<Axis, Motion>.Reject("Close the guard and choose speed 1 through 25.");
-        return Decision<Axis, Motion>.Accept(axis with { Position = move.Target },
-            new(axis.Position, move.Target, move.Speed));
+            return Reject("Close the guard and choose speed 1 through 25.");
+        return Accept(axis with { Position = move.Target },
+            new Motion(axis.Position, move.Target, move.Speed));
     }
 
     internal static string Simulate(Motion motion)

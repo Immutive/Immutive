@@ -1,6 +1,6 @@
 using Immutive.StateMachines;
 using Immutive.StateMachines.Verification;
-using static Immutive.StateMachines.Decision<Phase>;
+using static Immutive.StateMachines.Decision;
 using static Immutive.StateMachines.Verification.Verdict;
 
 var report = new Transition<Phase, Event>(Phase.Draft, Decide);

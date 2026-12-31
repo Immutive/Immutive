@@ -7,7 +7,7 @@ using System.Runtime.CompilerServices;
 [assembly: InternalsVisibleTo("GroupCost")]
 [assembly: InternalsVisibleTo("GroupEdges")]
 
-namespace Immutive.StateMachines;
+namespace Immutive.StateMachines.Recovery;
 
 public sealed partial class OperationJournal<TState, TInput, TEffect>
     where TState : notnull where TInput : notnull where TEffect : notnull

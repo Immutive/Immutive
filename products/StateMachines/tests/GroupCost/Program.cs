@@ -2,12 +2,13 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using Immutive.StateMachines;
-using Group = Immutive.StateMachines.IndependentGroup<int, int, int>;
+using Immutive.StateMachines.Recovery;
+using Group = Immutive.StateMachines.Recovery.IndependentGroup<int, int, int>;
 
 internal static class Program
 {
     private static readonly Operation<int, int, int> Increment = new(
-        new(0, (state, delta) => Decision<int, int>.Accept(state + delta, delta), s => s >= 0),
+        new(0, (state, delta) => Decision.Accept(state + delta, delta), s => s >= 0),
         "increment/v1", new(TimeSpan.Zero, null, false), Guarantee.AtMostOnce);
 
     private static void Require(bool valid, [CallerArgumentExpression(nameof(valid))] string? message = null)

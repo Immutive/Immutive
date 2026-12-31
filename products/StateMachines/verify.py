@@ -20,6 +20,7 @@ NAME = "Immutive.StateMachines"
 VERSION = ET.parse(ROOT / "Directory.Build.props").findtext("PropertyGroup/StateMachinesVersion")
 FILE = f"{NAME}.{VERSION}.nupkg"
 DLL = f"{NAME}.dll"
+UPGRADES = ("0.1.0-beta.1", "0.1.0-rc.3", "0.1.0-rc.4")
 DOCS = ("README.md", "README.ja.md")
 GUIDES = (*DOCS, "API.md", "API.ja.md", "PERFORMANCE.md", "PERFORMANCE.ja.md")
 os.environ.update(DOTNET_NOLOGO="1", DOTNET_CLI_TELEMETRY_OPTOUT="1", DOTNET_CLI_UI_LANGUAGE="en")
@@ -97,6 +98,11 @@ def check_readmes(path, package, binary):
     for text in texts:
         check(f'dotnet add package {NAME} --version "[{VERSION}]" --source' in text and FILE in text,
               "Installation instructions name a different package")
+        upgrade, = (line for line in text.splitlines() if "--upgrade-from" in line)
+        check(all(version in upgrade for version in UPGRADES) and VERSION not in upgrade,
+              "The migration instructions must use supported writer versions")
+    for api in ("API.md", "API.ja.md"):
+        check(UPGRADES[-1] in (ROOT / api).read_text(encoding="utf-8"), "Missing migration from the last candidate")
     blocks = [re.findall(r"```(\w+)\n(.*?)\n```", text, re.S) for text in texts]
     check(blocks[0] == blocks[1], "README code or output differs by language")
     examples = [body for lang, body in blocks[0] if lang == "csharp"]
@@ -142,9 +148,9 @@ def check_readmes(path, package, binary):
 
     # In the last, previously successful project, change only the types of the event and command.
     (caller / "Program.cs").write_text('''using Immutive.StateMachines;
-var m = new Transition<int, int>(0, (s, i) => Decision<int>.Accept(s + i));
+var m = new Transition<int, int>(0, (s, i) => Decision.Accept(s + i));
 m.Start().Handle("invalid");
-Decision<int, string>.Accept(1, 42);
+var wrong = Decision.Accept<int, string>(1, 42);
 ''', encoding="utf-8")
     failure = subprocess.run(["dotnet", "build", "--no-restore", "-c", "Release", "-v", "quiet"],
                              cwd=caller, text=True, capture_output=True, timeout=180)
@@ -188,14 +194,15 @@ def check_upgrade(work, previous, binary, rebuilt):
     with ZipFile(previous) as archive:
         metadata = ET.fromstring(archive.read(NAME + ".nuspec")).find("{*}metadata")
         version = metadata.findtext("{*}version")
-        check(metadata.findtext("{*}id") == NAME and version in {"0.1.0-beta.1", "0.1.0-rc.3"},
-              f"Expected {NAME} beta.1 or rc.3")
+        check(metadata.findtext("{*}id") == NAME and version in UPGRADES,
+              f"Expected {NAME} beta.1, rc.3 or rc.4")
         original = archive.read(f"lib/net10.0/{DLL}")
     check(original != binary, "Both package versions have identical assemblies")
     shutil.copyfile(previous, work / "packages" / f"{NAME}.{version}.nupkg")
     caller = work / "old-client"
     shutil.copytree(work / "tests/Upgrade", caller, ignore=shutil.ignore_patterns("bin", "obj"))
-    old = build(caller, "Upgrade", original, f"-p:StateMachinesVersion={version}", "-p:DefineConstants=LEGACY")
+    symbol = "RC4" if version == "0.1.0-rc.4" else "LEGACY"
+    old = build(caller, "Upgrade", original, f"-p:StateMachinesVersion={version}", f"-p:DefineConstants={symbol}")
     stores = ["file", "indexed"] if sys.platform.startswith("linux") else ["file"]
     for store in stores:
         target = work / f"upgrade-{store}"
@@ -239,13 +246,17 @@ def measure(folder, dll):
 
 def main():
     args = argparse.ArgumentParser(description=__doc__)
+    args.add_argument("--rebuild-only", action="store_true",
+                      help="Only compare isolated source builds when the consumer tests run separately")
     args.add_argument("--package", type=Path, help="Use this local .nupkg instead of building one")
     args.add_argument("--output", type=Path, help="Copy the verified package into this folder")
-    args.add_argument("--upgrade-from", type=Path, help="Also run a trusted local beta.1 or rc.3 writer and the migrated client")
+    args.add_argument("--upgrade-from", type=Path, help="Also run a trusted local beta.1, rc.3 or rc.4 writer and the migrated client")
     args.add_argument("--measure", type=Path, help="Write benchmark samples and medians to this folder")
     args.add_argument("--z3", help="Also check symbolic claims and all exported replay decisions with Z3")
     args.add_argument("--repo", type=Path, help="Also check the samples with the analyzers in this Immutive checkout")
     options = args.parse_args()
+    if options.rebuild_only and any(value for key, value in vars(options).items() if key != "rebuild_only"):
+        args.error("--rebuild-only cannot be combined with package or consumer checks")
     if options.measure and not sys.platform.startswith("linux"):
         args.error("Storage benchmarks require Linux and SQLite.")
     with TemporaryDirectory() as temp:
@@ -272,6 +283,8 @@ def main():
         binary = inspect_package(package)
         if options.package is None:
             check_rebuild(work, package, binary)
+            if options.rebuild_only:
+                return
         check_readmes(work.parent / "standalone", package, binary)
         check_unpacked(work.parent / "unpacked", package, binary)
         upgraded = build(work / "tests/Upgrade", "Upgrade", binary)

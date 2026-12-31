@@ -1,10 +1,11 @@
 using Immutive.StateMachines;
-using static Immutive.StateMachines.ExecutionStatus;
-using Group = Immutive.StateMachines.IndependentGroup<int, int, int>;
-using Request = Immutive.StateMachines.Submission<int>;
+using Immutive.StateMachines.Recovery;
+using static Immutive.StateMachines.Recovery.ExecutionStatus;
+using Group = Immutive.StateMachines.Recovery.IndependentGroup<int, int, int>;
+using Request = Immutive.StateMachines.Recovery.Submission<int>;
 
 var folder = Directory.CreateTempSubdirectory();
-var op = new Operation<int, int, int>(new(0, (s, i) => Decision<int, int>.Accept(s + i, i),
+var op = new Operation<int, int, int>(new(0, (s, i) => Decision.Accept(s + i, i),
     s => s >= 0), "count/v1", new(TimeSpan.Zero, null, false), Guarantee.AtMostOnce);
 var initial = new Dictionary<string, int> { ["a"] = 0, ["b"] = 5, ["c"] = 7 };
 var port = new Port();

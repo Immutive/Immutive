@@ -1,11 +1,11 @@
 using Immutive.StateMachines;
+using Immutive.StateMachines.Recovery;
 using Operations;
-using Journal = Immutive.StateMachines.OperationJournal<Operations.Edit.Order, Operations.Edit.Change, Operations.Edit.SaveOrder>;
+using Journal = Immutive.StateMachines.Recovery.OperationJournal<Operations.Edit.Order, Operations.Edit.Change, Operations.Edit.SaveOrder>;
 
 var initial = new Edit.Order(4, 50, new(5, new(2, 10), new(1, 5)));
 var edit = new Operation<Edit.Order, Edit.Change, Edit.SaveOrder>(
-    new(initial, Edit.Decide), "edit/v1",
-    new Assumptions(TimeSpan.Zero, null, false), Guarantee.AtMostOnce);
+    new(initial, Edit.Decide), "edit/v1");
 var receiver = new OrderService(initial);
 var demo = Directory.CreateTempSubdirectory();
 var data = Path.Join(demo.FullName, "orders.db");
