@@ -12,7 +12,7 @@ from urllib.parse import urljoin, urlsplit
 from playwright.sync_api import expect, sync_playwright
 
 from assemble import Links, PRODUCTS, entry_routes, read, report_targets, verify
-from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, development, has_sv, prefix, stage as channel
+from catalog import PROJECT, PROJECT_SV, QUALITY_POLICY, development, guide_index, has_sv, prefix, stage as channel
 from live import PROJECT_URL
 from status_browser import check_status
 from factory_browser import check_factory
@@ -177,6 +177,16 @@ def check_portal(page, base, root, lang, screens):
     expect(page.locator("#development")).to_be_in_viewport()
     expect(page.locator(".development nav a")).to_have_text(list(PRODUCTS))
     expect(page.locator(".projects article")).to_have_count(len(development(lang)))
+    for name in development(lang):
+        path = name + "/next/" + locale
+        guide = page.locator(f".projects article[id='{name}'] a").first
+        expect(guide).to_have_js_property("href", base + path)
+        guide.click()
+        check_versions(page, root, base, name, lang)
+        check_page(page, lang, screens if name == "Axes" else None, name)
+        alternate = base + name + "/next/" + ("" if locale else "ja/")
+        expect(page.locator("#locale-switch")).to_have_js_property("href", alternate)
+        page.goto(home + "#development")
     page.goto(home)
     if (root / "examples/configuration-editor/index.html").is_file():
         check_examples(page, base, home, lang, screens)
@@ -471,7 +481,8 @@ def check_search(page, base, root, lang, screens):
     for name, kind in (("Axes", "dev"), ("RollingStatistics", "preview")):
         query.fill(name)
         stage.select_option(kind)
-        expect(hits.first).to_have_attribute("href", home + "#" + name)
+        target = home + "#" + name if kind == "preview" else base + name + "/next/" + locale
+        expect(hits.first).to_have_attribute("href", target)
     query.fill("PURE001")
     versions = read(root / "Purity/versions.json")["versions"]
     for kind in {channel(version) for version in versions}:
@@ -593,9 +604,10 @@ def check_round_trip(page, base, root, lang, screens):
 
 
 def check_aliases(page, base, root):
-    for product in PRODUCTS[1:]:
+    guides = guide_index()
+    for product in (*PRODUCTS[1:], *guides):
         version = read(root / product / "versions.json")["versions"][0]
-        for route in entry_routes(product):
+        for route in entry_routes(product, guides.get(product)):
             suffix = route + "?source=entry#main"
             page.goto(base + product + "/" + suffix, wait_until="commit")
             expect(page).to_have_url(base + product + "/" + prefix(version) + suffix)

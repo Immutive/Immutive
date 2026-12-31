@@ -13,6 +13,8 @@ else:
 
 SV, INV, VC, IMM, PURITY = SITES = ("StructuralView", "Invariants", "ValueCollections", "Immutability", "Purity")
 ALL = frozenset(SITES)
+# Guides are assembled with the shared portal even when all versioned trees are reusable.
+GUIDES = "guides"
 # No Pages build reads these standalone experiments.
 # Keep new directories and the applications themselves on the full-build path.
 RESEARCH = tuple(f"docs/experiments/{name}/" for name in (
@@ -34,14 +36,19 @@ def affected(pairs):
         if path.startswith(("products/StateMachines/src/", "products/StateMachines/samples/Workflows/",
                             "products/StateMachines/Directory.Build.")):
             return ALL
-        # These products have their own checks and no published site.
+        root, _, sub = path.partition("/")
+        name, _, item = sub.partition("/")
+        if root == "products" and name not in ALL and item.endswith(".md") and item != "AGENTS.md":
+            if item == "README.md" and status != "M":
+                return ALL  # Membership can change the product menu on every development page.
+            sites.add(GUIDES)
+            continue
+        # Implementation-only changes here have their own product checks.
         if documentation(path) or path.startswith(RESEARCH) or path.startswith(
                 ("checks/Immutability/", "products/RollingStatistics/", "checks/Purity/",
                  "checks/Optimize/", "products/Optimize/", "products/StateMachines/", "products/Memoization/",
                  "products/Interning/", "products/Axes/")):
             continue
-        root, _, sub = path.partition("/")
-        name, _, item = sub.partition("/")
         if root != "products" or name not in ALL or not item:
             return ALL
         if name == SV:

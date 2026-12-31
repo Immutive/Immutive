@@ -71,25 +71,27 @@ def development(lang, choices):
     ja = lang == "ja"
     title = "開発版を試す" if ja else "Try development builds"
     heading = "開発中の製品" if ja else "Libraries in development"
-    readme = "README.ja.md" if ja else "README.md"
+    locale = "ja/" if ja else ""
+    rel = "../" if ja else ""
     links = [link(url, name) for name, versions in choices.items() for url, version in versions if version == "next"]
     entries = []
+    guides = catalog.guide_index()
     for name, (status, purpose, detail) in catalog.development(lang).items():
-        guide = catalog.SOURCES + name + "/" + readme
+        guide = rel + name + "/next/" + locale
         actions = link(guide, "導入手順" if ja else "Get started", True)
         if name == "RollingStatistics":
             release = catalog.REPO + "/releases/tag/rollingstatistics/v" + catalog.ROLLING_PREVIEW
             actions += link(release, "配布物" if ja else "Downloads", True)
-        elif name == "StateMachines":
-            actions += link(catalog.SOURCES + name + "/samples/Workflows/" + readme,
+        if "workflows/" in guides[name]:
+            actions += link(guide + "workflows/",
                             "実行例" if ja else "Examples", True)
         entries.append(f"""<article id="{name}" tabindex="-1">
 <h3>{name} <span class="badge">{status}</span></h3>
-<p><strong>{purpose}</strong><br>{detail}</p><div class="start-links">{actions}</div></article>""")
+<p><strong>{escape(purpose)}</strong><br>{escape(detail)}</p><div class="start-links">{actions}</div></article>""")
     note = ("main の内容は安定版と異なることがあります。各製品の開発版のガイドを直接開けます。" if ja else
             "Open each library’s guide for main. Features may differ from stable releases.")
-    intro = ("ソースから試す手順と公開プレビューの入手先を GitHub で案内しています。" if ja else
-             "Follow the guides on GitHub to build from source or download a public preview.")
+    intro = ("各製品のガイドで使い方と制約を確認できます。配布物がある場合は入手先も案内します。" if ja else
+             "Read each guide for examples and limitations. Download links appear where a package is available.")
     return f"""<section class="chooser development" aria-labelledby="development">
 <h2 id="development">{title}</h2><p>{note}</p>
 <nav class="start-links" aria-label="{title}">{"".join(links)}</nav>
@@ -115,7 +117,11 @@ def start(lang, home, other, info, products, demo, choices, apps, report_ids):
     archive = link("reports/", t("パッケージ別の品質評価報告書", "Package quality reports")) if report_ids is not None else ""
     combine = t("各製品は単独でも使えます。注文管理なら、Immutability で注文の型の不変性を守り、Invariants で数量を正の値に制限できます。明細の比較には ValueCollections、変更点の表示には StructuralView を使えます。Purity は料金計算が現在の時刻に依存すると知らせます。",
                 "Use each library on its own or combine them. For orders, Immutability checks the order type, Invariants keeps quantities positive, ValueCollections compares line items and StructuralView shows what changed. Purity flags fee calculations that depend on the current time.")
-    return f"""{header(lang, home, other, products=products, playground=demo)}
+    ja = lang == "ja"
+    menu = products.copy()
+    menu.update({name: ("../" if ja else "") + name + "/next/" + ("ja/" if ja else "")
+                 for name in catalog.guide_index()})
+    return f"""{header(lang, home, other, products=menu, playground=demo)}
 <main class="wrap portal" id="main" tabindex="-1">
 <section class="hero">
 <div><h1>{heading}</h1><p>{intro}</p>

@@ -54,11 +54,64 @@ class SiteTests(unittest.TestCase):
         write(folder / report, "Candidate")
         return folder, report
 
-    def test_preview_accepts_package_without_a_product_site(self):
+    def test_new_product_without_a_dedicated_generator(self):
+        import catalog
+        products = self.path / "products"
+        new = products / "Example"
+        for suffix, title in ((".md", "Use a value"), (".ja.md", "値を使う")):
+            write(new / ("README" + suffix), f"# Example\n{title} here.\n\n## {title}\n"
+                  "```csharp\nvar n = 2;\n\nConsole.Write(n);\n```\n\n<script>ignore()</script>\n")
+        write(new / "internal.md", "Internal notes")
+        with patch.object(catalog, "PRODUCT_ROOT", products):
+            assemble.build(self.initial)
+        for lang, prefix, title in (("ja", "ja/", "値を使う"), ("en", "", "Use a value")):
+            page = f"Example/next/{prefix}"
+            html = (self.initial / page / "index.html").read_text(encoding="utf-8")
+            self.assertIn(f"<p>{title} here.</p>", html)
+            self.assertIn('id="use-a-value"', html)
+            self.assertNotIn("<script>ignore()", html)
+            self.assertNotIn("Internal notes", html)
+            self.assertIn(page, (self.initial / prefix / "index.html").read_text(encoding="utf-8"))
+            rows = assemble.read(self.initial / f"catalog.{lang}.json")
+            self.assertIn(page, [row[3] for row in rows if row[2] == "dev"])
+            self.assertTrue((self.initial / "Example" / prefix / "index.html").exists())
+
+    def test_missing_guide_is_an_actionable_error(self):
+        import catalog
+        products = self.path / "products"
+        write(products / "Example/README.md", "# Example")
+        with patch.object(catalog, "PRODUCT_ROOT", products), self.assertRaisesRegex(ValueError, "Example/README.ja.md"):
+            assemble.build(self.initial)
+        self.assertFalse(self.initial.exists())
+
+    def test_guide_documents_must_be_local_and_paired(self):
+        import catalog
+        products = self.path / "products"
+        new = products / "Example"
+        write(new / "README.md", "Read me.")
+        write(new / "README.ja.md", "使い方。")
+        write(new / "API.md", "Methods.")
+        with patch.object(catalog, "PRODUCT_ROOT", products):
+            with self.assertRaisesRegex(ValueError, "Example/API.ja.md"):
+                catalog.guide_index()
+            (new / "API.ja.md").symlink_to(new / "README.ja.md")
+            with self.assertRaisesRegex(ValueError, "Example/API.ja.md"):
+                catalog.guide_index()
+
+    def test_partial_recovery_preserves_unrelated_guide_content(self):
+        import guides
+        assemble.build(self.initial)
+        other = self.path / "recovered"
+        with patch.object(guides, "render", side_effect=AssertionError("Must retain snapshot guides")):
+            assemble.build(other, previous=self.initial, product="Immutability")
+        self.assertEqual(assemble.inventory(self.initial / "Axes"), assemble.inventory(other / "Axes"))
+
+    def test_preview_keeps_the_candidate_separate_from_a_development_guide(self):
         folder, report = self.quality(package="Immutive.RollingStatistics")
         assemble.build(self.initial, quality=folder)
         self.assertTrue((self.initial / "quality" / report).is_file())
-        self.assertFalse((self.initial / "RollingStatistics").exists())
+        self.assertTrue((self.initial / "RollingStatistics/next/ja/index.html").is_file())
+        self.assertIsNone(assemble.read(self.initial / "RollingStatistics/versions.json")["latest"])
 
     def test_bilingual_preview_without_archive(self):
         assemble.build(self.initial)
