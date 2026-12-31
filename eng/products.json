@@ -50,8 +50,8 @@
       "packages": ["Immutive.Optimize"],
       "dependsOn": []
     },
-    "axes": {
-      "root": "products/Axes",
+    "semanticcollections": {
+      "root": "products/SemanticCollections",
       "tagPrefix": null,
       "packages": [],
       "dependsOn": []

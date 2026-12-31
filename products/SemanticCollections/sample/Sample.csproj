@@ -7,6 +7,8 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../src/Immutive.Axes/Immutive.Axes.csproj" />
+    <Compile Remove="Queries/**/*.cs" />
+    <ProjectReference Include="Queries/Queries.csproj" />
+    <ProjectReference Include="../src/Immutive.SemanticCollections/Immutive.SemanticCollections.csproj" />
   </ItemGroup>
 </Project>

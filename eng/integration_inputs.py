@@ -47,7 +47,7 @@ def affected(pairs):
         if documentation(path) or path.startswith(RESEARCH) or path.startswith(
                 ("checks/Immutability/", "products/RollingStatistics/", "checks/Purity/",
                  "checks/Optimize/", "products/Optimize/", "products/StateMachines/", "products/Memoization/",
-                 "products/Interning/", "products/Axes/")):
+                 "products/Interning/", "products/SemanticCollections/")):
             continue
         if root != "products" or name not in ALL or not item:
             return ALL

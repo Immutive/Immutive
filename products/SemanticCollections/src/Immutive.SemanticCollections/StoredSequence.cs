@@ -1,19 +1,19 @@
-namespace Immutive.Axes;
+namespace Immutive.SemanticCollections;
 
-/// <summary>A validated snapshot of ordered coordinates, with no spacing assumption.</summary>
-public sealed class SampledAxis : OrderedAxis
+/// <summary>A validated snapshot of ordered values, with no spacing assumption.</summary>
+public sealed class StoredSequence : SortedSequence
 {
     private readonly double[] data;
     private readonly int offset;
 
-    /// <summary>Whether the axis permits equal adjacent coordinates on construction and updates.</summary>
+    /// <summary>Whether the sequence permits equal adjacent values on construction and updates.</summary>
     public bool AllowDuplicates { get; }
 
     /// <summary>Copies first, then checks finiteness and order. Never sorts or rounds the input.</summary>
-    public static SampledAxis Copy(ReadOnlySpan<double> values, bool descending = false, bool allowDuplicates = false) =>
+    public static StoredSequence Copy(ReadOnlySpan<double> values, bool descending = false, bool allowDuplicates = false) =>
         new(values, descending, allowDuplicates);
 
-    private SampledAxis(ReadOnlySpan<double> values, bool descending, bool allowDuplicates)
+    private StoredSequence(ReadOnlySpan<double> values, bool descending, bool allowDuplicates)
         : base(values.Length, descending)
     {
         data = values.ToArray();
@@ -25,7 +25,7 @@ public sealed class SampledAxis : OrderedAxis
         }
     }
 
-    private SampledAxis(SampledAxis source, int start, int count) : base(count, source.Descending)
+    private StoredSequence(StoredSequence source, int start, int count) : base(count, source.Descending)
     {
         source.CheckSlice(start, count);
         data = source.data;
@@ -34,9 +34,9 @@ public sealed class SampledAxis : OrderedAxis
     }
 
     // Every unchanged pair was already checked by the source.
-    internal SampledAxis(OrderedAxis source, int index, double value) : base(source.Count, source.Descending)
+    internal StoredSequence(SortedSequence source, int index, double value) : base(source.Count, source.Descending)
     {
-        AllowDuplicates = source is SampledAxis { AllowDuplicates: true };
+        AllowDuplicates = source is StoredSequence { AllowDuplicates: true };
         if (index > 0) CheckPair(source[index - 1], value, nameof(value));
         if (index + 1 < Count) CheckPair(value, source[index + 1], nameof(value));
         data = source.ToArray();
@@ -46,7 +46,7 @@ public sealed class SampledAxis : OrderedAxis
     private void CheckPair(double left, double right, string parameter)
     {
         if (Before(right, left) || (!AllowDuplicates && left == right))
-            throw new ArgumentException("Coordinates must follow the declared order and duplicate policy.", parameter);
+            throw new ArgumentException("Values must follow the declared order and duplicate policy.", parameter);
     }
 
     private protected override double Read(int index) => data[offset + index];
@@ -55,5 +55,5 @@ public sealed class SampledAxis : OrderedAxis
     public override double[] ToArray() => data.AsSpan(offset, Count).ToArray();
 
     /// <summary>Shares the backing array, including elements outside this slice.</summary>
-    public override SampledAxis Slice(int start, int count) => new(this, start, count);
+    public override StoredSequence Slice(int start, int count) => new(this, start, count);
 }
