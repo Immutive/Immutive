@@ -6,14 +6,18 @@ For a million small numeric updates the struct rule came close to the handwritte
 
 ## Handling events and issuing commands
 
-For rc.4 we sent one million events on one thread. Both implementations lock, guard reentry, check source and target, maintain versions and return rejection reasons and immutable command arrays. Each eight events contain four acceptances, two explicit refusals and two invalid proposals. Times are medians of 16 pairs in each of five processes. Ratios are medians of paired ratios. Bytes are maxima per million including startup.
+For 1.0.0-rc.1 we sent one million events on one thread. Both implementations lock, guard reentry, check source and target, maintain versions and return rejection reasons and immutable command arrays. Each eight events contain four acceptances, two explicit refusals and two invalid proposals. Times are medians of 16 pairs in each of five processes. Ratios are medians of paired ratios. Bytes are maxima per million including startup.
 
 | Commands per proposal | Hand ns/event | Handle ns/event | Ratio | Hand B | Handle B |
 |---|---:|---:|---:|---:|---:|
-| 0 | 47.87 | 72.01 | 1.52 | 80 | 112 |
-| 1 | 55.55 | 80.63 | 1.44 | 24,000,080 | 24,000,112 |
+| 0 | 47.48 | 76.35 | 1.61 | 80 | 112 |
+| 1 | 56.14 | 83.88 | 1.50 | 24,000,080 | 24,000,112 |
 
-[Samples](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/handle-samples.csv) and [summary](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/handle-costs.csv) cover the two handling cases from `--measure` below. One value-type command per proposal costs both implementations 24 MB across 750,000 arrays. Empty sequences allocate nothing per event after startup. The generic decision and result path adds about 25 ns/event. Immutable arrays let callers keep their commands safely. These figures exclude contention, external execution and storage.
+[Samples](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/rc1/samples.csv) and [summary](https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/rc1/costs.csv) cover the two handling cases from `--measure` below. One value-type command per proposal costs both implementations 24 MB across 750,000 arrays. Empty sequences allocate nothing per event after startup. The generic decision and result path adds about 28–29 ns/event. Immutable arrays let callers keep their commands safely. These figures exclude contention, external execution and storage.
+
+We ran `measure` in `verify.py` against a package built with release settings from the [measured source](https://github.com/Immutive/Immutive/tree/00a52d09fcbcc83e0ad3217f896444485f18dc5ee38d9c2b0f68e90b15835049/products/StateMachines). At p95 across the 80 batch averages (rank 76), handwritten and Handle times were 55.618 and 90.070 ns with no command, 66.018 and 88.905 ns with one. Individual event latency was not measured.
+
+When the application owns state, the mixed numeric workload took 5.92 ns by hand, 23.10 ns via delegate-based `Step` and 6.18 ns with a struct rule (hand median from the delegate comparison). None allocated. Start with a readable transition. Consider a struct rule when profiling identifies this cost and the application needs neither locking nor versions.
 
 ## Earlier measurements
 
