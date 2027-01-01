@@ -236,13 +236,47 @@ Console.WriteLine(safe.Counterexample);                 // 2147483647
 
 Use a positive ID per object, including shared children and cycles. Declare objects before linking them. Supply every entry field read before its first write. For arrays, use `heap.Array(2, 41, 42)` and `Ref(2)`. `Effects` records successful accesses in order. `External` means static storage or an object present at entry. `Escaped` lists fresh IDs reachable at exit from the returned reference, statics or entry objects. The ordered value reads, the origins of the returned data and the inputs checked on the way to this exit can differ.
 
-`HeapDomain` varies one Int32 location over all its values, keeping the graph and other inputs fixed. Use `step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` to compare exception types and final external storage. A complete condition is necessary and sufficient within this domain. `domain.Replay(step, value)` reads the summary at a witness. If the query is incomplete, inspect `Reason`. Only complete point results have an `After` state.
+`HeapDomain` varies one Int32 location over all its values, keeping the graph and other inputs fixed. Use `step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` to compare exception types and final external storage. A complete condition is necessary and sufficient within this domain. `domain.Replay(step, value)` reads the summary at a witness. If the query is incomplete, inspect `Reason`. Read `After` on return or throw.
 
-`Model` distinguishes the C# specification reading, implementation IL and mixed calls. In `a.Value = checked(b.Value + 1)` with null `a` and maximal `b.Value`, the C# model fails on the destination. The tested IL overflows first. The supported fragment covers ordinary static methods, direct calls, plain classes, static and instance fields, zero-initialized allocations and one-dimensional Int32 arrays. Recursion, general branches, unknown initializers and symbolic array indices remain unsupported. See [semantics and checks](heap.ja.md).
+`Model` distinguishes the C# specification reading, implementation IL and mixed calls. In `a.Value = checked(b.Value + 1)` with null `a` and maximal `b.Value`, the C# model fails on the destination. The tested IL overflows first. The supported fragment covers ordinary static methods, direct calls, plain classes, static and instance fields, zero-initialized allocations and one-dimensional Int32 arrays. Unresolved initializers and symbolic array indices remain unsupported. See [semantics and checks](heap.ja.md).
+
+## Distinguish a cycle from an unfinished analysis
+
+Use a new compilation containing this traversal. It returns on a null link. A link back to the same node repeats the same read indefinitely under the sequential model with unbounded call stack. This is a statement about that model. A real CLR stack can run out.
+
+```csharp
+sealed class Node { public Node Child; }
+static class Walk
+{
+    public static int End(Node n)
+    {
+        if (n == null) return 0;
+        return End(n.Child);
+    }
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var walk = new AnalysisSession(compilation).AnalyzeHeap("Walk.End");
+if (!walk.Complete) { Console.WriteLine(walk.Reason); return; }
+var graph = new HeapState().Object(1, "Node").Field(1, "Child", Ref(1));
+var loop = walk.Evaluate(graph, Ref(1));
+Console.WriteLine(loop.Outcome);                        // Diverged
+Console.WriteLine(loop.CycleStart);                     // 0
+Console.WriteLine(loop.Effects.Length);                 // 1
+var end = walk.Evaluate(graph.Field(1, "Child", Null), Ref(1));
+Console.WriteLine(end.Outcome);                         // Returned
+Console.WriteLine(end.ReturnValue);                     // 0
+```
+
+Check `Outcome` first. Only `Returned` and `Threw` have a final state. For `Diverged`, the effects before `CycleStart` occur once, and the suffix repeats. An empty suffix is a silent cycle. A work limit yields `Unknown`, even if the traversal has visited the same object with a different argument or heap. The analysis supports direct self-tail calls with a reference argument and no byref parameters, and simple forward tests on fixed values. General recursion, branches depending on a symbolic integer and symbolic cycles remain unsupported.
 
 ## Guarantees and limitations
 
-Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
+Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, non-tail recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
 
 - Use `new AnalysisSession(implementation: image)` for IL or `new AnalysisSession(compilation, image)` for calls from source into one public implementation DLL. Analysis never loads or runs the subject.
 - `Exits` gives alias partitions, difference constraints, normal values or overflow, post-state, external accesses and source or IL locations. Check `Dependencies` for provenance and versions. The optional `TrustMathClamp` contract still requires ordered bounds.

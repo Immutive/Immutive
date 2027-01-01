@@ -83,8 +83,91 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
     private static Slot Load(Slot?[] frame, int i) =>
         frame[i] ?? throw new Unsupported("Uninitialized local");
 
+    private sealed class Divergence(int start) : Exception
+    {
+        internal int Start => start;
+    }
+
+    // Frame slots are mutable. Freeze only the actual values, including all
+    // reference identities. No interior pointers may cross a self-tail edge.
+    private readonly record struct Invocation(ImmutableArray<HeapValue> Values)
+    {
+        public bool Equals(Invocation other) => Values.AsSpan().SequenceEqual(other.Values.AsSpan());
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            foreach (var value in Values) hash.Add(value);
+            return hash.ToHashCode();
+        }
+    }
+
+    // A repeated payload proves divergence. The same value may reach a
+    // later guard through a different argument. Close the provenance cycle
+    // before publishing control dependencies, retaining one effect period.
+    private readonly record struct Origins(ImmutableArray<(int, HeapLocation)> Items)
+    {
+        public bool Equals(Origins other) => Items.AsSpan().SequenceEqual(other.Items.AsSpan());
+        public override int GetHashCode()
+        {
+            var hash = new HashCode();
+            foreach (var item in Items) hash.Add(item);
+            return hash.ToHashCode();
+        }
+    }
+
     private Slot? Call(HeapSummary method, Slot?[] args)
     {
+        if (!method.Recursive) return Frame(method, args, out _);
+        var visited = new Dictionary<Invocation, int>();
+        var snapshot = state;
+        var origins = new HashSet<Origins>();
+        Invocation? cycle = null;
+        int periodEnd = 0;
+        while (true)
+        {
+            budget.Charge(args.Length + 1);
+            // Every heap write and allocation replaces the immutable state.
+            // A changed store invalidates the entire set of previous entries.
+            if (!ReferenceEquals(snapshot, state))
+            {
+                visited.Clear();
+                snapshot = state;
+            }
+            if (variable.HasValue && args.Any(a => a!.Expression.HasValue))
+                throw new Unsupported("Symbolic recursive argument");
+            var key = new Invocation([.. args.Select(a => a!.Value)]);
+            if (!visited.TryAdd(key, effects.Count) && cycle == null)
+            {
+                // Earlier symbolic checks could have thrown on some inputs.
+                // The finite-exit query cannot represent a divergent remainder.
+                if (variable.HasValue) throw new Unsupported("Recursive symbolic cycle");
+                cycle = key;
+                periodEnd = effects.Count;
+            }
+            if (cycle == key)
+            {
+                var items = ImmutableArray.CreateBuilder<(int, HeapLocation)>();
+                for (int i = 0; i < args.Length; i++)
+                {
+                    var data = args[i]!.Data;
+                    budget.Charge(data.Length);
+                    foreach (var item in data) items.Add((i, item));
+                }
+                if (!origins.Add(new(items.ToImmutable())))
+                {
+                    effects.RemoveRange(periodEnd, effects.Count - periodEnd);
+                    throw new Divergence(visited[key]);
+                }
+            }
+            var value = Frame(method, args, out var next);
+            if (next == null) return value;
+            args = next;
+        }
+    }
+
+    private Slot? Frame(HeapSummary method, Slot?[] args, out Slot?[]? next)
+    {
+        next = null;
         var body = method.Body!;
         budget.Charge(body.Locals + 1);
         var locals = new Slot?[body.Locals];
@@ -101,6 +184,22 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
             {
                 case HeapOp.Nop: break;
                 case HeapOp.Branch: pc = k - 1; break;
+                case HeapOp.Equal:
+                    var y = Pop();
+                    var x = Pop();
+                    if (x.Expression.HasValue || y.Expression.HasValue || x.Pointer != null || y.Pointer != null)
+                        throw new Unsupported($"{site}: symbolic or managed pointer comparison");
+                    budget.Charge(x.Data.Length + y.Data.Length);
+                    stack.Push(new(HeapValue.Int(x.Value == y.Value ? 1 : 0), [.. x.Data.Union(y.Data)]));
+                    break;
+                case HeapOp.BranchTrue or HeapOp.BranchFalse:
+                    var test = Pop();
+                    if (test.Expression.HasValue || test.Pointer != null)
+                        throw new Unsupported($"{site}: symbolic or managed pointer branch");
+                    Guard(test);
+                    bool truth = test.Value.IsInteger ? test.Value.Integer != 0 : test.Value != HeapValue.Null;
+                    if (truth == (step.Op == HeapOp.BranchTrue)) pc = k - 1;
+                    break;
                 case HeapOp.Constant: stack.Push(Slot.Number(k)); break;
                 case HeapOp.Null: stack.Push(new(HeapValue.Null, [])); break;
                 case HeapOp.Local: stack.Push(Load(locals, k)); break;
@@ -166,11 +265,17 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                     var right = Pop();
                     stack.Push(Arithmetic(Pop(), right, step.Op));
                     break;
-                case HeapOp.Call:
-                    var child = method.Calls[pc];
+                case HeapOp.Call or HeapOp.Recur:
+                    var child = step.Op == HeapOp.Recur ? method : method.Calls[pc];
                     budget.Charge(child.Parameters.Length);
                     var actual = new Slot?[child.Parameters.Length];
                     for (int i = actual.Length - 1; i >= 0; i--) actual[i] = Pop();
+                    if (step.Op == HeapOp.Recur)
+                    {
+                        if (stack.Count != 0) throw new Unsupported("Nonempty tail-call stack");
+                        next = actual;
+                        return null;
+                    }
                     if (Call(child, actual) is { } value) stack.Push(value);
                     break;
                 case HeapOp.Return:
@@ -232,6 +337,10 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
             budget.Charge(0);
             return new(subject, entry, arguments, effects, control, allocated, after: state, result: result?.Value,
                 exception: error, faultSite: error == null ? null : site, data: result?.Data ?? [], escaped: escape);
+        }
+        catch (Divergence cycle)
+        {
+            return new(subject, entry, arguments, effects, control, allocated, cycleStart: cycle.Start);
         }
         catch (Exception e) when (e is Unsupported or OverflowException)
         {

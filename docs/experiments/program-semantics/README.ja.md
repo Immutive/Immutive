@@ -236,13 +236,47 @@ Console.WriteLine(safe.Counterexample);                 // 2147483647
 
 物体ごとに正の ID を指定する。共有子や循環も、先に物体を宣言してから参照を渡す。最初の書込みより先に読む入口フィールドには初期値が必要。配列なら `heap.Array(2, 41, 42)` と `Ref(2)` を使う。`Effects` は成功したアクセスの順序を示す。`External` は静的領域または入口に存在した物体を指す。`Escaped` は戻り参照、静的領域、入口の物体から出口で到達できる新規 ID の集合。実際に読んだ場所、戻り値のデータの出所、出口に至るまでに検査した入力は区別する。
 
-`HeapDomain` はグラフとほかの入力を固定し、指定した1か所を Int32 の全域で動かす。`step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` で例外型と最終外部状態を比較できる。完了した条件はこの範囲で必要十分。`domain.Replay(step, value)` で反例に対する要約の結果を読める。未確認なら `Reason` を確認する。1入力に対する `After` を取得できるのは完了時のみ。
+`HeapDomain` はグラフとほかの入力を固定し、指定した1か所を Int32 の全域で動かす。`step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` で例外型と最終外部状態を比較できる。完了した条件はこの範囲で必要十分。`domain.Replay(step, value)` で反例に対する要約の結果を読める。未確認なら `Reason` を確認する。正常終了と例外終了では `After` を取得できる。
 
-`Model` は C# 仕様の読み、実装 IL、両者の混在を区別する。`a.Value = checked(b.Value + 1)` で a が null、b.Value が最大値のとき、C# モデルでは代入先の評価で失敗し、検証した IL では桁あふれが先に起きる。通常の静的メソッド、直接呼出し、単純なクラス、静的・インスタンスフィールド、ゼロ初期化される割当、Int32 の一次元配列を扱う。再帰、一般の分岐、未知の初期化、記号的な添字は未対応。[意味と検査](heap.ja.md)を参照。
+`Model` は C# 仕様の読み、実装 IL、両者の混在を区別する。`a.Value = checked(b.Value + 1)` で a が null、b.Value が最大値のとき、C# モデルでは代入先の評価で失敗し、検証した IL では桁あふれが先に起きる。通常の静的メソッド、直接呼出し、単純なクラス、静的・インスタンスフィールド、ゼロ初期化される割当、Int32 の一次元配列を扱う。未知の初期化、記号的な添字は未対応。[意味と検査](heap.ja.md)を参照。
+
+## 循環と解析の打切りを区別する
+
+次の探索を別のコンパイルに含める。リンクが null なら戻る。自分に戻るリンクでは、呼出しスタックの資源上限を除いた逐次モデルで同じ読取りを繰り返す。実際の CLR ではスタックを使い切る可能性がある。
+
+```csharp
+sealed class Node { public Node Child; }
+static class Walk
+{
+    public static int End(Node n)
+    {
+        if (n == null) return 0;
+        return End(n.Child);
+    }
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var walk = new AnalysisSession(compilation).AnalyzeHeap("Walk.End");
+if (!walk.Complete) { Console.WriteLine(walk.Reason); return; }
+var graph = new HeapState().Object(1, "Node").Field(1, "Child", Ref(1));
+var loop = walk.Evaluate(graph, Ref(1));
+Console.WriteLine(loop.Outcome);                        // Diverged
+Console.WriteLine(loop.CycleStart);                     // 0
+Console.WriteLine(loop.Effects.Length);                 // 1
+var end = walk.Evaluate(graph.Field(1, "Child", Null), Ref(1));
+Console.WriteLine(end.Outcome);                         // Returned
+Console.WriteLine(end.ReturnValue);                     // 0
+```
+
+先に `Outcome` を確認する。最終状態があるのは `Returned` と `Threw` の場合だけ。`Diverged` では `CycleStart` より前の作用は一度だけ起き、それ以降を繰り返す。反復部が空ならアクセスを伴わない循環。同じ物体に戻っても、ほかの引数やストアが変わっている場合がある。上限に達しただけなら `Unknown` を返す。参照型の引数を含み byref 引数のない直接の自己末尾呼出しと、値の確定した単純な前方分岐に対応する。一般の再帰、記号的な整数に依存する分岐、記号的な循環は未対応。
 
 ## 保証と制限
 
-通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。
+通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、非末尾再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。
 
 - IL 単独は `new AnalysisSession(implementation: image)`、混在は `new AnalysisSession(compilation, image)`。混在時はソースから 1 個の公開実装 DLL への呼び出しに対応する。解析中に対象をロード・実行しない。
 - `Exits` に参照対応、差分制約、正常値またはオーバーフロー、外部引数の事後値、外部アクセス列、ソース位置・IL 位置を保持する。`Dependencies` で根拠と版を確認する。`TrustMathClamp` は既定で無効。明示的な契約を使う場合も上下限の順序を証明する。

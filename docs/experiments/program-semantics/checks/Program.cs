@@ -88,6 +88,7 @@ static void Require(bool condition, string detail)
 }
 Independent.Run();
 HeapChecks.Run();
+HeapRecursionChecks.Run();
 HeapConditionChecks.Run();
 WordChecks.Run();
 WordSessions.Run();

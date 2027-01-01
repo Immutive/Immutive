@@ -8,7 +8,7 @@ internal enum HeapOp
     Add, AddChecked, Sub, SubChecked, NewObject, NewArray,
     Field, FieldAddress, StoreField, Static, StaticAddress, StoreStatic,
     Element, ElementAddress, StoreElement, Read, Write, Call, Return, Branch,
-    Nop, Length, ArgumentAddress, LocalAddress
+    Nop, Length, ArgumentAddress, LocalAddress, Equal, BranchTrue, BranchFalse, Recur
 }
 
 internal sealed record HeapInstruction(HeapOp Op, string Site, int Index = 0,

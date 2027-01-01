@@ -22,6 +22,7 @@ public sealed partial class HeapSummary : ISemanticSummary
     public ImmutableArray<string> Parameters { get; } = [];
     public string? ResultType => Body?.Result;
 
+    internal bool Recursive { get; }
     internal int Depth { get; }
     internal HeapBody? Body { get; }
     internal ImmutableDictionary<int, HeapSummary> Calls { get; } = ImmutableDictionary<int, HeapSummary>.Empty;
@@ -34,6 +35,7 @@ public sealed partial class HeapSummary : ISemanticSummary
     {
         Depth = calls.Count == 0 ? 1 : 1 + calls.Values.Max(c => c.Depth);
         if (Depth > 64) throw new Unsupported("Call depth limit");
+        Recursive = body.Code.Any(op => op.Op == HeapOp.Recur);
         Body = body;
         Method = body.Key;
         Parameters = [.. body.Parameters];
@@ -59,6 +61,28 @@ public sealed partial class AnalysisSession
     // An Update starts with a fresh cache, even when the edited method's
     // signature survives. Class layout and constructor bodies are dependencies too.
     private readonly Dictionary<(string, bool), HeapSummary> heaps = [];
+
+    // Permit an identity return continuation only. Debug IL can spill the
+    // result and branch to a shared epilogue. Reject any intervening action.
+    private static bool TailReturn(HeapInstruction[] code, int pc, Action<int> charge)
+    {
+        int? saved = null;
+        while (pc < code.Length)
+        {
+            charge(1);
+            var step = code[pc++];
+            switch (step.Op)
+            {
+                case HeapOp.Nop: break;
+                case HeapOp.Branch when step.Index >= pc: pc = step.Index; break;
+                case HeapOp.StoreLocal when saved == null: saved = step.Index; break;
+                case HeapOp.Local when saved == step.Index: saved = null; break;
+                case HeapOp.Return: return saved == null;
+                default: return false;
+            }
+        }
+        return false;
+    }
 
     public HeapSummary AnalyzeHeap(string method, CancellationToken cancellationToken = default)
     {
@@ -106,6 +130,15 @@ public sealed partial class AnalysisSession
                 bool remote = call.Assembly != null;
                 if (remote && module?.Identity != call.Assembly)
                     throw new Unsupported($"Unresolved assembly at {call.Site}");
+                if (!remote && call.Name == key)
+                {
+                    if (body.Result != call.Type || !body.Parameters.SequenceEqual(call.Parameters!) ||
+                        body.Parameters.Contains("ref int") || body.Parameters.All(t => t == "int") ||
+                        !TailReturn(body.Code, i + 1, Charge))
+                        throw new Unsupported($"Unsupported recursive call at {call.Site}");
+                    body.Code[i] = call with { Op = HeapOp.Recur };
+                    continue;
+                }
                 var child = Visit(call.Name!, il || remote, remote);
                 if (child.ResultType != call.Type || !child.Parameters.SequenceEqual(call.Parameters!))
                     throw new Unsupported($"Changed target signature at {call.Site}");

@@ -104,6 +104,22 @@ internal sealed partial class Source
                 case IBlockOperation block:
                     foreach (var child in block.Operations) Emit(child);
                     break;
+                case IConditionalOperation branch when branch.Type == null:
+                    Emit(branch.Condition);
+                    int skip = Code.Count;
+                    Add(HeapOp.BranchFalse);
+                    Emit(branch.WhenTrue);
+                    if (branch.WhenFalse == null)
+                        Code[skip] = Code[skip] with { Index = Code.Count };
+                    else
+                    {
+                        int done = Code.Count;
+                        Add(HeapOp.Branch);
+                        Code[skip] = Code[skip] with { Index = Code.Count };
+                        Emit(branch.WhenFalse);
+                        Code[done] = Code[done] with { Index = Code.Count };
+                    }
+                    break;
                 case IReturnOperation ret:
                     if (ret.ReturnedValue != null) Emit(ret.ReturnedValue);
                     Add(HeapOp.Return);
@@ -151,7 +167,9 @@ internal sealed partial class Source
                     Add(HeapOp.Null);
                     break;
                 case IConversionOperation c when c.OperatorMethod == null &&
-                    (c.Conversion.IsIdentity || c.Operand is ILiteralOperation { ConstantValue.Value: null }
+                    (c.Conversion.IsIdentity || c.Conversion.IsReference && c.IsImplicit &&
+                        c.Type?.SpecialType == SpecialType.System_Object && c.Parent is IBinaryOperation ||
+                     c.Operand is ILiteralOperation { ConstantValue.Value: null }
                         && c.Type?.IsReferenceType == true):
                     Emit(c.Operand);
                     break;
@@ -188,6 +206,18 @@ internal sealed partial class Source
                     when TypeOf(instance.Type) == "int[]":
                     Emit(instance);
                     Add(HeapOp.Length);
+                    break;
+                case IBinaryOperation { OperatorMethod: null, IsLifted: false,
+                    OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } test
+                    when test.Type?.SpecialType == SpecialType.System_Boolean:
+                    Emit(test.LeftOperand);
+                    Emit(test.RightOperand);
+                    Add(HeapOp.Equal);
+                    if (test.OperatorKind == BinaryOperatorKind.NotEquals)
+                    {
+                        Add(HeapOp.Constant, 0);
+                        Add(HeapOp.Equal);
+                    }
                     break;
                 case IBinaryOperation b when b.Type?.SpecialType == SpecialType.System_Int32 &&
                     b.OperatorMethod == null && !b.IsLifted:

@@ -29,6 +29,16 @@ internal static class HeapConditionChecks
                 static int Zero(Box a, Box b) => 0;
                 static void WriteA(Box a) { a.Value = 1; a.Value = 0; }
                 static void WriteB(Box a) { a.Value = 2; a.Value = 0; }
+                static int Repeat(Box a, int n)
+                {
+                    if (n == 0) return a.Value;
+                    Step(a, a);
+                    return Repeat(a, n - 1);
+                }
+                static int AddTwo(Box a, int n) { a.Value = checked(a.Value + 2); return a.Value; }
+                static int Branch(Box a, int n) { if (n == 0) return a.Value; return n; }
+                static int Spin(Box a, int n) => Spin(a, n);
+                static int Idempotent(Box a) { a.Value = 0; return Idempotent(a); }
                 static int Minus(int x) => checked(x - 2);
             }
             """;
@@ -90,8 +100,27 @@ internal static class HeapConditionChecks
             var array = new HeapDomain(new HeapState().Array(1, 0), [Ref(1)], HeapLocation.Element(1, 0));
             Check(route + "double", Method("Add").InferPrecondition(HeapProperty.NoException, array),
                 all / 2, x => x is >= -1073741824 and <= 1073741823);
+            var repeat = Method("Repeat");
+            var two = same with { Arguments = [Ref(1), Int(2)] };
+            Check(route + "repeat", repeat.InferPrecondition(HeapProperty.NoException, two),
+                all - 2, x => x < int.MaxValue - 1);
+            var replace = repeat.SubstitutionCondition(Method("AddTwo"), two,
+                Observe.Exception | Observe.Return | Observe.ExternalState);
+            Check(route + "fuse", replace, all - 1, x => x != int.MaxValue - 1);
+            var witness = replace.Counterexample!.Value;
+            var original = two.Replay(repeat, witness);
+            var fused = two.Replay(replace.Other!, witness);
+            Require(original.Exception == nameof(OverflowException) && fused.Exception == original.Exception &&
+                original.After.Field(1, "Value") == Int(int.MaxValue) &&
+                fused.After.Field(1, "Value") == Int(int.MaxValue - 1), "changed exceptional store");
+            var looping = Method("Idempotent").Evaluate(input, [Ref(1)], new(WorkLimit: 200));
+            Require(looping.Outcome == HeapOutcome.Unknown && looping.Effects.Length > 1, "store resets history");
+            var variableCount = two with { Variable = HeapLocation.Argument(1) };
             var symbolicIndex = array with { Variable = HeapLocation.Argument(1), Arguments = [Ref(1), Int(0)] };
             foreach (var unknown in new[] {
+                Method("Branch").InferPrecondition(HeapProperty.NoException, variableCount),
+                repeat.InferPrecondition(HeapProperty.NoException, variableCount),
+                Method("Spin").InferPrecondition(HeapProperty.NoException, two),
                 Method("Read").InferPrecondition(HeapProperty.NoException, symbolicIndex),
                 step.SubstitutionCondition(early, same, options: new(WorkLimit: 12)),
                 step.SubstitutionCondition(early, same, options: new(TimeLimit: TimeSpan.Zero)),
