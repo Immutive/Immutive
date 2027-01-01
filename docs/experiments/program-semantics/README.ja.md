@@ -551,6 +551,29 @@ else Console.WriteLine(call.Reason);
 
 入口の受け手が非 null のとき、`IL_0002` で `StatementSyntax` の宣言から `BreakStatementSyntax` の実装を選ぶ。正常に戻る場合の続きは `IL_0007`。`Complete` の範囲は[呼出し先の特定](heap.ja.md#最初の仮想呼出しを束縛する)まで。呼出し先が戻るか、何を変更するかは未確認。
 
+## 仮想呼出しが返した値の内部参照を調べる
+
+直前の `session`、`entry`、`receiver` を使う。キャッシュされた参照が戻り値へコピーされるかを、同じ要約に二つの入力を与えて調べる。
+
+```csharp
+var prefix = session.AnalyzeFirstCall(entry);
+if (prefix.Complete)
+{
+    var source = prefix.ReturnSource.Fields[0];
+    Console.WriteLine($"{source.Name} -> {prefix.ResultField?.Name}");
+    var state = new HeapState().Object(1, receiver).Object(2, receiver);
+    var input = state.Field(1, source.Name, HeapValue.Ref(2));
+    var hit = prefix.Evaluate(input, HeapValue.Ref(1));
+    Console.WriteLine($"{hit.Outcome} {hit.Reference} {hit.Accesses.Length} {hit.After == input}");
+    var empty = state.Field(1, source.Name, HeapValue.Null);
+    var miss = prefix.Evaluate(empty, HeapValue.Ref(1));
+    Console.WriteLine($"{miss.Outcome} {miss.Accesses.Length}");
+}
+else Console.WriteLine(prefix.Reason);
+```
+
+`attributeLists` が #2 を指す場合は `_node` も #2。1回読み、外部ヒープは変わらない。空の場合は1回読んだところで未確認になる。[保証の範囲](heap.ja.md#仮想呼出しが返した値の内部参照を調べる)は最初の呼出しから戻るまで。入力例は型の整合した抽象的な状態で、実際の構文木からの到達は仮定していない。
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。
