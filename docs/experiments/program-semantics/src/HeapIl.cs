@@ -106,13 +106,15 @@ internal sealed partial class IlModule
                 foreach (var type in imports.Schema()) yield return type;
         }
 
-        private static bool Platform(MetadataReader md, EntityHandle handle, string name)
+        private static bool Platform(MetadataReader md, EntityHandle handle, string name, string ns = "System")
         {
             if (handle.Kind != HandleKind.TypeReference) return false;
             var type = md.GetTypeReference((TypeReferenceHandle)handle);
-            if (!md.StringComparer.Equals(type.Name, name) || !md.StringComparer.Equals(type.Namespace, "System") ||
+            if (!md.StringComparer.Equals(type.Name, name) || !md.StringComparer.Equals(type.Namespace, ns) ||
                 type.ResolutionScope.Kind != HandleKind.AssemblyReference) return false;
             var assembly = md.GetAssemblyReference((AssemblyReferenceHandle)type.ResolutionScope);
+            if (!assembly.Culture.IsNil || (assembly.Flags &
+                (AssemblyFlags.PublicKey | AssemblyFlags.ContentTypeMask | AssemblyFlags.Retargetable)) != 0) return false;
             return (md.GetString(assembly.Name), Convert.ToHexStringLower(md.GetBlobBytes(assembly.PublicKeyOrToken))) is
                 ("System.Private.CoreLib", "7cec85d7bea7798e") or ("System.Runtime", "b03f5f7f11d50a3a");
         }
@@ -230,8 +232,10 @@ internal sealed partial class IlModule
 
         // Read the raw class tag: ReadSignatureTypeCode merges classes and value types.
         private string ValueType(ref BlobReader blob, string site, bool byRef = false, bool result = false,
-            bool local = false, bool fieldRead = false) =>
-            blob.ReadByte() switch
+            bool local = false, bool fieldRead = false)
+        {
+            var signature = blob;
+            return blob.ReadByte() switch
             {
                 (byte)SignatureTypeCode.Void when result => "void",
                 (byte)SignatureTypeCode.Int32 => "int",
@@ -241,8 +245,39 @@ internal sealed partial class IlModule
                 (byte)SignatureTypeKind.Class => Class(blob.ReadTypeHandle(), site),
                 (byte)SignatureTypeCode.SZArray when blob.ReadSignatureTypeCode() == SignatureTypeCode.Int32 => "int[]",
                 (byte)SignatureTypeCode.ByReference when byRef && blob.ReadSignatureTypeCode() == SignatureTypeCode.Int32 => "ref int",
-                _ => throw new Unsupported($"{site}: unsupported heap type")
+                _ => throw UnsupportedSlot(signature, site)
             };
+        }
+
+        // Retain the first unsupported slot. For an enum or generic instance
+        // the name describes the signature operand, not a successful binding.
+        private Unsupported UnsupportedSlot(BlobReader signature, string site)
+        {
+            const byte value = (byte)SignatureTypeKind.ValueType, reference = (byte)SignatureTypeKind.Class;
+            byte tag = signature.ReadByte();
+            string reason = $"{site}: unsupported heap type ";
+            if (tag == (byte)SignatureTypeCode.SZArray)
+            {
+                reason += "SZArray ";
+                tag = signature.ReadByte();
+            }
+            reason += tag switch
+            {
+                value => "ValueType",
+                reference => "Class",
+                _ => ((SignatureTypeCode)tag).ToString()
+            };
+            if (tag == (byte)SignatureTypeCode.GenericTypeInstance) signature.ReadByte();
+            else if (tag is not (value or reference)) return new(reason);
+            var handle = signature.ReadTypeHandle();
+            if (handle.Kind == HandleKind.TypeDefinition)
+                return new($"{reason} {TypeName(md, md.GetTypeDefinition((TypeDefinitionHandle)handle))}");
+            if (handle.Kind != HandleKind.TypeReference) return new(reason);
+            var type = md.GetTypeReference((TypeReferenceHandle)handle);
+            var name = type.Namespace.IsNil ? md.GetString(type.Name) :
+                md.GetString(type.Namespace) + "." + md.GetString(type.Name);
+            return new($"{reason} {name}");
+        }
 
         private string[] Slots(ref BlobReader blob, int count, string site, bool locals = false)
         {

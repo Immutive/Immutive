@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using Immutive.SemanticsAnalysis;
@@ -39,6 +40,56 @@ internal sealed class HeapImageScope
         }
         string status = original.Complete ? "complete" : linked.Reason ?? "conditional";
         Console.Error.WriteLine($"paired\t{token:X8}\t{cohort}\t{getter}\t{key}\t{status}");
+    }
+
+    // A separate denominator. Select by property metadata, without
+    // filtering on the result type, body length or availability of a model.
+    internal static void Getters(MetadataReader md, AnalysisSession alone, AnalysisSession pair, string version)
+    {
+        const string ns = "Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax";
+        int count = 0, single = 0, ordinary = 0, assumed = 0, green = 0;
+        int reads = 0, writes = 0, escapes = 0;
+        foreach (var handle in md.TypeDefinitions)
+        {
+            var type = md.GetTypeDefinition(handle);
+            if (!md.StringComparer.Equals(type.Namespace, ns) || type.BaseType.IsNil ||
+                HeapScope.ReferenceName(md, type) is not { } owner) continue;
+            foreach (var property in type.GetProperties())
+            {
+                var getter = md.GetPropertyDefinition(property).GetAccessors().Getter;
+                if (getter.IsNil) continue;
+                var method = md.GetMethodDefinition(getter);
+                if ((method.Attributes & (MethodAttributes.Static | MethodAttributes.Virtual)) != 0 ||
+                    md.GetBlobContent(method.Signature) is not [0x20, 0, ..]) continue;
+                count++;
+                var key = $"{owner}.{md.GetString(method.Name)}(this {owner})";
+                var token = MetadataTokens.GetToken(getter);
+                if (alone.AnalyzeHeapAssumingInitializedTypes(key).Complete) single++;
+                var first = pair.AnalyzeHeap(key);
+                var result = first.Complete ? first : pair.AnalyzeHeapAssumingInitializedTypes(key);
+                Console.Error.WriteLine($"getter\t{token:X8}\t{key}\t" +
+                    (first.Complete ? "complete" : result.Reason ?? "conditional"));
+                if (!result.Complete) continue;
+                if (first.Complete) ordinary++;
+                else assumed++;
+                if (result.Dependencies.Contains(new("Microsoft.CodeAnalysis.GreenNode", Library,
+                    EvidenceKind.ImplementationType))) green++;
+                var effects = result.AnalyzeEffects();
+                if (result.DefinitionToken != token || !result.Dependencies.Contains(new(key, version, EvidenceKind.IL)) ||
+                    first.Complete != result.RequiredInitializations.IsEmpty ||
+                    !effects.RequiredInitializations.SequenceEqual(result.RequiredInitializations) ||
+                    result.Evaluate(new(), HeapValue.Null) is not
+                        { Exception: nameof(NullReferenceException), Effects.IsEmpty: true })
+                    throw new InvalidOperationException("Review internal syntax getter: " + key);
+                if (effects.NoExternalRead == Verdict.Proved) reads++;
+                if (effects.NoExternalWrite == Verdict.Proved) writes++;
+                if (effects.NoEscape == Verdict.Proved) escapes++;
+            }
+        }
+        Console.Error.WriteLine($"getters={count}\talone={single}\tdefault={ordinary}\tconditional={assumed}\t" +
+            $"green={green}\tno-read={reads}\tno-write={writes}\tno-escape={escapes}");
+        if ((count, single, ordinary, assumed, green, reads, writes, escapes) != (701, 5, 0, 605, 599, 0, 605, 605))
+            throw new InvalidOperationException("Review internal syntax getter coverage on SDK 10.0.405");
     }
 
     internal void Report(bool instances)

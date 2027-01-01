@@ -320,6 +320,28 @@ Console.WriteLine(r.ReturnDependencies[0].Name); // Microsoft.CodeAnalysis.Synta
 
 IL 解析が依存先の公開基底型と公開の非仮想 getter を照合する。ホストの DLL を探索せず、対象を実行しない。依存先の欠落、型名の衝突、署名の不一致があればこの問いは未確認になる。`Update` でも両方の画像を指定する。片方が変わると結合した IL 要約は失効する。[成立条件と SDK の検証](heap.ja.md#別の実装画像を結合する)
 
+## 内部型を使う処理の前提を調べる
+
+同じ二つの実装 DLLで、名前とコロンを結び付ける構文ノードの名前を読む。基底の GreenNode は別のアセンブリの内部型。依存先の `InternalsVisibleTo` が呼出し元を指定していることを解析時に確認する。次の評価は、表示される2型の初期化がともに成功した後の状態を仮定する。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: csharp, heapDependency: common);
+const string prefix = "Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax.";
+const string owner = prefix + "NameColonSyntax";
+var name = il.AnalyzeHeapAssumingInitializedTypes($"{owner}.get_Name(this {owner})");
+if (!name.Complete) { Console.WriteLine(name.Reason); return; }
+foreach (var type in name.RequiredInitializations)
+    Console.WriteLine(type.TypeName);
+var input = new HeapState().Object(1, owner).Object(2, prefix + "IdentifierNameSyntax")
+    .Field(1, "name", Ref(2));
+Console.WriteLine(name.Evaluate(input, Ref(1)).ReturnValue == Ref(2)); // True
+```
+
+指定できるのは、許可を宣言した側と受ける側の両方が無署名で単純名が一致する場合か、単純名と完全な公開鍵が一致する場合。許可は private に及ばない。実装の信頼性や初期化成功を解析からは保証しない。[照合の範囲と検査](heap.ja.md#内部型とアクセス許可)
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。

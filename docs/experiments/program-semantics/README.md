@@ -320,6 +320,28 @@ Console.WriteLine(r.ReturnDependencies[0].Name); // Microsoft.CodeAnalysis.Synta
 
 The IL session checks the public base class and the public nonvirtual getter in the second image. No search of the host or execution of the target is involved. A missing implementation, ambiguous class name or incompatible signature leaves this query unresolved. Pass both images again to `Update`. Replacing either invalidates the linked IL summaries. [Assumptions and SDK results](heap.ja.md#別の実装画像を結合する)
 
+## Inspect a getter that relies on an internal base class
+
+Use the same two images to read the name in a name-colon syntax node. Its base class GreenNode is internal to the other assembly. The analyzer checks the dependency’s `InternalsVisibleTo` grant to the caller. The point evaluation assumes successful prior initialization of both printed types.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: csharp, heapDependency: common);
+const string prefix = "Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax.";
+const string owner = prefix + "NameColonSyntax";
+var name = il.AnalyzeHeapAssumingInitializedTypes($"{owner}.get_Name(this {owner})");
+if (!name.Complete) { Console.WriteLine(name.Reason); return; }
+foreach (var type in name.RequiredInitializations)
+    Console.WriteLine(type.TypeName);
+var input = new HeapState().Object(1, owner).Object(2, prefix + "IdentifierNameSyntax")
+    .Field(1, "name", Ref(2));
+Console.WriteLine(name.Evaluate(input, Ref(1)).ReturnValue == Ref(2)); // True
+```
+
+The grant must specify the simple name for two unsigned images or the simple name and full public key of the caller. Private members stay inaccessible. Trust in the input images and successful initialization remain assumptions. [Supported forms and checks](heap.ja.md#内部型とアクセス許可)
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.
