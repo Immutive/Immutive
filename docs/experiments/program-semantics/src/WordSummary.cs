@@ -36,11 +36,12 @@ public sealed record WordSample<T>(T? ReturnValue, bool Overflow, ImmutableArray
 public sealed record TypeInitialization(string AssemblyIdentity, string TypeName, string Version);
 
 /// <summary>A total guarded relation when complete. Individual guards need not be satisfiable.</summary>
-public sealed partial class WordSummary : IConclusion
+public sealed partial class WordSummary : ISemanticSummary
 {
     public const string Assumptions = "Compiler-produced code, loadable types, fixed accessible bindings, " +
         "valid identical or byte-disjoint cells of the declared type, no interference, sufficient resources, " +
         "no instrumentation, interception or asynchronous faults.";
+    public string ExecutionAssumptions => Assumptions;
     public string Method { get; }
     /// <summary>When present, all exits and witnesses are conditional on this unproved requirement.</summary>
     public TypeInitialization? RequiredInitialization { get; }

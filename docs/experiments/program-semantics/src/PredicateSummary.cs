@@ -41,7 +41,7 @@ public sealed class PredicateCondition
 
 /// <summary>Exact true, false and overflow sets under WordSummary.Assumptions and RequiredInitialization.
 /// An incomplete result has no sets and cannot be used to admit or reject an input.</summary>
-public sealed class PredicateSummary : IConclusion
+public sealed class PredicateSummary : ISemanticSummary
 {
     private readonly PredicateCondition[] sets = [];
     public string Method { get; }

@@ -195,6 +195,51 @@ Console.WriteLine(rule.Count(PredicateOutcome.Overflow));      // 0
 
 The IL-only query `AnalyzePredicateAfterInitialization` assumes successful initialization of the declaring type before entry. Pass along `RequiredInitialization` when sharing conditions or samples. [Checks against Invariants and the SDK (Japanese)](predicates.ja.md).
 
+## Inspect a heap update that survives an exception
+
+When the second argument is null, the first box still holds the incremented value. Use a separate compilation containing these declarations. The example assumes valid, fixed bindings, ordinary fields, sequential execution and sufficient resources.
+
+```csharp
+sealed class Box { public int Value; }
+static class Counter
+{
+    public static int Step(Box a, Box b)
+    {
+        a.Value = checked(a.Value + 1);
+        return b.Value;
+    }
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var step = new AnalysisSession(compilation).AnalyzeHeap("Counter.Step");
+if (!step.Complete) { Console.WriteLine(step.Reason); return; }
+var heap = new HeapState().Object(1, "Box").Field(1, "Value", Int(41));
+var result = step.Evaluate(heap, Ref(1), Null);
+if (!result.Complete) { Console.WriteLine(result.Reason); return; }
+Console.WriteLine(result.Exception);                    // NullReferenceException
+Console.WriteLine(result.After.Field(1, "Value"));      // 42
+Console.WriteLine(result.Effects.Length);               // 2
+var alias = step.Evaluate(heap, Ref(1), Ref(1));
+if (!alias.Complete) { Console.WriteLine(alias.Reason); return; }
+var field = HeapLocation.Field(1, "Value");
+Console.WriteLine(alias.ReturnDependencies.Single() == field); // True
+var domain = new HeapDomain(heap, [Ref(1), Ref(1)], field);
+var safe = step.InferPrecondition(HeapProperty.NoException, domain);
+if (!safe.Complete) { Console.WriteLine(safe.Reason); return; }
+Console.WriteLine(safe.Count);                          // 4294967295
+Console.WriteLine(safe.Counterexample);                 // 2147483647
+```
+
+Use a positive ID per object, including shared children and cycles. Declare objects before linking them. Supply every entry field read before its first write. For arrays, use `heap.Array(2, 41, 42)` and `Ref(2)`. `Effects` records successful accesses in order. `External` means static storage or an object present at entry. `Escaped` lists fresh IDs reachable at exit from the returned reference, statics or entry objects. The ordered value reads, the origins of the returned data and the inputs checked on the way to this exit can differ.
+
+`HeapDomain` varies one Int32 location over all its values, keeping the graph and other inputs fixed. Use `step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` to compare exception types and final external storage. A complete condition is necessary and sufficient within this domain. `domain.Replay(step, value)` reads the summary at a witness. If the query is incomplete, inspect `Reason`. Only complete point results have an `After` state.
+
+`Model` distinguishes the C# specification reading, implementation IL and mixed calls. In `a.Value = checked(b.Value + 1)` with null `a` and maximal `b.Value`, the C# model fails on the destination. The tested IL overflows first. The supported fragment covers ordinary static methods, direct calls, plain classes, static and instance fields, zero-initialized allocations and one-dimensional Int32 arrays. Recursion, general branches, unknown initializers and symbolic array indices remain unsupported. See [semantics and checks](heap.ja.md).
+
 ## Guarantees and limitations
 
 Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.

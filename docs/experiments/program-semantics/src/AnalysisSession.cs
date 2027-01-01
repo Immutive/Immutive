@@ -10,13 +10,20 @@ public sealed record AnalysisOptions(int WorkLimit = 50_000, TimeSpan? TimeLimit
     public static AnalysisOptions Offline { get; } = new();
 }
 
-internal interface IConclusion
+/// <summary>Common evidence for a snapshot and model. Complete applies only to
+/// the specific relation exposed by each summary. It is not a property verdict.</summary>
+public interface ISemanticSummary
 {
+    string Method { get; }
+    bool Complete { get; }
+    string? Reason { get; }
+    string ExecutionAssumptions => Summary.Assumptions;
+    TypeInitialization? RequiredInitialization => null;
     ImmutableArray<Dependency> Dependencies { get; }
 }
 
 /// <summary>Single-consumer analysis of a fixed compilation and/or a single implementation image.</summary>
-public sealed class AnalysisSession
+public sealed partial class AnalysisSession
 {
     private readonly Source? source;
     private readonly IlModule? module;
@@ -43,7 +50,7 @@ public sealed class AnalysisSession
     public int Computed { get; private set; }
     public int Retained => cache.Count + previous.Count + affine.Count + previousAffine.Count +
         words.Count + previousWords.Count + termination.Count + previousTermination.Count +
-        predicates.Count + previousPredicates.Count;
+        predicates.Count + previousPredicates.Count + heaps.Count;
 
     public AnalysisSession(CSharpCompilation? source = null, byte[]? implementation = null, AnalysisOptions? options = null)
         : this(source, implementation, options, null) { }
@@ -183,7 +190,7 @@ public sealed class AnalysisSession
         Dictionary<(string Key, bool IL), T> cache, Dictionary<(string Key, bool IL), T> previous,
         Func<Body, bool, Func<Instruction, T>, Action<int>, T> derive, Func<string, string, T> unknown,
         Shape format = Shape.Int32, bool afterInitialization = false)
-        where T : IConclusion
+        where T : ISemanticSummary
     {
         var start = Stopwatch.GetTimestamp();
         // Forward deadlines to work done inside Roslyn. Charge still enforces

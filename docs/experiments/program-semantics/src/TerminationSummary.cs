@@ -28,7 +28,7 @@ public sealed class TerminationCondition
 /// <summary>Exact unary input partition under WordSummary.Assumptions.
 /// Unknown has no sets. Divergence is relative to this body, not a
 /// statement about which inputs its callers supply.</summary>
-public sealed class TerminationSummary : IConclusion
+public sealed class TerminationSummary : ISemanticSummary
 {
     private readonly TerminationCondition[] sets = [];
     public string Method { get; }

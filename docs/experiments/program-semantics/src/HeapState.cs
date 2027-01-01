@@ -1,0 +1,157 @@
+using System.Collections.Immutable;
+
+namespace Immutive.SemanticsAnalysis;
+
+/// <summary>Null, a positive object identity, or an Int32. The default value is null.</summary>
+public readonly record struct HeapValue
+{
+    private readonly int payload;
+    public bool IsInteger { get; }
+    private HeapValue(int payload, bool integer) => (this.payload, IsInteger) = (payload, integer);
+    public static HeapValue Null => default;
+    public static HeapValue Ref(int id) => id > 0 ? new(id, false) : throw new ArgumentOutOfRangeException(nameof(id));
+    public static HeapValue Int(int value) => new(value, true);
+    public int Integer => IsInteger ? payload : throw new InvalidOperationException("Expected Int32");
+    public int ObjectId => !IsInteger ? payload : throw new InvalidOperationException("Expected a reference");
+    public override string ToString() => IsInteger ? payload.ToString() : payload == 0 ? "null" : $"#{payload}";
+}
+
+public enum HeapLocationKind { Field, Static, Element, Argument, Length }
+
+public readonly record struct HeapLocation
+{
+    public HeapLocationKind Kind { get; }
+    public int ObjectId { get; }
+    public string? Name { get; }
+    public int Index { get; }
+    private HeapLocation(HeapLocationKind kind, int id, string? name, int index) =>
+        (Kind, ObjectId, Name, Index) = (kind, id, name, index);
+    public static HeapLocation Field(int id, string name) => new(HeapLocationKind.Field, id, name, 0);
+    public static HeapLocation Static(string name) => new(HeapLocationKind.Static, 0, name, 0);
+    public static HeapLocation Element(int id, int index) => new(HeapLocationKind.Element, id, null, index);
+    public static HeapLocation Argument(int index) => new(HeapLocationKind.Argument, 0, null, index);
+    public static HeapLocation Length(int id) => new(HeapLocationKind.Length, id, null, 0);
+}
+
+/// <summary>Immutable sparse heap. Describe objects before linking them.
+/// Unspecified entry fields are unknown. New arrays and fresh objects are zero-initialized.</summary>
+public sealed class HeapState
+{
+    internal ImmutableDictionary<int, string> Types { get; private init; } = ImmutableDictionary<int, string>.Empty;
+    internal ImmutableDictionary<HeapLocation, HeapValue> Data { get; private init; } =
+        ImmutableDictionary<HeapLocation, HeapValue>.Empty;
+    internal ImmutableHashSet<int> Defaults { get; private init; } = [];
+    internal int LastId { get; private init; }
+
+    public HeapState Object(int id, string type)
+    {
+        if (string.IsNullOrEmpty(type) || type is "int" or "int[]" or "ref int" or "void")
+            throw new ArgumentException("Expected a class name", nameof(type));
+        return Declare(id, type);
+    }
+
+    private HeapState Declare(int id, string type)
+    {
+        if (id <= 0 || Types.ContainsKey(id)) throw new ArgumentException("Expected a new positive identity", nameof(id));
+        return new() { Types = Types.Add(id, type), LastId = Math.Max(LastId, id), Data = Data, Defaults = Defaults };
+    }
+
+    internal HeapState Fresh(int id, string type) => new()
+    {
+        Types = Types.Add(id, type), LastId = id, Data = Data, Defaults = Defaults.Add(id)
+    };
+
+    internal HeapState ZeroArray(int id, int length) =>
+        Declare(id, "int[]").Set(HeapLocation.Length(id), HeapValue.Int(length));
+
+    public HeapState Array(int id, params int[] elements)
+    {
+        var state = ZeroArray(id, elements.Length);
+        for (int i = 0; i < elements.Length; i++)
+            if (elements[i] != 0) state = state.Set(HeapLocation.Element(id, i), HeapValue.Int(elements[i]));
+        return state;
+    }
+
+    public HeapState Field(int id, string name, HeapValue value)
+    {
+        if (!Types.TryGetValue(id, out string? type) || type == "int[]")
+            throw new ArgumentException("Expected an object identity", nameof(id));
+        return Set(HeapLocation.Field(id, name), value);
+    }
+
+    public HeapState Static(string name, HeapValue value) => Set(HeapLocation.Static(name), value);
+    /// <summary>Read an explicitly supplied or written field. For an unwritten
+    /// field on a fresh object use the accessor matching its declaration.</summary>
+    public HeapValue Field(int id, string name) => Data[HeapLocation.Field(id, name)];
+    public int Int32Field(int id, string name) => InitialOrStored(id, name, HeapValue.Int(0)).Integer;
+    public HeapValue ReferenceField(int id, string name)
+    {
+        var value = InitialOrStored(id, name, HeapValue.Null);
+        return value.IsInteger ? throw new InvalidOperationException("Expected a reference field") : value;
+    }
+    private HeapValue InitialOrStored(int id, string name, HeapValue initial) =>
+        Defaults.Contains(id) ? Data.GetValueOrDefault(HeapLocation.Field(id, name), initial) : Field(id, name);
+    public HeapValue Static(string name) => Data[HeapLocation.Static(name)];
+    public int Length(int id) => Data[HeapLocation.Length(id)].Integer;
+    public int Element(int id, int index) => (uint)index < Length(id)
+        ? Data.GetValueOrDefault(HeapLocation.Element(id, index), HeapValue.Int(0)).Integer
+        : throw new ArgumentOutOfRangeException(nameof(index));
+
+    internal HeapState Set(HeapLocation location, HeapValue value)
+    {
+        if (!value.IsInteger && value.ObjectId != 0 && !Types.ContainsKey(value.ObjectId))
+            throw new ArgumentException("Dangling reference", nameof(value));
+        return new() { Types = Types, LastId = LastId, Defaults = Defaults, Data = Data.SetItem(location, value) };
+    }
+
+    internal void Check(HeapValue value, string type)
+    {
+        if (type == "int" ? !value.IsInteger : value.IsInteger ||
+            value != HeapValue.Null && Types.GetValueOrDefault(value.ObjectId) != type)
+            throw new Unsupported($"Expected {type}, got {value}");
+    }
+}
+
+public sealed record HeapAccess(HeapLocation Location, bool Write, HeapValue Value, bool External,
+    string Site, ImmutableArray<HeapLocation> DataDependencies);
+
+/// <summary>Successful value accesses are retained in order, including a known prefix
+/// on Unknown. Only a complete result has an exit state.</summary>
+public sealed class HeapResult
+{
+    public HeapSummary Subject { get; }
+    public HeapState Before { get; }
+    public ImmutableArray<HeapValue> Arguments { get; }
+    public string? Reason { get; }
+    public bool Complete => Reason == null;
+    public string? Exception { get; }
+    public string? FaultSite { get; }
+    public HeapValue? ReturnValue { get; }
+    public HeapState After => after ?? throw new InvalidOperationException(Reason);
+    private readonly HeapState? after;
+    public ImmutableArray<HeapAccess> Effects { get; }
+    public ImmutableArray<HeapLocation> ReturnDependencies { get; }
+    public ImmutableArray<HeapLocation> ControlDependencies { get; }
+    public ImmutableArray<int> Allocated { get; }
+    public ImmutableArray<int> Escaped { get; }
+
+    internal HeapResult(HeapSummary subject, HeapState before, ImmutableArray<HeapValue> arguments,
+        IEnumerable<HeapAccess> effects, IEnumerable<HeapLocation> control, IEnumerable<int> allocated,
+        string? reason = null, HeapState? after = null, HeapValue? result = null, string? exception = null,
+        string? faultSite = null, ImmutableArray<HeapLocation> data = default, ImmutableArray<int> escaped = default)
+    {
+        Subject = subject;
+        Before = before;
+        Arguments = arguments;
+        Reason = reason;
+        this.after = after;
+        ReturnValue = result;
+        Exception = exception;
+        FaultSite = faultSite;
+        Effects = [.. effects];
+        ReturnDependencies = data.IsDefault ? [] : data;
+        ControlDependencies = [.. control];
+        Allocated = [.. allocated];
+        Escaped = escaped.IsDefault ? [] : escaped;
+    }
+}

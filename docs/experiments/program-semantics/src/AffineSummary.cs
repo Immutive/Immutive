@@ -4,7 +4,7 @@ namespace Immutive.SemanticsAnalysis;
 
 /// <summary>Exact c + Σ a[i] x[i] modulo 2^32. A complete result also establishes
 /// normal termination and no external accesses under the shared execution assumptions.</summary>
-public sealed class AffineSummary : IConclusion
+public sealed class AffineSummary : ISemanticSummary
 {
     public string Method { get; }
     public string? Reason { get; }
