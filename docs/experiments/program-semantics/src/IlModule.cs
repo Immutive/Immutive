@@ -38,7 +38,7 @@ internal sealed class IlModule
     internal bool Matches(ReadOnlySpan<byte> bytes) => image.AsSpan().SequenceEqual(bytes);
 
     internal Body? Resolve(string key, CancellationToken token, bool external = false, bool words = false,
-        bool afterInitialization = false)
+        bool afterInitialization = false, bool predicate = false)
     {
         token.ThrowIfCancellationRequested();
         using var pe = new PEReader(image);
@@ -68,7 +68,7 @@ internal sealed class IlModule
             foreach (var candidate in type.GetMethods())
             {
                 var declaration = md.GetMethodDefinition(candidate);
-                if (!md.StringComparer.Equals(declaration.Name, selector.Name) || !selector.Matches(md, declaration)) continue;
+                if (!md.StringComparer.Equals(declaration.Name, selector.Name) || !selector.Matches(md, declaration, predicate)) continue;
                 if (!selected.IsNil) throw new Unsupported($"{key}: overloaded method");
                 selected = candidate;
             }
@@ -81,7 +81,7 @@ internal sealed class IlModule
             if (external && ((definition.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public ||
                 (type.Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public))
                 throw new Unsupported($"{key}: external target is not public");
-            var (byRef, kind, typeCode) = Parameters(md, definition, key, words);
+            var (byRef, kind, typeCode) = Parameters(md, definition, key, words, predicate);
             var body = pe.GetMethodBody(definition.RelativeVirtualAddress);
             if (!body.ExceptionRegions.IsEmpty) throw new Unsupported($"{key}: exception handlers");
             var booleanLocals = Locals(md, body, key, typeCode);
@@ -89,7 +89,7 @@ internal sealed class IlModule
             if (afterInitialization && code.Any(op => op.Code == Op.Call))
                 throw new Unsupported($"{key}: initialized entry must be a leaf");
             return new Body(key, Version, byRef, booleanLocals.Length, code, kind, words ? booleanLocals : null,
-                afterInitialization ? new(Identity, TypeName(md, type), Version) : null);
+                afterInitialization ? new(Identity, TypeName(md, type), Version) : null, predicate);
         }
         return null;
     }
@@ -137,10 +137,10 @@ internal sealed class IlModule
         return false;
     }
 
-    // ECMA-335 II.23.2.1. Each parameter must have the exact return type,
-    // optionally preceded by BYREF. Stack width alone loses signedness.
+    // ECMA-335 II.23.2.1. Word methods take the same type as the return,
+    // optionally by reference. Predicates take exactly one by-value word.
     private static (bool[] ByRef, WordKind Kind, SignatureTypeCode Type) Parameters(
-        MetadataReader md, MethodDefinition method, string location, bool words)
+        MetadataReader md, MethodDefinition method, string location, bool words, bool predicate = false)
     {
         const MethodImplAttributes optimization = MethodImplAttributes.NoInlining | MethodImplAttributes.NoOptimization |
             MethodImplAttributes.AggressiveInlining | MethodImplAttributes.AggressiveOptimization;
@@ -157,16 +157,23 @@ internal sealed class IlModule
             throw new Unsupported($"{location}: unsupported method signature");
         int count = signature.ReadCompressedInteger();
         var type = signature.ReadSignatureTypeCode();
+        if (predicate)
+        {
+            if (!words || type != SignatureTypeCode.Boolean || count != 1)
+                throw new Unsupported($"{location}: expected bool with one integer parameter");
+            type = signature.ReadSignatureTypeCode();
+        }
         var kind = type switch
         {
             SignatureTypeCode.Int32 => WordKind.Int32,
             SignatureTypeCode.UInt32 when words => WordKind.UInt32,
             SignatureTypeCode.Int64 when words => WordKind.Int64,
             SignatureTypeCode.UInt64 when words => WordKind.UInt64,
+            _ when predicate => throw new Unsupported($"{location}: expected one by-value integer"),
             _ => throw new Unsupported(words ? $"{location}: expected word return" : $"{location}: expected int return")
         };
         var byRef = new bool[count];
-        for (int i = 0; i < count; i++)
+        for (int i = predicate ? 1 : 0; i < count; i++)
         {
             var parameter = signature.ReadSignatureTypeCode();
             byRef[i] = parameter == SignatureTypeCode.ByReference;

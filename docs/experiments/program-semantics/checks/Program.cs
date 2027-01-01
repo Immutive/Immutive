@@ -2,6 +2,11 @@ using Immutive.SemanticsAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
+if (args is ["--predicates", var finite, var sdkDirectory])
+{
+    PredicateValidation.Export(finite, sdkDirectory);
+    return;
+}
 if (args is ["--termination", var fixtures])
 {
     TerminationValidation.Export(fixtures);
@@ -42,7 +47,7 @@ if (args is ["--smt"] or ["--smt", _])
     Console.Write(SummaryValidation.Generate(args.Length == 2 ? args[1] : null));
     return;
 }
-if (args.Length != 0) throw new ArgumentException("Expected --termination <sdk>, --shifts <Roslyn.dll>, --division <sdk>, --condition-edits [--warm], --words, --conditions or --decisions <Roslyn.dll> <source>, --smt [Spectre.Console.dll] or no arguments");
+if (args.Length != 0) throw new ArgumentException("Expected --predicates <finite.py> <sdk>, --termination <sdk>, --shifts <Roslyn.dll>, --division <sdk>, --condition-edits [--warm], --words, --conditions or --decisions <Roslyn.dll> <source>, --smt [Spectre.Console.dll] or no arguments");
 
 const string step = """
 public static class Counter
@@ -88,6 +93,7 @@ ShiftValidation.Run();
 ShiftReplacement.Check();
 TerminationChecks.Run();
 TerminationValidation.Check();
+PredicateChecks.Run();
 
 static byte[] Emit(CSharpCompilation compilation, bool referenceOnly = false)
 {

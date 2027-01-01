@@ -208,7 +208,7 @@ internal sealed partial class WordInterpreter(Body body, Func<Instruction, WordS
                     break;
                 case Op.Call: Compose(s, resolve(op)); return;
                 case Op.Return:
-                    int result = Expect(s.Value(), width);
+                    int result = Expect(s.Value(), body.Predicate ? 32 : width);
                     if (s.Stack.Count != 0) throw new Unsupported("Unbalanced stack");
                     Finish(s, result);
                     return;

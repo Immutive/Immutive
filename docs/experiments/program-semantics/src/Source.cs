@@ -37,7 +37,7 @@ internal sealed class Source(CSharpCompilation compilation)
         validated = true;
     }
 
-    internal Body? Resolve(string key, CancellationToken token, bool words = false)
+    internal Body? Resolve(string key, CancellationToken token, bool words = false, bool predicate = false)
     {
         Validate(token);
         int separator = key.LastIndexOf('.');
@@ -50,7 +50,11 @@ internal sealed class Source(CSharpCompilation compilation)
             members = [.. members.OfType<IMethodSymbol>().Where(selector.Matches)];
         if (members is not [IMethodSymbol method])
             throw new Unsupported($"{key}: missing or ambiguous source method");
-        var kind = Check(method, words);
+        if (predicate && (!words || method.ReturnType.SpecialType != SpecialType.System_Boolean ||
+            method.Parameters is not [{ RefKind: RefKind.None }]))
+            throw new Unsupported($"{key}: expected bool with one by-value integer");
+        var scalar = predicate ? method.Parameters[0].Type.SpecialType : method.ReturnType.SpecialType;
+        var kind = Check(method, words, scalar);
         if (!checkedTypes.Contains(type))
         {
             // A const decimal needs runtime storage. Roslyn synthesizes its
@@ -66,18 +70,19 @@ internal sealed class Source(CSharpCompilation compilation)
                 is not IMethodBodyOperation root || (root.BlockBody ?? root.ExpressionBody) is not { } block)
             throw new Unsupported($"{key}: no method body");
 
-        var lower = new Lowering(compilation, token, words, kind, method.ReturnType.SpecialType);
+        var lower = new Lowering(compilation, token, words, kind, scalar);
         lower.Emit(block);
         bool[] refs = method.Parameters.Select(p => p.RefKind == RefKind.Ref).ToArray();
         // Include resolved bindings, checked flags, argument shapes and locations in validation.
         var code = lower.Code.ToArray();
-        var version = Fingerprint(key, refs, lower.LocalCount, code, words ? kind : null);
-        return new(key, version, refs, lower.LocalCount, code, kind);
+        var version = Fingerprint(key, refs, lower.LocalCount, code, words ? kind : null, predicate);
+        return new(key, version, refs, lower.LocalCount, code, kind, Predicate: predicate);
     }
 
     // This is a session-local fingerprint. Frame all strings by code unit count
     // (including null vs empty) and include every field of every lowered operation.
-    private static string Fingerprint(string key, bool[] refs, int locals, Instruction[] code, WordKind? kind)
+    private static string Fingerprint(string key, bool[] refs, int locals, Instruction[] code, WordKind? kind,
+        bool predicate)
     {
         using var stream = new MemoryStream();
         using var output = new BinaryWriter(stream);
@@ -88,6 +93,7 @@ internal sealed class Source(CSharpCompilation compilation)
         }
         WriteText(key);
         if (kind.HasValue) output.Write((int)kind.Value);
+        if (predicate) output.Write(-1); // impossible parameter count in the numeric format
         output.Write(refs.Length);
         foreach (bool r in refs) output.Write(r);
         output.Write(locals);
@@ -105,21 +111,21 @@ internal sealed class Source(CSharpCompilation compilation)
         return Convert.ToHexStringLower(SHA256.HashData(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
     }
 
-    private static WordKind Check(IMethodSymbol m, bool words)
+    private static WordKind Check(IMethodSymbol m, bool words, SpecialType scalar)
     {
         if (!m.IsStatic || m.MethodKind != MethodKind.Ordinary || m.IsGenericMethod ||
             m.IsVararg || m.IsAsync || m.IsAbstract || m.IsVirtual || m.IsExtern || m.IsExtensionMethod ||
             m.IsPartialDefinition || m.PartialDefinitionPart != null || m.PartialImplementationPart != null ||
             m.ContainingType is not { IsGenericType: false, ContainingType: null, IsFileLocal: false } ||
             m.RefKind != RefKind.None ||
-            m.Parameters.Any(p => p.Type.SpecialType != m.ReturnType.SpecialType ||
+            m.Parameters.Any(p => p.Type.SpecialType != scalar ||
                 p.RefKind is not (RefKind.Ref or RefKind.None) || p.IsParams) ||
             m.GetAttributes().Any(a => a.AttributeClass?.Name is
                 "MethodImplAttribute" or "UnmanagedCallersOnlyAttribute" or "ConditionalAttribute") ||
             (m.MethodImplementationFlags & System.Reflection.MethodImplAttributes.Synchronized) != 0)
             throw new Unsupported($"{m}: unsupported method");
 
-        return m.ReturnType.SpecialType switch
+        return scalar switch
         {
             SpecialType.System_Int32 => WordKind.Int32,
             SpecialType.System_UInt32 when words => WordKind.UInt32,
@@ -335,7 +341,7 @@ internal sealed class Source(CSharpCompilation compilation)
                     break;
                 case IInvocationOperation invocation when invocation.Instance == null && !invocation.IsVirtual:
                     var callee = invocation.TargetMethod;
-                    if (Check(callee, words) != kind || invocation.Arguments.Length != callee.Parameters.Length)
+                    if (Check(callee, words, callee.ReturnType.SpecialType) != kind || invocation.Arguments.Length != callee.Parameters.Length)
                         throw Reject();
                     for (int i = 0; i < invocation.Arguments.Length; i++)
                     {

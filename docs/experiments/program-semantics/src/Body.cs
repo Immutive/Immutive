@@ -18,5 +18,5 @@ internal sealed record Instruction(Op Code, string Location, int Operand = 0, st
     string? Shape = null, string? Assembly = null, ulong Bits = 0);
 internal sealed record Body(string Key, string Version, bool[] ByRef, int Locals, Instruction[] Code,
     WordKind Kind = WordKind.Int32, bool[]? BooleanLocals = null,
-    TypeInitialization? RequiredInitialization = null);
+    TypeInitialization? RequiredInitialization = null, bool Predicate = false);
 internal sealed class Unsupported(string message) : Exception(message);

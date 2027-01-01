@@ -15,32 +15,13 @@ public sealed class TerminationCondition
     internal TerminationCondition(int root, ImmutableArray<WordDecision> nodes, UInt128 count) =>
         (Root, Nodes, Count) = (root, nodes, checked((ulong)count));
 
-    public bool Contains(int input)
-    {
-        int id = Root;
-        while (id > 1)
-        {
-            var test = Nodes[id - 2];
-            id = ((input >> test.Bit) & 1) == 0 ? test.Zero : test.One;
-        }
-        return id == 1;
-    }
+    public bool Contains(int input) => DecisionReader.Contains(Root, Nodes, unchecked((uint)input));
 
     public bool TryGetExample(out int input)
     {
-        input = 0;
-        int id = Root;
-        while (id > 1)
-        {
-            var test = Nodes[id - 2];
-            if (test.Zero != 0) id = test.Zero;
-            else
-            {
-                input |= 1 << test.Bit;
-                id = test.One;
-            }
-        }
-        return id == 1;
+        bool found = DecisionReader.TryExample(Root, Nodes, out ulong bits);
+        input = unchecked((int)bits);
+        return found;
     }
 }
 

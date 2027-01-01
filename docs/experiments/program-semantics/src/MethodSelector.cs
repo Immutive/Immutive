@@ -64,7 +64,7 @@ internal readonly record struct MethodSelector(string Name, bool[]? Parameters, 
 
     // The return type of a parameterless method is resolved by the full
     // signature validation. Calls additionally check the caller's word kind.
-    internal bool Matches(MetadataReader md, MethodDefinition method)
+    internal bool Matches(MetadataReader md, MethodDefinition method, bool predicate = false)
     {
         if (Parameters == null) return true;
         var signature = md.GetBlobReader(method.Signature);
@@ -75,7 +75,7 @@ internal readonly record struct MethodSelector(string Name, bool[]? Parameters, 
             WordKind.UInt32 => SignatureTypeCode.UInt32, WordKind.Int64 => SignatureTypeCode.Int64,
             WordKind.UInt64 => SignatureTypeCode.UInt64, _ => SignatureTypeCode.Int32
         };
-        if (signature.ReadSignatureTypeCode() != type && Parameters.Length != 0) return false;
+        if (signature.ReadSignatureTypeCode() != (predicate ? SignatureTypeCode.Boolean : type) && Parameters.Length != 0) return false;
         foreach (bool byRef in Parameters)
         {
             if (byRef && signature.ReadSignatureTypeCode() != SignatureTypeCode.ByReference) return false;

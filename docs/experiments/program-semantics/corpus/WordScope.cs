@@ -58,12 +58,14 @@ internal static class WordScope
         return string.Join(",", features);
     }
 
-    internal static void Report(string sdk, string[] paths, TerminationCosts? costs)
+    internal static void Report(string sdk, string[] paths, TerminationCosts? costs, bool predicates)
     {
         var counts = new Dictionary<string, (int Candidates, int Ordinary, int Conditional)>();
         var conditionalKeys = new HashSet<string>(StringComparer.Ordinal);
         int images = 0, methods = 0, precise = 0, relaxed = 0, loops = 0;
-        if (costs == null) Console.WriteLine("image\ttoken\tkind\tmethod\tinitializer\thandlers\tfeatures\tresult\tafter_initialization\til");
+        int checkedRules = 0, initializers = 0, limited = 0, unconditional = 0, completed = 0;
+        if (predicates) Console.WriteLine("image\ttoken\tkind\tmethod\tfeatures\tinitializer\tordinary\tlow\tresult\twork\ttrue\tfalse\toverflow\til");
+        else if (costs == null) Console.WriteLine("image\ttoken\tkind\tmethod\tinitializer\thandlers\tfeatures\tresult\tafter_initialization\til");
         foreach (string path in paths)
         {
             var bytes = File.ReadAllBytes(Path.Combine(sdk, path));
@@ -75,6 +77,7 @@ internal static class WordScope
             images++;
             methods += md.MethodDefinitions.Count;
             var session = new AnalysisSession(implementation: bytes);
+            var low = predicates ? new AnalysisSession(implementation: bytes, options: new(2_000)) : null;
             string version = Convert.ToHexStringLower(SHA256.HashData(bytes));
             string identity = md.GetAssemblyDefinition().GetAssemblyName().FullName;
             Console.Error.WriteLine($"{path}\t{md.MethodDefinitions.Count}\t{version}");
@@ -92,6 +95,12 @@ internal static class WordScope
                 if (sig.ReadSignatureHeader().RawValue != 0) continue;
                 int n = sig.ReadCompressedInteger();
                 var kind = sig.ReadSignatureTypeCode();
+                if (predicates)
+                {
+                    if (n != 1 || kind != SignatureTypeCode.Boolean) continue;
+                    kind = sig.ReadSignatureTypeCode();
+                    if (sig.RemainingBytes != 0) continue;
+                }
                 string? type = kind switch
                 {
                     SignatureTypeCode.Int32 => "int", SignatureTypeCode.UInt32 => "uint",
@@ -99,7 +108,8 @@ internal static class WordScope
                 };
                 if (type == null) continue;
                 var args = new List<string>();
-                for (int i = 0; i < n; i++)
+                if (predicates) args.Add(type);
+                for (int i = args.Count; i < n; i++)
                 {
                     var code = sig.ReadSignatureTypeCode();
                     bool byRef = code == SignatureTypeCode.ByReference;
@@ -109,6 +119,39 @@ internal static class WordScope
                 if (args.Count != n || sig.RemainingBytes != 0) continue;
                 string key = (t.Namespace.IsNil ? "" : md.GetString(t.Namespace) + ".") + md.GetString(t.Name) +
                     "." + name + "(" + string.Join(",", args) + ")";
+                if (low != null)
+                {
+                    bool hasInitializer = t.GetMethods().Any(h => md.StringComparer.Equals(md.GetMethodDefinition(h).Name, ".cctor"));
+                    var ordinary = session.AnalyzePredicate(key);
+                    var lowOrdinary = low.AnalyzePredicate(key);
+                    var small = hasInitializer ? low.AnalyzePredicateAfterInitialization(key) : lowOrdinary;
+                    var full = hasInitializer ? session.AnalyzePredicateAfterInitialization(key) : ordinary;
+                    if (hasInitializer && (ordinary.Complete || lowOrdinary.Complete ||
+                        session.AnalyzePredicate(key).Complete || low.AnalyzePredicate(key).Complete))
+                        throw new InvalidOperationException("Missed initializer for " + key);
+                    checkedRules++;
+                    if (hasInitializer) initializers++;
+                    if (ordinary.Complete) unconditional++;
+                    if (small.Complete) limited++;
+                    if (full.Complete) completed++;
+                    var outcomes = Enum.GetValues<PredicateOutcome>();
+                    TypeInitialization? premise = hasInitializer ? new(identity, key[..key.LastIndexOf('.')], version) : null;
+                    foreach (var s in new[] { small, full })
+                        if (s.Complete && (s.RequiredInitialization != premise ||
+                            outcomes.Any(o => s.Condition(o).RequiredInitialization != premise)))
+                            throw new InvalidOperationException("Wrong premise for " + key);
+                    var code = pe.GetMethodBody(m.RelativeVirtualAddress);
+                    if (small.Complete && (!full.Complete || outcomes.Any(o =>
+                        small.Count(o) != full.Count(o) || small.Condition(o).Root != full.Condition(o).Root ||
+                        !small.Condition(o).Nodes.SequenceEqual(full.Condition(o).Nodes))))
+                        throw new InvalidOperationException("Conflicting results for " + key);
+                    string sizes = full.Complete ? string.Join('\t', outcomes.Select(full.Count)) : "-\t-\t-";
+                    Console.WriteLine(string.Join('\t', path, MetadataTokens.GetToken(handle).ToString("X8"), type, key,
+                        Inventory(code.GetILReader()), hasInitializer, ordinary.Reason ?? "complete",
+                        small.Reason ?? "complete", full.Reason ?? "complete",
+                        full.Work, sizes, Convert.ToHexString(code.GetILContent().AsSpan())));
+                    continue;
+                }
                 if (costs != null)
                 {
                     if (type == "int" && args is ["int"]) unary.Add(key);
@@ -155,6 +198,12 @@ internal static class WordScope
         if (costs != null)
         {
             costs.Measure();
+            return;
+        }
+        if (predicates)
+        {
+            if ((checkedRules, initializers, limited, unconditional, completed) != (15, 10, 5, 4, 8))
+                throw new InvalidOperationException("Review predicate coverage");
             return;
         }
         if (precise != 1 || relaxed != 29 || loops != 2 ||

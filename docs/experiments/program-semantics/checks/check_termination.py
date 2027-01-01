@@ -26,6 +26,23 @@ CASES = {
 KINDS = ["Return", "Overflow", "Diverge"]
 
 
+def decision(smt, s, i, width):
+    values = ["false", "true"]
+
+    def ref(index):
+        require(type(index) is int and 0 <= index < len(values), "invalid decision reference")
+        return values[index]
+
+    for node in s["Nodes"]:
+        bit = node["Bit"]
+        require(type(bit) is int and 0 <= bit < width, "invalid bit")
+        test = f"(= ((_ extract {bit} {bit}) x) #b1)"
+        key = f"s{i}n{len(values)}"
+        smt.append(f"(define-fun {key} () Bool (ite {test} {ref(node['One'])} {ref(node['Zero'])}))")
+        values.append(key)
+    return ref(s["Root"])
+
+
 def verify(name, sets):
     smt = ["(set-logic QF_BV)", "(set-option :timeout 10000)", "(declare-const x (_ BitVec 32))"]
     expected = []
@@ -36,20 +53,7 @@ def verify(name, sets):
 
     require([s["kind"] for s in sets] == KINDS, "incomplete partition")
     for i, (s, (formula, count)) in enumerate(zip(sets, CASES[name.split("-")[-1]])):
-        values = ["false", "true"]
-
-        def ref(index):
-            require(type(index) is int and 0 <= index < len(values), "invalid decision reference")
-            return values[index]
-
-        for node in s["Nodes"]:
-            bit = node["Bit"]
-            require(type(bit) is int and 0 <= bit < 32, "invalid bit")
-            test = f"(= ((_ extract {bit} {bit}) x) #b1)"
-            key = f"s{i}n{len(values)}"
-            smt.append(f"(define-fun {key} () Bool (ite {test} {ref(node['One'])} {ref(node['Zero'])}))")
-            values.append(key)
-        root = ref(s["Root"])
+        root = decision(smt, s, i, 32)
         query(f"(xor {root} {formula})")
         require(type(s["Count"]) is int and s["Count"] == count, "wrong cardinality")
         sample = s["sample"]
