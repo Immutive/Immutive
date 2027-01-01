@@ -32,10 +32,13 @@ public sealed class AnalysisSession
     private readonly Dictionary<(string Key, bool IL), WordSummary> words = [];
     private readonly Dictionary<(string Key, bool IL), WordSummary> previousWords = [];
 
+    private readonly Dictionary<(string Key, bool IL), TerminationSummary> termination = [];
+    private readonly Dictionary<(string Key, bool IL), TerminationSummary> previousTermination = [];
+
     public int Reused { get; private set; }
     public int Computed { get; private set; }
     public int Retained => cache.Count + previous.Count + affine.Count + previousAffine.Count +
-        words.Count + previousWords.Count;
+        words.Count + previousWords.Count + termination.Count + previousTermination.Count;
 
     public AnalysisSession(CSharpCompilation? source = null, byte[]? implementation = null, AnalysisOptions? options = null)
         : this(source, implementation, options, null) { }
@@ -67,6 +70,7 @@ public sealed class AnalysisSession
         {
             foreach (var pair in cache) next.previous.Add(pair.Key, pair.Value);
             foreach (var pair in words) next.previousWords.Add(pair.Key, pair.Value);
+            foreach (var pair in termination) next.previousTermination.Add(pair.Key, pair.Value);
             foreach (var pair in affine) next.previousAffine.Add(pair.Key, pair.Value);
         }
         return next;
@@ -120,6 +124,15 @@ public sealed class AnalysisSession
         Query(method, cancellationToken, words, previousWords,
             (body, il, resolve, charge) => new WordInterpreter(body, resolve, charge).Run(il),
             static (key, reason) => new WordSummary(key, reason), forWords: true);
+
+    /// <summary>Partition the inputs of a static int method with one by-value int parameter.
+    /// Only leaf computations with empty stacks at backward jumps are supported.
+    /// The complement of finite outcomes is reported only after convergence.</summary>
+    public TerminationSummary AnalyzeTermination(string method, CancellationToken cancellationToken = default) =>
+        Cached(method, cancellationToken, termination) ??
+        Query(method, cancellationToken, termination, previousTermination,
+            (body, il, _, charge) => TerminationSummary.Derive(body, il, options, cancellationToken, charge),
+            static (key, reason) => new TerminationSummary(key, reason), forWords: true);
 
     /// <summary>Analyze a leaf in an IL-only snapshot under the explicit assumption that
     /// the declaring type has already finished initialization successfully. This neither

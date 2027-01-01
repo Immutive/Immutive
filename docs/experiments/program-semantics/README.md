@@ -141,6 +141,35 @@ Console.WriteLine(writes.Frequency);
 
 This query assumes prior success. It cannot establish reachability or account for initialization effects and failures. Check the obligations for both sides in `Evidence.RequiredInitializations` before using a result to suppress a diagnostic or allow a rewrite. [Specification, controls and coverage (Japanese)](initialization.ja.md).
 
+## Check termination for each input
+
+Let `compilation` contain this class, with unchecked arithmetic for the counter. An arithmetic right shift preserves the sign, so negative values never reach zero.
+
+```csharp
+static class Loops
+{
+    public static int Shift(int x)
+    {
+        int n = 0;
+        while (0 != (x >>= 1)) { n++; }
+        return n;
+    }
+}
+```
+
+```csharp
+var ends = new AnalysisSession(compilation).AnalyzeTermination("Loops.Shift");
+if (!ends.Complete) throw new InvalidOperationException(ends.Reason);
+Console.WriteLine(ends.Classify(4));                       // Return
+Console.WriteLine(ends.Classify(-1));                      // Diverge
+Console.WriteLine(ends.Count(TerminationKind.Diverge));    // 2147483648
+Console.WriteLine(ends.BackwardJumpBound);                 // 30
+```
+
+`AnalyzeTermination` distinguishes a normal return, an overflow exception and divergence for static int methods with one by-value int parameter. Calls, unresolved initialization and a nonempty evaluation stack at a backward jump are unsupported. On budget exhaustion `Complete` is false and classification and counting are unavailable.
+
+`Condition(kind)` tests membership in an outcome set. Use its `TryGetExample(out int input)` to obtain a sample. `BackwardJumpBound` bounds backward jumps in the analyzed representation for finite executions. It is null if no execution terminates or analysis is incomplete. It measures neither time nor source-level iterations. Return values require a separate query. [Scope and independent checks (Japanese)](termination.ja.md).
+
 ## Guarantees and limitations
 
 Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.

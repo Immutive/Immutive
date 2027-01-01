@@ -5,7 +5,7 @@ namespace Immutive.SemanticsAnalysis;
 
 // Enumerate alias partitions and acyclic paths, keeping symbolic guards.
 // Never assume a guard is satisfiable just because its path was emitted.
-internal sealed class WordInterpreter(Body body, Func<Instruction, WordSummary> resolve, Action<int> charge)
+internal sealed partial class WordInterpreter(Body body, Func<Instruction, WordSummary> resolve, Action<int> charge)
 {
     private readonly int width = body.Kind is WordKind.Int32 or WordKind.UInt32 ? 32 : 64;
     private readonly List<WordNode> nodes = [];
@@ -79,6 +79,11 @@ internal sealed class WordInterpreter(Body body, Func<Instruction, WordSummary> 
     private void Finish(Frame s, int? result)
     {
         charge(s.Cost);
+        if (transitions != null)
+        {
+            transitions.Add(new(result.HasValue ? Return : Overflow, [.. s.Guard], []));
+            return;
+        }
         var after = new int[s.Cells.Length];
         for (int i = 0; i < after.Length; i++)
             after[i] = s.Cells[i] < 0 ? Input(i) : s.Slots[s.Cells[i]];
@@ -162,13 +167,20 @@ internal sealed class WordInterpreter(Body body, Func<Instruction, WordSummary> 
                     break;
                 case Op.Pop: s.Pop(); break;
                 case Op.Branch or Op.IfTrue or Op.IfFalse:
-                    if (k < s.Pc) throw new Unsupported($"{op.Location}: backward branch");
-                    if (op.Code == Op.Branch) { s.Pc = k; break; }
+                    if (op.Code == Op.Branch)
+                    {
+                        if (!Jump(s, op)) return;
+                        break;
+                    }
                     int condition = s.Value();
+                    if (transitions != null && nodes[condition] is { Operation: WordOp.Constant } literal)
+                    {
+                        if ((literal.Bits != 0) == (op.Code == Op.IfTrue) && !Jump(s, op)) return;
+                        break;
+                    }
                     var taken = Fork(s);
-                    taken.Pc = k;
                     taken.Guard.Add(new(condition, op.Code == Op.IfTrue));
-                    pending.Push(taken);
+                    if (Jump(taken, op)) pending.Push(taken);
                     s.Guard.Add(new(condition, op.Code == Op.IfFalse));
                     break;
                 case Op.Not or Op.Neg:

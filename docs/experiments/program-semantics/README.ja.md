@@ -141,6 +141,35 @@ Console.WriteLine(writes.Frequency);
 
 この API は初期化成功を仮定する。初期化の作用・例外や、実際に呼び出せるかは判定しない。比較の両側で必要な前提は `Evidence.RequiredInitializations` から取得できる。前提を満たせないときに診断を消したり、置換を許可したりしないこと。[仕様、負例、適用範囲](initialization.ja.md)を参照。
 
+## ループの終了を入力ごとに調べる
+
+次のクラスを含む C# コンパイルを `compilation` とする。符号を保って右にずらすと負数は零にならない。カウンターの加算は桁あふれを検査しない設定を使う。
+
+```csharp
+static class Loops
+{
+    public static int Shift(int x)
+    {
+        int n = 0;
+        while (0 != (x >>= 1)) { n++; }
+        return n;
+    }
+}
+```
+
+```csharp
+var ends = new AnalysisSession(compilation).AnalyzeTermination("Loops.Shift");
+if (!ends.Complete) throw new InvalidOperationException(ends.Reason);
+Console.WriteLine(ends.Classify(4));                       // Return
+Console.WriteLine(ends.Classify(-1));                      // Diverge
+Console.WriteLine(ends.Count(TerminationKind.Diverge));    // 2147483648
+Console.WriteLine(ends.BackwardJumpBound);                 // 30
+```
+
+`AnalyzeTermination` は、単一の int 値引数を受け取る静的 int メソッドで、正常終了・桁あふれ例外・非終了を区別する。ほかのメソッドの呼出し、未解決の初期化、後方分岐に残る評価スタックは未対応。予算切れでは `Complete` が偽になり、分類や個数は取得できない。
+
+`Condition(kind)` でその区分に属する入力を判定でき、`TryGetExample(out int input)` で一例を得られる。`BackwardJumpBound` は有限の実行について解析表現の後方ジャンプ回数を抑える上界。有限の実行がない場合と未確認では null になる。実行時間やソースの反復回数とは区別する。戻り値の計算は別の問い合わせになる。[適用範囲と独立検証](termination.ja.md)を参照。
+
 ## 保証と制限
 
 通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。

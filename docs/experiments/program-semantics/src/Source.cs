@@ -208,6 +208,14 @@ internal sealed class Source(CSharpCompilation compilation)
             var site = Location(node);
             void Add(Op code, int operand = 0) => Code.Add(new(code, site, operand));
             Unsupported Reject() => new($"{site}: unsupported {node.Kind}");
+            void Store(IOperation slot)
+            {
+                if (slot is IParameterReferenceOperation { Parameter.RefKind: RefKind.None } p)
+                    Add(Op.StoreArgument, p.Parameter.Ordinal);
+                else if (slot is ILocalReferenceOperation l && locals.TryGetValue(l.Local, out int index))
+                    Add(Op.StoreLocal, index);
+                else throw Reject();
+            }
             if (address && node is not (IParameterReferenceOperation or ILocalReferenceOperation)) throw Reject();
             if (words && node is IConversionOperation conversion && !PreservesLiteral(conversion))
                 throw Reject();
@@ -282,6 +290,28 @@ internal sealed class Source(CSharpCompilation compilation)
                         Emit(set.Value);
                         Add(Wide ? Op.Write64 : Op.Write);
                     }
+                    break;
+                // Assignment as a *value* in a loop test. Retain the new
+                // value only after a successful update of a plain slot.
+                case ICompoundAssignmentOperation { OperatorMethod: null, IsLifted: false,
+                    InConversion.IsIdentity: true, OutConversion.IsIdentity: true } modify
+                    when words && scalar == SpecialType.System_Int32 && modify.Value.Type?.SpecialType == scalar:
+                    if (Arithmetic(modify.OperatorKind, modify.IsChecked) is not { } arithmetic) throw Reject();
+                    Emit(modify.Target);
+                    if (arithmetic is Op.Shl or Op.Shr or Op.ShrUnsigned) ShiftCount(modify.Value);
+                    else Emit(modify.Value);
+                    Add(arithmetic);
+                    Add(Op.Dup);
+                    Store(modify.Target);
+                    break;
+                case IExpressionStatementOperation { Operation: IIncrementOrDecrementOperation
+                    { OperatorMethod: null, IsLifted: false } step } when words && scalar == SpecialType.System_Int32:
+                    Emit(step.Target);
+                    Add(Op.Constant, 1);
+                    Add(step.Kind == OperationKind.Increment
+                        ? step.IsChecked ? Op.AddChecked : Op.Add
+                        : step.IsChecked ? Op.SubChecked : Op.Sub);
+                    Store(step.Target);
                     break;
                 case IExpressionStatementOperation { Operation: ICompoundAssignmentOperation {
                     OperatorMethod: null, IsLifted: false, InConversion.IsIdentity: true, OutConversion.IsIdentity: true

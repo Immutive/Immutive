@@ -83,7 +83,7 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
             if (inputs == null) continue;
             inhabited = true;
             d.Charge(subject.Nodes.Length);
-            var a = new WordCircuit(d, subject, inputs);
+            var a = new WordCircuit(d, subject.Nodes, inputs);
             var first = Reachable(a, exits);
             WordWitness Witness(int root)
             {
@@ -116,7 +116,7 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
             {
                 if (!right!.TryGetValue(partition, out var matches)) throw new Unsupported("Missing alias partition");
                 d.Charge(other!.Nodes.Length);
-                var b = new WordCircuit(d, other, inputs);
+                var b = new WordCircuit(d, other.Nodes, inputs);
                 var second = Reachable(b, matches);
                 foreach (var (x, gx) in first)
                 foreach (var (y, gy) in second)
