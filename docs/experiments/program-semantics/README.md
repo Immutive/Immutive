@@ -320,6 +320,31 @@ Console.WriteLine(r.ReturnDependencies[0].Name); // Microsoft.CodeAnalysis.Synta
 
 The IL session checks the public base class and the public nonvirtual getter in the second image. No search of the host or execution of the target is involved. A missing implementation, ambiguous class name or incompatible signature leaves this query unresolved. Pass both images again to `Update`. Replacing either invalidates the linked IL summaries. [Assumptions and SDK results](heap.ja.md#別の実装画像を結合する)
 
+## Find the return path and first possible fault before choosing a heap
+
+Use the same two DLLs. The method that finds a field declaration follows two parent references. Ask which storage supplies the result and how many reads succeed before a fault, without enumerating objects or aliases.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var il = new AnalysisSession(implementation: csharp, heapDependency: common);
+const string ns = "Microsoft.CodeAnalysis.CSharp.";
+var method = il.AnalyzeHeapAssumingInitializedTypes(
+    ns + "Symbols.SourceMemberFieldSymbolFromDeclarator.GetFieldDeclaration(" +
+    ns + "CSharpSyntaxNode)");
+var paths = method.AnalyzeReadPaths();
+if (!paths.Complete) { Console.WriteLine(paths.Reason); return; }
+foreach (var type in paths.RequiredInitializations)
+    Console.WriteLine(type.TypeName);
+Console.WriteLine(paths.ReturnPath.Argument); // 0
+foreach (var field in paths.ReturnPath.Fields)
+    Console.WriteLine($"{field.DeclaringType}.{field.Name}");
+foreach (var check in paths.Conditions)
+    Console.WriteLine($"{check.ReadsBefore} {check.Exception} {check.TargetType}");
+```
+
+Assume successful prior initialization of `Symbol`. On normal return the result is argument zero followed by `SyntaxNode._parent` twice. Test conditions in order. A null `TargetType` requires a non-null value. A named target permits null or a value assignable to that type. On the first failed check, take the first `ReadsBefore` entries of `Reads`. A null parent allows one read before the next call fails. This query covers straight-line projections and their composition. [Assumptions and measurements](heap.ja.md#未知のヒープで読取り経路を求める)
+
 ## Inspect a getter that relies on an internal base class
 
 Use the same two images to read the name in a name-colon syntax node. Its base class GreenNode is internal to the other assembly. The analyzer checks the dependency’s `InternalsVisibleTo` grant to the caller. The point evaluation assumes successful prior initialization of both printed types.

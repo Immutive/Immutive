@@ -320,6 +320,31 @@ Console.WriteLine(r.ReturnDependencies[0].Name); // Microsoft.CodeAnalysis.Synta
 
 IL 解析が依存先の公開基底型と公開の非仮想 getter を照合する。ホストの DLL を探索せず、対象を実行しない。依存先の欠落、型名の衝突、署名の不一致があればこの問いは未確認になる。`Update` でも両方の画像を指定する。片方が変わると結合した IL 要約は失効する。[成立条件と SDK の検証](heap.ja.md#別の実装画像を結合する)
 
+## ヒープを決める前に戻り値と最初の例外を調べる
+
+同じ二つの実装 DLL を使う。フィールド宣言を求めるメソッドは親を2回たどる。どの場所の値を返し、途中でどの読取りまで成功するかを、入力の物体や別名を列挙せずに取り出せる。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var il = new AnalysisSession(implementation: csharp, heapDependency: common);
+const string ns = "Microsoft.CodeAnalysis.CSharp.";
+var method = il.AnalyzeHeapAssumingInitializedTypes(
+    ns + "Symbols.SourceMemberFieldSymbolFromDeclarator.GetFieldDeclaration(" +
+    ns + "CSharpSyntaxNode)");
+var paths = method.AnalyzeReadPaths();
+if (!paths.Complete) { Console.WriteLine(paths.Reason); return; }
+foreach (var type in paths.RequiredInitializations)
+    Console.WriteLine(type.TypeName);
+Console.WriteLine(paths.ReturnPath.Argument); // 0
+foreach (var field in paths.ReturnPath.Fields)
+    Console.WriteLine($"{field.DeclaringType}.{field.Name}");
+foreach (var check in paths.Conditions)
+    Console.WriteLine($"{check.ReadsBefore} {check.Exception} {check.TargetType}");
+```
+
+`Symbol` の初期化成功が前提。正常終了時には引数0から `SyntaxNode._parent` を2回たどった値が返る。各条件は順に調べる。`TargetType` が null なら値は非 null である必要がある。型名があれば null またはその型に代入可能な値が通る。最初に失敗した条件の `ReadsBefore` 件だけ `Reads` の先頭から読取りが起きる。親が null なら1回読み、次の呼出しで例外になる。直線的な読取りとその呼出しが対象。[成立条件と測定](heap.ja.md#未知のヒープで読取り経路を求める)
+
 ## 内部型を使う処理の前提を調べる
 
 同じ二つの実装 DLLで、名前とコロンを結び付ける構文ノードの名前を読む。基底の GreenNode は別のアセンブリの内部型。依存先の `InternalsVisibleTo` が呼出し元を指定していることを解析時に確認する。次の評価は、表示される2型の初期化がともに成功した後の状態を仮定する。

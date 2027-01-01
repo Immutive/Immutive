@@ -36,6 +36,7 @@ internal static class HeapScope
     {
         var manifest = new StringBuilder();
         var images = new HeapImageScope();
+        var pathsRead = new HeapReadScope();
         var prerequisites = new HeapPrerequisites();
         var reasons = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var targets = new int[Enum.GetValues<Targets>().Length];
@@ -60,7 +61,7 @@ internal static class HeapScope
                 ? new AnalysisSession(implementation: bytes, options: AnalysisOptions.Offline,
                     heapDependency: File.ReadAllBytes(Path.Combine(sdk, "DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll")))
                 : null;
-            if (instances && pair != null) HeapImageScope.Getters(md, session, pair, version);
+            if (instances && pair != null) HeapImageScope.Getters(md, pe, session, pair, version);
             foreach (var handle in md.MethodDefinitions)
             {
                 var m = md.GetMethodDefinition(handle);
@@ -141,7 +142,8 @@ internal static class HeapScope
                     }
                     var baseline = summary.Complete ? summary :
                         prerequisites.Check(session, path, token, version, exact, il, assumed?.Complete == true);
-                    if (pair != null) images.Check(pair, token, version, exact, body, baseline);
+                    var linked = pair == null ? baseline : images.Check(pair, token, version, exact, body, baseline);
+                    if (linked.Complete) pathsRead.Check(path, linked);
                     var subject = summary.Complete ? summary : assumed;
                     if (subject?.Complete == true)
                     {
@@ -205,6 +207,7 @@ internal static class HeapScope
                 Console.Error.WriteLine($"callvirt-{group}\t{targets[(int)group]}");
         if (bindings) prerequisites.Report(instances);
         if (bindings) images.Report(instances);
+        if (bindings) pathsRead.Report(instances);
         // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
         if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
             "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8" ||

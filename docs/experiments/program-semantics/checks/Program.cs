@@ -132,6 +132,7 @@ HeapBitsChecks.Run();
 HeapCastChecks.Run();
 HeapImageChecks.Run();
 HeapFriendChecks.Run();
+HeapReadChecks.Run();
 HeapQuantifierChecks.Run();
 HeapComparisonChecks.Run();
 HeapFreshConditionChecks.Run();
