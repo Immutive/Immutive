@@ -49,7 +49,7 @@ Linux x64、.NET SDK 10.0.405、Release、階層コンパイル無効。要約�
 
 ## 追試
 
-[要約の検査](words.ja.md)と同じ環境で実行する。下位からの対照は作業用コピーで DecisionDiagram.cs の `Order(int bit) => 63 - bit` を `Order(int bit) => bit` に変更して再実行する。変数生成と入力復元の両方に同じ関数を使う。
+[要約の検査](words.ja.md)と同じ環境で実行する。下位からの対照は [#637 の固定版](https://github.com/Immutive/Immutive/tree/95bed695fc19e669f7ba9f84851a45ff3a6cc4a2ea547c7ce490e4b8826e7587/docs/experiments/program-semantics)の作業用コピーで DecisionDiagram.cs の `Order(int bit) => 63 - bit` を `Order(int bit) => bit` に変更して再実行する。変数生成と入力復元の両方に同じ関数を使う。
 
 ```sh
 sdk="$DOTNET_ROOT/sdk/10.0.405"

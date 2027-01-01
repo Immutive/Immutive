@@ -106,6 +106,20 @@ Console.WriteLine(take.Compare(checkedTake, domain: odd).Verdict); // Proved
 
 各条件は `(入力 & Mask) == Bits` を表す。セルの指定を省くと、すべての有効な別名関係を調べる。既定の観測は戻り値・例外・外部状態と、外部の読書きの順序。`Observe` で絞れる。未確認なら `Reason` を調べる。根拠には入力条件と比較した両要約が残る。[判定の意味と計測](decisions.ja.md)を参照。
 
+## 安全に置き換えられる入力を求める
+
+入力条件が分からない場合は、条件に使える引数を一つ指定する。他の引数に何を渡しても、同じ観測結果になる値の集合を求める。
+
+```csharp
+var allowed = take.SubstitutionCondition(checkedTake, parameter: 0);
+if (!allowed.Complete) { Console.WriteLine(allowed.Reason); return; }
+Console.WriteLine(allowed.Count);         // 18446744073709551615
+Console.WriteLine(allowed.Accepts(0UL));  // False
+Console.WriteLine(allowed.Accepts(12UL)); // True
+```
+
+この例の条件は零以外の全入力。外部の最終値だけを見ると零も含む。実装や設定を更新したら両方の要約を取得し直す。[丸め幅の導出と編集後の検査](conditions.ja.md)を参照。
+
 ## 保証と制限
 
 通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。
