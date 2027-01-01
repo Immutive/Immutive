@@ -15,7 +15,8 @@ public sealed partial class HeapSummary : ISemanticSummary
         " Sequential execution, valid typed heap and fixed runtime types, ordinary non-overlapping fields," +
         " no reflection, finalization or resource failures. C# checks assignment destinations before RHS." +
         " C# allocates class instances before constructor arguments. IL checks and allocates at each instruction." +
-        " Static storage is supplied by the caller.";
+        " Static storage is supplied by the caller. Comparisons require a common type and field schema:" +
+        " equal names identify matching runtime types and declarations on both sides.";
     public string ExecutionAssumptions => Assumptions;
     public string Method { get; }
     public bool Complete => Reason == null;

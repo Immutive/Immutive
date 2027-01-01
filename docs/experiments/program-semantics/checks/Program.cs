@@ -11,6 +11,7 @@ if (args is ["--heap-conditions"])
 {
     HeapConditionChecks.Run(export: true);
     HeapQuantifierChecks.Run(export: true);
+    HeapFreshConditionChecks.Run(export: true);
     return;
 }
 if (args is ["--predicates", var finite, var sdkDirectory])
@@ -101,6 +102,8 @@ HeapAlternativeChecks.Run();
 HeapConstructorChecks.Run();
 HeapConstructorBindingChecks.Run();
 HeapQuantifierChecks.Run();
+HeapComparisonChecks.Run();
+HeapFreshConditionChecks.Run();
 WordChecks.Run();
 WordSessions.Run();
 WordProofChecks.Run();

@@ -172,8 +172,11 @@ internal static class HeapConstructorBindingChecks
             previous.Evaluate(state, Int(41), Int(42)).ReturnValue == Int(41), "Wrong constructor version");
         Require(!first.AnalyzeHeap("Maker.Bad").Complete, "Wrong overload");
         var domain = new HeapDomain(state, [Int(41), Int(42)], HeapLocation.Argument(0));
-        Require(previous.SubstitutionCondition(current, domain).Verdict == Verdict.Unknown,
-            "Allocation requires a relational identity model");
+        // The two constructors save different arguments. Their accesses
+        // coincide and the returned integer agrees only at the fixed b.
+        var equal = previous.SubstitutionCondition(current, domain);
+        Require(equal.Verdict == Verdict.Refuted && equal.Count == 1 && equal.Accepts(42),
+            "Constructor edit agreement set");
     }
 
     private static CSharpCompilation Compile(string source, params MetadataReference[] extra) =>

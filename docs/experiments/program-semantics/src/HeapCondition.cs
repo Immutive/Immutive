@@ -39,7 +39,6 @@ internal sealed partial class HeapMachine
     {
         captureTrace = trace;
         var (result, error) = Apply();
-        if (allocated.Count != 0) throw new Unsupported("Symbolic allocation requires a fresh identity relation");
         var exits = new List<Exit>();
         int live = 1;
         foreach (var (test, count, store) in overflows)
@@ -73,17 +72,6 @@ internal sealed partial class HeapMachine
         return accepted;
     }
 
-    private Slot Final(Exit exit, HeapLocation place)
-    {
-        if (exit.Store.TryGetValue(place, out var value)) return value;
-        if (!entry.Data.TryGetValue(place, out var old))
-        {
-            if (place.Kind != HeapLocationKind.Element) throw new Unsupported($"Missing entry value for {place}");
-            old = HeapValue.Int(0);
-        }
-        return Input(place, old);
-    }
-
     internal int Agree(HeapSummary other, Observe observe)
     {
         if (!subject.Parameters.SequenceEqual(other.Parameters) || subject.ResultType != other.ResultType)
@@ -98,48 +86,10 @@ internal sealed partial class HeapMachine
         {
             int joint = budget.And(a.Guard, b.Guard);
             if (joint == 0) continue;
-            if (observe.HasFlag(Observe.Exception) && a.Error != b.Error) continue;
-            if (observe.HasFlag(Observe.Return))
-            {
-                if ((a.Error == null) != (b.Error == null)) continue;
-                if (a.Return != null && b.Return != null) Equal(a.Return, b.Return);
-            }
-            if (observe.HasFlag(Observe.Accesses))
-            {
-                if (a.Count != b.Count) continue;
-                budget.Charge(a.Count);
-                for (int i = 0; i < a.Count; i++)
-                    if (effects[i].Location != right.effects[i].Location || effects[i].Write != right.effects[i].Write)
-                    {
-                        joint = 0;
-                        break;
-                    }
-            }
-            if (joint != 0 && observe.HasFlag(Observe.ExternalState))
-            {
-                budget.Charge(a.Store.Count + b.Store.Count);
-                foreach (var location in a.Store.Keys.Union(b.Store.Keys))
-                    Equal(Final(a, location), right.Final(b, location));
-            }
-            accepted = budget.Or(accepted, joint);
-
-            void Equal(Slot x, Slot y)
-            {
-                if (!x.Expression.HasValue && !y.Expression.HasValue)
-                {
-                    if (x.Value != y.Value) joint = 0;
-                    return;
-                }
-                if (!x.Value.IsInteger || !y.Value.IsInteger) throw new Unsupported("Different location types");
-                var xs = x.Expression is int u ? Circuit.Value(u) : null;
-                var ys = y.Expression is int v ? right.Circuit.Value(v) : null;
-                for (int i = 0; i < 32 && joint != 0; i++)
-                {
-                    int leftBit = xs?[i] ?? (x.Value.Integer >> i & 1);
-                    int rightBit = ys?[i] ?? (y.Value.Integer >> i & 1);
-                    joint = budget.And(joint, budget.Not(budget.Xor(leftBit, rightBit)));
-                }
-            }
+            // Overflows partition the input. In particular, a publication
+            // may be present at only one exit. Never share a map across pairs.
+            var relation = new ExitMatch(this, a, right, b, joint);
+            accepted = budget.Or(accepted, relation.Compare(observe, allocations: false));
         }
         return accepted;
     }
