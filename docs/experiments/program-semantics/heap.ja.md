@@ -678,6 +678,34 @@ C# と Debug / Release IL、C# から実装画像を呼ぶ例で検査した。�
 
 **費用**　`DOTNET_TieredCompilation=0 DOTNET_PROCESSOR_COUNT=1 dotnet run -c Release --project bench -- heap-sequence`。異なるクラスを返す非仮想呼出しを並べ、ウォームアップ後に照会する。型の名前索引を読み込んだ型ごとに拡張する。初版で直接呼出しのたびに全ての既知の型から辞書を作ると、n 件について辞書への挿入回数が二次になる。512件でスレッドの割当量は初版11,579,632バイト、変更後1,022,928バイト。論理作業量は両方4,634。変更後、同じ画像で先頭1件だけなら9,448バイト。これは一環境の割当量で、ピークメモリではない。宣言やスロットの探索費用には型やメソッドの個数も影響する。
 
+## 封印された型の実装と分岐表を調べる
+
+[利用例](README.ja.md#封印された型の実装と分岐表を調べる) ・ [対象の選定](https://github.com/Immutive/Immutive/issues/626#issuecomment-8293086110) ・ [検査条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8293132807) ・ [呼出し元で型変換を伴う例](https://github.com/Immutive/Immutive/issues/626#issuecomment-8293340236)
+
+**何が分かるか**　実装 IL の指定した本体について、受け手と添字からどの参照を返し、どこを読み書きするかを調べる。`AnalyzeHeapOverride` は入口だけに適用する。通常のマネージド本体を持つ、入れ子でも総称型でもない sealed クラスで宣言されたインスタンスメソッドに限る。Virtual かつ NewSlot なしを要求し、型に MethodImpl がある場合は退く。この検査だけから特定の基底宣言との対応は導けない。呼出し位置、受け手の実行時型、実際に選ばれる宣言との対応は別の証拠を要する。本体中の仮想呼出しをこのモードで直接呼出しに読み替えない。C# ソースの switch の一般的な意味も扱わない。
+
+**分岐と保証**　[ECMA-335](https://ecma-international.org/publications-and-standards/standards/ecma-335/) Partition III の switch に従い、項目数 n と全変位を読み終えた位置を基準に各符号付き変位を加える。IL 命令の境界を翻訳後の命令位置に写す。具体実行は Int32 の選択値 i を一度だけ取り出し、0 ≤ i < n なら第 i 項へ、それ以外は表の直後へ進む。選択値の由来を制御依存に加え、分岐までの状態と作用はそのまま渡す。値が記号式ならこの実行は未確認。表の大きさを割当前に検査し、項目数を作業量に含める。編集前後の比較には表の全要素が必要になる。
+
+作用解析は同じ要約から、取り出した後のスタックを各行先と直後へ伝え、同じ位置で併合する。どの具体的な後続もこの集合に含まれ、併合後も入ってくる各抽象状態を被覆することが健全性の条件になる。候補があってもその枝への到達は未確認。全辺の処理を含む不動点計算が完了しないとき、不在の保証を返さない。
+
+**固定した母集団**　`dotnet run -c Release --project corpus -- "$sdk" --heap-slots`。SDK 10.0.405、参照パック 10.0.16 の環境で [HeapSlotScope](corpus/HeapSlotScope.cs) が dotnet-format の Microsoft.CodeAnalysis と Microsoft.CodeAnalysis.CSharp の画像をハッシュで固定する。Roslyn で GreenNode を継承する非抽象クラス定義264件をたどると、GetSlot の実装は255種類。入れ子または総称型の12件と、残る非 sealed の2件を除き、自身でオーバーライドする250件をすべて調べた。1〜2欄の条件分岐が82件、3〜13欄の分岐表が168件。画像外の派生型は数えていない。
+
+|照会|この選定での結果|
+|---|---|
+|本体を翻訳できるか|既定で0件。入口前の型初期化成功を仮定して250件。GreenNode と InternalSyntax.CSharpSyntaxNode の2型を要求するものが30件、さらに InternalSyntax.SyntaxToken を要するものが220件|
+|初期化済みの本体に外部書込みや新規割当の流出がないか|ともに250件で Proved。外部読取りなしは全件 Unknown。作用解析だけの作業量は最小28、中央値77、最大247、合計22,754|
+|各欄と範囲外を区別できるか|全950欄を null にした入力で全添字と各4境界値の計1,950点、受け手 null の250点を検査。宣言が具体クラスの630欄では非 null 参照の同一性も照合|
+
+独立に IL の配列全体の配置、各欄のトークンと分岐変位を確認し、返り値、依存、読取りを検査した。有限個の例による照合から全入力の保証を導いていない。通常のインスタンス2,973件とは選定も問いも異なる。
+
+**同じヒープでの合成**　前節の SyntaxTokenList を返す80件のうち、79件は SyntaxNode.get_Green を直接使い、読んだ欄の実行時型は外側の型からは決まらない。残る NamespaceDeclarationSyntax.WithName では次の順を検査側でつないだ。前提は3型の初期化成功、属性リストのキャッシュ命中、指定したヒープと実装画像。
+
+1. 最初の読取り後も受け手が残り、次の呼出し先が 060048B9 になる。ここで 060048B5 が Green の格納欄を読み、sealed の InternalSyntax.NamespaceDeclarationSyntax へ変換する。
+2. 型が合わなければ読取り後に InvalidCastException。null なら変換を通り、次の callvirt で本体に入る前に NullReferenceException。
+3. 型が合い非 null なら GreenNode.GetSlot の宣言 06001A9C と、Roslyn のオーバーライド列で照合した実装 060068C4 を使う。添字1の欄を読み、その参照を返す。欄が未指定なら Unknown。
+
+この照合は固定した呼出し列の一部に限る。構築可能性、未格納時の更新、後続全体の作用、任意の呼出し列の自動合成は未確認。[HeapSwitchChecks](checks/HeapSwitchChecks.cs) では Debug と Release の IL で穴と重複先、例外前の書込み、単一の枝で起きる流出、予算切れ、1項目だけ変えた編集を照合する。添字0を範囲外にする変異は検出された。
+
 ## 独立検査と再現
 
 [HeapReuseChecks](checks/HeapReuseChecks.cs)、[HeapEffectChecks](checks/HeapEffectChecks.cs)、[HeapForChecks](checks/HeapForChecks.cs) を、検査用の一時コピーで次の変更を一つずつ有効にして実行した。変更なしでは成功し、7個の変異は全て対応する検査が検出した。これらの誤りへの感度を確認するもので、健全性全体の証明にはならない。

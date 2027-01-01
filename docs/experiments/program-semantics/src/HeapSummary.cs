@@ -17,7 +17,7 @@ public sealed partial class HeapSummary : ISemanticSummary
         " Sequential execution, valid typed heap and fixed runtime types, ordinary non-overlapping fields," +
         " no reflection, finalization or resource failures. C# checks assignment destinations before RHS." +
         " C# allocates class instances before constructor arguments. IL checks and allocates at each instruction." +
-        " Instance entries check the receiver after argument evaluation. Only nonvirtual targets are supported." +
+        " Instance entries check the receiver after argument evaluation. Calls within translated bodies are nonvirtual. An explicit sealed override entry selects only that body." +
         " A declaration does not establish the existence of a concrete receiver." +
         " Boolean cells use 0 or 1. Enum fields use sign- or zero-extended values, with UInt32 passed as Int32 bits." +
         " Double results describe the source of the value only, without a guarantee about NaN bits." +
@@ -150,7 +150,8 @@ public sealed partial class HeapSummary : ISemanticSummary
 
 public sealed partial class AnalysisSession
 {
-    private readonly record struct HeapLookup(string Method, bool IL, string? Initialized, bool Collect, bool InDependency);
+    private readonly record struct HeapLookup(string Method, bool IL, string? Initialized, bool Collect, bool InDependency,
+        bool OverrideEntry);
     private readonly Dictionary<HeapLookup, HeapSummary> heaps = [];
     private readonly Dictionary<HeapLookup, HeapSummary> previousHeaps = [];
 
@@ -231,6 +232,30 @@ public sealed partial class AnalysisSession
         CancellationToken cancellationToken = default) =>
         LinkHeap(method, afterInitialization: false, cancellationToken, runtimeTypes, collect: true);
 
+    /// <summary>Analyze an IL method marked virtual with slot reuse on a
+    /// sealed class. This models entry to the named body with a null check.
+    /// It does not identify a base slot, resolve a caller, or infer the
+    /// runtime type of another object.</summary>
+    public HeapSummary AnalyzeHeapOverride(string method, CancellationToken cancellationToken = default) =>
+        AnalyzeHeapOverride(method, default, cancellationToken);
+
+    /// <summary>Supply additional class evidence for values read from the entry heap.</summary>
+    [OverloadResolutionPriority(-1)]
+    public HeapSummary AnalyzeHeapOverride(string method, ImmutableArray<string> runtimeTypes,
+        CancellationToken cancellationToken = default) =>
+        LinkHeap(method, false, cancellationToken, runtimeTypes, overrideEntry: true);
+
+    /// <summary>Analyze the same override assuming prior successful initialization
+    /// of all types reported by RequiredInitializations.</summary>
+    public HeapSummary AnalyzeHeapOverrideAssumingInitializedTypes(string method, CancellationToken cancellationToken = default) =>
+        AnalyzeHeapOverrideAssumingInitializedTypes(method, default, cancellationToken);
+
+    /// <summary>Include the prerequisites of additional runtime types.</summary>
+    [OverloadResolutionPriority(-1)]
+    public HeapSummary AnalyzeHeapOverrideAssumingInitializedTypes(string method, ImmutableArray<string> runtimeTypes,
+        CancellationToken cancellationToken = default) =>
+        LinkHeap(method, false, cancellationToken, runtimeTypes, collect: true, overrideEntry: true);
+
     /// <summary>Apply a nonvirtual IL declaration to one exact runtime class.
     /// The selector names the declaring class. A null invocation still faults.</summary>
     public HeapSummary AnalyzeHeapOn(string method, string receiverType, CancellationToken cancellationToken = default) =>
@@ -246,7 +271,8 @@ public sealed partial class AnalysisSession
     }
 
     private HeapSummary LinkHeap(string method, bool afterInitialization, CancellationToken cancellationToken,
-        ImmutableArray<string> runtimeTypes, bool collect = false, string? receiverType = null)
+        ImmutableArray<string> runtimeTypes, bool collect = false, string? receiverType = null,
+        bool overrideEntry = false)
     {
         ArgumentNullException.ThrowIfNull(method);
         var budget = new AnalysisBudget(options, cancellationToken);
@@ -258,7 +284,8 @@ public sealed partial class AnalysisSession
         {
             Charge(1);
             var image = inDependency ? heapDependency : module;
-            var request = new HeapLookup(key, il, assumption?.TypeName, collect, inDependency);
+            var request = new HeapLookup(key, il, assumption?.TypeName, collect, inDependency,
+                overrideEntry && active.Count == 0);
             // A cached internal IL call does not establish public accessibility.
             if (!external && heaps.TryGetValue(heapAliases.GetValueOrDefault(request, request), out var cached))
             {
@@ -270,7 +297,8 @@ public sealed partial class AnalysisSession
             var body = (il ? image?.ResolveHeap(key, cancellationToken, external,
                     inDependency ? null : assumption?.TypeName, Charge,
                     requireInitializer: afterInitialization && active.Count == 0, prerequisites: local,
-                    dependency: inDependency ? null : heapDependency, primary: inDependency ? module : null) :
+                    dependency: inDependency ? null : heapDependency, primary: inDependency ? module : null,
+                    overrideEntry: request.OverrideEntry) :
                 source?.ResolveHeap(key, module?.Identity, cancellationToken, Charge))
                 ?? throw new Unsupported(il && moduleError != null ? moduleError : $"Missing implementation: {key}");
             var binding = request with { Method = body.Key };
@@ -364,6 +392,8 @@ public sealed partial class AnalysisSession
             if (heapDependencyError != null) throw new Unsupported(heapDependencyError);
             if (heapDependency != null && (source != null || module == null || module.Identity == heapDependency.Identity))
                 throw new Unsupported("Expected two distinct implementation images in an IL-only session");
+            if (overrideEntry && (source != null || module == null))
+                throw new Unsupported("Expected an IL-only sealed override");
             if (collect && (source != null || module == null))
                 throw new Unsupported("Expected an IL-only session for type initialization assumptions");
             if (afterInitialization)

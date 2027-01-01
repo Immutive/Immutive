@@ -53,7 +53,7 @@ internal sealed partial class IlModule
     // visibility or initializers. The receiver has no signature slot of its
     // own, so check its class against the actual declaring TypeDef.
     private static MethodDefinitionHandle SelectHeap(
-        MetadataReader md, string key, CancellationToken token, Action<int>? charge)
+        MetadataReader md, string key, CancellationToken token, Action<int>? charge, bool overrideEntry = false)
     {
         var (owner, name, parameters, instance) = HeapKey.Parse(key);
         int dot = owner.LastIndexOf('.');
@@ -80,9 +80,18 @@ internal sealed partial class IlModule
         }
         if (selected.IsNil) return default;
         var method = md.GetMethodDefinition(selected);
+        if (overrideEntry)
+        {
+            var type = md.GetTypeDefinition(method.GetDeclaringType());
+            if (!instance || !type.Attributes.HasFlag(TypeAttributes.Sealed) ||
+                type.Attributes.HasFlag(TypeAttributes.Abstract) || method.Attributes.HasFlag(MethodAttributes.NewSlot) ||
+                type.GetMethodImplementations().Count != 0)
+                throw new Unsupported($"{key}: expected an ordinary override on a sealed class");
+        }
         if (parameters == null && (instance || !Matches(method)) ||
             method.Attributes.HasFlag(MethodAttributes.Static) == instance ||
-            (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.Abstract)) != 0 ||
+            method.Attributes.HasFlag(MethodAttributes.Virtual) != overrideEntry ||
+            method.Attributes.HasFlag(MethodAttributes.Abstract) ||
             method.Attributes.HasFlag(MethodAttributes.SpecialName) && !IsGetter(md, selected, token, charge) ||
             instance && !HeapReader.ReceiverType(md, method.GetDeclaringType(), owner) ||
             method.GetParameters().Any(p =>

@@ -22,8 +22,13 @@ if (args is [var sourceRoot, "--sources", var project])
 }
 
 // Inspect trusted SDK files as data. Never load an input assembly or invoke target methods.
+if (args is [var slotsSdk, "--heap-slots"])
+{
+    HeapSlotScope.Report(Path.GetFullPath(slotsSdk));
+    return;
+}
 if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope" or "--termination" or "--predicates" or "--heap" or "--heap-bindings" or "--heap-instances" or "--heap-getters" or "--heap-dispatch" or "--heap-prefix" or "--heap-sequence"]))
-    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope, --termination, --predicates, --heap, --heap-bindings, --heap-instances, --heap-getters, --heap-dispatch, --heap-prefix or --heap-sequence");
+    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope, --termination, --predicates, --heap, --heap-bindings, --heap-instances, --heap-getters, --heap-dispatch, --heap-prefix, --heap-sequence or --heap-slots");
 var reuse = args is [_, "--reuse"] ? new Reanalysis() : null;
 var words = args is [_, "--words"] ? new WordCosts() : null;
 string sdk = Path.GetFullPath(args[0]);
