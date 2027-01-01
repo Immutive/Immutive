@@ -2,7 +2,7 @@
 
 [Immutive 共通開発方針](policy/development.md) を適用する。各製品の開発先は Immutive/Immutive。[探索と Issue 記録の条件](docs/issue-patterns.md#発想から着手まで)。指名された Issue を優先し、自律選定時は [AI Ready の検索手順](docs/development.md#作業を選ぶ) から始める。対象の受入条件・依存・関連 PR と最新 main を確認する。旧番号にはリポジトリ名を添え、検証記録を維持して追試・訂正は現行 Issue からたどれるようにする。
 
-判断の根拠や追試に必要な技術調査・PoC・検証のブランチは、見送り・中断時も [GitHub に保存し、担当 Issue からたどれるようにする](.agents/skills/immutive-development/SKILL.md#調査と検証のブランチを残す)。ブランチへのリンクと、検証時のコミットに固定したリンクを残す。
+判断の根拠や追試に必要な技術調査・PoC・検証のブランチは、見送り・中断時も [GitHub に保存し、担当 Issue からたどれるようにする](.agents/skills/immutive-development/SKILL.md#調査と検証のブランチを残す)。
 
 ## 自律開発
 
