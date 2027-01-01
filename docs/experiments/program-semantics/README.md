@@ -293,7 +293,7 @@ foreach (var access in result.Effects)
     Console.WriteLine(access.Location.Name);  // Parent.Value, Value
 ```
 
-Use simple names for fields declared on the runtime type. Always qualify inherited fields with the full declaring type, even without hiding. A point evaluation can use derived classes checked in the linked summary, with non-generic inheritance. Parameterless nonvirtual instance getters use their actual bodies. Source analysis does not invent storage for auto-properties. Constructing derived objects remains unsupported. [Assumptions and checks](heap.ja.md#継承と非仮想プロパティ)
+Use simple names for fields declared on the runtime type. Always qualify inherited fields with the full declaring type, even without hiding. A point evaluation can use derived classes checked in the linked summary, with non-generic inheritance. Parameterless nonvirtual instance getters use their actual bodies. [Auto-properties](#read-the-current-value-of-an-auto-property) require storage identified by Roslyn. Constructing derived objects remains unsupported. [Assumptions and checks](heap.ja.md#継承と非仮想プロパティ)
 
 ## Read an inherited field across two implementation DLLs
 
@@ -466,6 +466,32 @@ Console.WriteLine(withTypes.Evaluate(state, Ref(2)).ReturnValue == Int(23)); // 
 ```
 
 `AnalyzeHeap` describes the declaration named by the selector. A translation gives no evidence that a concrete subtype exists. An abstract object or insufficient runtime evidence leaves point evaluation unresolved. Use `AnalyzeHeapOn` to restrict the receiver to one exact class. [Declarations and inputs](heap.ja.md#抽象クラスの非仮想宣言を解析する)
+
+## Read the current value of an auto-property
+
+This standalone example finds the storage for `Count` via its read path. The initializer assigns 99. The input models a later state in which the value is 17.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var tree = CSharpSyntaxTree.ParseText("class Item { public int Count { get; set; } = 99; }");
+var source = CSharpCompilation.Create("Items", [tree],
+    [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+    new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+var getter = new AnalysisSession(source).AnalyzeHeap("Item.get_Count(this Item)");
+var paths = getter.AnalyzeReadPaths();
+if (!paths.Complete) throw new InvalidOperationException(paths.Reason);
+var field = paths.ReturnPath.Fields.Single();
+var input = new HeapState().Object(1, "Item").Field(1, field.Name, Int(17));
+var result = getter.Evaluate(input, Ref(1));
+Console.WriteLine(result.ReturnValue == Int(17)); // True
+Console.WriteLine(getter.Evaluate(input, Null).Exception); // NullReferenceException
+```
+
+Here `field.Name` suffices because the runtime type declares the field. Qualify inherited fields with the declaring type. Reading the getter does not replay the initializer. Missing storage leaves the value unknown. [Scope and checks](heap.ja.md#ソースの自動実装プロパティを読む)
 
 ## Inspect initialization premises across calls
 

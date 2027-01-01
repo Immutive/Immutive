@@ -47,15 +47,21 @@ internal static class MathNetGetters
             if (a.Complete) cs++;
             if (first.Complete) il++;
             else if (b.Complete) conditional++;
-            if (a.Complete && first.Complete) both++;
-            if (Report(a)) csPaths++;
-            if (Report(b)) ilPaths++;
+            var sourceReads = Report(a);
+            var ilReads = Report(b);
+            if (sourceReads?.Complete == true) csPaths++;
+            if (ilReads?.Complete == true) ilPaths++;
+            if (sourceReads != null && ilReads != null && first.Complete)
+            {
+                both++;
+                ComparePaths(sourceReads, ilReads);
+            }
 
-            bool Report(HeapSummary summary)
+            HeapReadSummary? Report(HeapSummary summary)
             {
                 string status = summary.Reason ?? (summary.RequiredInitializations.IsEmpty ? "default" : "conditional");
                 string row = $"{token:X8}\t{key}\t{summary.Model}\t{status}";
-                if (!summary.Complete) { Console.WriteLine(row + "\t-\t-\t-\t-\t-"); return false; }
+                if (!summary.Complete) { Console.WriteLine(row + "\t-\t-\t-\t-\t-"); return null; }
                 var effects = summary.AnalyzeEffects();
                 if (effects.NoExternalWrite != Verdict.Proved || effects.NoEscape != Verdict.Proved)
                     throw new InvalidDataException("Review getter effects " + key);
@@ -63,12 +69,52 @@ internal static class MathNetGetters
                 string types = string.Join(",", summary.RequiredInitializations.Select(t => t.TypeName));
                 Console.WriteLine(row + $"\t{effects.NoExternalRead}\t{effects.NoExternalWrite}\t{effects.NoEscape}" +
                     $"\t{paths.Reason ?? "complete"}\t{types}");
-                return paths.Complete;
+                return paths;
             }
         }
+        CheckOrder(source);
+        CheckOrder(implementation);
         Console.Error.WriteLine($"selected={seen.Count} excluded={excluded} source={cs} il={il} conditional={conditional}" +
             $" both-default={both} source-paths={csPaths} il-paths={ilPaths}");
-        if ((seen.Count, excluded, cs, il, conditional, both, csPaths, ilPaths) != (345, 0, 26, 61, 1, 26, 25, 61))
+        if ((seen.Count, excluded, cs, il, conditional, both, csPaths, ilPaths) != (345, 0, 61, 61, 1, 61, 60, 61))
             throw new InvalidDataException("Review Math.NET getter scope and results");
+    }
+
+    // Compare field declarations and guards, not source spans with IL offsets.
+    private static void ComparePaths(HeapReadSummary a, HeapReadSummary b)
+    {
+        static bool Same(HeapPath x, HeapPath y) =>
+            x.Argument == y.Argument && x.Fields.SequenceEqual(y.Fields);
+        if (a.Subject.ResultType != b.Subject.ResultType || a.Complete != b.Complete)
+            throw new InvalidDataException(a.Method);
+        if (!a.Complete) return;
+        if (!Same(a.ReturnPath, b.ReturnPath) || a.Reads.Length != b.Reads.Length ||
+            a.Conditions.Length != b.Conditions.Length ||
+            a.Reads.Zip(b.Reads).Any(p => !Same(p.First.Path, p.Second.Path)) ||
+            a.Conditions.Zip(b.Conditions).Any(p => !Same(p.First.Path, p.Second.Path) ||
+                p.First.ReadsBefore != p.Second.ReadsBefore || p.First.TargetType != p.Second.TargetType))
+            throw new InvalidDataException("Getter projections differ " + a.Method);
+    }
+
+    // GaussKronrodRule.cs:51 delegates to GaussPointPair.cs:8.
+    // Distinguish the two stored orders and both null checks.
+    private static void CheckOrder(AnalysisSession session)
+    {
+        const string owner = "MathNet.Numerics.Integration.GaussKronrodRule";
+        const string pair = "MathNet.Numerics.Integration.GaussRule.GaussPointPair";
+        const string link = "_gaussKronrodPoint", field = "<Order>k__BackingField";
+        var getter = session.AnalyzeHeap($"{owner}.get_Order(this {owner})");
+        var input = new HeapState().Object(1, owner).Object(2, pair)
+            .Field(1, link, HeapValue.Ref(2)).Field(2, field, HeapValue.Int(15))
+            .Field(2, "<SecondOrder>k__BackingField", HeapValue.Int(7));
+        var value = getter.Evaluate(input, HeapValue.Ref(1));
+        var fault = getter.Evaluate(input.Field(1, link, HeapValue.Null), HeapValue.Ref(1));
+        var first = HeapLocation.Field(1, link);
+        var second = HeapLocation.Field(2, field);
+        if (value.ReturnValue != HeapValue.Int(15) || !value.ReturnDependencies.SequenceEqual([second]) ||
+            !value.Effects.Select(e => e.Location).SequenceEqual([first, second]) ||
+            fault.Exception != nameof(NullReferenceException) || fault.Effects is not [var read] || read.Location != first ||
+            getter.Evaluate(input, HeapValue.Null) is not { Exception: nameof(NullReferenceException), Effects.IsEmpty: true })
+            throw new InvalidDataException(value.Reason ?? getter.Method);
     }
 }
