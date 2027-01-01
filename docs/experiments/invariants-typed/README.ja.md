@@ -50,3 +50,5 @@ python3 -B "$probe/orders.py" "$tool"
 python3 -B "$probe/orders.py" "$tool" --z3 "$Z3"
 python3 -B "$probe/matrix.py" "$PKG" "$tool" --z3 "$Z3"
 ```
+
+追試では [#647 と 1.8.0 の併用](combine.ja.md) により、独立した注文番号の規則を long 全域で確認した。
