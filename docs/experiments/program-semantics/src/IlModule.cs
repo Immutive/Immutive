@@ -37,7 +37,8 @@ internal sealed class IlModule
     // Compare against the private snapshot, never the previous caller's array.
     internal bool Matches(ReadOnlySpan<byte> bytes) => image.AsSpan().SequenceEqual(bytes);
 
-    internal Body? Resolve(string key, CancellationToken token, bool external = false, bool words = false)
+    internal Body? Resolve(string key, CancellationToken token, bool external = false, bool words = false,
+        bool afterInitialization = false)
     {
         token.ThrowIfCancellationRequested();
         using var pe = new PEReader(image);
@@ -72,7 +73,10 @@ internal sealed class IlModule
                 selected = candidate;
             }
             if (selected.IsNil) return null;
-            if (HasInitializer(md, type)) throw new Unsupported($"{key}: type initializer");
+            bool initializer = HasInitializer(md, type);
+            if (initializer && !afterInitialization) throw new Unsupported($"{key}: type initializer");
+            if (afterInitialization && (!words || external || !initializer))
+                throw new Unsupported($"{key}: expected a type initializer on the selected IL entry");
             var definition = md.GetMethodDefinition(selected);
             if (external && ((definition.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public ||
                 (type.Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public))
@@ -82,7 +86,10 @@ internal sealed class IlModule
             if (!body.ExceptionRegions.IsEmpty) throw new Unsupported($"{key}: exception handlers");
             var booleanLocals = Locals(md, body, key, typeCode);
             var code = IlDecoder.Decode(md, body.GetILReader(), key, byRef, booleanLocals, token, words ? kind : null);
-            return new Body(key, Version, byRef, booleanLocals.Length, code, kind, words ? booleanLocals : null);
+            if (afterInitialization && code.Any(op => op.Code == Op.Call))
+                throw new Unsupported($"{key}: initialized entry must be a leaf");
+            return new Body(key, Version, byRef, booleanLocals.Length, code, kind, words ? booleanLocals : null,
+                afterInitialization ? new(Identity, TypeName(md, type), Version) : null);
         }
         return null;
     }

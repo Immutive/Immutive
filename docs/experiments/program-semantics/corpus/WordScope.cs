@@ -1,0 +1,140 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
+using Immutive.SemanticsAnalysis;
+
+// A structural inventory. Never relax a check in the analyzer. OpCodes is
+// the framework's constant table, not a type from an inspected PE image.
+internal static class WordScope
+{
+    private static readonly Dictionary<ushort, OpCode> Instructions = typeof(OpCodes)
+        .GetFields(BindingFlags.Public | BindingFlags.Static).Where(f => f.FieldType == typeof(OpCode))
+        .Select(f => (OpCode)f.GetValue(null)!).ToDictionary(op => unchecked((ushort)op.Value));
+
+    // These features may overlap. A flag is about the bytes, not reachability.
+    private static string Inventory(BlobReader blob)
+    {
+        var features = new SortedSet<string>(StringComparer.Ordinal);
+        while (blob.RemainingBytes > 0)
+        {
+            ushort value = blob.ReadByte();
+            if (value == 0xfe) value = (ushort)(0xfe00 | blob.ReadByte());
+            var op = Instructions[value];
+            if (op.OperandType == OperandType.InlineMethod) features.Add("call");
+            if (op.OperandType == OperandType.InlineField) features.Add("field");
+            if (op.OperandType == OperandType.InlineString) features.Add("string");
+            if (op.OperandType == OperandType.InlineType) features.Add("type");
+            if (op.Name is "shl" or "shr" or "shr.un") features.Add("shift");
+            if (op.Name is "div" or "div.un" or "rem" or "rem.un") features.Add("division");
+            if (op.Name is "mul" or "mul.ovf" or "mul.ovf.un") features.Add("multiply");
+            if (op.Name is "throw" or "rethrow") features.Add("throw");
+            switch (op.OperandType)
+            {
+                case OperandType.InlineNone: break;
+                case OperandType.ShortInlineBrTarget:
+                    if (blob.ReadSByte() < 0) features.Add("backward");
+                    break;
+                case OperandType.InlineBrTarget:
+                    if (blob.ReadInt32() < 0) features.Add("backward");
+                    break;
+                case OperandType.InlineSwitch:
+                    features.Add("switch");
+                    int count = blob.ReadInt32();
+                    for (int i = 0; i < count; i++)
+                        if (blob.ReadInt32() < 0) features.Add("backward");
+                    break;
+                case OperandType.ShortInlineI or OperandType.ShortInlineVar: blob.ReadByte(); break;
+                case OperandType.InlineVar: blob.ReadUInt16(); break;
+                case OperandType.InlineI8 or OperandType.InlineR: blob.ReadUInt64(); break;
+                case OperandType.InlineI or OperandType.InlineField or OperandType.InlineMethod or
+                    OperandType.InlineSig or OperandType.InlineString or OperandType.InlineTok or
+                    OperandType.InlineType or OperandType.ShortInlineR: blob.ReadUInt32(); break;
+                default: throw new InvalidOperationException(op.Name);
+            }
+        }
+        return string.Join(",", features);
+    }
+
+    internal static void Report(string sdk, string[] paths)
+    {
+        var counts = new Dictionary<string, (int Candidates, int Ordinary, int Conditional)>();
+        int images = 0, methods = 0, precise = 0, relaxed = 0;
+        Console.WriteLine("image\ttoken\tkind\tmethod\tinitializer\thandlers\tfeatures\tresult\tafter_initialization\til");
+        foreach (string path in paths)
+        {
+            var bytes = File.ReadAllBytes(Path.Combine(sdk, path));
+            using var pe = new PEReader(new MemoryStream(bytes, writable: false));
+            var header = pe.PEHeaders.CorHeader!;
+            if (header.ManagedNativeHeaderDirectory.Size != 0 || !header.Flags.HasFlag(CorFlags.ILOnly)) continue;
+            var md = pe.GetMetadataReader();
+            images++;
+            methods += md.MethodDefinitions.Count;
+            var session = new AnalysisSession(implementation: bytes);
+            Console.Error.WriteLine($"{path}\t{md.MethodDefinitions.Count}\t{Convert.ToHexStringLower(SHA256.HashData(bytes))}");
+            foreach (var handle in md.MethodDefinitions)
+            {
+                var m = md.GetMethodDefinition(handle);
+                var t = md.GetTypeDefinition(m.GetDeclaringType());
+                string name = md.GetString(m.Name);
+                if (m.RelativeVirtualAddress == 0 || t.IsNested || t.GetGenericParameters().Count != 0 ||
+                    !m.Attributes.HasFlag(MethodAttributes.Static) ||
+                    (m.Attributes & (MethodAttributes.SpecialName | MethodAttributes.Virtual | MethodAttributes.PinvokeImpl)) != 0 ||
+                    name.IndexOfAny(['<','>','.']) >= 0 || m.GetParameters().Any(p =>
+                        (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0)) continue;
+                var sig = md.GetBlobReader(m.Signature);
+                if (sig.ReadSignatureHeader().RawValue != 0) continue;
+                int n = sig.ReadCompressedInteger();
+                var kind = sig.ReadSignatureTypeCode();
+                string? type = kind switch
+                {
+                    SignatureTypeCode.Int32 => "int", SignatureTypeCode.UInt32 => "uint",
+                    SignatureTypeCode.Int64 => "long", SignatureTypeCode.UInt64 => "ulong", _ => null
+                };
+                if (type == null) continue;
+                var args = new List<string>();
+                for (int i = 0; i < n; i++)
+                {
+                    var code = sig.ReadSignatureTypeCode();
+                    bool byRef = code == SignatureTypeCode.ByReference;
+                    if ((byRef ? sig.ReadSignatureTypeCode() : code) != kind) break;
+                    args.Add(byRef ? "ref " + type : type);
+                }
+                if (args.Count != n || sig.RemainingBytes != 0) continue;
+                string key = (t.Namespace.IsNil ? "" : md.GetString(t.Namespace) + ".") + md.GetString(t.Name) +
+                    "." + name + "(" + string.Join(",", args) + ")";
+                var result = session.AnalyzeWords(key);
+                var body = pe.GetMethodBody(m.RelativeVirtualAddress);
+                bool init = t.GetMethods().Any(h => md.StringComparer.Equals(md.GetMethodDefinition(h).Name, ".cctor"));
+                string timing = !init ? "none" : t.Attributes.HasFlag(TypeAttributes.BeforeFieldInit) ? "relaxed" : "precise";
+                var totals = counts.GetValueOrDefault(type);
+                totals.Candidates++;
+                if (result.Complete) totals.Ordinary++;
+                string conditional = "-";
+                if (init)
+                {
+                    if (timing == "relaxed") relaxed++; else precise++;
+                    var leaf = session.AnalyzeWordsAfterInitialization(key);
+                    conditional = leaf.Reason ?? "conditional";
+                    if (result.Complete || session.AnalyzeWords(key).Complete)
+                        throw new InvalidOperationException("Ordinary analysis admitted an initializer");
+                    if (leaf.Complete)
+                    {
+                        totals.Conditional++;
+                        InitializedChecks.Check(key, Convert.ToHexString(body.GetILContent().AsSpan()), leaf);
+                    }
+                }
+                counts[type] = totals;
+                Console.WriteLine(string.Join('\t', path, MetadataTokens.GetToken(handle).ToString("X8"), type, key,
+                    timing, body.ExceptionRegions.Length, Inventory(body.GetILReader()), result.Reason ?? "complete", conditional,
+                    Convert.ToHexString(body.GetILContent().AsSpan())));
+            }
+        }
+        if (images != 7 || methods != 95601 || precise != 1 || relaxed != 29 ||
+            counts["int"] != (48, 5, 7) || counts["uint"] != (1, 1, 0) ||
+            counts["long"] != (6, 0, 2) || counts["ulong"] != (3, 0, 0))
+            throw new InvalidOperationException("Review SDK 10.0.405 fixtures and changed coverage");
+    }
+}

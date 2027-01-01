@@ -22,7 +22,14 @@ public sealed record WordExit(ImmutableArray<int> Cells, ImmutableArray<WordTest
     ImmutableArray<int> After, ImmutableArray<Access> Accesses, ImmutableArray<string> Trace);
 
 public sealed record WordSample<T>(T? ReturnValue, bool Overflow, ImmutableArray<T> After,
-    ImmutableArray<Access> Accesses) where T : struct;
+    ImmutableArray<Access> Accesses) where T : struct
+{
+    public TypeInitialization? RequiredInitialization { get; internal init; }
+}
+
+/// <summary>A caller obligation for the exact declaring type in the implementation snapshot.
+/// Successful completion must precede entry in the actual runtime type instance.</summary>
+public sealed record TypeInitialization(string AssemblyIdentity, string TypeName, string Version);
 
 /// <summary>A total guarded relation when complete. Individual guards need not be satisfiable.</summary>
 public sealed partial class WordSummary : IConclusion
@@ -31,6 +38,8 @@ public sealed partial class WordSummary : IConclusion
         "valid identical or byte-disjoint cells of the declared type, no interference, sufficient resources, " +
         "no instrumentation, interception or asynchronous faults.";
     public string Method { get; }
+    /// <summary>When present, all exits and witnesses are conditional on this unproved requirement.</summary>
+    public TypeInitialization? RequiredInitialization { get; }
     public WordKind? Kind { get; }
     public ImmutableArray<bool> ByRef { get; } = [];
     public ImmutableArray<WordNode> Nodes { get; } = [];
@@ -45,6 +54,7 @@ public sealed partial class WordSummary : IConclusion
     {
         if (exits.Count == 0) throw new Unsupported("No exit");
         Method = body.Key;
+        RequiredInitialization = body.RequiredInitialization;
         Kind = body.Kind;
         ByRef = [.. body.ByRef];
         Nodes = [.. nodes];
@@ -59,7 +69,8 @@ public sealed partial class WordSummary : IConclusion
     });
 
     /// <summary>Read this summary for typed arguments, without executing its subject.
-    /// Supply a cell ID per parameter for multiple refs. Value parameter IDs are ignored.</summary>
+    /// Supply a cell ID per parameter for multiple refs. Value parameter IDs are ignored.
+    /// A sample preserves any initialization premise and cannot establish it.</summary>
     public WordSample<T> Evaluate<T>(T[] inputs, int[]? cells = null) where T : unmanaged, IBinaryInteger<T>
     {
         if (!Complete) throw new InvalidOperationException(Reason);
@@ -104,6 +115,7 @@ public sealed partial class WordSummary : IConclusion
         var exit = Exits.Single(e => e.Cells.SequenceEqual(aliases) &&
             e.Guard.All(t => (values[t.Node] != 0) == t.Nonzero));
         return new(exit.Result is int r ? T.CreateTruncating(values[r]) : null, exit.Result == null,
-            [.. exit.After.Select(i => T.CreateTruncating(values[i]))], exit.Accesses);
+            [.. exit.After.Select(i => T.CreateTruncating(values[i]))], exit.Accesses)
+            { RequiredInitialization = RequiredInitialization };
     }
 }

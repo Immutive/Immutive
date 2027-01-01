@@ -14,6 +14,10 @@ public sealed record WordDomain(ImmutableArray<WordMask> Masks, ImmutableArray<i
 
 public sealed record WordWitness(WordKind Kind, ImmutableArray<ulong> InputBits, ImmutableArray<int> Cells)
 {
+    /// <summary>Obligations for the comparison or event that produced this input.
+    /// Replaying it on one summary only tests that body under its own premise.</summary>
+    public ImmutableArray<TypeInitialization> RequiredInitializations { get; internal init; } = [];
+
     public WordSample<T> Replay<T>(WordSummary summary) where T : unmanaged, IBinaryInteger<T>
     {
         if (summary.Kind != Kind) throw new ArgumentException("Witness type mismatch", nameof(summary));
@@ -26,8 +30,21 @@ public sealed record WordWitness(WordKind Kind, ImmutableArray<ulong> InputBits,
 }
 
 /// <summary>Snapshots retain their body dependencies. Conclusions are relative to
-/// WordSummary.Assumptions and Domain. Nodes counts all nonterminal nodes built.</summary>
-public sealed record WordEvidence(WordSummary Subject, WordSummary? Other, WordDomain Domain, long Work, int Nodes);
+/// WordSummary.Assumptions, RequiredInitializations and Domain. Nodes counts all nonterminal nodes built.</summary>
+public sealed record WordEvidence(WordSummary Subject, WordSummary? Other, WordDomain Domain, long Work, int Nodes)
+{
+    /// <summary>Both sides must meet their entry assumptions, even for a reported witness.</summary>
+    public ImmutableArray<TypeInitialization> RequiredInitializations
+    {
+        get
+        {
+            var a = Subject.RequiredInitialization;
+            var b = Other?.RequiredInitialization;
+            if (a == null) return b == null ? [] : [b];
+            return b == null || a == b ? [a] : [a, b];
+        }
+    }
+}
 public sealed record WordFinding(Verdict Verdict, Observe Observations, WordEvidence Evidence,
     WordWitness? Counterexample = null, string? Reason = null);
 public sealed record WordOccurrence(Frequency Frequency, WordEvent Property, WordEvidence Evidence,

@@ -84,11 +84,12 @@ internal static class DecisionValidation
         {
             var f = pair.Compare(full);
             Console.Error.WriteLine($"{pair.Name}\t{f.Verdict}\t{f.Evidence.Work}\t{f.Evidence.Nodes}\t{f.Reason}");
+            if (!f.Evidence.RequiredInitializations.IsEmpty) throw new Exception("Unexpected initialization premise");
             if (f.Verdict != pair.Expected) throw new Exception(pair.Name + " " + f.Reason);
             Console.WriteLine(JsonSerializer.Serialize(new
             {
                 name = pair.Name, left = Graph(pair.Left), right = Graph(pair.Right), masks = pair.Domain.Masks,
-                verdict = f.Verdict, witness = f.Counterexample
+                verdict = f.Verdict, witness = f.Counterexample is { } w ? new { w.Kind, w.InputBits, w.Cells } : null
             }, json));
         }
         Console.Error.WriteLine("round\tlimit\tms\tallocated_B\tproved\trefuted\tunknown\twork\tnodes");

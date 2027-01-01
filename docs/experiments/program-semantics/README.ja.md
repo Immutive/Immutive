@@ -120,6 +120,23 @@ Console.WriteLine(allowed.Accepts(12UL)); // True
 
 この例の条件は零以外の全入力。外部の最終値だけを見ると零も含む。実装や設定を更新したら両方の要約を取得し直す。[丸め幅の導出と編集後の検査](conditions.ja.md)を参照。
 
+## 型初期化の完了を別途確認できる場合
+
+通常は型初期化の影響を除外できないメソッドを未確認とする。対象の型の初期化が呼出し前に正常完了したことを別途確認できる場合は、実装 DLL だけのセッションで、呼出しを含まない本体に限って調べられる。
+
+ここでは SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.Build.dll` のバイト列を `image` とする。
+
+```csharp
+var il = new AnalysisSession(implementation: image);
+var leaf = il.AnalyzeWordsAfterInitialization("Microsoft.Build.Evaluation.IntrinsicFunctions.Add(long,long)");
+if (!leaf.Complete) { Console.WriteLine(leaf.Reason); return; }
+Console.WriteLine(leaf.RequiredInitialization);
+var writes = leaf.Classify(WordEvent.ExternalWrite);
+Console.WriteLine(writes.Frequency);
+```
+
+この API は初期化成功を仮定する。初期化の作用・例外や、実際に呼び出せるかは判定しない。比較の両側で必要な前提は `Evidence.RequiredInitializations` から取得できる。前提を満たせないときに診断を消したり、置換を許可したりしないこと。[仕様、負例、適用範囲](initialization.ja.md)を参照。
+
 ## 保証と制限
 
 通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。
