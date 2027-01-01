@@ -493,6 +493,38 @@ Console.WriteLine(getter.Evaluate(input, Null).Exception); // NullReferenceExcep
 
 同じ型が宣言したフィールドなので `field.Name` を使える。継承した場合は宣言型も付ける。getter を読むときに初期化子を再実行しない。格納場所が入力にない場合、値は未確認になる。[対応範囲と検査](heap.ja.md#ソースの自動実装プロパティを読む)
 
+## 数値がどこから来るかを調べる
+
+`Plot.Left` が読むフィールドと、途中の null でどこまで読めるかを調べる。数値そのものやヒープの形状は、読取り経路の取得に不要。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var tree = CSharpSyntaxTree.ParseText("""
+    class Range { public double Start { get; } }
+    class Plot { public Range Window; public double Left => Window.Start; }
+    """);
+var source = CSharpCompilation.Create("Charts", [tree],
+    [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+    new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+var left = new AnalysisSession(source).AnalyzeHeap("Plot.get_Left(this Plot)");
+var paths = left.AnalyzeReadPaths();
+if (!paths.Complete) throw new InvalidOperationException(paths.Reason);
+Console.WriteLine(left.ResultType);                         // double
+Console.WriteLine(paths.Reads.Length);                      // 2
+Console.WriteLine(paths.Conditions.Last().ReadsBefore);     // 1
+Console.WriteLine(left.AnalyzeEffects().NoExternalWrite);   // Proved
+var input = new HeapState().Object(1, "Plot").Field(1, "Window", Null);
+Console.WriteLine(left.Evaluate(input, Ref(1)).Exception);  // NullReferenceException
+var valid = input.Object(2, "Range").Field(1, "Window", Ref(2));
+Console.WriteLine(left.Evaluate(valid, Ref(1)).Outcome);    // Unknown
+```
+
+`paths.ReturnPath` は値の由来を示す。`double` の具体値を読む段階で点評価は未確認になる。経路の一致から数値比較の結果や NaN のビット列の一致は導けない。[入力の前提と範囲](heap.ja.md#数値を解釈せず格納場所をたどる)
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。

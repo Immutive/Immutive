@@ -74,9 +74,11 @@ internal static class MathNetGetters
         }
         CheckOrder(source);
         CheckOrder(implementation);
+        CheckInterval(source);
+        CheckInterval(implementation);
         Console.Error.WriteLine($"selected={seen.Count} excluded={excluded} source={cs} il={il} conditional={conditional}" +
             $" both-default={both} source-paths={csPaths} il-paths={ilPaths}");
-        if ((seen.Count, excluded, cs, il, conditional, both, csPaths, ilPaths) != (345, 0, 61, 61, 1, 61, 60, 61))
+        if ((seen.Count, excluded, cs, il, conditional, both, csPaths, ilPaths) != (345, 0, 191, 192, 5, 191, 190, 196))
             throw new InvalidDataException("Review Math.NET getter scope and results");
     }
 
@@ -94,6 +96,31 @@ internal static class MathNetGetters
             a.Conditions.Zip(b.Conditions).Any(p => !Same(p.First.Path, p.Second.Path) ||
                 p.First.ReadsBefore != p.Second.ReadsBefore || p.First.TargetType != p.Second.TargetType))
             throw new InvalidDataException("Getter projections differ " + a.Method);
+    }
+
+    // GaussLegendreRule.cs:92,97 return different fields of the same object.
+    // Reaching the second read requires scalar semantics for point evaluation.
+    private static void CheckInterval(AnalysisSession session)
+    {
+        const string owner = "MathNet.Numerics.Integration.GaussLegendreRule";
+        const string point = "MathNet.Numerics.Integration.GaussRule.GaussPoint";
+        const string link = "_gaussLegendrePoint";
+        var input = new HeapState().Object(1, owner).Object(2, point).Field(1, link, HeapValue.Ref(2));
+        foreach (string name in new[] { "IntervalBegin", "IntervalEnd" })
+        {
+            var getter = session.AnalyzeHeap($"{owner}.get_{name}(this {owner})");
+            var paths = getter.AnalyzeReadPaths();
+            var first = new HeapField(owner, link);
+            var second = new HeapField(point, $"<{name}>k__BackingField");
+            var fault = getter.Evaluate(input.Field(1, link, HeapValue.Null), HeapValue.Ref(1));
+            if (getter.ResultType != "double" || !paths.Complete || paths.Reads.Length != 2 ||
+                !paths.ReturnPath.Fields.SequenceEqual([first, second]) ||
+                paths.Conditions is not [{ ReadsBefore: 0 }, { ReadsBefore: 1 }] ||
+                fault.Exception != nameof(NullReferenceException) ||
+                fault.Effects is not [var read] || read.Location != HeapLocation.Field(1, link) ||
+                getter.Evaluate(input, HeapValue.Ref(1)).Outcome != HeapOutcome.Unknown)
+                throw new InvalidDataException(paths.Reason ?? getter.Method);
+        }
     }
 
     // GaussKronrodRule.cs:51 delegates to GaussPointPair.cs:8.

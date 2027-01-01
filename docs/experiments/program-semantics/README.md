@@ -493,6 +493,38 @@ Console.WriteLine(getter.Evaluate(input, Null).Exception); // NullReferenceExcep
 
 Here `field.Name` suffices because the runtime type declares the field. Qualify inherited fields with the declaring type. Reading the getter does not replay the initializer. Missing storage leaves the value unknown. [Scope and checks](heap.ja.md#ソースの自動実装プロパティを読む)
 
+## Trace the origin of a numeric result
+
+Find the fields read by `Plot.Left` and the number of reads before a null fault. Getting the path requires neither the numeric value nor an example heap.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var tree = CSharpSyntaxTree.ParseText("""
+    class Range { public double Start { get; } }
+    class Plot { public Range Window; public double Left => Window.Start; }
+    """);
+var source = CSharpCompilation.Create("Charts", [tree],
+    [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+    new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+var left = new AnalysisSession(source).AnalyzeHeap("Plot.get_Left(this Plot)");
+var paths = left.AnalyzeReadPaths();
+if (!paths.Complete) throw new InvalidOperationException(paths.Reason);
+Console.WriteLine(left.ResultType);                         // double
+Console.WriteLine(paths.Reads.Length);                      // 2
+Console.WriteLine(paths.Conditions.Last().ReadsBefore);     // 1
+Console.WriteLine(left.AnalyzeEffects().NoExternalWrite);   // Proved
+var input = new HeapState().Object(1, "Plot").Field(1, "Window", Null);
+Console.WriteLine(left.Evaluate(input, Ref(1)).Exception);  // NullReferenceException
+var valid = input.Object(2, "Range").Field(1, "Window", Ref(2));
+Console.WriteLine(left.Evaluate(valid, Ref(1)).Outcome);    // Unknown
+```
+
+`paths.ReturnPath` identifies the source of the value. Point evaluation returns Unknown when a concrete `double` is needed. Identical paths establish neither a comparison result nor identical NaN bits. [Assumptions and scope](heap.ja.md#数値を解釈せず格納場所をたどる)
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.

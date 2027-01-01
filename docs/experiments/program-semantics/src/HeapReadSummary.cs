@@ -49,7 +49,8 @@ public sealed class HeapReadSummary : ISemanticSummary
     private readonly ImmutableArray<HeapRead> reads;
     private readonly ImmutableArray<HeapReadCondition> checks;
 
-    /// <summary>Value returned if all conditions pass.</summary>
+    /// <summary>Source of the returned value if all conditions pass.
+    /// A double path does not specify the bit representation of a NaN.</summary>
     public HeapPath ReturnPath => result ?? throw new InvalidOperationException(Reason);
     /// <summary>Ordered reads on normal return. On a fault take only the
     /// prefix of length ReadsBefore on the first failing condition.</summary>

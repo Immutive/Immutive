@@ -33,6 +33,10 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
     private Slot Read(Address address)
     {
         if (address.Frame is { } frame) return Load(frame, address.Index);
+        // Address formation already checked the receiver. In particular a
+        // null fault can precede a read that needs a concrete scalar.
+        if (address.Type == "double")
+            throw new Unsupported($"{site}: Double value requires a numeric model");
         var place = address.Location;
         if (!writes.TryGetValue(place, out var result))
         {

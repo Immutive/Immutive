@@ -268,6 +268,7 @@ internal sealed partial class IlModule
                 (byte)SignatureTypeCode.Void when result => "void",
                 (byte)SignatureTypeCode.Int32 => "int",
                 (byte)SignatureTypeCode.String => "string",
+                (byte)SignatureTypeCode.Double when result || fieldRead => "double",
                 (byte)SignatureTypeCode.Boolean when local => BoolTemporary,
                 (byte)SignatureTypeCode.Boolean when result || fieldRead => "<bool>",
                 (byte)SignatureTypeKind.ValueType when fieldRead => EnumStorage(blob.ReadTypeHandle(), site),
