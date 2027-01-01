@@ -86,13 +86,38 @@
 | 同一入力で完了した翻訳 | ret のみ（10件） | それ以外（756件） |
 | --- | ---: | ---: |
 | [末尾再帰の時点](https://github.com/Immutive/Immutive/tree/a0c26f9a5fc6fd3d1b7becac7a8c00736c5fb5d8a8b539fb6dfbe5c73e065daa) | 5 | 0 |
-| 符号付き比較、右シフト、反転、後方分岐を追加 | 5 | 2 |
+| [符号付き比較、右シフト、反転、後方分岐を追加](https://github.com/Immutive/Immutive/tree/ee4b870b91e5394a2455407b2bd82d80d708466c76afdbe7fa852dd9f02b5405) | 5 | 2 |
+| フィールドに引数を保存するコンストラクターを追加 | 5 | 3 |
 
-判定の変化は dotnet-format 版 Microsoft.CodeAnalysis の Roslyn.Utilities.ArrayExtensions.BinarySearch と BinarySearchUpperBound だけ。残る759件の最初の停止理由はオーバーロード262、型初期化257、未対応のクラス228、型5、callvirt 3、ldstr 2、コンストラクター2。この分母での到達範囲は狭い。未対応を取り除いた後の成功数や .NET 全体の対応率はこの表からは分からない。
+反復への対応で判定が変わったのは dotnet-format 版 Microsoft.CodeAnalysis の Roslyn.Utilities.ArrayExtensions.BinarySearch と BinarySearchUpperBound だけ。コンストラクターの追加で Microsoft.Build の1件がさらに完了した。残る758件の最初の停止理由はオーバーロード262、型初期化257、未対応のクラス228、型5、callvirt 3、ldstr 2、コンストラクター1。この分母での到達範囲は狭い。未対応を取り除いた後の成功数や .NET 全体の対応率はこの表からは分からない。
 
 配列長0～5、値を最小値・−1・0・1・最大値に限ったすべての非減少列252件と、長さ31・32・33・257の列に9個の探索値を与えた。線形走査で小さい要素数 L と等しい要素数 E を求める。BinarySearch の成功なら L 以上 L+E 未満、失敗なら L のビット反転、上限なら L+E を期待する。実装 IL 4,608件と、別の探索例の C#、Debug／Release IL の計13,824件を比較した。探索範囲の縮小、読取り位置、依存、フレームも検査した。未整列の [7,9,−4,7,最小値,最大値] で9を探すと添字2,4,5だけを読み、1を見落とす。未整列のときは整列を要する事後条件を課さない。
 
 `while` の先頭で条件を再評価し、IL のジャンプ先は命令境界へ解決する。すべての反復で予算を消費する。ループの回数や分岐が可変の記号値に依存したら未確認。固定2回の検査付き加算なら記号解析が可能で、最大値の1手前から始めると2回目で例外が起き、1回目の書込みが残る。[C# の右シフト](https://learn.microsoft.com/dotnet/csharp/language-reference/language-specification/expressions#1213-shift-operators)は Int32 のシフト数の下位5ビットを使う。[ECMA-335](https://ecma-international.org/publications-and-standards/standards/ecma-335/) Partition III の shr は0～31だけを扱う。直接32を渡す IL は未確認。コンパイラーが別の未対応命令でシフト数をマスクする場合も未確認。
+
+## コンストラクターと割当を観測する
+
+[当初の検証基準](https://github.com/Immutive/Immutive/issues/626#issuecomment-8272617379) ・ [仕様確認による訂正](https://github.com/Immutive/Immutive/issues/626#issuecomment-8272729426) ・ [コンストラクターの独立検査](checks/HeapConstructorChecks.cs) ・ [束縛・再解析・公開の検査](checks/HeapConstructorBindingChecks.cs)
+
+`new Snapshot(c, c.Value)` の c が null なら、どちらの入力モデルでも第2引数で NullReferenceException になり、外部に流出する参照はない。割当を観測すると違いがある。
+
+| 観測 | C# の仕様モデル | 検査した実装 IL |
+| --- | --- | --- |
+| 第2引数の失敗時点 | 新しい物体が1個あり、全フィールドは既定値 | newobj に到達せず、割当なし |
+| 子二つを引数で作るときの割当順 | 親、第1子、第2子 | 第1子、第2子、親 |
+| 初期化の書込み順 | 第1子、第2子、親 | 第1子、第2子、親 |
+| null の代入先にファクトリの結果を格納する場合 | 代入先の評価で失敗し、ファクトリを呼ばない | ファクトリ内の局所書込み後、stfld で失敗 |
+
+最初は両方とも引数評価後に割り当てると仮定した。[C# §12.8.17.2.1](https://github.com/dotnet/csharpstandard/blob/4071193271c836b3d2038a755f973795c4f223db/standard/expressions.md#L2561-L2566) のクラスの場合、物体を割り当てて既定値で初期化した後に[コンストラクターの呼出し](https://github.com/dotnet/csharpstandard/blob/4071193271c836b3d2038a755f973795c4f223db/standard/expressions.md#L1222-L1240)が始まる。引数の左から右への評価はこの呼出しに含まれる。そこで C# では受け手を先に確保し、引数がすべて揃うまでスタック上に保存する。[ECMA-335](https://ecma-international.org/publications-and-standards/standards/ecma-335/) III.4.21 の newobj は引数が既に積まれている命令の位置で割り当てる。混在では各生成式がどこで翻訳されたかによる。配列は長さを評価してから割り当てる。
+
+`Allocated` はそのモデルで割り当てた順の ID。物理的なメモリ確保や GC 後の生存は観測しない。引数で失敗した場合の C# の受け手は `After` から調べられるが、コンストラクターの本体には進まず `Escaped` にも入らない。既に別の物体を静的領域に公開した先行引数の作用はどちらのモデルでも残る。観測から局所割当を除いて比較するには新規 ID の対応が別に必要であり、割当を含む記号的な置換判定は引き続き未確認。
+
+1. 選択されたコンストラクターのシンボルまたは MethodDef を確認する。既定の System.Object コンストラクターと、自分の通常のインスタンスフィールドへ値渡しの引数をそのまま代入する列だけを認める。readonly への代入も扱う。ソースは初期化子、暗黙の記憶域や委譲などを拒否する。IL は実際の命令列で判定し、書込み位置には MethodDef と IL オフセットを保持する。型の初期化、外部のコンストラクター、任意の呼出しや計算を含む本体を推測しない。
+2. 各実引数は名前付きでも記述順に一度ずつ評価する。値を保存し、仮引数の位置で参照する。したがって後の引数の作用で外部の場所が変わっても、先に読んだ整数は変わらない。参照値なら元の物体との共有が保たれる。
+3. 各代入は同じ新規 ID と1フィールドだけを更新する。同じ場所に複数回書く場合、作用にはすべてを残し、事後値と依存は最後の代入が決める。コンストラクターごとに代入列を共有し、利用箇所ごとの展開費用を翻訳と評価の両方で数える。C# は代入列を含めた版を使い、IL は実装イメージを識別する。
+4. C#、Debug／Release IL、両実装への C# 呼出しで各95件、計475件を比較。未対応15件のほか、選択したオーバーロード、本文だけの変更、混在時の名前衝突、256引数の位置、100回の連続ストアと予算切れを検査した。名前付き実引数の評価順を仮引数順に変えた変異は、先に null 参照になるべき入力で意図しない更新が起きる例で検出。割当を遅らせた旧版では、C# の失敗時に既定値の物体が失われる検査が失敗した。
+
+[SDK の検査](corpus/HeapScope.cs)は dotnet-format 版 Microsoft.Build.dll の LinkedObjectsFactory.Get（06000673）、コンストラクター（06000672）、読み取り専用フィールド（0400016B）をメタデータで独立に照合する。最初の呼出しの出口を次の入口に渡すと、二つのファクトリは別 ID で同じ ProjectCollection を参照する。null を渡せば格納値も null。いずれも引数0に由来する局所書込みは1回。SDK 調査の残り765件に判定の変化はなかった。
 
 ## 独立検査と再現
 

@@ -1,5 +1,4 @@
-using System.Security.Cryptography;
-using System.Text.Json;
+using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -27,13 +26,13 @@ internal sealed partial class Source
         var signature = lower.Signature(method);
         lower.Emit(block);
         if (method.ReturnsVoid) lower.Code.Add(new(HeapOp.Return, key));
-        var body = new HeapBody(key, "", signature.Parameters!, signature.Type!, lower.Slots, [.. lower.Code]);
-        return body with { Version = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(body))) };
+        return new HeapBody(key, "", signature.Parameters!, signature.Type!, lower.Slots, [.. lower.Code]);
     }
 
     private sealed class HeapLowering(CSharpCompilation compilation, string? implementation, CancellationToken token)
     {
         private readonly Dictionary<ILocalSymbol, int> locals = new(SymbolEqualityComparer.Default);
+        private readonly Dictionary<IMethodSymbol, HeapInstruction> constructors = new(SymbolEqualityComparer.Default);
         internal List<HeapInstruction> Code { get; } = [];
         internal int Slots { get; private set; }
         private int depth;
@@ -83,6 +82,68 @@ internal sealed partial class Source
                 Parameters: [.. m.Parameters.Select(p => p.RefKind == RefKind.Ref ? "ref int" : TypeOf(p.Type))]);
         }
 
+        private static string Site(IOperation node)
+        {
+            var span = node.Syntax.GetLocation().GetLineSpan();
+            return $"{span.Path}({span.StartLinePosition.Line + 1},{span.StartLinePosition.Character + 1})";
+        }
+
+        private HeapInstruction Constructor(IMethodSymbol ctor, string site)
+        {
+            if (constructors.TryGetValue(ctor, out var known)) return known with { Site = site };
+            var type = ctor.ContainingType;
+            string name = Class(type);
+            Unsupported Reject() => new($"{site}: unsupported constructor on {name}");
+            // Initializers also run on an implicit constructor. Reject hidden
+            // storage, primary constructors and nontrivial base/delegating calls.
+            if (ctor.MethodKind != MethodKind.Constructor || ctor.IsVararg || ctor.IsExtern ||
+                ctor.Parameters.Any(p => p.RefKind != RefKind.None || p.IsParams) ||
+                !ctor.GetAttributes().IsEmpty || type.GetMembers().Any(m =>
+                    !m.IsStatic && m is IPropertySymbol or IEventSymbol ||
+                    m is IFieldSymbol { IsStatic: false } field && (field.IsImplicitlyDeclared ||
+                    field.DeclaringSyntaxReferences.Any(r => r.GetSyntax(token) is not
+                        VariableDeclaratorSyntax { Initializer: null })))) throw Reject();
+            string[] parameters = [.. ctor.Parameters.Select(p => TypeOf(p.Type))];
+            var copies = new List<HeapInitialization>();
+            if (ctor.IsImplicitlyDeclared)
+            {
+                if (parameters.Length != 0) throw Reject();
+            }
+            else
+            {
+                if (ctor.DeclaringSyntaxReferences is not [var reference] ||
+                    reference.GetSyntax(token) is not ConstructorDeclarationSyntax syntax ||
+                    compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax, token)
+                        is not IConstructorBodyOperation body ||
+                    body.Initializer is not IExpressionStatementOperation
+                    {
+                        Operation: IInvocationOperation { TargetMethod: { MethodKind: MethodKind.Constructor,
+                            ContainingType.SpecialType: SpecialType.System_Object }, Arguments.Length: 0 }
+                    } || (body.BlockBody ?? body.ExpressionBody) is not { } block)
+                    throw Reject();
+                foreach (var statement in block.Operations)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (statement is not IExpressionStatementOperation
+                            { Operation: ISimpleAssignmentOperation { IsRef: false } assignment } ||
+                        assignment.Target is not IFieldReferenceOperation target ||
+                        target.Instance is not IInstanceReferenceOperation
+                            { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } ||
+                        assignment.Value is not IParameterReferenceOperation { Parameter: var parameter })
+                        throw Reject();
+                    var field = target.Field;
+                    if (field.IsStatic || field.IsVolatile || field.IsFixedSizeBuffer ||
+                        !SymbolEqualityComparer.Default.Equals(field.ContainingType, type) ||
+                        !SymbolEqualityComparer.Default.Equals(parameter.ContainingSymbol, ctor) ||
+                        !field.GetAttributes().IsEmpty || TypeOf(field.Type) != parameters[parameter.Ordinal])
+                        throw Reject();
+                    copies.Add(new(parameter.Ordinal, field.MetadataName, parameters[parameter.Ordinal], Site(assignment)));
+                }
+            }
+            return constructors[ctor] = new(HeapOp.InitializeObject, site, Type: name,
+                Parameters: parameters, Initializations: [.. copies]);
+        }
+
         internal void Emit(IOperation node, bool address = false)
         {
             token.ThrowIfCancellationRequested();
@@ -93,8 +154,7 @@ internal sealed partial class Source
 
         private void Lower(IOperation node, bool address)
         {
-            var span = node.Syntax.GetLocation().GetLineSpan();
-            string site = $"{span.Path}({span.StartLinePosition.Line + 1},{span.StartLinePosition.Character + 1})";
+            string site = Site(node);
             Unsupported Reject() => new($"{site}: unsupported heap operation {node.Kind}");
             void Add(HeapOp op, int index = 0) => Code.Add(new(op, site, index));
             if (address && node is not (IFieldReferenceOperation or IArrayElementReferenceOperation
@@ -191,15 +251,14 @@ internal sealed partial class Source
                     Code.Add(new(op, site, Name: Class(f.Field.ContainingType) + "." + f.Field.MetadataName,
                         Type: TypeOf(f.Field.Type)));
                     break;
-                case IObjectCreationOperation { Constructor: { IsImplicitlyDeclared: true } ctor,
-                    Arguments.Length: 0, Initializer: null } when IsLocal(ctor):
-                    var type = ctor.ContainingType;
-                    // An implicit constructor can still execute user initializers.
-                    if (type.GetMembers().Any(m => !m.IsStatic && m is IPropertySymbol or IEventSymbol ||
-                        m is IFieldSymbol { IsStatic: false } field && (field.IsImplicitlyDeclared ||
-                        field.DeclaringSyntaxReferences.Any(r => r.GetSyntax(token) is not
-                            VariableDeclaratorSyntax { Initializer: null })))) throw Reject();
-                    Code.Add(new(HeapOp.NewObject, site, Type: Class(type)));
+                case IObjectCreationOperation { Constructor: { } ctor, Initializer: null } creation when IsLocal(ctor):
+                    var allocation = Constructor(ctor, site);
+                    // C# §12.8.17.2.1 allocates and zeroes the receiver before
+                    // §12.6.6 evaluates the invocation's arguments. The receiver
+                    // remains below them even through nested constructions.
+                    Code.Add(new(HeapOp.ReserveObject, site, Type: allocation.Type));
+                    Arguments(creation.Arguments);
+                    Code.Add(allocation);
                     break;
                 case IArrayCreationOperation { DimensionSizes: [var length], Initializer: null } array
                     when TypeOf(array.Type!) == "int[]" && length.Type?.SpecialType == SpecialType.System_Int32:
@@ -262,16 +321,7 @@ internal sealed partial class Source
                     break;
                 case IInvocationOperation call when call.Instance == null && !call.IsVirtual:
                     var target = Signature(call.TargetMethod);
-                    // Preserve written order even for named arguments.
-                    int start = Slots;
-                    Slots += call.Arguments.Length;
-                    foreach (var arg in call.Arguments)
-                    {
-                        if (arg.ArgumentKind != ArgumentKind.Explicit || arg.Parameter == null) throw Reject();
-                        Emit(arg.Value, arg.Parameter.RefKind == RefKind.Ref);
-                        Add(HeapOp.StoreLocal, start + arg.Parameter.Ordinal);
-                    }
-                    for (int i = 0; i < call.Arguments.Length; i++) Add(HeapOp.Local, start + i);
+                    Arguments(call.Arguments);
                     Code.Add(target with { Site = site });
                     break;
                 case { ConstantValue: { HasValue: true, Value: int value }, Type.SpecialType: SpecialType.System_Int32 }:
@@ -279,6 +329,21 @@ internal sealed partial class Source
                     break;
                 case IEmptyOperation: break;
                 default: throw Reject();
+            }
+
+            // Preserve written order even for named arguments. Only then
+            // supply values to a method or constructor in parameter order.
+            void Arguments(ImmutableArray<IArgumentOperation> arguments)
+            {
+                int start = Slots;
+                Slots += arguments.Length;
+                foreach (var arg in arguments)
+                {
+                    if (arg.ArgumentKind != ArgumentKind.Explicit || arg.Parameter == null) throw Reject();
+                    Emit(arg.Value, arg.Parameter.RefKind == RefKind.Ref);
+                    Add(HeapOp.StoreLocal, start + arg.Parameter.Ordinal);
+                }
+                for (int i = 0; i < arguments.Length; i++) Add(HeapOp.Local, start + i);
             }
 
             void Variable(HeapOp load, HeapOp takeAddress, int index, RefKind kind)

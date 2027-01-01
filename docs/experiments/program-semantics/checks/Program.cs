@@ -98,6 +98,8 @@ HeapRecursionChecks.Run();
 HeapLoopChecks.Run();
 HeapConditionChecks.Run();
 HeapAlternativeChecks.Run();
+HeapConstructorChecks.Run();
+HeapConstructorBindingChecks.Run();
 HeapQuantifierChecks.Run();
 WordChecks.Run();
 WordSessions.Run();

@@ -267,6 +267,53 @@ if (q.Counterexample is { } bad)
 
 後半は第1の箱の値を Int32 の全域で動かす。第2の組は必ず桁あふれするので、全候補で例外が起きない `All` は空。第1の組は最大値以外で成功するので、少なくとも一つの候補で成功する `Any` は最大値を除く全域。`Witness` は成立例、`Counterexample` は不成立例で、両方に元の候補番号と具体値が付く。`step.SubstitutionCondition(other, choices, field, Observe.Exception)` で同じ組同士の例外型を比較できる。一つでも未確認なら集合全体の結論は出さない。
 
+## コンストラクターで保存した参照をたどる
+
+この宣言を含む別のコンパイルを使う。コンストラクターは元のセルへの参照と現在の整数値を保存する。null を渡すと第2引数の評価で例外になる。C# の仕様モデルでは既定値の物体が割当済みで、外には出ない。コンパイル後の IL では newobj の前に失敗し、割当数は0になる。
+
+```csharp
+sealed class Cell { public int Value; }
+sealed class Snapshot
+{
+    public readonly Cell Owner;
+    public readonly int Saved;
+    public Snapshot(Cell owner, int saved)
+    {
+        Owner = owner;
+        Saved = saved;
+    }
+}
+static class Capture
+{
+    public static Snapshot Read(Cell c) => new Snapshot(c, c.Value);
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var read = new AnalysisSession(compilation).AnalyzeHeap("Capture.Read");
+var memory = new HeapState().Object(1, "Cell").Field(1, "Value", Int(41));
+var taken = read.Evaluate(memory, Ref(1));
+if (taken.Outcome != HeapOutcome.Returned)
+{
+    Console.WriteLine(taken.Reason ?? taken.Exception);
+    return;
+}
+int snapshot = taken.Escaped.Single();
+Console.WriteLine(taken.After.ReferenceField(snapshot, "Owner") == Ref(1)); // True
+Console.WriteLine(taken.After.Int32Field(snapshot, "Saved"));              // 41
+var origin = taken.Effects.Last().DataDependencies.Single();
+Console.WriteLine(origin == HeapLocation.Field(1, "Value"));              // True
+var failed = read.Evaluate(memory, Null);
+Console.WriteLine(failed.Exception);                                      // NullReferenceException
+Console.WriteLine(failed.Allocated.Length);                               // 1
+Console.WriteLine(failed.Escaped.Length);                                 // 0
+```
+
+System.Object の引数なしコンストラクターを呼び、自分のフィールドに値渡しの引数をそのまま代入する形に対応する。readonly フィールドと同じ場所への複数の書込みも扱う。戻り値として外に出る物体でも、生成時の書込みは局所作用になる。別の呼出し、フィールド初期化子、ほかの物体への書込みなどで翻訳できない場合は `Reason` で理由を確認する。
+
 ## 循環と解析の打切りを区別する
 
 次の探索を別のコンパイルに含める。リンクが null なら戻る。自分に戻るリンクでは、呼出しスタックの資源上限を除いた逐次モデルで同じ読取りを繰り返す。実際の CLR ではスタックを使い切る可能性がある。

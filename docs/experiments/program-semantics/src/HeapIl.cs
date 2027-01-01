@@ -49,6 +49,7 @@ internal sealed partial class IlModule
     {
         // A mixed caller must not give two declaring types the same storage name.
         private readonly Dictionary<TypeDefinitionHandle, string> classes = [];
+        private readonly Dictionary<MethodDefinitionHandle, HeapInstruction> constructors = [];
         private const string BoolTemporary = "<bool temporary>";
 
         internal HeapBody Read(MethodDefinition method, string key, string version)
@@ -171,30 +172,77 @@ internal sealed partial class IlModule
             return new(op, site, Name: $"{owner}.{md.GetString(field.Name)}", Type: type);
         }
 
-        // Admit only a parameterless constructor whose sole action is the base Object
-        // constructor. Instance initializers are executable code, even on an implicit ctor.
+        // The only admitted body is Object::.ctor followed by zero or more
+        // this.field = argument stores. Keep repeated writes in execution order.
         private HeapInstruction New(EntityHandle handle, string site)
         {
             if (handle.Kind != HandleKind.MethodDefinition) throw new Unsupported($"{site}: external constructor");
-            var ctor = md.GetMethodDefinition((MethodDefinitionHandle)handle);
+            var definition = (MethodDefinitionHandle)handle;
+            if (constructors.TryGetValue(definition, out var known)) return known with { Site = site };
+            var ctor = md.GetMethodDefinition(definition);
             string name = Class(ctor.GetDeclaringType(), site);
-            ReadOnlySpan<byte> signature = [0x20, 0, 1]; // instance void ()
+            var signature = md.GetBlobReader(ctor.Signature);
             if (ctor.RelativeVirtualAddress == 0 || ctor.ImplAttributes != MethodImplAttributes.IL ||
-                !md.StringComparer.Equals(ctor.Name, ".ctor") || !md.GetBlobBytes(ctor.Signature).AsSpan().SequenceEqual(signature))
+                (ctor.Attributes & (MethodAttributes.Static | MethodAttributes.Virtual | MethodAttributes.PinvokeImpl)) != 0 ||
+                !md.StringComparer.Equals(ctor.Name, ".ctor") || signature.ReadSignatureHeader().RawValue != 0x20 ||
+                ctor.GetParameters().Any(p => (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))
                 throw new Unsupported($"{site}: unsupported constructor");
+            int count = signature.ReadCompressedInteger();
+            if (signature.ReadSignatureTypeCode() != SignatureTypeCode.Void)
+                throw new Unsupported($"{site}: expected a void constructor");
+            var parameters = Slots(ref signature, count, site);
+            if (parameters.Contains("ref int"))
+                throw new Unsupported($"{site}: reference parameter in constructor");
+
             var body = pe.GetMethodBody(ctor.RelativeVirtualAddress);
             var il = body.GetILReader();
-            if (!body.ExceptionRegions.IsEmpty || il.ReadByte() != (byte)ILOpCode.Ldarg_0 ||
-                il.ReadByte() != (byte)ILOpCode.Call || MetadataTokens.EntityHandle(il.ReadInt32()) is not
-                    { Kind: HandleKind.MemberReference } target)
-                throw new Unsupported($"{site}: nontrivial constructor");
+            ILOpCode Next()
+            {
+                int op;
+                do
+                {
+                    token.ThrowIfCancellationRequested();
+                    op = il.ReadByte();
+                } while (op == (int)ILOpCode.Nop);
+                return (ILOpCode)(op == 0xfe ? 0xfe00 | il.ReadByte() : op);
+            }
+
+            if (!body.ExceptionRegions.IsEmpty || Next() != ILOpCode.Ldarg_0 || Next() != ILOpCode.Call ||
+                MetadataTokens.EntityHandle(il.ReadInt32()) is not { Kind: HandleKind.MemberReference } target)
+                throw new Unsupported($"{site}: unsupported constructor");
             var method = md.GetMemberReference((MemberReferenceHandle)target);
-            while (il.RemainingBytes > 1)
-                if (il.ReadByte() != (byte)ILOpCode.Nop) throw new Unsupported($"{site}: nontrivial constructor");
-            if (il.ReadByte() != (byte)ILOpCode.Ret || !Platform(method.Parent, "Object") ||
-                !md.StringComparer.Equals(method.Name, ".ctor") || !md.GetBlobBytes(method.Signature).AsSpan().SequenceEqual(signature))
-                throw new Unsupported($"{site}: expected only System.Object constructor");
-            return new(HeapOp.NewObject, site, Type: name);
+            ReadOnlySpan<byte> empty = [0x20, 0, 1]; // instance void ()
+            if (!Platform(method.Parent, "Object") || !md.StringComparer.Equals(method.Name, ".ctor") ||
+                !md.GetBlobBytes(method.Signature).AsSpan().SequenceEqual(empty))
+                throw new Unsupported($"{site}: expected System.Object constructor");
+
+            var stores = new List<HeapInitialization>();
+            ILOpCode op;
+            while ((op = Next()) == ILOpCode.Ldarg_0)
+            {
+                var load = Next();
+                int argument = load switch
+                {
+                    >= ILOpCode.Ldarg_1 and <= ILOpCode.Ldarg_3 => load - ILOpCode.Ldarg_1,
+                    ILOpCode.Ldarg_s => il.ReadByte() - 1,
+                    ILOpCode.Ldarg => il.ReadUInt16() - 1,
+                    _ => -1
+                };
+                if ((uint)argument >= count || Next() != ILOpCode.Stfld)
+                    throw new Unsupported($"{site}: unsupported constructor");
+                string storeSite = $"{name}..ctor [{MetadataTokens.GetToken(definition):X8}] IL_{il.Offset - 1:x4}";
+                var field = MetadataTokens.EntityHandle(il.ReadInt32());
+                if (field.Kind != HandleKind.FieldDefinition ||
+                    md.GetFieldDefinition((FieldDefinitionHandle)field).GetDeclaringType() != ctor.GetDeclaringType())
+                    throw new Unsupported($"{storeSite}: expected a field on this class");
+                var store = Field(field, storeSite, HeapOp.StoreField);
+                if (store.Type != parameters[argument]) throw new Unsupported($"{storeSite}: constructor type mismatch");
+                stores.Add(new(argument, store.Name![(name.Length + 1)..], parameters[argument], storeSite));
+            }
+            if (op != ILOpCode.Ret || il.RemainingBytes != 0)
+                throw new Unsupported($"{site}: unsupported constructor");
+            return constructors[definition] = new(HeapOp.NewObject, site, Type: name,
+                Parameters: parameters, Initializations: [.. stores]);
         }
 
         private HeapInstruction[] Decode(BlobReader il, string key, string[] arguments, string[] locals)

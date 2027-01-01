@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace Immutive.SemanticsAnalysis;
 
@@ -12,7 +14,8 @@ public sealed partial class HeapSummary : ISemanticSummary
     public const string Assumptions = Summary.Assumptions +
         " Sequential execution, valid typed heap and fixed runtime types, ordinary non-overlapping fields," +
         " no reflection, finalization or resource failures. C# checks assignment destinations before RHS." +
-        " IL checks at each instruction. Static storage is supplied by the caller.";
+        " C# allocates class instances before constructor arguments. IL checks and allocates at each instruction." +
+        " Static storage is supplied by the caller.";
     public string ExecutionAssumptions => Assumptions;
     public string Method { get; }
     public bool Complete => Reason == null;
@@ -113,6 +116,19 @@ public sealed partial class AnalysisSession
                 source?.ResolveHeap(key, module?.Identity, cancellationToken))
                 ?? throw new Unsupported(il && moduleError != null ? moduleError : $"Missing implementation: {key}");
             Charge(body.Code.Length);
+            // Repeated newobj sites can share one descriptor. Account for
+            // every expansion before serializing the source snapshot.
+            foreach (var instruction in body.Code)
+                if (instruction.Op is HeapOp.NewObject or HeapOp.InitializeObject)
+                {
+                    Charge(instruction.Parameters?.Length ?? 0);
+                    Charge(instruction.Initializations?.Length ?? 0);
+                }
+            if (!il)
+            {
+                var version = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(body));
+                body = body with { Version = Convert.ToHexStringLower(version) };
+            }
             if (source != null && body.DeclaredTypes?.Any(source.Declares) == true)
                 throw new Unsupported($"Ambiguous heap type across source and IL at {key}");
             if (external && heaps.TryGetValue((key, il), out cached))

@@ -139,6 +139,9 @@ public sealed class HeapResult
     public ImmutableArray<HeapAccess> Effects { get; }
     public ImmutableArray<HeapLocation> ReturnDependencies { get; }
     public ImmutableArray<HeapLocation> ControlDependencies { get; }
+    /// <summary>Fresh identities in model order, including unescaped receivers
+    /// allocated before a failing constructor argument under C# §12.8.17.2.1.
+    /// This history makes no claim about physical allocation or GC liveness.</summary>
     public ImmutableArray<int> Allocated { get; }
     public ImmutableArray<int> Escaped { get; }
 

@@ -10,11 +10,14 @@ using Immutive.SemanticsAnalysis;
 // the denominator, even when the public name-based entry point rejects them.
 internal static class HeapScope
 {
+    private const string Factory = "Microsoft.Build.ObjectModelRemoting.LinkedObjectsFactory";
+
     internal static void Report(string sdk, string[] paths)
     {
         var manifest = new StringBuilder();
         var reasons = new SortedDictionary<string, int>(StringComparer.Ordinal);
         int total = 0, complete = 0, empty = 0;
+        bool checkedFactory = false;
         Console.WriteLine("image\ttoken\tvisibility\tkey\tresult\targuments\tstatus\til");
         foreach (string path in paths)
         {
@@ -69,6 +72,11 @@ internal static class HeapScope
                         CheckEmpty(summary);
                         empty++;
                     }
+                    if (key == Factory + ".Get")
+                    {
+                        CheckFactory(summary, pe, md, handle, il);
+                        checkedFactory = true;
+                    }
                 }
                 else
                 {
@@ -84,7 +92,7 @@ internal static class HeapScope
         // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
         if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
             "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8" ||
-            (total, complete, empty) != (766, 7, 5))
+            !checkedFactory || (total, complete, empty) != (766, 8, 5))
             throw new InvalidOperationException("Review SDK 10.0.405 images and heap coverage");
     }
 
@@ -126,5 +134,54 @@ internal static class HeapScope
             !answer.ReturnDependencies.IsEmpty || !answer.ControlDependencies.IsEmpty ||
             answer.After.Element(1, 0) != 17 || answer.After.Element(1, 1) != 23)
             throw new InvalidOperationException("Expected a void identity transformer: " + summary.Method);
+    }
+
+    // Inspect the SDK bytes independently of the analyzer. Get forwards one
+    // reference to a private constructor. After calling Object::.ctor it stores
+    // that reference in the readonly backing field and returns.
+    private static void CheckFactory(HeapSummary summary, PEReader pe, MetadataReader md,
+        MethodDefinitionHandle handle, string il)
+    {
+        const string collection = "Microsoft.Build.Evaluation.ProjectCollection";
+        const string slot = "<Collection>k__BackingField";
+        var ctor = md.GetMethodDefinition(MetadataTokens.MethodDefinitionHandle(0x672));
+        var parent = md.GetMemberReference(MetadataTokens.MemberReferenceHandle(0x156));
+        var field = md.GetFieldDefinition(MetadataTokens.FieldDefinitionHandle(0x16b));
+        if (MetadataTokens.GetToken(handle) != 0x06000673 || il != "0273720600062A" ||
+            summary.Parameters is not [collection] || summary.ResultType != Factory ||
+            ctor.GetDeclaringType() != md.GetMethodDefinition(handle).GetDeclaringType() ||
+            md.GetString(ctor.Name) != ".ctor" || Convert.ToHexString(md.GetBlobBytes(ctor.Signature)) != "20010112840C" ||
+            Convert.ToHexString(pe.GetMethodBody(ctor.RelativeVirtualAddress).GetILContent().AsSpan()) !=
+                "02285601000A02037D6B0100042A" ||
+            md.GetString(parent.Name) != ".ctor" || parent.Parent.Kind != HandleKind.TypeReference ||
+            field.GetDeclaringType() != ctor.GetDeclaringType() || md.GetString(field.Name) != slot ||
+            field.Attributes != (FieldAttributes.Private | FieldAttributes.InitOnly) ||
+            Convert.ToHexString(md.GetBlobBytes(field.Signature)) != "0612840C")
+            throw new InvalidOperationException("Review the MSBuild constructor fixture");
+        var type = md.GetTypeReference((TypeReferenceHandle)parent.Parent);
+        if (md.GetString(type.Namespace) != "System" || md.GetString(type.Name) != "Object" ||
+            Convert.ToHexString(md.GetBlobBytes(parent.Signature)) != "200001")
+            throw new InvalidOperationException("Review the MSBuild base constructor");
+
+        HeapResult Apply(HeapState state, HeapValue argument)
+        {
+            var result = summary.Evaluate(state, argument);
+            if (result.Outcome != HeapOutcome.Returned || result.Allocated is not [var fresh] ||
+                result.ReturnValue != HeapValue.Ref(fresh) || result.Escaped is not [var escaped] || escaped != fresh ||
+                result.After.Field(fresh, slot) != argument ||
+                result.Effects is not [{ Write: true, External: false } write] ||
+                write.Site != Factory + "..ctor [06000672] IL_0008" || write.Location != HeapLocation.Field(fresh, slot) ||
+                write.Value != argument || !write.DataDependencies.SequenceEqual([HeapLocation.Argument(0)]))
+                throw new InvalidOperationException("Expected one constructor write from the supplied collection");
+            return result;
+        }
+
+        var input = new HeapState().Object(1, collection);
+        var first = Apply(input, HeapValue.Ref(1));
+        var second = Apply(first.After, HeapValue.Ref(1));
+        if (first.ReturnValue == second.ReturnValue || first.ReturnValue == HeapValue.Ref(1) ||
+            second.After.Field(first.Allocated[0], slot) != HeapValue.Ref(1))
+            throw new InvalidOperationException("Expected fresh factories sharing one collection");
+        Apply(input, HeapValue.Null);
     }
 }
