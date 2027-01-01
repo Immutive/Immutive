@@ -158,6 +158,7 @@ HeapStringChecks.Run();
 HeapDeclarationChecks.Run();
 HeapAutoPropertyChecks.Run();
 HeapScalarReadChecks.Run();
+HeapDispatchChecks.Run();
 HeapQuantifierChecks.Run();
 HeapComparisonChecks.Run();
 HeapFreshConditionChecks.Run();

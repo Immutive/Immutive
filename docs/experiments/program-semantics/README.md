@@ -525,6 +525,32 @@ Console.WriteLine(left.Evaluate(valid, Ref(1)).Outcome);    // Unknown
 
 `paths.ReturnPath` identifies the source of the value. Point evaluation returns Unknown when a concrete `double` is needed. Identical paths establish neither a comparison result nor identical NaN bits. [Assumptions and scope](heap.ja.md#数値を解釈せず格納場所をたどる)
 
+## Find the first virtual target
+
+Set `sdk` to the .NET SDK 10.0.405 directory. The DLLs are read as data.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var folder = Path.Combine(sdk, "DotnetTools", "dotnet-format");
+var session = new AnalysisSession(
+    implementation: File.ReadAllBytes(Path.Combine(folder, "Microsoft.CodeAnalysis.CSharp.dll")),
+    heapDependency: File.ReadAllBytes(Path.Combine(folder, "Microsoft.CodeAnalysis.dll")));
+const string ns = "Microsoft.CodeAnalysis.CSharp.Syntax.";
+const string receiver = ns + "BreakStatementSyntax";
+const string entry = receiver + ".WithName(this " + receiver + "," + ns + "IdentifierNameSyntax)";
+var call = session.BindFirstVirtualCall(entry);
+if (call.Complete)
+{
+    Console.WriteLine(call.Declaration);
+    Console.WriteLine(call.Target);
+    Console.WriteLine($"IL_{call.CallOffset:X4} -> IL_{call.ContinuationOffset:X4}");
+}
+else Console.WriteLine(call.Reason);
+```
+
+For a non-null receiver the call at `IL_0002` selects the `BreakStatementSyntax` implementation of the slot declared by `StatementSyntax`. Normal control would resume at `IL_0007`. `Complete` covers [target selection](heap.ja.md#最初の仮想呼出しを束縛する) only. Effects and termination remain open.
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.

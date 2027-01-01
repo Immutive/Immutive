@@ -525,6 +525,32 @@ Console.WriteLine(left.Evaluate(valid, Ref(1)).Outcome);    // Unknown
 
 `paths.ReturnPath` は値の由来を示す。`double` の具体値を読む段階で点評価は未確認になる。経路の一致から数値比較の結果や NaN のビット列の一致は導けない。[入力の前提と範囲](heap.ja.md#数値を解釈せず格納場所をたどる)
 
+## 最初に呼ばれる実装を調べる
+
+`sdk` は .NET SDK 10.0.405 のディレクトリ。対象の DLL はデータとして読む。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var folder = Path.Combine(sdk, "DotnetTools", "dotnet-format");
+var session = new AnalysisSession(
+    implementation: File.ReadAllBytes(Path.Combine(folder, "Microsoft.CodeAnalysis.CSharp.dll")),
+    heapDependency: File.ReadAllBytes(Path.Combine(folder, "Microsoft.CodeAnalysis.dll")));
+const string ns = "Microsoft.CodeAnalysis.CSharp.Syntax.";
+const string receiver = ns + "BreakStatementSyntax";
+const string entry = receiver + ".WithName(this " + receiver + "," + ns + "IdentifierNameSyntax)";
+var call = session.BindFirstVirtualCall(entry);
+if (call.Complete)
+{
+    Console.WriteLine(call.Declaration);
+    Console.WriteLine(call.Target);
+    Console.WriteLine($"IL_{call.CallOffset:X4} -> IL_{call.ContinuationOffset:X4}");
+}
+else Console.WriteLine(call.Reason);
+```
+
+入口の受け手が非 null のとき、`IL_0002` で `StatementSyntax` の宣言から `BreakStatementSyntax` の実装を選ぶ。正常に戻る場合の続きは `IL_0007`。`Complete` の範囲は[呼出し先の特定](heap.ja.md#最初の仮想呼出しを束縛する)まで。呼出し先が戻るか、何を変更するかは未確認。
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。

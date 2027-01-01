@@ -116,7 +116,15 @@ internal sealed partial class IlModule
         {
             if (handle.Kind != HandleKind.TypeReference || handle.IsNil)
                 throw new Unsupported($"{site}: expected a class reference");
-            var type = caller.GetTypeReference((TypeReferenceHandle)handle);
+            var definition = ResolveReference(caller, (TypeReferenceHandle)handle, site);
+            if (depth > 0 && md.GetTypeDefinition(definition).Attributes.HasFlag(TypeAttributes.Sealed))
+                throw new Unsupported($"{site}: sealed base type");
+            return Class(definition, site, depth);
+        }
+
+        private TypeDefinitionHandle ResolveReference(MetadataReader caller, TypeReferenceHandle handle, string site)
+        {
+            var type = caller.GetTypeReference(handle);
             if (type.ResolutionScope.Kind != HandleKind.AssemblyReference)
                 throw new Unsupported($"{site}: expected an assembly-scoped class");
             CheckReference(caller, (AssemblyReferenceHandle)type.ResolutionScope, site);
@@ -126,10 +134,9 @@ internal sealed partial class IlModule
             if (definition.IsNil) throw new Unsupported($"{site}: missing implementation of {name}");
             var target = md.GetTypeDefinition(definition);
             var visibility = target.Attributes & TypeAttributes.VisibilityMask;
-            if (visibility != TypeAttributes.Public && !(visibility == TypeAttributes.NotPublic && IsFriend(caller)) ||
-                depth > 0 && target.Attributes.HasFlag(TypeAttributes.Sealed))
+            if (visibility != TypeAttributes.Public && !(visibility == TypeAttributes.NotPublic && IsFriend(caller)))
                 throw new Unsupported($"{site}: inaccessible or invalid base type {name}");
-            return Class(definition, site, depth);
+            return definition;
         }
 
         // Decode the MemberRef in the caller's token space. Resolve and decode

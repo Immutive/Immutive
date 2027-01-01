@@ -32,7 +32,11 @@ internal static class HeapScope
         return group;
     }
 
-    internal static void Report(string sdk, string[] paths, bool bindings, bool instances, HeapGetterScope? getters = null)
+    internal delegate void InspectInstance(string path, int token, string key, string receiver, MethodBodyBlock body,
+        AnalysisSession session, AnalysisSession? pair);
+
+    internal static void Report(string sdk, string[] paths, bool bindings, bool instances,
+        HeapGetterScope? getters = null, InspectInstance? dispatch = null)
     {
         var manifest = new StringBuilder();
         var images = new HeapImageScope();
@@ -43,7 +47,7 @@ internal static class HeapScope
         int total = 0, complete = 0, empty = 0;
         int selected = 0, conditional = 0, nullChecks = 0, replayed = 0;
         bool checkedFactory = false;
-        if (getters == null) Console.WriteLine("image\ttoken\tvisibility\tkey\tresult\targuments\tstatus\til" +
+        if (getters == null && dispatch == null) Console.WriteLine("image\ttoken\tvisibility\tkey\tresult\targuments\tstatus\til" +
             (bindings ? "\tbound\tafter-initialization" : ""));
         foreach (string path in paths)
         {
@@ -66,7 +70,7 @@ internal static class HeapScope
                 continue;
             }
             var session = new AnalysisSession(implementation: bytes, options: AnalysisOptions.Offline);
-            if (instances && pair != null) HeapImageScope.Getters(md, pe, session, pair, version);
+            if (dispatch == null && instances && pair != null) HeapImageScope.Getters(md, pe, session, pair, version);
             foreach (var handle in md.MethodDefinitions)
             {
                 var m = md.GetMethodDefinition(handle);
@@ -94,10 +98,15 @@ internal static class HeapScope
                 total++;
                 string key = FullName(md, t) + "." + name;
                 var body = pe.GetMethodBody(m.RelativeVirtualAddress);
-                if (bindings) targets[(int)Classify(md, body)]++;
-                string il = Convert.ToHexString(body.GetILContent().AsSpan());
                 int token = MetadataTokens.GetToken(handle);
                 string exact = key + (instances ? "(this " : "(") + string.Join(",", args) + ")";
+                if (dispatch != null)
+                {
+                    dispatch(path, token, exact, args[0], body, session, pair);
+                    continue;
+                }
+                if (bindings) targets[(int)Classify(md, body)]++;
+                string il = Convert.ToHexString(body.GetILContent().AsSpan());
                 var summary = session.AnalyzeHeap(bindings ? exact : key);
                 string extra = "";
                 if (bindings)
@@ -207,6 +216,7 @@ internal static class HeapScope
         if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
             "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8")
             throw new InvalidOperationException("Review SDK 10.0.405 images");
+        if (dispatch != null) return;
         if (getters != null) { getters.Report(); return; }
         foreach (var (reason, count) in reasons) Console.Error.WriteLine($"{reason}\t{count}");
         Console.Error.WriteLine($"candidates={total}\tcomplete={complete}\tret-only-complete={empty}");
