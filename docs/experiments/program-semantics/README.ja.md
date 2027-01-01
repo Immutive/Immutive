@@ -393,6 +393,32 @@ Console.WriteLine(point.ReturnValue == Ref(2)); // True
 
 表示された型が正常に初期化済みの状態を仮定する。追加するのは呼出し側の実装に定義された具象クラス。利用可能な型の根拠が増え、他の型を排除する条件は付かない。追加した型や基底型にも初期化の前提が要ることがある。型情報不足は未確認のまま。`AnalyzeHeapOn` の受け手は引き続き指定した実行時型に限る。[検査と再利用の範囲](heap.ja.md#実行時型の根拠を追加する)
 
+## 別のメソッドに渡した位置を追う
+
+SDK 10.0.405 の `Sdks/Microsoft.NET.Sdk/tools/net472/Newtonsoft.Json.dll` のバイト列を `json` とする。`ProcessLineFeed` が文字位置を一つ進めた後で `OnNewLine` を呼ぶ。更新された行頭の位置と、その値の由来を同じ結果から調べる。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: json);
+const string type = "Newtonsoft.Json.JsonTextReader";
+var feed = il.AnalyzeHeap($"{type}.ProcessLineFeed(this {type})");
+var state = new HeapState().Object(1, type)
+    .Field(1, "_charPos", Int(41)).Field(1, "_lineNumber", Int(7));
+var result = feed.Evaluate(state, Ref(1));
+if (result.Outcome != HeapOutcome.Returned)
+{
+    Console.WriteLine(result.Reason ?? result.Exception);
+    return;
+}
+Console.WriteLine(result.After.Int32Field(1, "_lineStartPos")); // 42
+Console.WriteLine(result.After.Int32Field(1, "_lineNumber"));   // 8
+Console.WriteLine(result.Effects[^1].DataDependencies.Single().Name); // _charPos
+```
+
+実装 IL の順に、更新後の位置を読み直して呼出し先に渡す。完全信頼の標準環境と型の正しい入力を前提とする。`mscorlib` は指定の参照先の基本型に限る。ライブラリ全体の挙動やランタイム間の等価性は未確認。[照合条件と実測](heap.ja.md#標準型の参照先と全画像のプロパティ)
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。

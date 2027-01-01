@@ -32,7 +32,7 @@ internal static class HeapScope
         return group;
     }
 
-    internal static void Report(string sdk, string[] paths, bool bindings, bool instances)
+    internal static void Report(string sdk, string[] paths, bool bindings, bool instances, HeapGetterScope? getters = null)
     {
         var manifest = new StringBuilder();
         var images = new HeapImageScope();
@@ -43,7 +43,7 @@ internal static class HeapScope
         int total = 0, complete = 0, empty = 0;
         int selected = 0, conditional = 0, nullChecks = 0, replayed = 0;
         bool checkedFactory = false;
-        Console.WriteLine("image\ttoken\tvisibility\tkey\tresult\targuments\tstatus\til" +
+        if (getters == null) Console.WriteLine("image\ttoken\tvisibility\tkey\tresult\targuments\tstatus\til" +
             (bindings ? "\tbound\tafter-initialization" : ""));
         foreach (string path in paths)
         {
@@ -56,11 +56,16 @@ internal static class HeapScope
             string image = $"{path}\t{md.MethodDefinitions.Count}\t{version}";
             manifest.Append(image).Append('\n');
             Console.Error.WriteLine(image);
-            var session = new AnalysisSession(implementation: bytes, options: AnalysisOptions.Offline);
             var pair = bindings && path == "DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll"
                 ? new AnalysisSession(implementation: bytes, options: AnalysisOptions.Offline,
                     heapDependency: File.ReadAllBytes(Path.Combine(sdk, "DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll")))
                 : null;
+            if (getters != null)
+            {
+                getters.Scan(md, pair ?? new AnalysisSession(implementation: bytes, options: AnalysisOptions.Offline), path, version);
+                continue;
+            }
+            var session = new AnalysisSession(implementation: bytes, options: AnalysisOptions.Offline);
             if (instances && pair != null) HeapImageScope.Getters(md, pe, session, pair, version);
             foreach (var handle in md.MethodDefinitions)
             {
@@ -198,6 +203,11 @@ internal static class HeapScope
                 }
             }
         }
+        // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
+        if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
+            "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8")
+            throw new InvalidOperationException("Review SDK 10.0.405 images");
+        if (getters != null) { getters.Report(); return; }
         foreach (var (reason, count) in reasons) Console.Error.WriteLine($"{reason}\t{count}");
         Console.Error.WriteLine($"candidates={total}\tcomplete={complete}\tret-only-complete={empty}");
         if (bindings) Console.Error.WriteLine($"bound={selected}\tadditional-after-initialization={conditional}");
@@ -208,10 +218,7 @@ internal static class HeapScope
         if (bindings) prerequisites.Report(instances);
         if (bindings) images.Report(instances);
         if (bindings) pathsRead.Report(instances);
-        // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
-        if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
-            "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8" ||
-            instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 33, 21, 33, 7) ||
+        if (instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 36, 21, 36, 7) ||
                 !targets.SequenceEqual([1027, 419, 32, 621, 874])) ||
             (!instances && (!checkedFactory || (total, complete, empty) != (766, 8, 5) ||
                 bindings && ((selected, conditional) != (766, 7) || !targets.SequenceEqual([366, 152, 9, 127, 112])))))

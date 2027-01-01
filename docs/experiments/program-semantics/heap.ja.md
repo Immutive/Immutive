@@ -528,6 +528,31 @@ Console.WriteLine(unwrap.Evaluate(state.Field(2,next,Ref(2)),[Ref(1)],new(WorkLi
 
 [独立試験](checks/HeapRuntimeChecks.cs)で、型の追加と受け手の限定、部分的な根拠と比較、呼出し元だけ・依存先だけを変更した後の結果と新規セッションを照合した。追加した型の外部基底クラスだけに初期化が必要な例を含む。その初期化を収集先に渡さない変異を検出した。302行の型索引に対して256単位の試行を繰り返しても部分索引は使えない。400単位で300型の要求が打ち切られた後、1型に限った再試行が成功する。
 
+## 標準型の参照先と全画像のプロパティ
+
+[全画像への拡張](https://github.com/Immutive/Immutive/issues/626#issuecomment-8290735869)では、[既存の701件と同じ選定](corpus/HeapGetterScope.cs)を SDK 10.0.405 の固定7画像で行った。Property テーブルから非仮想、非静的、引数なしの getter を選ぶ。最上位の非総称参照クラスを対象に、抽象クラスも含める。戻り型や可視性では絞らない。method-access はメソッドのアクセス属性で、型を含めた公開 API の判定には使わない。通常のメソッドの評価と分け、701件はこの6,494件の内数とする。
+
+### 参照先に関する前提
+
+従来は合計で既定672件、初期化の前提付き追加1,220件。表の下3画像にある1,288件全てが型の照合で止まった。[追加の検査条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8290772566)に従い、[実装 IL の読取り](src/HeapIl.cs)で標準型の参照を確認する。ECMA-335 II.22.5 と II.22.38 に基づき、TypeRef の名前空間、型名、解決先の AssemblyRef を調べる。追加した範囲は mscorlib、版 4.0.0.0、中立カルチャ、公開鍵トークン b77a5c561934e089、フラグ0に限定する。
+
+完全信頼で標準の型に正しく束縛されることを前提に、既にモデル化した System.Object と引数なしの基底初期化、System.Enum の格納形式、System.Int32 配列の要素型の判定だけを共有する。内部アクセスの許可、任意のフレームワーク呼出し、版の読み替えには使わない。参照の一致から実体の真正性、部分信頼での呼出しの成功、ランタイム間の等価性は導けない。[独立試験](checks/FrameworkIdentityChecks.cs)で版、フラグ、カルチャ、名前、トークンを一つずつ変えた7通りを拒否し、内部アクセスの許可に広がらないことも確認した。版の主番号だけを照合する変異を検出した。
+
+|実装画像|選定|既定|初期化を仮定して追加|読取り経路を取得|
+|---|---:|---:|---:|---:|
+|Microsoft.CodeAnalysis|795|65|90|138|
+|Microsoft.CodeAnalysis.CSharp|2,904|341|956|1,266|
+|Microsoft.Build|1,242|182|119|291|
+|Spectre.Console|265|84|55|137|
+|NuGet.Packaging|389|58|15|72|
+|NuGet.Protocol|523|40|14|54|
+|Newtonsoft.Json|376|52|21|71|
+|計|6,494|822|1,270|2,029|
+
+Microsoft.CodeAnalysis.CSharp だけは前節と同じく Microsoft.CodeAnalysis の実装画像を追加した。既定で成功したものは前提付きに含めない。変更前と画像・トークン・選択子をそろえると、既存の成功の判定は全て同じ。増えた200件中197件で読取りの経路を取得した。全体では2,092件で外部書込みと新規物体の流出を排除し、うち10件で外部の読取りも排除した。読取りの経路が求まるのは既定788件と前提付き1,241件。作用と経路の作業単位の中央値は15と9、95パーセンタイルは36と14。別の問いの費用である。残り4,402件の最初の停止理由では String が556件、SyntaxToken が375件、ImmutableArray が272件。後続の障害の有無は未確認。
+
+[実際の入力の検査](checks/FrameworkSdkChecks.cs)では下3画像から1件ずつ選び、フィールド、例外、値域、依存を確認。通常の静的766件は結合後に既定9件と前提付き追加19件で変化なし。インスタンス2,973件は33件と18件から36件と20件に増えた。増分の5件は全て Newtonsoft.Json で、既定で OnNewLine、ProcessLineFeed、GetInternalSerializer、初期化を仮定して CalculateSize の整数版と RemoveParent。入力からの位置の伝播、加算の折返し、条件による参照の選択、親を読み出した後の null 例外と更新の有無を IL と照合した。対象を実行していない。
+
 ## 独立検査と再現
 
 [HeapReuseChecks](checks/HeapReuseChecks.cs)、[HeapEffectChecks](checks/HeapEffectChecks.cs)、[HeapForChecks](checks/HeapForChecks.cs) を、検査用の一時コピーで次の変更を一つずつ有効にして実行した。変更なしでは成功し、7個の変異は全て対応する検査が検出した。これらの誤りへの感度を確認するもので、健全性全体の証明にはならない。
@@ -563,5 +588,7 @@ dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-instances > "
 dotnet run -c Release --project checks --no-build -- --heap-arrays "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll"
 dotnet run -c Release --project checks --no-build -- --heap-bits "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll"
 dotnet run -c Release --project checks --no-build -- --heap-images "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll" "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll"
+dotnet run -c Release --project checks --no-build -- --heap-framework "$sdk/Sdks/Microsoft.NET.Sdk/tools/net472"
+dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-getters > "$(mktemp)"
 DOTNET_TieredCompilation=0 dotnet run -c Release --project bench -- heap
 ```

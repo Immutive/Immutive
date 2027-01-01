@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Reflection.PortableExecutable;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
@@ -52,45 +51,34 @@ internal sealed class HeapImageScope
         var types = new HeapRuntimeScope(md, ns);
         int count = 0, single = 0, ordinary = 0, assumed = 0, green = 0;
         int reads = 0, writes = 0, escapes = 0, nested = 0;
-        foreach (var handle in md.TypeDefinitions)
+        foreach (var (getter, key) in HeapGetterScope.Select(md, ns))
         {
-            var type = md.GetTypeDefinition(handle);
-            if (!md.StringComparer.Equals(type.Namespace, ns) || type.BaseType.IsNil ||
-                HeapScope.ReferenceName(md, type) is not { } owner) continue;
-            foreach (var property in type.GetProperties())
-            {
-                var getter = md.GetPropertyDefinition(property).GetAccessors().Getter;
-                if (getter.IsNil) continue;
-                var method = md.GetMethodDefinition(getter);
-                if ((method.Attributes & (MethodAttributes.Static | MethodAttributes.Virtual)) != 0 ||
-                    md.GetBlobContent(method.Signature) is not [0x20, 0, ..]) continue;
-                count++;
-                var key = $"{owner}.{md.GetString(method.Name)}(this {owner})";
-                var token = MetadataTokens.GetToken(getter);
-                if (alone.AnalyzeHeapAssumingInitializedTypes(key).Complete) single++;
-                var first = pair.AnalyzeHeap(key);
-                var result = first.Complete ? first : pair.AnalyzeHeapAssumingInitializedTypes(key);
-                Console.Error.WriteLine($"getter\t{token:X8}\t{key}\t" +
-                    (first.Complete ? "complete" : result.Reason ?? "conditional"));
-                if (!result.Complete) continue;
-                if (first.Complete) ordinary++;
-                else assumed++;
-                if (result.Dependencies.Contains(new("Microsoft.CodeAnalysis.GreenNode", Library,
-                    EvidenceKind.ImplementationType))) green++;
-                var fields = HeapReadScope.Getter(md, pe.GetMethodBody(method.RelativeVirtualAddress), result);
-                if (fields.Count == 2) nested++;
-                types.Check(pair, result, version, fields);
-                var effects = result.AnalyzeEffects();
-                if (result.DefinitionToken != token || !result.Dependencies.Contains(new(key, version, EvidenceKind.IL)) ||
-                    first.Complete != result.RequiredInitializations.IsEmpty ||
-                    !effects.RequiredInitializations.SequenceEqual(result.RequiredInitializations) ||
-                    result.Evaluate(new(), HeapValue.Null) is not
-                        { Exception: nameof(NullReferenceException), Effects.IsEmpty: true })
-                    throw new InvalidOperationException("Review internal syntax getter: " + key);
-                if (effects.NoExternalRead == Verdict.Proved) reads++;
-                if (effects.NoExternalWrite == Verdict.Proved) writes++;
-                if (effects.NoEscape == Verdict.Proved) escapes++;
-            }
+            var method = md.GetMethodDefinition(getter);
+            int token = MetadataTokens.GetToken(getter);
+            count++;
+            if (alone.AnalyzeHeapAssumingInitializedTypes(key).Complete) single++;
+            var first = pair.AnalyzeHeap(key);
+            var result = first.Complete ? first : pair.AnalyzeHeapAssumingInitializedTypes(key);
+            Console.Error.WriteLine($"getter\t{token:X8}\t{key}\t" +
+                (first.Complete ? "complete" : result.Reason ?? "conditional"));
+            if (!result.Complete) continue;
+            if (first.Complete) ordinary++;
+            else assumed++;
+            if (result.Dependencies.Contains(new("Microsoft.CodeAnalysis.GreenNode", Library,
+                EvidenceKind.ImplementationType))) green++;
+            var fields = HeapReadScope.Getter(md, pe.GetMethodBody(method.RelativeVirtualAddress), result);
+            if (fields.Count == 2) nested++;
+            types.Check(pair, result, version, fields);
+            var effects = result.AnalyzeEffects();
+            if (result.DefinitionToken != token || !result.Dependencies.Contains(new(key, version, EvidenceKind.IL)) ||
+                first.Complete != result.RequiredInitializations.IsEmpty ||
+                !effects.RequiredInitializations.SequenceEqual(result.RequiredInitializations) ||
+                result.Evaluate(new(), HeapValue.Null) is not
+                    { Exception: nameof(NullReferenceException), Effects.IsEmpty: true })
+                throw new InvalidOperationException("Review internal syntax getter: " + key);
+            if (effects.NoExternalRead == Verdict.Proved) reads++;
+            if (effects.NoExternalWrite == Verdict.Proved) writes++;
+            if (effects.NoEscape == Verdict.Proved) escapes++;
         }
         types.Report();
         Console.Error.WriteLine($"getters={count}\talone={single}\tdefault={ordinary}\tconditional={assumed}\t" +

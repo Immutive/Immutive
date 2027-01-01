@@ -1,0 +1,79 @@
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using Immutive.SemanticsAnalysis;
+
+// Same property-table rule for the narrow follow-up and the whole SDK panel.
+internal sealed class HeapGetterScope
+{
+    private readonly List<(int Selected, int Default, int Conditional, int Paths)> counts = [];
+    private int total, ordinary, conditional, noRead, noWrite, noEscape, paths;
+
+    internal static IEnumerable<(MethodDefinitionHandle Getter, string Key)> Select(MetadataReader md, string? ns = null)
+    {
+        foreach (var handle in md.TypeDefinitions)
+        {
+            var type = md.GetTypeDefinition(handle);
+            if ((ns != null && !md.StringComparer.Equals(type.Namespace, ns)) || type.BaseType.IsNil ||
+                HeapScope.ReferenceName(md, type) is not { } owner) continue;
+            foreach (var property in type.GetProperties())
+            {
+                var getter = md.GetPropertyDefinition(property).GetAccessors().Getter;
+                if (getter.IsNil) continue;
+                var method = md.GetMethodDefinition(getter);
+                if ((method.Attributes & (MethodAttributes.Static | MethodAttributes.Virtual)) != 0 ||
+                    md.GetBlobContent(method.Signature) is not [0x20, 0, ..]) continue;
+                yield return (getter, $"{owner}.{md.GetString(method.Name)}(this {owner})");
+            }
+        }
+    }
+
+    internal void Scan(MetadataReader md, AnalysisSession session, string path, string version)
+    {
+        var seen = new HashSet<int>();
+        var before = (ordinary, conditional, paths);
+        if (counts.Count == 0) Console.WriteLine("image\ttoken\tmethod-access\tkey\tstatus\tno-read\tno-write\tno-escape\t" +
+            "effect-work\tpath\tpath-work\teffects\tassumed-initializations");
+        foreach (var (getter, key) in Select(md))
+        {
+            total++;
+            int token = MetadataTokens.GetToken(getter);
+            if (!seen.Add(token)) throw new InvalidOperationException("Duplicate getter: " + key);
+            var visibility = md.GetMethodDefinition(getter).Attributes & MethodAttributes.MemberAccessMask;
+            var first = session.AnalyzeHeap(key);
+            var method = first.Complete ? first : session.AnalyzeHeapAssumingInitializedTypes(key);
+            string status = first.Complete ? "default" : method.Reason ?? "conditional";
+            string row = $"{path}\t{token:X8}\t{visibility}\t{key}\t{status}";
+            if (!method.Complete)
+            {
+                Console.WriteLine(row + "\t-\t-\t-\t-\t-\t-\t-\t-");
+                continue;
+            }
+            if (method.DefinitionToken != token || !method.Dependencies.Contains(new(key, version, EvidenceKind.IL)) ||
+                first.Complete != method.RequiredInitializations.IsEmpty)
+                throw new InvalidOperationException("Missing getter evidence: " + key);
+            if (first.Complete) ordinary++;
+            else conditional++;
+            var effects = method.AnalyzeEffects();
+            if (effects.NoExternalRead == Verdict.Proved) noRead++;
+            if (effects.NoExternalWrite == Verdict.Proved) noWrite++;
+            if (effects.NoEscape == Verdict.Proved) noEscape++;
+            var reads = method.AnalyzeReadPaths();
+            if (reads.Complete) paths++;
+            var types = string.Join(",", method.RequiredInitializations.Select(t => t.TypeName + "@" + t.Version));
+            Console.WriteLine(row + $"\t{effects.NoExternalRead}\t{effects.NoExternalWrite}\t{effects.NoEscape}\t" +
+                $"{effects.Work}\t{reads.Reason ?? "complete"}\t{reads.Work}\t{effects.Reason ?? "complete"}\t{types}");
+        }
+        counts.Add((seen.Count, ordinary - before.ordinary, conditional - before.conditional, paths - before.paths));
+    }
+
+    internal void Report()
+    {
+        Console.Error.WriteLine($"getters={total}\tdefault={ordinary}\tconditional={conditional}" +
+            $"\tno-read={noRead}\tno-write={noWrite}\tno-escape={noEscape}\tpaths={paths}");
+        if (!counts.SequenceEqual([(795, 65, 90, 138), (2904, 341, 956, 1266), (1242, 182, 119, 291),
+                (265, 84, 55, 137), (389, 58, 15, 72), (523, 40, 14, 54), (376, 52, 21, 71)]) ||
+            (total, ordinary, conditional, noRead, noWrite, noEscape, paths) != (6494, 822, 1270, 10, 2092, 2092, 2029))
+            throw new InvalidOperationException("Review SDK getter coverage and guarantees");
+    }
+}

@@ -393,6 +393,32 @@ Console.WriteLine(point.ReturnValue == Ref(2)); // True
 
 Assume successful initialization of the printed types. Specify extra concrete classes from the primary implementation. This supplies type evidence without excluding other objects. Extra classes and their ancestors can introduce more initialization premises. Missing evidence leaves a query unresolved. The exact receiver restriction of `AnalyzeHeapOn` still applies. [Checks and reuse](heap.ja.md#実行時型の根拠を追加する)
 
+## Trace a position passed to another method
+
+Use the bytes of SDK 10.0.405’s `Sdks/Microsoft.NET.Sdk/tools/net472/Newtonsoft.Json.dll` as `json`. `ProcessLineFeed` advances the position and calls `OnNewLine`. Inspect the resulting line start and the origin of that value in the same result.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: json);
+const string type = "Newtonsoft.Json.JsonTextReader";
+var feed = il.AnalyzeHeap($"{type}.ProcessLineFeed(this {type})");
+var state = new HeapState().Object(1, type)
+    .Field(1, "_charPos", Int(41)).Field(1, "_lineNumber", Int(7));
+var result = feed.Evaluate(state, Ref(1));
+if (result.Outcome != HeapOutcome.Returned)
+{
+    Console.WriteLine(result.Reason ?? result.Exception);
+    return;
+}
+Console.WriteLine(result.After.Int32Field(1, "_lineStartPos")); // 42
+Console.WriteLine(result.After.Int32Field(1, "_lineNumber"));   // 8
+Console.WriteLine(result.Effects[^1].DataDependencies.Single().Name); // _charPos
+```
+
+The implementation IL reads the updated position and passes it to the callee. This assumes a well-typed input and standard full-trust execution. Only selected core types from a specific `mscorlib` reference are supported. This leaves whole-library behavior and equivalence across runtimes open. [Binding and measurements](heap.ja.md#標準型の参照先と全画像のプロパティ)
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.
