@@ -69,11 +69,13 @@ internal sealed partial class Source
             (ArrowExpressionClauseSyntax, IBlockOperation body) when method.MethodKind == MethodKind.PropertyGet => body,
             _ => null
         };
-        if (block == null) throw new Unsupported($"{key}: expected a unique method with a body");
+        if (block == null && !HeapLowering.IsAutoGetter(method, syntax))
+            throw new Unsupported($"{key}: expected a unique method with a body");
         var lower = new HeapLowering(compilation, implementation, token, method, charge);
         var signature = lower.Signature(method);
         key = HeapKey.Format(signature.Name!, signature.Parameters!, instance);
-        lower.Emit(block);
+        if (block != null) lower.Emit(block);
+        else lower.EmitAutoGetter(syntax, signature);
         if (method.ReturnsVoid) lower.Code.Add(new(HeapOp.Return, key));
         return new HeapBody(key, "", signature.Parameters!, signature.Type!, lower.Slots, [.. lower.Code],
             ExternalTypes: lower.ExternalTypes.Count == 0 ? null : [.. lower.ExternalTypes.Order(StringComparer.Ordinal)],
@@ -167,16 +169,51 @@ internal sealed partial class Source
                 throw new Unsupported($"{m}: expected ordinary nonvirtual method");
             string owner = Class(m.ContainingType);
             var parameters = m.Parameters.Select(p => p.RefKind == RefKind.Ref ? "ref int" : TypeOf(p.Type));
+            bool booleanSlot = getter && m.ReturnType.SpecialType == SpecialType.System_Boolean &&
+                m.DeclaringSyntaxReferences is [var syntax] && IsAutoGetter(m, syntax.GetSyntax(token));
             return new(HeapOp.Call, "", Name: owner + "." + m.MetadataName,
-                Type: m.ReturnsVoid ? "void" : TypeOf(m.ReturnType),
+                Type: m.ReturnsVoid ? "void" : booleanSlot ? "<bool>" : TypeOf(m.ReturnType),
                 Assembly: IsLocal(m) ? null : m.ContainingAssembly.Identity.GetDisplayName(),
                 Parameters: m.IsStatic ? [.. parameters] : [owner, .. parameters],
                 Dispatch: m.IsStatic ? HeapDispatch.Static : HeapDispatch.Checked);
         }
 
-        private static string Site(IOperation node)
+        // A C# 14 accessor may use 'field' in its own body. Associated
+        // storage alone is insufficient, as is a partial declaration.
+        internal static bool IsAutoGetter(IMethodSymbol getter, SyntaxNode syntax) =>
+            getter is { MethodKind: MethodKind.PropertyGet, AssociatedSymbol: IPropertySymbol
+                { PartialDefinitionPart: null, PartialImplementationPart: null, IsPartialDefinition: false } } &&
+            syntax is AccessorDeclarationSyntax { Body: null, ExpressionBody: null,
+                SemicolonToken.IsMissing: false, Parent.Parent: PropertyDeclarationSyntax property } accessor &&
+            accessor.IsKind(SyntaxKind.GetAccessorDeclaration) && accessor.SemicolonToken.IsKind(SyntaxKind.SemicolonToken) &&
+            !property.Modifiers.Any(SyntaxKind.PartialKeyword);
+
+        internal void EmitAutoGetter(SyntaxNode syntax, HeapInstruction signature)
         {
-            var span = node.Syntax.GetLocation().GetLineSpan();
+            var property = (IPropertySymbol)method.AssociatedSymbol!;
+            var members = method.ContainingType.GetMembers();
+            charge(members.Length);
+            var fields = members.OfType<IFieldSymbol>().Where(f =>
+                SymbolEqualityComparer.Default.Equals(f.AssociatedSymbol, property)).ToArray();
+            if (fields is not [var field] || !field.IsImplicitlyDeclared || field.IsStatic || field.IsVolatile ||
+                field.IsFixedSizeBuffer || !field.GetAttributes().IsEmpty ||
+                !SymbolEqualityComparer.Default.Equals(method, property.GetMethod) ||
+                !SymbolEqualityComparer.Default.Equals(method.ReturnType, field.Type))
+                throw new Unsupported($"{method}: expected one ordinary automatic property field");
+
+            // The source location is the accessor. Roslyn supplies the name
+            // used to identify the storage in this particular compilation.
+            var site = Site(syntax);
+            Code.Add(new(HeapOp.Argument, site, 0));
+            Code.Add(new(HeapOp.Field, site, Name: signature.Parameters![0] + "." + field.MetadataName,
+                Type: signature.Type));
+            Code.Add(new(HeapOp.Return, site));
+        }
+
+        private static string Site(IOperation node) => Site(node.Syntax);
+        private static string Site(SyntaxNode syntax)
+        {
+            var span = syntax.GetLocation().GetLineSpan();
             return $"{span.Path}({span.StartLinePosition.Line + 1},{span.StartLinePosition.Character + 1})";
         }
 

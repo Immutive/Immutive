@@ -292,7 +292,7 @@ C# の一次元 Int32 配列の初期化子では長さを求め、配列を一�
 
 - 型付き入力で、物体の実行時型を T とする。宣言 D のメンバーに使えるのは、T が具体クラスで、T から検査済みの直接基底辺を 0 回以上たどり D に達するとき。呼出し元の型情報と推移的な子の型情報を統合する。全ての派生型を列挙したと仮定しない。各辺を同一のコンパイルまたは実装画像内で確認し、初期化・レイアウト・ファイナライザーの条件を祖先にも要求する。64 クラスを超える列、型引数、画像をまたぐ継承を拒否する。入力が宣言と整合することは前提で、未使用のヒープ全域を検証しない。
 - [C# のメンバー隠蔽](https://learn.microsoft.com/dotnet/csharp/language-reference/language-specification/basic-concepts#77-scopes)と IL の FieldDef に従い、場所は物体 ID と宣言で決まる。T = D のとき f、他は D.f で符号化する。フィールド名にドットを含まない範囲で同じ物体の異なる宣言は衝突しない。抽象作用では従来どおり D.f を領域に対応させる。別実装の比較には両側で一致する宣言と型の対応が必要。
-- 非仮想 getter には通常の呼出し合成と null 検査を使う。Roslyn の関連プロパティ、実装の [MethodSemantics](https://learn.microsoft.com/dotnet/api/system.reflection.metadata.propertydefinition.getaccessors) と署名を確認する。getter が純粋という仮定はしない。抽象型に本体があっても単独のインスタンス入口には使わず、派生型から呼べる本体を保持する。キャッシュから返す場合も同じ条件を課す。
+- 非仮想 getter には通常の呼出し合成と null 検査を使う。Roslyn の関連プロパティ、実装の [MethodSemantics](https://learn.microsoft.com/dotnet/api/system.reflection.metadata.propertydefinition.getaccessors) と署名を確認する。getter が純粋という仮定はしない。当初は抽象型にある本体を派生型からの呼出しに限った。現在の条件は[抽象クラスの非仮想宣言](#抽象クラスの非仮想宣言を解析する)を参照。
 - 3階層で同名のフィールドを隠した場合を C# と Debug / Release IL で比較した。getter が先に派生側へ書き込み、基底側の加算が失敗する場合も更新が残る。全 Int32 の入力で桁あふれの反例は最大値だけ。継承関係を変換の再利用条件から除く変異は、ソース位置を保って基底を抽象化する変更の検査で検出した。
 
 ### A1 の再測定
@@ -589,6 +589,17 @@ C# の文字列等価演算子（[言語仕様の String equality operators](htt
 別枠の getter は6,494件中既定1,276件、前提付き追加1,456件。増えた259件のうち225件で経路を特定。全体の2,732件で外部書込みと流出を排除し、2,633件で経路が得られた。内数の内部構文木では従来の605件の照合を維持し、追加の3件は抽象クラス上の宣言として調べて2件で経路を取得した。実行できる入力の数を表す数値ではない。
 
 [別のソースでの同じ選定](corpus/oss.ja.md#同じプロパティをソースと実装で調べる)では Math.NET の345件を比較した。入力の形によって次の課題が変わる。
+
+## ソースの自動実装プロパティを読む
+
+[事前の検査条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8291309476) ・ [利用例](README.ja.md#自動実装プロパティの現在値を調べる) ・ [独立検査](checks/HeapAutoPropertyChecks.cs) ・ [Math.NET の比較と再現](corpus/oss.ja.md#同じプロパティをソースと実装で調べる)
+
+[C# 仕様 §15.7.4](https://learn.microsoft.com/dotnet/csharp/language-reference/language-specification/classes#1574-automatically-implemented-properties) の自動実装プロパティでは getter が対応する隠れたフィールドを読む。仕様は格納場所のメタデータ名を定めない。ソース入力では同じコンパイルで [IFieldSymbol.AssociatedSymbol](https://learn.microsoft.com/dotnet/api/microsoft.codeanalysis.ifieldsymbol.associatedsymbol) がそのプロパティを指す暗黙のフィールドを一つ求める。実装入力では指定画像の本体を読む。異なるコンパイラーが同じ名前を選ぶとは仮定しない。
+
+- 非仮想、引数なしのインスタンス getter の署名と関連プロパティを検査する。ソースの `get;` に限り、宣言型 D、戻り型、プロパティから getter への逆対応も確認する。部分プロパティ、属性を付けたフィールド、同期した getter などはこの規則から外す。C# 14 の [field を使う本体](https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/field) では格納場所があっても任意の計算を伴い得る。明示した getter には従来の本体の検査を使う。
+- 識別した場所を D.f とすると、型の正しい非 null の受け手 r、状態 h で、読取りは (r, D.f) の1回、結果は h(r, D.f)、事後状態は h。初期化子は物体を作る時点の処理で、この読取りには含めない。null を検査する入口で受け手が null なら本体の読取りは0回。呼出し全体ではそれ以前の作用が残る。格納場所の欠落や想定外の値は点評価で未確認。bool の格納値は既存の 0 と 1 に限定する。
+- 変換は受け手の取得、フィールド読取り、復帰の3命令。診断位置はアクセサー。宣言型のメンバー数 m に対し、格納場所を探す走査は1回の変換につき O(m) で m を予算に計上する。同一型の全 getter を別々に変換すると探索だけで最悪 O(m²) になる。呼出し、型の根拠、版の失効、読取り経路には既存の規則を使う。
+- C# と Debug / Release IL で、隠蔽、別の私有 getter への合成、途中の null、格納値と初期値の区別を確認した。手書きへの置換、削除、可視性変更と、戻り型だけを提供する画像への型初期化子の追加も検査する。フィールド属性の検査を除いた一時コピーは Marked の試験で失敗した。setter の変換や一般のコンストラクターからの到達可能性はここでは扱わない。
 
 ## 独立検査と再現
 

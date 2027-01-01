@@ -293,7 +293,7 @@ foreach (var access in result.Effects)
     Console.WriteLine(access.Location.Name);  // Parent.Value, Value
 ```
 
-実行時型自身の宣言は単純名、継承したフィールドは隠蔽の有無にかかわらず名前空間を含む宣言型とフィールド名を使う。非総称クラスの継承を扱う。点評価で使用できる派生型は結合した要約で検査した型に限る。引数のない非仮想インスタンス getter は実際の本体を解析する。自動プロパティの暗黙の格納場所を C# で補わない。派生型の構築は未対応。[前提と検査](heap.ja.md#継承と非仮想プロパティ)
+実行時型自身の宣言は単純名、継承したフィールドは隠蔽の有無にかかわらず名前空間を含む宣言型とフィールド名を使う。非総称クラスの継承を扱う。点評価で使用できる派生型は結合した要約で検査した型に限る。引数のない非仮想インスタンス getter は実際の本体を解析する。自動実装では [Roslyn で格納場所を確認する](#自動実装プロパティの現在値を調べる)。派生型の構築は未対応。[前提と検査](heap.ja.md#継承と非仮想プロパティ)
 
 ## 別の実装 DLL から継承したフィールドを読む
 
@@ -466,6 +466,32 @@ Console.WriteLine(withTypes.Evaluate(state, Ref(2)).ReturnValue == Int(23)); // 
 ```
 
 `AnalyzeHeap` はセレクターで指定した宣言を扱う。翻訳できても、具体的な派生型が存在するとは限らない。抽象クラスそのものの物体や型の根拠が不足する入力は点評価で未確認になる。受け手を1型に限定するときは `AnalyzeHeapOn` を使う。[宣言と入力の区別](heap.ja.md#抽象クラスの非仮想宣言を解析する)
+
+## 自動実装プロパティの現在値を調べる
+
+次の自己完結した例では、`Count` の読取り経路から格納場所を取得する。初期値は99だが、問い合わせ時の値は17とする。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var tree = CSharpSyntaxTree.ParseText("class Item { public int Count { get; set; } = 99; }");
+var source = CSharpCompilation.Create("Items", [tree],
+    [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+    new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+var getter = new AnalysisSession(source).AnalyzeHeap("Item.get_Count(this Item)");
+var paths = getter.AnalyzeReadPaths();
+if (!paths.Complete) throw new InvalidOperationException(paths.Reason);
+var field = paths.ReturnPath.Fields.Single();
+var input = new HeapState().Object(1, "Item").Field(1, field.Name, Int(17));
+var result = getter.Evaluate(input, Ref(1));
+Console.WriteLine(result.ReturnValue == Int(17)); // True
+Console.WriteLine(getter.Evaluate(input, Null).Exception); // NullReferenceException
+```
+
+同じ型が宣言したフィールドなので `field.Name` を使える。継承した場合は宣言型も付ける。getter を読むときに初期化子を再実行しない。格納場所が入力にない場合、値は未確認になる。[対応範囲と検査](heap.ja.md#ソースの自動実装プロパティを読む)
 
 ## 呼出し先までの初期化の前提を調べる
 
