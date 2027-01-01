@@ -44,8 +44,9 @@ internal static partial class OssSurvey
                 return results;
             }
 
-            var first = Run(mutate);
-            var second = Run(!mutate);
+            // Order control for #626. The baseline runs the opposite order for each edit.
+            var first = Run(!mutate);
+            var second = Run(mutate);
             foreach (var (name, a) in first)
             {
                 var b = second[name];
@@ -55,7 +56,7 @@ internal static partial class OssSurvey
                     throw new InvalidDataException("Different guarantee for " + name);
             }
 
-            if (ReferenceEquals(original, (mutate ? first : second)[key]) == mutate)
+            if (ReferenceEquals(original, (mutate ? second : first)[key]) == mutate)
                 throw new InvalidDataException("Unexpected reuse for " + label);
             foreach (var summary in new[] { original, first[key], second[key] })
             {
