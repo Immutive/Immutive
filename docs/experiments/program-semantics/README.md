@@ -267,6 +267,53 @@ Use `Cases` to see which writes and results belong together. `Reads` and `Writes
 
 The second query varies the first field over all Int32 values. The second tuple always overflows. `All` therefore accepts no integer. `Any` accepts every integer except the maximum because the first tuple works. A `Witness` demonstrates one success, a `Counterexample` one failure. Both include the original case index and a concrete integer. Use `step.SubstitutionCondition(other, choices, field, Observe.Exception)` to compare exception types on the same tuples. A single incomplete case prevents a conclusion about the full set.
 
+## Trace a reference stored by a constructor
+
+Use a separate compilation for this example. The constructor borrows the same cell and saves its current integer value. With null input the second argument throws. The C# model already allocated a default instance, which never escapes. For the compiled IL the failure precedes newobj, so the allocation count is zero.
+
+```csharp
+sealed class Cell { public int Value; }
+sealed class Snapshot
+{
+    public readonly Cell Owner;
+    public readonly int Saved;
+    public Snapshot(Cell owner, int saved)
+    {
+        Owner = owner;
+        Saved = saved;
+    }
+}
+static class Capture
+{
+    public static Snapshot Read(Cell c) => new Snapshot(c, c.Value);
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var read = new AnalysisSession(compilation).AnalyzeHeap("Capture.Read");
+var memory = new HeapState().Object(1, "Cell").Field(1, "Value", Int(41));
+var taken = read.Evaluate(memory, Ref(1));
+if (taken.Outcome != HeapOutcome.Returned)
+{
+    Console.WriteLine(taken.Reason ?? taken.Exception);
+    return;
+}
+int snapshot = taken.Escaped.Single();
+Console.WriteLine(taken.After.ReferenceField(snapshot, "Owner") == Ref(1)); // True
+Console.WriteLine(taken.After.Int32Field(snapshot, "Saved"));              // 41
+var origin = taken.Effects.Last().DataDependencies.Single();
+Console.WriteLine(origin == HeapLocation.Field(1, "Value"));              // True
+var failed = read.Evaluate(memory, Null);
+Console.WriteLine(failed.Exception);                                      // NullReferenceException
+Console.WriteLine(failed.Allocated.Length);                               // 1
+Console.WriteLine(failed.Escaped.Length);                                 // 0
+```
+
+The constructor must call the parameterless System.Object constructor and can then copy value parameters into its own fields. Readonly fields and repeated stores are supported. The successful stores are local effects even when the returned object escapes. A helper call, a field initializer or a write through another receiver can prevent translation. Use `Reason` to inspect a rejected operation.
+
 ## Distinguish a cycle from an unfinished analysis
 
 Use a new compilation containing this traversal. It returns on a null link. A link back to the same node repeats the same read indefinitely under the sequential model with unbounded call stack. This is a statement about that model. A real CLR stack can run out.

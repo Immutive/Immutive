@@ -97,6 +97,14 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
     private static Slot Load(Slot?[] frame, int i) =>
         frame[i] ?? throw new Unsupported("Uninitialized local");
 
+    private Slot Allocate(string type)
+    {
+        int id = checked(state.LastId + 1);
+        state = state.Fresh(id, type);
+        allocated.Add(id);
+        return new(HeapValue.Ref(id), []);
+    }
+
     private sealed class Divergence(int start) : Exception
     {
         internal int Start => start;
@@ -266,18 +274,42 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                     int array = Receiver(Pop(), "int[]");
                     stack.Push(Read(new(HeapLocation.Length(array), "int")));
                     break;
-                case HeapOp.NewObject or HeapOp.NewArray:
-                    int id = checked(state.LastId + 1);
-                    if (step.Op == HeapOp.NewObject) state = state.Fresh(id, step.Type!);
-                    else
+                case HeapOp.ReserveObject:
+                    stack.Push(Allocate(step.Type!));
+                    break;
+                case HeapOp.NewObject or HeapOp.InitializeObject:
+                {
+                    var types = step.Parameters ?? [];
+                    budget.Charge(types.Length);
+                    var values = types.Length == 0 ? Array.Empty<Slot>() : new Slot[types.Length];
+                    for (int i = types.Length - 1; i >= 0; i--)
                     {
-                        var length = Pop();
-                        int n = Fixed(length);
-                        if (n < 0) throw new Fault(nameof(OverflowException));
-                        if (n > Array.MaxLength) throw new Unsupported("Array size outside resource model");
-                        state = state.ZeroArray(id, n);
-                        writes = writes.Add(HeapLocation.Length(id), length);
+                        var argument = Pop();
+                        if (argument.Pointer != null) throw new Unsupported($"{site}: managed constructor argument");
+                        state.Check(argument.Value, types[i]);
+                        values[i] = argument;
                     }
+                    // IL newobj allocates here. Source already reserved its
+                    // receiver before evaluating any argument.
+                    var receiver = step.Op == HeapOp.NewObject ? Allocate(step.Type!) : Pop();
+                    int owner = Receiver(receiver, step.Type!);
+                    foreach (var copy in step.Initializations ?? [])
+                    {
+                        budget.Charge();
+                        site = copy.Site;
+                        Write(new(HeapLocation.Field(owner, copy.Field), copy.Type), values[copy.Argument]);
+                    }
+                    stack.Push(receiver);
+                    break;
+                }
+                case HeapOp.NewArray:
+                    int id = checked(state.LastId + 1);
+                    var length = Pop();
+                    int n = Fixed(length);
+                    if (n < 0) throw new Fault(nameof(OverflowException));
+                    if (n > Array.MaxLength) throw new Unsupported("Array size outside resource model");
+                    state = state.ZeroArray(id, n);
+                    writes = writes.Add(HeapLocation.Length(id), length);
                     allocated.Add(id);
                     stack.Push(new(HeapValue.Ref(id), []));
                     break;
