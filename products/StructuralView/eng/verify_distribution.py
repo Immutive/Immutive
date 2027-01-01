@@ -39,7 +39,7 @@ def verify_skills(archive, source, name, version, commit):
         text = (folder / path).read_text(encoding="utf-8")
         if name == NAME:
             current = ET.parse(source / "Directory.Build.props").findtext("PropertyGroup/Version")
-            for target in re.findall(r"\]\(../../docs/([^#)]+)", text):
+            for target in re.findall(r"\]\(\.\./\.\./docs/([^#)]+)", text):
                 if not (source / "docs" / target).is_file():
                     raise ValueError(f"Missing guide {target}")
             text = text.replace("](../../docs/", f"]({readme_base(commit)}docs/").replace(current, version)

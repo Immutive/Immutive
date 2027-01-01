@@ -223,7 +223,9 @@ def check_skill(archive, name):
     if [p for p in files if p.endswith("/SKILL.md")] != [entry]:
         raise ValueError(f"Missing or ambiguous skill for {name}")
     text = archive.read(entry).decode("utf-8-sig").replace("\r\n", "\n")
-    if not text.startswith(f"---\nname: {slug}\ndescription: ") or "\n---\n" not in text:
+    header, separator, _ = text.partition("\n---\n")
+    if not (separator and header.startswith("---\n") and f"name: {slug}" in header.splitlines()
+            and re.search(r"^description: +\S", header, re.M)):
         raise ValueError(f"Invalid skill header in {entry}")
     for link in re.findall(r"\]\(([^)#]+)", text):
         if not link.startswith("https://") and posixpath.normpath(
@@ -322,12 +324,12 @@ def consume(folder, feed, versions):
         for name in names:
             version = versions[name]
             original = feed / f"{name}.{version}.nupkg"
-            folder = cache / assets["libraries"][f"{name}/{version}"]["path"]
-            entry, = (folder / "skills").glob("*/SKILL.md")
+            package_root = cache / assets["libraries"][f"{name}/{version}"]["path"]
+            entry, = (package_root / "skills").glob("*/SKILL.md")
             with ZipFile(original) as archive:
-                if entry.read_bytes() != archive.read(entry.relative_to(folder).as_posix()):
+                if entry.read_bytes() != archive.read(entry.relative_to(package_root).as_posix()):
                     raise ValueError(f"Restored skill differs from {original}")
-            restored = folder / original.name.lower()
+            restored = package_root / original.name.lower()
             if restored.read_bytes() != original.read_bytes():
                 raise ValueError(f"Restored package differs from {original}")
         run(client, "build", "--no-restore", "-c", "Release", "-tl:off", "-clp:ErrorsOnly")
