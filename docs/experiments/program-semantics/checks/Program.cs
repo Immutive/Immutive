@@ -150,6 +150,7 @@ HeapAssumptionChecks.Run();
 HeapBitsChecks.Run();
 HeapCastChecks.Run();
 HeapImageChecks.Run();
+HeapInheritedChecks.Run();
 HeapFriendChecks.Run();
 HeapReadChecks.Run();
 HeapRuntimeChecks.Run();

@@ -64,7 +64,7 @@ internal static class HeapSlotScope
             if (!equality.Equals(assembly, a)) throw new InvalidDataException(type.ToDisplayString());
             var handle = (MethodDefinitionHandle)MetadataTokens.EntityHandle(method.MetadataToken);
             var il = pe.GetMethodBody(md.GetMethodDefinition(handle).RelativeVirtualAddress).GetILContent().AsSpan();
-            var fields = Fields(type, il);
+            var fields = GetSlotFields(type, il);
             if (il[1] == 0x45) switches++;
             else branches++;
             string owner = type.ToDisplayString(), key = $"{owner}.GetSlot(this {owner},int)";
@@ -116,7 +116,7 @@ internal static class HeapSlotScope
 
     // Check the complete layouts in these fixed images. Each table displacement
     // is relative to the end of the table. Every arm reads one field of this.
-    private static IFieldSymbol[] Fields(INamedTypeSymbol type, ReadOnlySpan<byte> il)
+    internal static IFieldSymbol[] GetSlotFields(INamedTypeSymbol type, ReadOnlySpan<byte> il)
     {
         int n = il switch
         {

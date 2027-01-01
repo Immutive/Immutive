@@ -30,7 +30,8 @@ internal sealed partial class IlModule
 
     // Bind one supplied runtime class. This proves its upward chain only.
     // It does not enumerate possible receiver types for virtual dispatch.
-    internal HeapClass[] ResolveHeapReceiver(string typeName, CancellationToken token, Action<int> charge, IlModule? dependency)
+    internal HeapClass[] ResolveHeapReceiver(string typeName, CancellationToken token, Action<int> charge,
+        IlModule? dependency, HashSet<TypeInitialization>? prerequisites)
     {
         token.ThrowIfCancellationRequested();
         using var pe = new PEReader(image);
@@ -54,7 +55,7 @@ internal sealed partial class IlModule
         if (selected.IsNil || !HeapReader.ReceiverType(md, selected, typeName))
             throw new Unsupported($"Expected a concrete heap receiver: {typeName}");
         using var other = dependency == null ? null : new PEReader(dependency.image);
-        return Reader(md, pe, token, null, charge, null, dependency, other, null).ReceiverChain(selected, typeName);
+        return Reader(md, pe, token, null, charge, prerequisites, dependency, other, null).ReceiverChain(selected, typeName);
     }
 
     // Extra types supply evidence only, never a closed list of possible
