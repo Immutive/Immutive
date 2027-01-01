@@ -326,6 +326,44 @@ C# の一次元 Int32 配列の初期化子では長さを求め、配列を一�
 
 静的9件には宣言型だけで翻訳できる既存3件を含む。仮定の成立や初期化前からの無作用を示すものではない。[次の阻害要因](https://github.com/Immutive/Immutive/issues/626#issuecomment-8281356226) では非ローカルの継承列とヒープ上の値型を区別する。
 
+## 具体的な受け手とビットの読取り
+
+実装 IL だけのセッションで `AnalyzeHeapOn(method, receiverType)` を使う。署名の this は宣言型。指定された具象 TypeDef から同じ実装画像内の基底型をたどり、非仮想の宣言を含むことを確認する。呼出し時に null なら NullReferenceException、それ以外では第0引数の実行時型が指定と完全に一致する必要がある。兄弟型も、さらに派生した型も未確認。受け手を指定した要約は通常の宣言キャッシュから分離し、型と実装の版を依存に残す。仮想呼出しの候補列挙や初期化成功は仮定しない。
+
+### 表現と保証の範囲
+
+- 信頼した検証可能な Roslyn IL を対象に、[ECMA-335](https://ecma-international.org/publications-and-standards/standards/ecma-335/) I.8.5.2、I.12.1.3、II.14.3、III の ldfld、ldsfld、cgt.un、and、or、xor に従う。列挙型の value__ の型を実装画像で検査する。8・16ビットは符号付きなら符号拡張、符号なしならゼロ拡張後の整数で渡す。32ビットは同じビット列の Int32。列挙子の定数以外も含む。真偽値は 0 と 1 に限る。正規化していない真偽値のメモリ表現は対象外。
+- 読取りで範囲を検査する。ビット演算は評価スタックの32ビット値、cgt.un は符号なし比較。参照では右辺が null の場合だけを扱い、物体番号の順序には依存しない。演算の由来は両入力の和集合。返り値の型が bool なら `HeapValue.Int(0)` または `HeapValue.Int(1)`。64ビット列挙型、これらのフィールドの書込みやアドレス取得、記号的なビット演算は未確認。
+- 入力領域は従来どおり宣言された Int32 を一つ選ぶ。既知の真偽値や列挙型のフィールドを選んだ場合は、短絡で読まれなくても未確認にする。読取り時だけの検査では、前段の書込みを禁止する問いで真偽値 2 が反例になり得た。両側の要約と呼出し先を入力領域の検査時に走査する。訪問済みを除き命令と呼出し辺の総数に線形で、予算を消費する。現れないフィールドの型は利用者の前提。通常の点評価にこの走査は不要。
+
+### 再測定
+
+[固定した7画像](#sdk-の二つの分母)で静的8/766件、インスタンス31/2,973件。増加は `BoundBinaryPattern.Validate` 1件。呼出し先の get_Disjunction が読んだ値を捨てても外部読取りは残る。異なる真偽値2通りで位置と由来を照合した。ret だけはそれぞれ5件と21件。既定で止まった758件と2,942件に初期化の仮定を加えた結果は引き続き9件と18件。
+
+[独立検査](checks/HeapBitsChecks.cs)で、別枠の `BoundNode.get_HasErrors`（06001234）の IL `027B25060004175F16FE032A` を対象にした。BoundDefaultLiteral に継承された _attributes（04000625、Int16）を読み、最下位ビットで真偽値を返す。全65,536通りについて余りを用いた期待値、読取りと依存元を照合。null も別に検査する。コンストラクターからの到達可能性や全派生型についての証明を含まない。短絡で飛ばした getter の型を見落とす修正前の版、および cgt.un を符号付き比較に変えた一時コピーでは、それぞれ反例と符号の検査が失敗した。Debug で二経路が一つの bool 格納に合流する短絡式は未対応。Release で同じ式の反例を検査する。
+
+[事前に選んだ候補](https://github.com/Immutive/Immutive/issues/626#issuecomment-8281356226) の HasErrors 呼出し元105件は全て未確認のまま。初期化を仮定しても最初の停止理由はヒープ型52件、SymbolEqualityComparer のクラス制約35件、外部型18件。getter 単独の検査と呼出し元全体の翻訳を分ける。
+
+105件は #657 時点で宣言型のクラス制約で止まったインスタンス入口から選んだ。具象の宣言型からローカルな TypeDef をたどって System.Object まで到達し、途中に入れ子・総称・インターフェース・明示配置・Import・型初期化子・Finalize がないものを残す。例外領域と ret だけの本体を除き、[命令の走査](corpus/WordScope.cs)で MethodDef 06001234 への参照を持つ CSharp 画像の本体を選ぶ。版をまたいで画像のハッシュとトークンを固定し、remaining 行の理由を突き合わせる。
+
+### 次の制約を測る
+
+初期化を仮定しても、二つの CSharpSyntaxNode の基底型で止まる入口は静的320件とインスタンス966件。うち公開の CSharpSyntaxNode は196件と559件、InternalSyntax 側は124件と407件。[下記の再現手順](#独立検査と再現)でビルド後、次のように集計する。
+
+```sh
+sdk="$DOTNET_ROOT/sdk/10.0.405"
+for mode in --heap-bindings --heap-instances; do
+    report="$(mktemp)"
+    dotnet run -c Release --project corpus --no-build -- "$sdk" "$mode" >/dev/null 2>"$report"
+    awk -F '\t' '$1=="remaining" && $4 ~ /: unsupported class Microsoft[.]CodeAnalysis[.]CSharp[.](Syntax[.]InternalSyntax[.])?CSharpSyntaxNode$/ {
+        sub(/^.*: unsupported class /,"",$4)
+        count[$4]++
+    } END { for (name in count) print name, count[name] }' "$report"
+done
+```
+
+全1,286件が命令のオペランドにメソッド参照を含む。これは入口で型を解決できた場合の完了件数を示さない。例えば LanguageParser.GetOldParent（06005710）から CSharpSyntaxNode.get_Parent（0600353A）を呼ぶ。後者の `0228FD03000A74720200022A` には MemberRef 0A0003FD の呼出しと castclass がある。対になる実装画像 Microsoft.CodeAnalysis.dll の SyntaxNode.get_Parent（06001BE1）はフィールド 04000BF1 を読む。今後、両画像の同一性と宣言・呼出し規約を確認し、親が null、互換型、非互換型、型情報不足の場合を区別する必要がある。
+
 ## 独立検査と再現
 
 [HeapReuseChecks](checks/HeapReuseChecks.cs)、[HeapEffectChecks](checks/HeapEffectChecks.cs)、[HeapForChecks](checks/HeapForChecks.cs) を、検査用の一時コピーで次の変更を一つずつ有効にして実行した。変更なしでは成功し、7個の変異は全て対応する検査が検出した。これらの誤りへの感度を確認するもので、健全性全体の証明にはならない。
@@ -359,5 +397,6 @@ dotnet run -c Release --project corpus -- "$sdk" --heap > "$(mktemp)"
 dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-bindings > "$(mktemp)"
 dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-instances > "$(mktemp)"
 dotnet run -c Release --project checks --no-build -- --heap-arrays "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll"
+dotnet run -c Release --project checks --no-build -- --heap-bits "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll"
 DOTNET_TieredCompilation=0 dotnet run -c Release --project bench -- heap
 ```

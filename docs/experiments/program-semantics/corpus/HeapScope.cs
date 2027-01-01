@@ -192,7 +192,7 @@ internal static class HeapScope
         // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
         if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
             "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8" ||
-            instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 30, 21, 30, 4) ||
+            instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 31, 21, 31, 5) ||
                 !targets.SequenceEqual([1027, 419, 32, 621, 874])) ||
             (!instances && (!checkedFactory || (total, complete, empty) != (766, 8, 5) ||
                 bindings && ((selected, conditional) != (766, 3) || !targets.SequenceEqual([366, 152, 9, 127, 112])))))

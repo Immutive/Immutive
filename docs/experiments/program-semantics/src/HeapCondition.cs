@@ -115,10 +115,39 @@ public sealed record HeapDomain(HeapState State, ImmutableArray<HeapValue> Argum
         if (!valid) throw new Unsupported("Select an initialized Int32 argument, element or field");
     }
 
+    // Bool and enum inputs also use HeapValue.Int. Check all linked declarations,
+    // even when a branch or an earlier exception skips the read. The caller
+    // still supplies the schema for fields that are absent from both summaries.
+    private void CheckField(HeapSummary subject, DecisionDiagram budget)
+    {
+        if (Variable.Kind is not (HeapLocationKind.Static or HeapLocationKind.Field)) return;
+        bool shared = Variable.Kind == HeapLocationKind.Static;
+        string? name = Variable.Name;
+        if (!shared && name != null && !name.Contains('.'))
+            name = State.Types[Variable.ObjectId] + "." + name;
+        var seen = new HashSet<HeapSummary>();
+        void Visit(HeapSummary method)
+        {
+            budget.Charge();
+            if (method.Body == null || !seen.Add(method)) return;
+            foreach (var step in method.Body.Code)
+            {
+                budget.Charge();
+                if (step.Op == (shared ? HeapOp.Static : HeapOp.Field) && step.Name == name &&
+                    step.Type != "int" && HeapValue.Numeric(step.Type!))
+                    throw new Unsupported($"Expected a declared Int32 field: {name}");
+            }
+            foreach (var child in method.Calls.Values) Visit(child);
+        }
+        Visit(subject);
+    }
+
     internal int Decide(HeapSummary subject, HeapProperty? property, HeapSummary? other, Observe? observe,
         DecisionDiagram budget)
     {
         Validate();
+        CheckField(subject, budget);
+        if (other != null) CheckField(other, budget);
         var engine = new HeapMachine(subject, State, Arguments, budget, Variable);
         return property.HasValue ? engine.Infer(property.Value) : engine.Agree(other!, observe!.Value);
     }

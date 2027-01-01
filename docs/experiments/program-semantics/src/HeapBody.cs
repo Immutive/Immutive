@@ -11,7 +11,7 @@ internal enum HeapOp
     ReserveObject, InitializeObject, NewObject, NewArray,
     Field, FieldAddress, StoreField, Static, StaticAddress, StoreStatic,
     Element, ElementAddress, StoreElement, Read, Write, Call, Return, Branch,
-    Nop, Length, ArgumentAddress, LocalAddress, Equal, BranchTrue, BranchFalse, Recur
+    Nop, Length, ArgumentAddress, LocalAddress, Equal, BranchTrue, BranchFalse, Recur, And, Or, Xor, GreaterUnsigned
 }
 
 // An admitted constructor can only copy already evaluated arguments to its

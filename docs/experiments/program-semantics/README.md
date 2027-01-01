@@ -313,6 +313,29 @@ Console.WriteLine(check.AnalyzeEffects().NoExternalWrite); // Proved
 ```
 The default `AnalyzeHeap` rejects unresolved initialization. This IL-only query collects sufficient assumptions including signatures, ancestors and calls on untaken branches. It does not establish initializer success, effects or joint feasibility. Check the type, assembly and version on each side of a comparison. The singular `RequiredInitialization` throws for multiple types. [Checks and limits](heap.ja.md#複数の型の初期化を仮定する)
 
+## Query a getter on an abstract class with a concrete receiver
+
+Use the bytes of the same SDK 10.0.405 `Microsoft.CodeAnalysis.CSharp.dll` as `image`. The abstract class `BoundNode` declares the getter. Check the low error bit on an instance of `BoundDefaultLiteral`.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: image);
+const string owner = "Microsoft.CodeAnalysis.CSharp.BoundNode";
+const string leaf = "Microsoft.CodeAnalysis.CSharp.BoundDefaultLiteral";
+var errors = il.AnalyzeHeapOn($"{owner}.get_HasErrors(this {owner})", leaf);
+if (!errors.Complete) { Console.WriteLine(errors.Reason); return; }
+var state = new HeapState().Object(1, leaf).Field(1, owner + "._attributes", Int(-3));
+var result = errors.Evaluate(state, Ref(1));
+if (!result.Complete) { Console.WriteLine(result.Reason); return; }
+Console.WriteLine(result.ReturnValue);                     // 1
+Console.WriteLine(result.ReturnDependencies[0].Name);      // Microsoft.CodeAnalysis.CSharp.BoundNode._attributes
+Console.WriteLine(errors.AnalyzeEffects().NoExternalWrite); // Proved
+```
+
+Select one exact runtime class for non-null receivers in an IL-only session. A different class gives an unknown result. A null invocation throws in the model. Supply enum values extended according to storage width and signedness. Boolean values are 0 or 1. Whether the object can be constructed in this state is a separate question. [Assumptions and checks (Japanese)](heap.ja.md#具体的な受け手とビットの読取り)
+
 ## Inspect a heap update that survives an exception
 
 When the second argument is null, the first box still holds the incremented value. Use a separate compilation containing these declarations. The example assumes valid, fixed bindings, ordinary fields, sequential execution and sufficient resources.

@@ -15,11 +15,14 @@ public sealed partial class HeapSummary : ISemanticSummary
         " no reflection, finalization or resource failures. C# checks assignment destinations before RHS." +
         " C# allocates class instances before constructor arguments. IL checks and allocates at each instruction." +
         " Instance entries check the receiver after argument evaluation. Only nonvirtual targets are supported." +
+        " Boolean cells use 0 or 1. Enum fields use sign- or zero-extended values, with UInt32 passed as Int32 bits." +
         " Static storage is supplied by the caller. Comparisons require a common type and field schema:" +
         " equal names identify matching runtime types and declarations on both sides.";
     public string ExecutionAssumptions => Assumptions;
     /// <summary>Canonical declaration signature on success.</summary>
     public string Method { get; }
+    /// <summary>Exact runtime class of a non-null receiver when requested with AnalyzeHeapOn.</summary>
+    public string? RuntimeReceiverType { get; }
     /// <summary>An explicit instance entry models a null-checked invocation
     /// with the receiver at argument zero. Other arguments are pre-evaluated.</summary>
     public bool IsInstance => Body?.Instance == true;
@@ -34,7 +37,8 @@ public sealed partial class HeapSummary : ISemanticSummary
     public HeapModel Model { get; }
     public ImmutableArray<Dependency> Dependencies { get; } = [];
     public ImmutableArray<string> Parameters { get; } = [];
-    public string? ResultType => Body?.Result;
+    /// <summary>Boolean results use HeapValue.Int(0) or HeapValue.Int(1).</summary>
+    public string? ResultType => Body?.Result == "<bool>" ? "bool" : Body?.Result;
 
     // Include the caller's class evidence when applying a base-class
     // transformer to a derived instance. No global search for subtypes.
@@ -49,7 +53,7 @@ public sealed partial class HeapSummary : ISemanticSummary
         (Method, Model, Reason, Options) = (method, model, reason, options);
 
     internal HeapSummary(HeapBody body, bool il, Dictionary<int, HeapSummary> calls, AnalysisOptions options,
-        IEnumerable<TypeInitialization> initializations, string? implementationVersion, Action<int> charge)
+        IEnumerable<TypeInitialization> initializations, string? implementationVersion, Action<int> charge, HeapClass[]? receiver = null)
     {
         // Premises flow from callee to caller. Never mutate a cached child
         // with the assumptions of an unrelated caller or sibling.
@@ -77,6 +81,11 @@ public sealed partial class HeapSummary : ISemanticSummary
         foreach (var initialization in RequiredInitializations)
             dependencies.Add(new(initialization.TypeName + ".cctor", initialization.Version, EvidenceKind.AssumedInitialization));
         foreach (var callee in calls.Values) dependencies.UnionWith(callee.Dependencies);
+        if (receiver != null)
+        {
+            RuntimeReceiverType = receiver[0].Name;
+            dependencies.Add(new(RuntimeReceiverType, implementationVersion!, EvidenceKind.ImplementationType));
+        }
         Dependencies = [.. dependencies];
 
         var schema = ImmutableDictionary.CreateBuilder<string, HeapClass>();
@@ -87,6 +96,8 @@ public sealed partial class HeapSummary : ISemanticSummary
                 throw new Unsupported($"Conflicting class declarations for {type.Name}");
             schema[type.Name] = type;
         }
+        if (receiver != null)
+            foreach (var type in receiver) Include(type);
         if (body.Classes != null)
             foreach (var type in body.Classes) Include(type);
         foreach (var child in calls.Values)
@@ -163,8 +174,16 @@ public sealed partial class AnalysisSession
     public HeapSummary AnalyzeHeapAssumingInitializedTypes(string method, CancellationToken cancellationToken = default) =>
         LinkHeap(method, afterInitialization: false, cancellationToken, collect: true);
 
+    /// <summary>Apply a nonvirtual IL declaration to one exact runtime class.
+    /// The selector names the declaring class. A null invocation still faults.</summary>
+    public HeapSummary AnalyzeHeapOn(string method, string receiverType, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(receiverType);
+        return LinkHeap(method, false, cancellationToken, receiverType: receiverType);
+    }
+
     private HeapSummary LinkHeap(string method, bool afterInitialization, CancellationToken cancellationToken,
-        bool collect = false)
+        bool collect = false, string? receiverType = null)
     {
         ArgumentNullException.ThrowIfNull(method);
         var budget = new AnalysisBudget(options, cancellationToken);
@@ -248,7 +267,7 @@ public sealed partial class AnalysisSession
                 var child = Visit(target, il || remote, remote);
                 if (il && child.DefinitionToken != call.DefinitionToken)
                     throw new Unsupported($"Changed target definition at {call.Site}");
-                if (child.IsInstance != instance || child.ResultType != call.Type || !child.Parameters.SequenceEqual(call.Parameters!))
+                if (child.IsInstance != instance || child.Body!.Result != call.Type || !child.Parameters.SequenceEqual(call.Parameters!))
                     throw new Unsupported($"Changed target signature at {call.Site}");
                 Charge(child.Dependencies.Length);
                 calls.Add(i, child);
@@ -281,7 +300,23 @@ public sealed partial class AnalysisSession
                     throw new Unsupported("Expected an IL-only session for a type initialization assumption");
                 assumption = new(module.Identity, HeapKey.Parse(method).Owner, module.Version);
             }
+            if (receiverType != null && (source != null || module == null))
+                throw new Unsupported("Expected an IL-only session for a runtime receiver");
             var entry = Visit(method, source == null);
+            if (receiverType != null)
+            {
+                if (!entry.IsInstance) throw new Unsupported("Expected an instance method");
+                var chain = module!.ResolveHeapReceiver(receiverType, cancellationToken, Charge);
+                if (!chain.Any(t => t.Name == entry.Parameters[0]))
+                    throw new Unsupported($"Receiver {receiverType} does not inherit {entry.Parameters[0]}");
+                // Keep the linked transformer in the cache free of restrictions
+                // from individual clients, including the selected receiver.
+                Charge(entry.Dependencies.Length);
+                var bound = new HeapSummary(entry.Body!, true, entry.Calls.ToDictionary(), options,
+                    entry.RequiredInitializations, module.Version, Charge, chain);
+                Charge(0);
+                return bound;
+            }
             // An abstract owner may supply a nonvirtual callee on a derived
             // object. A hit in the callee cache still needs this entry check.
             if (entry.IsInstance && entry.Classes.GetValueOrDefault(entry.Parameters[0])?.Abstract == true)

@@ -28,7 +28,7 @@ internal sealed partial class Source
                 IArrayTypeSymbol { IsSZArray: true, ElementType.SpecialType: SpecialType.System_Int32 } => "int[]",
                 INamedTypeSymbol { ContainingType: null, IsGenericType: false } t => HeapTypeName(t) switch
                 {
-                    "int" or "void" => null,
+                    "int" or "bool" or "void" => null,
                     var type => type
                 },
                 _ => null
@@ -130,7 +130,7 @@ internal sealed partial class Source
                     IFieldSymbol { IsConst: true, Type.SpecialType: SpecialType.System_Decimal }))
                 throw new Unsupported($"{type}: unsupported heap class or initializer");
             string name = HeapTypeName(type);
-            if (name is "int" or "void" || !IsLocal(type) &&
+            if (name is "int" or "bool" or "void" || !IsLocal(type) &&
                 (type.ContainingAssembly.Identity.GetDisplayName() != implementation ||
                  compilation.Assembly.GetTypeByMetadataName(name) != null))
                 throw new Unsupported($"{type}: ambiguous or missing class implementation");

@@ -6,6 +6,7 @@ using static Immutive.SemanticsAnalysis.HeapValue;
 // These expectations come from the corresponding FieldDefs and IL, without loading the images.
 internal static class InstanceSdkChecks
 {
+    private const string Pattern = "Microsoft.CodeAnalysis.CSharp.BoundBinaryPattern";
     private const string Literal = "Microsoft.CodeAnalysis.CSharp.BoundDefaultLiteral";
     private const string Stream = "Microsoft.DiaSymReader.ComMemoryStream";
     private const string Block = "Microsoft.CodeAnalysis.FlowAnalysis.BasicBlock";
@@ -16,6 +17,19 @@ internal static class InstanceSdkChecks
     {
         switch (summary.Method)
         {
+            case Pattern + ".Validate(this " + Pattern + ")":
+                // 02289A0E0006262A calls get_Disjunction then pops the result.
+                // The getter reads Boolean FieldDef 040004FB (027BFB0400042A).
+                const string backing = "<Disjunction>k__BackingField";
+                Require(summary.DefinitionToken == 0x06000E99);
+                foreach (int flag in new[] { 0, 1 })
+                {
+                    var r = summary.Evaluate(new HeapState().Object(1, Pattern).Field(1, backing, Int(flag)), Ref(1));
+                    Require(r is { Outcome: HeapOutcome.Returned, ReturnValue: null, Allocated.IsEmpty: true } &&
+                        r.Effects is [var read] && Access(read, backing, false, Int(flag)) &&
+                        read.DataDependencies.SequenceEqual([Field(1, backing)]) && r.ReturnDependencies.IsEmpty);
+                }
+                return true;
             case Literal + ".Update(this " + Literal + ")":
                 // ldarg.0, ret. The caller can distinguish a copy from the receiver.
                 Require(summary.DefinitionToken == 0x06001148);

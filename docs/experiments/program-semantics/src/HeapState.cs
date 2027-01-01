@@ -7,6 +7,21 @@ public readonly record struct HeapValue
 {
     private readonly int payload;
     public bool IsInteger { get; }
+    // Enum fields use the already extended evaluation-stack value. UInt32
+    // uses the same bit pattern as Int32, without changing the public cell.
+    internal static bool Numeric(string type) =>
+        type is "int" or "<bool>" or "<i1>" or "<u1>" or "<i2>" or "<u2>" or "<i4>" or "<u4>";
+
+    internal bool Fits(string type) => IsInteger && type switch
+    {
+        "int" or "<i4>" or "<u4>" => true,
+        "<bool>" => payload is 0 or 1,
+        "<i1>" => payload is >= sbyte.MinValue and <= sbyte.MaxValue,
+        "<u1>" => payload is >= 0 and <= byte.MaxValue,
+        "<i2>" => payload is >= short.MinValue and <= short.MaxValue,
+        "<u2>" => payload is >= 0 and <= ushort.MaxValue,
+        _ => false
+    };
     private HeapValue(int payload, bool integer) => (this.payload, IsInteger) = (payload, integer);
     public static HeapValue Null => default;
     public static HeapValue Ref(int id) => id > 0 ? new(id, false) : throw new ArgumentOutOfRangeException(nameof(id));
@@ -45,7 +60,7 @@ public sealed class HeapState
 
     public HeapState Object(int id, string type)
     {
-        if (string.IsNullOrEmpty(type) || type is "int" or "int[]" or "ref int" or "void")
+        if (string.IsNullOrEmpty(type) || type is "int" or "bool" or "int[]" or "ref int" or "void")
             throw new ArgumentException("Expected a class name", nameof(type));
         return Declare(id, type);
     }

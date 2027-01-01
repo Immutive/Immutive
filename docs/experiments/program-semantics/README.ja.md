@@ -313,6 +313,29 @@ Console.WriteLine(check.AnalyzeEffects().NoExternalWrite); // Proved
 ```
 通常の `AnalyzeHeap` は未解決の初期化を拒否する。IL 専用のこの問い合わせは署名、基底型、通らない枝の呼出しも含めて十分な仮定を集める。初期化自体の成功や副作用、全ての仮定の同時成立は判定しない。型名・アセンブリ・版を確認し、比較の両側で前提を適用する。複数の型があると単数形の `RequiredInitialization` は例外になる。[検査と限界](heap.ja.md#複数の型の初期化を仮定する)
 
+## 抽象クラスの getter を具体的な受け手で調べる
+
+同じ SDK 10.0.405 の `Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。宣言は抽象クラスの `BoundNode` にある。ここでは `BoundDefaultLiteral` を受け手とし、エラーを示す最下位ビットが立っているかを調べる。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: image);
+const string owner = "Microsoft.CodeAnalysis.CSharp.BoundNode";
+const string leaf = "Microsoft.CodeAnalysis.CSharp.BoundDefaultLiteral";
+var errors = il.AnalyzeHeapOn($"{owner}.get_HasErrors(this {owner})", leaf);
+if (!errors.Complete) { Console.WriteLine(errors.Reason); return; }
+var state = new HeapState().Object(1, leaf).Field(1, owner + "._attributes", Int(-3));
+var result = errors.Evaluate(state, Ref(1));
+if (!result.Complete) { Console.WriteLine(result.Reason); return; }
+Console.WriteLine(result.ReturnValue);                     // 1
+Console.WriteLine(result.ReturnDependencies[0].Name);      // Microsoft.CodeAnalysis.CSharp.BoundNode._attributes
+Console.WriteLine(errors.AnalyzeEffects().NoExternalWrite); // Proved
+```
+
+実装 IL だけのセッションで、null 以外の受け手の実行時型を一つ指定する。異なる型なら未確認、null なら呼出し時の例外になる。列挙型の読取りには幅と符号に従って拡張した整数を渡す。真偽値は 0 または 1。どのオブジェクトが実際に構築されるかは別の問いになる。[前提と検査](heap.ja.md#具体的な受け手とビットの読取り)
+
 ## 例外の後に残るヒープ更新を調べる
 
 第2引数が null でも、第1引数の値は増えたまま残る。次の宣言を含む別のコンパイルを使う。参照先が有効で固定され、通常のフィールドを使い、逐次実行に十分な資源があると仮定する。
