@@ -195,6 +195,41 @@ Console.WriteLine(rule.Count(PredicateOutcome.Overflow));      // 0
 
 IL 単独の `AnalyzePredicateAfterInitialization` は、宣言型の初期化が入口より前に成功したと仮定する。条件や例を渡すときは `RequiredInitialization` も伝える。[Invariants と SDK での検証](predicates.ja.md)を参照。
 
+## 署名でメソッドを指定する
+
+同じ名前で箱と配列のどちらにも書けるメソッドを、実装 DLL から調べる。`image` は次のソースをコンパイルした実装アセンブリのバイト列。対象の初期化子や本体は実行しない。
+
+```csharp
+namespace N;
+public sealed class Cell { public int Value; }
+public static class Op
+{
+    public static int Put(Cell c, int value) { c.Value = value; return c.Value; }
+    public static int Put(int[] a, int value) { a[0] = value; return a[0]; }
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var session = new AnalysisSession(implementation: image);
+Console.WriteLine(session.AnalyzeHeap("N.Op.Put").Complete);  // False
+const string target = "N.Op.Put(N.Cell,int)";
+var binding = session.BindHeapMethod(target);
+if (!binding.Complete) { Console.WriteLine(binding.Reason); return; }
+var put = session.AnalyzeHeap(target);
+if (!put.Complete) { Console.WriteLine(put.Reason); return; }
+Console.WriteLine(put.DefinitionToken == binding.DefinitionToken); // True
+var input = new HeapState().Object(1, "N.Cell").Field(1, "Value", HeapValue.Int(0));
+var result = put.Evaluate(input, HeapValue.Ref(1), HeapValue.Int(42));
+if (result.Outcome != HeapOutcome.Returned) { Console.WriteLine(result.Outcome); return; }
+Console.WriteLine(result.After.Field(1, "Value"));  // 42
+```
+
+`BindHeapMethod` は DLL 内で宣言を特定できたかを答える。トークンはその画像の中でだけ有効で、比較するときは `Version` と組にする。`AnalyzeHeap` はソースにも同じ形式を使える。通常の静的メソッドで `int`、`ref int`、`int[]`、名前空間を含むクラス名を指定する。引数なしは `()`。型推論や暗黙変換は行わない。成功時の `Method` と依存は、名前だけで尋ねた場合も引数型を含む。
+
+宣言型に型初期化子があり、呼出し前の成功を別途保証できる場合だけ、IL 単独のセッションで `AnalyzeHeapAfterInitialization(target)` を使う。静的領域はその時点の状態を与え、結論を使うときは `RequiredInitialization` も伝える。他の型やモジュールの初期化まで成功したとは仮定しない。[選択と意味の違い](heap.ja.md#宣言の選択と型初期化の前提)を参照。
+
 ## 例外の後に残るヒープ更新を調べる
 
 第2引数が null でも、第1引数の値は増えたまま残る。次の宣言を含む別のコンパイルを使う。参照先が有効で固定され、通常のフィールドを使い、逐次実行に十分な資源があると仮定する。

@@ -12,13 +12,15 @@ internal static class HeapScope
 {
     private const string Factory = "Microsoft.Build.ObjectModelRemoting.LinkedObjectsFactory";
 
-    internal static void Report(string sdk, string[] paths)
+    internal static void Report(string sdk, string[] paths, bool bindings)
     {
         var manifest = new StringBuilder();
         var reasons = new SortedDictionary<string, int>(StringComparer.Ordinal);
         int total = 0, complete = 0, empty = 0;
+        int selected = 0, conditional = 0;
         bool checkedFactory = false;
-        Console.WriteLine("image\ttoken\tvisibility\tkey\tresult\targuments\tstatus\til");
+        Console.WriteLine("image\ttoken\tvisibility\tkey\tresult\targuments\tstatus\til" +
+            (bindings ? "\tbound\tafter-initialization" : ""));
         foreach (string path in paths)
         {
             byte[] bytes = File.ReadAllBytes(Path.Combine(sdk, path));
@@ -55,16 +57,51 @@ internal static class HeapScope
 
                 total++;
                 string key = FullName(md, t) + "." + name;
-                var summary = session.AnalyzeHeap(key);
                 string il = Convert.ToHexString(pe.GetMethodBody(m.RelativeVirtualAddress).GetILContent().AsSpan());
+                int token = MetadataTokens.GetToken(handle);
+                string exact = key + "(" + string.Join(",", args) + ")";
+                var summary = session.AnalyzeHeap(bindings ? exact : key);
+                string extra = "";
+                if (bindings)
+                {
+                    var binding = session.BindHeapMethod(exact);
+                    if (binding.Complete)
+                    {
+                        if (binding.DefinitionToken != token || binding.Version != version)
+                            throw new InvalidOperationException("Wrong method selection: " + exact);
+                        selected++;
+                    }
+                    else if (summary.Complete) throw new InvalidOperationException("Unbound translation: " + exact);
+                    // Keep the unqualified and conditional paths separate. Count
+                    // only actual additional results that require the premise.
+                    var assumed = !summary.Complete && t.GetMethods().Any(id =>
+                        md.StringComparer.Equals(md.GetMethodDefinition(id).Name, ".cctor"))
+                        ? session.AnalyzeHeapAfterInitialization(exact) : null;
+                    if (assumed?.Complete == true)
+                    {
+                        if (assumed.DefinitionToken != token || assumed.RequiredInitialization is not { } obligation ||
+                            obligation.TypeName != FullName(md, t) || obligation.Version != version ||
+                            obligation.AssemblyIdentity != binding.AssemblyIdentity || assumed.ResultType != result ||
+                            !assumed.Parameters.SequenceEqual(args) || session.AnalyzeHeap(exact).Complete)
+                            throw new InvalidOperationException("Incorrect initialization obligation: " + exact);
+                        if (token != 0x060018AB || key != "Microsoft.CodeAnalysis.WellKnownAttributeData.Seal" ||
+                            il != "2A" || assumed.Evaluate(new HeapState(), HeapValue.Null) is not
+                                { Outcome: HeapOutcome.Returned, Effects.Length: 0, ReturnValue: null })
+                            throw new InvalidOperationException("Review the conditional SDK body: " + exact);
+                        conditional++;
+                    }
+                    extra = "\t" + (binding.Reason ?? token.ToString("X8")) + "\t" +
+                        (assumed == null ? "-" : assumed.Reason ?? "complete");
+                }
                 Console.WriteLine(string.Join('\t', path, MetadataTokens.GetToken(handle).ToString("X8"),
                     m.Attributes & MethodAttributes.MemberAccessMask, key, result, string.Join(",", args),
-                    summary.Reason ?? "complete", il));
+                    summary.Reason ?? "complete", il) + extra);
                 if (summary.Complete)
                 {
-                    if (summary.ResultType != result || !summary.Parameters.SequenceEqual(args) ||
+                    if (summary.Method != exact || summary.DefinitionToken != token || summary.RequiredInitialization != null ||
+                        summary.ResultType != result || !summary.Parameters.SequenceEqual(args) ||
                         summary.Model != HeapModel.ImplementationIL ||
-                        !summary.Dependencies.Any(d => d.Method == key && d.Version == version && d.Kind == EvidenceKind.IL))
+                        !summary.Dependencies.Any(d => d.Method == exact && d.Version == version && d.Kind == EvidenceKind.IL))
                         throw new InvalidOperationException("Signature or evidence mismatch: " + key);
                     complete++;
                     if (il == "2A")
@@ -89,10 +126,12 @@ internal static class HeapScope
         }
         foreach (var (reason, count) in reasons) Console.Error.WriteLine($"{reason}\t{count}");
         Console.Error.WriteLine($"candidates={total}\tcomplete={complete}\tret-only-complete={empty}");
+        if (bindings) Console.Error.WriteLine($"bound={selected}\tadditional-after-initialization={conditional}");
         // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
         if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
             "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8" ||
-            !checkedFactory || (total, complete, empty) != (766, 8, 5))
+            !checkedFactory || (total, complete, empty) != (766, 8, 5) ||
+            bindings && (selected, conditional) != (766, 1))
             throw new InvalidOperationException("Review SDK 10.0.405 images and heap coverage");
     }
 

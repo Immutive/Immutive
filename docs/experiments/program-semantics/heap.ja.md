@@ -89,7 +89,7 @@
 | [符号付き比較、右シフト、反転、後方分岐を追加](https://github.com/Immutive/Immutive/tree/ee4b870b91e5394a2455407b2bd82d80d708466c76afdbe7fa852dd9f02b5405) | 5 | 2 |
 | フィールドに引数を保存するコンストラクターを追加 | 5 | 3 |
 
-反復への対応で判定が変わったのは dotnet-format 版 Microsoft.CodeAnalysis の Roslyn.Utilities.ArrayExtensions.BinarySearch と BinarySearchUpperBound だけ。コンストラクターの追加で Microsoft.Build の1件がさらに完了した。残る758件の最初の停止理由はオーバーロード262、型初期化257、未対応のクラス228、型5、callvirt 3、ldstr 2、コンストラクター1。この分母での到達範囲は狭い。未対応を取り除いた後の成功数や .NET 全体の対応率はこの表からは分からない。
+反復への対応で判定が変わったのは dotnet-format 版 Microsoft.CodeAnalysis の Roslyn.Utilities.ArrayExtensions.BinarySearch と BinarySearchUpperBound だけ。コンストラクターの追加で Microsoft.Build の1件がさらに完了した。名前だけで指定した残り758件の最初の停止理由はオーバーロード262、型初期化257、未対応のクラス228、型5、callvirt 3、ldstr 2、コンストラクター1。この分母での到達範囲は狭い。未対応を取り除いた後の成功数や .NET 全体の対応率はこの表からは分からない。
 
 配列長0～5、値を最小値・−1・0・1・最大値に限ったすべての非減少列252件と、長さ31・32・33・257の列に9個の探索値を与えた。線形走査で小さい要素数 L と等しい要素数 E を求める。BinarySearch の成功なら L 以上 L+E 未満、失敗なら L のビット反転、上限なら L+E を期待する。実装 IL 4,608件と、別の探索例の C#、Debug／Release IL の計13,824件を比較した。探索範囲の縮小、読取り位置、依存、フレームも検査した。未整列の [7,9,−4,7,最小値,最大値] で9を探すと添字2,4,5だけを読み、1を見落とす。未整列のときは整列を要する事後条件を課さない。
 
@@ -167,6 +167,33 @@
 
 [計測](bench/HeapBench.cs) は同じ `Twice` の例外なし条件に対して、既に解析した述語を使う。SDK 10.0.405、Release、階層コンパイル無効、21標本の中央値とスレッド上の1回当たり割当量。制限なしで3.25 ms・67,240バイト、`x < int.MaxValue - 1` で3.41 ms・67,368バイト、上のシフト述語で3.56 ms・73,472バイト。共有環境の一実行の結果であり、差の有意性や一般的な性能は示さない。
 
+## 宣言の選択と型初期化の前提
+
+[事前基準](https://github.com/Immutive/Immutive/issues/626#issuecomment-8274728759) ・ [再検証の反例](https://github.com/Immutive/Immutive/issues/626#issuecomment-8274886075) ・ [型初期化の仕様と実装で確認した範囲](prior-art.ja.md#型初期化を含む呼出しと初期化成功後の本体を分ける)
+
+`BindHeapMethod` は実装 DLL 上の宣言を探す。名前だけの場合は同名の未対応候補も含めて一意であることを要求する。署名付きなら通常の非総称の静的メソッドを選ぶ。`int` は I4、`ref int` はその管理ポインター、`int[]` は SZARRAY I4 とし、クラスはローカルの非入れ子・非総称 TypeDef の名前を使う。グローバルのクラス `@int` はプリミティブの `int` に一致させない。戻り値を選択に使わない。型名にドットがあるため、メソッド名を分離してから引数型を読む。異なるアセンブリの同名クラスが区別できないときは拒否する。
+
+1. [SRM の署名デコーダー](https://learn.microsoft.com/dotnet/api/system.reflection.metadata.methoddefinition.decodesignature) を[選択](src/HeapIlBinding.cs)に使う。[ECMA-335 II.22.26、II.23.2](https://ecma-international.org/wp-content/uploads/ECMA-335_6th_edition_june_2012.pdf) に従い、採用された MethodDef は画像の版と組で識別する。構造を確認できても、実装本体が有効であることや初期化の成否は未確認。作用・値が必要な場合だけ [本体の翻訳](src/HeapIl.cs) に進む。
+2. [C#](src/HeapSource.cs) では Roslyn が選んだシンボルの引数順・型を使用する。呼出し元が省略できない評価と引数の記述順は既存の規則のまま。[リンク](src/HeapSummary.cs)では、選択・依存・再帰・再利用のキーを引数型まで含む宣言にそろえた。すべての呼出しで結果と引数型を照合し、同じモジュール内の IL 呼出しは元の命令の MethodDef とも照合する。同名の別オーバーロードへの呼出しは自己再帰ではない。
+3. 別 DLL を呼ぶときは実装のアセンブリの同一性と公開範囲を調べる。内部呼出しで得たキャッシュでは公開範囲を証明できない。ソースが外部クラスを引数や戻り値に使うだけでも実装側の TypeDef とクラスの前提を確認する。名前とアセンブリの同一性が同じでも、削除・非公開化・構造体化・静的クラス化・型初期化の追加で旧結果を使うと誤る。型の依存は `ImplementationType` で、`Dependency.Method` はこの場合は型名、`Version` は実装画像の版である。フィールドのスキーマや実行環境の互換性を一般に証明するものではない。
+4. 初期化を含む実行と、既に初期化が成功した点からの状態変換は異なる。通常の解析では初期化を必要とする型を拒否する。IL 単独の `AnalyzeHeapAfterInitialization` は、宣言型に .cctor があり、その一型の初期化が入口前に成功したと仮定する。呼出し先でも前提を同じ版・型に限る。モジュール初期化、別型への仮定の拡張、失敗時や再入中の状態には使えない。初期化に伴う書込みを再実行しない。実際の静的領域は入口の状態で指定する。証拠は `RequiredInitialization` と `AssumedInitialization` に残す。キャッシュのキーを仮定ごとに分離する。
+5. [検査](checks/HeapSignatureChecks.cs) は C#、Debug／Release IL、C# から両 IL への呼出しで、同名の再帰と通常の呼出し、型付き null、参照渡し、名前空間、引数順の効果、異なる参照アセンブリ、公開範囲・戻り値の差替えを検査する。パラメーター名を独立の識別子にしてトークンを比較した。[型だけが依存となる例](checks/HeapSchemaChecks.cs) では互換な A→B→A と非互換な5種類を確認する。
+
+### 署名と本体の照合結果
+
+[SDK の同じ766候補](corpus/HeapScope.cs)で、以前の名前だけの検索と署名検索を分ける。対象は SDK 10.0.405、7 DLL の全 MethodDef 95,601件から抽出した集合に限る。候補を取り出した生の署名・MethodDef 行と独立に、文字列から選択をやり直した。引数型に加え、トークンと入力画像の SHA-256 を766件すべてで確認した。
+
+| 最初の停止理由／結果 | 名前のみ | 引数型を指定 |
+| --- | ---: | ---: |
+| 同名候補 | 262 | 0 |
+| 型初期化 | 257 | 414 |
+| クラスの制約 | 228 | 323 |
+| ヒープ上の型 | 5 | 11 |
+| callvirt / ldstr / コンストラクター | 3 / 2 / 1 | 7 / 2 / 1 |
+| 通常の要約が完成 | 8 | 8 |
+
+署名を指定しても通常の完了件数は同じで、8件のうち5件は ret だけである。型初期化が新たな阻害要因と判明したものが157件ある。追加の仮定で成功したのは Microsoft.CodeAnalysis.WellKnownAttributeData.Seal（060018AB）の1件だけで、本体は ret だけ。null を引数に与えて作用が空で正常帰還することを検査した。型初期化の作用まで空とはいえない。
+
 ## 独立検査と再現
 
 [HeapChecks](checks/HeapChecks.cs) は C#、Debug／Release IL、両 DLL への C# 呼出しの5経路で、2物体の入口、共有・循環、配列要素、静的フィールド、複数割当、例外後の流出を検査する。入口の別名、値の境界、辺の組合せを固定した 13,395 件と追加の負例。レビューで見つかった別アセンブリの同名静的領域の衝突と、キャッシュした子で深さ制限を超える場合も拒否する。別名を持つ第3物体や影響しない領域は更新しない。
@@ -184,6 +211,7 @@ dotnet run -c Release --project checks --no-build -- --heap-filters > "$filters"
 python3 -B checks/check_heap_filter.py "$filters"
 sdk="$DOTNET_ROOT/sdk/10.0.405"
 dotnet run -c Release --project corpus -- "$sdk" --heap > "$(mktemp)"
+dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-bindings > "$(mktemp)"
 dotnet run -c Release --project checks --no-build -- --heap-arrays "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll"
 DOTNET_TieredCompilation=0 dotnet run -c Release --project bench -- heap
 ```

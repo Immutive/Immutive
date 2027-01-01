@@ -7,54 +7,44 @@ namespace Immutive.SemanticsAnalysis;
 
 internal sealed partial class IlModule
 {
-    internal HeapBody? ResolveHeap(string key, CancellationToken token, bool external = false)
+    internal HeapBody? ResolveHeap(string key, CancellationToken token, bool external = false,
+        string? initializedType = null, Action<int>? charge = null, bool requireInitializer = false)
     {
         token.ThrowIfCancellationRequested();
         using var pe = new PEReader(image);
         var md = pe.GetMetadataReader();
+        var selected = SelectHeap(md, key, token, charge);
+        if (selected.IsNil) return null;
         if (HasAttribute(md, md.GetAssemblyDefinition().GetCustomAttributes(), "ReferenceAssemblyAttribute"))
             throw new Unsupported($"{key}: reference assembly has no implementation");
         if (HasInitializer(md, md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1))))
             throw new Unsupported($"{key}: module initializer");
 
-        int separator = key.LastIndexOf('.');
-        if (separator <= 0) return null;
-        string owner = key[..separator], name = key[(separator + 1)..];
-        foreach (var handle in md.TypeDefinitions)
-        {
-            token.ThrowIfCancellationRequested();
-            var type = md.GetTypeDefinition(handle);
-            if (type.IsNested || TypeName(md, type) != owner) continue;
-            MethodDefinitionHandle selected = default;
-            foreach (var candidate in type.GetMethods())
-            {
-                token.ThrowIfCancellationRequested();
-                if (!md.StringComparer.Equals(md.GetMethodDefinition(candidate).Name, name)) continue;
-                if (!selected.IsNil) throw new Unsupported($"{key}: overloaded method");
-                selected = candidate;
-            }
-            if (selected.IsNil) return null;
-            var method = md.GetMethodDefinition(selected);
-            if (external && ((method.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public ||
-                (type.Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public))
-                throw new Unsupported($"{key}: external target is not public");
-            return new HeapReader(md, pe, token).Read(method, key, Version);
-        }
-        return null;
+        var type = md.GetTypeDefinition(md.GetMethodDefinition(selected).GetDeclaringType());
+        if (requireInitializer && (initializedType != TypeName(md, type) || !HasInitializer(md, type)))
+            throw new Unsupported($"{key}: expected a type initializer on the selected IL entry");
+        return new HeapReader(md, pe, token, initializedType).Read(selected, key, Version, external);
     }
 
     // Trusted, verifiable Roslyn IL. Only local TypeDef/FieldDef/MethodDef identities
     // enter the heap model. No assembly loading, generic substitution or dispatch.
-    private sealed class HeapReader(MetadataReader md, PEReader pe, CancellationToken token)
+    private sealed class HeapReader(MetadataReader md, PEReader pe, CancellationToken token, string? initializedType)
     {
         // A mixed caller must not give two declaring types the same storage name.
         private readonly Dictionary<TypeDefinitionHandle, string> classes = [];
         private readonly Dictionary<MethodDefinitionHandle, HeapInstruction> constructors = [];
         private const string BoolTemporary = "<bool temporary>";
 
-        internal HeapBody Read(MethodDefinition method, string key, string version)
+        internal HeapBody Read(MethodDefinitionHandle handle, string key, string version, bool external)
         {
-            var (parameters, result) = Signature(method, key);
+            var method = md.GetMethodDefinition(handle);
+            var (name, parameters, result) = Signature(method, key);
+            key = HeapKey.Format(name, parameters);
+            // At this point classes contains just the owner and the classes
+            // exposed by the signature. Internal implementation types may be private.
+            if (external && ((method.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public ||
+                classes.Keys.Any(h => (md.GetTypeDefinition(h).Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public)))
+                throw new Unsupported($"{key}: external target is not public");
             var body = pe.GetMethodBody(method.RelativeVirtualAddress);
             if (!body.ExceptionRegions.IsEmpty) throw new Unsupported($"{key}: exception handlers");
             string[] locals = [];
@@ -66,7 +56,8 @@ internal sealed partial class IlModule
                 locals = Slots(ref blob, blob.ReadCompressedInteger(), key, locals: true);
             }
             var code = Decode(body.GetILReader(), key, parameters, locals);
-            return new HeapBody(key, version, parameters, result, locals.Length, code, DeclaredTypes: [.. classes.Values]);
+            return new HeapBody(key, version, parameters, result, locals.Length, code,
+                DeclaredTypes: [.. classes.Values], DefinitionToken: MetadataTokens.GetToken(handle));
         }
 
         private bool Platform(EntityHandle handle, string name)
@@ -80,7 +71,7 @@ internal sealed partial class IlModule
                 ("System.Private.CoreLib", "7cec85d7bea7798e") or ("System.Runtime", "b03f5f7f11d50a3a");
         }
 
-        private string Class(EntityHandle handle, string site)
+        internal string Class(EntityHandle handle, string site)
         {
             if (handle.IsNil || handle.Kind != HandleKind.TypeDefinition)
                 throw new Unsupported($"{site}: expected a local class");
@@ -92,7 +83,8 @@ internal sealed partial class IlModule
                 (type.Attributes & (TypeAttributes.ExplicitLayout | TypeAttributes.Import)) != 0 ||
                 !Platform(type.BaseType, "Object"))
                 throw new Unsupported($"{site}: unsupported class {name}");
-            if (HasInitializer(md, type)) throw new Unsupported($"{site}: type initializer on {name}");
+            if (name != initializedType && HasInitializer(md, type))
+                throw new Unsupported($"{site}: type initializer on {name}");
             if (type.GetMethods().Any(m => md.StringComparer.Equals(md.GetMethodDefinition(m).Name, "Finalize")))
                 throw new Unsupported($"{site}: finalizer on {name}");
             return classes[definition] = name;
@@ -120,9 +112,11 @@ internal sealed partial class IlModule
             return slots;
         }
 
-        private (string[] Parameters, string Result) Signature(MethodDefinition method, string site)
+        private (string Name, string[] Parameters, string Result) Signature(MethodDefinition method, string site)
         {
-            Class(method.GetDeclaringType(), site);
+            string owner = Class(method.GetDeclaringType(), site);
+            string name = md.GetString(method.Name);
+            if (name.Contains('.')) throw new Unsupported($"{site}: unsupported method name");
             const MethodImplAttributes optimization = MethodImplAttributes.NoInlining | MethodImplAttributes.NoOptimization |
                 MethodImplAttributes.AggressiveInlining | MethodImplAttributes.AggressiveOptimization;
             if (method.RelativeVirtualAddress == 0 || !method.Attributes.HasFlag(MethodAttributes.Static) ||
@@ -138,7 +132,7 @@ internal sealed partial class IlModule
                 throw new Unsupported($"{site}: unsupported method signature");
             int count = blob.ReadCompressedInteger();
             string result = ValueType(ref blob, site, result: true);
-            return (Slots(ref blob, count, site), result);
+            return ($"{owner}.{name}", Slots(ref blob, count, site), result);
         }
 
         private HeapInstruction Call(EntityHandle handle, string site)
@@ -146,11 +140,9 @@ internal sealed partial class IlModule
             if (handle.Kind != HandleKind.MethodDefinition)
                 throw new Unsupported($"{site}: external or generic call");
             var method = md.GetMethodDefinition((MethodDefinitionHandle)handle);
-            var (parameters, result) = Signature(method, site);
-            string owner = TypeName(md, md.GetTypeDefinition(method.GetDeclaringType()));
-            string name = md.GetString(method.Name);
-            if (name.Contains('.')) throw new Unsupported($"{site}: unsupported method name");
-            return new(HeapOp.Call, site, Name: $"{owner}.{name}", Type: result, Parameters: parameters);
+            var (name, parameters, result) = Signature(method, site);
+            return new(HeapOp.Call, site, Name: name, Type: result, Parameters: parameters,
+                DefinitionToken: MetadataTokens.GetToken(handle));
         }
 
         private HeapInstruction Field(EntityHandle handle, string site, HeapOp op)

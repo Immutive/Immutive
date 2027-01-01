@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -18,7 +17,10 @@ public sealed partial class HeapSummary : ISemanticSummary
         " Static storage is supplied by the caller. Comparisons require a common type and field schema:" +
         " equal names identify matching runtime types and declarations on both sides.";
     public string ExecutionAssumptions => Assumptions;
+    /// <summary>Canonical declaration signature on success.</summary>
     public string Method { get; }
+    public int? DefinitionToken => Body?.DefinitionToken;
+    public TypeInitialization? RequiredInitialization { get; }
     public bool Complete => Reason == null;
     public string? Reason { get; }
     public HeapModel Model { get; }
@@ -35,8 +37,10 @@ public sealed partial class HeapSummary : ISemanticSummary
     internal HeapSummary(string method, HeapModel model, string reason, AnalysisOptions options) =>
         (Method, Model, Reason, Options) = (method, model, reason, options);
 
-    internal HeapSummary(HeapBody body, bool il, Dictionary<int, HeapSummary> calls, AnalysisOptions options)
+    internal HeapSummary(HeapBody body, bool il, Dictionary<int, HeapSummary> calls, AnalysisOptions options,
+        TypeInitialization? initialization, string? implementationVersion)
     {
+        RequiredInitialization = initialization;
         Depth = calls.Count == 0 ? 1 : 1 + calls.Values.Max(c => c.Depth);
         if (Depth > 64) throw new Unsupported("Call depth limit");
         Recursive = body.Code.Any(op => op.Op == HeapOp.Recur);
@@ -45,9 +49,14 @@ public sealed partial class HeapSummary : ISemanticSummary
         Parameters = [.. body.Parameters];
         Options = options;
         Calls = calls.ToImmutableDictionary();
-        Model = il ? HeapModel.ImplementationIL : calls.Values.Any(c => c.Model != HeapModel.CSharp)
+        Model = il ? HeapModel.ImplementationIL : body.ExternalTypes != null || calls.Values.Any(c => c.Model != HeapModel.CSharp)
             ? HeapModel.Mixed : HeapModel.CSharp;
         var dependencies = new HashSet<Dependency> { new(Method, body.Version, il ? EvidenceKind.IL : EvidenceKind.Source) };
+        if (body.ExternalTypes != null)
+            foreach (var name in body.ExternalTypes)
+                dependencies.Add(new(name, implementationVersion!, EvidenceKind.ImplementationType));
+        if (initialization != null)
+            dependencies.Add(new(initialization.TypeName + ".cctor", initialization.Version, EvidenceKind.AssumedInitialization));
         foreach (var callee in calls.Values) dependencies.UnionWith(callee.Dependencies);
         Dependencies = [.. dependencies];
     }
@@ -64,7 +73,10 @@ public sealed partial class AnalysisSession
 {
     // An Update starts with a fresh cache, even when the edited method's
     // signature survives. Class layout and constructor bodies are dependencies too.
-    private readonly Dictionary<(string, bool), HeapSummary> heaps = [];
+    private readonly record struct HeapLookup(string Method, bool IL, string? Initialized);
+    private readonly Dictionary<HeapLookup, HeapSummary> heaps = [];
+    // Store bare-name aliases only after checking uniqueness in this snapshot.
+    private readonly Dictionary<HeapLookup, HeapLookup> heapAliases = [];
 
     // Permit an identity return continuation only. Debug IL can spill the
     // result and branch to a shared epilogue. Reject any intervening action.
@@ -88,34 +100,40 @@ public sealed partial class AnalysisSession
         return false;
     }
 
-    public HeapSummary AnalyzeHeap(string method, CancellationToken cancellationToken = default)
+    /// <summary>Analyze a unique name or an exact signature such as N.C.F(N.Box,int[],ref int).</summary>
+    public HeapSummary AnalyzeHeap(string method, CancellationToken cancellationToken = default) =>
+        LinkHeap(method, afterInitialization: false, cancellationToken);
+
+    /// <summary>IL only. Assume successful initialization of the entry type
+    /// before the supplied state. Other types and module initializers are not covered.</summary>
+    public HeapSummary AnalyzeHeapAfterInitialization(string method, CancellationToken cancellationToken = default) =>
+        LinkHeap(method, afterInitialization: true, cancellationToken);
+
+    private HeapSummary LinkHeap(string method, bool afterInitialization, CancellationToken cancellationToken)
     {
-        var start = Stopwatch.GetTimestamp();
-        int remaining = options.WorkLimit;
-        var active = new HashSet<(string, bool)>();
-        void Charge(int work)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (remaining < work) throw new Unsupported("Work limit");
-            remaining -= work;
-            if (options.TimeLimit is { } limit && Stopwatch.GetElapsedTime(start) >= limit)
-                throw new Unsupported("Time limit");
-        }
+        ArgumentNullException.ThrowIfNull(method);
+        var budget = new AnalysisBudget(options, cancellationToken);
+        void Charge(int work) => budget.Charge(work);
+        var active = new HashSet<HeapLookup>();
+        TypeInitialization? assumption = null;
 
         HeapSummary Visit(string key, bool il, bool external = false)
         {
             Charge(1);
+            var request = new HeapLookup(key, il, assumption?.TypeName);
             // A cached internal IL call does not establish public accessibility.
-            if (!external && heaps.TryGetValue((key, il), out var cached))
+            if (!external && heaps.TryGetValue(heapAliases.GetValueOrDefault(request, request), out var cached))
             {
                 Reused++;
                 return cached;
             }
-            if (active.Count >= 64 || !active.Add((key, il)))
-                throw new Unsupported($"Recursive call or depth limit at {key}");
-            var body = (il ? module?.ResolveHeap(key, cancellationToken, external) :
-                source?.ResolveHeap(key, module?.Identity, cancellationToken))
+            if (active.Count >= 64) throw new Unsupported($"Call depth limit at {key}");
+            var body = (il ? module?.ResolveHeap(key, cancellationToken, external, assumption?.TypeName, Charge,
+                    requireInitializer: afterInitialization && active.Count == 0) :
+                source?.ResolveHeap(key, module?.Identity, cancellationToken, Charge))
                 ?? throw new Unsupported(il && moduleError != null ? moduleError : $"Missing implementation: {key}");
+            var binding = request with { Method = body.Key };
+            if (!active.Add(binding)) throw new Unsupported($"Recursive call at {body.Key}");
             Charge(body.Code.Length);
             // Repeated newobj sites can share one descriptor. Account for
             // every expansion before serializing the source snapshot.
@@ -127,14 +145,22 @@ public sealed partial class AnalysisSession
                 }
             if (!il)
             {
+                if (body.ExternalTypes != null)
+                {
+                    if (module == null) throw new Unsupported("Missing implementation types");
+                    module.CheckHeapTypes(body.ExternalTypes, cancellationToken, Charge);
+                }
                 var version = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(body));
                 body = body with { Version = Convert.ToHexStringLower(version) };
             }
             if (source != null && body.DeclaredTypes?.Any(source.Declares) == true)
                 throw new Unsupported($"Ambiguous heap type across source and IL at {key}");
-            if (external && heaps.TryGetValue((key, il), out cached))
+            if (heaps.TryGetValue(binding, out cached))
             {
-                active.Remove((key, il));
+                if (cached.DefinitionToken != body.DefinitionToken)
+                    throw new Unsupported($"Changed target definition at {key}");
+                active.Remove(binding);
+                if (request != binding) heapAliases[request] = binding;
                 Reused++;
                 return cached;
             }
@@ -147,29 +173,43 @@ public sealed partial class AnalysisSession
                 bool remote = call.Assembly != null;
                 if (remote && module?.Identity != call.Assembly)
                     throw new Unsupported($"Unresolved assembly at {call.Site}");
-                if (!remote && call.Name == key)
+                string target = HeapKey.Format(call.Name!, call.Parameters!);
+                if (!remote && target == body.Key)
                 {
-                    if (body.Result != call.Type || !body.Parameters.SequenceEqual(call.Parameters!) ||
+                    if (call.DefinitionToken != body.DefinitionToken || body.Result != call.Type ||
                         body.Parameters.Contains("ref int") || body.Parameters.All(t => t == "int") ||
                         !TailReturn(body.Code, i + 1, Charge))
                         throw new Unsupported($"Unsupported recursive call at {call.Site}");
                     body.Code[i] = call with { Op = HeapOp.Recur };
                     continue;
                 }
-                var child = Visit(call.Name!, il || remote, remote);
+                var child = Visit(target, il || remote, remote);
+                if (il && child.DefinitionToken != call.DefinitionToken)
+                    throw new Unsupported($"Changed target definition at {call.Site}");
                 if (child.ResultType != call.Type || !child.Parameters.SequenceEqual(call.Parameters!))
                     throw new Unsupported($"Changed target signature at {call.Site}");
                 Charge(child.Dependencies.Length);
                 calls.Add(i, child);
             }
-            var result = new HeapSummary(body, il, calls, options);
+            var result = new HeapSummary(body, il, calls, options, assumption, module?.Version);
             Charge(0);
-            active.Remove((key, il));
+            active.Remove(binding);
+            if (request != binding) heapAliases[request] = binding;
             Computed++;
-            return heaps[(key, il)] = result;
+            return heaps[binding] = result;
         }
 
-        try { return Visit(method, source == null); }
+        try
+        {
+            Charge(0);
+            if (afterInitialization)
+            {
+                if (source != null || module == null)
+                    throw new Unsupported("Expected an IL-only session for a type initialization assumption");
+                assumption = new(module.Identity, HeapKey.Parse(method).Owner, module.Version);
+            }
+            return Visit(method, source == null);
+        }
         catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException)
         {
             cancellationToken.ThrowIfCancellationRequested();

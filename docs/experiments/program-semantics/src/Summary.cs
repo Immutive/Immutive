@@ -14,7 +14,8 @@ public sealed record Sample(int? ReturnValue, bool Overflow, ImmutableArray<int>
     ImmutableArray<int> Writes, ImmutableArray<int> Reads);
 public sealed record Access(int Parameter, bool Write, string Location);
 public sealed record Precondition(int Parameter, int Minimum, int Maximum);
-public enum EvidenceKind { Source, IL, TrustedContract, AssumedInitialization }
+public enum EvidenceKind { Source, IL, TrustedContract, AssumedInitialization, ImplementationType }
+/// <summary>For ImplementationType the key is the full metadata type name.</summary>
 public sealed record Dependency(string Method, string Version, EvidenceKind Kind);
 
 /// <summary>One nonempty exit. Cells are canonical byref representatives, or -1 for private copies.</summary>
