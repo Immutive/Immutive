@@ -40,13 +40,19 @@ public sealed class HeapWitness
 
 /// <summary>Exact projections over the given disjunction. All requires every
 /// tuple at the same integer, Any requires one tuple. Verdict asks whether
-/// every integer and tuple is accepted. Incomplete queries expose neither set.</summary>
+/// every admitted integer and tuple is accepted, vacuously true if none
+/// are admitted. Incomplete queries expose neither set.</summary>
 public sealed class HeapQuantifiedCondition
 {
     public HeapSummary Subject { get; }
     public HeapSummary? Other { get; }
     public HeapAlternatives Inputs { get; }
     public HeapLocation Variable { get; }
+    /// <summary>Also retain the predicate's version and initialization assumptions.</summary>
+    public HeapInputFilter? Filter { get; }
+    /// <summary>Admitted Int32 values, counted once regardless of the number of tuples.</summary>
+    public ulong? DomainCount { get; }
+    public bool? IsVacuous => DomainCount.HasValue ? DomainCount == 0 : null;
     public HeapProperty? Property { get; }
     public Observe? Observations { get; }
     public bool Complete => Reason == null;
@@ -60,30 +66,34 @@ public sealed class HeapQuantifiedCondition
     public Verdict Verdict => !Complete ? Verdict.Unknown : Counterexample == null ? Verdict.Proved : Verdict.Refuted;
 
     internal HeapQuantifiedCondition(HeapSummary subject, HeapAlternatives inputs, HeapLocation variable,
-        HeapProperty? property, HeapSummary? other, Observe? observe, AnalysisOptions options, CancellationToken token)
+        HeapProperty? property, HeapSummary? other, Observe? observe, AnalysisOptions options, CancellationToken token,
+        HeapInputFilter? filter)
     {
+        Filter = filter;
         (Subject, Inputs, Variable, Property, Other, Observations) = (subject, inputs, variable, property, other, observe);
         var d = new DecisionDiagram(options, token);
         int index = -1;
         try
         {
             inputs.Validate(d);
-            int every = 1, some = 0;
+            var selection = HeapSelection.Bind(filter, d);
+            int every = selection.Root, some = 0;
             HeapWitness? yes = null, no = null;
             for (index = 0; index < inputs.Cases.Length; index++)
             {
                 // The selected place denotes the same bit vector in each
                 // case. All other arguments travel as a tuple into both calls.
                 var domain = new HeapDomain(inputs.State, inputs.Cases[index], variable);
-                int root = domain.Decide(subject, property, other, observe, d);
+                int root = selection.Accept(d, domain.Decide(subject, property, other, observe, d));
                 every = d.And(every, root);
                 some = d.Or(some, root);
                 if (root != 0) yes ??= new(index, domain, d, root, options);
-                if (root != 1) no ??= new(index, domain, d, d.Not(root), options);
+                if (root != selection.Root) no ??= new(index, domain, d, selection.Exclude(d, root), options);
             }
             var intersection = new HeapInputSet(d, every);
             var union = every == some ? intersection : new HeapInputSet(d, some);
             d.Charge(0);
+            DomainCount = selection.Count;
             (all, any, Witness, Counterexample) = (intersection, union, yes, no);
         }
         catch (Exception e) when (e is Unsupported or OverflowException)
@@ -97,16 +107,17 @@ public sealed class HeapQuantifiedCondition
 public sealed partial class HeapSummary
 {
     public HeapQuantifiedCondition InferPrecondition(HeapProperty property, HeapAlternatives inputs,
-        HeapLocation variable, AnalysisOptions? options = null, CancellationToken token = default) =>
-        new(this, inputs, variable, property, null, null, options ?? Options, token);
+        HeapLocation variable, AnalysisOptions? options = null, CancellationToken token = default,
+        HeapInputFilter? filter = null) =>
+        new(this, inputs, variable, property, null, null, options ?? Options, token, filter);
 
     public HeapQuantifiedCondition SubstitutionCondition(HeapSummary other, HeapAlternatives inputs,
         HeapLocation variable, Observe observations = Observe.All, AnalysisOptions? options = null,
-        CancellationToken token = default)
+        CancellationToken token = default, HeapInputFilter? filter = null)
     {
         ArgumentNullException.ThrowIfNull(other);
         if (observations == 0 || (observations & ~Observe.All) != 0)
             throw new ArgumentOutOfRangeException(nameof(observations));
-        return new(this, inputs, variable, null, other, observations, options ?? Options, token);
+        return new(this, inputs, variable, null, other, observations, options ?? Options, token, filter);
     }
 }
