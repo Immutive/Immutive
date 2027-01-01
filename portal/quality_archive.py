@@ -12,7 +12,7 @@ from views import document, release_url
 
 
 RUNS = Path(__file__).with_name("release_runs.json")
-RUNS_SHA256 = "6e8c2d73d1426fd7cc13e3ef46941e4c32336fbe0e9f9bb7c1fca0d5c71f55e3"
+RUNS_SHA256 = "8cabb0c3de96e6930329f2773fb0bce291226bf9ee6ad87b86b7a092f7d67745"
 
 
 def verified_runs():
