@@ -5,11 +5,14 @@ namespace Immutive.SemanticsAnalysis;
 
 // One ordered, reduced Boolean decision diagram manager per query. Integer
 // handles are meaningful only in that manager. 0 and 1 are the terminals.
-internal sealed partial class DecisionDiagram(AnalysisOptions options, CancellationToken token)
+internal sealed partial class DecisionDiagram(AnalysisOptions options, CancellationToken token, bool lowFirst = false)
 {
     private enum Gate { And, Or, Xor }
     private readonly record struct Branch(int Variable, int Low, int High);
     private readonly List<Branch> nodes = [new(int.MaxValue, 0, 0), new(int.MaxValue, 1, 1)];
+    // In low-first mode the root exposes the lowest dependency. Retain
+    // the highest too, without changing the common high-first node layout.
+    private readonly List<int>? highest = lowFirst ? [-1, -1] : null;
     private readonly Dictionary<Branch, int> unique = [];
     private readonly Dictionary<(Gate, int, int), int> computed = [];
     private readonly long started = Stopwatch.GetTimestamp();
@@ -34,6 +37,8 @@ internal sealed partial class DecisionDiagram(AnalysisOptions options, Cancellat
         int id = nodes.Count;
         unique.Add(branch, id);
         nodes.Add(branch);
+        if (highest != null)
+            highest.Add(Math.Max(variable, Math.Max(highest[low], highest[high])));
         return id;
     }
 
@@ -65,22 +70,26 @@ internal sealed partial class DecisionDiagram(AnalysisOptions options, Cancellat
 
     // Interleave arguments at each bit, most significant first. The carry
     // into bit i is then a shared suffix of the higher output diagrams.
-    private static int Order(int bit) => 63 - bit;
+    // With a variable shift, visit the low selector bits early. Reading
+    // data first would distinguish exponentially many pending bit patterns.
+    private int Order(int bit) => lowFirst ? bit : 63 - bit;
     internal int Input(int parameter, int bit, int arity) => Variable(Order(bit) * arity + parameter);
 
-    // The root of a nonconstant bit is its highest ordered dependency.
     // If a low output depends on a higher input, compare the upper bits
-    // first. This avoids accumulating many distant bit equalities for shifts.
-    // The choice affects the intermediate diagrams, never the final predicate.
+    // first. Ignore the shift selector itself when looking for movement
+    // of data from higher bits. This affects cost, never the predicate.
     internal bool HighFirst(int[] left, int[] right, int arity)
     {
         if (arity == 0) return false;
         Charge(left.Length);
-        for (int i = 0; i < left.Length; i++)
+        int start = !lowFirst ? 0 : left.Length == 32 ? 5 : 6;
+        for (int i = start; i < left.Length; i++)
         {
-            if (left[i] < 2 || right[i] < 2 || left[i] == right[i]) continue;
-            int first = Math.Min(nodes[left[i]].Variable, nodes[right[i]].Variable);
-            if (first / arity < Order(i)) return true;
+            if (left[i] == right[i] || (!lowFirst && (left[i] < 2 || right[i] < 2))) continue;
+            int top = highest != null
+                ? Math.Max(highest[left[i]], highest[right[i]])
+                : Math.Min(nodes[left[i]].Variable, nodes[right[i]].Variable);
+            if (Order(top / arity) > i) return true;
         }
         return false;
     }

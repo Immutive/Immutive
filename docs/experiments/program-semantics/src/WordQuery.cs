@@ -5,7 +5,7 @@ namespace Immutive.SemanticsAnalysis;
 internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDomain domain,
     AnalysisOptions options, CancellationToken token)
 {
-    private readonly DecisionDiagram d = new(options, token);
+    private readonly DecisionDiagram d = new(options, token, subject.PreferLowBits || other?.PreferLowBits == true);
     private readonly int width = subject.Kind is WordKind.Int32 or WordKind.UInt32 ? 32 : 64;
     internal WordEvidence Evidence => new(subject, other, domain, d.Work, d.Count);
     internal WordWitness? Yes { get; private set; }
@@ -123,12 +123,11 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
                 {
                     int joint = d.And(gx, gy);
                     if (joint == 0) continue;
-                    int difference = Difference(observations, a, x, b, y, joint, project.HasValue);
+                    int difference = Difference(observations, a, x, b, y, joint, project);
                     if (difference == 0) continue;
                     if (project is int parameter)
                     {
-                        int keep = cells[parameter] < 0 ? parameter : cells[parameter];
-                        excluded = d.Or(excluded, d.Project(difference, keep, cells.Length));
+                        Exclude(difference, parameter, cells);
                         continue;
                     }
                     Yes = Witness(difference);
@@ -139,6 +138,12 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
         }
         d.Charge(0);
         if (!inhabited) throw new Unsupported("Empty input domain");
+    }
+
+    private void Exclude(int cause, int parameter, ImmutableArray<int> cells)
+    {
+        int keep = cells[parameter] < 0 ? parameter : cells[parameter];
+        excluded = d.Or(excluded, d.Project(cause, keep, cells.Length));
     }
 
     // Fix masked bits before constructing diagrams. Conflicting requirements
@@ -188,8 +193,9 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
     // One difference suffices for a witness. Synthesis needs the union
     // of all differences across bits, observations, paths and aliases.
     private int Difference(Observe observations, WordCircuit a, WordExit x, WordCircuit b, WordExit y, int joint,
-        bool exhaustive)
+        int? project)
     {
+        bool exhaustive = project.HasValue;
         if ((observations & (Observe.Return | Observe.Exception)) != 0 && x.Result.HasValue != y.Result.HasValue)
             return joint;
         if (observations.HasFlag(Observe.Accesses))
@@ -215,6 +221,35 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
 
         void Include(int left, int right)
         {
+            // a+b = (a|b) + (a&b) modulo 2^w. Compare operands by
+            // canonical diagram roots, never by node IDs across summaries.
+            var u = subject.Nodes[left];
+            var v = other!.Nodes[right];
+            if ((u.Operation, v.Operation) is (WordOp.Add, WordOp.Or) or (WordOp.Or, WordOp.Add))
+            {
+                d.Charge(4 * width);
+                var p = a.Value(u.Left);
+                var q = a.Value(u.Right);
+                var s = b.Value(v.Left);
+                var t = b.Value(v.Right);
+                if ((p.AsSpan().SequenceEqual(s) && q.AsSpan().SequenceEqual(t)) ||
+                    (p.AsSpan().SequenceEqual(t) && q.AsSpan().SequenceEqual(s)))
+                {
+                    for (int i = 0; i < width && !Done(); i++)
+                    {
+                        int common = d.And(p[i], q[i]);
+                        if (common == 0) continue;
+                        if (project is int parameter)
+                        {
+                            // Existential projection distributes over the
+                            // union of causes. Keep each joint guard intact.
+                            Exclude(d.And(joint, common), parameter, x.Cells);
+                        }
+                        else IncludeBit(common);
+                    }
+                    return;
+                }
+            }
             var l = a.Value(left);
             var r = b.Value(right);
             d.Charge(width);
@@ -223,12 +258,15 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
             {
                 int i = highFirst ? width - 1 - j : j;
                 if (l[i] == r[i]) continue;
-                int bad = d.Xor(l[i], r[i]);
-                if (!exhaustive) bad = d.And(joint, bad);
-                if (bad == 0) continue;
-                different = different == 0 ? bad : d.Or(different, bad);
+                IncludeBit(d.Xor(l[i], r[i]));
                 if (Done()) break;
             }
+        }
+
+        void IncludeBit(int bad)
+        {
+            if (!exhaustive) bad = d.And(joint, bad);
+            if (bad != 0) different = different == 0 ? bad : d.Or(different, bad);
         }
     }
 }

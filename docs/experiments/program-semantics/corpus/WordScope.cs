@@ -61,7 +61,8 @@ internal static class WordScope
     internal static void Report(string sdk, string[] paths)
     {
         var counts = new Dictionary<string, (int Candidates, int Ordinary, int Conditional)>();
-        int images = 0, methods = 0, precise = 0, relaxed = 0;
+        var conditionalKeys = new HashSet<string>(StringComparer.Ordinal);
+        int images = 0, methods = 0, precise = 0, relaxed = 0, loops = 0;
         Console.WriteLine("image\ttoken\tkind\tmethod\tinitializer\thandlers\tfeatures\tresult\tafter_initialization\til");
         foreach (string path in paths)
         {
@@ -73,7 +74,9 @@ internal static class WordScope
             images++;
             methods += md.MethodDefinitions.Count;
             var session = new AnalysisSession(implementation: bytes);
-            Console.Error.WriteLine($"{path}\t{md.MethodDefinitions.Count}\t{Convert.ToHexStringLower(SHA256.HashData(bytes))}");
+            string version = Convert.ToHexStringLower(SHA256.HashData(bytes));
+            string identity = md.GetAssemblyDefinition().GetAssemblyName().FullName;
+            Console.Error.WriteLine($"{path}\t{md.MethodDefinitions.Count}\t{version}");
             foreach (var handle in md.MethodDefinitions)
             {
                 var m = md.GetMethodDefinition(handle);
@@ -107,6 +110,15 @@ internal static class WordScope
                     "." + name + "(" + string.Join(",", args) + ")";
                 var result = session.AnalyzeWords(key);
                 var body = pe.GetMethodBody(m.RelativeVirtualAddress);
+                string il = Convert.ToHexString(body.GetILContent().AsSpan());
+                if (key == "Microsoft.CodeAnalysis.Collections.Internal.SegmentedArrayHelper.CalculateSegmentShift(int)")
+                {
+                    // A negative value stays negative under arithmetic right shift. The counter wraps.
+                    if (il != "160A2B040617580A0217632510002DF4062A" ||
+                        result.Reason?.EndsWith(": backward branch", StringComparison.Ordinal) != true)
+                        throw new InvalidOperationException("Review termination of " + key);
+                    loops++;
+                }
                 bool init = t.GetMethods().Any(h => md.StringComparer.Equals(md.GetMethodDefinition(h).Name, ".cctor"));
                 string timing = !init ? "none" : t.Attributes.HasFlag(TypeAttributes.BeforeFieldInit) ? "relaxed" : "precise";
                 var totals = counts.GetValueOrDefault(type);
@@ -123,17 +135,17 @@ internal static class WordScope
                     if (leaf.Complete)
                     {
                         totals.Conditional++;
-                        InitializedChecks.Check(key, Convert.ToHexString(body.GetILContent().AsSpan()), leaf);
+                        if (!conditionalKeys.Add(key)) throw new InvalidOperationException("Duplicate fixture " + key);
+                        InitializedChecks.Check(key, il, leaf, new(identity, key[..key.LastIndexOf('.')], version));
                     }
                 }
                 counts[type] = totals;
                 Console.WriteLine(string.Join('\t', path, MetadataTokens.GetToken(handle).ToString("X8"), type, key,
-                    timing, body.ExceptionRegions.Length, Inventory(body.GetILReader()), result.Reason ?? "complete", conditional,
-                    Convert.ToHexString(body.GetILContent().AsSpan())));
+                    timing, body.ExceptionRegions.Length, Inventory(body.GetILReader()), result.Reason ?? "complete", conditional, il));
             }
         }
-        if (images != 7 || methods != 95601 || precise != 1 || relaxed != 29 ||
-            counts["int"] != (48, 8, 7) || counts["uint"] != (1, 1, 0) ||
+        if (images != 7 || methods != 95601 || precise != 1 || relaxed != 29 || loops != 2 ||
+            counts["int"] != (48, 8, 13) || counts["uint"] != (1, 1, 0) ||
             counts["long"] != (6, 0, 2) || counts["ulong"] != (3, 0, 0))
             throw new InvalidOperationException("Review SDK 10.0.405 fixtures and changed coverage");
     }

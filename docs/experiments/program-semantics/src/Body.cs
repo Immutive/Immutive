@@ -11,7 +11,7 @@ internal enum Op
     Equal, Less, Greater, Branch, IfTrue, IfFalse, Call, Clamp, Return, Unsupported,
     Constant64, And, Or, Xor, Not, AddCheckedUnsigned, SubCheckedUnsigned,
     LessUnsigned, GreaterUnsigned, SignExtend, ZeroExtend, Read64, Write64,
-    Div, DivUnsigned, Rem, RemUnsigned
+    Div, DivUnsigned, Rem, RemUnsigned, Shl, Shr, ShrUnsigned
 }
 
 internal sealed record Instruction(Op Code, string Location, int Operand = 0, string? Target = null,

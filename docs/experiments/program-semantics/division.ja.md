@@ -1,5 +1,7 @@
 # 正の 2 冪による除算と剰余
 
+この記録は[シフト対応前の固定版](https://github.com/Immutive/Immutive/blob/7ed17f9074d5bd8b8e298bc45fbddd04bd2b43ce494f4ee623cdf233056fab52/docs/experiments/program-semantics/division.ja.md)に基づく。[シフトの検証](shifts.ja.md)も参照。
+
 [使い方](README.ja.md) ・ [調査した DLL と未確認の理由](initialization.ja.md) ・ [研究課題 #626](https://github.com/Immutive/Immutive/issues/626)
 
 **配列の長さを求める式は短くできるか。** Roslyn と MSBuild の実装 DLL で `ToIntArrayLength(x)` を調べた。x≤0 で 0、正なら x ビットを格納する 32 ビットの語数を切り上げて返す。正のときの実装は `(x - 1) / 32 + 1`。最大で 67,108,864 になる。

@@ -8,12 +8,14 @@ public enum WordOp
     Input, Constant, Add, Subtract, And, Or, Xor, Not, Equal, LessSigned, LessUnsigned,
     AddOverflowSigned, AddOverflowUnsigned, SubtractOverflowSigned, SubtractOverflowUnsigned,
     SignExtend, ZeroExtend,
-    DivideSigned, DivideUnsigned, RemainderSigned, RemainderUnsigned
+    DivideSigned, DivideUnsigned, RemainderSigned, RemainderUnsigned,
+    ShiftLeft, ShiftRightSigned, ShiftRightUnsigned
 }
 
 /// <summary>Operands index earlier nodes. Bits is an input ordinal or a constant's raw bits.
 /// Comparisons and overflow predicates produce an I4 zero or one.
-/// Division and remainder have a constant, positive power of two as Right.</summary>
+/// Division and remainder have a constant, positive power of two as Right.
+/// Shift counts are 32-bit words in the range [0, Width).</summary>
 public readonly record struct WordNode(WordOp Operation, int Width, int Left = -1, int Right = -1, ulong Bits = 0);
 
 public readonly record struct WordTest(int Node, bool Nonzero);
@@ -49,6 +51,7 @@ public sealed partial class WordSummary : IConclusion
     public ImmutableArray<Dependency> Dependencies { get; } = [];
     public string? Reason { get; }
     public bool Complete => Reason == null;
+    internal bool PreferLowBits { get; }
 
     internal WordSummary(string method, string reason) => (Method, Reason) = (method, reason);
 
@@ -60,8 +63,38 @@ public sealed partial class WordSummary : IConclusion
         Kind = body.Kind;
         ByRef = [.. body.ByRef];
         Nodes = [.. nodes];
+        foreach (var node in Nodes)
+            if (node.Operation is WordOp.ShiftLeft or WordOp.ShiftRightSigned or WordOp.ShiftRightUnsigned &&
+                LowSelector(node))
+            {
+                PreferLowBits = true;
+                break;
+            }
         Exits = [.. exits];
         Dependencies = [.. dependencies];
+    }
+
+    // Decide which end of the input to read first. A masked count
+    // extracted by a constant right shift may be nearer the top.
+    private bool LowSelector(WordNode shift)
+    {
+        var count = Nodes[shift.Right];
+        if (count.Operation == WordOp.Constant) return false;
+        // Look through the language's mask and one explicit mask.
+        // Keep lookahead bounded even for a long shared expression.
+        for (int i = 0; i < 2 && count.Operation == WordOp.And; i++)
+        {
+            if (Nodes[count.Left].Operation == WordOp.Constant) count = Nodes[count.Right];
+            else if (Nodes[count.Right].Operation == WordOp.Constant) count = Nodes[count.Left];
+            else break;
+        }
+        if (count.Operation is WordOp.ShiftRightSigned or WordOp.ShiftRightUnsigned &&
+            Nodes[count.Right] is { Operation: WordOp.Constant, Bits: var start })
+        {
+            int length = shift.Width == 32 ? 5 : 6;
+            return 2 * (int)start + length <= count.Width;
+        }
+        return true;
     }
 
     internal bool MatchesType<T>() => typeof(T) == (Kind switch
@@ -103,6 +136,9 @@ public sealed partial class WordSummary : IConclusion
                 WordOp.RemainderUnsigned => a % b,
                 WordOp.DivideSigned => (ulong)((narrow ? (int)a : (long)a) / (long)b),
                 WordOp.RemainderSigned => (ulong)((narrow ? (int)a : (long)a) % (long)b),
+                WordOp.ShiftLeft => a << (int)b,
+                WordOp.ShiftRightSigned => (ulong)((narrow ? (int)a : (long)a) >> (int)b),
+                WordOp.ShiftRightUnsigned => a >> (int)b,
                 WordOp.And => a & b,
                 WordOp.Or => a | b,
                 WordOp.Xor => a ^ b,

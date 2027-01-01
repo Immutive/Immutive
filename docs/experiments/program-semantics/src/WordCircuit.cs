@@ -56,6 +56,9 @@ internal sealed class WordCircuit(DecisionDiagram d, WordSummary summary, int[][
                 a.CopyTo(result, 0);
                 if (n.Operation == WordOp.SignExtend) Array.Fill(result, a[^1], a.Length, result.Length - a.Length);
                 break;
+            case WordOp.ShiftLeft or WordOp.ShiftRightSigned or WordOp.ShiftRightUnsigned:
+                Shift(n.Operation, a, b, result);
+                break;
             case WordOp.Equal or WordOp.LessSigned or WordOp.LessUnsigned:
                 result[0] = Compare(n.Operation, a, b);
                 break;
@@ -80,6 +83,29 @@ internal sealed class WordCircuit(DecisionDiagram d, WordSummary summary, int[][
                 break;
         }
         return result;
+    }
+
+    // One conditional shift by 2^j per count bit. Visit destinations
+    // opposite to the direction of movement so the source is still intact.
+    private void Shift(WordOp op, int[] a, int[] count, int[] result)
+    {
+        a.CopyTo(result, 0);
+        int fill = op == WordOp.ShiftRightSigned ? a[^1] : 0;
+        bool left = op == WordOp.ShiftLeft;
+        for (int j = 0; (1 << j) < a.Length; j++)
+        {
+            int select = count[j];
+            if (select == 0) continue;
+            d.Charge(a.Length);
+            int keep = d.Not(select);
+            for (int k = 0; k < a.Length; k++)
+            {
+                int i = left ? a.Length - 1 - k : k;
+                int source = i + (left ? -(1 << j) : 1 << j);
+                int moved = (uint)source < a.Length ? result[source] : fill;
+                result[i] = select == 1 ? moved : d.Or(d.And(keep, result[i]), d.And(select, moved));
+            }
+        }
     }
 
     private int Compare(WordOp op, int[] a, int[] b)
