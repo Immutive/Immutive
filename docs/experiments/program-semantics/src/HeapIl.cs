@@ -49,6 +49,7 @@ internal sealed partial class IlModule
     {
         // A mixed caller must not give two declaring types the same storage name.
         private readonly Dictionary<TypeDefinitionHandle, string> classes = [];
+        private const string BoolTemporary = "<bool temporary>";
 
         internal HeapBody Read(MethodDefinition method, string key, string version)
         {
@@ -61,7 +62,7 @@ internal sealed partial class IlModule
                 var blob = md.GetBlobReader(md.GetStandaloneSignature(body.LocalSignature).Signature);
                 if (!body.LocalVariablesInitialized || blob.ReadSignatureHeader().Kind != SignatureKind.LocalVariables)
                     throw new Unsupported($"{key}: expected initialized locals");
-                locals = Slots(ref blob, blob.ReadCompressedInteger(), key);
+                locals = Slots(ref blob, blob.ReadCompressedInteger(), key, locals: true);
             }
             var code = Decode(body.GetILReader(), key, parameters, locals);
             return new HeapBody(key, version, parameters, result, locals.Length, code, DeclaredTypes: [.. classes.Values]);
@@ -97,22 +98,23 @@ internal sealed partial class IlModule
         }
 
         // Read the raw class tag: ReadSignatureTypeCode merges classes and value types.
-        private string ValueType(ref BlobReader blob, string site, bool byRef = false, bool result = false) =>
+        private string ValueType(ref BlobReader blob, string site, bool byRef = false, bool result = false, bool local = false) =>
             blob.ReadByte() switch
             {
                 (byte)SignatureTypeCode.Void when result => "void",
                 (byte)SignatureTypeCode.Int32 => "int",
+                (byte)SignatureTypeCode.Boolean when local => BoolTemporary,
                 (byte)SignatureTypeKind.Class => Class(blob.ReadTypeHandle(), site),
                 (byte)SignatureTypeCode.SZArray when blob.ReadSignatureTypeCode() == SignatureTypeCode.Int32 => "int[]",
                 (byte)SignatureTypeCode.ByReference when byRef && blob.ReadSignatureTypeCode() == SignatureTypeCode.Int32 => "ref int",
                 _ => throw new Unsupported($"{site}: unsupported heap type")
             };
 
-        private string[] Slots(ref BlobReader blob, int count, string site)
+        private string[] Slots(ref BlobReader blob, int count, string site, bool locals = false)
         {
             if ((uint)count > blob.RemainingBytes) throw new Unsupported($"{site}: invalid signature size");
             var slots = new string[count];
-            for (int i = 0; i < slots.Length; i++) slots[i] = ValueType(ref blob, site, byRef: true);
+            for (int i = 0; i < slots.Length; i++) slots[i] = ValueType(ref blob, site, byRef: true, local: locals);
             if (blob.RemainingBytes != 0) throw new Unsupported($"{site}: trailing signature data");
             return slots;
         }
@@ -207,6 +209,28 @@ internal sealed partial class IlModule
                 int value = il.ReadByte();
                 if (value == 0xfe) value = 0xfe00 | il.ReadByte();
                 var op = (ILOpCode)value;
+                if (op.IsBranch())
+                {
+                    int delta = op.GetBranchOperandSize() == 1 ? il.ReadSByte() : il.ReadInt32();
+                    var branch = op.GetLongBranch();
+                    HeapOp? comparison = branch switch
+                    {
+                        ILOpCode.Beq or ILOpCode.Bne_un => HeapOp.Equal,
+                        ILOpCode.Blt or ILOpCode.Bge => HeapOp.Less,
+                        ILOpCode.Bgt or ILOpCode.Ble => HeapOp.Greater,
+                        _ => null
+                    };
+                    if (comparison.HasValue) code.Add(new(comparison.Value, site));
+                    var jump = branch switch
+                    {
+                        ILOpCode.Br => HeapOp.Branch,
+                        ILOpCode.Brtrue or ILOpCode.Beq or ILOpCode.Blt or ILOpCode.Bgt => HeapOp.BranchTrue,
+                        ILOpCode.Brfalse or ILOpCode.Bne_un or ILOpCode.Bge or ILOpCode.Ble => HeapOp.BranchFalse,
+                        _ => throw new Unsupported($"{site}: unsupported IL branch {op}")
+                    };
+                    code.Add(new(jump, site, checked(il.Offset + delta)));
+                    continue;
+                }
                 HeapInstruction step = op switch
                 {
                     ILOpCode.Nop => new(HeapOp.Nop, site),
@@ -236,6 +260,8 @@ internal sealed partial class IlModule
                     ILOpCode.Add_ovf => new(HeapOp.AddChecked, site),
                     ILOpCode.Sub => new(HeapOp.Sub, site),
                     ILOpCode.Sub_ovf => new(HeapOp.SubChecked, site),
+                    ILOpCode.Shr => new(HeapOp.Shr, site),
+                    ILOpCode.Not => new(HeapOp.Not, site),
                     ILOpCode.Ldind_i4 => new(HeapOp.Read, site),
                     ILOpCode.Stind_i4 => new(HeapOp.Write, site),
                     ILOpCode.Ldfld => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.Field),
@@ -253,8 +279,9 @@ internal sealed partial class IlModule
                     ILOpCode.Ldlen when il.ReadByte() == (byte)ILOpCode.Conv_i4 => new(HeapOp.Length, site),
                     ILOpCode.Newobj => New(MetadataTokens.EntityHandle(il.ReadInt32()), site),
                     ILOpCode.Call => Call(MetadataTokens.EntityHandle(il.ReadInt32()), site),
-                    ILOpCode.Br or ILOpCode.Br_s => new(HeapOp.Branch, site,
-                        checked((op == ILOpCode.Br ? il.ReadInt32() : il.ReadSByte()) + il.Offset)),
+                    ILOpCode.Ceq => new(HeapOp.Equal, site),
+                    ILOpCode.Clt => new(HeapOp.Less, site),
+                    ILOpCode.Cgt => new(HeapOp.Greater, site),
                     ILOpCode.Ret => new(HeapOp.Return, site),
                     _ => throw new Unsupported($"{site}: unsupported IL opcode {op}")
                 };
@@ -268,19 +295,27 @@ internal sealed partial class IlModule
                     step.Op is HeapOp.LocalAddress or HeapOp.ArgumentAddress && slots[step.Index] != "int" ||
                     step.Op == HeapOp.StoreArgument && slots[step.Index] == "ref int"))
                     throw new Unsupported($"{site}: invalid slot or unsupported reference");
+                // Roslyn spills a comparison to a bool temporary in Debug. Only
+                // fallthrough from an I4 comparison is admitted, preserving 0/1.
+                if (BoolStore(step) && (code.Count == 0 ||
+                    code[^1].Op is not (HeapOp.Equal or HeapOp.Less or HeapOp.Greater)))
+                    throw new Unsupported($"{site}: expected a comparison before a bool store");
                 code.Add(step);
             }
 
-            // A Debug return can branch to a common epilogue. Never jump into an
-            // operand (including the conversion following ldlen), or accept a loop.
+            // Resolve after expanding compare-and-branch instructions. Verified IL
+            // supplies compatible stacks at every target, including back edges.
+            // Execution keeps the actual stack and charges each iteration.
             for (int i = 0; i < code.Count; i++)
             {
-                if (code[i] is not { Op: HeapOp.Branch } branch) continue;
-                if (!offsets.TryGetValue(branch.Index, out int target) || target <= i)
-                    throw new Unsupported($"{branch.Site}: invalid or backward branch");
+                if (code[i] is not { Op: HeapOp.Branch or HeapOp.BranchTrue or HeapOp.BranchFalse } branch) continue;
+                if (!offsets.TryGetValue(branch.Index, out int target) || BoolStore(code[target]))
+                    throw new Unsupported($"{branch.Site}: invalid branch target");
                 code[i] = branch with { Index = target };
             }
             return code.ToArray();
+
+            bool BoolStore(HeapInstruction step) => step.Op == HeapOp.StoreLocal && locals[step.Index] == BoolTemporary;
         }
     }
 }

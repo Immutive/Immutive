@@ -115,8 +115,10 @@ public sealed class HeapState
 public sealed record HeapAccess(HeapLocation Location, bool Write, HeapValue Value, bool External,
     string Site, ImmutableArray<HeapLocation> DataDependencies);
 
+public enum HeapOutcome { Unknown, Returned, Threw, Diverged }
+
 /// <summary>Successful value accesses are retained in order, including a known prefix
-/// on Unknown. Only a complete result has an exit state.</summary>
+/// on Unknown. Only return and throw have exit states.</summary>
 public sealed class HeapResult
 {
     public HeapSummary Subject { get; }
@@ -124,10 +126,15 @@ public sealed class HeapResult
     public ImmutableArray<HeapValue> Arguments { get; }
     public string? Reason { get; }
     public bool Complete => Reason == null;
+    public HeapOutcome Outcome => !Complete ? HeapOutcome.Unknown : Diverges ? HeapOutcome.Diverged :
+        Exception != null ? HeapOutcome.Threw : HeapOutcome.Returned;
+    /// <summary>First access in the repeating suffix. A suffix of length zero is silent.</summary>
+    public int? CycleStart { get; }
+    public bool Diverges => CycleStart.HasValue;
     public string? Exception { get; }
     public string? FaultSite { get; }
     public HeapValue? ReturnValue { get; }
-    public HeapState After => after ?? throw new InvalidOperationException(Reason);
+    public HeapState After => after ?? throw new InvalidOperationException(Reason ?? "No exit on divergence");
     private readonly HeapState? after;
     public ImmutableArray<HeapAccess> Effects { get; }
     public ImmutableArray<HeapLocation> ReturnDependencies { get; }
@@ -138,12 +145,13 @@ public sealed class HeapResult
     internal HeapResult(HeapSummary subject, HeapState before, ImmutableArray<HeapValue> arguments,
         IEnumerable<HeapAccess> effects, IEnumerable<HeapLocation> control, IEnumerable<int> allocated,
         string? reason = null, HeapState? after = null, HeapValue? result = null, string? exception = null,
-        string? faultSite = null, ImmutableArray<HeapLocation> data = default, ImmutableArray<int> escaped = default)
+        string? faultSite = null, ImmutableArray<HeapLocation> data = default, ImmutableArray<int> escaped = default, int? cycleStart = null)
     {
         Subject = subject;
         Before = before;
         Arguments = arguments;
         Reason = reason;
+        CycleStart = cycleStart;
         this.after = after;
         ReturnValue = result;
         Exception = exception;

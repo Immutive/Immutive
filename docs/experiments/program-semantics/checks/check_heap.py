@@ -10,6 +10,8 @@ SAFE = f"(not {MAX})"
 CASES = {
     "safe": (SAFE, ALL - 1),
     "twice": ("(bvslt x #x7ffffffe)", ALL - 2),
+    "repeat": ("(bvslt x #x7ffffffe)", ALL - 2),
+    "fuse": ("(distinct x #x7ffffffe)", ALL - 1),
     "write": (MAX, 1),
     "early": ("true", ALL),
     "same": ("true", ALL),

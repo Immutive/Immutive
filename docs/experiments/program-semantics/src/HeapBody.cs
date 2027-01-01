@@ -5,10 +5,10 @@ namespace Immutive.SemanticsAnalysis;
 internal enum HeapOp
 {
     Constant, Null, Argument, StoreArgument, Local, StoreLocal, Dup, Pop,
-    Add, AddChecked, Sub, SubChecked, NewObject, NewArray,
+    Add, AddChecked, Sub, SubChecked, Less, Greater, Not, Shr, ShrMasked, NewObject, NewArray,
     Field, FieldAddress, StoreField, Static, StaticAddress, StoreStatic,
     Element, ElementAddress, StoreElement, Read, Write, Call, Return, Branch,
-    Nop, Length, ArgumentAddress, LocalAddress
+    Nop, Length, ArgumentAddress, LocalAddress, Equal, BranchTrue, BranchFalse, Recur
 }
 
 internal sealed record HeapInstruction(HeapOp Op, string Site, int Index = 0,
