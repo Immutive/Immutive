@@ -230,6 +230,37 @@ Console.WriteLine(result.After.Field(1, "Value"));  // 42
 
 宣言型に型初期化子があり、呼出し前の成功を別途保証できる場合だけ、IL 単独のセッションで `AnalyzeHeapAfterInitialization(target)` を使う。静的領域はその時点の状態を与え、結論を使うときは `RequiredInitialization` も伝える。他の型やモジュールの初期化まで成功したとは仮定しない。[選択と意味の違い](heap.ja.md#宣言の選択と型初期化の前提)を参照。
 
+## 受け手を指定する
+
+次の宣言だけを含む別のコンパイルを使う。呼出しの受け手には引数0を使い、選択時に `this` を付ける。同じ引数列をとる静的メソッドと区別できる。
+
+```csharp
+class Counter
+{
+    public int Value;
+    public int Set(int n) { Value = n; return Value; }
+    public static int Set(Counter unused, int n) => n;
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var session = new AnalysisSession(compilation);
+var set = session.AnalyzeHeap("Counter.Set(this Counter,int)");
+var other = session.AnalyzeHeap("Counter.Set(Counter,int)");
+if (!set.Complete || !other.Complete) return;
+var state = new HeapState().Object(1, "Counter").Field(1, "Value", Int(0));
+var answer = set.Evaluate(state, Ref(1), Int(7));
+Console.WriteLine(set.IsInstance);                                     // True
+Console.WriteLine(answer.After.Int32Field(1, "Value"));                // 7
+Console.WriteLine(set.Evaluate(state, Null, Int(7)).Exception);         // NullReferenceException
+Console.WriteLine(other.Evaluate(state, Null, Int(7)).Outcome);         // Returned
+```
+
+直接指定した入口は、全ての引数が評価済みの状態で受け手を null 検査する。引数を評価する途中の作用と例外も必要なら、呼出し元を解析する。通常の非仮想メソッド、直接の基底型が System.Object の具体クラスに限る。IL の `callvirt` は対象が非仮想のときだけ扱う。[評価順と SDK の測定](heap.ja.md#非仮想インスタンス呼出し)
+
 ## 例外の後に残るヒープ更新を調べる
 
 第2引数が null でも、第1引数の値は増えたまま残る。次の宣言を含む別のコンパイルを使う。参照先が有効で固定され、通常のフィールドを使い、逐次実行に十分な資源があると仮定する。
@@ -274,7 +305,7 @@ Console.WriteLine(safe.Counterexample);                 // 2147483647
 
 `HeapDomain` はグラフとほかの入力を固定し、指定した1か所を Int32 の全域で動かす。`step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` で例外型と最終外部状態を比較できる。完了した条件はこの範囲で必要十分。`domain.Replay(step, value)` で反例に対する要約の結果を読める。未確認なら `Reason` を確認する。正常終了と例外終了では `After` を取得できる。
 
-`Model` は C# 仕様の読み、実装 IL、両者の混在を区別する。`a.Value = checked(b.Value + 1)` で a が null、b.Value が最大値のとき、C# モデルでは代入先の評価で失敗し、検証した IL では桁あふれが先に起きる。通常の静的メソッド、直接呼出し、単純なクラス、静的・インスタンスフィールド、ゼロ初期化される割当、Int32 の一次元配列を扱う。未知の初期化、記号的な添字は未対応。[意味と検査](heap.ja.md)を参照。
+`Model` は C# 仕様の読み、実装 IL、両者の混在を区別する。`a.Value = checked(b.Value + 1)` で a が null、b.Value が最大値のとき、C# モデルでは代入先の評価で失敗し、検証した IL では桁あふれが先に起きる。通常の静的・非仮想インスタンスメソッド、直接呼出し、単純なクラス、静的・インスタンスフィールド、ゼロ初期化される割当、Int32 の一次元配列を扱う。未知の初期化、記号的な添字は未対応。[意味と検査](heap.ja.md)を参照。
 
 ## 入口のヒープを指定せずに作用を調べる
 

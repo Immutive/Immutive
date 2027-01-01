@@ -7,29 +7,41 @@ namespace Immutive.SemanticsAnalysis;
 // types at call sites and the actual MethodDef on intra-module IL calls.
 internal static class HeapKey
 {
-    internal static (string Owner, string Name, string[]? Parameters) Parse(string key)
+    internal static (string Owner, string Name, string[]? Parameters, bool Instance) Parse(string key)
     {
         int start = key.IndexOf('(');
         string member = start < 0 ? key : key[..start];
         int dot = member.LastIndexOf('.');
         if (dot < 1 || !ValidName(member)) throw new Unsupported("Expected a qualified method name");
         string[]? parameters = null;
+        bool instance = false;
         if (start >= 0)
         {
             if (!key.EndsWith(')')) throw new Unsupported("Unclosed heap method signature");
             var list = key[(start + 1)..^1];
             parameters = list.Length == 0 ? [] : list.Split(',', StringSplitOptions.TrimEntries);
+            if (parameters is [var first, ..] && first.StartsWith("this ", StringComparison.Ordinal))
+            {
+                if (first[5..] is "int" or "void" || first[5..] != member[..dot]) throw new Unsupported("Expected the declaring class after this");
+                instance = true;
+                parameters = parameters[1..];
+            }
             foreach (var parameter in parameters)
                 if (parameter is "void" || parameter is not ("ref int" or "int[]") && !ValidName(parameter))
                     throw new Unsupported("Expected int, ref int, int[] or a qualified class name");
         }
-        return (member[..dot], member[(dot + 1)..], parameters);
+        return (member[..dot], member[(dot + 1)..], parameters, instance);
     }
 
     private static bool ValidName(string name) => name.Split('.').All(SyntaxFacts.IsValidIdentifier);
 
-    internal static string Format(string name, string[] parameters) =>
-        name + "(" + string.Join(",", parameters) + ")";
+    // The receiver is a value slot, but is not part of the metadata signature.
+    internal static string Format(string name, string[] parameters, bool instance = false)
+    {
+        if (instance && (parameters.Length == 0 || parameters[0] != name[..name.LastIndexOf('.')]))
+            throw new Unsupported("Wrong receiver class");
+        return name + (instance ? "(this " : "(") + string.Join(",", parameters) + ")";
+    }
 }
 
 /// <summary>A unique method in one implementation image. This is structural

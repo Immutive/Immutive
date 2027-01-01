@@ -12,12 +12,33 @@ internal static class HeapScope
 {
     private const string Factory = "Microsoft.Build.ObjectModelRemoting.LinkedObjectsFactory";
 
-    internal static void Report(string sdk, string[] paths, bool bindings)
+    // Disjoint groups per body. A single unresolved operand takes
+    // precedence. This is a structural inventory, not target resolution.
+    private enum Targets { None, Nonvirtual, Final, Open, Indirect }
+
+    private static Targets Classify(MetadataReader md, MethodBodyBlock body)
+    {
+        var group = Targets.None;
+        WordScope.Inventory(body.GetILReader(), handle =>
+        {
+            if (handle.Kind != HandleKind.MethodDefinition) { group = Targets.Indirect; return; }
+            var m = md.GetMethodDefinition((MethodDefinitionHandle)handle);
+            var kind = !m.Attributes.HasFlag(MethodAttributes.Virtual) ? Targets.Nonvirtual :
+                m.Attributes.HasFlag(MethodAttributes.Final) ||
+                md.GetTypeDefinition(m.GetDeclaringType()).Attributes.HasFlag(TypeAttributes.Sealed)
+                    ? Targets.Final : Targets.Open;
+            if (kind > group) group = kind;
+        });
+        return group;
+    }
+
+    internal static void Report(string sdk, string[] paths, bool bindings, bool instances)
     {
         var manifest = new StringBuilder();
         var reasons = new SortedDictionary<string, int>(StringComparer.Ordinal);
+        var targets = new int[Enum.GetValues<Targets>().Length];
         int total = 0, complete = 0, empty = 0;
-        int selected = 0, conditional = 0;
+        int selected = 0, conditional = 0, nullChecks = 0, replayed = 0;
         bool checkedFactory = false;
         Console.WriteLine("image\ttoken\tvisibility\tkey\tresult\targuments\tstatus\til" +
             (bindings ? "\tbound\tafter-initialization" : ""));
@@ -39,27 +60,31 @@ internal static class HeapScope
                 var t = md.GetTypeDefinition(m.GetDeclaringType());
                 string name = md.GetString(m.Name);
                 if (m.RelativeVirtualAddress == 0 || t.IsNested || t.GetGenericParameters().Count != 0 ||
-                    !m.Attributes.HasFlag(MethodAttributes.Static) ||
+                    m.Attributes.HasFlag(MethodAttributes.Static) == instances ||
+                    instances && ReferenceName(md, t) == null ||
                     (m.Attributes & (MethodAttributes.SpecialName | MethodAttributes.Virtual | MethodAttributes.PinvokeImpl)) != 0 ||
                     name.IndexOfAny(['<','>','.']) >= 0 || m.GetParameters().Any(p =>
                         (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0)) continue;
                 var sig = md.GetBlobReader(m.Signature);
-                if (sig.ReadSignatureHeader().RawValue != 0) continue;
+                if (sig.ReadSignatureHeader().RawValue != (instances ? 0x20 : 0)) continue;
                 int count = sig.ReadCompressedInteger();
                 if (Value(md, ref sig, result: true) is not { } result) continue;
                 var args = new List<string>();
+                if (instances) args.Add(FullName(md, t));
                 for (int i = 0; i < count; i++)
                 {
                     if (Value(md, ref sig, result: false) is not { } parameter) break;
                     args.Add(parameter);
                 }
-                if (args.Count != count || sig.RemainingBytes != 0 || args.All(p => p is "int" or "ref int")) continue;
+                if (args.Count != count + (instances ? 1 : 0) || sig.RemainingBytes != 0 || !instances && args.All(p => p is "int" or "ref int")) continue;
 
                 total++;
                 string key = FullName(md, t) + "." + name;
-                string il = Convert.ToHexString(pe.GetMethodBody(m.RelativeVirtualAddress).GetILContent().AsSpan());
+                var body = pe.GetMethodBody(m.RelativeVirtualAddress);
+                if (bindings) targets[(int)Classify(md, body)]++;
+                string il = Convert.ToHexString(body.GetILContent().AsSpan());
                 int token = MetadataTokens.GetToken(handle);
-                string exact = key + "(" + string.Join(",", args) + ")";
+                string exact = key + (instances ? "(this " : "(") + string.Join(",", args) + ")";
                 var summary = session.AnalyzeHeap(bindings ? exact : key);
                 string extra = "";
                 if (bindings)
@@ -74,7 +99,7 @@ internal static class HeapScope
                     else if (summary.Complete) throw new InvalidOperationException("Unbound translation: " + exact);
                     // Keep the unqualified and conditional paths separate. Count
                     // only actual additional results that require the premise.
-                    var assumed = !summary.Complete && t.GetMethods().Any(id =>
+                    var assumed = !instances && !summary.Complete && t.GetMethods().Any(id =>
                         md.StringComparer.Equals(md.GetMethodDefinition(id).Name, ".cctor"))
                         ? session.AnalyzeHeapAfterInitialization(exact) : null;
                     if (assumed?.Complete == true)
@@ -108,18 +133,27 @@ internal static class HeapScope
                     summary.Reason ?? "complete", il) + extra);
                 if (summary.Complete)
                 {
-                    if (summary.Method != exact || summary.DefinitionToken != token || summary.RequiredInitialization != null ||
+                    if (summary.IsInstance != instances || summary.Method != exact || summary.DefinitionToken != token || summary.RequiredInitialization != null ||
                         summary.ResultType != result || !summary.Parameters.SequenceEqual(args) ||
                         summary.Model != HeapModel.ImplementationIL ||
                         !summary.Dependencies.Any(d => d.Method == exact && d.Version == version && d.Kind == EvidenceKind.IL))
                         throw new InvalidOperationException("Signature or evidence mismatch: " + key);
                     complete++;
+                    if (instances && InstanceSdkChecks.Check(summary)) replayed++;
+                    if (instances && !args.Contains("ref int"))
+                    {
+                        var actual = args.Select(p => p == "int" ? HeapValue.Int(0) : HeapValue.Null).ToArray();
+                        if (summary.Evaluate(new(), actual) is not
+                            { Exception: nameof(NullReferenceException), Effects.IsEmpty: true, Allocated.IsEmpty: true })
+                            throw new InvalidOperationException("Expected a checked instance entry: " + exact);
+                        nullChecks++;
+                    }
                     if (il == "2A")
                     {
-                        CheckEmpty(summary);
+                        if (!instances) CheckEmpty(summary);
                         empty++;
                     }
-                    if (key == Factory + ".Get")
+                    if (!instances && key == Factory + ".Get")
                     {
                         CheckFactory(summary, pe, md, handle, il);
                         checkedFactory = true;
@@ -137,11 +171,17 @@ internal static class HeapScope
         foreach (var (reason, count) in reasons) Console.Error.WriteLine($"{reason}\t{count}");
         Console.Error.WriteLine($"candidates={total}\tcomplete={complete}\tret-only-complete={empty}");
         if (bindings) Console.Error.WriteLine($"bound={selected}\tadditional-after-initialization={conditional}");
+        if (instances) Console.Error.WriteLine($"null-checked={nullChecks}");
+        if (bindings)
+            foreach (var group in Enum.GetValues<Targets>())
+                Console.Error.WriteLine($"callvirt-{group}\t{targets[(int)group]}");
         // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
         if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
             "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8" ||
-            !checkedFactory || (total, complete, empty) != (766, 8, 5) ||
-            bindings && (selected, conditional) != (766, 1))
+            instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 10, 2, 10, 3) ||
+                !targets.SequenceEqual([1027, 419, 32, 621, 874])) ||
+            (!instances && (!checkedFactory || (total, complete, empty) != (766, 8, 5) ||
+                bindings && ((selected, conditional) != (766, 1) || !targets.SequenceEqual([366, 152, 9, 127, 112])))))
             throw new InvalidOperationException("Review SDK 10.0.405 images and heap coverage");
     }
 
@@ -160,7 +200,11 @@ internal static class HeapScope
         if (tag != (byte)SignatureTypeKind.Class) return null;
         var handle = sig.ReadTypeHandle();
         if (handle.Kind != HandleKind.TypeDefinition || handle.IsNil) return null;
-        var type = md.GetTypeDefinition((TypeDefinitionHandle)handle);
+        return ReferenceName(md, md.GetTypeDefinition((TypeDefinitionHandle)handle));
+    }
+
+    private static string? ReferenceName(MetadataReader md, TypeDefinition type)
+    {
         if (type.IsNested || type.GetGenericParameters().Count != 0 ||
             type.Attributes.HasFlag(TypeAttributes.Interface)) return null;
         if (type.BaseType.Kind == HandleKind.TypeReference)

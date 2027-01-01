@@ -322,6 +322,16 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                     budget.Charge(child.Parameters.Length);
                     var actual = new Slot?[child.Parameters.Length];
                     for (int i = actual.Length - 1; i >= 0; i--) actual[i] = Pop();
+                    // The receiver is evaluated first. The check belongs
+                    // here, after every argument, including on a tail edge.
+                    if (step.Dispatch == HeapDispatch.Checked)
+                        Receiver(actual[0]!, child.Parameters[0]);
+                    else if (step.Dispatch == HeapDispatch.Direct)
+                    {
+                        state.Check(actual[0]!.Value, child.Parameters[0]);
+                        if (actual[0]!.Value == HeapValue.Null)
+                            throw new Unsupported("Direct IL call on a null receiver");
+                    }
                     if (step.Op == HeapOp.Recur)
                     {
                         if (stack.Count != 0) throw new Unsupported("Nonempty tail-call stack");
@@ -399,7 +409,15 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
             state.Check(arguments[i], subject.Parameters[i]);
             args[i] = Input(HeapLocation.Argument(i), arguments[i]);
         }
-        try { return (Call(subject, args), null); }
+        try
+        {
+            if (subject.IsInstance)
+            {
+                site = subject.Method;
+                Receiver(args[0]!, subject.Parameters[0]);
+            }
+            return (Call(subject, args), null);
+        }
         catch (Fault error) { return (null, error.Message); }
     }
 

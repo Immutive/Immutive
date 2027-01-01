@@ -27,7 +27,7 @@ internal sealed partial class IlModule
     }
 
     // Trusted, verifiable Roslyn IL. Only local TypeDef/FieldDef/MethodDef identities
-    // enter the heap model. No assembly loading, generic substitution or dispatch.
+    // enter the heap model. No assembly loading, generic substitution or virtual dispatch.
     private sealed class HeapReader(MetadataReader md, PEReader pe, CancellationToken token, string? initializedType)
     {
         // A mixed caller must not give two declaring types the same storage name.
@@ -38,8 +38,8 @@ internal sealed partial class IlModule
         internal HeapBody Read(MethodDefinitionHandle handle, string key, string version, bool external)
         {
             var method = md.GetMethodDefinition(handle);
-            var (name, parameters, result) = Signature(method, key);
-            key = HeapKey.Format(name, parameters);
+            var (name, parameters, result, instance) = Signature(method, key);
+            key = HeapKey.Format(name, parameters, instance);
             // At this point classes contains just the owner and the classes
             // exposed by the signature. Internal implementation types may be private.
             if (external && ((method.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public ||
@@ -55,12 +55,12 @@ internal sealed partial class IlModule
                     throw new Unsupported($"{key}: expected initialized locals");
                 locals = Slots(ref blob, blob.ReadCompressedInteger(), key, locals: true);
             }
-            var code = Decode(body.GetILReader(), key, parameters, locals);
+            var code = Decode(body.GetILReader(), key, parameters, locals, instance);
             return new HeapBody(key, version, parameters, result, locals.Length, code,
-                DeclaredTypes: [.. classes.Values], DefinitionToken: MetadataTokens.GetToken(handle));
+                DeclaredTypes: [.. classes.Values], DefinitionToken: MetadataTokens.GetToken(handle), Instance: instance);
         }
 
-        private bool Platform(EntityHandle handle, string name)
+        private static bool Platform(MetadataReader md, EntityHandle handle, string name)
         {
             if (handle.Kind != HandleKind.TypeReference) return false;
             var type = md.GetTypeReference((TypeReferenceHandle)handle);
@@ -71,6 +71,24 @@ internal sealed partial class IlModule
                 ("System.Private.CoreLib", "7cec85d7bea7798e") or ("System.Runtime", "b03f5f7f11d50a3a");
         }
 
+        private static bool ClassShape(MetadataReader md, TypeDefinition type, string name) =>
+            !type.IsNested && type.GetGenericParameters().Count == 0 && name is not ("void" or "int") &&
+            (type.Attributes & (TypeAttributes.Interface | TypeAttributes.ExplicitLayout | TypeAttributes.Import)) == 0 &&
+            Platform(md, type.BaseType, "Object");
+
+        internal static bool ReceiverType(MetadataReader md, TypeDefinitionHandle handle, string owner)
+        {
+            var type = md.GetTypeDefinition(handle);
+            // An inherited class can still be identified. Its layout and
+            // initialization prerequisites are checked separately by Class.
+            if (TypeName(md, type) != owner || type.Attributes.HasFlag(TypeAttributes.Interface) ||
+                type.Attributes.HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed)) return false;
+            if (type.BaseType.Kind != HandleKind.TypeReference) return true;
+            var parent = md.GetTypeReference((TypeReferenceHandle)type.BaseType);
+            return !md.StringComparer.Equals(parent.Namespace, "System") ||
+                md.GetString(parent.Name) is not ("MulticastDelegate" or "Delegate" or "Enum" or "ValueType");
+        }
+
         internal string Class(EntityHandle handle, string site)
         {
             if (handle.IsNil || handle.Kind != HandleKind.TypeDefinition)
@@ -79,9 +97,7 @@ internal sealed partial class IlModule
             if (classes.TryGetValue(definition, out string? known)) return known;
             var type = md.GetTypeDefinition(definition);
             string name = TypeName(md, type);
-            if (type.IsNested || type.GetGenericParameters().Count != 0 || name is "void" or "int" ||
-                (type.Attributes & (TypeAttributes.ExplicitLayout | TypeAttributes.Import)) != 0 ||
-                !Platform(type.BaseType, "Object"))
+            if (!ClassShape(md, type, name))
                 throw new Unsupported($"{site}: unsupported class {name}");
             if (name != initializedType && HasInitializer(md, type))
                 throw new Unsupported($"{site}: type initializer on {name}");
@@ -112,37 +128,50 @@ internal sealed partial class IlModule
             return slots;
         }
 
-        private (string Name, string[] Parameters, string Result) Signature(MethodDefinition method, string site)
+        private (string Name, string[] Parameters, string Result, bool Instance) Signature(MethodDefinition method, string site)
         {
             string owner = Class(method.GetDeclaringType(), site);
             string name = md.GetString(method.Name);
             if (name.Contains('.')) throw new Unsupported($"{site}: unsupported method name");
             const MethodImplAttributes optimization = MethodImplAttributes.NoInlining | MethodImplAttributes.NoOptimization |
                 MethodImplAttributes.AggressiveInlining | MethodImplAttributes.AggressiveOptimization;
-            if (method.RelativeVirtualAddress == 0 || !method.Attributes.HasFlag(MethodAttributes.Static) ||
-                (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.PinvokeImpl | MethodAttributes.SpecialName)) != 0 ||
+            bool instance = !method.Attributes.HasFlag(MethodAttributes.Static);
+            if (instance && md.GetTypeDefinition(method.GetDeclaringType()).Attributes.HasFlag(TypeAttributes.Abstract))
+                throw new Unsupported($"{site}: abstract receiver requires a subtype model");
+            if (method.RelativeVirtualAddress == 0 || method.GetGenericParameters().Count != 0 ||
+                (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.Abstract |
+                    MethodAttributes.PinvokeImpl | MethodAttributes.SpecialName)) != 0 ||
                 (method.ImplAttributes & ~optimization) != 0 ||
                 HasAttribute(md, method.GetCustomAttributes(), "UnmanagedCallersOnlyAttribute") ||
                 HasAttribute(md, method.GetCustomAttributes(), "AsyncStateMachineAttribute"))
-                throw new Unsupported($"{site}: expected an ordinary managed static method");
+                throw new Unsupported($"{site}: expected an ordinary nonvirtual managed method");
 
             var blob = md.GetBlobReader(method.Signature);
-            if (blob.ReadSignatureHeader().RawValue != 0 ||
+            if (blob.ReadSignatureHeader().RawValue != (instance ? 0x20 : 0) ||
                 method.GetParameters().Any(p => (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))
                 throw new Unsupported($"{site}: unsupported method signature");
             int count = blob.ReadCompressedInteger();
             string result = ValueType(ref blob, site, result: true);
-            return ($"{owner}.{name}", Slots(ref blob, count, site), result);
+            // HASTHIS is implicit in the signature but occupies IL argument 0.
+            var parameters = Slots(ref blob, count, site);
+            if (instance) parameters = [owner, .. parameters];
+            return ($"{owner}.{name}", parameters, result, instance);
         }
 
-        private HeapInstruction Call(EntityHandle handle, string site)
+        private HeapInstruction Call(EntityHandle handle, string site, ILOpCode op)
         {
-            if (handle.Kind != HandleKind.MethodDefinition)
+            if (handle.IsNil || handle.Kind != HandleKind.MethodDefinition)
                 throw new Unsupported($"{site}: external or generic call");
             var method = md.GetMethodDefinition((MethodDefinitionHandle)handle);
-            var (name, parameters, result) = Signature(method, site);
+            var (name, parameters, result, instance) = Signature(method, site);
+            // Roslyn also emits callvirt for nonvirtual methods to check the
+            // receiver after the argument expressions have been evaluated.
+            if (op == ILOpCode.Callvirt && !instance)
+                throw new Unsupported($"{site}: callvirt requires an instance method");
+            var dispatch = op == ILOpCode.Callvirt ? HeapDispatch.Checked :
+                instance ? HeapDispatch.Direct : HeapDispatch.Static;
             return new(HeapOp.Call, site, Name: name, Type: result, Parameters: parameters,
-                DefinitionToken: MetadataTokens.GetToken(handle));
+                DefinitionToken: MetadataTokens.GetToken(handle), Dispatch: dispatch);
         }
 
         private HeapInstruction Field(EntityHandle handle, string site, HeapOp op)
@@ -204,7 +233,7 @@ internal sealed partial class IlModule
                 throw new Unsupported($"{site}: unsupported constructor");
             var method = md.GetMemberReference((MemberReferenceHandle)target);
             ReadOnlySpan<byte> empty = [0x20, 0, 1]; // instance void ()
-            if (!Platform(method.Parent, "Object") || !md.StringComparer.Equals(method.Name, ".ctor") ||
+            if (!Platform(md, method.Parent, "Object") || !md.StringComparer.Equals(method.Name, ".ctor") ||
                 !md.GetBlobBytes(method.Signature).AsSpan().SequenceEqual(empty))
                 throw new Unsupported($"{site}: expected System.Object constructor");
 
@@ -237,7 +266,7 @@ internal sealed partial class IlModule
                 Parameters: parameters, Initializations: [.. stores]);
         }
 
-        private HeapInstruction[] Decode(BlobReader il, string key, string[] arguments, string[] locals)
+        private HeapInstruction[] Decode(BlobReader il, string key, string[] arguments, string[] locals, bool instance)
         {
             var code = new List<HeapInstruction>();
             var offsets = new Dictionary<int, int>();
@@ -312,13 +341,13 @@ internal sealed partial class IlModule
                     ILOpCode.Stsfld => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.StoreStatic),
                     ILOpCode.Ldelem_i4 => new(HeapOp.Element, site),
                     ILOpCode.Stelem_i4 => new(HeapOp.StoreElement, site),
-                    ILOpCode.Ldelema when Platform(MetadataTokens.EntityHandle(il.ReadInt32()), "Int32") =>
+                    ILOpCode.Ldelema when Platform(md, MetadataTokens.EntityHandle(il.ReadInt32()), "Int32") =>
                         new(HeapOp.ElementAddress, site),
-                    ILOpCode.Newarr when Platform(MetadataTokens.EntityHandle(il.ReadInt32()), "Int32") =>
+                    ILOpCode.Newarr when Platform(md, MetadataTokens.EntityHandle(il.ReadInt32()), "Int32") =>
                         new(HeapOp.NewArray, site),
                     ILOpCode.Ldlen when il.ReadByte() == (byte)ILOpCode.Conv_i4 => new(HeapOp.Length, site),
                     ILOpCode.Newobj => New(MetadataTokens.EntityHandle(il.ReadInt32()), site),
-                    ILOpCode.Call => Call(MetadataTokens.EntityHandle(il.ReadInt32()), site),
+                    ILOpCode.Call or ILOpCode.Callvirt => Call(MetadataTokens.EntityHandle(il.ReadInt32()), site, op),
                     ILOpCode.Ceq => new(HeapOp.Equal, site),
                     ILOpCode.Clt => new(HeapOp.Less, site),
                     ILOpCode.Cgt => new(HeapOp.Greater, site),
@@ -333,7 +362,7 @@ internal sealed partial class IlModule
                 };
                 if (slots != null && (step.Index >= slots.Length ||
                     step.Op is HeapOp.LocalAddress or HeapOp.ArgumentAddress && slots[step.Index] != "int" ||
-                    step.Op == HeapOp.StoreArgument && slots[step.Index] == "ref int"))
+                    step.Op == HeapOp.StoreArgument && (slots[step.Index] == "ref int" || instance && step.Index == 0)))
                     throw new Unsupported($"{site}: invalid slot or unsupported reference");
                 // Roslyn spills a comparison to a bool temporary in Debug. Only
                 // fallthrough from an I4 comparison is admitted, preserving 0/1.

@@ -13,9 +13,10 @@ internal sealed partial class Source
     // Compare the requested spelling before lowering. An unrelated overload
     // with an unsupported body or initializer must not poison this selection.
     // Assembly identity and the complete field model are checked by lowering.
-    private static bool MatchesHeap(IMethodSymbol method, string[] parameters)
+    private static bool MatchesHeap(IMethodSymbol method, string[] parameters, bool instance)
     {
-        if (!method.IsStatic || method.IsGenericMethod || method.IsVararg || method.Parameters.Length != parameters.Length) return false;
+        if (method.IsStatic == instance || method.IsGenericMethod || method.IsVararg ||
+            method.Parameters.Length != parameters.Length) return false;
         for (int i = 0; i < parameters.Length; i++)
         {
             var p = method.Parameters[i];
@@ -43,7 +44,7 @@ internal sealed partial class Source
 
     internal HeapBody? ResolveHeap(string key, string? implementation, CancellationToken token, Action<int> charge)
     {
-        var (owner, name, parameters) = HeapKey.Parse(key);
+        var (owner, name, parameters, instance) = HeapKey.Parse(key);
         Validate(token);
         if (compilation.Assembly.GetTypeByMetadataName(owner) is not { } type) return null;
         var members = type.GetMembers(name);
@@ -51,24 +52,26 @@ internal sealed partial class Source
         foreach (var candidate in members.OfType<IMethodSymbol>())
             charge(candidate.Parameters.Length);
         if (parameters != null)
-            members = [.. members.OfType<IMethodSymbol>().Where(m => MatchesHeap(m, parameters))];
-        if (members is not [IMethodSymbol method] ||
+            members = [.. members.OfType<IMethodSymbol>().Where(m => MatchesHeap(m, parameters, instance))];
+        if (members is not [IMethodSymbol method] || method.IsStatic == instance ||
             method.DeclaringSyntaxReferences is not [var reference] ||
             reference.GetSyntax(token) is not MethodDeclarationSyntax syntax ||
             compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax, token)
                 is not IMethodBodyOperation root || (root.BlockBody ?? root.ExpressionBody) is not { } block)
             throw new Unsupported($"{key}: expected a unique method with a body");
 
-        var lower = new HeapLowering(compilation, implementation, token);
+        var lower = new HeapLowering(compilation, implementation, token, method);
         var signature = lower.Signature(method);
-        key = HeapKey.Format(signature.Name!, signature.Parameters!);
+        key = HeapKey.Format(signature.Name!, signature.Parameters!, instance);
         lower.Emit(block);
         if (method.ReturnsVoid) lower.Code.Add(new(HeapOp.Return, key));
         return new HeapBody(key, "", signature.Parameters!, signature.Type!, lower.Slots, [.. lower.Code],
-            ExternalTypes: lower.ExternalTypes.Count == 0 ? null : [.. lower.ExternalTypes.Order(StringComparer.Ordinal)]);
+            ExternalTypes: lower.ExternalTypes.Count == 0 ? null : [.. lower.ExternalTypes.Order(StringComparer.Ordinal)],
+            Instance: instance);
     }
 
-    private sealed class HeapLowering(CSharpCompilation compilation, string? implementation, CancellationToken token)
+    private sealed class HeapLowering(CSharpCompilation compilation, string? implementation, CancellationToken token,
+        IMethodSymbol method)
     {
         private readonly Dictionary<ILocalSymbol, int> locals = new(SymbolEqualityComparer.Default);
         private readonly Dictionary<IMethodSymbol, HeapInstruction> constructors = new(SymbolEqualityComparer.Default);
@@ -110,18 +113,24 @@ internal sealed partial class Source
 
         internal HeapInstruction Signature(IMethodSymbol m)
         {
-            if (!m.IsStatic || m.MethodKind != MethodKind.Ordinary || m.IsGenericMethod || m.IsVararg ||
+            if (m.MethodKind != MethodKind.Ordinary || m.IsGenericMethod || m.IsVararg || m.IsVirtual || m.IsOverride ||
+                !m.IsStatic && m.ContainingType.IsAbstract ||
                 m.IsAsync || m.IsAbstract || m.IsExtern || m.IsExtensionMethod || m.RefKind != RefKind.None ||
+                !m.IsStatic && !IsLocal(m) && (m.DeclaredAccessibility != Accessibility.Public ||
+                    m.ContainingType.DeclaredAccessibility != Accessibility.Public) ||
                 m.IsPartialDefinition || m.PartialDefinitionPart != null || m.PartialImplementationPart != null ||
                 m.GetAttributes().Any(a => a.AttributeClass?.Name is "MethodImplAttribute" or
                     "UnmanagedCallersOnlyAttribute" or "ConditionalAttribute" or "SpecialNameAttribute") ||
                 m.Parameters.Any(p => p.IsParams || p.RefKind != RefKind.None &&
                     (p.RefKind != RefKind.Ref || p.Type.SpecialType != SpecialType.System_Int32)))
-                throw new Unsupported($"{m}: expected ordinary static method");
-            return new(HeapOp.Call, "", Name: Class(m.ContainingType) + "." + m.MetadataName,
+                throw new Unsupported($"{m}: expected ordinary nonvirtual method");
+            string owner = Class(m.ContainingType);
+            var parameters = m.Parameters.Select(p => p.RefKind == RefKind.Ref ? "ref int" : TypeOf(p.Type));
+            return new(HeapOp.Call, "", Name: owner + "." + m.MetadataName,
                 Type: m.ReturnsVoid ? "void" : TypeOf(m.ReturnType),
                 Assembly: IsLocal(m) ? null : m.ContainingAssembly.Identity.GetDisplayName(),
-                Parameters: [.. m.Parameters.Select(p => p.RefKind == RefKind.Ref ? "ref int" : TypeOf(p.Type))]);
+                Parameters: m.IsStatic ? [.. parameters] : [owner, .. parameters],
+                Dispatch: m.IsStatic ? HeapDispatch.Static : HeapDispatch.Checked);
         }
 
         private static string Site(IOperation node)
@@ -280,8 +289,15 @@ internal sealed partial class Source
                 case ILocalReferenceOperation local when locals.TryGetValue(local.Local, out int slot):
                     Variable(HeapOp.Local, HeapOp.LocalAddress, slot, local.Local.RefKind);
                     break;
-                case IParameterReferenceOperation p:
-                    Variable(HeapOp.Argument, HeapOp.ArgumentAddress, p.Parameter.Ordinal, p.Parameter.RefKind);
+                case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } self
+                    when !method.IsStatic && SymbolEqualityComparer.Default.Equals(self.Type, method.ContainingType):
+                    Add(HeapOp.Argument, 0);
+                    break;
+                // Captured primary-constructor parameters live in hidden fields.
+                case IParameterReferenceOperation p
+                    when SymbolEqualityComparer.Default.Equals(p.Parameter.ContainingSymbol, method):
+                    Variable(HeapOp.Argument, HeapOp.ArgumentAddress, p.Parameter.Ordinal + (method.IsStatic ? 0 : 1),
+                        p.Parameter.RefKind);
                     break;
                 case ILiteralOperation { ConstantValue: { HasValue: true, Value: null } }:
                     Add(HeapOp.Null);
@@ -390,8 +406,15 @@ internal sealed partial class Source
                         _ => throw Reject()
                     });
                     break;
-                case IInvocationOperation call when call.Instance == null && !call.IsVirtual:
+                case IInvocationOperation call when !call.IsVirtual && call.TargetMethod.IsStatic == (call.Instance == null):
                     var target = Signature(call.TargetMethod);
+                    if (call.Instance is { } receiver)
+                    {
+                        if (!SymbolEqualityComparer.Default.Equals(receiver.Type, call.TargetMethod.ContainingType))
+                            throw Reject();
+                        // Save the receiver before evaluating arguments. Check for null only at Call.
+                        Emit(receiver);
+                    }
                     Arguments(call.Arguments);
                     Code.Add(target with { Site = site });
                     break;
