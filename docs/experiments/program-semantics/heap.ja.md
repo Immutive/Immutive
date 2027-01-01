@@ -261,7 +261,7 @@ C# の一次元 Int32 配列の初期化子では長さを求め、配列を一�
 `Counter.Set(this Counter,int)` と `Counter.Set(Counter,int)` は値のスロット列が同じでも、最初の値の役割が異なる。前者の `this` は利用者の選択用の印で、メタデータの明示引数には含めない。IL の MethodDef では通常のインスタンスの署名ヘッダー 0x20、宣言型、明示引数と属性を照合し、結合時にトークンも照合する。C# は Roslyn の選んだ宣言を使い、明示引数のスロットを1つずらす。型付きの受け手を要求し、主コンストラクターの捕捉引数をメソッド引数に取り違えない。名前だけでインスタンス呼出しに切り替わることはない。
 
 1. [C# §12 の呼出し評価](https://learn.microsoft.com/dotnet/csharp/language-reference/language-specification/expressions#1266-function-member-invocation)に従い、受け手の値を先に保存し、実引数をソースの記述順に評価する。仮引数の順に積み直した後に受け手を null 検査する。途中で引数が受け手を格納したフィールドを更新しても、保存した参照は変わらない。引数で例外になれば呼出しの null 検査には達しない。
-2. [IL callvirt](https://learn.microsoft.com/dotnet/api/system.reflection.emit.opcodes.callvirt) でも引数の計算後に検査する。対象が同一モジュールの非仮想 MethodDef と確定する場合のみ扱う。[IL call](https://learn.microsoft.com/dotnet/api/system.reflection.emit.opcodes.call) に同じ暗黙の null 検査を足さない。直接呼出しの受け手が null のときの点評価は未対応。明示的に選んだ入口は、既に評価済みの引数を与える null 検査付きの呼出しを意味する。生のメソッド本体に null の this で進入する問い合わせとは異なる。
+2. [IL callvirt](https://learn.microsoft.com/dotnet/api/system.reflection.emit.opcodes.callvirt) でも引数の計算後に検査する。対象が非仮想 MethodDef と確定する場合のみ扱う。[IL call](https://learn.microsoft.com/dotnet/api/system.reflection.emit.opcodes.call) に同じ暗黙の null 検査を足さない。直接呼出しの受け手が null のときの点評価は未対応。明示的に選んだ入口は、既に評価済みの引数を与える null 検査付きの呼出しを意味する。生のメソッド本体に null の this で進入する問い合わせとは異なる。
 3. 受け手を通常の参照スロット0として伝播する。別名、フィールドの強更新、結果の由来や流出の規則は静的メソッドと共通。対応する自己末尾呼出しでも、次のフレームを作る前に受け手を検査する。作用の近似では呼出し先にも受け手を渡し、null 検査後の効果も候補に含め得る。呼出し種別は変換の構造比較に含める。共通のスロット列での比較は指定した呼出しの振る舞いだけを比較し、CLI のバイナリ互換性は保証しない。
 4. #657 の時点では実行時の型は宣言と同じ具体クラスに固定した。後続の [継承と非仮想プロパティ](#継承と非仮想プロパティ) で範囲を広げた。当時は派生インスタンス、抽象クラスの受け手、真の仮想呼出し、インターフェース、ジェネリクスやプロパティは未対応。外部の初期化を暗黙に成功させない。受け手を確定できない場合に基底実装だけで作用を判断すると、オーバーライドの書込みを落とし得る。
 
@@ -328,7 +328,7 @@ C# の一次元 Int32 配列の初期化子では長さを求め、配列を一�
 
 ## 具体的な受け手とビットの読取り
 
-実装 IL だけのセッションで `AnalyzeHeapOn(method, receiverType)` を使う。署名の this は宣言型。指定された具象 TypeDef から同じ実装画像内の基底型をたどり、非仮想の宣言を含むことを確認する。呼出し時に null なら NullReferenceException、それ以外では第0引数の実行時型が指定と完全に一致する必要がある。兄弟型も、さらに派生した型も未確認。受け手を指定した要約は通常の宣言キャッシュから分離し、型と実装の版を依存に残す。仮想呼出しの候補列挙や初期化成功は仮定しない。
+実装 IL だけのセッションで `AnalyzeHeapOn(method, receiverType)` を使う。署名の this は宣言型。指定された具象 TypeDef から検査した基底型をたどり、非仮想の宣言を含むことを確認する。呼出し時に null なら NullReferenceException、それ以外では第0引数の実行時型が指定と完全に一致する必要がある。兄弟型も、さらに派生した型も未確認。受け手を指定した要約は通常の宣言キャッシュから分離し、型と実装の版を依存に残す。仮想呼出しの候補列挙や初期化成功は仮定しない。
 
 ### 表現と保証の範囲
 
@@ -366,7 +366,7 @@ done
 
 ## 参照変換と作用
 
-[ECMA-335](https://ecma-international.org/publications-and-standards/standards/ecma-335/) III の castclass と isinst のうち、信頼した実装 IL 内のローカルな通常のクラスを対象とする。型引数、ボックス化、インターフェース、他画像の型、配列を変換先とする操作は対象外。実行時型、基底型、変換先を同じ実装画像から検査し、対象の型初期化に関する前提も伝播する。C# のユーザー定義変換をこの規則に置き換えない。
+[ECMA-335](https://ecma-international.org/publications-and-standards/standards/ecma-335/) III の castclass と isinst のうち、信頼した実装 IL 内のローカルな通常のクラスを対象とする。型引数、ボックス化、インターフェース、他画像の型、配列を変換先とする操作は対象外。実行時型、基底型、変換先を与えられた実装画像から検査し、対象の型初期化に関する前提も伝播する。C# のユーザー定義変換をこの規則に置き換えない。
 
 |変換の入力|isinst|castclass|
 |---|---|---|
@@ -422,6 +422,35 @@ foreach (var length in new[]{0,1,2,8,32,128,512,2048})
 Console.WriteLine(unwrap.Evaluate(state.Field(2,next,Ref(2)),[Ref(1)],new(WorkLimit:2000)).Outcome);
 ```
 
+## 別の実装画像を結合する
+
+[選定した境界](https://github.com/Immutive/Immutive/issues/626#issuecomment-8282204822) は、単一モジュールの信頼済み Roslyn 実装 IL から、明示したもう一つの実装 IL への片方向の参照。`new AnalysisSession(implementation: caller, heapDependency: library)` に両方のバイト列を渡す。C# 仕様の解釈やソースと IL の混在には適用しない。対象のコード、型初期化、コンストラクターを解析時に実行しない。
+
+### 結合の成立条件
+
+- [ECMA-335](https://ecma-international.org/publications-and-standards/standards/ecma-335/) II.22 と II.23 に従い、[参照元の表と宣言側の表](src/HeapImports.cs)を分ける。AssemblyRef の名前・版・カルチャ・公開鍵トークンと実装の同一性を照合する。完全な公開鍵を指定したときは鍵本体も照合。リターゲット、参照専用画像、モジュール初期化、型の転送、追加の依存先は解決しない。静的な照合だけから署名の真正性や実際のロード結果は導けない。両画像の互換性とその組合せでの厳密な束縛が前提。
+- 公開された非総称の最上位クラスを TypeRef から TypeDef へ結ぶ。物体の型と格納場所は名前で表現するため、使う型が他方にも定義されていれば未確認。二つの画像の片方だけで使われる型も調べる。最初の索引作成は各画像の最上位型数に比例する記憶を使い、全 TypeDef を走査して予算に課す。完了した索引だけを同一画像に再利用する。
+- MemberRef の宣言型、名前、インスタンス区分、引数列、戻り型を意味上の型で照合する。公開の非仮想メソッドに限り、アクセサーにはさらにプロパティとの対応を要求する。メソッドの可視性をキャッシュの利用前に検査する。引数と受け手を評価した後の callvirt の null 検査、call の直接呼出し、型変換の失敗は各 IL 命令の位置で扱う。呼出し元の引数の選択に他画像のクラス名を要する場合、外部フィールドの直接参照、派生クラスの構築、仮想ディスパッチは未対応。
+- 非仮想の呼出し先が一意に決まり、同一のヒープ上の各場所の解釈が一致すれば、実引数の値と参照先を保持して既存の変換を合成できる。正常な出口だけで後続へ進む。例外ではその時点までの作用と状態を返す。各画像の MethodDef は当該画像の版と組にする。外部の型だけに依存する場合も版を記録する。初期化は各型の定義側に属する。入口だけの仮定では他画像の初期化を省略できない。`Update` で片側の内容が変わるか省略されれば、以前の組に対する IL 要約を再利用しない。
+
+### 同じ SDK での再測定
+
+[既存の抽出](corpus/HeapScope.cs)で選んだ7画像の入口を固定する。`--heap-bindings` と `--heap-instances` の通常の結果を保ち、dotnet-format の CSharp の静的548件、インスタンス1,994件に限り、同じディレクトリの Microsoft.CodeAnalysis.dll を渡して[追加測定](corpus/HeapImageScope.cs)する。他の6画像の入力は同じ。標準エラーの paired 行にトークン、旧 CSharpSyntaxNode 停止群か、その中で 0600353A を直接呼ぶか、署名、結果を出す。前提付きは既定で完了しなかった場合の追加分。
+
+|入口|分母|単独の既定＋前提付き|結合後の既定＋前提付き|新規のうち ret だけ|
+|---|---:|---:|---:|---:|
+|静的|766|8＋17|9＋19|0|
+|インスタンス|2,973|33＋18|33＋18|0|
+
+[SDK の検査](checks/HeapImageSdkChecks.cs)では、上の分母外の getter 自身と、新規3件を分ける。全て外部書込みと流出なしを示せる。外部読取りなしは未確認。
+
+- CSharpSyntaxNode.Parent → SyntaxNode.Parent を BlockSyntax に適用。親が null、自分、別の BlockSyntax の場合に同じ継承フィールドから戻りと依存を得る。受け手が null なら読取り前に例外。型情報不足は未確認。これらは型付き状態の試験で、生成可能性の証明を含まない。
+- 06005710 GetOldParent は SyntaxParser の初期化を仮定すると null 入力で呼出しを飛ばす。060081DD GetFieldDeclaration は Symbol の初期化を仮定し、同じ入力で最初の callvirt が失敗する。作用の解析はそれぞれ90、85作業単位。どちらも CSharpSyntaxNode 停止群で直接 getter を呼ぶ静的9件、インスタンス7件のうち静的側に含まれる。
+- 上記の停止群外の 06001C73 GetQueryClauseValue は別画像の SemanticModel に型として依存する。既定で解析でき、作用は86単位。最初の getter の値が null のときだけ次のフィールドを読む。最初と次の読取りが制御と戻りに及ぼす違いも確認する。
+- 旧停止群の静的320件、インスタンス966件では、次に GreenNode の可視性で125、407件、未対応のヒープ型で141、189件が停止。これは最初の理由の分類であり、この障害を除いたときの完了数ではない。
+
+[独立に用意した Debug と Release の画像](checks/HeapImageChecks.cs)で、兄弟型への変換失敗に先立つ書込みと読取り、型の根拠の欠落、公開範囲、型だけの依存、両側の初期化、片側の編集・復元と新規セッションの一致を検査する。逆方向の型名衝突も検査する。呼出し側に存在する具象型と同名の兄弟型が依存先にある場合、依存先の命令がその型を名指ししなくても、入力の物体の型を一意に決められない。
+
 ## 独立検査と再現
 
 [HeapReuseChecks](checks/HeapReuseChecks.cs)、[HeapEffectChecks](checks/HeapEffectChecks.cs)、[HeapForChecks](checks/HeapForChecks.cs) を、検査用の一時コピーで次の変更を一つずつ有効にして実行した。変更なしでは成功し、7個の変異は全て対応する検査が検出した。これらの誤りへの感度を確認するもので、健全性全体の証明にはならない。
@@ -456,5 +485,6 @@ dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-bindings > "$
 dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-instances > "$(mktemp)"
 dotnet run -c Release --project checks --no-build -- --heap-arrays "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll"
 dotnet run -c Release --project checks --no-build -- --heap-bits "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll"
+dotnet run -c Release --project checks --no-build -- --heap-images "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll" "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll"
 DOTNET_TieredCompilation=0 dotnet run -c Release --project bench -- heap
 ```

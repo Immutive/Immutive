@@ -8,34 +8,32 @@ namespace Immutive.SemanticsAnalysis;
 internal sealed partial class IlModule
 {
     internal HeapBody? ResolveHeap(string key, CancellationToken token, bool external = false,
-        string? initializedType = null, Action<int>? charge = null, bool requireInitializer = false, HashSet<string>? prerequisites = null)
+        string? initializedType = null, Action<int>? charge = null, bool requireInitializer = false,
+        HashSet<TypeInitialization>? prerequisites = null, IlModule? dependency = null, IlModule? primary = null)
     {
         token.ThrowIfCancellationRequested();
         using var pe = new PEReader(image);
         var md = pe.GetMetadataReader();
         var selected = SelectHeap(md, key, token, charge);
         if (selected.IsNil) return null;
-        if (HasAttribute(md, md.GetAssemblyDefinition().GetCustomAttributes(), "ReferenceAssemblyAttribute"))
-            throw new Unsupported($"{key}: reference assembly has no implementation");
-        if (HasInitializer(md, md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1))))
-            throw new Unsupported($"{key}: module initializer");
+        CheckImplementation(md, key);
 
         var type = md.GetTypeDefinition(md.GetMethodDefinition(selected).GetDeclaringType());
         if (requireInitializer && (initializedType != TypeName(md, type) || !HasInitializer(md, type)))
             throw new Unsupported($"{key}: expected a type initializer on the selected IL entry");
-        return new HeapReader(md, pe, token, initializedType, charge, prerequisites).Read(selected, key, Version, external);
+        using var other = dependency == null ? null : new PEReader(dependency.image);
+        return Reader(md, pe, token, initializedType, charge, prerequisites, dependency, other, primary)
+            .Read(selected, key, Version, external);
     }
 
     // Bind one supplied runtime class. This proves its upward chain only.
     // It does not enumerate possible receiver types for virtual dispatch.
-    internal HeapClass[] ResolveHeapReceiver(string typeName, CancellationToken token, Action<int> charge)
+    internal HeapClass[] ResolveHeapReceiver(string typeName, CancellationToken token, Action<int> charge, IlModule? dependency)
     {
         token.ThrowIfCancellationRequested();
         using var pe = new PEReader(image);
         var md = pe.GetMetadataReader();
-        if (HasAttribute(md, md.GetAssemblyDefinition().GetCustomAttributes(), "ReferenceAssemblyAttribute") ||
-            HasInitializer(md, md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1))))
-            throw new Unsupported("Expected an implementation without module initialization");
+        CheckImplementation(md, typeName);
 
         int dot = typeName.LastIndexOf('.');
         string ns = dot < 0 ? "" : typeName[..dot], name = typeName[(dot + 1)..];
@@ -53,13 +51,15 @@ internal sealed partial class IlModule
         }
         if (selected.IsNil || !HeapReader.ReceiverType(md, selected, typeName))
             throw new Unsupported($"Expected a concrete heap receiver: {typeName}");
-        return new HeapReader(md, pe, token, null, charge).ReceiverChain(selected, typeName);
+        using var other = dependency == null ? null : new PEReader(dependency.image);
+        return Reader(md, pe, token, null, charge, null, dependency, other, null).ReceiverChain(selected, typeName);
     }
 
-    // Trusted, verifiable Roslyn IL. Only local TypeDef/FieldDef/MethodDef identities
-    // enter the heap model. No assembly loading, generic substitution or virtual dispatch.
-    private sealed class HeapReader(MetadataReader md, PEReader pe, CancellationToken token,
-        string? initializedType, Action<int>? charge, HashSet<string>? prerequisites = null)
+    // The primary reader may import definitions. A dependency reader cannot
+    // follow another image and must check for aliases with the primary schema.
+    private sealed partial class HeapReader(IlModule imageOwner, MetadataReader md, PEReader pe, CancellationToken token,
+        string? initializedType, Action<int>? charge, HashSet<TypeInitialization>? prerequisites = null,
+        IlModule? primary = null, HeapReader? imports = null)
     {
         // A mixed caller must not give two declaring types the same storage name.
         private readonly Dictionary<TypeDefinitionHandle, HeapClass> classes = [];
@@ -94,8 +94,16 @@ internal sealed partial class IlModule
             var code = Decode(body.GetILReader(), key, parameters, locals, instance);
             return new HeapBody(key, version, parameters, result, locals.Length, code,
                 DeclaredTypes: [.. classes.Values.Select(t => t.Name)], DefinitionToken: MetadataTokens.GetToken(handle),
-                Instance: instance, Classes: [.. classes.Where(pair => !md.GetTypeDefinition(pair.Key).Attributes
-                    .HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed)).Select(pair => pair.Value)]);
+                Instance: instance, Classes: [.. Schema()]);
+        }
+
+        private IEnumerable<HeapClass> Schema()
+        {
+            foreach (var (handle, type) in classes)
+                if (!md.GetTypeDefinition(handle).Attributes.HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed))
+                    yield return type;
+            if (imports != null)
+                foreach (var type in imports.Schema()) yield return type;
         }
 
         private static bool Platform(MetadataReader md, EntityHandle handle, string name)
@@ -109,10 +117,11 @@ internal sealed partial class IlModule
                 ("System.Private.CoreLib", "7cec85d7bea7798e") or ("System.Runtime", "b03f5f7f11d50a3a");
         }
 
-        private static bool ClassShape(MetadataReader md, TypeDefinition type, string name) =>
+        private bool ClassShape(TypeDefinition type, string name) =>
             !type.IsNested && type.GetGenericParameters().Count == 0 && name is not ("void" or "int" or "bool") &&
             (type.Attributes & (TypeAttributes.Interface | TypeAttributes.ExplicitLayout | TypeAttributes.Import)) == 0 &&
-            !type.BaseType.IsNil && (type.BaseType.Kind == HandleKind.TypeDefinition || Platform(md, type.BaseType, "Object"));
+            !type.BaseType.IsNil && (type.BaseType.Kind == HandleKind.TypeDefinition ||
+                Platform(md, type.BaseType, "Object") || imports != null && type.BaseType.Kind == HandleKind.TypeReference);
 
         internal static bool ReceiverType(MetadataReader md, TypeDefinitionHandle handle, string owner)
         {
@@ -127,39 +136,45 @@ internal sealed partial class IlModule
                 md.GetString(parent.Name) is not ("MulticastDelegate" or "Delegate" or "Enum" or "ValueType");
         }
 
-        internal string Class(EntityHandle handle, string site)
+        internal string Class(EntityHandle handle, string site, int depth = 0)
         {
+            if (imports != null && handle.Kind == HandleKind.TypeReference)
+                return imports.Import(md, handle, site);
             if (handle.IsNil || handle.Kind != HandleKind.TypeDefinition)
                 throw new Unsupported($"{site}: expected a local class");
             var definition = (TypeDefinitionHandle)handle;
-            if (classes.TryGetValue(definition, out var known)) return known.Name;
+            if (depth == 0 && classes.TryGetValue(definition, out var known)) return known.Name;
             // Follow even previously seen parents to bound the entire chain.
             // This also rejects a cycle before returning any usable class.
             var current = definition;
-            for (int depth = 0; ; depth++)
+            for (; ; depth++)
             {
                 token.ThrowIfCancellationRequested();
                 charge?.Invoke(1);
                 if (depth >= 64) throw new Unsupported($"{site}: class hierarchy depth limit");
                 var type = md.GetTypeDefinition(current);
                 var parent = type.BaseType;
+                string? importedBase = parent.Kind == HandleKind.TypeReference && !Platform(md, parent, "Object")
+                    && imports != null ? imports.Import(md, parent, site, depth + 1) : null;
                 if (!classes.ContainsKey(current))
                 {
                     string name = TypeName(md, type);
-                    if (!ClassShape(md, type, name))
+                    if ((primary ?? imports?.Image) is { } opposite && !opposite.FindHeapType(name, charge).IsNil)
+                        throw new Unsupported($"{site}: ambiguous type across implementation images: {name}");
+                    if (!ClassShape(type, name))
                         throw new Unsupported($"{site}: unsupported class {name}");
                     charge?.Invoke(type.GetMethods().Count);
                     if (name != initializedType && HasInitializer(md, type))
                     {
                         if (prerequisites == null) throw new Unsupported($"{site}: type initializer on {name}");
-                        prerequisites.Add(name);
+                        prerequisites.Add(new(imageOwner.Identity, name, imageOwner.Version));
                     }
                     if (type.GetMethods().Any(m => md.StringComparer.Equals(md.GetMethodDefinition(m).Name, "Finalize")))
                         throw new Unsupported($"{site}: finalizer on {name}");
                     string? baseName = parent.Kind == HandleKind.TypeDefinition ?
-                        TypeName(md, md.GetTypeDefinition((TypeDefinitionHandle)parent)) : null;
+                        TypeName(md, md.GetTypeDefinition((TypeDefinitionHandle)parent)) : importedBase;
                     classes.Add(current, new(name, baseName, type.Attributes.HasFlag(TypeAttributes.Abstract) &&
-                        !type.Attributes.HasFlag(TypeAttributes.Sealed)));
+                        !type.Attributes.HasFlag(TypeAttributes.Sealed), primary == null ? null : imageOwner.Version));
                 }
                 if (parent.Kind != HandleKind.TypeDefinition) return classes[definition].Name;
                 current = (TypeDefinitionHandle)parent;
@@ -169,14 +184,7 @@ internal sealed partial class IlModule
         internal HeapClass[] ReceiverChain(TypeDefinitionHandle handle, string name)
         {
             Class(handle, name);
-            var chain = new List<HeapClass>();
-            for (;;)
-            {
-                var next = classes[handle];
-                chain.Add(next);
-                if (next.Parent == null) return chain.ToArray();
-                handle = (TypeDefinitionHandle)md.GetTypeDefinition(handle).BaseType;
-            }
+            return [classes[handle], .. Schema().Where(t => t.Name != name)];
         }
 
         // The enum TypeDef may be nested. The load observes its underlying
@@ -277,6 +285,8 @@ internal sealed partial class IlModule
 
         private HeapInstruction Call(EntityHandle handle, string site, ILOpCode op)
         {
+            if (imports != null && handle.Kind == HandleKind.MemberReference && !handle.IsNil)
+                return ImportedCall((MemberReferenceHandle)handle, site, op);
             if (handle.IsNil || handle.Kind != HandleKind.MethodDefinition)
                 throw new Unsupported($"{site}: external or generic call");
             var (name, parameters, result, instance) = Signature((MethodDefinitionHandle)handle, site);
@@ -294,6 +304,8 @@ internal sealed partial class IlModule
         {
             // TypeDef is required even if the operand turns out to be null.
             // Class validates the entire chain and its initialization premises.
+            if (handle.Kind != HandleKind.TypeDefinition)
+                throw new Unsupported($"{site}: expected a local cast target");
             string target = Class(handle, site);
             var type = md.GetTypeDefinition((TypeDefinitionHandle)handle);
             if (type.Attributes.HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed))

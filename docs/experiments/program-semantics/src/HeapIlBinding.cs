@@ -18,7 +18,7 @@ internal sealed partial class IlModule
         if (HasAttribute(md, md.GetAssemblyDefinition().GetCustomAttributes(), "ReferenceAssemblyAttribute") ||
             HasInitializer(md, md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1))))
             throw new Unsupported("Expected implementation types without module initialization");
-        var reader = new HeapReader(md, pe, token, null, charge);
+        var reader = new HeapReader(this, md, pe, token, null, charge);
         foreach (string name in names)
         {
             int dot = name.LastIndexOf('.');
