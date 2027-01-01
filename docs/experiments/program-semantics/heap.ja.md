@@ -553,6 +553,24 @@ Microsoft.CodeAnalysis.CSharp だけは前節と同じく Microsoft.CodeAnalysis
 
 [実際の入力の検査](checks/FrameworkSdkChecks.cs)では下3画像から1件ずつ選び、フィールド、例外、値域、依存を確認。通常の静的766件は結合後に既定9件と前提付き追加19件で変化なし。インスタンス2,973件は33件と18件から36件と20件に増えた。増分の5件は全て Newtonsoft.Json で、既定で OnNewLine、ProcessLineFeed、GetInternalSerializer、初期化を仮定して CalculateSize の整数版と RemoveParent。入力からの位置の伝播、加算の折返し、条件による参照の選択、親を読み出した後の null 例外と更新の有無を IL と照合した。対象を実行していない。
 
+## 文字列の参照を追跡する
+
+[測定の条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8290962218)を固定し、[プロパティ名の例](README.ja.md#文字列がどのフィールドから来たか調べる)のように、内容を使わない処理で文字列の参照を運ぶ。Roslyn の System_String と ECMA-335 II.23.1.16 の ELEMENT_TYPE_STRING（0x0E）を `string` と表す。この予約名にグローバルなクラス @string を束縛しない。System.String と同じ表記の独自クラスを組み込みの文字列と同一視しない。
+
+### 成立条件
+
+文字列は null または入口にある固定された物体の参照。具体状態から文字列の内容を忘れ、同じ参照の間の共有を残す。この状態が表すのは、宣言と参照の関係を満たす任意の内容の組。文字列の内部を読まず、新たな文字列を生成せず、同じ参照を渡す命令では、この写像の前後で物体の同一性、作用の順序、失敗と戻りの由来が保たれる。文字列を新しい箱に格納して返しても、新しく流出するのは箱だけ。比較では入口の物体を別の物体に付け替えない。
+
+C# の文字列等価演算子（[言語仕様の String equality operators](https://learn.microsoft.com/dotnet/csharp/language-reference/language-specification/expressions)）は同じ内容の別物体で真になり得る。Roslyn で OperatorMethod が null でも、文字列については片方が定数 null と確認できる場合だけ両辺を順に評価して判定する。IL の ceq は参照を比較する。String.op_Equality、ldstr、長さ、インターンに依存する処理は扱わない。コンパイラが処理を除いた場合は実装 IL に残った命令だけを観測する。
+
+[独立試験](checks/HeapStringChecks.cs)で C#、Debug、Release の格納後の別名、例外前の書込み、引数とフィールドが同じ参照を持つ場合の由来、入口の物体を区別する比較を照合。内容比較を参照比較にする変異を検出した。呼出し先だけの変更で返す引数を入れ替え、C# と IL の両方の呼出し側で、更新したセッションと新規セッションを比較した。誤った整数の入力を与えても、リンク済みの読取り、書込み、アドレス取得、コンストラクターで別の型が判明しているフィールドを Int32 の全域として量化しない。宣言が現れない領域の整合性は依然として入力の前提になる。
+
+### 変更前後の内訳
+
+[MSBuild と Newtonsoft.Json](checks/HeapStringSdkChecks.cs) のフィールドを直接読む例で、null と2物体の参照、型違い、読取りと依存を照合。同じ7画像で、既定822→1,138件、初期化の前提付き追加1,270→1,335件。この2,473件で外部書込みと流出を排除した。読取り経路は2,029→2,408件。以前の成功分はトークンごとに作用、前提、経路の成否と作業単位も一致した。
+
+最初の停止理由が String だった556件のうち、同じ宣言元の文字列フィールドを直接返す7バイトの本体が408件。具象クラスの376件全てで経路が得られ、残り32件は抽象クラス。ほかに5件を翻訳し、うち3件で経路が得られた。なお未確認の175件中53件は ldstr で止まった。通常の静的766件とインスタンス2,973件の選定条件は保った。完了の増分は0件で、未確認の最初の理由がそれぞれ1件と20件で変化した。
+
 ## 独立検査と再現
 
 [HeapReuseChecks](checks/HeapReuseChecks.cs)、[HeapEffectChecks](checks/HeapEffectChecks.cs)、[HeapForChecks](checks/HeapForChecks.cs) を、検査用の一時コピーで次の変更を一つずつ有効にして実行した。変更なしでは成功し、7個の変異は全て対応する検査が検出した。これらの誤りへの感度を確認するもので、健全性全体の証明にはならない。
@@ -589,6 +607,7 @@ dotnet run -c Release --project checks --no-build -- --heap-arrays "$sdk/DotnetT
 dotnet run -c Release --project checks --no-build -- --heap-bits "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll"
 dotnet run -c Release --project checks --no-build -- --heap-images "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll" "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll"
 dotnet run -c Release --project checks --no-build -- --heap-framework "$sdk/Sdks/Microsoft.NET.Sdk/tools/net472"
+dotnet run -c Release --project checks --no-build -- --heap-strings "$sdk"
 dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-getters > "$(mktemp)"
 DOTNET_TieredCompilation=0 dotnet run -c Release --project bench -- heap
 ```

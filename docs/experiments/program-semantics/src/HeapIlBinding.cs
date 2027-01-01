@@ -142,13 +142,16 @@ internal sealed partial class IlModule
     private readonly record struct HeapParameter(string? Name, bool External = false);
 
     // Decode even an unsupported result so it cannot disambiguate overloads.
-    // Unrepresentable parameters cannot match. Only the primitive I4 tag can
-    // produce "int", even in an assembly declaring a global class @int.
+    // Only the primitive I4 and STRING tags denote int and string.
     private sealed class HeapParameterNames : ISignatureTypeProvider<HeapParameter, object?>
     {
         internal static readonly HeapParameterNames Instance = new();
-        public HeapParameter GetPrimitiveType(PrimitiveTypeCode code) =>
-            code == PrimitiveTypeCode.Int32 ? new("int") : default;
+        public HeapParameter GetPrimitiveType(PrimitiveTypeCode code) => code switch
+        {
+            PrimitiveTypeCode.Int32 => new("int"),
+            PrimitiveTypeCode.String => new("string"),
+            _ => default
+        };
         public HeapParameter GetSZArrayType(HeapParameter item) => item.Name == "int" ? new("int[]") : default;
         public HeapParameter GetByReferenceType(HeapParameter item) => item.Name == "int" ? new("ref int") : default;
 
@@ -158,7 +161,7 @@ internal sealed partial class IlModule
             if (kind != (byte)SignatureTypeKind.Class || type.IsNested || type.GetGenericParameters().Count != 0)
                 return default;
             string name = TypeName(md, type);
-            return name is "int" or "bool" or "void" ? default : new(name);
+            return HeapKey.Reserved(name) ? default : new(name);
         }
 
         public HeapParameter GetTypeFromReference(MetadataReader md, TypeReferenceHandle handle, byte kind)
@@ -167,7 +170,7 @@ internal sealed partial class IlModule
             if (type.ResolutionScope.Kind == HandleKind.TypeReference) return default;
             string name = md.GetString(type.Name);
             if (!type.Namespace.IsNil) name = md.GetString(type.Namespace) + "." + name;
-            return name is "int" or "bool" or "void" ? default : new(name, External: true);
+            return HeapKey.Reserved(name) ? default : new(name, External: true);
         }
 
         public HeapParameter GetArrayType(HeapParameter item, ArrayShape shape) => default;

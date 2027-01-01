@@ -2,6 +2,12 @@ using Immutive.SemanticsAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
+if (args is ["--heap-strings", var stringSdk])
+{
+    HeapStringSdkChecks.CheckSdk(stringSdk);
+    return;
+}
+
 if (args is ["--heap-framework", var framework])
 {
     FrameworkSdkChecks.CheckSdk(framework);
@@ -85,7 +91,7 @@ if (args is ["--smt"] or ["--smt", _])
     Console.Write(SummaryValidation.Generate(args.Length == 2 ? args[1] : null));
     return;
 }
-if (args.Length != 0) throw new ArgumentException("Expected --heap-framework <net472 directory>, --heap-images <caller.dll> <dependency.dll>, --heap-bits <CSharp.dll>, --heap-arrays <Roslyn.dll>, --heap-conditions, --heap-filters, --predicates <finite.py> <sdk>, --termination <sdk>, --shifts <Roslyn.dll>, --division <sdk>, --condition-edits [--warm], --words, --conditions or --decisions <Roslyn.dll> <source>, --smt [Spectre.Console.dll] or no arguments");
+if (args.Length != 0) throw new ArgumentException("Expected --heap-strings <sdk>, --heap-framework <net472 directory>, --heap-images <caller.dll> <dependency.dll>, --heap-bits <CSharp.dll>, --heap-arrays <Roslyn.dll>, --heap-conditions, --heap-filters, --predicates <finite.py> <sdk>, --termination <sdk>, --shifts <Roslyn.dll>, --division <sdk>, --condition-edits [--warm], --words, --conditions or --decisions <Roslyn.dll> <source>, --smt [Spectre.Console.dll] or no arguments");
 
 const string step = """
 public static class Counter
@@ -142,6 +148,7 @@ HeapFriendChecks.Run();
 HeapReadChecks.Run();
 HeapRuntimeChecks.Run();
 FrameworkIdentityChecks.Run();
+HeapStringChecks.Run();
 HeapQuantifierChecks.Run();
 HeapComparisonChecks.Run();
 HeapFreshConditionChecks.Run();

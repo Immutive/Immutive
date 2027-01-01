@@ -419,6 +419,27 @@ Console.WriteLine(result.Effects[^1].DataDependencies.Single().Name); // _charPo
 
 実装 IL の順に、更新後の位置を読み直して呼出し先に渡す。完全信頼の標準環境と型の正しい入力を前提とする。`mscorlib` は指定の参照先の基本型に限る。ライブラリ全体の挙動やランタイム間の等価性は未確認。[照合条件と実測](heap.ja.md#標準型の参照先と全画像のプロパティ)
 
+## 文字列がどのフィールドから来たか調べる
+
+同じ `json` でプロパティ名の出所を調べる。`String(2)` で物体2を文字列として宣言し、フィールドにその参照を置く。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var session = new AnalysisSession(implementation: json);
+const string owner = "Newtonsoft.Json.Serialization.JsonProperty";
+var name = session.AnalyzeHeap($"{owner}.get_PropertyName(this {owner})");
+var state = new HeapState().Object(1, owner).String(2)
+    .Field(1, "_propertyName", Ref(2));
+var result = name.Evaluate(state, Ref(1));
+if (!result.Complete) { Console.WriteLine(result.Reason); return; }
+Console.WriteLine(result.ReturnValue == Ref(2)); // True
+Console.WriteLine(result.ReturnDependencies.Single().Name); // _propertyName
+```
+
+メソッドの署名では `string` と書く。異なる物体が同じ内容を持つこともある。C# の文字列と null の比較は扱える。内容の比較や文字列リテラルは未確認になる。[検査と前提](heap.ja.md#文字列の参照を追跡する)
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。

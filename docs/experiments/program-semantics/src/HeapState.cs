@@ -60,10 +60,14 @@ public sealed class HeapState
 
     public HeapState Object(int id, string type)
     {
-        if (string.IsNullOrEmpty(type) || type is "int" or "bool" or "int[]" or "ref int" or "void")
+        if (string.IsNullOrEmpty(type) || HeapKey.Reserved(type) || type is "int[]" or "ref int")
             throw new ArgumentException("Expected a class name", nameof(type));
         return Declare(id, type);
     }
+
+    /// <summary>Declare an opaque string reference. Distinct identities may
+    /// have equal contents. No content or interning facts are provided.</summary>
+    public HeapState String(int id) => Declare(id, "string");
 
     private HeapState Declare(int id, string type)
     {
@@ -92,7 +96,7 @@ public sealed class HeapState
     /// for example "N.Base.Value", even if the field is not hidden.</summary>
     public HeapState Field(int id, string name, HeapValue value)
     {
-        if (!Types.TryGetValue(id, out string? type) || type == "int[]")
+        if (!Types.TryGetValue(id, out string? type) || type is "int[]" or "string")
             throw new ArgumentException("Expected an object identity", nameof(id));
         return Set(HeapLocation.Field(id, name), value);
     }

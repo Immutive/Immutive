@@ -7,12 +7,15 @@ namespace Immutive.SemanticsAnalysis;
 // types at call sites and the actual MethodDef on intra-module IL calls.
 internal static class HeapKey
 {
+    // A primitive slot must never bind to an escaped global class name.
+    internal static bool Reserved(string name) => name is "int" or "bool" or "void" or "string";
+
     internal static (string Owner, string Name, string[]? Parameters, bool Instance) Parse(string key)
     {
         int start = key.IndexOf('(');
         string member = start < 0 ? key : key[..start];
         int dot = member.LastIndexOf('.');
-        if (dot < 1 || !ValidName(member)) throw new Unsupported("Expected a qualified method name");
+        if (dot < 1 || !ValidName(member) || Reserved(member[..dot])) throw new Unsupported("Expected a qualified method name");
         string[]? parameters = null;
         bool instance = false;
         if (start >= 0)
@@ -22,13 +25,13 @@ internal static class HeapKey
             parameters = list.Length == 0 ? [] : list.Split(',', StringSplitOptions.TrimEntries);
             if (parameters is [var first, ..] && first.StartsWith("this ", StringComparison.Ordinal))
             {
-                if (first[5..] is "int" or "bool" or "void" || first[5..] != member[..dot]) throw new Unsupported("Expected the declaring class after this");
+                if (first[5..] != member[..dot]) throw new Unsupported("Expected the declaring class after this");
                 instance = true;
                 parameters = parameters[1..];
             }
             foreach (var parameter in parameters)
                 if (parameter is "void" || parameter is not ("ref int" or "int[]") && !ValidName(parameter))
-                    throw new Unsupported("Expected int, ref int, int[] or a qualified class name");
+                    throw new Unsupported("Expected int, ref int, int[], string or a qualified class name");
         }
         return (member[..dot], member[(dot + 1)..], parameters, instance);
     }

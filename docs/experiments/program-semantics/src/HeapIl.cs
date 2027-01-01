@@ -148,7 +148,7 @@ internal sealed partial class IlModule
         }
 
         private bool ClassShape(TypeDefinition type, string name) =>
-            !type.IsNested && type.GetGenericParameters().Count == 0 && name is not ("void" or "int" or "bool") &&
+            !type.IsNested && type.GetGenericParameters().Count == 0 && !HeapKey.Reserved(name) &&
             (type.Attributes & (TypeAttributes.Interface | TypeAttributes.ExplicitLayout | TypeAttributes.Import)) == 0 &&
             !type.BaseType.IsNil && (type.BaseType.Kind == HandleKind.TypeDefinition ||
                 Platform(md, type.BaseType, "Object") || imports != null && type.BaseType.Kind == HandleKind.TypeReference);
@@ -158,7 +158,7 @@ internal sealed partial class IlModule
             var type = md.GetTypeDefinition(handle);
             // An inherited class can still be identified. Its layout and
             // initialization prerequisites are checked separately by Class.
-            if (TypeName(md, type) != owner || type.Attributes.HasFlag(TypeAttributes.Interface) ||
+            if (HeapKey.Reserved(owner) || TypeName(md, type) != owner || type.Attributes.HasFlag(TypeAttributes.Interface) ||
                 type.Attributes.HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed)) return false;
             if (type.BaseType.Kind != HandleKind.TypeReference) return true;
             var parent = md.GetTypeReference((TypeReferenceHandle)type.BaseType);
@@ -267,6 +267,7 @@ internal sealed partial class IlModule
             {
                 (byte)SignatureTypeCode.Void when result => "void",
                 (byte)SignatureTypeCode.Int32 => "int",
+                (byte)SignatureTypeCode.String => "string",
                 (byte)SignatureTypeCode.Boolean when local => BoolTemporary,
                 (byte)SignatureTypeCode.Boolean when result || fieldRead => "<bool>",
                 (byte)SignatureTypeKind.ValueType when fieldRead => EnumStorage(blob.ReadTypeHandle(), site),

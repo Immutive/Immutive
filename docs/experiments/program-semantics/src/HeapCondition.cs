@@ -133,9 +133,17 @@ public sealed record HeapDomain(HeapState State, ImmutableArray<HeapValue> Argum
             foreach (var step in method.Body.Code)
             {
                 budget.Charge();
-                if (step.Op == (shared ? HeapOp.Static : HeapOp.Field) && step.Name == name &&
-                    step.Type != "int" && HeapValue.Numeric(step.Type!))
+                bool field = shared ? step.Op is HeapOp.Static or HeapOp.StaticAddress or HeapOp.StoreStatic
+                    : step.Op is HeapOp.Field or HeapOp.FieldAddress or HeapOp.StoreField;
+                if (field && step.Name == name && step.Type != "int")
                     throw new Unsupported($"Expected a declared Int32 field: {name}");
+                if (!shared && step.Initializations is { Length: > 0 } copies)
+                {
+                    budget.Charge(copies.Length);
+                    foreach (var copy in copies)
+                        if (copy.Type != "int" && step.Type + "." + copy.Field == name)
+                            throw new Unsupported($"Expected a declared Int32 field: {name}");
+                }
             }
             foreach (var child in method.Calls.Values) Visit(child);
         }

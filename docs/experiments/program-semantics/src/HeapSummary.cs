@@ -19,6 +19,7 @@ public sealed partial class HeapSummary : ISemanticSummary
         " C# allocates class instances before constructor arguments. IL checks and allocates at each instruction." +
         " Instance entries check the receiver after argument evaluation. Only nonvirtual targets are supported." +
         " Boolean cells use 0 or 1. Enum fields use sign- or zero-extended values, with UInt32 passed as Int32 bits." +
+        " Strings are opaque entry identities. Distinct identities can have equal contents." +
         " Static storage is supplied by the caller. Comparisons require a common type and field schema:" +
         " equal names identify matching runtime types and declarations on both sides.";
     public string ExecutionAssumptions => Assumptions;
