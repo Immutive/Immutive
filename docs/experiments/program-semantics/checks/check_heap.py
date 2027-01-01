@@ -28,11 +28,62 @@ expected = {prefix + k: v for prefix in ("source-", "il-") for k, v in CASES.ite
 expected.update({"cross-error": (SAFE, ALL - 1), "cross-access": ("false", 0),
                  "cross-state": ("true", ALL), "cross-valid": ("true", ALL)})
 
+# Conditions for each original tuple, followed by intersection and union sizes.
+# Distinct arguments agree on the old return. Aliases agree only if the update
+# overflows. Box 1 holds x and Box 2 holds 41; these cannot be interchanged.
+ALTERNATIVES = {
+    "swap": (("true", "true"), ALL, ALL),
+    "alias": ((MAX, "false"), 0, 1),
+    "safe-pair": (("false", SAFE), 0, ALL - 1),
+    "untouched": (("true", MAX), 1, ALL),
+    "no-read": (("false", "false"), 0, 0),
+    "early-read": (("true", "false"), 0, ALL),
+    "same-error": ((SAFE, "true"), ALL - 1, ALL),
+    "same-state": ((MAX, "true"), 1, ALL),
+    "copy": (("(= x #xffffffff)", "(= x #x00000001)"), 0, 2),
+    "sum": (("(distinct x #x80000000)", SAFE), ALL - 2, ALL),
+    "increment": ((SAFE, "(bvslt x #x7ffffffe)"), ALL - 2, ALL - 1),
+}
+alternatives = {prefix + k: v for prefix in ("source-", "il-") for k, v in ALTERNATIVES.items()}
+
+
+def check_alternatives(key, row):
+    cases, every, some = alternatives.pop(key)
+    smt = ["(set-logic QF_BV)", "(set-option :timeout 5000)", "(declare-const x (_ BitVec 32))"]
+    answers = []
+    for index, (name, op, count) in enumerate((("All", "and", every), ("Any", "or", some))):
+        relation = row[name]
+        require(type(relation["Count"]) is int and relation["Count"] == count, key + " " + name + " count")
+        root = decision(smt, relation, index, 32)
+        smt.append(f"(push) (assert (xor {root} ({op} {' '.join(cases)}))) (check-sat) (pop)")
+        answers.append("unsat")
+
+    # Membership in the union is insufficient. Test the reported tuple itself.
+    for name, needed in (("witness", some > 0), ("counterexample", every < ALL)):
+        sample = row[name]
+        if not needed:
+            require(sample is None, key + " spurious " + name)
+            continue
+        require(type(sample) is dict, key + " missing " + name)
+        index, x = sample["CaseIndex"], sample["Value"]
+        require(type(index) is int and 0 <= index < len(cases), key + " invalid tuple")
+        require(type(x) is int and -ALL // 2 <= x < ALL // 2, key + " invalid value")
+        test = cases[index] if name == "witness" else f"(not {cases[index]})"
+        smt.append(f"(push) (assert (= x (_ bv{x % ALL} 32))) (assert {test}) (check-sat) (pop)")
+        answers.append("sat")
+    require(evaluate("\n".join(smt)) == answers, key + " incorrect set or tuple witness")
+    return answers.count("sat")
+
+
 with open(sys.argv[1], encoding="utf-8") as rows:
-    checked = rejected = 0
+    checked = rejected = sets = witnesses = 0
     for line in rows:
         row = json.loads(line)
         key = row["key"]
+        if key in alternatives:
+            witnesses += check_alternatives(key, row)
+            sets += 2
+            continue
         require(key in expected, "extra or duplicate case")
         formula, count = expected.pop(key)
         require(type(row["Count"]) is int and row["Count"] == count, key + " count")
@@ -50,5 +101,6 @@ with open(sys.argv[1], encoding="utf-8") as rows:
             require(x is None, key + " spurious witness")
         require(evaluate("\n".join(smt)) == answers, key + " incorrect set or witness")
         checked += 1
-require(not expected, "missing cases")
+require(not expected and not alternatives, "missing cases")
 print(z3.Z3_get_full_version().decode(), checked, "heap conditions,", rejected, "counterexamples")
+print(sets, "quantified input sets,", witnesses, "tuple witnesses")

@@ -240,6 +240,33 @@ Console.WriteLine(safe.Counterexample);                 // 2147483647
 
 `Model` は C# 仕様の読み、実装 IL、両者の混在を区別する。`a.Value = checked(b.Value + 1)` で a が null、b.Value が最大値のとき、C# モデルでは代入先の評価で失敗し、検証した IL では桁あふれが先に起きる。通常の静的メソッド、直接呼出し、単純なクラス、静的・インスタンスフィールド、ゼロ初期化される割当、Int32 の一次元配列を扱う。未知の初期化、記号的な添字は未対応。[意味と検査](heap.ja.md)を参照。
 
+## 引数間の相関を保つ
+
+上の Step の例に続けて、呼出し元で可能な引数の組を二つ指定する。どちらも別々の箱を渡すため、戻り値は必ず41。第1の箱の事後値は41か42で、実行ごとに変わる箱は一つだけ。
+
+```csharp
+var two = heap.Object(2, "Box").Field(2, "Value", Int(41));
+var inputs = new HeapAlternatives(two, [[Ref(1), Ref(2)], [Ref(2), Ref(1)]]);
+var joined = step.EvaluateAlternatives(inputs);
+if (!joined.Complete) { Console.WriteLine(joined.Reason); return; }
+Console.WriteLine(joined.Writes(field));                // Sometimes
+Console.WriteLine(string.Join(",", joined.PostValues(field)!.Order())); // 41,42
+Console.WriteLine(joined.Cases.All(r => r.ReturnValue == Int(41)));     // True
+
+var edge = two.Field(2, "Value", Int(int.MaxValue));
+var choices = new HeapAlternatives(edge, [[Ref(1), Ref(1)], [Ref(2), Ref(1)]]);
+var q = step.InferPrecondition(HeapProperty.NoException, choices, field);
+if (!q.Complete) { Console.WriteLine(q.Reason); return; }
+Console.WriteLine(q.All.Count);                         // 0
+Console.WriteLine(q.Any.Count);                         // 4294967295
+if (q.Counterexample is { } bad)
+    Console.WriteLine(bad.Replay(step).Exception);        // OverflowException
+```
+
+どの更新と戻り値が同時に起きたかは `Cases` で確認する。`Reads` と `Writes` は例外や証明した循環も含め、外部の場所にアクセスする実行がどれだけあるかを返す。`PostValues` は終了時の整数値を集める。`HeapOutcome.Threw` を指定すると例外終了だけに絞れる。空集合は該当する出口がない場合、null は値が得られない場合。
+
+後半は第1の箱の値を Int32 の全域で動かす。第2の組は必ず桁あふれするので、全候補で例外が起きない `All` は空。第1の組は最大値以外で成功するので、少なくとも一つの候補で成功する `Any` は最大値を除く全域。`Witness` は成立例、`Counterexample` は不成立例で、両方に元の候補番号と具体値が付く。`step.SubstitutionCondition(other, choices, field, Observe.Exception)` で同じ組同士の例外型を比較できる。一つでも未確認なら集合全体の結論は出さない。
+
 ## 循環と解析の打切りを区別する
 
 次の探索を別のコンパイルに含める。リンクが null なら戻る。自分に戻るリンクでは、呼出しスタックの資源上限を除いた逐次モデルで同じ読取りを繰り返す。実際の CLR ではスタックを使い切る可能性がある。

@@ -10,6 +10,7 @@ if (args is ["--heap-arrays", var arrayImage])
 if (args is ["--heap-conditions"])
 {
     HeapConditionChecks.Run(export: true);
+    HeapQuantifierChecks.Run(export: true);
     return;
 }
 if (args is ["--predicates", var finite, var sdkDirectory])
@@ -96,6 +97,8 @@ HeapChecks.Run();
 HeapRecursionChecks.Run();
 HeapLoopChecks.Run();
 HeapConditionChecks.Run();
+HeapAlternativeChecks.Run();
+HeapQuantifierChecks.Run();
 WordChecks.Run();
 WordSessions.Run();
 WordProofChecks.Run();

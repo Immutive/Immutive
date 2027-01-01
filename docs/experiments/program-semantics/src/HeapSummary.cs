@@ -26,10 +26,10 @@ public sealed partial class HeapSummary : ISemanticSummary
     internal int Depth { get; }
     internal HeapBody? Body { get; }
     internal ImmutableDictionary<int, HeapSummary> Calls { get; } = ImmutableDictionary<int, HeapSummary>.Empty;
-    private readonly AnalysisOptions options;
+    internal AnalysisOptions Options { get; }
 
     internal HeapSummary(string method, HeapModel model, string reason, AnalysisOptions options) =>
-        (Method, Model, Reason, this.options) = (method, model, reason, options);
+        (Method, Model, Reason, Options) = (method, model, reason, options);
 
     internal HeapSummary(HeapBody body, bool il, Dictionary<int, HeapSummary> calls, AnalysisOptions options)
     {
@@ -39,7 +39,7 @@ public sealed partial class HeapSummary : ISemanticSummary
         Body = body;
         Method = body.Key;
         Parameters = [.. body.Parameters];
-        this.options = options;
+        Options = options;
         Calls = calls.ToImmutableDictionary();
         Model = il ? HeapModel.ImplementationIL : calls.Values.Any(c => c.Model != HeapModel.CSharp)
             ? HeapModel.Mixed : HeapModel.CSharp;
@@ -49,7 +49,7 @@ public sealed partial class HeapSummary : ISemanticSummary
     }
 
     public HeapResult Evaluate(HeapState state, params HeapValue[] arguments) =>
-        Evaluate(state, arguments, options);
+        Evaluate(state, arguments, Options);
 
     public HeapResult Evaluate(HeapState state, HeapValue[] arguments, AnalysisOptions options,
         CancellationToken token = default) =>
