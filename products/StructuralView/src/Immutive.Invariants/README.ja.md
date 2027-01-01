@@ -12,15 +12,15 @@
 
 ## モデルのプロジェクトに導入する
 
-[GitHub Release 1.6.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.6.0) から `Immutive.Invariants.1.6.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
+[GitHub Release 1.7.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.7.0) から `Immutive.Invariants.1.7.0.nupkg` をダウンロードします。自分で作る場合は、`products/StructuralView` で `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` を実行し、以下の版番号を作成した版に合わせます。
 
-**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.6.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
+**他のパッケージ、取得元の割り当て、中央バージョン管理を使わない新規プロジェクト。** プロジェクト直下の `./packages` にファイルを置き、プロジェクトで `dotnet package add Immutive.Invariants --version 1.7.0 --source ./packages` を実行します。この指定は今回だけ有効です。再復元には `dotnet restore --source ./packages` を使います。
 
 **既存のプロジェクトや複数の取得元を使う場合。** 既存の取得元と割り当てを残します。`--source` でフォルダーを一つだけ指定すると、その復元では設定済みの取得元が使われず、他のパッケージを取得できない場合があります。
 
 1. このパッケージだけを置く信頼できるフォルダーを用意します。ここではリポジトリの `NuGet.Config` と同じ階層の `./packages` にファイルを置き、`packageSources` に `<add key="invariants" value="./packages" />` を追加します。この節に `<clear />` があれば、その後に追加します。それより前の取得元は消去されます。
 2. Package Source Mapping が有効なら、`packageSourceMapping` に `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` を追加します。この節でも `<clear />` があれば、その後に追加します。両方で同じ未使用のキーを使います。この ID だけを割り当て、既存の依存は元の許可済みの取得元から復元します。中央管理で複数の取得元を使い、割り当てがない場合は `NU1507` が発生することがあります。その場合も割り当てを設定し、既存の直接・推移依存を含めて承認済みの取得元に対応付けます。ほかの取得元にも同じ ID が明示されている場合は、どこから復元するかを先に確認してください。
-3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.6.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.6.0" />` だけを追加します。
+3. 中央バージョン管理を使う場合は、適用される `Directory.Packages.props` の `ItemGroup` に `<PackageVersion Include="Immutive.Invariants" Version="1.7.0" />`、モデルを定義する `.csproj` の `ItemGroup` にだけ `<PackageReference Include="Immutive.Invariants" />` を追加します。登録済みなら、その版に合うファイルを使います。中央管理を使わない場合は、モデルのプロジェクトに `<PackageReference Include="Immutive.Invariants" Version="1.7.0" />` だけを追加します。
 4. モデルのプロジェクトで `--source` を付けずに `dotnet restore` を実行します。再復元に備え、ビルド環境にも同じフォルダーとファイルを用意します。`NU1100` に Package Source Mapping と表示されたら、対象フレームワークを変更する前に、表示された ID、取得元のキーとフォルダーを確認します。割り当てを直して再実行します。
 
 ## 生成されたファクトリを試す
@@ -103,7 +103,7 @@ StructuralView ではモデルの `[StructureDisplayResource(typeof(Text))]` で
 
 ## 希望に最も近い受注可能な数量を探す
 
-**1.1.0 以降で使えます。** 入手した `Immutive.Invariants.1.6.0.nupkg` か、上の手順でビルドしたファイルを使います。バージョンの集中管理やソースのマッピングがない新しいコンソールプロジェクトでは、ファイルを `./packages` に置いて `dotnet package add Immutive.Invariants --version 1.6.0 --source ./packages` を実行します。既存プロジェクトでは上の導入手順で版を `1.6.0` に読み替えます。コンソールプロジェクトの `Program.cs` を次のコードに置き換えてください。
+**1.1.0 以降で使えます。** 入手した `Immutive.Invariants.1.7.0.nupkg` か、上の手順でビルドしたファイルを使います。バージョンの集中管理やソースのマッピングがない新しいコンソールプロジェクトでは、ファイルを `./packages` に置いて `dotnet package add Immutive.Invariants --version 1.7.0 --source ./packages` を実行します。既存プロジェクトでは上の導入手順で版を `1.7.0` に読み替えます。コンソールプロジェクトの `Program.cs` を次のコードに置き換えてください。
 
 希望は 41 個、在庫は 40 個、単価は 395 円、予算は 15,548 円です。3 個単位で販売します。受注時の判定と同じ規則を使い、受注画面で希望に最も近い数量を提案できます。
 
@@ -280,7 +280,7 @@ public sealed partial class QueueLimits
 **信頼できるビルドと架空のデータを使ってください。** ツールは同じプロセスの権限でコードを実行し、入力や違反を表示します。決定的で副作用のない規則を使い、記録用ビルドや本番環境での実行は避けてください。探索件数の上限は1回の呼び出し時間を制限しません。
 
 1. 受注の例を `Orders` という .NET 10 コンソールプロジェクトで `dotnet build -c Release` します。プロジェクト名が違う場合は次の DLL 名を置き換えてください。
-2. 1.6.0 の nupkg を ZIP として開き、`tools/CompareInvariants.cs.txt` をディレクトリごと取り出します。モデルの実行に必要な依存ファイルは DLL と同じ場所に残します。
+2. 1.7.0 の nupkg を ZIP として開き、`tools/CompareInvariants.cs.txt` をディレクトリごと取り出します。モデルの実行に必要な依存ファイルは DLL と同じ場所に残します。
 3. プロジェクトのディレクトリで、モデルに対応した .NET SDK 10 以降を使って実行します。アプリの起動やモデルの書き換えは不要です。
 
 ```sh
@@ -299,7 +299,7 @@ dotnet run --file tools/CompareInvariants.cs.txt -- --analyze bin/Release/net10.
 
 在庫40個がすべて予約済みのとき、0〜100個の範囲で新たに受注できる数量はあるでしょうか。Invariants 1.6.0 では、どの数量も受けられない理由と、予約が1個減ったときに受けられる数量を確認できます。
 
-`Orders` という名前の .NET 10 コンソールプロジェクトに [1.6.0 を導入](#モデルのプロジェクトに導入する)し、`Orders.csproj` と同じディレクトリに次の `Allocation.cs` を追加します。`Program.cs` はそのまま残します。
+`Orders` という名前の .NET 10 コンソールプロジェクトに [1.7.0 を導入](#モデルのプロジェクトに導入する)し、`Orders.csproj` と同じディレクトリに次の `Allocation.cs` を追加します。`Program.cs` はそのまま残します。
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -317,7 +317,7 @@ public sealed partial class Allocation
 }
 ```
 
-1.6.0 のパッケージから `tools/CompareInvariants.cs.txt` をディレクトリごとプロジェクトに取り出します。**入力記録を有効にしていない信頼済みのビルドと架空のデータだけを使ってください。** ツールは規則と生成ファクトリを実行し、入力を表示します。規則は同じ入力で常に同じ結果を返し、副作用のないものにします。プロジェクトのディレクトリで .NET SDK 10 以降を使って実行します。
+1.7.0 のパッケージから `tools/CompareInvariants.cs.txt` をディレクトリごとプロジェクトに取り出します。**入力記録を有効にしていない信頼済みのビルドと架空のデータだけを使ってください。** ツールは規則と生成ファクトリを実行し、入力を表示します。規則は同じ入力で常に同じ結果を返し、副作用のないものにします。プロジェクトのディレクトリで .NET SDK 10 以降を使って実行します。
 
 ```sh
 dotnet build Orders.csproj -c Release
@@ -338,6 +338,63 @@ dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/
 - 既定では、表示された組合せからどの規則を1件外しても残りが成立します。より少ない規則で矛盾する別の組合せがあるかもしれません。`--minimum` は少ない件数の組合せも調べ、規則数が最も少ないものを1組返します。調べる組合せは指数的に増える場合があります。
 - ツールは探索範囲を分割し、成立しない領域をまとめて除外します。`--limit N` は矛盾の確認も含めて調べる領域数の上限で、既定は 4,096 です。完了前の上限到達、非対応のコード、エラー、再実行時の不一致では終了値は 2 となり、成立するかは未確定です。
 - 通常の C# ビルドで、入力は null 非許容の `int` が最大64項目、規則は最大128件です。コンパイル後の命令を規則メソッドごとに最大512バイトまで読み取ります。引数と定数の読み込み、符号付き比較、等値判定、あふれると折り返す32ビットの加減算に対応します。分岐、他のメソッドの呼び出し、`checked` 演算がある場合は、範囲を絞って [`--analyze`](#成立範囲と変更の影響を調べる) を試してください。
+
+## 2倉庫の出荷数を Z3 で調べる
+
+2倉庫で合わせて1,000,000,001個の注文が入り、契約上の出荷上限は合計10億個です。倉庫ごとの配分は約10の18乗通りあります。1.7.0 では、標準探索が途中で止まったとき、同じビルドのまま Z3 で矛盾する規則を絞り込めます。
+
+[前の例](#成立例か矛盾する規則を探す)の `Orders` に、次の `Split.cs` を追加します。`A` と `B` は各倉庫の出荷数、`Demand` は必要数です。
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using Immutive.Invariants;
+
+[GenerateInvariantFactory]
+public sealed partial class Split
+{
+    [Range(0, 1_000_000_000)] public int A { get; }
+    [Range(0, 1_000_000_000)] public int B { get; }
+    public int Demand { get; }
+
+    [Invariant(nameof(A), nameof(B), nameof(Demand))]
+    private static bool Requested(int a, int b, int demand) => a + b >= demand;
+
+    [Invariant(nameof(A), nameof(B))]
+    private static bool Available(int a, int b) => a + b <= 1_000_000_000;
+}
+```
+
+```sh
+dotnet build Orders.csproj -c Release
+dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/Orders.dll Split A=0..1000000000 B=0..1000000000 Demand=1000000001 --minimum
+```
+
+既定の4,096区画で探索が打ち切られ、終了値は 2 です。合計に対する2つの条件を個別に見ると、それぞれが成立し得る区画が多く残ります。
+
+**Z3 を使うときだけ**、[公式 Z3 4.15.4](https://github.com/Z3Prover/z3/releases/tag/z3-4.15.4) の対応する ZIP を取得して展開します。次はホームディレクトリに展開した例です。Windows では付属の DLL を実行ファイルと一緒に残します。
+
+| 検査環境 | ZIP | シェル変数の設定（Linux は sh、Windows は PowerShell） |
+| --- | --- | --- |
+| Linux x64 | `z3-4.15.4-x64-glibc-2.39.zip` | `Z3="$HOME/z3-4.15.4-x64-glibc-2.39/bin/z3"` |
+| Windows x64 | `z3-4.15.4-x64-win.zip` | `$Z3 = "$HOME/z3-4.15.4-x64-win/bin/z3.exe"` |
+
+Z3 は [MIT ライセンス](https://github.com/Z3Prover/z3/blob/z3-4.15.4/LICENSE.txt) です。パッケージに Z3 本体は含まれません。ほかの版、macOS、Arm64 での動作は未確認です。Invariants 本体、生成器、通常のビルドや標準探索は Z3 を取得・起動しません。
+
+```sh
+dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/Orders.dll Split A=0..1000000000 B=0..1000000000 Demand=1000000001 --minimum --z3 "$Z3"
+```
+
+終了値 1 で `Conflict: Requested, Available` が得られます。`Without Requested` は合計10億個以下、`Without Available` は合計1,000,000,001個以上の例です。必要数だけを1個減らして再実行します。
+
+```sh
+dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/Orders.dll Split A=0..1000000000 B=0..1000000000 Demand=1000000000 --minimum --z3 "$Z3"
+```
+
+今度は終了値 0 で、`Witness` に合計10億個になる配分が1組表示されます。配分は一意ではありません。
+
+- `--z3` は `--solve` 専用です。信頼済みの実行ファイルを絶対パスで指定します。対応する整数式と入力範囲がローカルの子プロセスに標準入力で渡ります。C# の規則を別の言語で書き直す必要はありません。対応命令と最小性の意味は標準探索と同じです。
+- `--z3` 使用時の `--limit` は全体の問い合わせ回数（既定4,096回）です。部分集合の検査も含め、問い合わせごとにプロセスを起動します。`--timeout-ms` は全体の探索時間の予算（既定30,000ミリ秒）です。OS の処理やアプリの実行を指定時間で必ず停止する保証はありません。
+- 成立例は元の規則と生成ファクトリで再検査します。解なしの判定は Z3 を信頼します。実行ファイルの欠落、`unknown`、不正な応答、異常終了、予算超過では終了値 2 で未確定です。実行ファイルと入力を確認し、必要なら範囲を絞るか、`--z3` と `--timeout-ms` を外して標準探索で調べてください。
 
 ## 変更前後の規則を比較する
 

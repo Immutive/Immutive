@@ -87,6 +87,9 @@ jobs:
         env:
           DIGEST: ${{ needs.pack.outputs.digest }}
         run: python eng/release_handoff.py verify
+      - name: Exercise the packaged Invariants tool with Z3
+        if: startsWith(inputs.tag || github.ref_name, 'invariants/v')
+        run: python products/Invariants/eng/z3_check.py --release-packages "${{ runner.temp }}/release/packages"
   sv-quality:
     needs: pack
     if: &uses-sv startsWith(inputs.tag || github.ref_name, 'structuralview/v') || startsWith(inputs.tag || github.ref_name, 'invariants/v')

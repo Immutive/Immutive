@@ -284,6 +284,7 @@ dotnet run --project tests/DisplayContracts -c Release -f net10.0
 - [`SameInput`](../src/StructuralView.Validation/RuleCache.cs) は、スキーマが編集として受け入れた値を規則から区別できるかを判定します。下書きと構築後で同じ日時の警告は保存先が拒否しても 1 件です。同じ瞬間でオフセットが変わった場合や同じ ticks で `Kind` が変わった場合は[再判定します](../tests/InvariantsEditingContracts/Program.cs)。
 - [配布物での検査](../eng/verify_invariants.py)では単独導入と Editing 経由の導入を分けて、型内の直接構築、書き換え、未対応の検証を拒否します。生成ファクトリは Reflection を使いません。スキーマ経由の検証には、規則、属性、文字列の null 許容情報が必要です。Native AOT では[整数の項目間規則](../tests/StructuralView.AotSmoke/GuardedRange.cs)と[配送の確定](../tests/InvariantsEditingContracts/Consignment.cs)を検査します。
 - [任意の開発ツール](../tests/InvariantsContracts/compare.py)は規則を二重に管理せずに済むよう、信頼済みのビルドから単純な整数規則を読み取ります。範囲を限定してファクトリで列挙する方法と、区間演算で確実に不成立の領域を除く方法があります。探索条件を固定したまま宣言を外して矛盾を調べ、非対応の命令や探索の中断時には未確定とします。集計と確定判断はアプリが担います。
+- [Z3 を使う検査](../tests/InvariantsContracts/z3.py)でも同じ整数規則を読み、加減算の折り返しと符号付き比較を32ビットのビットベクトルで再現します。ネイティブライブラリを組み込まずに済むよう、指定された外部プロセスと標準入出力で通信します。成立例を生成ファクトリで照合し、[応答や終了状態の異常](../tests/InvariantsContracts/z3_failures.py)は未確定とします。
 
 [例 50](../site/Scenarios/Case50.cs) で、終了を 20 に固定して開始を 7 から 33 に変えます。開始の値はどちらも許容範囲内です。33 にすると前後関係の制約に違反し、1 件のエラーに開始と終了の両方が表示されます。
 
