@@ -367,6 +367,32 @@ Console.WriteLine(name.Evaluate(input, Ref(1)).ReturnValue == Ref(2)); // True
 
 指定できるのは、許可を宣言した側と受ける側の両方が無署名で単純名が一致する場合か、単純名と完全な公開鍵が一致する場合。許可は private に及ばない。実装の信頼性や初期化成功を解析からは保証しない。[照合の範囲と検査](heap.ja.md#内部型とアクセス許可)
 
+## 抽象型のフィールドで具体的な物体を追う
+
+同じ二つの実装 DLL で `QualifiedNameSyntax.Right` を調べる。戻りの宣言型は抽象クラス `SimpleNameSyntax`。ここでは格納された参照が具体的な `IdentifierNameSyntax` を指す。点評価に必要な型を `runtimeTypes` で指定する。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: csharp, heapDependency: common);
+const string ns = "Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax.";
+const string owner = ns + "QualifiedNameSyntax";
+const string leaf = ns + "IdentifierNameSyntax";
+var right = il.AnalyzeHeapAssumingInitializedTypes(
+    $"{owner}.get_Right(this {owner})", runtimeTypes: [leaf]);
+if (!right.Complete) { Console.WriteLine(right.Reason); return; }
+foreach (var type in right.RequiredInitializations)
+    Console.WriteLine(type.TypeName);
+
+var state = new HeapState().Object(1, owner).Object(2, leaf).Field(1, "right", Ref(2));
+var point = right.Evaluate(state, Ref(1));
+if (!point.Complete) { Console.WriteLine(point.Reason); return; }
+Console.WriteLine(point.ReturnValue == Ref(2)); // True
+```
+
+表示された型が正常に初期化済みの状態を仮定する。追加するのは呼出し側の実装に定義された具象クラス。利用可能な型の根拠が増え、他の型を排除する条件は付かない。追加した型や基底型にも初期化の前提が要ることがある。型情報不足は未確認のまま。`AnalyzeHeapOn` の受け手は引き続き指定した実行時型に限る。[検査と再利用の範囲](heap.ja.md#実行時型の根拠を追加する)
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。

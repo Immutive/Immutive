@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
@@ -55,6 +56,28 @@ internal sealed partial class IlModule
         return Reader(md, pe, token, null, charge, null, dependency, other, null).ReceiverChain(selected, typeName);
     }
 
+    // Extra types supply evidence only, never a closed list of possible
+    // runtime classes. Check the complete chain in the same pair of images.
+    internal HeapClass[] ResolveHeapTypes(ImmutableArray<string> names, CancellationToken token,
+        Action<int> charge, IlModule? dependency, string? initializedType, HashSet<TypeInitialization>? premises)
+    {
+        using var pe = new PEReader(image);
+        var md = pe.GetMetadataReader();
+        using var other = dependency == null ? null : new PEReader(dependency.image);
+        var reader = Reader(md, pe, token, initializedType, charge, premises, dependency, other, null);
+        foreach (string name in names)
+        {
+            charge(1);
+            if (string.IsNullOrEmpty(name)) throw new Unsupported("Expected a runtime class name");
+            var selected = FindHeapType(name, charge);
+            if (selected.IsNil || md.GetTypeDefinition(selected).Attributes.HasFlag(TypeAttributes.Abstract) ||
+                !HeapReader.ReceiverType(md, selected, name))
+                throw new Unsupported($"Expected a concrete class in the primary implementation: {name}");
+            reader.Class(selected, name);
+        }
+        return [.. reader.Schema()];
+    }
+
     // The primary reader may import definitions. A dependency reader cannot
     // follow another image and must check for aliases with the primary schema.
     private sealed partial class HeapReader(IlModule imageOwner, MetadataReader md, PEReader pe, CancellationToken token,
@@ -97,7 +120,7 @@ internal sealed partial class IlModule
                 Instance: instance, Classes: [.. Schema()]);
         }
 
-        private IEnumerable<HeapClass> Schema()
+        internal IEnumerable<HeapClass> Schema()
         {
             foreach (var (handle, type) in classes)
                 if (!md.GetTypeDefinition(handle).Attributes.HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed))

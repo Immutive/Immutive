@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -54,7 +55,7 @@ public sealed partial class HeapSummary : ISemanticSummary
         (Method, Model, Reason, Options) = (method, model, reason, options);
 
     internal HeapSummary(HeapBody body, bool il, Dictionary<int, HeapSummary> calls, AnalysisOptions options,
-        IEnumerable<TypeInitialization> initializations, string? implementationVersion, Action<int> charge, HeapClass[]? receiver = null)
+        IEnumerable<TypeInitialization> initializations, string? implementationVersion, Action<int> charge)
     {
         // Premises flow from callee to caller. Never mutate a cached child
         // with the assumptions of an unrelated caller or sibling.
@@ -82,30 +83,55 @@ public sealed partial class HeapSummary : ISemanticSummary
         foreach (var initialization in RequiredInitializations)
             dependencies.Add(new(initialization.TypeName + ".cctor", initialization.Version, EvidenceKind.AssumedInitialization));
         foreach (var callee in calls.Values) dependencies.UnionWith(callee.Dependencies);
+        var schema = ImmutableDictionary.CreateBuilder<string, HeapClass>();
+        if (body.Classes != null)
+            foreach (var type in body.Classes) Include(type, schema, dependencies, charge);
+        foreach (var child in calls.Values)
+            foreach (var type in child.Classes.Values) Include(type, schema, dependencies, charge);
+        Classes = schema.ToImmutable();
+        Dependencies = [.. dependencies];
+    }
+
+    // A client view shares the immutable body and callees. Adding class
+    // evidence must not re-expand the transitive dependencies of every call.
+    internal HeapSummary(HeapSummary entry, string version, HeapClass[]? receiver, HeapClass[]? additional,
+        HashSet<TypeInitialization>? required, Action<int> charge)
+    {
+        Body = entry.Body;
+        Method = entry.Method;
+        Model = entry.Model;
+        Options = entry.Options;
+        Calls = entry.Calls;
+        Depth = entry.Depth;
+        Recursive = entry.Recursive;
+        Parameters = entry.Parameters;
+        RequiredInitializations = required == null ? entry.RequiredInitializations :
+            [.. required.OrderBy(t => t.TypeName, StringComparer.Ordinal)];
+        var dependencies = entry.Dependencies.ToHashSet();
+        foreach (var initialization in RequiredInitializations)
+            dependencies.Add(new(initialization.TypeName + ".cctor", initialization.Version, EvidenceKind.AssumedInitialization));
+        var schema = entry.Classes.ToBuilder();
         if (receiver != null)
         {
             RuntimeReceiverType = receiver[0].Name;
-            dependencies.Add(new(RuntimeReceiverType, implementationVersion!, EvidenceKind.ImplementationType));
+            dependencies.Add(new(RuntimeReceiverType, version, EvidenceKind.ImplementationType));
+            foreach (var type in receiver) Include(type, schema, dependencies, charge);
         }
-
-        var schema = ImmutableDictionary.CreateBuilder<string, HeapClass>();
-        void Include(HeapClass type)
-        {
-            charge(1);
-            if (schema.TryGetValue(type.Name, out var prior) && prior != type)
-                throw new Unsupported($"Conflicting class declarations for {type.Name}");
-            if (type.ImportedVersion != null)
-                dependencies.Add(new(type.Name, type.ImportedVersion, EvidenceKind.ImplementationType));
-            schema[type.Name] = type;
-        }
-        if (receiver != null)
-            foreach (var type in receiver) Include(type);
-        if (body.Classes != null)
-            foreach (var type in body.Classes) Include(type);
-        foreach (var child in calls.Values)
-            foreach (var type in child.Classes.Values) Include(type);
+        if (additional != null)
+            foreach (var type in additional) Include(type, schema, dependencies, charge, version);
         Classes = schema.ToImmutable();
         Dependencies = [.. dependencies];
+    }
+
+    private static void Include(HeapClass type, ImmutableDictionary<string, HeapClass>.Builder schema,
+        HashSet<Dependency> dependencies, Action<int> charge, string? primaryVersion = null)
+    {
+        charge(1);
+        if (schema.TryGetValue(type.Name, out var prior) && prior != type)
+            throw new Unsupported($"Conflicting class declarations for {type.Name}");
+        if ((type.ImportedVersion ?? primaryVersion) is { } version)
+            dependencies.Add(new(type.Name, version, EvidenceKind.ImplementationType));
+        schema[type.Name] = type;
     }
 
     public HeapResult Evaluate(HeapState state, params HeapValue[] arguments) =>
@@ -164,30 +190,55 @@ public sealed partial class AnalysisSession
 
     /// <summary>Analyze a unique name or an exact signature such as N.C.F(N.Box,int[],ref int).</summary>
     public HeapSummary AnalyzeHeap(string method, CancellationToken cancellationToken = default) =>
-        LinkHeap(method, afterInitialization: false, cancellationToken);
+        AnalyzeHeap(method, default, cancellationToken);
+
+    /// <summary>Supply extra concrete primary-image classes for point queries in IL-only sessions.
+    /// The list provides evidence and does not restrict possible values.</summary>
+    [OverloadResolutionPriority(-1)]
+    public HeapSummary AnalyzeHeap(string method, ImmutableArray<string> runtimeTypes,
+        CancellationToken cancellationToken = default) =>
+        LinkHeap(method, afterInitialization: false, cancellationToken, runtimeTypes);
 
     /// <summary>IL only. Assume successful initialization of the entry type
     /// before the supplied state. Other types and module initializers are not covered.</summary>
     public HeapSummary AnalyzeHeapAfterInitialization(string method, CancellationToken cancellationToken = default) =>
-        LinkHeap(method, afterInitialization: true, cancellationToken);
+        AnalyzeHeapAfterInitialization(method, default, cancellationToken);
+
+    /// <summary>Include additional runtime classes under the same entry-only premise.</summary>
+    [OverloadResolutionPriority(-1)]
+    public HeapSummary AnalyzeHeapAfterInitialization(string method, ImmutableArray<string> runtimeTypes,
+        CancellationToken cancellationToken = default) =>
+        LinkHeap(method, afterInitialization: true, cancellationToken, runtimeTypes);
 
     /// <summary>Implementation IL only. Infer a conservative set of types that
     /// must be assumed initialized before entry. Check RequiredInitializations
     /// before using the transformer. A successful translation does not show that
     /// these initializers terminate, succeed or can all have completed together.</summary>
     public HeapSummary AnalyzeHeapAssumingInitializedTypes(string method, CancellationToken cancellationToken = default) =>
-        LinkHeap(method, afterInitialization: false, cancellationToken, collect: true);
+        AnalyzeHeapAssumingInitializedTypes(method, default, cancellationToken);
+
+    /// <summary>Include runtime classes and collect prerequisites for their full base chains.</summary>
+    [OverloadResolutionPriority(-1)]
+    public HeapSummary AnalyzeHeapAssumingInitializedTypes(string method, ImmutableArray<string> runtimeTypes,
+        CancellationToken cancellationToken = default) =>
+        LinkHeap(method, afterInitialization: false, cancellationToken, runtimeTypes, collect: true);
 
     /// <summary>Apply a nonvirtual IL declaration to one exact runtime class.
     /// The selector names the declaring class. A null invocation still faults.</summary>
-    public HeapSummary AnalyzeHeapOn(string method, string receiverType, CancellationToken cancellationToken = default)
+    public HeapSummary AnalyzeHeapOn(string method, string receiverType, CancellationToken cancellationToken = default) =>
+        AnalyzeHeapOn(method, receiverType, default, cancellationToken);
+
+    /// <summary>Include runtime classes while retaining the exact receiver check.</summary>
+    [OverloadResolutionPriority(-1)]
+    public HeapSummary AnalyzeHeapOn(string method, string receiverType, ImmutableArray<string> runtimeTypes,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(receiverType);
-        return LinkHeap(method, false, cancellationToken, receiverType: receiverType);
+        return LinkHeap(method, false, cancellationToken, runtimeTypes, receiverType: receiverType);
     }
 
     private HeapSummary LinkHeap(string method, bool afterInitialization, CancellationToken cancellationToken,
-        bool collect = false, string? receiverType = null)
+        ImmutableArray<string> runtimeTypes, bool collect = false, string? receiverType = null)
     {
         ArgumentNullException.ThrowIfNull(method);
         var budget = new AnalysisBudget(options, cancellationToken);
@@ -312,28 +363,34 @@ public sealed partial class AnalysisSession
                     throw new Unsupported("Expected an IL-only session for a type initialization assumption");
                 assumption = new(module.Identity, HeapKey.Parse(method).Owner, module.Version);
             }
-            if (receiverType != null && (source != null || module == null))
-                throw new Unsupported("Expected an IL-only session for a runtime receiver");
+            bool more = !runtimeTypes.IsDefaultOrEmpty;
+            if ((receiverType != null || more) && (source != null || module == null))
+                throw new Unsupported("Expected an IL-only session for runtime type evidence");
             var entry = Visit(method, source == null);
+
+            // Check the receiver against its own chain, before adding other
+            // types. A sibling can never justify the selected receiver.
+            HeapClass[]? chain = null;
             if (receiverType != null)
             {
                 if (!entry.IsInstance) throw new Unsupported("Expected an instance method");
-                var chain = module!.ResolveHeapReceiver(receiverType, cancellationToken, Charge, heapDependency);
+                chain = module!.ResolveHeapReceiver(receiverType, cancellationToken, Charge, heapDependency);
                 if (!chain.Any(t => t.Name == entry.Parameters[0]))
                     throw new Unsupported($"Receiver {receiverType} does not inherit {entry.Parameters[0]}");
-                // Keep the linked transformer in the cache free of restrictions
-                // from individual clients, including the selected receiver.
-                Charge(entry.Dependencies.Length);
-                var bound = new HeapSummary(entry.Body!, true, entry.Calls.ToDictionary(), options,
-                    entry.RequiredInitializations, module.Version, Charge, chain);
-                Charge(0);
-                return bound;
             }
-            // An abstract owner may supply a nonvirtual callee on a derived
-            // object. A hit in the callee cache still needs this entry check.
-            if (entry.IsInstance && entry.Classes.GetValueOrDefault(entry.Parameters[0])?.Abstract == true)
+            else if (entry.IsInstance && entry.Classes.GetValueOrDefault(entry.Parameters[0])?.Abstract == true)
                 throw new Unsupported($"{method}: abstract receiver requires a subtype model");
-            return entry;
+            if (!more && chain == null) return entry;
+
+            // Derive a query-specific view. Keep both the declaration and
+            // every cached callee free of this client's evidence and premises.
+            Charge(entry.Dependencies.Length);
+            var required = collect ? entry.RequiredInitializations.ToHashSet() : null;
+            var extra = more ? module!.ResolveHeapTypes(runtimeTypes, cancellationToken, Charge,
+                heapDependency, assumption?.TypeName, required) : null;
+            var bound = new HeapSummary(entry, module!.Version, chain, extra, required, Charge);
+            Charge(0);
+            return bound;
         }
         catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException)
         {

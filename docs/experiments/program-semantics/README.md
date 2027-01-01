@@ -367,6 +367,32 @@ Console.WriteLine(name.Evaluate(input, Ref(1)).ReturnValue == Ref(2)); // True
 
 The grant must specify the simple name for two unsigned images or the simple name and full public key of the caller. Private members stay inaccessible. Trust in the input images and successful initialization remain assumptions. [Supported forms and checks](heap.ja.md#内部型とアクセス許可)
 
+## Follow an object stored through an abstract type
+
+Use the same two DLLs to inspect `QualifiedNameSyntax.Right`. The declared return type is the abstract class `SimpleNameSyntax`. In this input the stored reference points to an `IdentifierNameSyntax`. Supply the concrete class needed for point evaluation through `runtimeTypes`.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: csharp, heapDependency: common);
+const string ns = "Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax.";
+const string owner = ns + "QualifiedNameSyntax";
+const string leaf = ns + "IdentifierNameSyntax";
+var right = il.AnalyzeHeapAssumingInitializedTypes(
+    $"{owner}.get_Right(this {owner})", runtimeTypes: [leaf]);
+if (!right.Complete) { Console.WriteLine(right.Reason); return; }
+foreach (var type in right.RequiredInitializations)
+    Console.WriteLine(type.TypeName);
+
+var state = new HeapState().Object(1, owner).Object(2, leaf).Field(1, "right", Ref(2));
+var point = right.Evaluate(state, Ref(1));
+if (!point.Complete) { Console.WriteLine(point.Reason); return; }
+Console.WriteLine(point.ReturnValue == Ref(2)); // True
+```
+
+Assume successful initialization of the printed types. Specify extra concrete classes from the primary implementation. This supplies type evidence without excluding other objects. Extra classes and their ancestors can introduce more initialization premises. Missing evidence leaves a query unresolved. The exact receiver restriction of `AnalyzeHeapOn` still applies. [Checks and reuse](heap.ja.md#実行時型の根拠を追加する)
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.

@@ -28,7 +28,7 @@ internal sealed class HeapReadScope
 
     // Independent decoder for the observed SDK bodies. Compare the
     // physical FieldDefs and offsets with both the path and each prefix.
-    internal static int Getter(MetadataReader md, MethodBodyBlock body, HeapSummary method)
+    internal static IReadOnlyList<HeapField> Getter(MetadataReader md, MethodBodyBlock body, HeapSummary method)
     {
         var answer = method.AnalyzeReadPaths();
         var il = body.GetILReader();
@@ -55,6 +55,6 @@ internal sealed class HeapReadScope
         }
         if (il.ReadByte() != 0x2A || il.RemainingBytes != 0 || !answer.ReturnPath.Fields.SequenceEqual(fields))
             throw new InvalidOperationException("Expected final field: " + method.Method);
-        return fields.Count;
+        return fields;
     }
 }
