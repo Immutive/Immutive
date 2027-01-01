@@ -8,6 +8,7 @@ if (args is ["--heap-images", var callerImage, var dependencyImage])
     var library = File.ReadAllBytes(dependencyImage);
     HeapImageSdkChecks.CheckSdk(primaryBytes, library);
     HeapFriendSdkChecks.CheckSdk(primaryBytes, library);
+    HeapRuntimeSdkChecks.CheckSdk(primaryBytes, library);
     return;
 }
 
@@ -133,6 +134,7 @@ HeapCastChecks.Run();
 HeapImageChecks.Run();
 HeapFriendChecks.Run();
 HeapReadChecks.Run();
+HeapRuntimeChecks.Run();
 HeapQuantifierChecks.Run();
 HeapComparisonChecks.Run();
 HeapFreshConditionChecks.Run();

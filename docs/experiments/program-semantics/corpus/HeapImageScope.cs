@@ -49,6 +49,7 @@ internal sealed class HeapImageScope
     internal static void Getters(MetadataReader md, PEReader pe, AnalysisSession alone, AnalysisSession pair, string version)
     {
         const string ns = "Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax";
+        var types = new HeapRuntimeScope(md, ns);
         int count = 0, single = 0, ordinary = 0, assumed = 0, green = 0;
         int reads = 0, writes = 0, escapes = 0, nested = 0;
         foreach (var handle in md.TypeDefinitions)
@@ -76,7 +77,9 @@ internal sealed class HeapImageScope
                 else assumed++;
                 if (result.Dependencies.Contains(new("Microsoft.CodeAnalysis.GreenNode", Library,
                     EvidenceKind.ImplementationType))) green++;
-                if (HeapReadScope.Getter(md, pe.GetMethodBody(method.RelativeVirtualAddress), result) == 2) nested++;
+                var fields = HeapReadScope.Getter(md, pe.GetMethodBody(method.RelativeVirtualAddress), result);
+                if (fields.Count == 2) nested++;
+                types.Check(pair, result, version, fields);
                 var effects = result.AnalyzeEffects();
                 if (result.DefinitionToken != token || !result.Dependencies.Contains(new(key, version, EvidenceKind.IL)) ||
                     first.Complete != result.RequiredInitializations.IsEmpty ||
@@ -89,6 +92,7 @@ internal sealed class HeapImageScope
                 if (effects.NoEscape == Verdict.Proved) escapes++;
             }
         }
+        types.Report();
         Console.Error.WriteLine($"getters={count}\talone={single}\tdefault={ordinary}\tconditional={assumed}\t" +
             $"green={green}\tno-read={reads}\tno-write={writes}\tno-escape={escapes}\ttwo-reads={nested}");
         if (nested != 4 || (count, single, ordinary, assumed, green, reads, writes, escapes) != (701, 5, 0, 605, 599, 0, 605, 605))
