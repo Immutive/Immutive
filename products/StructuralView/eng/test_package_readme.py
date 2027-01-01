@@ -8,7 +8,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from verify_distribution import REPOSITORY
+from verify_distribution import REPOSITORY, verify_skills
 from verify_usage import PACKAGE, ROOT, check_links, verify_quick_start
 
 
@@ -37,6 +37,30 @@ class PackageReadmeTests(unittest.TestCase):
             if japanese != "":
                 archive.writestr("README.ja.md", self.japanese if japanese is None else japanese)
         self.assertEqual(check_links(self.package, ROOT), self.version)
+
+    def test_skill_uses_candidate_version_and_pinned_guides_in_both_languages(self):
+        candidate = "9.9.9-dev.1"
+        folder = "skills/structuralview/"
+        files = {}
+        for file in ("SKILL.md", "SKILL.ja.md"):
+            text = (ROOT / folder / file).read_text(encoding="utf-8")
+            files[folder + file] = text.replace("../../docs/", self.prefix + "docs/").replace(
+                self.version, candidate)
+
+        def verify(entries):
+            with ZipFile(self.package, "w") as archive:
+                for path, text in entries.items():
+                    archive.writestr(path, text)
+            with ZipFile(self.package) as archive:
+                verify_skills(archive, ROOT, PACKAGE, candidate, self.commit)
+
+        verify(files)
+        for path, text in files.items():
+            for stale in (text.replace(self.commit, "main"), text.replace(candidate, self.version)):
+                with self.subTest(path=path), self.assertRaises(ValueError):
+                    verify({**files, path: stale})
+            with self.assertRaises(ValueError):
+                verify({folder + path: text})
 
     def test_build_and_quick_start_use_current_repository(self):
         self.assertEqual(REPOSITORY, "https://github.com/Immutive/Immutive")

@@ -231,7 +231,7 @@ static class ExceptionCheck
 def documentation(archive):
     # Keep source files out of the archive. A project-local NuGet cache can be inside a compile glob.
     names = {f"{doc}{suffix}.md" for doc in ("README", "API", "Guide") for suffix in ("", ".ja")}
-    names.update({"tools/CheckBody/README.md", "tools/CheckBody/README.ja.md",
+    names.update({"skills/immutive-purity/SKILL.md", "tools/CheckBody/README.md", "tools/CheckBody/README.ja.md",
                   "tests/Field/README.md", "tests/Field/cohorts.txt"})
     for name in names:
         if name not in archive.namelist() or archive.read(name).replace(b"\r\n", b"\n") != (ROOT / name).read_bytes().replace(b"\r\n", b"\n"):

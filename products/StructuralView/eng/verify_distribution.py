@@ -22,6 +22,34 @@ def readme_base(commit):
     return f"{REPOSITORY}/blob/{commit}/{PRODUCT}"
 
 
+def verify_skills(archive, source, name, version, commit):
+    if name == NAME:
+        folder = source
+        slug = "structuralview"
+        files = ("SKILL.md", "SKILL.ja.md")
+    else:
+        project = name.removeprefix("Immutive.") if name.startswith(NAME + ".") else name
+        folder = source / "src" / project
+        slug = name.lower().replace(".", "-")
+        files = ("SKILL.md",)
+    expected = [f"skills/{slug}/{file}" for file in files]
+    if sorted(p for p in archive.namelist() if p.startswith("skills/")) != sorted(expected):
+        raise ValueError(f"Unexpected skills in {name}")
+    for path in expected:
+        text = (folder / path).read_text(encoding="utf-8")
+        if name == NAME:
+            current = ET.parse(source / "Directory.Build.props").findtext("PropertyGroup/Version")
+            for target in re.findall(r"\]\(\.\./\.\./docs/([^#)]+)", text):
+                if not (source / "docs" / target).is_file():
+                    raise ValueError(f"Missing guide {target}")
+            text = text.replace("](../../docs/", f"]({readme_base(commit)}docs/").replace(current, version)
+        else:
+            for doc in ("README.md", "README.ja.md"):
+                archive.getinfo(doc)
+        if archive.read(path).decode("utf-8-sig").splitlines() != text.splitlines():
+            raise ValueError(f"Outdated {path}")
+
+
 def verify_release(package, source, expected):
     """配布ワークフローの照合値と、タグの作業ツリーで再ビルドした内容を使う。"""
     from hashlib import sha256
@@ -78,6 +106,10 @@ def verify_distribution(package: Path, source: Path, *, online=False):
     expected = set(payload) | readmes | {NAME + ".nuspec",
                        "[Content_Types].xml", "_rels/.rels"}
     with ZipFile(package) as archive:
+        # Historical tags predate the pack target.
+        if "PackConsumerSkill" in (project / "StructuralView.csproj").read_text(encoding="utf-8"):
+            verify_skills(archive, source, NAME, version, commit)
+            expected.update({"skills/structuralview/SKILL.md", "skills/structuralview/SKILL.ja.md"})
         paths = archive.namelist()
         props = [name for name in paths if re.fullmatch(
             r"package/services/metadata/core-properties/[^/]+\.psmdcp", name)]

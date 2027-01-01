@@ -75,7 +75,7 @@ def inspect_package(package):
         check(metadata.findtext("{*}id") == NAME and metadata.findtext("{*}version") == VERSION,
               "Package name or version changed")
         check(not metadata.findall(".//{*}dependency"), "Unexpected package dependencies")
-        for resource in (*GUIDES, "LICENSE", "Directory.Build.props"):
+        for resource in (*GUIDES, "LICENSE", "Directory.Build.props", "skills/immutive-statemachines/SKILL.md"):
             check(archive.read(resource) == (ROOT / resource).read_bytes(), f"Outdated {resource}")
         samples = {file.relative_to(ROOT).as_posix(): file for file in (ROOT / "samples").glob("*/*")
                    if file.is_file() and file.suffix in {".cs", ".csproj", ".md"}}
@@ -267,7 +267,7 @@ def main():
             shutil.copyfile(ROOT / name, work / name)
         directories = ["tests", "samples", "benchmarks"]
         if options.package is None:
-            directories.append("src")
+            directories.extend(("src", "skills"))
         for name in directories:
             shutil.copytree(ROOT / name, work / name, ignore=shutil.ignore_patterns(
                 "bin", "obj", "__pycache__", "artifacts", "packages"))

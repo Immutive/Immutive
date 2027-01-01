@@ -9,10 +9,11 @@ from zipfile import ZipFile
 from package_set import (INVARIANTS, NAME, check_member, package_modules, project_name,
                          release_digest, ui_config, verify_hashes)
 from products import INV, SV, read
+from verify_distribution import verify_skills
 from verify_source_link import verify_modules
 
 
-def check_set(feed, selected, commit):
+def check_set(feed, selected, commit, source):
     expected = {f"{name}.{selected.version}.nupkg": name for name in selected.packages}
     if {p.name for p in feed.iterdir()} != expected.keys():
         raise ValueError("Unexpected product contents")
@@ -22,6 +23,7 @@ def check_set(feed, selected, commit):
         if package.is_symlink() or not package.is_file():
             raise ValueError("Expected an original package")
         with ZipFile(package) as archive:
+            verify_skills(archive, source, name, selected.version, commit)
             check_member(archive, name, selected.version, commit, invariants_minimum=selected.minimum)
         hashes[filename] = sha256(package.read_bytes()).hexdigest()
     return hashes
@@ -51,7 +53,7 @@ def pack_members(source, output, selected, commit, floor=None, *, rehearsal=Fals
                 args.extend(["--artifacts-path", home / "build",
                              "-p:PackageReadmeVersion=" + read(source, SV).version])
             subprocess.run(args, cwd=source, check=True)
-        hashes = check_set(output, selected, commit)
+        hashes = check_set(output, selected, commit, source)
         projects = {dll: folder for dll, folder in package_modules().items()
                     if (folder.startswith("src/Immutive.Invariants")) == (selected.name == INV)}
         verify_modules([output / f for f in hashes], source, commit, projects,

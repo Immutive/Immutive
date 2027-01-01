@@ -30,4 +30,7 @@
       </TfmSpecificPackageFile>
     </ItemGroup>
   </Target>
+  <ItemGroup>
+    <None Update="skills/immutive-invariants/SKILL.md" Pack="true" PackagePath="skills/immutive-invariants/SKILL.md" />
+  </ItemGroup>
 </Project>

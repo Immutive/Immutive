@@ -21,4 +21,7 @@
     <None Include="../../samples/**/*.cs;../../samples/**/*.csproj;../../samples/**/*.md"
           Exclude="../../samples/**/obj/**;../../samples/**/bin/**" Pack="true" PackagePath="samples/" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../skills/immutive-statemachines/SKILL.md" Pack="true" PackagePath="skills/immutive-statemachines/SKILL.md" />
+  </ItemGroup>
 </Project>
