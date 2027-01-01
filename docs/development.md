@@ -112,7 +112,7 @@ options.Field(trips.Origin.City, new(Label: "発送元の市区"))
 1. 自律選定を委譲された場合は [AI Ready](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Aready%20-label%3Ain-progress%20-label%3Aincident%20label%3Apriority-S%2Cpriority-A%2Cpriority-B%2Cpriority-C%20-label%3Ablocked%20-label%3Adecision) で対象分野の候補を確認する。上位候補の追加や状態変更を追える場合は前回からの差分で更新できる。取得範囲が不明なら全体を再確認する。上の判断とラベルにずれがあれば根拠を記して更新し、再検索する。着手条件を満たすものを `priority-S` → `priority-A` → `priority-B` → `priority-C` の順に選ぶ。未分類・保留のものを自動選定しない。
 2. 受入条件・依存先・承認範囲・担当・進行中の PR と最新 main を照合する。着手が競合しないことを確認し、`in-progress` を追加し、`ready` を外して再取得する。状態の変更は排他制御にならない。競合や取得失敗を「空き」とみなさない。
 3. 待機時は `ready` と `in-progress` を外し、実機・依存待ちは [blocked](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Ablocked)、本人の判断が必要なら [decision](https://github.com/Immutive/Immutive/issues?q=is%3Aissue%20is%3Aopen%20label%3Adecision)。理由と解除条件を Issue に記す。条件が整ったら再評価して該当ラベルを外す。これらに該当しない保留・一覧用の親は状態ラベルなし（Backlog）とする。独立して完了できる部分だけ子に分ける。
-4. レビュー中も `in-progress` を維持し、レビューの詳細は関連 PR で確認する。[PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で担当 Issue と結ぶ。統合後に main の結論・根拠へのリンクと残件を対象 Issue に一度記録し、作業中ラベルを外し、完了なら版ラベルを残して閉じる。継続なら次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
+4. レビュー中も `in-progress` を維持し、レビューの詳細は関連 PR で確認する。[PR](https://github.com/Immutive/Immutive/pulls) は `Refs #番号` で担当 Issue と結ぶ。統合後は[引継ぎ](issue-patterns.md#起票から引継ぎまで)を確認し、作業中ラベルを外し、完了なら版ラベルを残して閉じる。継続なら次の状態を選ぶ。終了した Issue を再開する場合も状態を見直す。
 
 GitHub Connector の Issue 更新とラベルの追加・解除を使う。新しい版ラベルも対象 Issue への付与で作成し、再取得と検索で確認する。検索反映に遅れがあれば個別取得を優先。全ラベルの置換を避け、失敗時は未反映分を明示する。待機・作業中のラベルが残る場合は ready より優先して候補から除く。旧 Issue Status、Milestone、Projects は同期しない。
 
