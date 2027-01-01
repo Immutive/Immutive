@@ -133,7 +133,7 @@ internal static class WordScope
             }
         }
         if (images != 7 || methods != 95601 || precise != 1 || relaxed != 29 ||
-            counts["int"] != (48, 5, 7) || counts["uint"] != (1, 1, 0) ||
+            counts["int"] != (48, 8, 7) || counts["uint"] != (1, 1, 0) ||
             counts["long"] != (6, 0, 2) || counts["ulong"] != (3, 0, 0))
             throw new InvalidOperationException("Review SDK 10.0.405 fixtures and changed coverage");
     }

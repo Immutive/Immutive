@@ -68,6 +68,23 @@ internal sealed partial class DecisionDiagram(AnalysisOptions options, Cancellat
     private static int Order(int bit) => 63 - bit;
     internal int Input(int parameter, int bit, int arity) => Variable(Order(bit) * arity + parameter);
 
+    // The root of a nonconstant bit is its highest ordered dependency.
+    // If a low output depends on a higher input, compare the upper bits
+    // first. This avoids accumulating many distant bit equalities for shifts.
+    // The choice affects the intermediate diagrams, never the final predicate.
+    internal bool HighFirst(int[] left, int[] right, int arity)
+    {
+        if (arity == 0) return false;
+        Charge(left.Length);
+        for (int i = 0; i < left.Length; i++)
+        {
+            if (left[i] < 2 || right[i] < 2 || left[i] == right[i]) continue;
+            int first = Math.Min(nodes[left[i]].Variable, nodes[right[i]].Variable);
+            if (first / arity < Order(i)) return true;
+        }
+        return false;
+    }
+
     internal void Satisfy(int root, ulong[] inputs)
     {
         if (root == 0) throw new Unsupported("Infeasible witness");

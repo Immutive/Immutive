@@ -1,5 +1,7 @@
 # 書き換え前後の差と到達可能な作用
 
+この記録は[比較順の変更前の固定版](https://github.com/Immutive/Immutive/tree/95bed695fc19e669f7ba9f84851a45ff3a6cc4a2ea547c7ce490e4b8826e7587/docs/experiments/program-semantics)に基づく。[依存関係に応じた順序の選択と再計測](division.ja.md)も参照。
+
 [使い方](README.ja.md) ・ [要約の前提](words.ja.md) ・ [研究課題 #626](https://github.com/Immutive/Immutive/issues/626)
 
 **丸め処理を短い式に置き換えられるか。** SDK の実装 IL から得た `Align(x,a)` と C# の `unchecked((x + (a - 1)) & ~(a - 1))` を比較した。正の 2 冪で a を固定した全 63 条件（int 31、uint 32）で全 x に対して一致。条件を外すと両型で x=2、a=3 が返った。元の結果は 3、置換後は 4。入力範囲の確認が必要になる。

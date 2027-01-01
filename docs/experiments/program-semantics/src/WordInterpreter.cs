@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Numerics;
 
 namespace Immutive.SemanticsAnalysis;
 
@@ -196,6 +197,8 @@ internal sealed class WordInterpreter(Body body, Func<Instruction, WordSummary> 
     {
         (WordOp code, WordOp? overflow) = op.Code switch
         {
+            Op.Div => (WordOp.DivideSigned, null), Op.DivUnsigned => (WordOp.DivideUnsigned, null),
+            Op.Rem => (WordOp.RemainderSigned, null), Op.RemUnsigned => (WordOp.RemainderUnsigned, null),
             Op.And => (WordOp.And, null), Op.Or => (WordOp.Or, null), Op.Xor => (WordOp.Xor, null),
             Op.Add => (WordOp.Add, null), Op.Sub => (WordOp.Subtract, null),
             Op.AddChecked => (WordOp.Add, (WordOp?)WordOp.AddOverflowSigned),
@@ -209,6 +212,8 @@ internal sealed class WordInterpreter(Body body, Func<Instruction, WordSummary> 
         };
         int right = s.Value();
         int left = Expect(s.Value(), nodes[right].Width);
+        if (op.Code is Op.Div or Op.DivUnsigned or Op.Rem or Op.RemUnsigned)
+            right = Divisor(right, op);
         if (op.Code is Op.Greater or Op.GreaterUnsigned) (left, right) = (right, left);
         if (overflow.HasValue)
         {
@@ -219,6 +224,25 @@ internal sealed class WordInterpreter(Body body, Func<Instruction, WordSummary> 
         }
         int size = code is WordOp.Equal or WordOp.LessSigned or WordOp.LessUnsigned ? 32 : nodes[left].Width;
         s.Stack.Add(Intern(new(code, size, left, right)));
+    }
+
+    // Keep the signedness of the instruction. Allow a constant from a
+    // local or a path, including ldc.i4 followed by conv.i8 / conv.u8.
+    private int Divisor(int right, Instruction op)
+    {
+        var divisor = nodes[right];
+        if (divisor.Operation is WordOp.SignExtend or WordOp.ZeroExtend &&
+            nodes[divisor.Left] is { Operation: WordOp.Constant, Bits: var bits })
+        {
+            ulong value = divisor.Operation == WordOp.SignExtend ? unchecked((ulong)(long)(int)bits) : bits;
+            right = Constant(64, value);
+            divisor = nodes[right];
+        }
+        bool signed = op.Code is Op.Div or Op.Rem;
+        if (divisor.Operation != WordOp.Constant || !BitOperations.IsPow2(divisor.Bits) ||
+            (signed && (divisor.Bits >> (divisor.Width - 1)) != 0))
+            throw new Unsupported($"{op.Location}: expected a positive power-of-two constant divisor");
+        return right;
     }
 
     private void Compose(Frame s, WordSummary callee)

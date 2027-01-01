@@ -7,11 +7,13 @@ public enum WordOp
 {
     Input, Constant, Add, Subtract, And, Or, Xor, Not, Equal, LessSigned, LessUnsigned,
     AddOverflowSigned, AddOverflowUnsigned, SubtractOverflowSigned, SubtractOverflowUnsigned,
-    SignExtend, ZeroExtend
+    SignExtend, ZeroExtend,
+    DivideSigned, DivideUnsigned, RemainderSigned, RemainderUnsigned
 }
 
 /// <summary>Operands index earlier nodes. Bits is an input ordinal or a constant's raw bits.
-/// Comparisons and overflow predicates produce an I4 zero or one.</summary>
+/// Comparisons and overflow predicates produce an I4 zero or one.
+/// Division and remainder have a constant, positive power of two as Right.</summary>
 public readonly record struct WordNode(WordOp Operation, int Width, int Left = -1, int Right = -1, ulong Bits = 0);
 
 public readonly record struct WordTest(int Node, bool Nonzero);
@@ -97,6 +99,10 @@ public sealed partial class WordSummary : IConclusion
                 WordOp.Constant => node.Bits,
                 WordOp.Add => a + b,
                 WordOp.Subtract => a - b,
+                WordOp.DivideUnsigned => a / b,
+                WordOp.RemainderUnsigned => a % b,
+                WordOp.DivideSigned => (ulong)((narrow ? (int)a : (long)a) / (long)b),
+                WordOp.RemainderSigned => (ulong)((narrow ? (int)a : (long)a) % (long)b),
                 WordOp.And => a & b,
                 WordOp.Or => a | b,
                 WordOp.Xor => a ^ b,
