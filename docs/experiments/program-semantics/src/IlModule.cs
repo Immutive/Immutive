@@ -34,6 +34,9 @@ internal sealed class IlModule
             md.GetBlobContent(assembly.PublicKey), hasPublicKey: !assembly.PublicKey.IsNil).GetDisplayName();
     }
 
+    // Compare against the private snapshot, never the previous caller's array.
+    internal bool Matches(ReadOnlySpan<byte> bytes) => image.AsSpan().SequenceEqual(bytes);
+
     internal Body? Resolve(string key, CancellationToken token, bool external = false)
     {
         token.ThrowIfCancellationRequested();
@@ -47,12 +50,19 @@ internal sealed class IlModule
         int separator = key.LastIndexOf('.');
         if (separator <= 0) return null;
         string typeName = key[..separator];
+        int dot = typeName.LastIndexOf('.');
+        string name = typeName[(dot + 1)..];
+        string ns = dot < 0 ? "" : typeName[..dot];
+        if (dot == 0 || name.Length == 0) return null;
         var selector = MethodSelector.Parse(key[(separator + 1)..]);
         foreach (var handle in md.TypeDefinitions)
         {
             token.ThrowIfCancellationRequested();
             var type = md.GetTypeDefinition(handle);
-            if (type.IsNested || TypeName(md, type) != typeName) continue;
+            // Match metadata strings in place. Only ordinary top-level type
+            // names produced by the C# compiler can be selected here.
+            if (type.IsNested || !md.StringComparer.Equals(type.Name, name) ||
+                !md.StringComparer.Equals(type.Namespace, ns)) continue;
             MethodDefinitionHandle selected = default;
             foreach (var candidate in type.GetMethods())
             {

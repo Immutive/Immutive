@@ -450,6 +450,68 @@ foreach (var limit in new[] { new AnalysisOptions(0), new AnalysisOptions(TimeLi
 }
 Console.WriteLine("Passed preparation, canceled lookup, missing callees and budget controls.");
 
+// The caller may overwrite the original array or supply an equal copy.
+const string api = """
+    namespace One { public static class Api
+    {
+        public static int Secret(int x) => x + 1;
+        private static int Secret(int x, int y) => y;
+        public static int Through(int x) => Secret(x);
+    }}
+    namespace Two { public static class Api { public static int Secret(int x) => x + 9; } }
+    namespace 地域.設定 { public static class Api { public static int Secret(int x) => x + 4; } }
+    """;
+var firstImage = Emit(Compile(api, "Versioned"));
+var buffer = firstImage.ToArray();
+var firstSession = new AnalysisSession(implementation: buffer);
+var firstAnswer = firstSession.Analyze("One.Api.Secret(int)");
+var firstFormula = firstSession.AnalyzeAffine("One.Api.Secret(int)");
+var sameBytes = firstSession.Update(implementation: buffer.ToArray());
+Require(ReferenceEquals(sameBytes.Analyze("One.Api.Secret(int)"), firstAnswer) &&
+    ReferenceEquals(sameBytes.AnalyzeAffine("One.Api.Secret(int)"), firstFormula), "equal snapshots");
+var changedBytes = Emit(Compile(api.Replace("x + 1", "x + 2"), "Versioned"));
+Require(changedBytes.Length == buffer.Length && !changedBytes.SequenceEqual(buffer), "same-length fixture");
+changedBytes.CopyTo(buffer, 0);
+var overwritten = firstSession.Update(implementation: buffer);
+Array.Clear(buffer);
+Require(firstSession.Analyze("One.Api.Through").Evaluate([5]).ReturnValue == 6 &&
+    sameBytes.AnalyzeAffine("One.Api.Through").Evaluate([5]) == 6 &&
+    overwritten.Analyze("One.Api.Secret(int)").Evaluate([5]).ReturnValue == 7 &&
+    overwritten.AnalyzeAffine("One.Api.Through").Evaluate([5]) == 7 &&
+    overwritten.Analyze("One.Api.Secret(int)").Dependencies.Single().Version != firstAnswer.Dependencies.Single().Version,
+    "in-place replacement, old snapshot and evidence");
+Require(overwritten.Analyze("Two.Api.Secret").Evaluate([5]).ReturnValue == 14 &&
+    overwritten.Analyze("地域.設定.Api.Secret").Evaluate([5]).ReturnValue == 9 &&
+    !overwritten.Analyze("one.Api.Secret").Complete && !overwritten.Analyze(".Api.Secret").Complete,
+    "qualified metadata names");
+Require(!overwritten.Update(implementation: buffer).Analyze("One.Api.Secret(int)").Complete &&
+    !overwritten.Update().AnalyzeAffine("One.Api.Secret(int)").Complete, "corrupt or removed image");
+
+var users = Compile("""
+    public static class U
+    {
+        public static int Direct(int x) => One.Api.Secret(x);
+        public static int Via(int x) => One.Api.Through(x);
+    }
+    """, "Consumers", MetadataReference.CreateFromImage(firstImage));
+var usersBefore = new AnalysisSession(users, firstImage);
+Require(usersBefore.Analyze("U.Direct").Complete && usersBefore.AnalyzeAffine("U.Direct").Complete, "public call");
+var nowPrivate = Emit(Compile(api.Replace("public static int Secret", "private static int Secret"), "Versioned"));
+foreach (bool viaFirst in new[] { true, false })
+{
+    var usersAfter = usersBefore.Update(users, nowPrivate);
+    foreach (bool via in new[] { viaFirst, !viaFirst })
+    {
+        string name = via ? "U.Via" : "U.Direct";
+        if (via)
+            Require(usersAfter.Analyze(name).Dependencies.Any(d => d.Method == "One.Api.Secret(int)"),
+                "same target key as the direct external call");
+        Require(usersAfter.Analyze(name).Complete == via && usersAfter.AnalyzeAffine(name).Complete == via,
+            "internal and external access must be checked separately");
+    }
+}
+Console.WriteLine("Passed image replacement, immutable snapshot and visibility controls.");
+
 sealed class WriteLimit : IExitDomain<int>
 {
     public int Abstract(Exit exit) => exit.Accesses.Count(a => a.Write);
