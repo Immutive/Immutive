@@ -624,6 +624,35 @@ else Console.WriteLine(slot.Reason);
 
 Index 1 reads `breakKeyword` once and returns #2. Index −1 returns null without reading a field. The absence of external writes holds independently of these input examples under the stated assumptions. Establish [which body is selected](heap.ja.md#封印された型の実装と分岐表を調べる) separately at each call site.
 
+## Inspect a base declaration in another image
+
+Use `session` and `ns` above to inspect an inherited nonvirtual getter. Name the declaring class in the selector and supply the exact runtime class separately.
+
+```csharp
+const string syntaxNode = "Microsoft.CodeAnalysis.SyntaxNode";
+const string concrete = ns + "ClassDeclarationSyntax";
+const string inner = ns + "InternalSyntax.ClassDeclarationSyntax";
+var green = session.AnalyzeHeapOnAssumingInitializedTypes(
+    syntaxNode + ".get_Green(this " + syntaxNode + ")", concrete, runtimeTypes: [inner]);
+var path = green.AnalyzeReadPaths();
+if (path.Complete)
+{
+    foreach (var item in path.RequiredInitializations) Console.WriteLine(item.TypeName);
+    var field = path.ReturnPath.Fields.Single();
+    var address = field.DeclaringType + "." + field.Name;
+    var heap = new HeapState().Object(1, concrete).Object(2, inner);
+    foreach (var value in new[] { HeapValue.Null, HeapValue.Ref(2) })
+    {
+        var snapshot = heap.Field(1, address, value);
+        var read = green.Evaluate(snapshot, HeapValue.Ref(1));
+        Console.WriteLine($"{read.Outcome} {read.ReturnValue} {read.Effects.Length}");
+    }
+}
+else Console.WriteLine(path.Reason);
+```
+
+The additional runtime type requires successful initialization of the two types printed. Both inputs read the base field once and return null or the same #2. The [read guarantee](heap.ja.md#別の実装画像にある基底クラスの宣言を調べる) leaves the next virtual target and the reachability of these inputs open.
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.

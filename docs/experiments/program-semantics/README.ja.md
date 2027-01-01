@@ -624,6 +624,35 @@ else Console.WriteLine(slot.Reason);
 
 指定した実装では、添字1なら `breakKeyword` を1回読み、格納された #2 を返す。−1なら欄を読まず null を返す。外部書込みなしの保証は入力例に依存しない。[この本体が選ばれる条件](heap.ja.md#封印された型の実装と分岐表を調べる)は、別のメソッドの呼出し位置ごとに確認する必要がある。
 
+## 別の実装画像にある基底クラスの宣言を調べる
+
+上の `session` と `ns` を使い、外側の具象クラスから継承した非仮想の getter を調べる。メソッド名には宣言元を、受け手には実際のクラスを指定する。
+
+```csharp
+const string syntaxNode = "Microsoft.CodeAnalysis.SyntaxNode";
+const string concrete = ns + "ClassDeclarationSyntax";
+const string inner = ns + "InternalSyntax.ClassDeclarationSyntax";
+var green = session.AnalyzeHeapOnAssumingInitializedTypes(
+    syntaxNode + ".get_Green(this " + syntaxNode + ")", concrete, runtimeTypes: [inner]);
+var path = green.AnalyzeReadPaths();
+if (path.Complete)
+{
+    foreach (var item in path.RequiredInitializations) Console.WriteLine(item.TypeName);
+    var field = path.ReturnPath.Fields.Single();
+    var address = field.DeclaringType + "." + field.Name;
+    var heap = new HeapState().Object(1, concrete).Object(2, inner);
+    foreach (var value in new[] { HeapValue.Null, HeapValue.Ref(2) })
+    {
+        var snapshot = heap.Field(1, address, value);
+        var read = green.Evaluate(snapshot, HeapValue.Ref(1));
+        Console.WriteLine($"{read.Outcome} {read.ReturnValue} {read.Effects.Length}");
+    }
+}
+else Console.WriteLine(path.Reason);
+```
+
+内部の型を使うには、表示された2型の初期化成功を仮定する。どちらの入力でも基底クラスの欄を1回読み、null または同じ #2 を返す。ここで得た[読取りの保証](heap.ja.md#別の実装画像にある基底クラスの宣言を調べる)から、次の仮想呼出しの実装や、この入力を実際に構築できるかは決まらない。
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。

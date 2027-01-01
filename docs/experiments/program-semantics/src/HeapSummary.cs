@@ -32,6 +32,8 @@ public sealed partial class HeapSummary : ISemanticSummary
     /// <summary>An explicit instance entry models a null-checked invocation
     /// with the receiver at argument zero. Other arguments are pre-evaluated.</summary>
     public bool IsInstance => Body?.Instance == true;
+    /// <summary>Image-local MethodDef token. Use the IL dependency for Method
+    /// to identify the image, which can be the dependency for a base declaration.</summary>
     public int? DefinitionToken => Body?.DefinitionToken;
     /// <summary>All listed initializers must already have completed successfully.
     /// Includes types mentioned only by signatures and untaken branches.</summary>
@@ -256,8 +258,10 @@ public sealed partial class AnalysisSession
         CancellationToken cancellationToken = default) =>
         LinkHeap(method, false, cancellationToken, runtimeTypes, collect: true, overrideEntry: true);
 
-    /// <summary>Apply a nonvirtual IL declaration to one exact runtime class.
-    /// The selector names the declaring class. A null invocation still faults.</summary>
+    /// <summary>Apply a nonvirtual IL declaration to one exact runtime class in the primary image.
+    /// The selector names the declaring class, possibly a base in the dependency.
+    /// This selects a body without asserting accessibility at any particular call site.
+    /// A null invocation still faults.</summary>
     public HeapSummary AnalyzeHeapOn(string method, string receiverType, CancellationToken cancellationToken = default) =>
         AnalyzeHeapOn(method, receiverType, default, cancellationToken);
 
@@ -268,6 +272,22 @@ public sealed partial class AnalysisSession
     {
         ArgumentNullException.ThrowIfNull(receiverType);
         return LinkHeap(method, false, cancellationToken, runtimeTypes, receiverType: receiverType);
+    }
+
+    /// <summary>Apply the same declaration assuming prior successful initialization
+    /// of the types reported for the body and exact receiver.</summary>
+    public HeapSummary AnalyzeHeapOnAssumingInitializedTypes(string method, string receiverType,
+        CancellationToken cancellationToken = default) =>
+        AnalyzeHeapOnAssumingInitializedTypes(method, receiverType, default, cancellationToken);
+
+    /// <summary>Include additional runtime evidence and its initialization prerequisites.
+    /// Additional classes cannot justify the receiver or select a declaration.</summary>
+    [OverloadResolutionPriority(-1)]
+    public HeapSummary AnalyzeHeapOnAssumingInitializedTypes(string method, string receiverType,
+        ImmutableArray<string> runtimeTypes, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(receiverType);
+        return LinkHeap(method, false, cancellationToken, runtimeTypes, collect: true, receiverType: receiverType);
     }
 
     private HeapSummary LinkHeap(string method, bool afterInitialization, CancellationToken cancellationToken,
@@ -405,18 +425,22 @@ public sealed partial class AnalysisSession
             bool more = !runtimeTypes.IsDefaultOrEmpty;
             if ((receiverType != null || more) && (source != null || module == null))
                 throw new Unsupported("Expected an IL-only session for runtime type evidence");
-            var entry = Visit(method, source == null);
-
-            // Check the receiver against its own chain, before adding other
-            // types. A sibling can never justify the selected receiver.
+            // Select the image by the declaration on this receiver's own chain.
+            // A missing method in one image must never trigger a search of the
+            // other. Keep receiver prerequisites out of cached declarations.
             HeapClass[]? chain = null;
+            HashSet<TypeInitialization>? required = collect && (receiverType != null || more) ? [] : null;
+            bool inDependency = false;
             if (receiverType != null)
             {
-                if (!entry.IsInstance) throw new Unsupported("Expected an instance method");
-                chain = module!.ResolveHeapReceiver(receiverType, cancellationToken, Charge, heapDependency);
-                if (!chain.Any(t => t.Name == entry.Parameters[0]))
-                    throw new Unsupported($"Receiver {receiverType} does not inherit {entry.Parameters[0]}");
+                var selector = HeapKey.Parse(method);
+                if (!selector.Instance) throw new Unsupported("Expected an instance method");
+                chain = module!.ResolveHeapReceiver(receiverType, cancellationToken, Charge, heapDependency, required);
+                var owner = chain.FirstOrDefault(t => t.Name == selector.Owner)
+                    ?? throw new Unsupported($"Receiver {receiverType} does not inherit {selector.Owner}");
+                inDependency = owner.ImportedVersion != null;
             }
+            var entry = Visit(method, source == null, inDependency: inDependency);
             // A nonvirtual body also describes calls through an abstract base.
             // Receiver() checks the concrete class at evaluation. Translation
             // alone never establishes that a non-null instance exists.
@@ -425,7 +449,7 @@ public sealed partial class AnalysisSession
             // Derive a query-specific view. Keep both the declaration and
             // every cached callee free of this client's evidence and premises.
             Charge(entry.Dependencies.Length);
-            var required = collect ? entry.RequiredInitializations.ToHashSet() : null;
+            required?.UnionWith(entry.RequiredInitializations);
             var extra = more ? module!.ResolveHeapTypes(runtimeTypes, cancellationToken, Charge,
                 heapDependency, assumption?.TypeName, required) : null;
             var bound = new HeapSummary(entry, module!.Version, chain, extra, required, Charge);
