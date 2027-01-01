@@ -4,7 +4,10 @@ using Microsoft.CodeAnalysis.CSharp;
 
 if (args is ["--heap-images", var callerImage, var dependencyImage])
 {
-    HeapImageSdkChecks.CheckSdk(File.ReadAllBytes(callerImage), File.ReadAllBytes(dependencyImage));
+    var primaryBytes = File.ReadAllBytes(callerImage);
+    var library = File.ReadAllBytes(dependencyImage);
+    HeapImageSdkChecks.CheckSdk(primaryBytes, library);
+    HeapFriendSdkChecks.CheckSdk(primaryBytes, library);
     return;
 }
 
@@ -128,6 +131,7 @@ HeapAssumptionChecks.Run();
 HeapBitsChecks.Run();
 HeapCastChecks.Run();
 HeapImageChecks.Run();
+HeapFriendChecks.Run();
 HeapQuantifierChecks.Run();
 HeapComparisonChecks.Run();
 HeapFreshConditionChecks.Run();

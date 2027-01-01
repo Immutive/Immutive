@@ -74,6 +74,44 @@ internal sealed partial class IlModule
             checkedAssemblies.Add(scope);
         }
 
+        // A grant belongs to this ordered pair of images. Never cache it on
+        // the library alone, and never infer it from an internal call there.
+        private bool? friend;
+
+        private bool IsFriend(MetadataReader caller) => friend ??= GrantsAccessTo(caller);
+
+        private bool GrantsAccessTo(MetadataReader caller)
+        {
+            var owner = md.GetAssemblyDefinition();
+            var client = caller.GetAssemblyDefinition();
+            string name = caller.GetString(client.Name);
+            // Recognize canonical, unescaped simple names only.
+            if (name.Length == 0 || name.Any(c => !char.IsAsciiLetterOrDigit(c) && c is not ('.' or '_' or '-')))
+                return false;
+            string? keyed = client.PublicKey.IsNil ? null :
+                name + ", PublicKey=" + Convert.ToHexString(caller.GetBlobBytes(client.PublicKey));
+            foreach (var handle in owner.GetCustomAttributes())
+            {
+                charge?.Invoke(1);
+                var attribute = md.GetCustomAttribute(handle);
+                if (attribute.Constructor.Kind != HandleKind.MemberReference) continue;
+                var ctor = md.GetMemberReference((MemberReferenceHandle)attribute.Constructor);
+                if (!md.StringComparer.Equals(ctor.Name, ".ctor") ||
+                    !Platform(md, ctor.Parent, "InternalsVisibleToAttribute", "System.Runtime.CompilerServices") ||
+                    md.GetBlobContent(ctor.Signature) is not [0x20, 1, 1, 0x0e]) continue;
+
+                // ECMA-335 II.23.3: prolog, one SerString, zero named args.
+                var blob = md.GetBlobReader(attribute.Value);
+                charge?.Invoke(1 + blob.Length / 64);
+                if (blob.ReadUInt16() != 1 || blob.ReadSerializedString() is not { } target ||
+                    blob.RemainingBytes != 2 || blob.ReadUInt16() != 0) continue;
+                if (owner.PublicKey.IsNil && client.PublicKey.IsNil && target == name) return true;
+                if (keyed != null && target.StartsWith(name + ", PublicKey=", StringComparison.Ordinal) &&
+                    string.Equals(target, keyed, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+
         private string Import(MetadataReader caller, EntityHandle handle, string site, int depth = 0)
         {
             if (handle.Kind != HandleKind.TypeReference || handle.IsNil)
@@ -87,7 +125,8 @@ internal sealed partial class IlModule
             var definition = imageOwner.FindHeapType(name, charge);
             if (definition.IsNil) throw new Unsupported($"{site}: missing implementation of {name}");
             var target = md.GetTypeDefinition(definition);
-            if ((target.Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public ||
+            var visibility = target.Attributes & TypeAttributes.VisibilityMask;
+            if (visibility != TypeAttributes.Public && !(visibility == TypeAttributes.NotPublic && IsFriend(caller)) ||
                 depth > 0 && target.Attributes.HasFlag(TypeAttributes.Sealed))
                 throw new Unsupported($"{site}: inaccessible or invalid base type {name}");
             return Class(definition, site, depth);
@@ -114,15 +153,17 @@ internal sealed partial class IlModule
             var parameters = Slots(ref blob, count, site);
             if (instance) parameters = [owner, .. parameters];
             string key = HeapKey.Format($"{owner}.{name}", parameters, instance);
-            return imports.BindImport(key, result, parameters, site, op);
+            return imports.BindImport(md, key, result, parameters, site, op);
         }
 
-        private HeapInstruction BindImport(string key, string result, string[] parameters, string site, ILOpCode op)
+        private HeapInstruction BindImport(MetadataReader caller, string key, string result,
+            string[] parameters, string site, ILOpCode op)
         {
             var definition = SelectHeap(md, key, token, charge);
-            if (definition.IsNil || (md.GetMethodDefinition(definition).Attributes & MethodAttributes.MemberAccessMask)
-                != MethodAttributes.Public)
-                throw new Unsupported($"{site}: missing or inaccessible public target {key}");
+            if (definition.IsNil) throw new Unsupported($"{site}: missing target {key}");
+            var access = md.GetMethodDefinition(definition).Attributes & MethodAttributes.MemberAccessMask;
+            if (access != MethodAttributes.Public && !(access == MethodAttributes.Assembly && IsFriend(caller)))
+                throw new Unsupported($"{site}: inaccessible target {key}");
             var call = Call(definition, site, op);
             if (call.Type != result || !parameters.SequenceEqual(call.Parameters!))
                 throw new Unsupported($"{site}: incompatible implementation signature {key}");

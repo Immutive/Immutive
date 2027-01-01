@@ -60,6 +60,7 @@ internal static class HeapScope
                 ? new AnalysisSession(implementation: bytes, options: AnalysisOptions.Offline,
                     heapDependency: File.ReadAllBytes(Path.Combine(sdk, "DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll")))
                 : null;
+            if (instances && pair != null) HeapImageScope.Getters(md, session, pair, version);
             foreach (var handle in md.MethodDefinitions)
             {
                 var m = md.GetMethodDefinition(handle);
@@ -190,6 +191,7 @@ internal static class HeapScope
                     string reason = summary.Reason!.Split(": ").Last();
                     if (reason.StartsWith("type initializer on ", StringComparison.Ordinal)) reason = "type initializer";
                     if (reason.StartsWith("unsupported class ", StringComparison.Ordinal)) reason = "unsupported class";
+                    if (reason.StartsWith("unsupported heap type ", StringComparison.Ordinal)) reason = "unsupported heap type";
                     reasons[reason] = reasons.GetValueOrDefault(reason) + 1;
                 }
             }
@@ -231,7 +233,7 @@ internal static class HeapScope
         return ReferenceName(md, md.GetTypeDefinition((TypeDefinitionHandle)handle));
     }
 
-    private static string? ReferenceName(MetadataReader md, TypeDefinition type)
+    internal static string? ReferenceName(MetadataReader md, TypeDefinition type)
     {
         if (type.IsNested || type.GetGenericParameters().Count != 0 ||
             type.Attributes.HasFlag(TypeAttributes.Interface)) return null;
