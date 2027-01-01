@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Reflection.PortableExecutable;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using Immutive.SemanticsAnalysis;
@@ -9,7 +10,7 @@ internal sealed class HeapImageScope
 {
     private const string Library = "26edbcba1cfee05ac666312df9d0f7f1184878b6a8a665d676c5eedd3bc1dc70";
     private int total, blocked, direct, gained, conditional, empty;
-    internal void Check(AnalysisSession pair, int token, string version, string key, MethodBodyBlock body,
+    internal HeapSummary Check(AnalysisSession pair, int token, string version, string key, MethodBodyBlock body,
         HeapSummary baseline)
     {
         total++;
@@ -40,15 +41,16 @@ internal sealed class HeapImageScope
         }
         string status = original.Complete ? "complete" : linked.Reason ?? "conditional";
         Console.Error.WriteLine($"paired\t{token:X8}\t{cohort}\t{getter}\t{key}\t{status}");
+        return linked;
     }
 
     // A separate denominator. Select by property metadata, without
     // filtering on the result type, body length or availability of a model.
-    internal static void Getters(MetadataReader md, AnalysisSession alone, AnalysisSession pair, string version)
+    internal static void Getters(MetadataReader md, PEReader pe, AnalysisSession alone, AnalysisSession pair, string version)
     {
         const string ns = "Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax";
         int count = 0, single = 0, ordinary = 0, assumed = 0, green = 0;
-        int reads = 0, writes = 0, escapes = 0;
+        int reads = 0, writes = 0, escapes = 0, nested = 0;
         foreach (var handle in md.TypeDefinitions)
         {
             var type = md.GetTypeDefinition(handle);
@@ -74,6 +76,7 @@ internal sealed class HeapImageScope
                 else assumed++;
                 if (result.Dependencies.Contains(new("Microsoft.CodeAnalysis.GreenNode", Library,
                     EvidenceKind.ImplementationType))) green++;
+                if (HeapReadScope.Getter(md, pe.GetMethodBody(method.RelativeVirtualAddress), result) == 2) nested++;
                 var effects = result.AnalyzeEffects();
                 if (result.DefinitionToken != token || !result.Dependencies.Contains(new(key, version, EvidenceKind.IL)) ||
                     first.Complete != result.RequiredInitializations.IsEmpty ||
@@ -87,8 +90,8 @@ internal sealed class HeapImageScope
             }
         }
         Console.Error.WriteLine($"getters={count}\talone={single}\tdefault={ordinary}\tconditional={assumed}\t" +
-            $"green={green}\tno-read={reads}\tno-write={writes}\tno-escape={escapes}");
-        if ((count, single, ordinary, assumed, green, reads, writes, escapes) != (701, 5, 0, 605, 599, 0, 605, 605))
+            $"green={green}\tno-read={reads}\tno-write={writes}\tno-escape={escapes}\ttwo-reads={nested}");
+        if (nested != 4 || (count, single, ordinary, assumed, green, reads, writes, escapes) != (701, 5, 0, 605, 599, 0, 605, 605))
             throw new InvalidOperationException("Review internal syntax getter coverage on SDK 10.0.405");
     }
 

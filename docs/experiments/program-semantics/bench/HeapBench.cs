@@ -88,6 +88,7 @@ internal static class HeapBench
                 return q.Complete && q.All.Count == 4294967294 && q.Any.Count == q.All.Count;
             });
         }
+        ReadChains();
         var ring = session.AnalyzeHeap("Counter.Ring");
         var empty = new HeapState();
         foreach (int size in new[] { 1, 8, 64, 512 })
@@ -99,6 +100,31 @@ internal static class HeapBench
             {
                 var result = ring.CompareAt(ring, empty, arguments, Observe.Return);
                 return result.Verdict == Verdict.Proved && result.FreshMapping.Count == size;
+            });
+        }
+    }
+
+    // A small call graph represents a long chain. Measure the query only.
+    private static void ReadChains()
+    {
+        string source = "public sealed class Node { public Node Next; public static Node F0(Node x) => x.Next; " +
+            string.Join(" ", Enumerable.Range(1, 11).Select(i =>
+                $"public static Node F{i}(Node x) => F{i - 1}(F{i - 1}(x));")) + "}";
+        var session = new AnalysisSession(CSharpCompilation.Create("Read", [CSharpSyntaxTree.ParseText(source)],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)));
+        foreach (int power in new[] { 1, 5, 7, 9, 10, 11 })
+        {
+            int count = 1 << power;
+            var method = session.AnalyzeHeap($"Node.F{power}");
+            var probe = method.AnalyzeReadPaths();
+            Console.Error.WriteLine($"path-{count} default: {probe.Reason ?? "complete"}, work={probe.Work}");
+            var more = new AnalysisOptions(WorkLimit: 10_000_000);
+            Measure($"path-{count}", Math.Max(1, 64 / count), () =>
+            {
+                var result = method.AnalyzeReadPaths(more);
+                return result.Complete && result.Reads.Length == count &&
+                    result.Conditions.Length == count && result.ReturnPath.Fields.Count == count;
             });
         }
     }

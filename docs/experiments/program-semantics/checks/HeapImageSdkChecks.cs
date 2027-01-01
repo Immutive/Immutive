@@ -73,6 +73,18 @@ internal static class HeapImageSdkChecks
             declaration.AnalyzeEffects() is { NoExternalWrite: Verdict.Proved, NoEscape: Verdict.Proved } &&
             declaration.Dependencies.Contains(new(Parent, Lib, EvidenceKind.IL)),
             declaration.Reason ?? fieldDeclaration);
+        var path = declaration.AnalyzeReadPaths();
+        var parentField = new HeapField(Node, "_parent");
+        Require(path.Complete && path.RequiredInitializations.SequenceEqual(declaration.RequiredInitializations) &&
+            path.ReturnPath.Argument == 0 && path.ReturnPath.Fields.SequenceEqual([parentField, parentField]) &&
+            path.Reads.Select(r => r.Site).SequenceEqual([Read, Read]) &&
+            path.Conditions.Select(c => (c.ReadsBefore, c.TargetType, c.Site)).SequenceEqual([
+                (0, (string?)null, fieldDeclaration + " IL_0001"),
+                (1, Syntax, Getter + " IL_0006"),
+                (1, null, fieldDeclaration + " IL_0006"),
+                (2, Syntax, Getter + " IL_0006"),
+                (2, "Microsoft.CodeAnalysis.CSharp.Syntax.BaseFieldDeclarationSyntax", fieldDeclaration + " IL_000b")
+            ]) && !old.AnalyzeReadPaths().Complete, "ordered parent checks across images");
         CheckQueryClause(session);
         Console.WriteLine("Passed SDK parent reads across images and three new static translations.");
     }
