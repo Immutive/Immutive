@@ -551,6 +551,29 @@ else Console.WriteLine(call.Reason);
 
 For a non-null receiver the call at `IL_0002` selects the `BreakStatementSyntax` implementation of the slot declared by `StatementSyntax`. Normal control would resume at `IL_0007`. `Complete` covers [target selection](heap.ja.md#最初の仮想呼出しを束縛する) only. Effects and termination remain open.
 
+## Track a reference inside the first call’s result
+
+Reuse `session`, `entry` and `receiver` above. Apply one summary to two heaps to check whether a cached reference is copied into the returned value.
+
+```csharp
+var prefix = session.AnalyzeFirstCall(entry);
+if (prefix.Complete)
+{
+    var source = prefix.ReturnSource.Fields[0];
+    Console.WriteLine($"{source.Name} -> {prefix.ResultField?.Name}");
+    var state = new HeapState().Object(1, receiver).Object(2, receiver);
+    var input = state.Field(1, source.Name, HeapValue.Ref(2));
+    var hit = prefix.Evaluate(input, HeapValue.Ref(1));
+    Console.WriteLine($"{hit.Outcome} {hit.Reference} {hit.Accesses.Length} {hit.After == input}");
+    var empty = state.Field(1, source.Name, HeapValue.Null);
+    var miss = prefix.Evaluate(empty, HeapValue.Ref(1));
+    Console.WriteLine($"{miss.Outcome} {miss.Accesses.Length}");
+}
+else Console.WriteLine(prefix.Reason);
+```
+
+When `attributeLists` points to #2, `_node` also points to #2. There is one read and the external heap is unchanged. An empty cache gives `Unknown` after one read. The [guarantee](heap.ja.md#仮想呼出しが返した値の内部参照を調べる) ends when the first call returns. Reachability of these typed examples in real syntax trees is open.
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.

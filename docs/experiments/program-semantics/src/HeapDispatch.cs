@@ -53,7 +53,20 @@ public sealed partial class AnalysisSession
     /// <summary>Bind a parameterless virtual call preceded only by nops and loads
     /// of this in a nonvirtual instance entry on a sealed class. IL only.</summary>
     public HeapCallSite BindFirstVirtualCall(string method, CancellationToken cancellationToken = default)
+        => FirstCall(method, cancellationToken, false, out _);
+
+    /// <summary>Compose a read, an optional guarded byref helper and an optional
+    /// single-reference value constructor up to the first call's normal return.</summary>
+    public HeapCallSummary AnalyzeFirstCall(string method, CancellationToken cancellationToken = default)
     {
+        var site = FirstCall(method, cancellationToken, true, out var summary);
+        return summary ?? new(site, site.Reason!, site.Work);
+    }
+
+    private HeapCallSite FirstCall(string method, CancellationToken cancellationToken,
+        bool analyze, out HeapCallSummary? summary)
+    {
+        summary = null;
         ArgumentNullException.ThrowIfNull(method);
         var budget = new AnalysisBudget(options, cancellationToken);
         try
@@ -61,7 +74,7 @@ public sealed partial class AnalysisSession
             budget.Charge();
             if (source != null || module == null || heapDependencyError != null || heapDependency?.Identity == module.Identity)
                 throw new Unsupported(moduleError ?? heapDependencyError ?? "Expected distinct IL implementation images");
-            return module.FirstVirtualCall(method, heapDependency, budget, cancellationToken);
+            return module.FirstVirtualCall(method, heapDependency, budget, cancellationToken, analyze, out summary);
         }
         catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException)
         {
@@ -74,7 +87,7 @@ public sealed partial class AnalysisSession
 internal sealed partial class IlModule
 {
     internal HeapCallSite FirstVirtualCall(string key, IlModule? dependency, AnalysisBudget budget,
-        CancellationToken token)
+        CancellationToken token, bool analyze, out HeapCallSummary? summary)
     {
         using var pe = new PEReader(image);
         var md = pe.GetMetadataReader();
@@ -82,8 +95,19 @@ internal sealed partial class IlModule
         if (entry.IsNil) throw new Unsupported($"Missing implementation: {key}");
         CheckImplementation(md, key);
         using var other = dependency == null ? null : new PEReader(dependency.image);
-        return Reader(md, pe, token, null, budget.Charge, null, dependency, other, null)
-            .FirstCall(entry, key, budget);
+        var reader = Reader(md, pe, token, null, budget.Charge, null, dependency, other, null);
+        var site = reader.FirstCall(entry, key, budget);
+        summary = null;
+        if (analyze)
+        {
+            try { summary = reader.Compose(site, budget); }
+            catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException)
+            {
+                token.ThrowIfCancellationRequested();
+                summary = new(site, e.Message, budget.Work);
+            }
+        }
+        return site;
     }
 
     private sealed partial class HeapReader

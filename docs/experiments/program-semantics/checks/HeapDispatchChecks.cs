@@ -43,6 +43,8 @@ internal static class HeapDispatchChecks
         sealed class Cold : M { static Cold() { } public int Read() => Item; }
         class Shadow : M { public new virtual int Item => 4; }
         sealed class Hidden : Shadow { public int Read() => ((B)this).Item; }
+        interface I { void F(); }
+        sealed class Explicit : M, I { void I.F() { } public int Read() => Item; }
         class Sub : Cell { }
         sealed class Covariant : M
         {
@@ -66,7 +68,7 @@ internal static class HeapDispatchChecks
             Check(session, first, "Pack", "get_Packed", "B", "Box`1[Cell]");
             // Argument and Nested both start 02 02 6F. Only Nested calls a parameterless slot.
             foreach (string key in new[] { "Open.Read(this Open)", "Cold.Read(this Cold)", "Hidden.Read(this Hidden)",
-                "Covariant.Read(this Covariant)", "D.Other(this D,D)", "D.NonVirtual(this D)", "D.get_Item(this D)",
+                "Explicit.Read(this Explicit)", "Covariant.Read(this Covariant)", "D.Other(this D,D)", "D.NonVirtual(this D)", "D.get_Item(this D)",
                 "D.Argument(this D)", "D.Access(this D)" })
                 Unknown(session, key);
             Unknown(new AnalysisSession(implementation: first, options: new(1)), "D.Read(this D)");
