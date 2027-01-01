@@ -8,7 +8,7 @@ namespace Immutive.SemanticsAnalysis;
 internal sealed partial class IlModule
 {
     internal HeapBody? ResolveHeap(string key, CancellationToken token, bool external = false,
-        string? initializedType = null, Action<int>? charge = null, bool requireInitializer = false)
+        string? initializedType = null, Action<int>? charge = null, bool requireInitializer = false, HashSet<string>? prerequisites = null)
     {
         token.ThrowIfCancellationRequested();
         using var pe = new PEReader(image);
@@ -23,13 +23,13 @@ internal sealed partial class IlModule
         var type = md.GetTypeDefinition(md.GetMethodDefinition(selected).GetDeclaringType());
         if (requireInitializer && (initializedType != TypeName(md, type) || !HasInitializer(md, type)))
             throw new Unsupported($"{key}: expected a type initializer on the selected IL entry");
-        return new HeapReader(md, pe, token, initializedType, charge).Read(selected, key, Version, external);
+        return new HeapReader(md, pe, token, initializedType, charge, prerequisites).Read(selected, key, Version, external);
     }
 
     // Trusted, verifiable Roslyn IL. Only local TypeDef/FieldDef/MethodDef identities
     // enter the heap model. No assembly loading, generic substitution or virtual dispatch.
     private sealed class HeapReader(MetadataReader md, PEReader pe, CancellationToken token,
-        string? initializedType, Action<int>? charge)
+        string? initializedType, Action<int>? charge, HashSet<string>? prerequisites = null)
     {
         // A mixed caller must not give two declaring types the same storage name.
         private readonly Dictionary<TypeDefinitionHandle, HeapClass> classes = [];
@@ -120,7 +120,10 @@ internal sealed partial class IlModule
                         throw new Unsupported($"{site}: unsupported class {name}");
                     charge?.Invoke(type.GetMethods().Count);
                     if (name != initializedType && HasInitializer(md, type))
-                        throw new Unsupported($"{site}: type initializer on {name}");
+                    {
+                        if (prerequisites == null) throw new Unsupported($"{site}: type initializer on {name}");
+                        prerequisites.Add(name);
+                    }
                     if (type.GetMethods().Any(m => md.StringComparer.Equals(md.GetMethodDefinition(m).Name, "Finalize")))
                         throw new Unsupported($"{site}: finalizer on {name}");
                     string? baseName = parent.Kind == HandleKind.TypeDefinition ?

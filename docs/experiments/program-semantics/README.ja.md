@@ -295,6 +295,24 @@ foreach (var access in result.Effects)
 
 実行時型自身の宣言は単純名、継承したフィールドは隠蔽の有無にかかわらず名前空間を含む宣言型とフィールド名を使う。同じソース内または同じ実装画像内の非総称クラスの継承を扱う。点評価で使用できる派生型は結合した要約で検査した型に限る。引数のない非仮想インスタンス getter は実際の本体を解析する。自動プロパティの暗黙の格納場所を C# で補わない。派生型の構築や DLL 境界の継承は未対応。[前提と検査](heap.ja.md#継承と非仮想プロパティ)
 
+## 呼出し先までの初期化の前提を調べる
+
+SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var il = new AnalysisSession(implementation: image);
+const string type = "Microsoft.CodeAnalysis.CSharp.SyntheticBoundNodeFactory";
+var check = il.AnalyzeHeapAssumingInitializedTypes($"{type}.CheckCurrentType(this {type})");
+if (!check.Complete) { Console.WriteLine(check.Reason); return; }
+Console.WriteLine(check.RequiredInitializations.Length);   // 4
+foreach (var required in check.RequiredInitializations)
+    Console.WriteLine(required.TypeName);
+Console.WriteLine(check.AnalyzeEffects().NoExternalWrite); // Proved
+```
+通常の `AnalyzeHeap` は未解決の初期化を拒否する。IL 専用のこの問い合わせは署名、基底型、通らない枝の呼出しも含めて十分な仮定を集める。初期化自体の成功や副作用、全ての仮定の同時成立は判定しない。型名・アセンブリ・版を確認し、比較の両側で前提を適用する。複数の型があると単数形の `RequiredInitialization` は例外になる。[検査と限界](heap.ja.md#複数の型の初期化を仮定する)
+
 ## 例外の後に残るヒープ更新を調べる
 
 第2引数が null でも、第1引数の値は増えたまま残る。次の宣言を含む別のコンパイルを使う。参照先が有効で固定され、通常のフィールドを使い、逐次実行に十分な資源があると仮定する。

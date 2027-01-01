@@ -16,6 +16,7 @@ public sealed class HeapEffectSummary : ISemanticSummary
     public string ExecutionAssumptions => Subject.ExecutionAssumptions;
     public TypeInitialization? RequiredInitialization => Subject.RequiredInitialization;
     public ImmutableArray<Dependency> Dependencies => Subject.Dependencies;
+    public ImmutableArray<TypeInitialization> RequiredInitializations => Subject.RequiredInitializations;
     public bool Complete => Reason == null;
     public string? Reason { get; }
     public long Work { get; }

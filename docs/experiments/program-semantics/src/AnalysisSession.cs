@@ -18,7 +18,12 @@ public interface ISemanticSummary
     bool Complete { get; }
     string? Reason { get; }
     string ExecutionAssumptions => Summary.Assumptions;
+    /// <summary>Single-premise view. Throws if multiple initializations are required.</summary>
     TypeInitialization? RequiredInitialization => null;
+    /// <summary>All successful type initializations assumed before entry.
+    /// These are hypotheses, not claims about the reachability of the entry state.</summary>
+    ImmutableArray<TypeInitialization> RequiredInitializations =>
+        RequiredInitialization is { } single ? [single] : [];
     ImmutableArray<Dependency> Dependencies { get; }
 }
 
