@@ -135,9 +135,15 @@ internal static class HeapHierarchyChecks
         Require(change.AnalyzeEffects(new(WorkLimit: 0)) is { Complete: false, NoExternalWrite: Verdict.Unknown } &&
             change.Evaluate(Input, [Ref(1)], new(WorkLimit: 0)).Outcome == HeapOutcome.Unknown, "budget");
 
-        // Internal use of Root bodies must not make the abstract receiver a valid direct entry.
-        foreach (var key in new[] { "Model.Root.get_Read(this Model.Root)", "Model.Root.Put(this Model.Root,int)",
-            "Model.Leaf.Dispatch(this Model.Leaf,Model.Root)", "Model.Leaf.New", "Model.Last.Read(this Model.Last)",
+        // A translated declaration cannot use an abstract object, nor does
+        // it acquire Leaf's class evidence from the callers above.
+        var invalid = new HeapState().Object(1, "Model.Root").Field(1, "Value", Int(9));
+        var read = Get("Model.Root.get_Read(this Model.Root)");
+        var put = Get("Model.Root.Put(this Model.Root,int)");
+        Require(read.Evaluate(invalid, Ref(1)).Outcome == HeapOutcome.Unknown &&
+            put.Evaluate(invalid, Ref(1), Int(1)).Outcome == HeapOutcome.Unknown &&
+            read.Evaluate(Input, Ref(1)).Outcome == HeapOutcome.Unknown, "invalid direct receiver");
+        foreach (var key in new[] { "Model.Leaf.Dispatch(this Model.Leaf,Model.Root)", "Model.Leaf.New", "Model.Last.Read(this Model.Last)",
             "Model.Closed.Read(this Model.Closed)" })
             Unknown(session.AnalyzeHeap(key));
     }

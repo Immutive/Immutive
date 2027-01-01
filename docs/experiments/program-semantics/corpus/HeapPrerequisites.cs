@@ -40,7 +40,7 @@ internal sealed class HeapPrerequisites
     {
         Console.Error.WriteLine($"asked={attempted}\tconditional={complete}\tret-only={empty}\t" +
             $"multiple={multiple}\toverlap-with-entry-test={singleEntry}");
-        var expected = instances ? (2937, 20, 3, 5, 0) : (758, 17, 5, 6, 7);
+        var expected = instances ? (2932, 39, 9, 11, 0) : (758, 17, 5, 6, 7);
         if ((attempted, complete, empty, multiple, singleEntry) != expected || replays != (instances ? 14 : 15))
             throw new InvalidOperationException("Review the conditional coverage and initialization hypotheses");
     }

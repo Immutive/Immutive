@@ -218,7 +218,7 @@ internal static class HeapScope
         if (bindings) prerequisites.Report(instances);
         if (bindings) images.Report(instances);
         if (bindings) pathsRead.Report(instances);
-        if (instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 36, 21, 36, 7) ||
+        if (instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 41, 24, 41, 7) ||
                 !targets.SequenceEqual([1027, 419, 32, 621, 874])) ||
             (!instances && (!checkedFactory || (total, complete, empty) != (766, 8, 5) ||
                 bindings && ((selected, conditional) != (766, 7) || !targets.SequenceEqual([366, 152, 9, 127, 112])))))

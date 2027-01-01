@@ -48,7 +48,8 @@ internal static class HeapImageSdkChecks
         }
         Require(getter.Evaluate(state, Null) is { Exception: nameof(NullReferenceException), Effects.IsEmpty: true } &&
             getter.Evaluate(state.Object(3, "Missing").Field(1, field, Ref(3)), Ref(1)).Outcome == HeapOutcome.Unknown &&
-            !session.AnalyzeHeap(Getter).Complete, "null receiver, missing class or abstract entry");
+            session.AnalyzeHeap(Getter).Evaluate(state.Field(1, field, Null), Ref(1)).Outcome == HeapOutcome.Unknown,
+            "null receiver, missing class or unproven subtype");
 
         // 022D02142A026F3A3500062A returns null before the callvirt.
         var old = session.AnalyzeHeapAssumingInitializedTypes(Old);

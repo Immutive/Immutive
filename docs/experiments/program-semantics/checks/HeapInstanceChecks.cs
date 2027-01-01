@@ -111,8 +111,11 @@ internal static class HeapInstanceChecks
             fault.ControlDependencies.SequenceEqual([Argument(0)]) &&
             self.Evaluate(Input, Ref(3)).Outcome == HeapOutcome.Unknown, "this without a field access");
         foreach (var key in new[] { "Cell.Touch", "Cell.Touch(int)", "Cell.Touch(this Holder,int)",
-            "Cell.Self", "Cell.Self()", "Base.Read(this Base)", "Cell.Open(this Cell)" })
+            "Cell.Self", "Cell.Self()", "Cell.Open(this Cell)" })
             Unknown(session.AnalyzeHeap(key));
+        var declaration = session.AnalyzeHeap("Base.Read(this Base)");
+        Require(declaration.Complete && declaration.Evaluate(new HeapState().Object(1, "Base"), Ref(1)).Outcome ==
+            HeapOutcome.Unknown, "a constant body does not make its abstract receiver valid");
         foreach (string type in new[] { "Derived", "Property" })
             Require(session.AnalyzeHeap($"{type}.Read(this {type})")
                 .Evaluate(new HeapState().Object(1, type), Ref(1)).ReturnValue == Int(23), type + " read");

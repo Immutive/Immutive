@@ -71,9 +71,9 @@ internal sealed class HeapGetterScope
     {
         Console.Error.WriteLine($"getters={total}\tdefault={ordinary}\tconditional={conditional}" +
             $"\tno-read={noRead}\tno-write={noWrite}\tno-escape={noEscape}\tpaths={paths}");
-        if (!counts.SequenceEqual([(795, 81, 107, 170), (2904, 347, 961, 1277), (1242, 319, 144, 452),
-                (265, 97, 57, 152), (389, 97, 26, 122), (523, 132, 16, 148), (376, 65, 24, 87)]) ||
-            (total, ordinary, conditional, noRead, noWrite, noEscape, paths) != (6494, 1138, 1335, 10, 2473, 2473, 2408))
+        if (!counts.SequenceEqual([(795, 153, 145, 271), (2904, 378, 1034, 1357), (1242, 332, 147, 468),
+                (265, 98, 57, 153), (389, 99, 26, 124), (523, 140, 16, 156), (376, 76, 31, 104)]) ||
+            (total, ordinary, conditional, noRead, noWrite, noEscape, paths) != (6494, 1276, 1456, 20, 2732, 2732, 2633))
             throw new InvalidOperationException("Review SDK getter coverage and guarantees");
     }
 }
