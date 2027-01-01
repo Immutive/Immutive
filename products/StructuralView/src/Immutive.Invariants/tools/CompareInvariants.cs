@@ -32,6 +32,12 @@ const string usage = """
     Fixed scope defaults to all int values. Range attributes are rules. Budget: 4096 boxes across all searches.
     --z3 runs a trusted local Z3 executable. Limit counts queries instead of boxes. Total search timeout: 30000 ms.
     Trusted generated factories with supported integer instructions only. Exit 0: witness, 1: conflict, 2: incomplete or invalid.
+
+    --solve APP.dll Namespace.Model --finite Name=value ... [--minimum] [--limit N] [--z3 ABSOLUTE_PATH [--timeout-ms N]]
+    Supply every input. int, long, decimal, bool (true,false) and declared enum names. Comma lists or numeric
+    ranges (1..3 or 4.99..5.01, equal scale). Executes real C# on every local rule tuple, including invalid inputs.
+    Use total, deterministic, side-effect-free rules. Claims hold only on this grid. Exit codes as above.
+    --limit caps total rule rows and separately boxes or Z3 queries (default 65536; at most 1000000 rows).
     """;
 if (args is ["--help"] or ["-h"])
 {
@@ -191,7 +197,8 @@ sealed class Factory
     internal (string Name, Type Type)[] Inputs { get; }
     internal (int Min, int Max)?[] Ranges { get; }
 
-    internal ILookup<string, int> Hints { get; }
+    ILookup<string, int>? hints;
+    internal ILookup<string, int> Hints => hints ??= ReadHints(Model);
 
     internal Factory(string file, string name)
     {
@@ -215,14 +222,16 @@ sealed class Factory
         members = violation.GetProperty("Members")!;
         Inputs = p[..^2].Select(x => (x.Name!, x.ParameterType)).ToArray();
         Ranges = Inputs.Select(x => Range(type.GetProperty(x.Name)!)).ToArray();
-        Hints = (from method in type.GetMethods(BindingFlags.Static | BindingFlags.Public |
-                                              BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
-                 from attr in method.CustomAttributes
-                 where attr.AttributeType.FullName == "Immutive.Invariants.InvariantAttribute"
-                 from value in RuleConstants.Read(method).Distinct().Take(16)
-                 from member in (IList<CustomAttributeTypedArgument>)attr.ConstructorArguments[0].Value!
-                 select (Name: (string)member.Value!, value)).ToLookup(x => x.Name, x => x.value);
     }
+
+    static ILookup<string, int> ReadHints(Type type) =>
+        (from method in type.GetMethods(BindingFlags.Static | BindingFlags.Public |
+                                     BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+         from attr in method.CustomAttributes
+         where attr.AttributeType.FullName == "Immutive.Invariants.InvariantAttribute"
+         from value in RuleConstants.Read(method).Distinct().Take(16)
+         from member in (IList<CustomAttributeTypedArgument>)attr.ConstructorArguments[0].Value!
+         select (Name: (string)member.Value!, value)).ToLookup(x => x.Name, x => x.value);
 
     static (int, int)? Range(PropertyInfo property)
     {
@@ -708,6 +717,11 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
     static readonly Axis All = new(int.MinValue, int.MaxValue);
     static Axis Point(int n) => new(n, n);
     readonly Z3? z3 = executable == null ? null : new(executable, timeout);
+    readonly Grid? grid;
+
+    Solver(Factory factory, Grid grid, int limit, string? executable, int timeout)
+        : this(factory, grid.Indices, limit, executable, timeout) => this.grid = grid;
+
     Rule[] allRules = [];
     int visited;
     string Statistics => z3 == null ? $"Boxes checked: {visited}" : $"Z3 queries: {visited}";
@@ -716,11 +730,10 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var factory = new Factory(args[1], args[2]);
-        if (factory.Inputs.Length > 64 || factory.Inputs.Any(x => x.Type != typeof(int)))
-            throw new NotSupportedException("--solve requires at most 64 int inputs.");
-        var scope = Enumerable.Repeat(All, factory.Inputs.Length).ToArray();
+        if (factory.Inputs.Length > 64) throw new NotSupportedException("--solve supports up to 64 inputs.");
         var seen = new HashSet<string>();
-        bool minimum = false;
+        var assignments = new List<string>();
+        bool minimum = false, finite = false;
         int limit = 4096, timeout = 30000;
         string? executable = null;
         for (int i = 3; i < args.Length; i++)
@@ -730,6 +743,7 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
             {
                 if (!seen.Add(option)) throw new ArgumentException($"Repeated option: {option}.");
                 if (option == "--minimum") { minimum = true; continue; }
+                if (option == "--finite") { finite = true; continue; }
                 if (++i == args.Length) throw new ArgumentException($"Missing value for {option}.");
                 switch (option)
                 {
@@ -745,13 +759,26 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
                 }
                 continue;
             }
-            var (name, axis) = Axis.Parse(args[i]);
+            assignments.Add(option);
+        }
+        if (executable == null && seen.Contains("--timeout-ms"))
+            throw new ArgumentException("--timeout-ms requires --z3.");
+        if (finite)
+        {
+            if (!seen.Contains("--limit")) limit = 65536;
+            var grid = new Grid(factory, assignments, limit);
+            return new Solver(factory, grid, limit, executable, timeout).Report(minimum);
+        }
+        if (factory.Inputs.Any(x => x.Type != typeof(int)))
+            throw new NotSupportedException("--solve requires at most 64 int inputs. Use --finite for explicit typed domains.");
+        var scope = Enumerable.Repeat(All, factory.Inputs.Length).ToArray();
+        foreach (string assignment in assignments)
+        {
+            var (name, axis) = Axis.Parse(assignment);
             int index = Array.FindIndex(factory.Inputs, p => p.Name == name);
             if (index < 0 || !seen.Add(name)) throw new ArgumentException($"Unknown or repeated input: {name}.");
             scope[index] = axis;
         }
-        if (executable == null && seen.Contains("--timeout-ms"))
-            throw new ArgumentException("--timeout-ms requires --z3.");
         return new Solver(factory, scope, limit, executable, timeout).Report(minimum);
 
         static int Positive(string option, string value) =>
@@ -760,7 +787,7 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
     }
 
     sealed record Rule(string Name, string Code, int[] Inputs, Axis? Range, Func<Axis[], Axis> Test,
-        MethodInfo? Method, string? Smt = null);
+        Func<object[], bool> Check, string? Smt = null);
     sealed record Term(Func<Axis[], Axis> Eval, string? Smt);
 
     IEnumerable<Rule> ReadRules()
@@ -773,12 +800,17 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
                 a.AttributeType == typeof(System.ComponentModel.DataAnnotations.RangeAttribute) && a.NamedArguments.Count == 0))
                 throw new NotSupportedException($"Unsupported range: {property.Name}.");
             int index = i;
-            var range = new Axis(r.Min, r.Max);
-            yield return new($"Range({property.Name})", "RangeAttribute", [i], range, x =>
+            string name = $"Range({property.Name})";
+            bool Check(object[] values) => (int)values[0] >= r.Min && (int)values[0] <= r.Max;
+            Axis Test(Axis[] box)
             {
-                var a = x[index];
+                var a = box[index];
                 return Truth(a.Min >= r.Min && a.Max <= r.Max, a.Max < r.Min || a.Min > r.Max);
-            }, null);
+            }
+            // Numeric attribute bounds cannot be intersected with grid indices.
+            var term = grid?.Compile(name, [i], Check, z3) ?? new Term(Test, null);
+            yield return new(name, "RangeAttribute", [i], grid == null ? new Axis(r.Min, r.Max) : null,
+                term.Eval, Check, term.Smt);
         }
 
         var type = factory.Model;
@@ -794,13 +826,124 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
             var inputs = names.Select(n => Array.FindIndex(factory.Inputs, p => p.Name == (string)n.Value!)).ToArray();
             if (method.IsSpecialName || method.Name.Contains('<') || method.IsGenericMethod ||
                 inputs.Length == 0 || inputs.Contains(-1) || method.ReturnType != typeof(bool) ||
-                !method.GetParameters().Select(p => p.ParameterType).SequenceEqual(inputs.Select(i => typeof(int))))
+                !method.GetParameters().Select(p => p.ParameterType).SequenceEqual(inputs.Select(i => factory.Inputs[i].Type)))
                 throw new NotSupportedException($"Unsupported signature: {method.Name}.");
             var code = rule.NamedArguments.FirstOrDefault(a => a.MemberName == "Code").TypedValue.Value as string;
-            var term = ReadTest(method, inputs);
-            yield return new(method.Name, code ?? method.Name, inputs, null, term.Eval, method, term.Smt);
+            bool Check(object[] values) => (bool)method.Invoke(null, values)!;
+            var term = grid?.Compile(method.Name, inputs, Check, z3) ?? ReadTest(method, inputs);
+            yield return new(method.Name, code ?? method.Name, inputs, null, term.Eval, Check, term.Smt);
         }
     }
+
+    // A grid coordinate is always an index, never a scaled approximation of a CLR value.
+    // Evaluate each declaration on its own inputs. Independent inputs do not multiply its cost.
+    sealed class Grid
+    {
+        readonly Domain[] domains;
+        readonly string[] names;
+        readonly int capacity;
+        internal int Rows { get; private set; }
+        internal Axis[] Indices => domains.Select(d => new Axis(0, d.Count - 1)).ToArray();
+        internal string Description { get; }
+
+        internal Grid(Factory factory, List<string> assignments, int limit)
+        {
+            capacity = Math.Min(limit, 1_000_000);
+            names = factory.Inputs.Select(p => p.Name).ToArray();
+            domains = new Domain[names.Length];
+            foreach (string assignment in assignments)
+            {
+                var parts = assignment.Split('=', 2);
+                int i = Array.IndexOf(names, parts[0]);
+                if (parts.Length != 2 || i < 0 || domains[i] != null)
+                    throw new ArgumentException($"Expected one assignment per input, got '{assignment}'.");
+                try { domains[i] = Domain.Parse(factory.Inputs[i].Type, parts[1], capacity); }
+                catch (Exception ex) when (ex is ArgumentException or OverflowException or NotSupportedException)
+                {
+                    throw new ArgumentException($"{names[i]}: {ex.Message}");
+                }
+            }
+            int missing = Array.IndexOf(domains, null);
+            if (missing >= 0) throw new ArgumentException($"--finite requires an explicit domain for {names[missing]}.");
+            Description = string.Join(", ", assignments);
+        }
+
+        internal object[] Values(int[] row) => row.Select((n, i) => domains[i][n]).ToArray();
+        internal string Show(object[] row) =>
+            string.Join(", ", row.Select((v, i) => $"{names[i]}={domains[i].Display(v)}"));
+
+        internal Term Compile(string name, int[] inputs, Func<object[], bool> check, Z3? solver)
+        {
+            int[] fields = inputs.Distinct().ToArray();
+            int length = 1;
+            foreach (int i in fields)
+            {
+                if (length > (capacity - Rows) / domains[i].Count)
+                    throw new InvalidOperationException($"Rule rows exceed {capacity} at {name}. Narrow the input domains.");
+                length *= domains[i].Count;
+            }
+            Rows += length;
+            var args = new object[inputs.Length];
+            var row = new object[domains.Length];
+            var prefix = new int[length + 1];
+            for (int key = 0; key < length; key++)
+            {
+                if ((key & 255) == 0) solver?.Remaining();
+                int rest = key;
+                for (int j = fields.Length - 1; j >= 0; j--)
+                {
+                    int i = fields[j];
+                    row[i] = domains[i][rest % domains[i].Count];
+                    rest /= domains[i].Count;
+                }
+                for (int j = 0; j < inputs.Length; j++) args[j] = row[inputs[j]];
+                try { prefix[key + 1] = prefix[key] + (check(args) ? 1 : 0); }
+                catch (TargetInvocationException ex)
+                {
+                    throw new InvalidOperationException($"Rule {name} threw {ex.GetBaseException().GetType().Name} at " +
+                        string.Join(", ", fields.Select(i => $"{names[i]}={domains[i].Display(row[i])}")));
+                }
+            }
+
+            Axis Test(Axis[] box)
+            {
+                // The first and last keys enclose the box, possibly with extra rows.
+                // Only a uniform interval can decide a box. A point is always exact.
+                int first = 0, last = 0;
+                foreach (int i in fields)
+                {
+                    first = first * domains[i].Count + box[i].Min;
+                    last = last * domains[i].Count + box[i].Max;
+                }
+                int passing = prefix[last + 1] - prefix[first];
+                return Truth(passing == last - first + 1, passing == 0);
+            }
+
+            return new(Test, solver == null ? null : Predicate(fields, prefix));
+        }
+
+        // The row count is bounded below 2^32. Flattening the domain indices in
+        // BV32 is exact. Z3 receives only generated indices and runs of accepted keys.
+        string Predicate(int[] fields, int[] prefix)
+        {
+            string key = $"x{fields[0]}";
+            foreach (int i in fields.Skip(1))
+                key = $"(bvadd (bvmul {key} {Z3.Literal(domains[i].Count)}) x{i})";
+            if (prefix[^1] == 0) return Z3.Literal(0);
+            if (prefix[^1] == prefix.Length - 1) return Z3.Literal(1);
+            var result = new StringBuilder($"(let ((k {key})) (ite (or");
+            for (int i = 0; i < prefix.Length - 1; i++)
+            {
+                if (prefix[i] == prefix[i + 1]) continue;
+                int first = i;
+                while (i + 2 < prefix.Length && prefix[i + 2] > prefix[i + 1]) i++;
+                result.Append(i == first ? $" (= k {Z3.Literal(i)})"
+                    : $" (and (bvule {Z3.Literal(first)} k) (bvule k {Z3.Literal(i)}))");
+            }
+            return result.Append(") #x00000001 #x00000000))").ToString();
+        }
+    }
+
 
     // Interpret only straight-line, side-effect-free int expressions from trusted
     // C# builds. Decode *every* rule before pruning, even if a range alone fails.
@@ -842,7 +985,7 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
                 case ILOpCode.Ret when stack.Count == 1 && i == il.Length:
                     return stack.Pop();
                 default:
-                    throw new NotSupportedException($"Unsupported instruction {op} in {method.Name}. Try --analyze.");
+                    throw new NotSupportedException($"Unsupported instruction {op} in {method.Name}. Try --finite with explicit domains or --analyze.");
             }
         }
         throw new NotSupportedException($"Missing return in {method.Name}.");
@@ -1122,12 +1265,11 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
     string Replay(Rule[] all, Rule[] enabled, Rule? removed, int[] row)
     {
         var point = row.Select(Point).ToArray();
-        var errors = factory.Call(row.Cast<object?>().ToArray()).Errors.ToList();
+        var values = grid?.Values(row) ?? row.Cast<object>().ToArray();
+        var errors = factory.Call(values).Errors.ToList();
         foreach (var rule in all)
         {
-            bool holds = rule.Range is { } bounds
-                ? row[rule.Inputs[0]] >= bounds.Min && row[rule.Inputs[0]] <= bounds.Max
-                : (bool)rule.Method!.Invoke(null, rule.Inputs.Select(i => (object)row[i]).ToArray())!;
+            bool holds = rule.Check(rule.Inputs.Select(i => values[i]).ToArray());
             if (!holds)
             {
                 // Rule order in metadata need not match generator order. Match
@@ -1142,7 +1284,7 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
         }
         if (errors.Count != 0)
             throw new InvalidOperationException("TryCreate disagrees with the declared rules.");
-        return Show(point);
+        return grid?.Show(values) ?? Show(point);
     }
 
     int Report(bool minimum)
@@ -1150,7 +1292,8 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
         var rules = allRules = ReadRules().ToArray();
         if (rules.Length is 0 or > 128 || rules.Select(r => r.Name).Distinct().Count() != rules.Length)
             throw new NotSupportedException("Expected 1 to 128 distinct rule names.");
-        Console.WriteLine($"{factory.ModelName} - fixed search scope: {Show(scope)}");
+        if (grid == null) Console.WriteLine($"{factory.ModelName} - fixed search scope: {Show(scope)}");
+        else Console.WriteLine($"{factory.ModelName} - fixed finite grid: {grid.Description}\nRule rows: {grid.Rows}");
         if (Find(rules) is { } row)
         {
             string example = Replay(rules, rules, null, row);
@@ -1176,5 +1319,85 @@ sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable
         foreach (string example in examples) Console.WriteLine(example);
         Console.WriteLine(Statistics);
         return 1;
+    }
+}
+
+// A fixed set of CLR inputs. Numeric ranges are indexed on an exact grid,
+// including the scale of a decimal. No float conversion or implicit rounding.
+sealed class Domain
+{
+    readonly Func<int, object> at;
+    internal int Count { get; }
+    readonly Dictionary<object, string>? labels;
+    Domain(int count, Func<int, object> at, Dictionary<object, string>? labels = null) =>
+        (Count, this.at, this.labels) = (count, at, labels);
+    internal object this[int index] => index >= 0 && index < Count ? at(index) : throw new IndexOutOfRangeException();
+
+    // Preserve the user's spelling when an enum has several names for one value.
+    internal string Display(object value) => labels?[value] ?? Format(value);
+    static string Format(object value) => ((IFormattable)value).ToString(null, CultureInfo.InvariantCulture);
+
+    internal static Domain Parse(Type type, string value, int limit)
+    {
+        bool numeric = type == typeof(int) || type == typeof(long) || type == typeof(decimal);
+        if (!numeric && type != typeof(bool) && !type.IsEnum)
+            throw new NotSupportedException($"Unsupported finite input type: {type}.");
+        if (value.Length is 0 or > 65536 || limit <= 0)
+            throw new ArgumentException("Expected 1 to 65536 characters and a positive limit.");
+
+        int separator = value.IndexOf("..", StringComparison.Ordinal);
+        if (separator >= 0)
+        {
+            if (!numeric) throw new ArgumentException("Only numeric inputs allow ranges.");
+            var (first, scale) = Number(value[..separator]);
+            var (last, otherScale) = Number(value[(separator + 2)..]);
+            if (first > last || scale != otherScale)
+                throw new ArgumentException("Expected ascending bounds with the same scale.");
+            // 96-bit magnitudes leave room for a signed difference even across zero.
+            if (last - first >= limit) throw new ArgumentException($"Domain exceeds {limit} values.");
+            return new((int)(last - first + 1), index => Box(first + index, scale));
+        }
+
+        var tokens = value.Split(',');
+        if (tokens.Length > limit) throw new ArgumentException($"Domain exceeds {limit} values.");
+        var items = new object[tokens.Length];
+        var seen = new Dictionary<object, string>();
+        for (int i = 0; i < tokens.Length; i++)
+        {
+            string token = tokens[i];
+            if (numeric)
+            {
+                var (n, scale) = Number(token);
+                items[i] = Box(n, scale);
+            }
+            else if (type == typeof(bool) && token is "true" or "false") items[i] = token == "true";
+            else if (type.IsEnum && Enum.IsDefined(type, token)) items[i] = Enum.Parse(type, token);
+            else throw new ArgumentException($"Expected an exact {type.Name} literal.");
+            // Decimal.Equals would collapse 1.0 and 1.00, distinguishable by CLR code.
+            if (!seen.TryAdd(items[i] is decimal ? token : items[i], token))
+                throw new ArgumentException("Duplicate value or enum alias in domain.");
+        }
+        return new(items.Length, index => items[index], numeric ? null : seen);
+
+        (Int128, int) Number(string token)
+        {
+            int dot = token.IndexOf('.');
+            int scale = dot < 0 ? 0 : token.Length - dot - 1;
+            if (token.Length > 31 || scale > 28 ||
+                !Int128.TryParse(dot < 0 ? token : token.Remove(dot, 1), NumberStyles.AllowLeadingSign,
+                    CultureInfo.InvariantCulture, out var n) ||
+                Int128.Abs(n) >> 96 != 0 || Format(Box(n, scale)) != token)
+                throw new ArgumentException($"Expected a canonical {type.Name} literal with no rounding.");
+            return (n, scale);
+        }
+
+        object Box(Int128 n, int scale)
+        {
+            if (type == typeof(int)) return checked((int)n);
+            if (type == typeof(long)) return checked((long)n);
+            var bits = Int128.Abs(n);
+            return new decimal(unchecked((int)bits), unchecked((int)(bits >> 32)),
+                unchecked((int)(bits >> 64)), n < 0, (byte)scale);
+        }
     }
 }
