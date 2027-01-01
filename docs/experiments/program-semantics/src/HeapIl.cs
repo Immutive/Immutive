@@ -318,7 +318,8 @@ internal sealed partial class IlModule
             return slots;
         }
 
-        private (string Name, string[] Parameters, string Result, bool Instance) Signature(MethodDefinitionHandle handle, string site)
+        private (string Name, string[] Parameters, string Result, bool Instance) Signature(MethodDefinitionHandle handle, string site,
+            HashSet<Dependency>? structural = null)
         {
             var method = md.GetMethodDefinition(handle);
             string owner = Class(method.GetDeclaringType(), site);
@@ -341,7 +342,7 @@ internal sealed partial class IlModule
                 method.GetParameters().Any(p => (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))
                 throw new Unsupported($"{site}: unsupported method signature");
             int count = blob.ReadCompressedInteger();
-            string result = ValueType(ref blob, site, result: true);
+            string result = structural == null ? ValueType(ref blob, site, result: true) : CallResult(ref blob, site, structural);
             // HASTHIS is implicit in the signature but occupies IL argument 0.
             var parameters = Slots(ref blob, count, site);
             if (instance) parameters = [owner, .. parameters];
