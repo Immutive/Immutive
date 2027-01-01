@@ -184,13 +184,16 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
             {
                 case HeapOp.Nop: break;
                 case HeapOp.Branch: pc = k - 1; break;
-                case HeapOp.Equal:
+                case HeapOp.Not:
+                    var unary = Pop();
+                    if (unary.Expression.HasValue || !unary.Value.IsInteger)
+                        throw new Unsupported($"{site}: expected a concrete Int32 for complement");
+                    stack.Push(new(HeapValue.Int(~unary.Value.Integer), unary.Data));
+                    break;
+                case HeapOp.Equal or HeapOp.Less or HeapOp.Greater or HeapOp.Shr or HeapOp.ShrMasked:
                     var y = Pop();
                     var x = Pop();
-                    if (x.Expression.HasValue || y.Expression.HasValue || x.Pointer != null || y.Pointer != null)
-                        throw new Unsupported($"{site}: symbolic or managed pointer comparison");
-                    budget.Charge(x.Data.Length + y.Data.Length);
-                    stack.Push(new(HeapValue.Int(x.Value == y.Value ? 1 : 0), [.. x.Data.Union(y.Data)]));
+                    stack.Push(Concrete(x, y, step.Op));
                     break;
                 case HeapOp.BranchTrue or HeapOp.BranchFalse:
                     var test = Pop();
@@ -294,6 +297,26 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
         if (slot.Expression.HasValue) throw new Unsupported($"{site}: symbolic array shape or index");
         Guard(slot);
         return slot.Value.Integer;
+    }
+
+    private Slot Concrete(Slot a, Slot b, HeapOp op)
+    {
+        if (a.Expression.HasValue || b.Expression.HasValue || a.Pointer != null || b.Pointer != null)
+            throw new Unsupported($"{site}: symbolic or managed pointer operand");
+        if (op != HeapOp.Equal && (!a.Value.IsInteger || !b.Value.IsInteger))
+            throw new Unsupported($"{site}: expected signed Int32 operands");
+        // C# masks the count. ECMA-335 (Partition III, shr) leaves out-of-range shr unspecified.
+        int value = op switch
+        {
+            HeapOp.Equal => a.Value == b.Value ? 1 : 0,
+            HeapOp.Less => a.Value.Integer < b.Value.Integer ? 1 : 0,
+            HeapOp.Greater => a.Value.Integer > b.Value.Integer ? 1 : 0,
+            HeapOp.Shr when (uint)b.Value.Integer >= 32 => throw new Unsupported($"{site}: unspecified shr count"),
+            HeapOp.Shr or HeapOp.ShrMasked => a.Value.Integer >> b.Value.Integer,
+            _ => throw new Unsupported($"{site}: unsupported concrete operation")
+        };
+        budget.Charge(a.Data.Length + b.Data.Length);
+        return new(HeapValue.Int(value), [.. a.Data.Union(b.Data)]);
     }
 
     private Slot Arithmetic(Slot a, Slot b, HeapOp op)

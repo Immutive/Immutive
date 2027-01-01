@@ -213,12 +213,19 @@ internal sealed partial class IlModule
                 {
                     int delta = op.GetBranchOperandSize() == 1 ? il.ReadSByte() : il.ReadInt32();
                     var branch = op.GetLongBranch();
-                    if (branch is ILOpCode.Beq or ILOpCode.Bne_un) code.Add(new(HeapOp.Equal, site));
+                    HeapOp? comparison = branch switch
+                    {
+                        ILOpCode.Beq or ILOpCode.Bne_un => HeapOp.Equal,
+                        ILOpCode.Blt or ILOpCode.Bge => HeapOp.Less,
+                        ILOpCode.Bgt or ILOpCode.Ble => HeapOp.Greater,
+                        _ => null
+                    };
+                    if (comparison.HasValue) code.Add(new(comparison.Value, site));
                     var jump = branch switch
                     {
                         ILOpCode.Br => HeapOp.Branch,
-                        ILOpCode.Brtrue or ILOpCode.Beq => HeapOp.BranchTrue,
-                        ILOpCode.Brfalse or ILOpCode.Bne_un => HeapOp.BranchFalse,
+                        ILOpCode.Brtrue or ILOpCode.Beq or ILOpCode.Blt or ILOpCode.Bgt => HeapOp.BranchTrue,
+                        ILOpCode.Brfalse or ILOpCode.Bne_un or ILOpCode.Bge or ILOpCode.Ble => HeapOp.BranchFalse,
                         _ => throw new Unsupported($"{site}: unsupported IL branch {op}")
                     };
                     code.Add(new(jump, site, checked(il.Offset + delta)));
@@ -253,6 +260,8 @@ internal sealed partial class IlModule
                     ILOpCode.Add_ovf => new(HeapOp.AddChecked, site),
                     ILOpCode.Sub => new(HeapOp.Sub, site),
                     ILOpCode.Sub_ovf => new(HeapOp.SubChecked, site),
+                    ILOpCode.Shr => new(HeapOp.Shr, site),
+                    ILOpCode.Not => new(HeapOp.Not, site),
                     ILOpCode.Ldind_i4 => new(HeapOp.Read, site),
                     ILOpCode.Stind_i4 => new(HeapOp.Write, site),
                     ILOpCode.Ldfld => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.Field),
@@ -271,6 +280,8 @@ internal sealed partial class IlModule
                     ILOpCode.Newobj => New(MetadataTokens.EntityHandle(il.ReadInt32()), site),
                     ILOpCode.Call => Call(MetadataTokens.EntityHandle(il.ReadInt32()), site),
                     ILOpCode.Ceq => new(HeapOp.Equal, site),
+                    ILOpCode.Clt => new(HeapOp.Less, site),
+                    ILOpCode.Cgt => new(HeapOp.Greater, site),
                     ILOpCode.Ret => new(HeapOp.Return, site),
                     _ => throw new Unsupported($"{site}: unsupported IL opcode {op}")
                 };
@@ -285,19 +296,21 @@ internal sealed partial class IlModule
                     step.Op == HeapOp.StoreArgument && slots[step.Index] == "ref int"))
                     throw new Unsupported($"{site}: invalid slot or unsupported reference");
                 // Roslyn spills a comparison to a bool temporary in Debug. Only
-                // the fallthrough from ceq is admitted, so narrowing preserves 0/1.
-                if (BoolStore(step) && (code.Count == 0 || code[^1].Op != HeapOp.Equal))
+                // fallthrough from an I4 comparison is admitted, preserving 0/1.
+                if (BoolStore(step) && (code.Count == 0 ||
+                    code[^1].Op is not (HeapOp.Equal or HeapOp.Less or HeapOp.Greater)))
                     throw new Unsupported($"{site}: expected a comparison before a bool store");
                 code.Add(step);
             }
 
-            // Resolve after expanding compare-and-branch instructions. Never jump
-            // into an operand or a narrowing store, or accept a backward edge.
+            // Resolve after expanding compare-and-branch instructions. Verified IL
+            // supplies compatible stacks at every target, including back edges.
+            // Execution keeps the actual stack and charges each iteration.
             for (int i = 0; i < code.Count; i++)
             {
                 if (code[i] is not { Op: HeapOp.Branch or HeapOp.BranchTrue or HeapOp.BranchFalse } branch) continue;
-                if (!offsets.TryGetValue(branch.Index, out int target) || target <= i || BoolStore(code[target]))
-                    throw new Unsupported($"{branch.Site}: invalid or backward branch");
+                if (!offsets.TryGetValue(branch.Index, out int target) || BoolStore(code[target]))
+                    throw new Unsupported($"{branch.Site}: invalid branch target");
                 code[i] = branch with { Index = target };
             }
             return code.ToArray();

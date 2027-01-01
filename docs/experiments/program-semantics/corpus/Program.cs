@@ -6,8 +6,8 @@ using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
 // Inspect trusted SDK files as data. Never load an input assembly or invoke target methods.
-if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope" or "--termination" or "--predicates"]))
-    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope, --termination or --predicates");
+if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope" or "--termination" or "--predicates" or "--heap"]))
+    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope, --termination, --predicates or --heap");
 var reuse = args is [_, "--reuse"] ? new Reanalysis() : null;
 var words = args is [_, "--words"] ? new WordCosts() : null;
 string sdk = Path.GetFullPath(args[0]);
@@ -20,6 +20,11 @@ string[] paths = [
     "NuGet.Protocol.dll", "Sdks/Microsoft.NET.Sdk/tools/net472/NuGet.Protocol.dll",
     "Newtonsoft.Json.dll", "Sdks/Microsoft.NET.Sdk/tools/net472/Newtonsoft.Json.dll",
 ];
+if (args is [_, "--heap"])
+{
+    HeapScope.Report(sdk, paths);
+    return;
+}
 if (args is [_, "--word-scope" or "--termination" or "--predicates"])
 {
     WordScope.Report(sdk, paths, args[1] == "--termination" ? new TerminationCosts() : null, args[1] == "--predicates");

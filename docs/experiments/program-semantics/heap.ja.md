@@ -47,6 +47,23 @@
 
 3物体の各辺を null または3物体のいずれかに向けた64通りと4始点で比較した。読み歩き、切断、呼出し元の更新、回数引数、途中の失敗を含む計10条件、5経路で12,800件。別途257物体の有限列、空の周期、例外が先に起きる例、実引数の由来、上限と非末尾再帰を検査した。
 
+## 実装 DLL の配列探索
+
+[測定前の基準](https://github.com/Immutive/Immutive/issues/626#issuecomment-8272324060) ・ [入力の選択](corpus/HeapScope.cs) ・ [線形走査との比較](checks/HeapArrayChecks.cs) ・ [ループの例外とシフト](checks/HeapLoopChecks.cs)
+
+.NET SDK 10.0.405 の既存の対象14ファイルから通常 IL の7本を取り、95,601個の MethodDef をメタデータだけで絞った。候補は本体を持つ非総称の静的メソッドで、同一モジュールの単純なクラスか int[] を引数に含み、残りの引数には int と ref int も許す。入れ子や特殊名などの除外は上のコードで固定。公開範囲を問わず、オーバーロードを別々に数えた766件で、名前による検索キーは711件。対象 DLL をロードして呼び出す操作はない。
+
+| 同一入力で完了した翻訳 | ret のみ（10件） | それ以外（756件） |
+| --- | ---: | ---: |
+| [末尾再帰の時点](https://github.com/Immutive/Immutive/tree/a0c26f9a5fc6fd3d1b7becac7a8c00736c5fb5d8a8b539fb6dfbe5c73e065daa) | 5 | 0 |
+| 符号付き比較、右シフト、反転、後方分岐を追加 | 5 | 2 |
+
+判定の変化は dotnet-format 版 Microsoft.CodeAnalysis の Roslyn.Utilities.ArrayExtensions.BinarySearch と BinarySearchUpperBound だけ。残る759件の最初の停止理由はオーバーロード262、型初期化257、未対応のクラス228、型5、callvirt 3、ldstr 2、コンストラクター2。この分母での到達範囲は狭い。未対応を取り除いた後の成功数や .NET 全体の対応率はこの表からは分からない。
+
+配列長0～5、値を最小値・−1・0・1・最大値に限ったすべての非減少列252件と、長さ31・32・33・257の列に9個の探索値を与えた。線形走査で小さい要素数 L と等しい要素数 E を求める。BinarySearch の成功なら L 以上 L+E 未満、失敗なら L のビット反転、上限なら L+E を期待する。実装 IL 4,608件と、別の探索例の C#、Debug／Release IL の計13,824件を比較した。探索範囲の縮小、読取り位置、依存、フレームも検査した。未整列の [7,9,−4,7,最小値,最大値] で9を探すと添字2,4,5だけを読み、1を見落とす。未整列のときは整列を要する事後条件を課さない。
+
+`while` の先頭で条件を再評価し、IL のジャンプ先は命令境界へ解決する。すべての反復で予算を消費する。ループの回数や分岐が可変の記号値に依存したら未確認。固定2回の検査付き加算なら記号解析が可能で、最大値の1手前から始めると2回目で例外が起き、1回目の書込みが残る。[C# の右シフト](https://learn.microsoft.com/dotnet/csharp/language-reference/language-specification/expressions#1213-shift-operators)は Int32 のシフト数の下位5ビットを使う。[ECMA-335](https://ecma-international.org/publications-and-standards/standards/ecma-335/) Partition III の shr は0～31だけを扱う。直接32を渡す IL は未確認。コンパイラーが別の未対応命令でシフト数をマスクする場合も未確認。
+
 ## 独立検査と再現
 
 [HeapChecks](checks/HeapChecks.cs) は C#、Debug／Release IL、両 DLL への C# 呼出しの5経路で、2物体の入口、共有・循環、配列要素、静的フィールド、複数割当、例外後の流出を検査する。入口の別名、値の境界、辺の組合せを固定した 13,395 件と追加の負例。レビューで見つかった別アセンブリの同名静的領域の衝突と、キャッシュした子で深さ制限を超える場合も拒否する。別名を持つ第3物体や影響しない領域は更新しない。
@@ -59,5 +76,8 @@ dotnet run -c Release --project checks
 out="$(mktemp)"
 dotnet run -c Release --project checks --no-build -- --heap-conditions > "$out"
 python3 -B checks/check_heap.py "$out"
+sdk="$DOTNET_ROOT/sdk/10.0.405"
+dotnet run -c Release --project corpus -- "$sdk" --heap > "$(mktemp)"
+dotnet run -c Release --project checks --no-build -- --heap-arrays "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll"
 dotnet run -c Release --project bench -- heap
 ```

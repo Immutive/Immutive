@@ -104,6 +104,16 @@ internal sealed partial class Source
                 case IBlockOperation block:
                     foreach (var child in block.Operations) Emit(child);
                     break;
+                case IWhileLoopOperation { ConditionIsTop: true, ConditionIsUntil: false,
+                    Condition: { } condition } loop:
+                    int head = Code.Count;
+                    Emit(condition);
+                    int exit = Code.Count;
+                    Add(HeapOp.BranchFalse);
+                    Emit(loop.Body);
+                    Add(HeapOp.Branch, head);
+                    Code[exit] = Code[exit] with { Index = Code.Count };
+                    break;
                 case IConditionalOperation branch when branch.Type == null:
                     Emit(branch.Condition);
                     int skip = Code.Count;
@@ -207,6 +217,25 @@ internal sealed partial class Source
                     Emit(instance);
                     Add(HeapOp.Length);
                     break;
+                case IUnaryOperation { OperatorMethod: null, IsLifted: false, OperatorKind: UnaryOperatorKind.BitwiseNegation,
+                    Type.SpecialType: SpecialType.System_Int32 } complement:
+                    Emit(complement.Operand);
+                    Add(HeapOp.Not);
+                    break;
+                case IBinaryOperation { OperatorMethod: null, IsLifted: false,
+                    LeftOperand.Type.SpecialType: SpecialType.System_Int32, RightOperand.Type.SpecialType: SpecialType.System_Int32,
+                    OperatorKind: BinaryOperatorKind.LessThan or BinaryOperatorKind.GreaterThan or
+                        BinaryOperatorKind.LessThanOrEqual or BinaryOperatorKind.GreaterThanOrEqual } comparison:
+                    Emit(comparison.LeftOperand);
+                    Emit(comparison.RightOperand);
+                    Add(comparison.OperatorKind is BinaryOperatorKind.LessThan or BinaryOperatorKind.GreaterThanOrEqual
+                        ? HeapOp.Less : HeapOp.Greater);
+                    if (comparison.OperatorKind is BinaryOperatorKind.LessThanOrEqual or BinaryOperatorKind.GreaterThanOrEqual)
+                    {
+                        Add(HeapOp.Constant, 0);
+                        Add(HeapOp.Equal);
+                    }
+                    break;
                 case IBinaryOperation { OperatorMethod: null, IsLifted: false,
                     OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } test
                     when test.Type?.SpecialType == SpecialType.System_Boolean:
@@ -227,6 +256,7 @@ internal sealed partial class Source
                     {
                         BinaryOperatorKind.Add => b.IsChecked ? HeapOp.AddChecked : HeapOp.Add,
                         BinaryOperatorKind.Subtract => b.IsChecked ? HeapOp.SubChecked : HeapOp.Sub,
+                        BinaryOperatorKind.RightShift => HeapOp.ShrMasked,
                         _ => throw Reject()
                     });
                     break;

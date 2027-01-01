@@ -272,7 +272,7 @@ Console.WriteLine(end.Outcome);                         // Returned
 Console.WriteLine(end.ReturnValue);                     // 0
 ```
 
-Check `Outcome` first. Only `Returned` and `Threw` have a final state. For `Diverged`, the effects before `CycleStart` occur once, and the suffix repeats. An empty suffix is a silent cycle. A work limit yields `Unknown`, even if the traversal has visited the same object with a different argument or heap. The analysis supports direct self-tail calls with a reference argument and no byref parameters, and simple forward tests on fixed values. General recursion, branches depending on a symbolic integer and symbolic cycles remain unsupported.
+Check `Outcome` first. Only `Returned` and `Threw` have a final state. For `Diverged`, the effects before `CycleStart` occur once, and the suffix repeats. An empty suffix is a silent cycle. A work limit yields `Unknown`, even if the traversal has visited the same object with a different argument or heap. The analysis supports direct self-tail calls with a reference argument and no byref parameters, and fixed tests in branches and `while` loops. A loop over array elements can report the indices read, the controlling inputs and any writes before an exception. The [SDK checks](heap.ja.md#実装-dll-の配列探索) compare two Roslyn searches to a linear scan on sorted data. No sortedness is inferred. General recursion, branches depending on a symbolic integer and symbolic cycles remain unsupported.
 
 ## Guarantees and limitations
 
