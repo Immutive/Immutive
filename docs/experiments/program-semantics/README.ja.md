@@ -85,6 +85,27 @@ Console.WriteLine(sample.After[0]);    // 8
 
 `WordSummary.Nodes` は順序付きの式のグラフ。各出口には参照先の対応と、すべて成立する必要がある条件がある。条件に合う入力がない出口もあり得るため、出口の個数から頻度を推論しない。`After` は参照先の最終値と、値引数の入口の値を示す。[独立検証の手順](words.ja.md)を参照。
 
+## 全入力での比較と反例
+
+上の `take` と、桁あふれの検査を有効にした同じソースから作った `checkedTake` を比較する。例外が起き得る場合の入力と、起きない場合の入力をそれぞれ取得できる。
+
+```csharp
+var checkedTake = new AnalysisSession(compilation.WithOptions(
+    compilation.Options.WithOverflowChecks(true))).AnalyzeWords("Counter.Take(ref ulong)");
+var overflow = checkedTake.Classify(WordEvent.Overflow);
+Console.WriteLine(overflow.Frequency); // May
+var change = take.Compare(checkedTake);
+if (change.Counterexample is { } input)
+{
+    Console.WriteLine(input.InputBits[0]);                     // 0
+    Console.WriteLine(input.Replay<ulong>(checkedTake).Overflow); // True
+}
+var odd = new WordDomain([new WordMask(0, 1, 1)]);
+Console.WriteLine(take.Compare(checkedTake, domain: odd).Verdict); // Proved
+```
+
+各条件は `(入力 & Mask) == Bits` を表す。セルの指定を省くと、すべての有効な別名関係を調べる。既定の観測は戻り値・例外・外部状態と、外部の読書きの順序。`Observe` で絞れる。未確認なら `Reason` を調べる。根拠には入力条件と比較した両要約が残る。[判定の意味と計測](decisions.ja.md)を参照。
+
 ## 保証と制限
 
 通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。

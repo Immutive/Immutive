@@ -37,9 +37,19 @@ internal static class WordSessions
                 }
             }
             """;
-        var take = new AnalysisSession(Compile(example)).AnalyzeWords("Counter.Take(ref ulong)");
+        var compilation = Compile(example);
+        var take = new AnalysisSession(compilation).AnalyzeWords("Counter.Take(ref ulong)");
         var sample = take.Evaluate<ulong>([12]);
         Require(sample.ReturnValue == 4 && sample.After[0] == 8, "README example");
+        var checkedTake = new AnalysisSession(compilation.WithOptions(
+            compilation.Options.WithOverflowChecks(true))).AnalyzeWords("Counter.Take(ref ulong)");
+        var overflow = checkedTake.Classify(WordEvent.Overflow);
+        var change = take.Compare(checkedTake);
+        var odd = new WordDomain([new WordMask(0, 1, 1)]);
+        Require(overflow.Frequency == Frequency.May && overflow.Example?.InputBits is [0] &&
+            overflow.NonExample?.InputBits is [> 0] && change.Counterexample is { } input &&
+            input.Replay<ulong>(checkedTake).Overflow && take.Compare(checkedTake, domain: odd).Verdict == Verdict.Proved,
+            "README comparison");
         const string other = """
             public static class Helper {
                 public static ulong Next(ref ulong a, ref ulong b) { a = 0; return checked(b - 1UL); }
