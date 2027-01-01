@@ -91,11 +91,16 @@ internal static class HeapArrayChecks
     {
         var search = session.AnalyzeHeap(searchName);
         var upper = session.AnalyzeHeap(upperName);
+        var sites = new Dictionary<HeapSummary, HashSet<string>>();
         foreach (var summary in new[] { search, upper })
         {
             string label = $"{route} {summary.Method}";
             Require(summary.Complete && summary.Parameters is ["int[]", "int"] && summary.ResultType == "int",
                 $"{label}: {summary.Reason ?? "unexpected signature"}");
+            var effects = summary.AnalyzeEffects();
+            Require(effects is { Complete: true, NoExternalWrite: Verdict.Proved, NoEscape: Verdict.Proved,
+                NoExternalRead: Verdict.Unknown }, $"{label} effects {effects.Reason}");
+            sites.Add(summary, effects.PossibleExternalReads.Select(e => e.Site).ToHashSet());
             var absent = summary.Evaluate(new HeapState(), Null, Int(0));
             Require(absent.Outcome == HeapOutcome.Threw && absent.Exception == nameof(NullReferenceException) &&
                 absent.ReturnValue == null && absent.Effects.IsEmpty &&
@@ -123,6 +128,8 @@ internal static class HeapArrayChecks
                 var found = search.Evaluate(input, Ref(Id), Int(key));
                 var following = upper.Evaluate(input, Ref(Id), Int(key));
                 string label = $"{route} array #{cases / Keys.Length}, key {key}";
+                Require(found.Effects.All(e => sites[search].Contains(e.Site)) &&
+                    following.Effects.All(e => sites[upper].Contains(e.Site)), label + " missing abstract read site");
                 // A successful search may select any occurrence of a duplicate.
                 int index = Result(found, items, key, label + " search", upper: false);
                 Require(equal == 0 ? index == ~less : index >= less && index < less + equal,

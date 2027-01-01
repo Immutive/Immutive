@@ -90,6 +90,16 @@ internal static class HeapScope
                             throw new InvalidOperationException("Review the conditional SDK body: " + exact);
                         conditional++;
                     }
+                    var subject = summary.Complete ? summary : assumed;
+                    if (subject?.Complete == true)
+                    {
+                        var effects = subject.AnalyzeEffects();
+                        if (effects.RequiredInitialization != subject.RequiredInitialization)
+                            throw new InvalidOperationException("Missing initialization evidence: " + exact);
+                        Console.Error.WriteLine($"effects\t{path}\t{token:X8}\t{exact}\t" +
+                            $"{(summary.Complete ? "default" : "initialized")}\t{effects.NoExternalRead}\t" +
+                            $"{effects.NoExternalWrite}\t{effects.NoEscape}\t{effects.Work}\t{effects.Reason}");
+                    }
                     extra = "\t" + (binding.Reason ?? token.ToString("X8")) + "\t" +
                         (assumed == null ? "-" : assumed.Reason ?? "complete");
                 }

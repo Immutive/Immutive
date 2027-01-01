@@ -276,6 +276,21 @@ Console.WriteLine(safe.Counterexample);                 // 2147483647
 
 `Model` は C# 仕様の読み、実装 IL、両者の混在を区別する。`a.Value = checked(b.Value + 1)` で a が null、b.Value が最大値のとき、C# モデルでは代入先の評価で失敗し、検証した IL では桁あふれが先に起きる。通常の静的メソッド、直接呼出し、単純なクラス、静的・インスタンスフィールド、ゼロ初期化される割当、Int32 の一次元配列を扱う。未知の初期化、記号的な添字は未対応。[意味と検査](heap.ja.md)を参照。
 
+## 入口のヒープを指定せずに作用を調べる
+
+上の `Counter.Step` について、引数や共有関係を決める前に、新しい物体が外に渡るか調べられる。
+
+```csharp
+var effects = step.AnalyzeEffects();
+if (!effects.Complete) { Console.WriteLine(effects.Reason); return; }
+Console.WriteLine(effects.NoEscape);          // Proved
+Console.WriteLine(effects.NoExternalWrite);   // Unknown
+foreach (var write in effects.PossibleExternalWrites)
+    Console.WriteLine($"{write.Method} {write.Site}");
+```
+
+空の候補集合から、前提を満たす全入力でその作用が無いことが分かる。候補があれば、上の `Evaluate` のように具体的な入力で確認する。例外前の作用も含む。配列の暗黙の範囲検査は制御依存で、明示的な読取りに含めない。入口に `ref int` がある場合、具体評価は参照先を束縛する呼出し元から行う。新規物体を後で切り離しても、保存した時点の公開候補は残る。解析を打ち切った場合は候補集合を取得できない。[意味と限界](heap.ja.md#入口のヒープを指定せずに作用を調べる) ・ [OSS の測定範囲](corpus/oss.ja.md)
+
 ## 整数述語で入力を絞る
 
 上の `Step` に、`Check` が真になる値だけを渡すと、桁あふれは起きるだろうか。同じ箱を両方の引数に渡す `domain` で調べる。続いて、述語自体が桁あふれする入力に切り替える。
