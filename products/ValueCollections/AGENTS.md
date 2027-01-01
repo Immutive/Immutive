@@ -28,7 +28,7 @@
 ## 作業と検証
 
 - 変更を必要な範囲に絞り、現行READMEと関連仕様を製品挙動の根拠とする。
-- 変更提案前にリポジトリの検証入口を実行する。開発中は対象を限定したテスト、完了前は必要な全検証を実行する。
+- 開発中は対象を絞って検査し、完了前に検証入口から必要な全検証を実行する。
 - 契約を変更する場合は、PR で各受入条件をテスト名と結果に結び付け、未確認の範囲を示す。所有権移管など影響が大きい変更は、違反例を検出できるか対象を絞って確認する。
 - 契約テスト、固定seedの参照モデル、小規模な全列挙を活用する。再現と縮小は[開発手順](docs/ja/development.md)に従う。
 - 手書き製品コードの行・分岐カバレッジを別々に計測し、100%を目標とする。除外と未検証挙動を明示する。
@@ -40,9 +40,7 @@
 
 ## 完了条件
 
-- 新規作業は [Immutive/Immutive](https://github.com/Immutive/Immutive/issues) に起票し、[ルートの手順](https://github.com/Immutive/Immutive/blob/main/AGENTS.md) に従う。旧課題は [引継ぎ一覧](https://github.com/Immutive/Immutive/blob/main/docs/backlog.md) から参照する。対象版を決めた場合のみマイルストーンを設定する。
-- 対象 Issue に受入条件と次の作業、保留時には理由と再開条件を残す。
-- PR に追跡先、検証根拠、残件を記載する。統合後は対象 Issue から PR と main の検証結果をたどれるようにする。
+- 起票・着手は[ルートの手順](https://github.com/Immutive/Immutive/blob/main/AGENTS.md) に従う。旧課題は [引継ぎ一覧](https://github.com/Immutive/Immutive/blob/main/docs/backlog.md) から参照する。対象版を決めた場合のみマイルストーンを設定する。
 
 - マイルストーン完了を報告する前に、Issueの受入条件と実際に統合されたtree・検証証拠を照合する。実装、検証、文書化、統合、公開を区別し、CIの成功だけで完了としない。
 - 公開準備では未完了Issue/PR、現行API・計算量仕様、日英文書、XML・同梱スキル、実行可能なconsumer、互換性基準、公開用性能測定を確認し、例外・未検証範囲をマイルストーンIssueへ記録する。
