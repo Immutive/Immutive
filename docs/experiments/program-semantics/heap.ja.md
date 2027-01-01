@@ -171,7 +171,7 @@
 
 [事前基準](https://github.com/Immutive/Immutive/issues/626#issuecomment-8274728759) ・ [再検証の反例](https://github.com/Immutive/Immutive/issues/626#issuecomment-8274886075) ・ [型初期化の仕様と実装で確認した範囲](prior-art.ja.md#型初期化を含む呼出しと初期化成功後の本体を分ける)
 
-`BindHeapMethod` は実装 DLL 上の宣言を探す。名前だけの場合は同名の未対応候補も含めて一意であることを要求する。署名付きなら通常の非総称の静的メソッドを選ぶ。`int` は I4、`ref int` はその管理ポインター、`int[]` は SZARRAY I4 とし、クラスはローカルの非入れ子・非総称 TypeDef の名前を使う。グローバルのクラス `@int` はプリミティブの `int` に一致させない。戻り値を選択に使わない。型名にドットがあるため、メソッド名を分離してから引数型を読む。異なるアセンブリの同名クラスが区別できないときは拒否する。
+`BindHeapMethod` は実装 DLL 上の宣言を探す。名前だけの場合は同名の未対応候補も含めて一意であることを要求する。署名付きでは通常の非総称の静的メソッド、先頭に this と宣言型を指定した場合はインスタンスメソッドを選ぶ。`int` は I4、`ref int` はその管理ポインター、`int[]` は SZARRAY I4 とし、クラスはローカルの非入れ子・非総称 TypeDef の名前を使う。グローバルのクラス `@int` はプリミティブの `int` に一致させない。戻り値を選択に使わない。型名にドットがあるため、メソッド名を分離してから引数型を読む。異なるアセンブリの同名クラスが区別できないときは拒否する。
 
 1. [SRM の署名デコーダー](https://learn.microsoft.com/dotnet/api/system.reflection.metadata.methoddefinition.decodesignature) を[選択](src/HeapIlBinding.cs)に使う。[ECMA-335 II.22.26、II.23.2](https://ecma-international.org/wp-content/uploads/ECMA-335_6th_edition_june_2012.pdf) に従い、採用された MethodDef は画像の版と組で識別する。構造を確認できても、実装本体が有効であることや初期化の成否は未確認。作用・値が必要な場合だけ [本体の翻訳](src/HeapIl.cs) に進む。
 2. [C#](src/HeapSource.cs) では Roslyn が選んだシンボルの引数順・型を使用する。呼出し元が省略できない評価と引数の記述順は既存の規則のまま。[リンク](src/HeapSummary.cs)では、選択・依存・再帰・再利用のキーを引数型まで含む宣言にそろえた。すべての呼出しで結果と引数型を照合し、同じモジュール内の IL 呼出しは元の命令の MethodDef とも照合する。同名の別オーバーロードへの呼出しは自己再帰ではない。
@@ -179,7 +179,7 @@
 4. 初期化を含む実行と、既に初期化が成功した点からの状態変換は異なる。通常の解析では初期化を必要とする型を拒否する。IL 単独の `AnalyzeHeapAfterInitialization` は、宣言型に .cctor があり、その一型の初期化が入口前に成功したと仮定する。呼出し先でも前提を同じ版・型に限る。モジュール初期化、別型への仮定の拡張、失敗時や再入中の状態には使えない。初期化に伴う書込みを再実行しない。実際の静的領域は入口の状態で指定する。証拠は `RequiredInitialization` と `AssumedInitialization` に残す。キャッシュのキーを仮定ごとに分離する。
 5. [検査](checks/HeapSignatureChecks.cs) は C#、Debug／Release IL、C# から両 IL への呼出しで、同名の再帰と通常の呼出し、型付き null、参照渡し、名前空間、引数順の効果、異なる参照アセンブリ、公開範囲・戻り値の差替えを検査する。パラメーター名を独立の識別子にしてトークンを比較した。[型だけが依存となる例](checks/HeapSchemaChecks.cs) では互換な A→B→A と非互換な5種類を確認する。
 
-### 署名と本体の照合結果
+### 署名と本体の照合結果（#654 時点）
 
 [SDK の同じ766候補](corpus/HeapScope.cs)で、以前の名前だけの検索と署名検索を分ける。対象は SDK 10.0.405、7 DLL の全 MethodDef 95,601件から抽出した集合に限る。候補を取り出した生の署名・MethodDef 行と独立に、文字列から選択をやり直した。引数型に加え、トークンと入力画像の SHA-256 を766件すべてで確認した。
 
@@ -254,6 +254,38 @@ C# の一次元 Int32 配列の初期化子では長さを求め、配列を一�
 
 [独立の検査](checks/HeapForChecks.cs)は C# と Release IL のそれぞれで35入力の配列の内容、読み書き、由来とフレームを追跡する。追加で途中の例外、条件が無いループ、更新順序、上下限の増減、打切りも検査する。明示的なゼロの保存はソースに現れ、検証した Release IL では省かれる。同じ終了値は作用列の一致を保証しない。
 
+## 非仮想インスタンス呼出し
+
+[事前の切り分け](https://github.com/Immutive/Immutive/issues/626#issuecomment-8275551543) ・ [評価集合](https://github.com/Immutive/Immutive/issues/626#issuecomment-8275575661) ・ [利用例](README.ja.md#受け手を指定する)
+
+`Counter.Set(this Counter,int)` と `Counter.Set(Counter,int)` は値のスロット列が同じでも、最初の値の役割が異なる。前者の `this` は利用者の選択用の印で、メタデータの明示引数には含めない。IL の MethodDef では通常のインスタンスの署名ヘッダー 0x20、宣言型、明示引数と属性を照合し、結合時にトークンも照合する。C# は Roslyn の選んだ宣言を使い、明示引数のスロットを1つずらす。型付きの受け手を要求し、主コンストラクターの捕捉引数をメソッド引数に取り違えない。名前だけでインスタンス呼出しに切り替わることはない。
+
+1. [C# §12 の呼出し評価](https://learn.microsoft.com/dotnet/csharp/language-reference/language-specification/expressions#1266-function-member-invocation)に従い、受け手の値を先に保存し、実引数をソースの記述順に評価する。仮引数の順に積み直した後に受け手を null 検査する。途中で引数が受け手を格納したフィールドを更新しても、保存した参照は変わらない。引数で例外になれば呼出しの null 検査には達しない。
+2. [IL callvirt](https://learn.microsoft.com/dotnet/api/system.reflection.emit.opcodes.callvirt) でも引数の計算後に検査する。対象が同一モジュールの非仮想 MethodDef と確定する場合のみ扱う。[IL call](https://learn.microsoft.com/dotnet/api/system.reflection.emit.opcodes.call) に同じ暗黙の null 検査を足さない。直接呼出しの受け手が null のときの点評価は未対応。明示的に選んだ入口は、既に評価済みの引数を与える null 検査付きの呼出しを意味する。生のメソッド本体に null の this で進入する問い合わせとは異なる。
+3. 受け手を通常の参照スロット0として伝播する。別名、フィールドの強更新、結果の由来や流出の規則は静的メソッドと共通。対応する自己末尾呼出しでも、次のフレームを作る前に受け手を検査する。作用の近似では呼出し先にも受け手を渡し、null 検査後の効果も候補に含め得る。呼出し種別は変換の構造比較に含める。共通のスロット列での比較は指定した呼出しの振る舞いだけを比較し、CLI のバイナリ互換性は保証しない。
+4. 実行時の型は宣言と同じ具体クラスに固定する。派生インスタンス、抽象クラスの受け手、真の仮想呼出し、インターフェース、ジェネリクスやプロパティは未対応。外部の初期化を暗黙に成功させない。受け手を確定できない場合に基底実装だけで作用を判断すると、オーバーライドの書込みを落とし得る。
+
+[独立検査](checks/HeapInstanceChecks.cs)は C#、Debug と Release の IL、両版をソースから呼ぶ混在の5経路。引数で受け手の格納先を差し替えてから checked 加算する例では、桁あふれなら元が null でも先に OverflowException、加算成功かつ元が null なら NullReferenceException が発生し、いずれも差し替えは残る。静的メソッドと同じスロット列の選択、型と署名の変更、自己末尾辺に加え、受け手が有効な場合と null の場合の各々で、直接指定した呼出しとラッパーを全 Int32 にわたって比較する。
+
+### SDK の二つの分母
+
+[同一の7画像](corpus/HeapScope.cs)で、命令境界を [WordScope](corpus/WordScope.cs) と同じ方法でたどる。callvirt の対象を本体ごとに分類し、複数ある場合は表の下の行を優先する。仮想かどうかは宣言の属性で分ける。命令が実行されるかはここからは分からない。
+
+|本体内の callvirt|従来の静的入口|追加のインスタンス入口|
+|---|---:|---:|
+|なし|366|1,027|
+|全て非仮想のローカル定義|152|419|
+|仮想の定義もあるが全て final または宣言型が sealed|9|32|
+|ほかの仮想定義あり|127|621|
+|MemberRef または MethodSpec あり|112|874|
+|合計|766|2,973|
+
+従来の766件の完了は8件のまま。以前 callvirt で止まった通常7件と条件付き4件の最初の対象は全て非仮想のローカル定義だった。その先に抽象型や SpecialName のアクセサー等がある。例えば Roslyn の4件のフロー解析はさらに抽象の Core を呼ぶ。Microsoft.Build のリンク変更には不可分な参照交換と、交換した古い値を受け手とする仮想呼出しがある。最初の対象が確定しても全体は未確認のまま。
+
+別集合は同じメタデータから、トップレベルで非総称のクラスの通常の非仮想インスタンス定義を抽出した。従来と同じ戻り値・明示引数の型を認め、受け手が必ず存在するため、追加の参照引数を必須としない。署名の再選択が2,973件でトークンと一致。クラスの制約2,042件、型初期化628件、ヒープ型113件、抽象型の受け手81件、例外領域49件などで止まった。抽象の BoundNode で ret だけの1件も実体を仮定しない。
+
+無条件で10件が完了し、うち2件は ret だけ。全10件で受け手が null のとき本体の作用なしに例外となる。外部読取りなし7件、外部書込みなし5件、流出なし10件。[実装画像の検査](corpus/InstanceSdkChecks.cs)では、ComMemoryStream の位置の下限と長さの更新、BasicBlock の2フィールドの書込み順と同一参照を渡したときの由来、AbstractLexer の境界と減算の折返しを計14入力で再生した。AbstractLexer は名前に反して具体クラス。検査用の型付き状態が製品のコンストラクターから到達可能かは未確認。
+
 ## 独立検査と再現
 
 [HeapReuseChecks](checks/HeapReuseChecks.cs)、[HeapEffectChecks](checks/HeapEffectChecks.cs)、[HeapForChecks](checks/HeapForChecks.cs) を、検査用の一時コピーで次の変更を一つずつ有効にして実行した。変更なしでは成功し、7個の変異は全て対応する検査が検出した。これらの誤りへの感度を確認するもので、健全性全体の証明にはならない。
@@ -285,6 +317,7 @@ python3 -B checks/check_heap_filter.py "$filters"
 sdk="$DOTNET_ROOT/sdk/10.0.405"
 dotnet run -c Release --project corpus -- "$sdk" --heap > "$(mktemp)"
 dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-bindings > "$(mktemp)"
+dotnet run -c Release --project corpus --no-build -- "$sdk" --heap-instances > "$(mktemp)"
 dotnet run -c Release --project checks --no-build -- --heap-arrays "$sdk/DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll"
 DOTNET_TieredCompilation=0 dotnet run -c Release --project bench -- heap
 ```

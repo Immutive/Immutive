@@ -15,7 +15,7 @@ internal static class WordScope
         .Select(f => (OpCode)f.GetValue(null)!).ToDictionary(op => unchecked((ushort)op.Value));
 
     // These features may overlap. A flag is about the bytes, not reachability.
-    private static string Inventory(BlobReader blob)
+    internal static string Inventory(BlobReader blob, Action<EntityHandle>? onCallvirt = null)
     {
         var features = new SortedSet<string>(StringComparer.Ordinal);
         while (blob.RemainingBytes > 0)
@@ -23,6 +23,11 @@ internal static class WordScope
             ushort value = blob.ReadByte();
             if (value == 0xfe) value = (ushort)(0xfe00 | blob.ReadByte());
             var op = Instructions[value];
+            if (onCallvirt != null && op == OpCodes.Callvirt)
+            {
+                var operand = blob;
+                onCallvirt(MetadataTokens.EntityHandle(operand.ReadInt32()));
+            }
             if (op.OperandType == OperandType.InlineMethod) features.Add("call");
             if (op.OperandType == OperandType.InlineField) features.Add("field");
             if (op.OperandType == OperandType.InlineString) features.Add("string");

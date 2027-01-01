@@ -14,11 +14,15 @@ public sealed partial class HeapSummary : ISemanticSummary
         " Trusted, verifiable Roslyn IL when present. Sequential execution, valid typed heap and fixed runtime types, ordinary non-overlapping fields," +
         " no reflection, finalization or resource failures. C# checks assignment destinations before RHS." +
         " C# allocates class instances before constructor arguments. IL checks and allocates at each instruction." +
+        " Instance entries check the receiver after argument evaluation. Only nonvirtual targets are supported." +
         " Static storage is supplied by the caller. Comparisons require a common type and field schema:" +
         " equal names identify matching runtime types and declarations on both sides.";
     public string ExecutionAssumptions => Assumptions;
     /// <summary>Canonical declaration signature on success.</summary>
     public string Method { get; }
+    /// <summary>An explicit instance entry models a null-checked invocation
+    /// with the receiver at argument zero. Other arguments are pre-evaluated.</summary>
+    public bool IsInstance => Body?.Instance == true;
     public int? DefinitionToken => Body?.DefinitionToken;
     public TypeInitialization? RequiredInitialization { get; }
     public bool Complete => Reason == null;
@@ -192,7 +196,8 @@ public sealed partial class AnalysisSession
                 bool remote = call.Assembly != null;
                 if (remote && module?.Identity != call.Assembly)
                     throw new Unsupported($"Unresolved assembly at {call.Site}");
-                string target = HeapKey.Format(call.Name!, call.Parameters!);
+                bool instance = call.Dispatch != HeapDispatch.Static;
+                string target = HeapKey.Format(call.Name!, call.Parameters!, instance);
                 if (!remote && target == body.Key)
                 {
                     if (call.DefinitionToken != body.DefinitionToken || body.Result != call.Type ||
@@ -205,7 +210,7 @@ public sealed partial class AnalysisSession
                 var child = Visit(target, il || remote, remote);
                 if (il && child.DefinitionToken != call.DefinitionToken)
                     throw new Unsupported($"Changed target definition at {call.Site}");
-                if (child.ResultType != call.Type || !child.Parameters.SequenceEqual(call.Parameters!))
+                if (child.IsInstance != instance || child.ResultType != call.Type || !child.Parameters.SequenceEqual(call.Parameters!))
                     throw new Unsupported($"Changed target signature at {call.Site}");
                 Charge(child.Dependencies.Length);
                 calls.Add(i, child);

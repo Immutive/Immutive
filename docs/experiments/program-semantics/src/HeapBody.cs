@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Immutive.SemanticsAnalysis;
 
 // Ordered transformers for the heap fragment only. Taking an address checks
@@ -16,13 +18,19 @@ internal enum HeapOp
 // fresh receiver, in order. The argument index excludes the implicit receiver.
 internal sealed record HeapInitialization(int Argument, string Field, string Type, string Site);
 
+// All targets are statically bound. Checked models a C# instance call
+// or IL callvirt to a nonvirtual MethodDef. Direct models IL call.
+internal enum HeapDispatch { Static, Checked, Direct }
+
 internal sealed record HeapInstruction(HeapOp Op, string Site, int Index = 0,
     string? Name = null, string? Type = null, string? Assembly = null, string[]? Parameters = null,
-    HeapInitialization[]? Initializations = null, int? DefinitionToken = null);
+    HeapInitialization[]? Initializations = null, int? DefinitionToken = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HeapDispatch Dispatch = HeapDispatch.Static);
 
 internal sealed record HeapBody(string Key, string Version, string[] Parameters,
     string Result, int Locals, HeapInstruction[] Code, string[]? DeclaredTypes = null, int? DefinitionToken = null,
-    string[]? ExternalTypes = null)
+    string[]? ExternalTypes = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Instance = false)
 {
     // The new body still has Call at a self edge. ResolveHeap and the linker
     // must independently validate that edge before the old summary can be used.
@@ -30,7 +38,7 @@ internal sealed record HeapBody(string Key, string Version, string[] Parameters,
     {
         static bool Equal<T>(T[]? a, T[]? b) =>
             ReferenceEquals(a, b) || a != null && b != null && a.AsSpan().SequenceEqual(b);
-        if (Key != old.Key || Result != old.Result || Locals != old.Locals ||
+        if (Key != old.Key || Instance != old.Instance || Result != old.Result || Locals != old.Locals ||
             DefinitionToken != old.DefinitionToken || DefinitionToken != null && Version != old.Version ||
             !Equal(Parameters, old.Parameters) || !Equal(DeclaredTypes, old.DeclaredTypes) ||
             !Equal(ExternalTypes, old.ExternalTypes) || Code.Length != old.Code.Length) return false;
@@ -39,7 +47,7 @@ internal sealed record HeapBody(string Key, string Version, string[] Parameters,
             var a = Code[i];
             var b = old.Code[i];
             var op = b.Op == HeapOp.Recur ? HeapOp.Call : b.Op;
-            if (a.Op != op || a.Site != b.Site || a.Index != b.Index || a.Name != b.Name ||
+            if (a.Op != op || a.Dispatch != b.Dispatch || a.Site != b.Site || a.Index != b.Index || a.Name != b.Name ||
                 a.Type != b.Type || a.Assembly != b.Assembly || a.DefinitionToken != b.DefinitionToken ||
                 !Equal(a.Parameters, b.Parameters) || !Equal(a.Initializations, b.Initializations)) return false;
         }

@@ -230,6 +230,37 @@ Console.WriteLine(result.After.Field(1, "Value"));  // 42
 
 If the declaring type has an initializer and its prior success is independently guaranteed, use `AnalyzeHeapAfterInitialization(target)` in an IL-only session. Supply static storage at that point and preserve `RequiredInitialization` when using the result. This assumption does not cover other types or module initializers. See [binding and initialization](heap.ja.md#宣言の選択と型初期化の前提).
 
+## Select a receiver
+
+Use a separate compilation with these declarations. Mark the receiver with `this` in the selector and supply it at argument zero. The static method takes the same value slots.
+
+```csharp
+class Counter
+{
+    public int Value;
+    public int Set(int n) { Value = n; return Value; }
+    public static int Set(Counter unused, int n) => n;
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var session = new AnalysisSession(compilation);
+var set = session.AnalyzeHeap("Counter.Set(this Counter,int)");
+var other = session.AnalyzeHeap("Counter.Set(Counter,int)");
+if (!set.Complete || !other.Complete) return;
+var state = new HeapState().Object(1, "Counter").Field(1, "Value", Int(0));
+var answer = set.Evaluate(state, Ref(1), Int(7));
+Console.WriteLine(set.IsInstance);                                     // True
+Console.WriteLine(answer.After.Int32Field(1, "Value"));                // 7
+Console.WriteLine(set.Evaluate(state, Null, Int(7)).Exception);         // NullReferenceException
+Console.WriteLine(other.Evaluate(state, Null, Int(7)).Outcome);         // Returned
+```
+
+A direct instance entry checks the receiver for null after the arguments have been supplied. Analyze the caller to include effects and exceptions during argument evaluation. This covers ordinary nonvirtual methods of concrete classes directly derived from System.Object. The IL reader accepts `callvirt` only with a statically identified nonvirtual target. See [evaluation order and SDK results](heap.ja.md#非仮想インスタンス呼出し).
+
 ## Inspect a heap update that survives an exception
 
 When the second argument is null, the first box still holds the incremented value. Use a separate compilation containing these declarations. The example assumes valid, fixed bindings, ordinary fields, sequential execution and sufficient resources.
@@ -274,7 +305,7 @@ Use a positive ID per object, including shared children and cycles. Declare obje
 
 `HeapDomain` varies one Int32 location over all its values, keeping the graph and other inputs fixed. Use `step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` to compare exception types and final external storage. A complete condition is necessary and sufficient within this domain. `domain.Replay(step, value)` reads the summary at a witness. If the query is incomplete, inspect `Reason`. Read `After` on return or throw.
 
-`Model` distinguishes the C# specification reading, implementation IL and mixed calls. In `a.Value = checked(b.Value + 1)` with null `a` and maximal `b.Value`, the C# model fails on the destination. The tested IL overflows first. The supported fragment covers ordinary static methods, direct calls, plain classes, static and instance fields, zero-initialized allocations and one-dimensional Int32 arrays. Unresolved initializers and symbolic array indices remain unsupported. See [semantics and checks](heap.ja.md).
+`Model` distinguishes the C# specification reading, implementation IL and mixed calls. In `a.Value = checked(b.Value + 1)` with null `a` and maximal `b.Value`, the C# model fails on the destination. The tested IL overflows first. The supported fragment covers ordinary static and nonvirtual instance methods, direct calls, plain classes, static and instance fields, zero-initialized allocations and one-dimensional Int32 arrays. Unresolved initializers and symbolic array indices remain unsupported. See [semantics and checks](heap.ja.md).
 
 ## Check for effects without choosing an entry heap
 

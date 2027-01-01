@@ -49,12 +49,13 @@ internal sealed partial class IlModule
         return selected.IsNil ? null : MetadataTokens.GetToken(selected);
     }
 
-    // Identify the declaration without consulting its body, return type, base
-    // class, visibility or initializers. Those are separate translation checks.
+    // Identify the declaration without consulting its body, return type,
+    // visibility or initializers. The receiver has no signature slot of its
+    // own, so check its class against the actual declaring TypeDef.
     private static MethodDefinitionHandle SelectHeap(
         MetadataReader md, string key, CancellationToken token, Action<int>? charge)
     {
-        var (owner, name, parameters) = HeapKey.Parse(key);
+        var (owner, name, parameters, instance) = HeapKey.Parse(key);
         int dot = owner.LastIndexOf('.');
         string ns = dot < 0 ? "" : owner[..dot], typeName = owner[(dot + 1)..];
         MethodDefinitionHandle selected = default;
@@ -79,8 +80,10 @@ internal sealed partial class IlModule
         }
         if (selected.IsNil) return default;
         var method = md.GetMethodDefinition(selected);
-        if (parameters == null && !Matches(method) ||
-            (method.Attributes & (MethodAttributes.Static | MethodAttributes.SpecialName)) != MethodAttributes.Static ||
+        if (parameters == null && (instance || !Matches(method)) ||
+            method.Attributes.HasFlag(MethodAttributes.Static) == instance ||
+            (method.Attributes & (MethodAttributes.SpecialName | MethodAttributes.Virtual | MethodAttributes.Abstract)) != 0 ||
+            instance && !HeapReader.ReceiverType(md, method.GetDeclaringType(), owner) ||
             method.GetParameters().Any(p =>
                 (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))
             throw new Unsupported($"{key}: unsupported method signature");
@@ -95,7 +98,7 @@ internal sealed partial class IlModule
         bool Matches(MethodDefinition candidate)
         {
             var blob = md.GetBlobReader(candidate.Signature);
-            if (blob.ReadSignatureHeader().RawValue != 0) return false;
+            if (blob.ReadSignatureHeader().RawValue != (instance ? 0x20 : 0)) return false;
             int count = blob.ReadCompressedInteger();
             if (parameters != null && count != parameters.Length) return false;
             charge?.Invoke(count);
