@@ -12,10 +12,17 @@ internal static class WordValidation
     internal static void Export(string sdkImage, string sourceFile)
     {
         var json = new JsonSerializerOptions { Converters = { new JsonStringEnumConverter() } };
+        foreach (var (name, s) in Read(sdkImage, sourceFile))
+            Console.WriteLine(JsonSerializer.Serialize(new { name, kind = s.Kind, nodes = s.Nodes, exits = s.Exits }, json));
+    }
+
+    internal static Dictionary<string, WordSummary> Read(string sdkImage, string sourceFile)
+    {
+        var summaries = new Dictionary<string, WordSummary>();
         void Write(string name, WordSummary s)
         {
             if (!s.Complete) throw new InvalidOperationException(s.Reason);
-            Console.WriteLine(JsonSerializer.Serialize(new { name, kind = s.Kind, nodes = s.Nodes, exits = s.Exits }, json));
+            summaries.Add(name, s);
         }
         byte[] image = File.ReadAllBytes(sdkImage);
         if (Convert.ToHexStringLower(SHA256.HashData(image)) !=
@@ -43,5 +50,6 @@ internal static class WordValidation
             Write(name + "source", new AnalysisSession(compilation).AnalyzeWords(key));
             Write(name + "IL", new AnalysisSession(implementation: stream.ToArray()).AnalyzeWords(key));
         }
+        return summaries;
     }
 }

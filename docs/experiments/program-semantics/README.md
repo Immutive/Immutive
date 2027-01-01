@@ -85,6 +85,27 @@ With zero input, the second subtraction throws before the write if overflow chec
 
 `WordSummary.Nodes` stores an ordered expression graph. Each exit specifies the reference partition and a conjunction of tests. Some guards may be unsatisfiable. Do not count raw exits to infer frequency. `After` gives the final state for references and the original input for a private value parameter. See the [independent validation](words.ja.md).
 
+## Comparisons and counterexamples
+
+Compare `take` above with `checkedTake` from the same source with overflow checking enabled. For a possible but avoidable event, inspect both an example and a non-example.
+
+```csharp
+var checkedTake = new AnalysisSession(compilation.WithOptions(
+    compilation.Options.WithOverflowChecks(true))).AnalyzeWords("Counter.Take(ref ulong)");
+var overflow = checkedTake.Classify(WordEvent.Overflow);
+Console.WriteLine(overflow.Frequency); // May
+var change = take.Compare(checkedTake);
+if (change.Counterexample is { } input)
+{
+    Console.WriteLine(input.InputBits[0]);                     // 0
+    Console.WriteLine(input.Replay<ulong>(checkedTake).Overflow); // True
+}
+var odd = new WordDomain([new WordMask(0, 1, 1)]);
+Console.WriteLine(take.Compare(checkedTake, domain: odd).Verdict); // Proved
+```
+
+A mask selects values with `(input & Mask) == Bits`. Omit cell IDs to quantify over all valid alias partitions. The default observations include return, exception, final external state and the ordered external reads and writes. Select a subset with `Observe`. Inspect `Reason` on `Unknown`. The result retains the domain and the exact summaries it concerns. [Semantics and measurements (Japanese)](decisions.ja.md).
+
 ## Guarantees and limitations
 
 Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
