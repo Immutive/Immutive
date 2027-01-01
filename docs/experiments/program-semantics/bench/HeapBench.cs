@@ -10,9 +10,22 @@ internal static class HeapBench
     internal static void Run()
     {
         const string input = """
-            sealed class Box { public int Value; }
+            sealed class Box { public int Value; public Box Next; }
             static class Counter
             {
+                static Box Ring(int n)
+                {
+                    Box root = new Box();
+                    Box tail = root;
+                    while (n > 1)
+                    {
+                        tail.Next = new Box();
+                        tail = tail.Next;
+                        n = n - 1;
+                    }
+                    tail.Next = root;
+                    return root;
+                }
                 static int Step(Box a, Box b) { a.Value = checked(a.Value + 1); return b.Value; }
                 static int Twice(Box a, Box b) { Step(a, b); return Step(a, b); }
             }
@@ -58,6 +71,19 @@ internal static class HeapBench
             {
                 var q = summary.InferPrecondition(HeapProperty.NoException, active, domain.Variable, larger);
                 return q.Complete && q.All.Count == 4294967294 && q.Any.Count == q.All.Count;
+            });
+        }
+        var ring = session.AnalyzeHeap("Counter.Ring");
+        var empty = new HeapState();
+        foreach (int size in new[] { 1, 8, 64, 512 })
+        {
+            HeapValue[] arguments = [Int(size)];
+            var probe = ring.CompareAt(ring, empty, arguments, Observe.Return);
+            Console.Error.WriteLine($"ring-{size} default: {probe.Reason ?? "complete"}, work={probe.Work}");
+            Measure($"ring-{size}", Math.Max(1, 32 / size), () =>
+            {
+                var result = ring.CompareAt(ring, empty, arguments, Observe.Return);
+                return result.Verdict == Verdict.Proved && result.FreshMapping.Count == size;
             });
         }
     }

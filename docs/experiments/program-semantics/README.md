@@ -314,6 +314,64 @@ Console.WriteLine(failed.Escaped.Length);                                 // 0
 
 The constructor must call the parameterless System.Object constructor and can then copy value parameters into its own fields. Readonly fields and repeated stores are supported. The successful stores are local effects even when the returned object escapes. A helper call, a field initializer or a write through another receiver can prevent translation. Use `Reason` to inspect a rejected operation.
 
+## Check whether returning a copy changes sharing
+
+Use a separate compilation with these two implementations. Both publish the first of two equal-valued boxes. Shared returns the published box. Split returns a different one. A caller can distinguish them with `ReferenceEquals(result, p.Child)`.
+
+```csharp
+sealed class Box
+{
+    public int Value;
+    public Box Child;
+    public Box(int value) { Value = value; }
+}
+static class Build
+{
+    public static Box Shared(Box p)
+    {
+        int x = checked(p.Value + 1);
+        var a = new Box(x);
+        var b = new Box(x);
+        p.Child = a;
+        return a;
+    }
+    public static Box Split(Box p)
+    {
+        int x = checked(p.Value + 1);
+        var a = new Box(x);
+        var b = new Box(x);
+        p.Child = a;
+        return b;
+    }
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var session = new AnalysisSession(compilation);
+var left = session.AnalyzeHeap("Build.Shared");
+var right = session.AnalyzeHeap("Build.Split");
+var input = new HeapState().Object(1, "Box")
+    .Field(1, "Value", Int(41)).Field(1, "Child", Null);
+var both = Observe.Return | Observe.ExternalState;
+Console.WriteLine(left.CompareAt(right, input, [Ref(1)], Observe.Return).Verdict);        // Proved
+Console.WriteLine(left.CompareAt(right, input, [Ref(1)], Observe.ExternalState).Verdict); // Proved
+var joined = left.CompareAt(right, input, [Ref(1)], both);
+if (!joined.Complete) { Console.WriteLine(joined.Reason); return; }
+Console.WriteLine(joined.Verdict);                              // Refuted
+var domain = new HeapDomain(input, [Ref(1)], HeapLocation.Field(1, "Value"));
+var condition = left.SubstitutionCondition(right, domain, both);
+if (!condition.Complete) { Console.WriteLine(condition.Reason); return; }
+Console.WriteLine(condition.Count);                             // 1
+Console.WriteLine(condition.Accepts(int.MaxValue));             // True
+```
+
+`CompareAt` checks one input. Read `Difference`, `Left` and `Right` on a refutation. On agreement, `FreshMapping` pairs the observed new IDs from left to right. Matching requires a common schema for types and fields, including those of newly allocated objects. Entry identities stay fixed. The test above needs one correspondence that works for both observations. Only the overflow input avoids the difference because both methods throw before allocating.
+
+Use `compareAllocations: true` to require the same ordered allocations as well. With `observations: 0` this checks only the type sequence and count. `Observe.Accesses` compares successful read and write locations in order, including local objects. It omits intermediate values. Unobserved temporary objects do not affect a return-only query.
+
 ## Distinguish a cycle from an unfinished analysis
 
 Use a new compilation containing this traversal. It returns on a null link. A link back to the same node repeats the same read indefinitely under the sequential model with unbounded call stack. This is a statement about that model. A real CLR stack can run out.

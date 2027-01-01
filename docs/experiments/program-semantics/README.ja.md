@@ -314,6 +314,64 @@ Console.WriteLine(failed.Escaped.Length);                                 // 0
 
 System.Object の引数なしコンストラクターを呼び、自分のフィールドに値渡しの引数をそのまま代入する形に対応する。readonly フィールドと同じ場所への複数の書込みも扱う。戻り値として外に出る物体でも、生成時の書込みは局所作用になる。別の呼出し、フィールド初期化子、ほかの物体への書込みなどで翻訳できない場合は `Reason` で理由を確認する。
 
+## コピーを返す変更で共有が失われるか調べる
+
+次の二つの実装を含む別のコンパイルを使う。どちらも同じ値の箱を二つ作り、一つ目を公開する。Shared は公開した箱を返し、Split は別の箱を返す。呼出し元は `ReferenceEquals(result, p.Child)` で両者を区別できる。
+
+```csharp
+sealed class Box
+{
+    public int Value;
+    public Box Child;
+    public Box(int value) { Value = value; }
+}
+static class Build
+{
+    public static Box Shared(Box p)
+    {
+        int x = checked(p.Value + 1);
+        var a = new Box(x);
+        var b = new Box(x);
+        p.Child = a;
+        return a;
+    }
+    public static Box Split(Box p)
+    {
+        int x = checked(p.Value + 1);
+        var a = new Box(x);
+        var b = new Box(x);
+        p.Child = a;
+        return b;
+    }
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var session = new AnalysisSession(compilation);
+var left = session.AnalyzeHeap("Build.Shared");
+var right = session.AnalyzeHeap("Build.Split");
+var input = new HeapState().Object(1, "Box")
+    .Field(1, "Value", Int(41)).Field(1, "Child", Null);
+var both = Observe.Return | Observe.ExternalState;
+Console.WriteLine(left.CompareAt(right, input, [Ref(1)], Observe.Return).Verdict);        // Proved
+Console.WriteLine(left.CompareAt(right, input, [Ref(1)], Observe.ExternalState).Verdict); // Proved
+var joined = left.CompareAt(right, input, [Ref(1)], both);
+if (!joined.Complete) { Console.WriteLine(joined.Reason); return; }
+Console.WriteLine(joined.Verdict);                              // Refuted
+var domain = new HeapDomain(input, [Ref(1)], HeapLocation.Field(1, "Value"));
+var condition = left.SubstitutionCondition(right, domain, both);
+if (!condition.Complete) { Console.WriteLine(condition.Reason); return; }
+Console.WriteLine(condition.Count);                             // 1
+Console.WriteLine(condition.Accepts(int.MaxValue));             // True
+```
+
+`CompareAt` が判定するのは指定した一つの入力。不一致なら `Difference`、`Left`、`Right` で差を確認できる。一致なら `FreshMapping` が観測した新規 ID の左から右への対応を示す。新規物体も含め同名の型とフィールドの宣言が対応することを仮定し、入口の ID は固定する。上の例では、両方の観測を同時に満たす一つの対応が必要になる。最大値のときだけ、どちらも割当前に例外になり差が消える。
+
+割当順も要求するには `compareAllocations: true` を指定する。`observations: 0` と組み合わせると割当型の列と個数だけを調べられる。`Observe.Accesses` は局所物体も含め、成功した読書きの場所と順番を比較する。途中の値は含めない。戻りだけを選べば、観測されない一時物体の影響を除ける。
+
 ## 循環と解析の打切りを区別する
 
 次の探索を別のコンパイルに含める。リンクが null なら戻る。自分に戻るリンクでは、呼出しスタックの資源上限を除いた逐次モデルで同じ読取りを繰り返す。実際の CLR ではスタックを使い切る可能性がある。
