@@ -30,6 +30,8 @@ Invariants 1.5.0 の[任意の解析ツール]({{github}}/src/Immutive.Invariant
 
 1.6.0 では[同じツール]({{github}}/src/Immutive.Invariants/README.ja.md#成立例か矛盾する規則を探す)で信頼済みの Release ビルドを指定し、`--solve Factories.dll Factories.DeliveryWindow Start=21 End=0..20 --minimum` を試せます。この範囲では `InOrder` だけで全候補が除外されます。`Start=20` に変えると `End=20` が見つかります。未対応の命令や完了前の上限到達は終了値 2 です。
 
+1.7.0 では、複数の数量の合計に制約がある場合などに、同じビルドで [Z3 を使う探索]({{github}}/src/Immutive.Invariants/README.ja.md#2倉庫の出荷数を-z3-で調べる)に切り替えられます。`--solve` に `--z3` と別途導入した実行ファイルの絶対パスを渡したときだけ起動します。
+
 ## ファクトリを選ぶ {#create}
 
 次は `Main` の抜粋です。終了を 20 分に固定し、開始だけを 10 分から 30 分に変えます。

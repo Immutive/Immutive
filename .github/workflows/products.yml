@@ -90,3 +90,6 @@ jobs:
         env:
           PRODUCT: ${{ matrix.product }}
         run: python eng/product_ci.py
+      - name: Exercise the optional Invariants tool with Z3
+        if: matrix.product == 'invariants'
+        run: python products/Invariants/eng/z3_check.py

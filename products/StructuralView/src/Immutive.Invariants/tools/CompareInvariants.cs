@@ -4,6 +4,7 @@
 #nullable enable
 using System.Buffers.Binary;
 using System.Collections;
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Reflection.Emit;
@@ -12,6 +13,7 @@ using Axis = Analysis.Axis;
 using System.Runtime.Loader;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 const string usage = """
     dotnet run --file CompareInvariants.cs -- BEFORE.dll AFTER.dll Namespace.Model [--test FILE.cs] [--limit N] [--inputs DIR] [--explore]
@@ -25,9 +27,10 @@ const string usage = """
     Compare acceptance and ordered violation codes and members only. Inputs and violations are printed.
     Exit 0: complete with a match (comparison: unchanged); 1: complete without a match (comparison: changed); 2: incomplete or invalid.
 
-    dotnet run --file CompareInvariants.cs -- --solve APP.dll Namespace.Model [Name=N | Name=MIN..MAX]... [--minimum] [--limit N]
+    dotnet run --file CompareInvariants.cs -- --solve APP.dll Namespace.Model [Name=N | Name=MIN..MAX]... [--minimum] [--limit N] [--z3 ABSOLUTE_PATH [--timeout-ms N]]
     Find one witness or an inclusion-minimal conflict. --minimum checks for a smallest conflict.
     Fixed scope defaults to all int values. Range attributes are rules. Budget: 4096 boxes across all searches.
+    --z3 runs a trusted local Z3 executable. Limit counts queries instead of boxes. Total search timeout: 30000 ms.
     Trusted generated factories with supported integer instructions only. Exit 0: witness, 1: conflict, 2: incomplete or invalid.
     """;
 if (args is ["--help"] or ["-h"])
@@ -700,11 +703,14 @@ static class Analysis
 
 // Search a conjunction over a fixed input box. An omitted input has the full
 // Int32 domain. A declared Range is a removable rule, never an implicit premise.
-sealed class Solver(Factory factory, Axis[] scope, int limit)
+sealed class Solver(Factory factory, Axis[] scope, int limit, string? executable, int timeout)
 {
     static readonly Axis All = new(int.MinValue, int.MaxValue);
     static Axis Point(int n) => new(n, n);
-    int boxes;
+    readonly Z3? z3 = executable == null ? null : new(executable, timeout);
+    Rule[] allRules = [];
+    int visited;
+    string Statistics => z3 == null ? $"Boxes checked: {visited}" : $"Z3 queries: {visited}";
 
     internal static int Run(string[] args)
     {
@@ -715,24 +721,47 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
         var scope = Enumerable.Repeat(All, factory.Inputs.Length).ToArray();
         var seen = new HashSet<string>();
         bool minimum = false;
-        int limit = 4096;
+        int limit = 4096, timeout = 30000;
+        string? executable = null;
         for (int i = 3; i < args.Length; i++)
         {
-            if (args[i] == "--minimum" && seen.Add(args[i])) { minimum = true; continue; }
-            if (args[i] == "--limit" && seen.Add(args[i]) && ++i < args.Length &&
-                int.TryParse(args[i], NumberStyles.None, CultureInfo.InvariantCulture, out limit) && limit > 0)
+            string option = args[i];
+            if (option.StartsWith("--", StringComparison.Ordinal))
+            {
+                if (!seen.Add(option)) throw new ArgumentException($"Repeated option: {option}.");
+                if (option == "--minimum") { minimum = true; continue; }
+                if (++i == args.Length) throw new ArgumentException($"Missing value for {option}.");
+                switch (option)
+                {
+                    case "--limit": limit = Positive(option, args[i]); break;
+                    case "--timeout-ms": timeout = Positive(option, args[i]); break;
+                    case "--z3":
+                        executable = args[i];
+                        if (!Path.IsPathFullyQualified(executable) || !File.Exists(executable) ||
+                            (OperatingSystem.IsWindows() && !executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
+                            throw new ArgumentException("Use --z3 with the absolute path of a trusted Z3 executable.");
+                        break;
+                    default: throw new ArgumentException($"Unknown option: {option}.");
+                }
                 continue;
-            if (i == args.Length || args[i].StartsWith("--", StringComparison.Ordinal))
-                throw new ArgumentException("Invalid or duplicate solver option.");
+            }
             var (name, axis) = Axis.Parse(args[i]);
             int index = Array.FindIndex(factory.Inputs, p => p.Name == name);
             if (index < 0 || !seen.Add(name)) throw new ArgumentException($"Unknown or repeated input: {name}.");
             scope[index] = axis;
         }
-        return new Solver(factory, scope, limit).Report(minimum);
+        if (executable == null && seen.Contains("--timeout-ms"))
+            throw new ArgumentException("--timeout-ms requires --z3.");
+        return new Solver(factory, scope, limit, executable, timeout).Report(minimum);
+
+        static int Positive(string option, string value) =>
+            int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int n) && n > 0
+                ? n : throw new ArgumentException($"Expected a positive integer for {option}.");
     }
 
-    sealed record Rule(string Name, string Code, int[] Inputs, Axis? Range, Func<Axis[], Axis> Test, MethodInfo? Method);
+    sealed record Rule(string Name, string Code, int[] Inputs, Axis? Range, Func<Axis[], Axis> Test,
+        MethodInfo? Method, string? Smt = null);
+    sealed record Term(Func<Axis[], Axis> Eval, string? Smt);
 
     IEnumerable<Rule> ReadRules()
     {
@@ -768,18 +797,19 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
                 !method.GetParameters().Select(p => p.ParameterType).SequenceEqual(inputs.Select(i => typeof(int))))
                 throw new NotSupportedException($"Unsupported signature: {method.Name}.");
             var code = rule.NamedArguments.FirstOrDefault(a => a.MemberName == "Code").TypedValue.Value as string;
-            yield return new(method.Name, code ?? method.Name, inputs, null, ReadTest(method, inputs), method);
+            var term = ReadTest(method, inputs);
+            yield return new(method.Name, code ?? method.Name, inputs, null, term.Eval, method, term.Smt);
         }
     }
 
     // Interpret only straight-line, side-effect-free int expressions from trusted
     // C# builds. Decode *every* rule before pruning, even if a range alone fails.
-    static Func<Axis[], Axis> ReadTest(MethodInfo method, int[] inputs)
+    Term ReadTest(MethodInfo method, int[] inputs)
     {
         var body = method.GetMethodBody();
         if (body?.GetILAsByteArray() is not { Length: <= 512 } il || body.ExceptionHandlingClauses.Count != 0)
             throw new NotSupportedException($"Unsupported body: {method.Name}.");
-        var stack = new Stack<Func<Axis[], Axis>>();
+        var stack = new Stack<Term>();
         for (int i = 0; i < il.Length;)
         {
             int key = il[i++];
@@ -791,7 +821,7 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
                 case >= ILOpCode.Ldarg_0 and <= ILOpCode.Ldarg_3:
                 case ILOpCode.Ldarg_s:
                     int index = inputs[op == ILOpCode.Ldarg_s ? il[i++] : op - ILOpCode.Ldarg_0];
-                    stack.Push(x => x[index]);
+                    stack.Push(new(x => x[index], z3 == null ? null : $"x{index}"));
                     break;
                 case >= ILOpCode.Ldc_i4_m1 and <= ILOpCode.Ldc_i4:
                     int value = op switch
@@ -801,12 +831,13 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
                         _ => (int)op - (int)ILOpCode.Ldc_i4_0
                     };
                     if (op == ILOpCode.Ldc_i4) i += 4;
-                    stack.Push(_ => Point(value));
+                    stack.Push(new(_ => Point(value), z3 == null ? null : Z3.Literal(value)));
                     break;
                 case ILOpCode.Add or ILOpCode.Sub or ILOpCode.Ceq or ILOpCode.Cgt or ILOpCode.Clt:
                     var right = stack.Pop();
                     var left = stack.Pop();
-                    stack.Push(x => Binary(op, left(x), right(x)));
+                    stack.Push(new(x => Binary(op, left.Eval(x), right.Eval(x)),
+                        z3 == null ? null : Z3.Binary(op, left.Smt!, right.Smt!)));
                     break;
                 case ILOpCode.Ret when stack.Count == 1 && i == il.Length:
                     return stack.Pop();
@@ -834,6 +865,163 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
         (lo < int.MinValue && hi >= int.MinValue) || (lo <= int.MaxValue && hi > int.MaxValue)
             ? All : new(unchecked((int)lo), unchecked((int)hi));
 
+    // Optional SMT-LIB adapter. Only generated variable indices, instructions
+    // from the decoder above and fixed-width numeric literals enter the script.
+    sealed class Z3(string path, int timeoutMs)
+    {
+        readonly Stopwatch clock = Stopwatch.StartNew();
+        string? version;
+
+        internal static string Literal(int value) => $"#x{unchecked((uint)value):x8}";
+
+        internal static string Binary(ILOpCode op, string a, string b)
+        {
+            string symbol = op switch
+            {
+                ILOpCode.Add => "bvadd", ILOpCode.Sub => "bvsub",
+                ILOpCode.Ceq => "=", ILOpCode.Cgt => "bvsgt", ILOpCode.Clt => "bvslt",
+                _ => throw new NotSupportedException()
+            };
+            string term = $"({symbol} {a} {b})";
+            // CLI comparisons push Int32, so even a nested comparison has BV32 operands.
+            return op is ILOpCode.Add or ILOpCode.Sub ? term : $"(ite {term} #x00000001 #x00000000)";
+        }
+
+        internal int Remaining()
+        {
+            long left = timeoutMs - clock.ElapsedMilliseconds;
+            return left > 0 ? (int)left : throw new TimeoutException($"Z3 search exceeded {timeoutMs} ms.");
+        }
+
+        internal int[]? Query(Axis[] box, Rule[] rules)
+        {
+            var script = new StringBuilder();
+            script.AppendLine("(get-info :name)");
+            script.AppendLine("(get-info :version)");
+            script.AppendLine($"(set-option :timeout {Remaining()})");
+            script.AppendLine("(set-logic QF_BV)");
+            for (int i = 0; i < box.Length; i++)
+            {
+                script.AppendLine($"(declare-const x{i} (_ BitVec 32))");
+                script.AppendLine($"(assert (bvsle {Literal(box[i].Min)} x{i}))");
+                script.AppendLine($"(assert (bvsle x{i} {Literal(box[i].Max)}))");
+            }
+            foreach (var rule in rules)
+                if (rule.Range == null) script.AppendLine($"(assert (= {rule.Smt} #x00000001))");
+            script.AppendLine("(check-sat)");
+
+            // Independent processes keep assertions and errors local to one subset.
+            // The deadline covers the whole search, including communication and shutdown.
+            using var process = new Process
+            {
+                StartInfo = new ProcessStartInfo(path)
+                {
+                    UseShellExecute = false, CreateNoWindow = true,
+                    ArgumentList = { "-in", "-smt2" },
+                    RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
+                    StandardInputEncoding = new UTF8Encoding(false), StandardOutputEncoding = Encoding.UTF8
+                }
+            };
+            if (!process.Start()) throw new InvalidOperationException("Could not start Z3.");
+            try
+            {
+                return Exchange(process, script.ToString(), box)
+                    .WaitAsync(TimeSpan.FromMilliseconds(Remaining())).GetAwaiter().GetResult();
+            }
+            catch (TimeoutException)
+            {
+                throw new TimeoutException($"Z3 search exceeded {timeoutMs} ms.");
+            }
+            finally
+            {
+                if (!process.HasExited)
+                {
+                    try { process.Kill(entireProcessTree: true); }
+                    catch (InvalidOperationException) when (process.HasExited) { }
+                    process.WaitForExit(1000);
+                }
+            }
+        }
+
+        async Task<int[]?> Exchange(Process process, string script, Axis[] box)
+        {
+            // Reject the first byte of stderr, even if the child is blocked
+            // filling that pipe before it sends anything on stdout.
+            using var stderr = process.StandardError;
+            var error = stderr.BaseStream.ReadAsync(new byte[1], 0, 1);
+            var exchange = ReadAnswer(process, script, box);
+            if (await Task.WhenAny(error, exchange) == error && await error != 0)
+                throw new InvalidDataException("Unexpected stderr from Z3.");
+            var result = await exchange;
+            if (await error != 0) throw new InvalidDataException("Unexpected stderr from Z3.");
+            return result;
+        }
+
+        async Task<int[]?> ReadAnswer(Process process, string script, Axis[] box)
+        {
+            using var input = process.StandardInput;
+            using var output = process.StandardOutput;
+            await input.WriteAsync(script);
+            await input.FlushAsync();
+
+            // Bound both the header and the model. At most 64 (xN #xhhhhhhhh)
+            // pairs are expected. Reject extra output, including solver errors.
+            var buffer = new char[8192];
+            int count = 0, lines = 0;
+            while (lines < 3)
+            {
+                int n = await output.ReadAsync(buffer.AsMemory(count));
+                if (n == 0) throw new InvalidDataException("Missing or oversized Z3 response.");
+                for (int i = count; i < count + n; i++)
+                    if (buffer[i] == '\n') lines++;
+                count += n;
+            }
+            string[] header = new string(buffer, 0, count).Replace("\r\n", "\n").Split('\n', 4);
+            if (header[0] != "(:name \"Z3\")" || !Regex.IsMatch(header[1], "^\\(:version \"4\\.[0-9]+\\.[0-9]+\"\\)$"))
+                throw new InvalidDataException("Expected a Z3 4.x SMT-LIB executable.");
+            if (version == null)
+            {
+                version = header[1];
+                Console.WriteLine($"Z3 version: {version.Split('"')[1]}");
+            }
+            else if (version != header[1]) throw new InvalidDataException("Z3 version changed during search.");
+            bool sat = header[2] switch
+            {
+                "sat" => true,
+                "unsat" => false,
+                "unknown" => throw new InvalidOperationException("Z3 returned unknown."),
+                _ => throw new InvalidDataException("Unexpected Z3 status.")
+            };
+            if (sat)
+            {
+                string names = string.Join(" ", Enumerable.Range(0, box.Length).Select(i => $"x{i}"));
+                await input.WriteLineAsync($"(get-value ({names}))");
+            }
+            await input.WriteLineAsync("(exit)");
+            await input.FlushAsync();
+            input.Close();
+
+            count = await output.ReadBlockAsync(buffer.AsMemory());
+            if (count == buffer.Length) throw new InvalidDataException("Excessive output from Z3.");
+            await process.WaitForExitAsync();
+            if (process.ExitCode != 0) throw new InvalidOperationException($"Z3 exited with {process.ExitCode}.");
+            string response = (header[3] + new string(buffer, 0, count)).Trim();
+            if (!sat && response.Length == 0) return null;
+
+            var model = Regex.Match(response, @"\A\(\s*(?:\(x([0-9]{1,2})\s+#x([0-9a-fA-F]{8})\)\s*)+\)\z");
+            if (!sat || !model.Success || model.Groups[1].Captures.Count != box.Length)
+                throw new InvalidDataException("Unexpected response from Z3.");
+            var row = new int[box.Length];
+            for (int i = 0; i < row.Length; i++)
+            {
+                row[i] = unchecked((int)Convert.ToUInt32(model.Groups[2].Captures[i].Value, 16));
+                if (model.Groups[1].Captures[i].Value != i.ToString() || row[i] < box[i].Min || row[i] > box[i].Max)
+                    throw new InvalidDataException("Z3 model does not match the search scope.");
+            }
+            return row;
+        }
+    }
+
     // Each visited box either proves failure, gives a concrete example or is
     // partitioned into disjoint exhaustive halves. No budget reset between calls.
     int[]? Find(Rule[] rules)
@@ -845,12 +1033,20 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
             ref Axis a = ref root[rule.Inputs[0]];
             a = new(Math.Max(a.Min, bounds.Min), Math.Min(a.Max, bounds.Max));
         }
+        if (z3 != null)
+        {
+            if (visited == limit) throw new InvalidOperationException($"Search limit reached (Z3 queries: {limit}).");
+            visited++;
+            var result = z3.Query(root, rules);
+            if (result != null) Replay(allRules, rules, null, result);
+            return result;
+        }
         var pending = new Stack<Axis[]>();
         pending.Push(root);
         while (pending.TryPop(out var box))
         {
-            if (boxes == limit) throw new InvalidOperationException($"Search limit reached ({limit} boxes).");
-            boxes++;
+            if (visited == limit) throw new InvalidOperationException($"Search limit reached ({limit} boxes).");
+            visited++;
             if (box.Any(a => a.Min > a.Max)) continue;
             int split = -1, fewest = int.MaxValue;
             bool rejected = false;
@@ -951,18 +1147,21 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
 
     int Report(bool minimum)
     {
-        var rules = ReadRules().ToArray();
+        var rules = allRules = ReadRules().ToArray();
         if (rules.Length is 0 or > 128 || rules.Select(r => r.Name).Distinct().Count() != rules.Length)
             throw new NotSupportedException("Expected 1 to 128 distinct rule names.");
         Console.WriteLine($"{factory.ModelName} - fixed search scope: {Show(scope)}");
         if (Find(rules) is { } row)
         {
-            Console.WriteLine($"Witness: {Replay(rules, rules, null, row)}");
-            Console.WriteLine($"Boxes checked: {boxes}");
+            string example = Replay(rules, rules, null, row);
+            z3?.Remaining();
+            Console.WriteLine($"Witness: {example}");
+            Console.WriteLine(Statistics);
             return 0;
         }
         // Tautologies in the fixed scope cannot occur in any minimal conflict.
         var core = Conflict(rules.Where(r => r.Test(scope) != Point(1)).ToArray(), minimum);
+        if (core.Length == 0) throw new InvalidOperationException("Inconsistent empty conflict.");
         var examples = new List<string>();
         foreach (var rule in core)
         {
@@ -970,11 +1169,12 @@ sealed class Solver(Factory factory, Axis[] scope, int limit)
             var witness = Find(less) ?? throw new InvalidOperationException("Conflict could not be confirmed.");
             examples.Add($"Without {rule.Name}: {Replay(rules, less, rule, witness)}");
         }
+        z3?.Remaining();
         Console.WriteLine(minimum ? "Minimum cardinality in this scope." : "Inclusion-minimal in this scope.");
         Console.WriteLine($"Conflict: {string.Join(", ", core.Select(r => r.Name))}");
         Console.WriteLine("Examples satisfy only the remaining rules of the conflict. Other rules may fail.");
         foreach (string example in examples) Console.WriteLine(example);
-        Console.WriteLine($"Boxes checked: {boxes}");
+        Console.WriteLine(Statistics);
         return 1;
     }
 }

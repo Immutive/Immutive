@@ -18,6 +18,8 @@ Invariants 1.5.0 の[入力範囲の解析](../src/Immutive.Invariants/README.ja
 
 広い範囲で[成立例か矛盾する規則を探す](../src/Immutive.Invariants/README.ja.md#成立例か矛盾する規則を探す)には、Invariants 1.6.0 のツールを取り出します。新しい `--solve` は宣言した範囲を個別に外せる規則として扱い、省略した入力は符号付き32ビット整数の全域から探します。`--analyze` の既定の範囲は従来通りです。実行時の依存や外部ソルバーの追加は不要です。
 
+Invariants 1.7.0 の [Z3 連携](../src/Immutive.Invariants/README.ja.md#2倉庫の出荷数を-z3-で調べる)を使うには、パッケージ内のツールを取り出し、`--solve` に `--z3` と別途導入した Z3 実行ファイルの絶対パスを渡します。Z3 使用時だけ `--limit` は問い合わせ回数を数えます。これまでのコマンド、実行時 API、依存下限は変わりません。
+
 ## Invariants 1.1.0 をビルドして使う場合
 
 StructuralView 1.1.0 は引き続き Invariants 1.0.0 から使えます。[受注可能な数量の提案](../src/Immutive.Invariants/README.ja.md#希望に最も近い受注可能な数量を探す)を試すには、ビルドした `Immutive.Invariants` 1.1.0 を直接参照し、モデルと呼び出し側を一緒に再ビルドします。既存の `Create` と `TryCreate` の呼び出しはそのまま使えます。候補が 0 件で `IsComplete == false` なら、受注できる数量があるかは未確定です。利用者が提案を受け入れ、アプリが在庫を再確認するまで元の注文を維持してください。

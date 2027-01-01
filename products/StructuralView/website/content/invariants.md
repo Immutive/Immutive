@@ -30,6 +30,8 @@ With the [optional analysis tool]({{github}}/src/Immutive.Invariants/README.md#a
 
 In 1.6.0, use [the same tool]({{github}}/src/Immutive.Invariants/README.md#find-a-witness-or-a-minimal-conflict) on a trusted Release build with `--solve Factories.dll Factories.DeliveryWindow Start=21 End=0..20 --minimum`. The rule `InOrder` alone rules out the entire interval. Set `Start=20` and the tool finds `End=20`. Unsupported instructions or a search limit reached before completion give exit code 2.
 
+In 1.7.0, try [searching with Z3]({{github}}/src/Immutive.Invariants/README.md#check-shipments-from-two-warehouses-with-z3) on the same build when several rules constrain a total. Only `--solve` with `--z3` and the absolute path of a separately installed executable starts Z3.
+
 ## Choose a factory {#create}
 
 In this excerpt from `Main`, keep the end at 20 minutes and change only the start from 10 to 30 minutes.
