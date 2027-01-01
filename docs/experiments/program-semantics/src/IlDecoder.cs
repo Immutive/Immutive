@@ -5,8 +5,10 @@ namespace Immutive.SemanticsAnalysis;
 internal static class IlDecoder
 {
     internal static Instruction[] Decode(MetadataReader md, BlobReader il, string key,
-        bool[] byRef, SignatureTypeCode[] locals, CancellationToken token)
+        bool[] byRef, bool[] booleanLocals, CancellationToken token, WordKind? word)
     {
+        bool words = word.HasValue;
+        bool wide = word is WordKind.Int64 or WordKind.UInt64;
         var code = new List<Instruction>();
         var offsets = new Dictionary<int, int>();
         while (il.RemainingBytes > 0)
@@ -21,7 +23,7 @@ internal static class IlDecoder
             {
                 // The displacement is relative to the end of the operand.
                 int delta = op.GetBranchOperandSize() == 1 ? il.ReadSByte() : il.ReadInt32();
-                Branch(code, location, op.GetLongBranch(), checked(il.Offset + delta));
+                Branch(code, location, op.GetLongBranch(), checked(il.Offset + delta), words);
                 continue;
             }
 
@@ -32,6 +34,9 @@ internal static class IlDecoder
                 >= ILOpCode.Ldc_i4_0 and <= ILOpCode.Ldc_i4_8 => new(Op.Constant, location, op - ILOpCode.Ldc_i4_0),
                 ILOpCode.Ldc_i4_s => new(Op.Constant, location, il.ReadSByte()),
                 ILOpCode.Ldc_i4 => new(Op.Constant, location, il.ReadInt32()),
+                ILOpCode.Ldc_i8 when words => new(Op.Constant64, location, Bits: il.ReadUInt64()),
+                ILOpCode.Conv_i8 when words => new(Op.SignExtend, location),
+                ILOpCode.Conv_u8 when words => new(Op.ZeroExtend, location),
                 >= ILOpCode.Ldarg_0 and <= ILOpCode.Ldarg_3 => new(Op.Argument, location, op - ILOpCode.Ldarg_0),
                 ILOpCode.Ldarg_s => new(Op.Argument, location, il.ReadByte()),
                 ILOpCode.Ldarg => new(Op.Argument, location, il.ReadUInt16()),
@@ -47,27 +52,38 @@ internal static class IlDecoder
                 >= ILOpCode.Stloc_0 and <= ILOpCode.Stloc_3 => new(Op.StoreLocal, location, op - ILOpCode.Stloc_0),
                 ILOpCode.Stloc_s => new(Op.StoreLocal, location, il.ReadByte()),
                 ILOpCode.Stloc => new(Op.StoreLocal, location, il.ReadUInt16()),
-                ILOpCode.Ldind_i4 => new(Op.Read, location),
-                ILOpCode.Stind_i4 => new(Op.Write, location),
+                ILOpCode.Ldind_i4 when !wide => new(Op.Read, location),
+                ILOpCode.Ldind_u4 when words && !wide => new(Op.Read, location),
+                ILOpCode.Stind_i4 when !wide => new(Op.Write, location),
+                ILOpCode.Ldind_i8 when wide => new(Op.Read64, location),
+                ILOpCode.Stind_i8 when wide => new(Op.Write64, location),
                 ILOpCode.Dup => new(Op.Dup, location),
                 ILOpCode.Pop => new(Op.Pop, location),
                 ILOpCode.Add => new(Op.Add, location),
                 ILOpCode.Add_ovf => new(Op.AddChecked, location),
+                ILOpCode.Add_ovf_un when words => new(Op.AddCheckedUnsigned, location),
                 ILOpCode.Sub => new(Op.Sub, location),
                 ILOpCode.Sub_ovf => new(Op.SubChecked, location),
+                ILOpCode.Sub_ovf_un when words => new(Op.SubCheckedUnsigned, location),
                 ILOpCode.Mul => new(Op.Mul, location),
                 ILOpCode.Mul_ovf => new(Op.MulChecked, location),
                 ILOpCode.Neg => new(Op.Neg, location),
+                ILOpCode.And when words => new(Op.And, location),
+                ILOpCode.Or when words => new(Op.Or, location),
+                ILOpCode.Xor when words => new(Op.Xor, location),
+                ILOpCode.Not when words => new(Op.Not, location),
                 ILOpCode.Ceq => new(Op.Equal, location),
                 ILOpCode.Clt => new(Op.Less, location),
                 ILOpCode.Cgt => new(Op.Greater, location),
-                ILOpCode.Call => IlModule.Call(md, il.ReadInt32(), location),
+                ILOpCode.Clt_un when words => new(Op.LessUnsigned, location),
+                ILOpCode.Cgt_un when words => new(Op.GreaterUnsigned, location),
+                ILOpCode.Call => IlModule.Call(md, il.ReadInt32(), location, word),
                 ILOpCode.Ret => new(Op.Return, location),
                 _ => throw new Unsupported($"{location}: unsupported IL opcode {op}")
             };
             if (instruction.Code is Op.ArgumentAddress or Op.StoreArgument && byRef[instruction.Operand])
                 throw new Unsupported($"{location}: reassignment or address of a ref parameter");
-            if (instruction.Code == Op.LocalAddress && locals[instruction.Operand] != SignatureTypeCode.Int32)
+            if (instruction.Code == Op.LocalAddress && booleanLocals[instruction.Operand])
                 throw new Unsupported($"{location}: address of a non-int local");
             code.Add(instruction);
         }
@@ -85,7 +101,7 @@ internal static class IlDecoder
         return code.ToArray();
     }
 
-    private static void Branch(List<Instruction> code, string location, ILOpCode op, int target)
+    private static void Branch(List<Instruction> code, string location, ILOpCode op, int target, bool words)
     {
         (Op? comparison, Op branch) = op switch
         {
@@ -98,6 +114,10 @@ internal static class IlDecoder
             ILOpCode.Bge => (Op.Less, Op.IfFalse),
             ILOpCode.Bgt => (Op.Greater, Op.IfTrue),
             ILOpCode.Ble => (Op.Greater, Op.IfFalse),
+            ILOpCode.Blt_un when words => (Op.LessUnsigned, Op.IfTrue),
+            ILOpCode.Bge_un when words => (Op.LessUnsigned, Op.IfFalse),
+            ILOpCode.Bgt_un when words => (Op.GreaterUnsigned, Op.IfTrue),
+            ILOpCode.Ble_un when words => (Op.GreaterUnsigned, Op.IfFalse),
             _ => throw new Unsupported($"{location}: unsupported IL branch {op}")
         };
         if (comparison.HasValue) code.Add(new Instruction(comparison.Value, location));

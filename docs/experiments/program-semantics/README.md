@@ -58,6 +58,33 @@ For overloads, supply the exact parameter list, such as `Counter.Step(ref int,re
 
 Use metadata names, omitting C# identifier escapes such as `@`. Reference assemblies and methods with unresolved type initialization yield unknown. Even a decimal constant in another partial declaration may introduce a type initializer.
 
+## Bit operations and checked arithmetic
+
+Add this method to `Counter` **before** creating the compilation and session. It returns the lowest set bit and clears it in the caller's cell.
+
+```csharp
+public static ulong Take(ref ulong bits)
+{
+    ulong bit = bits & unchecked(0UL - bits);
+    bits &= bits - 1;
+    return bit;
+}
+```
+
+```csharp
+var take = session.AnalyzeWords("Counter.Take(ref ulong)");
+if (!take.Complete) { Console.WriteLine(take.Reason); return; }
+var sample = take.Evaluate<ulong>([12]);
+Console.WriteLine(sample.ReturnValue); // 4
+Console.WriteLine(sample.After[0]);    // 8
+```
+
+With zero input, the second subtraction throws before the write if overflow checking is enabled. Otherwise the method stores and returns zero. Use `sample.Overflow` to distinguish the outcomes. `Evaluate<long>` would be a type error here. Match the method's exact type.
+
+`AnalyzeWords` accepts one of `int`, `uint`, `long` or `ulong` throughout the signature, including references. It tracks addition, subtraction, bitwise operations, comparisons, forward branches and direct calls within that type. Mixed signatures, multiplication, backward branches and unsupported conversions yield unknown. The query has its own cache and uses the same session budgets. `TryPrepareMethod` prepares the original Int32 queries only.
+
+`WordSummary.Nodes` stores an ordered expression graph. Each exit specifies the reference partition and a conjunction of tests. Some guards may be unsatisfiable. Do not count raw exits to infer frequency. `After` gives the final state for references and the original input for a private value parameter. See the [independent validation](words.ja.md).
+
 ## Guarantees and limitations
 
 Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.

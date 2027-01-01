@@ -6,9 +6,10 @@ using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
 // Inspect trusted SDK files as data. Never load an input assembly or invoke target methods.
-if (args is not ([_] or [_, "--reuse"]))
-    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse");
-var reuse = args.Length == 2 ? new Reanalysis() : null;
+if (args is not ([_] or [_, "--reuse" or "--words"]))
+    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse or --words");
+var reuse = args is [_, "--reuse"] ? new Reanalysis() : null;
+var words = args is [_, "--words"] ? new WordCosts() : null;
 string sdk = Path.GetFullPath(args[0]);
 string[] paths = [
     "Roslyn/bincore/Microsoft.CodeAnalysis.dll", "DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll",
@@ -83,7 +84,7 @@ foreach (var path in paths)
         if (access == MethodAttributes.Public) pub++;
         if (access == MethodAttributes.Private) priv++;
         string selector = key + "(" + string.Join(",", shape.Select(c => c == 'r' ? "ref int" : "int")) + ")";
-        if (reuse != null) selectors.Add(selector);
+        if (reuse != null || words != null) selectors.Add(selector);
         var x = s.Analyze(key);
         var y = a.AnalyzeAffine(key);
         Record("Analyze", x.Reason);
@@ -145,6 +146,7 @@ foreach (var path in paths)
         Console.Error.WriteLine($"{path}\t{MetadataTokens.GetToken(h):X8}\t{access}\t{key}\t{shape}\t{rx}\t{ry}\t{il}");
     }
     if (format == "IL") reuse?.Add(image, selectors);
+    if (format == "IL") words?.Add(image, selectors);
     Console.WriteLine(string.Join('\t', path, md.GetAssemblyDefinition().Version, Convert.ToHexStringLower(SHA256.HashData(image)), format,
         md.MethodDefinitions.Count, candidates, pub, priv, normal, affine, both));
 }
@@ -153,6 +155,7 @@ Console.WriteLine("analysis\tunknown reason\tcount");
 foreach (var entry in reasons) Console.WriteLine($"{entry.Key}\t{entry.Value}");
 
 reuse?.Measure();
+words?.Measure();
 
 static void CheckResult(Summary summary, int[] inputs, int expected)
 {
