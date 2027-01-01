@@ -2,6 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
+import posixpath
 import re
 import subprocess
 import sys
@@ -215,6 +216,21 @@ def sources(folder, feed):
     print("PASS Source Link", len(modules), "modules", sum(counts.values()), "source documents")
 
 
+def check_skill(archive, name):
+    slug = "structuralview" if name == CORE else name.lower().replace(".", "-")
+    entry = f"skills/{slug}/SKILL.md"
+    files = archive.namelist()
+    if [p for p in files if p.endswith("/SKILL.md")] != [entry]:
+        raise ValueError(f"Missing or ambiguous skill for {name}")
+    text = archive.read(entry).decode("utf-8-sig").replace("\r\n", "\n")
+    if not text.startswith(f"---\nname: {slug}\ndescription: ") or "\n---\n" not in text:
+        raise ValueError(f"Invalid skill header in {entry}")
+    for link in re.findall(r"\]\(([^)#]+)", text):
+        if not link.startswith("https://") and posixpath.normpath(
+                posixpath.join("skills", slug, link)) not in files:
+            raise ValueError(f"Broken package link in {entry}: {link}")
+
+
 def pack(feed, *, reviewed_floor=None, only=None):
     if only is not None and (not only or not set(only) <= EXPECTED.keys() or reviewed_floor):
         raise ValueError("Select known package IDs or use the complete release feed")
@@ -244,6 +260,7 @@ def pack(feed, *, reviewed_floor=None, only=None):
         package = added.pop()
         with ZipFile(package) as archive:
             metadata = ET.fromstring(archive.read(name + ".nuspec"))
+            check_skill(archive, name)
             actual = metadata.findtext(".//{*}id")
             version = metadata.findtext(".//{*}version")
             refs = {node.attrib["id"] for node in metadata.findall(".//{*}dependency")
@@ -305,7 +322,12 @@ def consume(folder, feed, versions):
         for name in names:
             version = versions[name]
             original = feed / f"{name}.{version}.nupkg"
-            restored = cache / name.lower() / version / original.name.lower()
+            folder = cache / assets["libraries"][f"{name}/{version}"]["path"]
+            entry, = (folder / "skills").glob("*/SKILL.md")
+            with ZipFile(original) as archive:
+                if entry.read_bytes() != archive.read(entry.relative_to(folder).as_posix()):
+                    raise ValueError(f"Restored skill differs from {original}")
+            restored = folder / original.name.lower()
             if restored.read_bytes() != original.read_bytes():
                 raise ValueError(f"Restored package differs from {original}")
         run(client, "build", "--no-restore", "-c", "Release", "-tl:off", "-clp:ErrorsOnly")

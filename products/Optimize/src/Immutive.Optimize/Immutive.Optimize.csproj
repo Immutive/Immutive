@@ -13,4 +13,7 @@
     <None Update="build/Immutive.Optimize.targets" Pack="true" PackagePath="build/Immutive.Optimize.targets" />
     <None Include="../../README.md;../../README.ja.md;../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../skills/immutive-optimize/SKILL.md" Pack="true" PackagePath="skills/immutive-optimize/SKILL.md" />
+  </ItemGroup>
 </Project>

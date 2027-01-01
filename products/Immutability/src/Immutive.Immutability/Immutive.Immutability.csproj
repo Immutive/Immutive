@@ -27,4 +27,7 @@
     <None Include="../../README.ja.md" Pack="true" PackagePath="/" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../skills/immutive-immutability/SKILL.md" Pack="true" PackagePath="skills/immutive-immutability/SKILL.md" />
+  </ItemGroup>
 </Project>

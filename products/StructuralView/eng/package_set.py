@@ -7,7 +7,7 @@ from time import time_ns
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from verify_distribution import NAME, REPOSITORY, repository_for, verify_terms
+from verify_distribution import NAME, REPOSITORY, repository_for, verify_skills, verify_terms
 from verify_source_link import verify_modules
 
 # This order also defines the lines of the checksum list and the NuGet push order.
@@ -102,6 +102,7 @@ def pack_set(source, feed, *, release_version=None, candidate_version=None):
             package = feed / f"{name}.{version}.nupkg"
             with ZipFile(package) as archive:
                 check_member(archive, name, version, commit, repository=repository_for(source))
+                verify_skills(archive, source, name, version, commit)
             hashes[package.name] = sha256(package.read_bytes()).hexdigest()
     if set(p.name for p in feed.iterdir()) != hashes.keys():
         raise ValueError("配布フォルダーの構成が一致しません。")

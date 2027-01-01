@@ -92,6 +92,8 @@ def main():
                     "lib/net10.0/Immutive.Optimize.dll",
                     "analyzers/dotnet/roslyn5.0/cs/Immutive.Optimize.Generator.dll"}
         require(required <= set(archive.namelist()), "Missing package assets")
+        skill = "skills/immutive-optimize/SKILL.md"
+        require(archive.read(skill) == (ROOT / skill).read_bytes(), "Stale Optimize skill")
         spec = ET.fromstring(archive.read("Immutive.Optimize.nuspec"))
         require(not spec.findall(".//{*}dependency"), "Unexpected consumer dependency")
     with tempfile.TemporaryDirectory() as folder:

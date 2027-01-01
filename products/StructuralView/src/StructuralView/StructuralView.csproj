@@ -26,4 +26,19 @@
       </TfmSpecificPackageFile>
     </ItemGroup>
   </Target>
+  <Target Name="PackConsumerSkill" BeforeTargets="_GetPackageFiles" DependsOnTargets="PreparePackageReadme">
+    <PropertyGroup>
+      <_ExampleVersion Condition="'$(PackageReadmeVersion)' == ''">$(Version)</_ExampleVersion>
+      <_ExampleVersion Condition="'$(PackageReadmeVersion)' != ''">$(PackageReadmeVersion)</_ExampleVersion>
+      <_GuideBase>https://github.com/Immutive/Immutive/blob/$(_DocsRevision)/products/StructuralView/docs/</_GuideBase>
+    </PropertyGroup>
+    <ItemGroup>
+      <_Skill Include="../../skills/structuralview/SKILL.md;../../skills/structuralview/SKILL.ja.md" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)%(_Skill.Filename).md" Overwrite="true"
+        Lines="$([MSBuild]::Escape($([System.IO.File]::ReadAllText('%(_Skill.FullPath)').Replace('](../../docs/', ']($(_GuideBase)').Replace('$(_ExampleVersion)', '$(Version)'))))" />
+    <ItemGroup>
+      <None Include="$(IntermediateOutputPath)SKILL.md;$(IntermediateOutputPath)SKILL.ja.md" Pack="true" PackagePath="skills/structuralview/" />
+    </ItemGroup>
+  </Target>
 </Project>

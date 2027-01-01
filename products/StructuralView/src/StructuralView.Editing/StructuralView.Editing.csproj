@@ -19,4 +19,7 @@
     <Compile Include="../Inputs/Scalar.cs" Link="Shared/Scalar.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="skills/immutive-structuralview-editing/SKILL.md" Pack="true" PackagePath="skills/immutive-structuralview-editing/SKILL.md" />
+  </ItemGroup>
 </Project>

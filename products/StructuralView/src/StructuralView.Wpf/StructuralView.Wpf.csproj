@@ -19,4 +19,7 @@
     <Compile Include="../Inputs/DetailBaseline.cs" Link="Shared/DetailBaseline.cs" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="skills/immutive-structuralview-wpf/SKILL.md" Pack="true" PackagePath="skills/immutive-structuralview-wpf/SKILL.md" />
+  </ItemGroup>
 </Project>

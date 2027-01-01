@@ -30,6 +30,10 @@ Immutive is a set of .NET libraries for building software that helps people comp
 
 All libraries are developed here. [Open an issue](https://github.com/Immutive/Immutive/issues/new) or submit a pull request in this repository. Each product has its own checks and versions. See [GitHub Releases](https://github.com/Immutive/Immutive/releases) for published packages. Optimize, SemanticCollections, Interning and Memoization are currently built from source. StructuralView 0.4.0 and ValueCollections 1.0.1 and 1.0.2 are unlisted and deprecated on NuGet.org.
 
+## Find the skill for a restored package
+
+After restore, select the project and target framework in `obj/project.assets.json`. For each resolved package (including dependencies), find its `libraries` entry and open `<path>/skills/<name>/SKILL.md` under the matching `packageFolders` root. Use the README there if an older package has no skill. Repeat after updates or removal. A cached copy may belong to another project. Registration with an assistant is optional.
+
 ## Plans and migration
 
 Follow each goal from the Immutive philosophy to the work in progress on the [development dashboard](https://immutive.github.io/Immutive/status/ja/#purposes) (Japanese).
