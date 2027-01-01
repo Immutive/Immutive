@@ -8,6 +8,7 @@ import sys
 from tempfile import TemporaryDirectory
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
+from finite import MODELS as FINITE_MODELS, check_finite
 
 
 # Only C# declarations go into the application. All cases use the same compiled DLL.
@@ -70,7 +71,7 @@ def build(root, package):
 </PropertyGroup>
 <ItemGroup><PackageReference Include="Immutive.Invariants" Version="[{version}]" /></ItemGroup>
 </Project>""", encoding="utf-8")
-    (app / "Orders.cs").write_text(MODELS, encoding="utf-8")
+    (app / "Orders.cs").write_text(MODELS + FINITE_MODELS, encoding="utf-8")
     env = dict(os.environ, NUGET_PACKAGES=str(root / "cache"), NuGetAudit="false")
     for file, folder in [(project, "orders"), (root / "CompareInvariants.cs", "cli")]:
         subprocess.run(["dotnet", "build", file, "-c", "Release", "-o", root / folder, "--source", feed],
@@ -163,6 +164,7 @@ def main(package, executable):
         tool, dll = build(root, package)
         check(root, tool, dll, executable.resolve(strict=True))
         check_failures(tool, dll, root / "failure cases")
+        check_finite(root, tool, dll, executable.resolve(strict=True))
 
 
 if __name__ == "__main__":

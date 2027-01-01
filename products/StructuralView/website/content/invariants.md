@@ -32,6 +32,8 @@ In 1.6.0, use [the same tool]({{github}}/src/Immutive.Invariants/README.md#find-
 
 In 1.7.0, try [searching with Z3]({{github}}/src/Immutive.Invariants/README.md#check-shipments-from-two-warehouses-with-z3) on the same build when several rules constrain a total. Only `--solve` with `--z3` and the absolute path of a separately installed executable starts Z3.
 
+In 1.8.0, [check prices and approvals on an order]({{github}}/src/Immutive.Invariants/README.md#check-prices-and-approvals-on-an-order). Add `--finite` to `--solve` and specify each input. The tool runs your existing C# rules, including rounding and branches by payment method.
+
 ## Choose a factory {#create}
 
 In this excerpt from `Main`, keep the end at 20 minutes and change only the start from 10 to 30 minutes.
