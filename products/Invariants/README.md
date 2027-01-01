@@ -4,7 +4,7 @@
 
 Invariants creates models only when their values satisfy your rules. For example, reject a delivery window that ends before it starts.
 
-Download the `.nupkg` from [GitHub Release 1.7.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.7.0). Follow the [installation and example](../StructuralView/src/Immutive.Invariants/README.md) to try the generated `Create` and `TryCreate` methods without StructuralView.
+Download the `.nupkg` from [GitHub Release 1.8.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.8.0). Follow the [installation and example](../StructuralView/src/Immutive.Invariants/README.md) to try the generated `Create` and `TryCreate` methods without StructuralView.
 
 [Find the nearest acceptable order quantity](../StructuralView/src/Immutive.Invariants/README.md#find-the-nearest-order-quantity) with the same `TryCreate` rules. The example checks four quantities and suggests 39 for a request of 41. With a limit of three checks the answer is still unknown. This build also lets you compare two versions of a rule on synthetic test inputs.
 
@@ -19,6 +19,8 @@ In 1.5.0, [analyze a range of inputs](../StructuralView/src/Immutive.Invariants/
 In 1.6.0, [find a witness or a minimal conflict](../StructuralView/src/Immutive.Invariants/README.md#find-a-witness-or-a-minimal-conflict) across large integer ranges. For a fully reserved item, see why no quantity meets both the order minimum and the stock limit. Unsupported rules and interrupted searches leave the result open.
 
 In 1.7.0, [check shipments from two warehouses with Z3](../StructuralView/src/Immutive.Invariants/README.md#check-shipments-from-two-warehouses-with-z3) when the default search runs out of budget. Only the optional tool can launch a separately installed Z3, and only when explicitly requested. Library and build dependencies are unchanged.
+
+In 1.8.0, [check prices and approvals on an order](../StructuralView/src/Immutive.Invariants/README.md#check-prices-and-approvals-on-an-order). Add `--finite` to `--solve` and specify each input. The tool runs your existing C# rules, including rounding and branches by payment method.
 
 ## Run the contracts
 

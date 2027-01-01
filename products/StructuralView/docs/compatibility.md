@@ -20,6 +20,8 @@ For [witnesses and minimal conflicts](../src/Immutive.Invariants/README.md#find-
 
 For [Z3 integration](../src/Immutive.Invariants/README.md#check-shipments-from-two-warehouses-with-z3) extract the tool from Invariants 1.7.0. Pass `--z3` and the absolute path of a separately installed Z3 executable to `--solve`. Only in this mode does `--limit` count queries. Existing commands, runtime API and dependency floor are unchanged.
 
+Invariants 1.8.0 adds [`--finite`](../src/Immutive.Invariants/README.md#check-prices-and-approvals-on-an-order) for an explicit `--solve` search with all inputs supplied. It executes the actual rules and has its own supported types and budgets. Existing commands, generator and dependencies are unchanged.
+
 ## Using the Invariants 1.1.0 build
 
 StructuralView 1.1.0 still accepts Invariants 1.0.0. For [quantity suggestions](../src/Immutive.Invariants/README.md#find-the-nearest-order-quantity), reference the 1.1.0 build of `Immutive.Invariants` directly and rebuild models and callers together. Existing `Create` and `TryCreate` calls need no changes. A search with no matches and `IsComplete == false` leaves feasibility unknown. Keep the original order until the user accepts a suggestion and the application rechecks stock.

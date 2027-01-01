@@ -12,15 +12,15 @@ The .NET 10 package includes a C# source generator and analyzer. It works withou
 
 ## Install in the model project
 
-Download `Immutive.Invariants.1.7.0.nupkg` from [GitHub Release 1.7.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.7.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
+Download `Immutive.Invariants.1.8.0.nupkg` from [GitHub Release 1.8.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.8.0). To build it yourself, run `dotnet pack src/Immutive.Invariants -c Release -o artifacts/packages` from `products/StructuralView`. Use the version you built in the steps below.
 
-**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.7.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
+**New project without other packages, source mapping or central version management.** Put the file in `./packages` under the project and run `dotnet package add Immutive.Invariants --version 1.8.0 --source ./packages` there. This selects the folder for this command only. For a fresh restore, run `dotnet restore --source ./packages`.
 
 **Existing project or multiple sources.** Keep your existing sources and mappings. A single `--source` overrides the configured sources for that restore and can prevent other packages from resolving.
 
 1. Use a trusted folder containing only this package, here `./packages` next to the repository's `NuGet.Config`. Add `<add key="invariants" value="./packages" />` inside its `packageSources`. If this section contains `<clear />`, add the source after it. The directive removes earlier sources.
 2. If Package Source Mapping is enabled, add `<packageSource key="invariants"><package pattern="Immutive.Invariants" /></packageSource>` inside `packageSourceMapping`. Here too, place the entry after any `<clear />` in this section. Use the same unique key in both places. Map only this ID and keep existing dependencies on their approved sources. With central management and multiple sources, missing mappings can cause `NU1507`. In that case, configure mappings too, including approved sources for existing direct and transitive dependencies. If another source explicitly maps the same ID, resolve which source to use first.
-3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.7.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.7.0" />` to the model project.
+3. With central package management, add `<PackageVersion Include="Immutive.Invariants" Version="1.8.0" />` to an `ItemGroup` in the applicable `Directory.Packages.props` and `<PackageReference Include="Immutive.Invariants" />` to an `ItemGroup` in the model project's `.csproj` only. If a central entry already exists, use its version and the matching file. Without central management, add only `<PackageReference Include="Immutive.Invariants" Version="1.8.0" />` to the model project.
 4. Run `dotnet restore` in the model project without `--source`. Keep the folder available for future restores, including on build agents. If `NU1100` mentions Package Source Mapping, check the listed package ID, source key and folder before changing the target framework. Correct the mapping and retry.
 
 ## Try the generated factory
@@ -103,7 +103,7 @@ StructuralView users can share these resources with Validation and Editing via `
 
 ## Find the nearest order quantity
 
-**Available since 1.1.0.** Use the downloaded `Immutive.Invariants.1.7.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.7.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.7.0`. Replace the console project's `Program.cs` with the example below.
+**Available since 1.1.0.** Use the downloaded `Immutive.Invariants.1.8.0.nupkg` or build it as described above. In a fresh console project without central version management or source mapping, put the file in `./packages` and run `dotnet package add Immutive.Invariants --version 1.8.0 --source ./packages`. For existing projects, follow the installation steps above with version `1.8.0`. Replace the console project's `Program.cs` with the example below.
 
 A customer wants 41 units. There are 40 in stock, each unit costs ¥395, the budget is ¥15,548 and packs contain three units. The sales screen can offer the closest valid quantity using the same rule that checks an order at submission.
 
@@ -280,7 +280,7 @@ Which orders between 36 and 45 units stop fitting when stock drops from 40 to 38
 **Use trusted builds and synthetic data.** The tool executes code with its own process privileges and prints inputs and violations. Use deterministic, side-effect-free rules. Avoid instrumented builds and production environments. A row limit cannot interrupt a single factory call.
 
 1. Build the order example in a .NET 10 console project named `Orders` with `dotnet build -c Release`. Substitute the DLL name if your project has a different name.
-2. Open the 1.7.0 nupkg as a ZIP and extract `tools/CompareInvariants.cs.txt` with its directory. Keep the model's dependencies beside the DLL.
+2. Open the 1.8.0 nupkg as a ZIP and extract `tools/CompareInvariants.cs.txt` with its directory. Keep the model's dependencies beside the DLL.
 3. Run this from the project directory using a compatible .NET SDK (10 or later). No application startup or model change is needed.
 
 ```sh
@@ -299,7 +299,7 @@ The first `Accepted Quantity: 36, 39` becomes `Accepted Quantity: 36`. The `Newl
 
 All 40 units are reserved. Can you take another order for 0 to 100 units? Invariants 1.6.0 can show why no quantity works and what changes if one unit becomes available.
 
-In a .NET 10 console project named `Orders`, [install 1.7.0](#install-in-the-model-project) and add this `Allocation.cs` beside `Orders.csproj`. Keep `Program.cs` in place.
+In a .NET 10 console project named `Orders`, [install 1.8.0](#install-in-the-model-project) and add this `Allocation.cs` beside `Orders.csproj`. Keep `Program.cs` in place.
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
@@ -317,7 +317,7 @@ public sealed partial class Allocation
 }
 ```
 
-Extract `tools/CompareInvariants.cs.txt` from the 1.7.0 package into the project, preserving the `tools` directory. **Use only trusted, uninstrumented builds and synthetic data.** The tool runs the rules and the generated factory and prints inputs. Use deterministic rules without side effects. Run these commands from the project directory with .NET SDK 10 or later.
+Extract `tools/CompareInvariants.cs.txt` from the 1.8.0 package into the project, preserving the `tools` directory. **Use only trusted, uninstrumented builds and synthetic data.** The tool runs the rules and the generated factory and prints inputs. Use deterministic rules without side effects. Run these commands from the project directory with .NET SDK 10 or later.
 
 ```sh
 dotnet build Orders.csproj -c Release
@@ -337,7 +337,7 @@ The tool confirms `Witness: OnHand=40, Reserved=39, Quantity=1` with `TryCreate`
 - Use case-sensitive `Name=N` or inclusive `Name=MIN..MAX`. The search keeps these bounds fixed. Omitted inputs span all signed 32-bit integers. Each declared `Range` counts as one rule that can be removed.
 - By default, removing any one rule from the reported conflict makes the rest of that set feasible. Another conflict may have fewer rules. `--minimum` checks smaller sets and returns one with the fewest rules. This can take exponentially more work.
 - The tool splits input ranges and can rule out entire regions at once. `--limit N` bounds the number of regions checked across the whole search (default 4,096), including conflict checks. If the search runs out of budget, encounters unsupported code or errors, or fails to reproduce a result, it exits with 2. Feasibility remains undetermined.
-- Use an ordinary C# build with up to 64 non-nullable `int` inputs and 128 rules. The tool reads compiled instructions (up to 512 bytes per predicate). It supports loading arguments and constants, signed comparisons, equality and unchecked 32-bit addition and subtraction with wraparound. For branches, helper calls or checked arithmetic, try [`--analyze`](#analyze-valid-inputs-and-changes) over a small range.
+- Use an ordinary C# build with up to 64 non-nullable `int` inputs and 128 rules. The tool reads compiled instructions (up to 512 bytes per predicate). It supports loading arguments and constants, signed comparisons, equality and unchecked 32-bit addition and subtraction with wraparound. For branches, helper calls or checked arithmetic, try [`--finite`](#check-prices-and-approvals-on-an-order) or [`--analyze`](#analyze-valid-inputs-and-changes) over a small range.
 
 ## Check shipments from two warehouses with Z3
 
@@ -395,6 +395,67 @@ The tool exits with 0 and prints one `Witness` totaling one billion. The allocat
 - Only `--solve` accepts `--z3`. Specify the absolute path to a trusted executable. The tool sends supported integer expressions and input bounds to a local child process through standard input. Keep the rules in C#. The same instruction restrictions and minimality guarantees apply as in the default search.
 - With `--z3`, `--limit` counts queries (default 4,096). Each query starts a process, including subset checks. The search shares one `--timeout-ms` budget (default 30,000 ms). Operating system operations and application code can take longer.
 - The original rules and generated factory check witnesses. The tool trusts Z3 for unsatisfiability. A missing executable, `unknown`, invalid reply, process failure or exhausted budget gives exit code 2 with no conclusion. Check the executable and inputs, narrow the scope or omit both `--z3` and `--timeout-ms` to use the default search.
+
+## Check prices and approvals on an order
+
+For an invoice without approval, the total after rounding to two decimal places must be at most 500. Can you accept the same quantity if the unit price rises from 500.005 to 500.006?
+
+In a .NET 10 console project named `Orders`, [install 1.8.0](#install-in-the-model-project) and extract `tools/CompareInvariants.cs.txt` from the package, keeping the directory. Keep `Program.cs` and add this `Quote.cs`. Your regular C# rules can use `if`, `switch`, short-circuit evaluation and `decimal.Round`.
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using Immutive.Invariants;
+
+public enum Payment { Card, Invoice }
+
+[GenerateInvariantFactory]
+public sealed partial class Quote
+{
+    public long OrderId { get; }
+    public decimal UnitPrice { get; }
+    [Range(1, 100)] public int Quantity { get; }
+    public bool Approved { get; }
+    public Payment Method { get; }
+
+    [Invariant(nameof(OrderId))]
+    private static bool Registered(long id) => id > 0;
+
+    [Invariant(nameof(Method), nameof(Approved), nameof(UnitPrice), nameof(Quantity))]
+    private static bool Credit(Payment method, bool approved, decimal price, int quantity)
+    {
+        if (price < 0m) return false;
+        return method switch
+        {
+            Payment.Card => true,
+            Payment.Invoice => approved || decimal.Round(price * quantity, 2) <= 500m,
+            _ => false
+        };
+    }
+}
+```
+
+**Use trusted builds and synthetic data.** The `--finite` search runs each rule on every specified combination of its arguments, even invalid quantities, and prints examples. Use side-effect-free, deterministic rules that terminate on these inputs.
+
+```sh
+dotnet build Orders.csproj -c Release
+dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/Orders.dll Quote --finite OrderId=4000000001 UnitPrice=500.005..500.008 Quantity=0..1 Approved=false Method=Invoice --minimum
+```
+
+The four unit prices are 0.001 apart. Rounding to even gives 500.00 for `500.005`. The tool finds a `Witness` with quantity 1 (exit 0). Raise just the lower bound.
+
+```sh
+dotnet run --file tools/CompareInvariants.cs.txt -- --solve bin/Release/net10.0/Orders.dll Quote --finite OrderId=4000000001 UnitPrice=500.006..500.008 Quantity=0..1 Approved=false Method=Invoice --minimum
+```
+
+The result is `Conflict: Range(Quantity), Credit` (exit 1). Quantity zero meets the credit rule but fails the minimum. One exceeds the credit limit. With `Approved=true`, one is feasible again. The default conflict becomes feasible when you remove any one of its rules. Use `--minimum` for one conflict with the fewest rules in this scope.
+
+### Scope and limits
+
+- Results apply **only to the specified combinations**. Supply all inputs (up to 64, non-nullable). Inclusive `int` and `long` ranges advance by one. For `decimal`, use the same number of fractional digits at both ends. The last digit sets the increment. Use a minus sign for negatives only, no redundant leading zeros, exponent, negative zero or values that would require rounding.
+- Single values and comma lists also work. Examples include `UnitPrice=1.0,1.00` (scale preserved), `Approved=false,true` and `Method=Card,Invoice`. Use the exact declared enum names. Duplicates, including two aliases for one enum value, are invalid.
+- Use up to 128 rules. `Rule rows` sums the number of argument combinations for each rule. `--limit N` caps that sum and separately the regions visited throughout the search (default 65,536 each, with a hard cap of one million rows and one million values per input). The first example takes 2 quantity rows, 1 order ID row and 8 credit rows, 11 in all. A single rule spanning many fields, such as a total across many order lines, can exceed the budget.
+- To [use Z3](#check-shipments-from-two-warehouses-with-z3), append `--z3 "$Z3"`. The local solver combines indices into the evaluated tables. The limit counts queries in place of regions. The row cap still applies. The tool rechecks witnesses against the rules and generated factory and trusts Z3 for unsatisfiability.
+- An exception, exhausted budget or unsupported input leaves the result open (exit 2). Correct exceptions, narrow the inputs or adjust the budget after checking the row count. For simple comparisons across broad integer ranges, consider [the default search](#find-a-witness-or-a-minimal-conflict).
 
 ## Compare two versions of a rule
 
