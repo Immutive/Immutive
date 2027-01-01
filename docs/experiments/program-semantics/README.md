@@ -203,6 +203,7 @@ When the second argument is null, the first box still holds the incremented valu
 sealed class Box { public int Value; }
 static class Counter
 {
+    public static bool Check(int x) => checked(x + 1) > 0;
     public static int Step(Box a, Box b)
     {
         a.Value = checked(a.Value + 1);
@@ -239,6 +240,28 @@ Use a positive ID per object, including shared children and cycles. Declare obje
 `HeapDomain` varies one Int32 location over all its values, keeping the graph and other inputs fixed. Use `step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` to compare exception types and final external storage. A complete condition is necessary and sufficient within this domain. `domain.Replay(step, value)` reads the summary at a witness. If the query is incomplete, inspect `Reason`. Read `After` on return or throw.
 
 `Model` distinguishes the C# specification reading, implementation IL and mixed calls. In `a.Value = checked(b.Value + 1)` with null `a` and maximal `b.Value`, the C# model fails on the destination. The tested IL overflows first. The supported fragment covers ordinary static methods, direct calls, plain classes, static and instance fields, zero-initialized allocations and one-dimensional Int32 arrays. Unresolved initializers and symbolic array indices remain unsupported. See [semantics and checks](heap.ja.md).
+
+## Restrict inputs with an integer predicate
+
+Can `Step` overflow when `Check` returns true? Reuse the `domain` above with both arguments pointing to the same box. Then select the inputs on which the predicate itself overflows.
+
+```csharp
+var rule = new AnalysisSession(compilation).AnalyzePredicate("Counter.Check(int)");
+var allowed = step.InferPrecondition(HeapProperty.NoException, domain,
+    filter: new HeapInputFilter(rule));
+if (!allowed.Complete) { Console.WriteLine(allowed.Reason); return; }
+Console.WriteLine(allowed.DomainCount);  // 2147483647
+Console.WriteLine(allowed.Count);        // 2147483647
+Console.WriteLine(allowed.IsVacuous);    // False
+Console.WriteLine(allowed.Verdict);      // Proved
+var overflow = step.InferPrecondition(HeapProperty.NoException, domain,
+    filter: new HeapInputFilter(rule, PredicateOutcome.Overflow));
+if (!overflow.Complete) { Console.WriteLine(overflow.Reason); return; }
+Console.WriteLine(overflow.Verdict);        // Refuted
+Console.WriteLine(overflow.Counterexample); // 2147483647
+```
+
+`DomainCount` counts admitted integers. `Count` counts those satisfying the query. With zero admitted values the universal verdict is `Proved` and `IsVacuous` is true. `False` and `Overflow` are distinct sets. The predicate selects entry values. Its execution and exceptions stay outside the effects of `Step`. The initialization requirements in `Filter.Predicate` still apply. The same filter works with alternative argument lists and `SubstitutionCondition`.
 
 ## Preserve correlations between arguments
 

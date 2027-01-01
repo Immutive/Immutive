@@ -134,13 +134,19 @@ public sealed record HeapDomain(HeapState State, ImmutableArray<HeapValue> Argum
     }
 }
 
-/// <summary>Necessary and sufficient within Domain and HeapSummary.Assumptions.
-/// Verdict asks whether all 2^32 values are accepted. Counterexample is a rejected input.</summary>
+/// <summary>Necessary and sufficient within Domain, Filter and recorded assumptions.
+/// Verdict asks whether every admitted input is accepted. A counterexample
+/// is always inside the domain. An empty domain satisfies this vacuously.</summary>
 public sealed class HeapCondition
 {
     public HeapSummary Subject { get; }
     public HeapSummary? Other { get; }
     public HeapDomain Domain { get; }
+    /// <summary>Also retain the predicate's version and initialization assumptions.</summary>
+    public HeapInputFilter? Filter { get; }
+    /// <summary>Admitted Int32 values, counted once regardless of the number of tuples.</summary>
+    public ulong? DomainCount { get; }
+    public bool? IsVacuous => DomainCount.HasValue ? DomainCount == 0 : null;
     public HeapProperty? Property { get; }
     public Observe? Observations { get; }
     public int? Root { get; }
@@ -153,29 +159,34 @@ public sealed class HeapCondition
     public long Work { get; }
 
     internal HeapCondition(HeapSummary subject, HeapDomain domain, HeapProperty? property,
-        HeapSummary? other, Observe? observe, AnalysisOptions options, CancellationToken token)
+        HeapSummary? other, Observe? observe, AnalysisOptions options, CancellationToken token,
+        HeapInputFilter? filter)
     {
+        Filter = filter;
         (Subject, Domain, Property, Other, Observations) = (subject, domain, property, other, observe);
         var d = new DecisionDiagram(options, token);
         try
         {
             d.Charge();
-            int root = domain.Decide(subject, property, other, observe, d);
+            var selection = HeapSelection.Bind(filter, d);
+            int root = selection.Accept(d, domain.Decide(subject, property, other, observe, d));
             var output = d.Export(root, 32);
             int? rejected = null;
-            if (root != 1)
+            if (root != selection.Root)
             {
                 ulong[] example = [0];
-                d.Satisfy(d.Not(root), example);
+                d.Satisfy(selection.Exclude(d, root), example);
                 rejected = unchecked((int)example[0]);
             }
             d.Charge(0);
+            DomainCount = selection.Count;
             (Root, Nodes, Count, Counterexample) = (output.Root, output.Nodes, (ulong)output.Count, rejected);
         }
         catch (Exception e) when (e is Unsupported or OverflowException) { Reason = e.Message; }
         Work = d.Work;
     }
 
+    /// <summary>True for admitted inputs satisfying the query. False outside the filter.</summary>
     public bool Accepts(int value) => Root is int id
         ? DecisionReader.Contains(id, Nodes, unchecked((uint)value)) : throw new InvalidOperationException(Reason);
 }
@@ -183,15 +194,16 @@ public sealed class HeapCondition
 public sealed partial class HeapSummary
 {
     public HeapCondition InferPrecondition(HeapProperty property, HeapDomain domain,
-        AnalysisOptions? options = null, CancellationToken token = default) =>
-        new(this, domain, property, null, null, options ?? Options, token);
+        AnalysisOptions? options = null, CancellationToken token = default, HeapInputFilter? filter = null) =>
+        new(this, domain, property, null, null, options ?? Options, token, filter);
 
     public HeapCondition SubstitutionCondition(HeapSummary other, HeapDomain domain,
-        Observe observations = Observe.All, AnalysisOptions? options = null, CancellationToken token = default)
+        Observe observations = Observe.All, AnalysisOptions? options = null, CancellationToken token = default,
+        HeapInputFilter? filter = null)
     {
         ArgumentNullException.ThrowIfNull(other);
         if (observations == 0 || (observations & ~Observe.All) != 0)
             throw new ArgumentOutOfRangeException(nameof(observations));
-        return new(this, domain, null, other, observations, options ?? Options, token);
+        return new(this, domain, null, other, observations, options ?? Options, token, filter);
     }
 }

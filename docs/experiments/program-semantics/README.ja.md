@@ -203,6 +203,7 @@ IL 単独の `AnalyzePredicateAfterInitialization` は、宣言型の初期化�
 sealed class Box { public int Value; }
 static class Counter
 {
+    public static bool Check(int x) => checked(x + 1) > 0;
     public static int Step(Box a, Box b)
     {
         a.Value = checked(a.Value + 1);
@@ -239,6 +240,28 @@ Console.WriteLine(safe.Counterexample);                 // 2147483647
 `HeapDomain` はグラフとほかの入力を固定し、指定した1か所を Int32 の全域で動かす。`step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` で例外型と最終外部状態を比較できる。完了した条件はこの範囲で必要十分。`domain.Replay(step, value)` で反例に対する要約の結果を読める。未確認なら `Reason` を確認する。正常終了と例外終了では `After` を取得できる。
 
 `Model` は C# 仕様の読み、実装 IL、両者の混在を区別する。`a.Value = checked(b.Value + 1)` で a が null、b.Value が最大値のとき、C# モデルでは代入先の評価で失敗し、検証した IL では桁あふれが先に起きる。通常の静的メソッド、直接呼出し、単純なクラス、静的・インスタンスフィールド、ゼロ初期化される割当、Int32 の一次元配列を扱う。未知の初期化、記号的な添字は未対応。[意味と検査](heap.ja.md)を参照。
+
+## 整数述語で入力を絞る
+
+上の `Step` に、`Check` が真になる値だけを渡すと、桁あふれは起きるだろうか。同じ箱を両方の引数に渡す `domain` で調べる。続いて、述語自体が桁あふれする入力に切り替える。
+
+```csharp
+var rule = new AnalysisSession(compilation).AnalyzePredicate("Counter.Check(int)");
+var allowed = step.InferPrecondition(HeapProperty.NoException, domain,
+    filter: new HeapInputFilter(rule));
+if (!allowed.Complete) { Console.WriteLine(allowed.Reason); return; }
+Console.WriteLine(allowed.DomainCount);  // 2147483647
+Console.WriteLine(allowed.Count);        // 2147483647
+Console.WriteLine(allowed.IsVacuous);    // False
+Console.WriteLine(allowed.Verdict);      // Proved
+var overflow = step.InferPrecondition(HeapProperty.NoException, domain,
+    filter: new HeapInputFilter(rule, PredicateOutcome.Overflow));
+if (!overflow.Complete) { Console.WriteLine(overflow.Reason); return; }
+Console.WriteLine(overflow.Verdict);        // Refuted
+Console.WriteLine(overflow.Counterexample); // 2147483647
+```
+
+`DomainCount` は許可した整数の数、`Count` はそのうち条件が成立する数。許可した値がゼロなら、全称判定は `Proved` で `IsVacuous` が真になる。`False` と `Overflow` は異なる集合。ここでは述語で入口の値を選び、述語の実行やその例外を `Step` の作用に加えない。`Filter.Predicate` の型初期化の前提も必要になる。複数の引数の組と `SubstitutionCondition` にも同じ制限を指定できる。
 
 ## 引数間の相関を保つ
 

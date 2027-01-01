@@ -27,6 +27,8 @@ internal static class HeapBench
                     return root;
                 }
                 static int Step(Box a, Box b) { a.Value = checked(a.Value + 1); return b.Value; }
+                static bool Allow(int x) => x < int.MaxValue - 1;
+                static bool Low(int x) => x > 0 && (1 << x) < 0;
                 static int Twice(Box a, Box b) { Step(a, b); return Step(a, b); }
             }
             """;
@@ -44,6 +46,19 @@ internal static class HeapBench
         Measure("cached-summary", 1000, () => ReferenceEquals(summary, session.AnalyzeHeap("Counter.Twice")));
         Measure("point", 100, () => summary.Evaluate(heap, Ref(1), Ref(1)).ReturnValue == Int(43));
         Measure("condition", 10, () => summary.InferPrecondition(HeapProperty.NoException, domain).Count == 4294967294);
+        foreach (var name in new[] { "Allow", "Low" })
+        {
+            var filter = new HeapInputFilter(session.AnalyzePredicate($"Counter.{name}(int)"));
+            var probe = summary.InferPrecondition(HeapProperty.NoException, domain, filter: filter);
+            ulong count = name == "Allow" ? 4294967294UL : 67108863UL;
+            var expected = name == "Allow" ? Verdict.Proved : Verdict.Refuted;
+            Console.Error.WriteLine($"filter-{name} default: {probe.Reason ?? "complete"}, work={probe.Work}");
+            Measure($"filter-{name}", 10, () =>
+            {
+                var check = summary.InferPrecondition(HeapProperty.NoException, domain, filter: filter);
+                return check.Count == count && check.Verdict == expected;
+            });
+        }
         var boxes = heap;
         for (int i = 2; i <= 64; i++) boxes = boxes.Object(i, "Box").Field(i, "Value", Int(41));
         foreach (int count in new[] { 1, 4, 16, 64 })
