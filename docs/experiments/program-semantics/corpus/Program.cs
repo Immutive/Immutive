@@ -6,8 +6,8 @@ using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
 // Inspect trusted SDK files as data. Never load an input assembly or invoke target methods.
-if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope"]))
-    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words or --word-scope");
+if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope" or "--termination"]))
+    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope or --termination");
 var reuse = args is [_, "--reuse"] ? new Reanalysis() : null;
 var words = args is [_, "--words"] ? new WordCosts() : null;
 string sdk = Path.GetFullPath(args[0]);
@@ -20,9 +20,9 @@ string[] paths = [
     "NuGet.Protocol.dll", "Sdks/Microsoft.NET.Sdk/tools/net472/NuGet.Protocol.dll",
     "Newtonsoft.Json.dll", "Sdks/Microsoft.NET.Sdk/tools/net472/Newtonsoft.Json.dll",
 ];
-if (args is [_, "--word-scope"])
+if (args is [_, "--word-scope" or "--termination"])
 {
-    WordScope.Report(sdk, paths);
+    WordScope.Report(sdk, paths, args[1] == "--termination" ? new TerminationCosts() : null);
     return;
 }
 int maskCases = 0, clampCases = 0, exactCases = 0;

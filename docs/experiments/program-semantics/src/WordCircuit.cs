@@ -5,9 +5,9 @@ namespace Immutive.SemanticsAnalysis;
 
 // Bit i of each vector is a diagram root. Only construct the transitive
 // operands of a guard or observation actually requested by the client.
-internal sealed class WordCircuit(DecisionDiagram d, WordSummary summary, int[][] inputs)
+internal sealed class WordCircuit(DecisionDiagram d, ImmutableArray<WordNode> nodes, int[][] inputs)
 {
-    private readonly int[]?[] cache = new int[summary.Nodes.Length][];
+    private readonly int[]?[] cache = new int[nodes.Length][];
     private readonly Stack<int> pending = new();
 
     internal int Guard(ImmutableArray<WordTest> tests)
@@ -33,7 +33,7 @@ internal sealed class WordCircuit(DecisionDiagram d, WordSummary summary, int[][
         while (pending.TryPeek(out int i))
         {
             d.Charge();
-            var n = summary.Nodes[i];
+            var n = nodes[i];
             if (n.Left >= 0 && cache[n.Left] == null) { pending.Push(n.Left); continue; }
             if (n.Right >= 0 && cache[n.Right] == null) { pending.Push(n.Right); continue; }
             pending.Pop();
@@ -63,7 +63,7 @@ internal sealed class WordCircuit(DecisionDiagram d, WordSummary summary, int[][
                 result[0] = Compare(n.Operation, a, b);
                 break;
             case WordOp.DivideSigned or WordOp.DivideUnsigned or WordOp.RemainderSigned or WordOp.RemainderUnsigned:
-                Divide(n.Operation, a, BitOperations.TrailingZeroCount(summary.Nodes[n.Right].Bits), result);
+                Divide(n.Operation, a, BitOperations.TrailingZeroCount(nodes[n.Right].Bits), result);
                 break;
             case WordOp.Add or WordOp.Subtract or WordOp.AddOverflowSigned or WordOp.SubtractOverflowSigned
                 or WordOp.AddOverflowUnsigned or WordOp.SubtractOverflowUnsigned:

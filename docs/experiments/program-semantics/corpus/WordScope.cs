@@ -58,12 +58,12 @@ internal static class WordScope
         return string.Join(",", features);
     }
 
-    internal static void Report(string sdk, string[] paths)
+    internal static void Report(string sdk, string[] paths, TerminationCosts? costs)
     {
         var counts = new Dictionary<string, (int Candidates, int Ordinary, int Conditional)>();
         var conditionalKeys = new HashSet<string>(StringComparer.Ordinal);
         int images = 0, methods = 0, precise = 0, relaxed = 0, loops = 0;
-        Console.WriteLine("image\ttoken\tkind\tmethod\tinitializer\thandlers\tfeatures\tresult\tafter_initialization\til");
+        if (costs == null) Console.WriteLine("image\ttoken\tkind\tmethod\tinitializer\thandlers\tfeatures\tresult\tafter_initialization\til");
         foreach (string path in paths)
         {
             var bytes = File.ReadAllBytes(Path.Combine(sdk, path));
@@ -71,6 +71,7 @@ internal static class WordScope
             var header = pe.PEHeaders.CorHeader!;
             if (header.ManagedNativeHeaderDirectory.Size != 0 || !header.Flags.HasFlag(CorFlags.ILOnly)) continue;
             var md = pe.GetMetadataReader();
+            var unary = new List<string>();
             images++;
             methods += md.MethodDefinitions.Count;
             var session = new AnalysisSession(implementation: bytes);
@@ -108,6 +109,11 @@ internal static class WordScope
                 if (args.Count != n || sig.RemainingBytes != 0) continue;
                 string key = (t.Namespace.IsNil ? "" : md.GetString(t.Namespace) + ".") + md.GetString(t.Name) +
                     "." + name + "(" + string.Join(",", args) + ")";
+                if (costs != null)
+                {
+                    if (type == "int" && args is ["int"]) unary.Add(key);
+                    continue;
+                }
                 var result = session.AnalyzeWords(key);
                 var body = pe.GetMethodBody(m.RelativeVirtualAddress);
                 string il = Convert.ToHexString(body.GetILContent().AsSpan());
@@ -143,8 +149,15 @@ internal static class WordScope
                 Console.WriteLine(string.Join('\t', path, MetadataTokens.GetToken(handle).ToString("X8"), type, key,
                     timing, body.ExceptionRegions.Length, Inventory(body.GetILReader()), result.Reason ?? "complete", conditional, il));
             }
+            costs?.Add(bytes, unary);
         }
-        if (images != 7 || methods != 95601 || precise != 1 || relaxed != 29 || loops != 2 ||
+        if (images != 7 || methods != 95601) throw new InvalidOperationException("Review SDK images");
+        if (costs != null)
+        {
+            costs.Measure();
+            return;
+        }
+        if (precise != 1 || relaxed != 29 || loops != 2 ||
             counts["int"] != (48, 8, 13) || counts["uint"] != (1, 1, 0) ||
             counts["long"] != (6, 0, 2) || counts["ulong"] != (3, 0, 0))
             throw new InvalidOperationException("Review SDK 10.0.405 fixtures and changed coverage");
