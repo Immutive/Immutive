@@ -2,6 +2,11 @@ using Immutive.SemanticsAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
+if (args is ["--shifts", var compilerImage])
+{
+    ShiftReplacement.Xml(compilerImage);
+    return;
+}
 if (args is ["--division", var sdk])
 {
     DivisionValidation.Export(sdk);
@@ -32,7 +37,7 @@ if (args is ["--smt"] or ["--smt", _])
     Console.Write(SummaryValidation.Generate(args.Length == 2 ? args[1] : null));
     return;
 }
-if (args.Length != 0) throw new ArgumentException("Expected --division <sdk>, --condition-edits [--warm], --words, --conditions or --decisions <Roslyn.dll> <source>, --smt [Spectre.Console.dll] or no arguments");
+if (args.Length != 0) throw new ArgumentException("Expected --shifts <Roslyn.dll>, --division <sdk>, --condition-edits [--warm], --words, --conditions or --decisions <Roslyn.dll> <source>, --smt [Spectre.Console.dll] or no arguments");
 
 const string step = """
 public static class Counter
@@ -73,6 +78,9 @@ WordProofChecks.Run();
 WordConditionChecks.Run();
 InitializationChecks.Run();
 DivisionChecks.Run();
+ShiftChecks.Run();
+ShiftValidation.Run();
+ShiftReplacement.Check();
 
 static byte[] Emit(CSharpCompilation compilation, bool referenceOnly = false)
 {

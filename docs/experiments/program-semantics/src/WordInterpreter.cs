@@ -182,6 +182,18 @@ internal sealed class WordInterpreter(Body body, Func<Instruction, WordSummary> 
                     s.Stack.Add(nodes[arg].Width == 64 ? arg :
                         Intern(new(op.Code == Op.SignExtend ? WordOp.SignExtend : WordOp.ZeroExtend, 64, arg)));
                     break;
+                case Op.Shl or Op.Shr or Op.ShrUnsigned:
+                    int count = Expect(s.Value(), 32);
+                    int input = s.Value();
+                    int bits = nodes[input].Width;
+                    bool Fits(int i) => nodes[i].Operation == WordOp.Constant && nodes[i].Bits < (ulong)bits;
+                    var amount = nodes[count];
+                    if (!Fits(count) && !(amount.Operation == WordOp.And && (Fits(amount.Left) || Fits(amount.Right))))
+                        throw new Unsupported($"{op.Location}: shift count may exceed operand width");
+                    var shift = op.Code == Op.Shl ? WordOp.ShiftLeft :
+                        op.Code == Op.Shr ? WordOp.ShiftRightSigned : WordOp.ShiftRightUnsigned;
+                    s.Stack.Add(Intern(new(shift, bits, input, count)));
+                    break;
                 case Op.Call: Compose(s, resolve(op)); return;
                 case Op.Return:
                     int result = Expect(s.Value(), width);

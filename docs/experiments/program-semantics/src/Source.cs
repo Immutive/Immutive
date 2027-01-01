@@ -143,6 +143,9 @@ internal sealed class Source(CSharpCompilation compilation)
             BinaryOperatorKind.Add => !check ? Op.Add : Unsigned ? Op.AddCheckedUnsigned : Op.AddChecked,
             BinaryOperatorKind.Subtract => !check ? Op.Sub : Unsigned ? Op.SubCheckedUnsigned : Op.SubChecked,
             BinaryOperatorKind.Multiply when !words => check ? Op.MulChecked : Op.Mul,
+            BinaryOperatorKind.LeftShift when words => Op.Shl,
+            BinaryOperatorKind.RightShift when words => Unsigned ? Op.ShrUnsigned : Op.Shr,
+            BinaryOperatorKind.UnsignedRightShift when words => Op.ShrUnsigned,
             BinaryOperatorKind.Divide when words => Unsigned ? Op.DivUnsigned : Op.Div,
             BinaryOperatorKind.Remainder when words => Unsigned ? Op.RemUnsigned : Op.Rem,
             BinaryOperatorKind.And when words => Op.And,
@@ -179,6 +182,25 @@ internal sealed class Source(CSharpCompilation compilation)
             if (++depth > 256) throw new Unsupported("Source nesting limit");
             Lower(node, address);
             depth--;
+        }
+
+        // C# masks even negative counts. CLI shift instructions themselves
+        // are only used with a count proven smaller than the value width.
+        private void ShiftCount(IOperation count)
+        {
+            if (count.Type?.SpecialType != SpecialType.System_Int32)
+                throw new Unsupported($"{Location(count)}: expected Int32 shift count");
+            int mask = Wide ? 63 : 31;
+            if (count.ConstantValue is { HasValue: true, Value: int k })
+                Code.Add(new(Op.Constant, Location(count), k & mask));
+            else
+            {
+                if (scalar != SpecialType.System_Int32)
+                    throw new Unsupported($"{Location(count)}: mixed shift operands");
+                Emit(count);
+                Code.Add(new(Op.Constant, Location(count), mask));
+                Code.Add(new(Op.And, Location(count)));
+            }
         }
 
         private void Lower(IOperation node, bool address)
@@ -264,14 +286,16 @@ internal sealed class Source(CSharpCompilation compilation)
                 case IExpressionStatementOperation { Operation: ICompoundAssignmentOperation {
                     OperatorMethod: null, IsLifted: false, InConversion.IsIdentity: true, OutConversion.IsIdentity: true
                 } update } when words:
-                    if (update.Target.Type?.SpecialType != scalar || update.Value.Type?.SpecialType != scalar ||
+                    if (update.Target.Type?.SpecialType != scalar ||
                         Arithmetic(update.OperatorKind, update.IsChecked) is not { } operation) throw Reject();
                     // Save the target address and its old value before evaluating the RHS.
                     // A checked failure or a throwing call bypasses the pending write.
                     Emit(update.Target, address: true);
                     Add(Op.Dup);
                     Add(Wide ? Op.Read64 : Op.Read);
-                    Emit(update.Value);
+                    if (operation is Op.Shl or Op.Shr or Op.ShrUnsigned) ShiftCount(update.Value);
+                    else if (update.Value.Type?.SpecialType == scalar) Emit(update.Value);
+                    else throw Reject();
                     Add(operation);
                     Add(Wide ? Op.Write64 : Op.Write);
                     break;
@@ -360,10 +384,13 @@ internal sealed class Source(CSharpCompilation compilation)
                         Patch(skip);
                         break;
                     }
-                    if (binary.LeftOperand.Type?.SpecialType != scalar ||
-                        binary.RightOperand.Type?.SpecialType != scalar) throw Reject();
+                    if (binary.LeftOperand.Type?.SpecialType != scalar) throw Reject();
                     Emit(binary.LeftOperand);
-                    Emit(binary.RightOperand);
+                    if (words && binary.OperatorKind is BinaryOperatorKind.LeftShift or
+                        BinaryOperatorKind.RightShift or BinaryOperatorKind.UnsignedRightShift)
+                        ShiftCount(binary.RightOperand);
+                    else if (binary.RightOperand.Type?.SpecialType == scalar) Emit(binary.RightOperand);
+                    else throw Reject();
                     Add(binary.OperatorKind switch
                     {
                         BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals => Op.Equal,

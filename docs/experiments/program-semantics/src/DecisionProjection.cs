@@ -45,16 +45,19 @@ internal sealed partial class DecisionDiagram
             if (id < 2) return (id, id == 0 ? 0 : UInt128.One << remaining);
             var node = nodes[id];
             int bit = Order(node.Variable);
-            if (bit < 0 || bit >= remaining) throw new Unsupported("Invalid projected variable order");
+            // Count skipped levels in the chosen order, retaining the
+            // physical bit index in the public decision.
+            int below = lowFirst ? width - 1 - bit : bit;
+            if (below < 0 || below >= remaining) throw new Unsupported("Invalid projected variable order");
             if (!memo.TryGetValue(id, out var local))
             {
-                var zero = Visit(node.Low, bit);
-                var one = Visit(node.High, bit);
+                var zero = Visit(node.Low, below);
+                var one = Visit(node.High, below);
                 local = (tests.Count + 2, zero.Count + one.Count);
                 tests.Add(new(bit, zero.Id, one.Id));
                 memo.Add(id, local);
             }
-            return (local.Id, local.Count << (remaining - bit - 1));
+            return (local.Id, local.Count << (remaining - below - 1));
         }
     }
 }

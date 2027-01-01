@@ -83,6 +83,8 @@ With zero input, the second subtraction throws before the write if overflow chec
 
 `AnalyzeWords` accepts one of `int`, `uint`, `long` or `ulong` throughout the signature, including references. It tracks addition, subtraction, bitwise operations, comparisons, forward branches and direct calls within that type. Mixed signatures, multiplication, backward branches and unsupported conversions yield unknown. The query has its own cache and uses the same session budgets. `TryPrepareMethod` prepares the original Int32 queries only.
 
+Shifts support `<<`, `>>` and `>>>` with a constant C# int count, or a variable count in int methods. C# uses the low five or six bits of the count. For IL the count must be provably in range. An arithmetic right shift rounds down, so `-33 >> 5` gives `-2`. [Shift rules and a UTF-16 replacement (Japanese)](shifts.ja.md).
+
 For division and remainder, the divisor must reduce to a positive power-of-two constant in the expression graph. Signed division rounds toward zero. For example, `-33 / 32` gives `-1`, and `-33 % 32` gives `-1`. Other divisors can yield unknown, including zero and negative constants. [Scope and independent verification (Japanese)](division.ja.md).
 
 `WordSummary.Nodes` stores an ordered expression graph. Each exit specifies the reference partition and a conjunction of tests. Some guards may be unsatisfiable. Do not count raw exits to infer frequency. `After` gives the final state for references and the original input for a private value parameter. See the [independent validation](words.ja.md).
