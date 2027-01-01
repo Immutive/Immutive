@@ -2,6 +2,11 @@ using Immutive.SemanticsAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
+if (args is ["--heap-bits", var csharpImage])
+{
+    HeapBitsChecks.CheckSdk(File.ReadAllBytes(csharpImage));
+    return;
+}
 if (args is ["--heap-arrays", var arrayImage])
 {
     HeapArrayChecks.Run(arrayImage);
@@ -114,6 +119,7 @@ HeapForChecks.Run();
 HeapInstanceChecks.Run();
 HeapHierarchyChecks.Run();
 HeapAssumptionChecks.Run();
+HeapBitsChecks.Run();
 HeapQuantifierChecks.Run();
 HeapComparisonChecks.Run();
 HeapFreshConditionChecks.Run();

@@ -243,7 +243,8 @@ internal sealed class HeapRegions(HeapSummary root, AnalysisBudget budget)
                 case HeapOp.Not: Pop(); stack.Push(new(0)); break;
                 case HeapOp.Null or HeapOp.Constant: stack.Push(new(0)); break;
                 case HeapOp.Add or HeapOp.AddChecked or HeapOp.Sub or HeapOp.SubChecked or HeapOp.Less
-                    or HeapOp.Greater or HeapOp.Equal or HeapOp.Shr or HeapOp.ShrMasked:
+                    or HeapOp.Greater or HeapOp.Equal or HeapOp.Shr or HeapOp.ShrMasked
+                    or HeapOp.And or HeapOp.Or or HeapOp.Xor or HeapOp.GreaterUnsigned:
                     Pop(); Pop(); stack.Push(new(0)); break;
                 case HeapOp.Read: stack.Push(new(Read(Pop(), site, frame))); break;
                 case HeapOp.Write:
@@ -260,7 +261,7 @@ internal sealed class HeapRegions(HeapSummary root, AnalysisBudget budget)
                     if (op.Op is HeapOp.Element or HeapOp.ElementAddress or HeapOp.StoreElement) Pop();
                     ulong owner = op.Op is HeapOp.Static or HeapOp.StaticAddress or HeapOp.StoreStatic
                         ? Entry : Pop().Points;
-                    var address = new Slot(owner, op.Type == "int" ? null : op.Name);
+                    var address = new Slot(owner, HeapValue.Numeric(op.Type!) ? null : op.Name);
                     if (store) Write(address, saved, site, frame);
                     else if (op.Op is HeapOp.FieldAddress or HeapOp.StaticAddress or HeapOp.ElementAddress)
                         stack.Push(address);

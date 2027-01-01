@@ -41,7 +41,7 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
             {
                 if (place.Kind != HeapLocationKind.Element && !state.Defaults.Contains(place.ObjectId))
                     throw new Unsupported($"{site}: missing input at {place}");
-                value = address.Type == "int" ? HeapValue.Int(0) : HeapValue.Null;
+                value = HeapValue.Numeric(address.Type) ? HeapValue.Int(0) : HeapValue.Null;
             }
             Check(value, address.Type);
             result = external ? Input(place, value) : new Slot(value, []);
@@ -88,9 +88,9 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
 
     private void Check(HeapValue value, string type)
     {
-        if (type == "int")
+        if (HeapValue.Numeric(type))
         {
-            if (value.IsInteger) return;
+            if (value.Fits(type)) return;
         }
         else if (!value.IsInteger)
         {
@@ -234,7 +234,8 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                         throw new Unsupported($"{site}: expected a concrete Int32 for complement");
                     stack.Push(new(HeapValue.Int(~unary.Value.Integer), unary.Data));
                     break;
-                case HeapOp.Equal or HeapOp.Less or HeapOp.Greater or HeapOp.Shr or HeapOp.ShrMasked:
+                case HeapOp.Equal or HeapOp.Less or HeapOp.Greater or HeapOp.Shr or HeapOp.ShrMasked
+                    or HeapOp.And or HeapOp.Or or HeapOp.Xor or HeapOp.GreaterUnsigned:
                     var y = Pop();
                     var x = Pop();
                     stack.Push(Concrete(x, y, step.Op));
@@ -387,11 +388,22 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
     {
         if (a.Expression.HasValue || b.Expression.HasValue || a.Pointer != null || b.Pointer != null)
             throw new Unsupported($"{site}: symbolic or managed pointer operand");
+        // For object references cgt.un is used for comparison to null.
+        // Never order two non-null identities by their model numbers.
+        if (op == HeapOp.GreaterUnsigned && !a.Value.IsInteger && b.Value == HeapValue.Null)
+        {
+            budget.Charge(a.Data.Length + b.Data.Length);
+            return new(HeapValue.Int(a.Value == HeapValue.Null ? 0 : 1), OriginsOf(a, b));
+        }
         if (op != HeapOp.Equal && (!a.Value.IsInteger || !b.Value.IsInteger))
             throw new Unsupported($"{site}: expected signed Int32 operands");
         // C# masks the count. ECMA-335 (Partition III, shr) leaves out-of-range shr unspecified.
         int value = op switch
         {
+            HeapOp.And => a.Value.Integer & b.Value.Integer,
+            HeapOp.Or => a.Value.Integer | b.Value.Integer,
+            HeapOp.Xor => a.Value.Integer ^ b.Value.Integer,
+            HeapOp.GreaterUnsigned => unchecked((uint)a.Value.Integer) > unchecked((uint)b.Value.Integer) ? 1 : 0,
             HeapOp.Equal => a.Value == b.Value ? 1 : 0,
             HeapOp.Less => a.Value.Integer < b.Value.Integer ? 1 : 0,
             HeapOp.Greater => a.Value.Integer > b.Value.Integer ? 1 : 0,
@@ -439,7 +451,9 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
             if (subject.IsInstance)
             {
                 site = subject.Method;
-                Receiver(args[0]!, subject.Parameters[0]);
+                int id = Receiver(args[0]!, subject.Parameters[0]);
+                if (subject.RuntimeReceiverType is { } exact && state.Types[id] != exact)
+                    throw new Unsupported($"Expected runtime receiver {exact}");
             }
             return (Call(subject, args), null);
         }

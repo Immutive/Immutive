@@ -26,6 +26,36 @@ internal sealed partial class IlModule
         return new HeapReader(md, pe, token, initializedType, charge, prerequisites).Read(selected, key, Version, external);
     }
 
+    // Bind one supplied runtime class. This proves its upward chain only.
+    // It does not enumerate possible receiver types for virtual dispatch.
+    internal HeapClass[] ResolveHeapReceiver(string typeName, CancellationToken token, Action<int> charge)
+    {
+        token.ThrowIfCancellationRequested();
+        using var pe = new PEReader(image);
+        var md = pe.GetMetadataReader();
+        if (HasAttribute(md, md.GetAssemblyDefinition().GetCustomAttributes(), "ReferenceAssemblyAttribute") ||
+            HasInitializer(md, md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1))))
+            throw new Unsupported("Expected an implementation without module initialization");
+
+        int dot = typeName.LastIndexOf('.');
+        string ns = dot < 0 ? "" : typeName[..dot], name = typeName[(dot + 1)..];
+        TypeDefinitionHandle selected = default;
+        int scanned = 0;
+        foreach (var handle in md.TypeDefinitions)
+        {
+            if ((scanned++ & 63) == 0) charge(1);
+            var type = md.GetTypeDefinition(handle);
+            if (type.IsNested || !md.StringComparer.Equals(type.Name, name) ||
+                !md.StringComparer.Equals(type.Namespace, ns)) continue;
+            if (!selected.IsNil || type.Attributes.HasFlag(TypeAttributes.Abstract))
+                throw new Unsupported($"Ambiguous or abstract heap receiver: {typeName}");
+            selected = handle;
+        }
+        if (selected.IsNil || !HeapReader.ReceiverType(md, selected, typeName))
+            throw new Unsupported($"Expected a concrete heap receiver: {typeName}");
+        return new HeapReader(md, pe, token, null, charge).ReceiverChain(selected, typeName);
+    }
+
     // Trusted, verifiable Roslyn IL. Only local TypeDef/FieldDef/MethodDef identities
     // enter the heap model. No assembly loading, generic substitution or virtual dispatch.
     private sealed class HeapReader(MetadataReader md, PEReader pe, CancellationToken token,
@@ -80,7 +110,7 @@ internal sealed partial class IlModule
         }
 
         private static bool ClassShape(MetadataReader md, TypeDefinition type, string name) =>
-            !type.IsNested && type.GetGenericParameters().Count == 0 && name is not ("void" or "int") &&
+            !type.IsNested && type.GetGenericParameters().Count == 0 && name is not ("void" or "int" or "bool") &&
             (type.Attributes & (TypeAttributes.Interface | TypeAttributes.ExplicitLayout | TypeAttributes.Import)) == 0 &&
             !type.BaseType.IsNil && (type.BaseType.Kind == HandleKind.TypeDefinition || Platform(md, type.BaseType, "Object"));
 
@@ -136,13 +166,70 @@ internal sealed partial class IlModule
             }
         }
 
+        internal HeapClass[] ReceiverChain(TypeDefinitionHandle handle, string name)
+        {
+            Class(handle, name);
+            var chain = new List<HeapClass>();
+            for (;;)
+            {
+                var next = classes[handle];
+                chain.Add(next);
+                if (next.Parent == null) return chain.ToArray();
+                handle = (TypeDefinitionHandle)md.GetTypeDefinition(handle).BaseType;
+            }
+        }
+
+        // The enum TypeDef may be nested. The load observes its underlying
+        // storage, never a boxed value or a static member of the enum.
+        private string EnumStorage(EntityHandle handle, string site)
+        {
+            if (handle.IsNil || handle.Kind != HandleKind.TypeDefinition)
+                throw new Unsupported($"{site}: expected a local enum");
+            var type = md.GetTypeDefinition((TypeDefinitionHandle)handle);
+            const TypeAttributes shape = TypeAttributes.Sealed | TypeAttributes.Abstract |
+                TypeAttributes.Interface | TypeAttributes.ExplicitLayout | TypeAttributes.Import;
+            if ((type.Attributes & shape) != TypeAttributes.Sealed ||
+                !Platform(md, type.BaseType, "Enum") || type.GetGenericParameters().Count != 0 ||
+                type.GetMethods().Count != 0)
+                throw new Unsupported($"{site}: expected a non-generic enum");
+
+            string? storage = null;
+            foreach (var candidate in type.GetFields())
+            {
+                charge?.Invoke(1);
+                var field = md.GetFieldDefinition(candidate);
+                if (field.Attributes.HasFlag(FieldAttributes.Static | FieldAttributes.Literal)) continue;
+                if (storage != null || field.Attributes != (FieldAttributes.Public |
+                    FieldAttributes.SpecialName | FieldAttributes.RTSpecialName) ||
+                    !md.StringComparer.Equals(field.Name, "value__"))
+                    throw new Unsupported($"{site}: unsupported enum field");
+                var signature = md.GetBlobReader(field.Signature);
+                if (signature.ReadByte() != (byte)SignatureKind.Field || signature.RemainingBytes != 1)
+                    throw new Unsupported($"{site}: unsupported enum storage");
+                storage = (SignatureTypeCode)signature.ReadByte() switch
+                {
+                    SignatureTypeCode.SByte => "<i1>",
+                    SignatureTypeCode.Byte => "<u1>",
+                    SignatureTypeCode.Int16 => "<i2>",
+                    SignatureTypeCode.UInt16 => "<u2>",
+                    SignatureTypeCode.Int32 => "<i4>",
+                    SignatureTypeCode.UInt32 => "<u4>",
+                    _ => throw new Unsupported($"{site}: expected an enum with at most 32 bits")
+                };
+            }
+            return storage ?? throw new Unsupported($"{site}: missing enum storage");
+        }
+
         // Read the raw class tag: ReadSignatureTypeCode merges classes and value types.
-        private string ValueType(ref BlobReader blob, string site, bool byRef = false, bool result = false, bool local = false) =>
+        private string ValueType(ref BlobReader blob, string site, bool byRef = false, bool result = false,
+            bool local = false, bool fieldRead = false) =>
             blob.ReadByte() switch
             {
                 (byte)SignatureTypeCode.Void when result => "void",
                 (byte)SignatureTypeCode.Int32 => "int",
                 (byte)SignatureTypeCode.Boolean when local => BoolTemporary,
+                (byte)SignatureTypeCode.Boolean when result || fieldRead => "<bool>",
+                (byte)SignatureTypeKind.ValueType when fieldRead => EnumStorage(blob.ReadTypeHandle(), site),
                 (byte)SignatureTypeKind.Class => Class(blob.ReadTypeHandle(), site),
                 (byte)SignatureTypeCode.SZArray when blob.ReadSignatureTypeCode() == SignatureTypeCode.Int32 => "int[]",
                 (byte)SignatureTypeCode.ByReference when byRef && blob.ReadSignatureTypeCode() == SignatureTypeCode.Int32 => "ref int",
@@ -220,7 +307,7 @@ internal sealed partial class IlModule
                 HasAttribute(md, field.GetCustomAttributes(), "ContextStaticAttribute") ||
                 blob.ReadSignatureHeader().Kind != SignatureKind.Field)
                 throw new Unsupported($"{site}: unsupported field");
-            string type = ValueType(ref blob, site);
+            string type = ValueType(ref blob, site, fieldRead: op is HeapOp.Field or HeapOp.Static);
             if (blob.RemainingBytes != 0 || (type != "int" && op is HeapOp.FieldAddress or HeapOp.StaticAddress))
                 throw new Unsupported($"{site}: unsupported field signature or address");
             return new(op, site, Name: $"{owner}.{name}", Type: type);
@@ -365,6 +452,9 @@ internal sealed partial class IlModule
                     ILOpCode.Sub_ovf => new(HeapOp.SubChecked, site),
                     ILOpCode.Shr => new(HeapOp.Shr, site),
                     ILOpCode.Not => new(HeapOp.Not, site),
+                    ILOpCode.And => new(HeapOp.And, site),
+                    ILOpCode.Or => new(HeapOp.Or, site),
+                    ILOpCode.Xor => new(HeapOp.Xor, site),
                     ILOpCode.Ldind_i4 => new(HeapOp.Read, site),
                     ILOpCode.Stind_i4 => new(HeapOp.Write, site),
                     ILOpCode.Ldfld => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.Field),
@@ -385,6 +475,7 @@ internal sealed partial class IlModule
                     ILOpCode.Ceq => new(HeapOp.Equal, site),
                     ILOpCode.Clt => new(HeapOp.Less, site),
                     ILOpCode.Cgt => new(HeapOp.Greater, site),
+                    ILOpCode.Cgt_un => new(HeapOp.GreaterUnsigned, site),
                     ILOpCode.Ret => new(HeapOp.Return, site),
                     _ => throw new Unsupported($"{site}: unsupported IL opcode {op}")
                 };
@@ -398,11 +489,12 @@ internal sealed partial class IlModule
                     step.Op is HeapOp.LocalAddress or HeapOp.ArgumentAddress && slots[step.Index] != "int" ||
                     step.Op == HeapOp.StoreArgument && (slots[step.Index] == "ref int" || instance && step.Index == 0)))
                     throw new Unsupported($"{site}: invalid slot or unsupported reference");
-                // Roslyn spills a comparison to a bool temporary in Debug. Only
-                // fallthrough from an I4 comparison is admitted, preserving 0/1.
+                // Debug spills must preserve canonical 0/1. As before, reject
+                // branches directly to the store which could bypass the producer.
                 if (BoolStore(step) && (code.Count == 0 ||
-                    code[^1].Op is not (HeapOp.Equal or HeapOp.Less or HeapOp.Greater)))
-                    throw new Unsupported($"{site}: expected a comparison before a bool store");
+                    code[^1].Op is not (HeapOp.Equal or HeapOp.Less or HeapOp.Greater or HeapOp.GreaterUnsigned) &&
+                    code[^1] is not { Op: HeapOp.Field or HeapOp.Static or HeapOp.Call, Type: "<bool>" }))
+                    throw new Unsupported($"{site}: expected a Boolean producer before a bool store");
                 code.Add(step);
             }
 

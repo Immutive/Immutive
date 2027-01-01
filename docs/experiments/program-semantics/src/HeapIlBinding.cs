@@ -158,7 +158,7 @@ internal sealed partial class IlModule
             if (kind != (byte)SignatureTypeKind.Class || type.IsNested || type.GetGenericParameters().Count != 0)
                 return default;
             string name = TypeName(md, type);
-            return name is "int" or "void" ? default : new(name);
+            return name is "int" or "bool" or "void" ? default : new(name);
         }
 
         public HeapParameter GetTypeFromReference(MetadataReader md, TypeReferenceHandle handle, byte kind)
@@ -167,7 +167,7 @@ internal sealed partial class IlModule
             if (type.ResolutionScope.Kind == HandleKind.TypeReference) return default;
             string name = md.GetString(type.Name);
             if (!type.Namespace.IsNil) name = md.GetString(type.Namespace) + "." + name;
-            return name is "int" or "void" ? default : new(name, External: true);
+            return name is "int" or "bool" or "void" ? default : new(name, External: true);
         }
 
         public HeapParameter GetArrayType(HeapParameter item, ArrayShape shape) => default;

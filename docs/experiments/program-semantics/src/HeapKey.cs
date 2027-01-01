@@ -22,7 +22,7 @@ internal static class HeapKey
             parameters = list.Length == 0 ? [] : list.Split(',', StringSplitOptions.TrimEntries);
             if (parameters is [var first, ..] && first.StartsWith("this ", StringComparison.Ordinal))
             {
-                if (first[5..] is "int" or "void" || first[5..] != member[..dot]) throw new Unsupported("Expected the declaring class after this");
+                if (first[5..] is "int" or "bool" or "void" || first[5..] != member[..dot]) throw new Unsupported("Expected the declaring class after this");
                 instance = true;
                 parameters = parameters[1..];
             }
