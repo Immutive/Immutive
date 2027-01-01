@@ -152,6 +152,11 @@ internal sealed partial class Source
             _ => throw new Unsupported($"{type}: unsupported heap type")
         };
 
+        // Only the terminal result can carry an opaque scalar. Parameters,
+        // addresses and locals still need their ordinary value semantics.
+        private string ReadType(ITypeSymbol type) =>
+            type.SpecialType == SpecialType.System_Double ? "double" : TypeOf(type);
+
         internal HeapInstruction Signature(IMethodSymbol m)
         {
             bool getter = m.MethodKind == MethodKind.PropertyGet && IsLocal(m) &&
@@ -172,7 +177,7 @@ internal sealed partial class Source
             bool booleanSlot = getter && m.ReturnType.SpecialType == SpecialType.System_Boolean &&
                 m.DeclaringSyntaxReferences is [var syntax] && IsAutoGetter(m, syntax.GetSyntax(token));
             return new(HeapOp.Call, "", Name: owner + "." + m.MetadataName,
-                Type: m.ReturnsVoid ? "void" : booleanSlot ? "<bool>" : TypeOf(m.ReturnType),
+                Type: m.ReturnsVoid ? "void" : booleanSlot ? "<bool>" : ReadType(m.ReturnType),
                 Assembly: IsLocal(m) ? null : m.ContainingAssembly.Identity.GetDisplayName(),
                 Parameters: m.IsStatic ? [.. parameters] : [owner, .. parameters],
                 Dispatch: m.IsStatic ? HeapDispatch.Static : HeapDispatch.Checked);
@@ -399,7 +404,7 @@ internal sealed partial class Source
                     var op = f.Field.IsStatic ? address ? HeapOp.StaticAddress : HeapOp.Static :
                         address ? HeapOp.FieldAddress : HeapOp.Field;
                     Code.Add(new(op, site, Name: Class(f.Field.ContainingType) + "." + f.Field.MetadataName,
-                        Type: TypeOf(f.Field.Type)));
+                        Type: op == HeapOp.Field ? ReadType(f.Field.Type) : TypeOf(f.Field.Type)));
                     break;
                 case IObjectCreationOperation { Constructor: { } ctor, Initializer: null } creation when IsLocal(ctor):
                     var allocation = Constructor(ctor, site);

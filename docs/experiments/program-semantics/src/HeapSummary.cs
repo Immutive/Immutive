@@ -20,6 +20,7 @@ public sealed partial class HeapSummary : ISemanticSummary
         " Instance entries check the receiver after argument evaluation. Only nonvirtual targets are supported." +
         " A declaration does not establish the existence of a concrete receiver." +
         " Boolean cells use 0 or 1. Enum fields use sign- or zero-extended values, with UInt32 passed as Int32 bits." +
+        " Double results describe the source of the value only, without a guarantee about NaN bits." +
         " Strings are opaque entry identities. Distinct identities can have equal contents." +
         " Static storage is supplied by the caller. Comparisons require a common type and field schema:" +
         " equal names identify matching runtime types and declarations on both sides.";
@@ -42,7 +43,9 @@ public sealed partial class HeapSummary : ISemanticSummary
     public HeapModel Model { get; }
     public ImmutableArray<Dependency> Dependencies { get; } = [];
     public ImmutableArray<string> Parameters { get; } = [];
-    /// <summary>Boolean results use HeapValue.Int(0) or HeapValue.Int(1).</summary>
+    /// <summary>Boolean results use HeapValue.Int(0) or HeapValue.Int(1).
+    /// A double result supports effects and read paths. Evaluating a
+    /// concrete double read returns Unknown.</summary>
     public string? ResultType => Body?.Result == "<bool>" ? "bool" : Body?.Result;
 
     // Include the caller's class evidence when applying a base-class
@@ -273,6 +276,7 @@ public sealed partial class AnalysisSession
             var binding = request with { Method = body.Key };
             if (!active.Add(binding)) throw new Unsupported($"Recursive call at {body.Key}");
             Charge(body.Code.Length);
+            body.CheckScalarReads();
             // Repeated newobj sites can share one descriptor. Account for
             // every expansion before serializing the source snapshot.
             foreach (var instruction in body.Code)

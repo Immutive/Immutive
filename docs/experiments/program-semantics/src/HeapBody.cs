@@ -39,6 +39,24 @@ internal sealed record HeapBody(string Key, string Version, string[] Parameters,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Instance = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HeapClass[]? Classes = null)
 {
+    // Both front ends may produce a Double only as the final field read
+    // or forwarding call. Check consumers even in a non-Double caller.
+    // For example ceq of a Double with itself is false for NaN.
+    internal void CheckScalarReads()
+    {
+        bool scalar = Result == "double";
+        if (scalar && Code is not [.., { Op: HeapOp.Field or HeapOp.Call, Type: "double" }, { Op: HeapOp.Return }])
+            throw new Unsupported($"{Key}: expected a terminal Double read");
+        for (int i = 0; i < Code.Length; i++)
+        {
+            var step = Code[i];
+            if (step.Type == "double" && (!scalar || i != Code.Length - 2) ||
+                scalar && i < Code.Length - 2 && step.Op is not
+                    (HeapOp.Nop or HeapOp.Argument or HeapOp.Field or HeapOp.Call))
+                throw new Unsupported($"{step.Site}: unsupported Double computation");
+        }
+    }
+
     // The new body still has Call at a self edge. ResolveHeap and the linker
     // must independently validate that edge before the old summary can be used.
     internal bool SameTranslation(HeapBody old)

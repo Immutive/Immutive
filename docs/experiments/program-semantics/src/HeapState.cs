@@ -10,8 +10,9 @@ public readonly record struct HeapValue
     // Enum fields use the already extended evaluation-stack value. UInt32
     // uses the same bit pattern as Int32, without changing the public cell.
     internal static bool Numeric(string type) =>
-        type is "int" or "<bool>" or "<i1>" or "<u1>" or "<i2>" or "<u2>" or "<i4>" or "<u4>";
+        type is "int" or "double" or "<bool>" or "<i1>" or "<u1>" or "<i2>" or "<u2>" or "<i4>" or "<u4>";
 
+    // A Double has no points-to edges, but no concrete HeapValue encodes it.
     internal bool Fits(string type) => IsInteger && type switch
     {
         "int" or "<i4>" or "<u4>" => true,

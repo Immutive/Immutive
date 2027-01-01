@@ -8,7 +8,7 @@ namespace Immutive.SemanticsAnalysis;
 internal static class HeapKey
 {
     // A primitive slot must never bind to an escaped global class name.
-    internal static bool Reserved(string name) => name is "int" or "bool" or "void" or "string";
+    internal static bool Reserved(string name) => name is "int" or "bool" or "void" or "string" or "double";
 
     internal static (string Owner, string Name, string[]? Parameters, bool Instance) Parse(string key)
     {
