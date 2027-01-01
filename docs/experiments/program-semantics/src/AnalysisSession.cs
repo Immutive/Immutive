@@ -22,16 +22,20 @@ public sealed class AnalysisSession
     private readonly IlModule? module;
     private readonly string? moduleError;
     private readonly AnalysisOptions options;
-    private readonly Dictionary<(string Key, bool IL), Body> bodies = [];
+    private readonly Dictionary<(string Key, bool IL, bool Words), Body> bodies = [];
     private readonly Dictionary<(string Key, bool IL), Summary> cache = [];
     private readonly Dictionary<(string Key, bool IL), Summary> previous = [];
 
     private readonly Dictionary<(string Key, bool IL), AffineSummary> affine = [];
     private readonly Dictionary<(string Key, bool IL), AffineSummary> previousAffine = [];
 
+    private readonly Dictionary<(string Key, bool IL), WordSummary> words = [];
+    private readonly Dictionary<(string Key, bool IL), WordSummary> previousWords = [];
+
     public int Reused { get; private set; }
     public int Computed { get; private set; }
-    public int Retained => cache.Count + previous.Count + affine.Count + previousAffine.Count;
+    public int Retained => cache.Count + previous.Count + affine.Count + previousAffine.Count +
+        words.Count + previousWords.Count;
 
     public AnalysisSession(CSharpCompilation? source = null, byte[]? implementation = null, AnalysisOptions? options = null)
         : this(source, implementation, options, null) { }
@@ -62,6 +66,7 @@ public sealed class AnalysisSession
         if (next.options == this.options)
         {
             foreach (var pair in cache) next.previous.Add(pair.Key, pair.Value);
+            foreach (var pair in words) next.previousWords.Add(pair.Key, pair.Value);
             foreach (var pair in affine) next.previousAffine.Add(pair.Key, pair.Value);
         }
         return next;
@@ -88,12 +93,12 @@ public sealed class AnalysisSession
         }
     }
 
-    private Body GetBody(string key, bool il, bool external, CancellationToken token)
+    private Body GetBody(string key, bool il, bool external, CancellationToken token, bool forWords = false)
     {
-        if (!external && bodies.TryGetValue((key, il), out var known)) return known;
-        var body = il ? module?.Resolve(key, token, external) : source?.Resolve(key, token);
+        if (!external && bodies.TryGetValue((key, il, forWords), out var known)) return known;
+        var body = il ? module?.Resolve(key, token, external, forWords) : source?.Resolve(key, token, forWords);
         if (body == null) throw new Unsupported(il && moduleError != null ? moduleError : $"Missing implementation: {key}");
-        return bodies[(key, il)] = body;
+        return bodies[(key, il, forWords)] = body;
     }
 
     /// <summary>Queries source if present, otherwise IL. No arbitrary fallback for missing definitions.</summary>
@@ -109,6 +114,13 @@ public sealed class AnalysisSession
         Query(method, cancellationToken, affine, previousAffine, AffineSummary.Derive,
             static (key, reason) => new AffineSummary(key, reason));
 
+    /// <summary>Guarded bit-vector expressions and ordered accesses for a homogeneous integer method.</summary>
+    public WordSummary AnalyzeWords(string method, CancellationToken cancellationToken = default) =>
+        Cached(method, cancellationToken, words) ??
+        Query(method, cancellationToken, words, previousWords,
+            (body, il, resolve, charge) => new WordInterpreter(body, resolve, charge).Run(il),
+            static (key, reason) => new WordSummary(key, reason), forWords: true);
+
     // Repeated top-level queries need neither a call stack nor a resolver closure.
     // Retain the normal budget path for a deadline and all cross-snapshot checks.
     private T? Cached<T>(string method, CancellationToken token, Dictionary<(string Key, bool IL), T> current)
@@ -123,7 +135,8 @@ public sealed class AnalysisSession
 
     private T Query<T>(string method, CancellationToken cancellationToken,
         Dictionary<(string Key, bool IL), T> cache, Dictionary<(string Key, bool IL), T> previous,
-        Func<Body, bool, Func<Instruction, T>, Action<int>, T> derive, Func<string, string, T> unknown)
+        Func<Body, bool, Func<Instruction, T>, Action<int>, T> derive, Func<string, string, T> unknown,
+        bool forWords = false)
         where T : IConclusion
     {
         var start = Stopwatch.GetTimestamp();
@@ -146,7 +159,7 @@ public sealed class AnalysisSession
         Body Load(string key, bool il, bool external = false)
         {
             Charge(1);
-            var body = GetBody(key, il, external, queryToken);
+            var body = GetBody(key, il, external, queryToken, forWords);
             Charge(0);
             return body;
         }
@@ -182,7 +195,8 @@ public sealed class AnalysisSession
                     throw new Unsupported($"Unresolved assembly at {call.Location}");
                 string target = call.Target!;
                 var implementation = Load(target, il || external, external);
-                if (new string(implementation.ByRef.Select(r => r ? 'r' : 'v').ToArray()) != call.Shape)
+                if (implementation.Kind != body.Kind ||
+                    new string(implementation.ByRef.Select(r => r ? 'r' : 'v').ToArray()) != call.Shape)
                     throw new Unsupported($"Signature changed at {call.Location}");
                 return Visit(target, il || external);
             }

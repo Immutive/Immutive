@@ -58,6 +58,33 @@ Console.WriteLine(twice.CoversAllInt32); // Refuted
 
 参照専用の入力や、型初期化の影響を除外できないメソッドは未確認とする。別の部分宣言にある decimal 定数も型初期化を伴い得る。名前にはメタデータの表記を使い、C# の識別子の先頭に付ける `@` は省く。
 
+## ビット演算と桁あふれ
+
+コンパイルとセッションを作る前に、上の `Counter` に次の処理を加える。一番下に立つビットを返し、参照先からそのビットを消す。
+
+```csharp
+public static ulong Take(ref ulong bits)
+{
+    ulong bit = bits & unchecked(0UL - bits);
+    bits &= bits - 1;
+    return bit;
+}
+```
+
+```csharp
+var take = session.AnalyzeWords("Counter.Take(ref ulong)");
+if (!take.Complete) { Console.WriteLine(take.Reason); return; }
+var sample = take.Evaluate<ulong>([12]);
+Console.WriteLine(sample.ReturnValue); // 4
+Console.WriteLine(sample.After[0]);    // 8
+```
+
+入力が零のとき、桁あふれの検査ありなら 2 番目の減算で書込み前に例外となる。検査なしなら零を書き、零を返す。`sample.Overflow` で区別する。`Evaluate<long>` は型が違うため失敗する。宣言どおり `ulong` を指定する。
+
+`AnalyzeWords` は `int`、`uint`、`long`、`ulong` のいずれか 1 種で統一した署名を扱う。参照引数、加減算、ビット論理演算、比較、前方への分岐、同じ型での直接呼出しに対応する。異種の引数、乗算、後方分岐、対応しない変換は未確認。専用のキャッシュを使い、予算はほかの問い合わせと同じ設定に従う。`TryPrepareMethod` の対象は従来の Int32 解析だけ。
+
+`WordSummary.Nodes` は順序付きの式のグラフ。各出口には参照先の対応と、すべて成立する必要がある条件がある。条件に合う入力がない出口もあり得るため、出口の個数から頻度を推論しない。`After` は参照先の最終値と、値引数の入口の値を示す。[独立検証の手順](words.ja.md)を参照。
+
 ## 保証と制限
 
 通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。

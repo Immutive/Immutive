@@ -37,20 +37,20 @@ internal sealed class Source(CSharpCompilation compilation)
         validated = true;
     }
 
-    internal Body? Resolve(string key, CancellationToken token)
+    internal Body? Resolve(string key, CancellationToken token, bool words = false)
     {
         Validate(token);
         int separator = key.LastIndexOf('.');
         if (separator < 1) return null;
         var type = compilation.Assembly.GetTypeByMetadataName(key[..separator]);
         if (type == null) return null;
-        var selector = MethodSelector.Parse(key[(separator + 1)..]);
+        var selector = MethodSelector.Parse(key[(separator + 1)..], words);
         var members = type.GetMembers(selector.Name);
         if (selector.Parameters != null)
             members = [.. members.OfType<IMethodSymbol>().Where(selector.Matches)];
         if (members is not [IMethodSymbol method])
             throw new Unsupported($"{key}: missing or ambiguous source method");
-        Check(method);
+        var kind = Check(method, words);
         if (!checkedTypes.Contains(type))
         {
             // A const decimal needs runtime storage. Roslyn synthesizes its
@@ -66,17 +66,18 @@ internal sealed class Source(CSharpCompilation compilation)
                 is not IMethodBodyOperation root || (root.BlockBody ?? root.ExpressionBody) is not { } block)
             throw new Unsupported($"{key}: no method body");
 
-        var lower = new Lowering(compilation, token);
+        var lower = new Lowering(compilation, token, words, kind, method.ReturnType.SpecialType);
         lower.Emit(block);
         bool[] refs = method.Parameters.Select(p => p.RefKind == RefKind.Ref).ToArray();
         // Include resolved bindings, checked flags, argument shapes and locations in validation.
         var code = lower.Code.ToArray();
-        return new(key, Fingerprint(key, refs, lower.LocalCount, code), refs, lower.LocalCount, code);
+        var version = Fingerprint(key, refs, lower.LocalCount, code, words ? kind : null);
+        return new(key, version, refs, lower.LocalCount, code, kind);
     }
 
     // This is a session-local fingerprint. Frame all strings by code unit count
     // (including null vs empty) and include every field of every lowered operation.
-    private static string Fingerprint(string key, bool[] refs, int locals, Instruction[] code)
+    private static string Fingerprint(string key, bool[] refs, int locals, Instruction[] code, WordKind? kind)
     {
         using var stream = new MemoryStream();
         using var output = new BinaryWriter(stream);
@@ -86,6 +87,7 @@ internal sealed class Source(CSharpCompilation compilation)
             if (value != null) output.Write(MemoryMarshal.AsBytes(value.AsSpan()));
         }
         WriteText(key);
+        if (kind.HasValue) output.Write((int)kind.Value);
         output.Write(refs.Length);
         foreach (bool r in refs) output.Write(r);
         output.Write(locals);
@@ -95,6 +97,7 @@ internal sealed class Source(CSharpCompilation compilation)
             output.Write((int)op.Code);
             WriteText(op.Location);
             output.Write(op.Operand);
+            if (kind.HasValue) output.Write(op.Bits);
             WriteText(op.Target);
             WriteText(op.Shape);
             WriteText(op.Assembly);
@@ -102,26 +105,62 @@ internal sealed class Source(CSharpCompilation compilation)
         return Convert.ToHexStringLower(SHA256.HashData(stream.GetBuffer().AsSpan(0, (int)stream.Length)));
     }
 
-    private static void Check(IMethodSymbol m)
+    private static WordKind Check(IMethodSymbol m, bool words)
     {
         if (!m.IsStatic || m.MethodKind != MethodKind.Ordinary || m.IsGenericMethod ||
             m.IsVararg || m.IsAsync || m.IsAbstract || m.IsVirtual || m.IsExtern || m.IsExtensionMethod ||
             m.IsPartialDefinition || m.PartialDefinitionPart != null || m.PartialImplementationPart != null ||
             m.ContainingType is not { IsGenericType: false, ContainingType: null, IsFileLocal: false } ||
-            m.ReturnType.SpecialType != SpecialType.System_Int32 || m.RefKind != RefKind.None ||
-            m.Parameters.Any(p => p.Type.SpecialType != SpecialType.System_Int32 ||
+            m.RefKind != RefKind.None ||
+            m.Parameters.Any(p => p.Type.SpecialType != m.ReturnType.SpecialType ||
                 p.RefKind is not (RefKind.Ref or RefKind.None) || p.IsParams) ||
             m.GetAttributes().Any(a => a.AttributeClass?.Name is
                 "MethodImplAttribute" or "UnmanagedCallersOnlyAttribute" or "ConditionalAttribute") ||
             (m.MethodImplementationFlags & System.Reflection.MethodImplAttributes.Synchronized) != 0)
             throw new Unsupported($"{m}: unsupported method");
+
+        return m.ReturnType.SpecialType switch
+        {
+            SpecialType.System_Int32 => WordKind.Int32,
+            SpecialType.System_UInt32 when words => WordKind.UInt32,
+            SpecialType.System_Int64 when words => WordKind.Int64,
+            SpecialType.System_UInt64 when words => WordKind.UInt64,
+            _ => throw new Unsupported($"{m}: unsupported method")
+        };
     }
 
-    private sealed class Lowering(CSharpCompilation compilation, CancellationToken token)
+    private sealed class Lowering(CSharpCompilation compilation, CancellationToken token, bool words,
+        WordKind kind, SpecialType scalar)
     {
         private readonly Dictionary<ILocalSymbol, int> locals = new(SymbolEqualityComparer.Default);
         internal int LocalCount => locals.Count;
         internal List<Instruction> Code { get; } = [];
+        private bool Wide => kind is WordKind.Int64 or WordKind.UInt64;
+        private bool Unsigned => kind is WordKind.UInt32 or WordKind.UInt64;
+
+        private Op? Arithmetic(BinaryOperatorKind operation, bool check) => operation switch
+        {
+            BinaryOperatorKind.Add => !check ? Op.Add : Unsigned ? Op.AddCheckedUnsigned : Op.AddChecked,
+            BinaryOperatorKind.Subtract => !check ? Op.Sub : Unsigned ? Op.SubCheckedUnsigned : Op.SubChecked,
+            BinaryOperatorKind.Multiply when !words => check ? Op.MulChecked : Op.Mul,
+            BinaryOperatorKind.And when words => Op.And,
+            BinaryOperatorKind.Or when words => Op.Or,
+            BinaryOperatorKind.ExclusiveOr when words => Op.Xor,
+            _ => null
+        };
+
+        // Roslyn converts 1 in ulongValue - 1 and treats -1 in longValue + -1
+        // as a unary operation. Compare both integers exactly, including UInt64.MaxValue.
+        private static bool PreservesLiteral(IConversionOperation conversion)
+        {
+            var operand = conversion.Operand;
+            return conversion.OperatorMethod == null &&
+                operand is ILiteralOperation or IUnaryOperation { OperatorMethod: null, Operand: ILiteralOperation,
+                    OperatorKind: UnaryOperatorKind.Minus or UnaryOperatorKind.Plus } &&
+                operand.ConstantValue.Value is int or uint or long or ulong &&
+                conversion.ConstantValue.Value is int or uint or long or ulong &&
+                Convert.ToDecimal(operand.ConstantValue.Value) == Convert.ToDecimal(conversion.ConstantValue.Value);
+        }
 
         private static string Location(IOperation operation)
         {
@@ -146,15 +185,23 @@ internal sealed class Source(CSharpCompilation compilation)
             void Add(Op code, int operand = 0) => Code.Add(new(code, site, operand));
             Unsupported Reject() => new($"{site}: unsupported {node.Kind}");
             if (address && node is not (IParameterReferenceOperation or ILocalReferenceOperation)) throw Reject();
-            if (!address && node.ConstantValue is { HasValue: true, Value: int literal })
+            if (words && node is IConversionOperation conversion && !PreservesLiteral(conversion))
+                throw Reject();
+            if (!address && node.ConstantValue is { HasValue: true, Value: { } literal })
             {
-                Add(Op.Constant, literal);
-                return;
-            }
-            if (!address && node.ConstantValue is { HasValue: true, Value: bool flag })
-            {
-                Add(Op.Constant, flag ? 1 : 0);
-                return;
+                if (literal is bool flag)
+                {
+                    Add(Op.Constant, flag ? 1 : 0);
+                    return;
+                }
+                if (words && node.Type?.SpecialType != scalar) throw Reject();
+                switch (literal)
+                {
+                    case int i: Add(Op.Constant, i); return;
+                    case uint i when words: Add(Op.Constant, unchecked((int)i)); return;
+                    case long i when words: Code.Add(new(Op.Constant64, site, Bits: unchecked((ulong)i))); return;
+                    case ulong i when words: Code.Add(new(Op.Constant64, site, Bits: i)); return;
+                }
             }
             switch (node)
             {
@@ -170,7 +217,7 @@ internal sealed class Source(CSharpCompilation compilation)
                     foreach (var declaration in group.Declarations)
                     foreach (var d in declaration.Declarators)
                     {
-                        if (d.Symbol is not { RefKind: RefKind.None, Type.SpecialType: SpecialType.System_Int32 } ||
+                        if (d.Symbol.RefKind != RefKind.None || d.Symbol.Type.SpecialType != scalar ||
                             declaration.Initializer != null) throw Reject();
                         int slot = locals.Count;
                         locals.Add(d.Symbol, slot);
@@ -185,7 +232,7 @@ internal sealed class Source(CSharpCompilation compilation)
                     if (p.Parameter.RefKind == RefKind.Ref)
                     {
                         Add(Op.Argument, p.Parameter.Ordinal);
-                        if (!address) Add(Op.Read);
+                        if (!address) Add(Wide ? Op.Read64 : Op.Read);
                     }
                     else Add(address ? Op.ArgumentAddress : Op.Argument, p.Parameter.Ordinal);
                     break;
@@ -209,8 +256,22 @@ internal sealed class Source(CSharpCompilation compilation)
                     {
                         Emit(set.Target, address: true);
                         Emit(set.Value);
-                        Add(Op.Write);
+                        Add(Wide ? Op.Write64 : Op.Write);
                     }
+                    break;
+                case IExpressionStatementOperation { Operation: ICompoundAssignmentOperation {
+                    OperatorMethod: null, IsLifted: false, InConversion.IsIdentity: true, OutConversion.IsIdentity: true
+                } update } when words:
+                    if (update.Target.Type?.SpecialType != scalar || update.Value.Type?.SpecialType != scalar ||
+                        Arithmetic(update.OperatorKind, update.IsChecked) is not { } operation) throw Reject();
+                    // Save the target address and its old value before evaluating the RHS.
+                    // A checked failure or a throwing call bypasses the pending write.
+                    Emit(update.Target, address: true);
+                    Add(Op.Dup);
+                    Add(Wide ? Op.Read64 : Op.Read);
+                    Emit(update.Value);
+                    Add(operation);
+                    Add(Wide ? Op.Write64 : Op.Write);
                     break;
                 case IExpressionStatementOperation { Operation: IInvocationOperation call }:
                     Emit(call);
@@ -218,8 +279,8 @@ internal sealed class Source(CSharpCompilation compilation)
                     break;
                 case IInvocationOperation invocation when invocation.Instance == null && !invocation.IsVirtual:
                     var callee = invocation.TargetMethod;
-                    Check(callee);
-                    if (invocation.Arguments.Length != callee.Parameters.Length) throw Reject();
+                    if (Check(callee, words) != kind || invocation.Arguments.Length != callee.Parameters.Length)
+                        throw Reject();
                     for (int i = 0; i < invocation.Arguments.Length; i++)
                     {
                         var arg = invocation.Arguments[i];
@@ -229,6 +290,7 @@ internal sealed class Source(CSharpCompilation compilation)
                     }
                     if (ClampContract.Matches(callee, compilation))
                     {
+                        if (words) throw Reject();
                         Add(Op.Clamp);
                         break;
                     }
@@ -236,8 +298,8 @@ internal sealed class Source(CSharpCompilation compilation)
                     var key = (ns.IsGlobalNamespace ? "" : ns.ToDisplayString(NamespaceFormat) + ".")
                               + callee.ContainingType.MetadataName + "." + callee.MetadataName;
                     bool local = SymbolEqualityComparer.Default.Equals(callee.ContainingAssembly, compilation.Assembly);
-                    if (!local || callee.ContainingType.GetMembers(callee.Name).Length > 1)
-                        key = MethodSelector.Qualify(key, callee.Parameters.Select(p => p.RefKind == RefKind.Ref));
+                    if (words || !local || callee.ContainingType.GetMembers(callee.Name).Length > 1)
+                        key = MethodSelector.Qualify(key, callee.Parameters.Select(p => p.RefKind == RefKind.Ref), kind);
                     Code.Add(new(Op.Call, site, Target: key,
                         Shape: new string(callee.Parameters.Select(p => p.RefKind == RefKind.Ref ? 'r' : 'v').ToArray()),
                         Assembly: local ? null : callee.ContainingAssembly.Identity.GetDisplayName()));
@@ -262,10 +324,20 @@ internal sealed class Source(CSharpCompilation compilation)
                     Add(Op.Branch, start);
                     Patch(done);
                     break;
+                case IUnaryOperation { OperatorKind: UnaryOperatorKind.BitwiseNegation, OperatorMethod: null,
+                    IsLifted: false } complement when words && complement.Operand.Type?.SpecialType == scalar:
+                    Emit(complement.Operand);
+                    Add(Op.Not);
+                    break;
                 case IUnaryOperation { OperatorKind: UnaryOperatorKind.Minus, OperatorMethod: null,
-                    IsLifted: false, IsChecked: false, Operand.Type.SpecialType: SpecialType.System_Int32 } negative:
+                    IsLifted: false } negative when !Unsigned && negative.Operand.Type?.SpecialType == scalar:
+                    if (negative.IsChecked)
+                    {
+                        if (!words) throw Reject();
+                        Add(Wide ? Op.Constant64 : Op.Constant);
+                    }
                     Emit(negative.Operand);
-                    Add(Op.Neg);
+                    Add(negative.IsChecked ? Op.SubChecked : Op.Neg);
                     break;
                 case IUnaryOperation { OperatorKind: UnaryOperatorKind.Not, OperatorMethod: null, IsLifted: false } not
                     when not.Operand.Type?.SpecialType == SpecialType.System_Boolean:
@@ -286,19 +358,18 @@ internal sealed class Source(CSharpCompilation compilation)
                         Patch(skip);
                         break;
                     }
-                    if (binary.LeftOperand.Type?.SpecialType != SpecialType.System_Int32 ||
-                        binary.RightOperand.Type?.SpecialType != SpecialType.System_Int32) throw Reject();
+                    if (binary.LeftOperand.Type?.SpecialType != scalar ||
+                        binary.RightOperand.Type?.SpecialType != scalar) throw Reject();
                     Emit(binary.LeftOperand);
                     Emit(binary.RightOperand);
                     Add(binary.OperatorKind switch
                     {
-                        BinaryOperatorKind.Add => binary.IsChecked ? Op.AddChecked : Op.Add,
-                        BinaryOperatorKind.Subtract => binary.IsChecked ? Op.SubChecked : Op.Sub,
-                        BinaryOperatorKind.Multiply => binary.IsChecked ? Op.MulChecked : Op.Mul,
                         BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals => Op.Equal,
-                        BinaryOperatorKind.GreaterThan or BinaryOperatorKind.LessThanOrEqual => Op.Greater,
-                        BinaryOperatorKind.LessThan or BinaryOperatorKind.GreaterThanOrEqual => Op.Less,
-                        _ => throw Reject()
+                        BinaryOperatorKind.GreaterThan or BinaryOperatorKind.LessThanOrEqual =>
+                            Unsigned ? Op.GreaterUnsigned : Op.Greater,
+                        BinaryOperatorKind.LessThan or BinaryOperatorKind.GreaterThanOrEqual =>
+                            Unsigned ? Op.LessUnsigned : Op.Less,
+                        _ => Arithmetic(binary.OperatorKind, binary.IsChecked) ?? throw Reject()
                     });
                     if (binary.OperatorKind is BinaryOperatorKind.NotEquals or BinaryOperatorKind.LessThanOrEqual
                         or BinaryOperatorKind.GreaterThanOrEqual)

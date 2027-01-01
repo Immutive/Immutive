@@ -37,7 +37,7 @@ internal sealed class IlModule
     // Compare against the private snapshot, never the previous caller's array.
     internal bool Matches(ReadOnlySpan<byte> bytes) => image.AsSpan().SequenceEqual(bytes);
 
-    internal Body? Resolve(string key, CancellationToken token, bool external = false)
+    internal Body? Resolve(string key, CancellationToken token, bool external = false, bool words = false)
     {
         token.ThrowIfCancellationRequested();
         using var pe = new PEReader(image);
@@ -54,7 +54,7 @@ internal sealed class IlModule
         string name = typeName[(dot + 1)..];
         string ns = dot < 0 ? "" : typeName[..dot];
         if (dot == 0 || name.Length == 0) return null;
-        var selector = MethodSelector.Parse(key[(separator + 1)..]);
+        var selector = MethodSelector.Parse(key[(separator + 1)..], words);
         foreach (var handle in md.TypeDefinitions)
         {
             token.ThrowIfCancellationRequested();
@@ -77,20 +77,21 @@ internal sealed class IlModule
             if (external && ((definition.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public ||
                 (type.Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public))
                 throw new Unsupported($"{key}: external target is not public");
-            var byRef = Parameters(md, definition, key);
+            var (byRef, kind, typeCode) = Parameters(md, definition, key, words);
             var body = pe.GetMethodBody(definition.RelativeVirtualAddress);
             if (!body.ExceptionRegions.IsEmpty) throw new Unsupported($"{key}: exception handlers");
-            var locals = Locals(md, body, key);
-            var code = IlDecoder.Decode(md, body.GetILReader(), key, byRef, locals, token);
-            return new Body(key, Version, byRef, locals.Length, code);
+            var booleanLocals = Locals(md, body, key, typeCode);
+            var code = IlDecoder.Decode(md, body.GetILReader(), key, byRef, booleanLocals, token, words ? kind : null);
+            return new Body(key, Version, byRef, booleanLocals.Length, code, kind, words ? booleanLocals : null);
         }
         return null;
     }
 
-    internal static Instruction Call(MetadataReader md, int token, string location)
+    internal static Instruction Call(MetadataReader md, int token, string location, WordKind? caller)
     {
         var handle = MetadataTokens.EntityHandle(token);
-        if (handle.Kind == HandleKind.MemberReference && ClampContract.Matches(md, (MemberReferenceHandle)handle))
+        if (caller == null && handle.Kind == HandleKind.MemberReference &&
+            ClampContract.Matches(md, (MemberReferenceHandle)handle))
             return new(Op.Clamp, location);
         if (handle.Kind != HandleKind.MethodDefinition)
             throw new Unsupported($"{location}: external or generic call");
@@ -99,10 +100,12 @@ internal sealed class IlModule
         string name = md.GetString(method.Name);
         if (type.IsNested || name.Contains('.')) throw new Unsupported($"{location}: unsupported call target");
         string key = $"{TypeName(md, type)}.{name}";
-        var byRef = Parameters(md, method, location);
-        if (type.GetMethods().Any(other => other != (MethodDefinitionHandle)handle &&
+        var (byRef, kind, _) = Parameters(md, method, location, caller.HasValue);
+        if (caller.HasValue && kind != caller)
+            throw new Unsupported($"{location}: call changes word kind");
+        if (caller.HasValue || type.GetMethods().Any(other => other != (MethodDefinitionHandle)handle &&
             md.StringComparer.Equals(md.GetMethodDefinition(other).Name, name)))
-            key = MethodSelector.Qualify(key, byRef);
+            key = MethodSelector.Qualify(key, byRef, kind);
         return new Instruction(Op.Call, location, Target: key, Shape: new string(byRef.Select(r => r ? 'r' : 'v').ToArray()));
     }
 
@@ -127,9 +130,10 @@ internal sealed class IlModule
         return false;
     }
 
-    // ECMA-335 II.23.2.1. Only the static default convention, I4 return,
-    // and unmodified I4 or BYREF I4 parameters have a representation here.
-    private static bool[] Parameters(MetadataReader md, MethodDefinition method, string location)
+    // ECMA-335 II.23.2.1. Each parameter must have the exact return type,
+    // optionally preceded by BYREF. Stack width alone loses signedness.
+    private static (bool[] ByRef, WordKind Kind, SignatureTypeCode Type) Parameters(
+        MetadataReader md, MethodDefinition method, string location, bool words)
     {
         const MethodImplAttributes optimization = MethodImplAttributes.NoInlining | MethodImplAttributes.NoOptimization |
             MethodImplAttributes.AggressiveInlining | MethodImplAttributes.AggressiveOptimization;
@@ -145,36 +149,45 @@ internal sealed class IlModule
             method.GetParameters().Any(p => (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))
             throw new Unsupported($"{location}: unsupported method signature");
         int count = signature.ReadCompressedInteger();
-        if (signature.ReadSignatureTypeCode() != SignatureTypeCode.Int32)
-            throw new Unsupported($"{location}: expected int return");
+        var type = signature.ReadSignatureTypeCode();
+        var kind = type switch
+        {
+            SignatureTypeCode.Int32 => WordKind.Int32,
+            SignatureTypeCode.UInt32 when words => WordKind.UInt32,
+            SignatureTypeCode.Int64 when words => WordKind.Int64,
+            SignatureTypeCode.UInt64 when words => WordKind.UInt64,
+            _ => throw new Unsupported(words ? $"{location}: expected word return" : $"{location}: expected int return")
+        };
         var byRef = new bool[count];
         for (int i = 0; i < count; i++)
         {
-            var kind = signature.ReadSignatureTypeCode();
-            byRef[i] = kind == SignatureTypeCode.ByReference;
-            if ((byRef[i] ? signature.ReadSignatureTypeCode() : kind) != SignatureTypeCode.Int32)
-                throw new Unsupported($"{location}: expected int or ref int parameter");
+            var parameter = signature.ReadSignatureTypeCode();
+            byRef[i] = parameter == SignatureTypeCode.ByReference;
+            if ((byRef[i] ? signature.ReadSignatureTypeCode() : parameter) != type)
+                throw new Unsupported(words ? $"{location}: parameter differs from {kind} return"
+                    : $"{location}: expected int or ref int parameter");
         }
         if (signature.RemainingBytes != 0) throw new Unsupported($"{location}: trailing parameter data");
-        return byRef;
+        return (byRef, kind, type);
     }
 
-    private static SignatureTypeCode[] Locals(MetadataReader md, MethodBodyBlock body, string key)
+    private static bool[] Locals(MetadataReader md, MethodBodyBlock body, string key, SignatureTypeCode type)
     {
         if (body.LocalSignature.IsNil) return [];
         var signature = md.GetBlobReader(md.GetStandaloneSignature(body.LocalSignature).Signature);
         if (!body.LocalVariablesInitialized || signature.ReadSignatureHeader().Kind != SignatureKind.LocalVariables)
             throw new Unsupported($"{key}: expected initialized locals");
-        var locals = new SignatureTypeCode[signature.ReadCompressedInteger()];
-        for (int i = 0; i < locals.Length; i++)
+        var booleanLocals = new bool[signature.ReadCompressedInteger()];
+        for (int i = 0; i < booleanLocals.Length; i++)
         {
             // Debug builds store comparison results in bool temporaries.
             // Their canonical 0/1 values use I4 on the stack. Reject ldloca on bool.
-            locals[i] = signature.ReadSignatureTypeCode();
-            if (locals[i] is not (SignatureTypeCode.Int32 or SignatureTypeCode.Boolean))
+            var local = signature.ReadSignatureTypeCode();
+            booleanLocals[i] = local == SignatureTypeCode.Boolean;
+            if (!booleanLocals[i] && local != type)
                 throw new Unsupported($"{key}: unsupported local type");
         }
         if (signature.RemainingBytes != 0) throw new Unsupported($"{key}: trailing local data");
-        return locals;
+        return booleanLocals;
     }
 }

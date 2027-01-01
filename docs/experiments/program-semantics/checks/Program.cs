@@ -2,12 +2,17 @@ using Immutive.SemanticsAnalysis;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
+if (args is ["--words", var sdkImage, var sourceFile])
+{
+    WordValidation.Export(sdkImage, sourceFile);
+    return;
+}
 if (args is ["--smt"] or ["--smt", _])
 {
     Console.Write(SummaryValidation.Generate(args.Length == 2 ? args[1] : null));
     return;
 }
-if (args.Length != 0) throw new ArgumentException("Expected --smt [Spectre.Console.dll] or no arguments");
+if (args.Length != 0) throw new ArgumentException("Expected --words <Roslyn.dll> <source>, --smt [Spectre.Console.dll] or no arguments");
 
 const string step = """
 public static class Counter
@@ -42,6 +47,8 @@ static void Require(bool condition, string detail)
     if (!condition) throw new Exception(detail);
 }
 Independent.Run();
+WordChecks.Run();
+WordSessions.Run();
 
 static byte[] Emit(CSharpCompilation compilation, bool referenceOnly = false)
 {
