@@ -62,12 +62,11 @@ internal sealed partial class IlModule
             Expect(ref il, ILOpCode.Ret);
             if (il.RemainingBytes != 0) throw new Unsupported("Trailing getter instructions");
 
-            var schema = Schema().ToDictionary(t => t.Name);
             var compatible = ImmutableHashSet.CreateBuilder<string>();
-            foreach (var type in schema.Values)
+            foreach (var type in Schema())
             {
                 budget.Charge();
-                if (!type.Abstract && Derives(schema, type.Name, field.Type!)) compatible.Add(type.Name);
+                if (!type.Abstract && Derives(type.Name, field.Type!)) compatible.Add(type.Name);
                 if (type.ImportedVersion != null)
                     evidence.Add(new(type.Name, type.ImportedVersion, EvidenceKind.ImplementationType));
             }
@@ -76,9 +75,9 @@ internal sealed partial class IlModule
                 guarded, compatible.ToImmutable(), [.. evidence], budget.Work);
         }
 
-        private bool Derives(Dictionary<string, HeapClass> schema, string type, string expected)
+        private bool Derives(string type, string expected)
         {
-            while (schema.TryGetValue(type, out var current))
+            while (KnownClass(type) is { } current)
             {
                 charge?.Invoke(1);
                 if (type == expected) return true;
@@ -144,7 +143,7 @@ internal sealed partial class IlModule
             }
             else throw new Unsupported("Unsupported byref call operand");
             string name = reader.Class(type, "byref reader");
-            if (!Derives(Schema().ToDictionary(t => t.Name), receiver, name))
+            if (!Derives(receiver, name))
                 throw new Unsupported("Incompatible helper receiver");
             return reader.ReadHit(handle, type, md, name, evidence);
         }

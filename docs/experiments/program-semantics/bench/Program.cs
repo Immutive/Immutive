@@ -8,6 +8,35 @@ using Microsoft.CodeAnalysis.Text;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args is ["heap"]) { HeapBench.Run(); return; }
 if (args is ["heap-edits"]) { HeapEditBench.Run(); return; }
+if (args is ["heap-sequence"])
+{
+    Console.WriteLine("phase\tms\tthread_alloc_B\tprocess_alloc_B\tmanaged_delta_B");
+    foreach (int size in new[] { 16, 64, 256, 512 })
+    {
+        // Every call introduces another class. Rebuilding a map of all
+        // known types at each step would make total allocation quadratic.
+        var ids = Enumerable.Range(0, size);
+        var source = Compile(string.Concat(ids.Select(i => $"class T{i} {{ }}")) +
+            "sealed class Calls {" + string.Concat(ids.Select(i => $"T{i} F{i}() => null;")) +
+            "void End(" + string.Join(",", ids.Select(i => $"T{i} arg{i}")) + ") {}" +
+            "void Run() => End(" + string.Join(",", ids.Select(i => $"F{i}()")) + "); }");
+        using var stream = new MemoryStream();
+        var emit = source.Emit(stream);
+        Validate(emit.Success, "compile calls");
+        var session = new AnalysisSession(implementation: stream.ToArray());
+        HeapCallSequence Query(int length) => session.BindCallSequence("Calls.Run(this Calls)", length);
+        Validate(Query(size).Complete, "warm");
+        foreach (int length in new[] { 1, size })
+        {
+            var sequence = Measure($"calls-{size}-{length}", () => Query(length));
+            Validate(sequence.Complete && sequence.Calls.Length == length && sequence.Stack.Length == length + 1 &&
+                sequence.Stack[0].Argument == 0 && sequence.Stack.Skip(1).Select(s => (s.Type, s.CallIndex))
+                    .SequenceEqual(ids.Take(length).Select(i => ($"T{i}", (int?)i))), "call origins");
+            Console.WriteLine($"# work={sequence.Work}");
+        }
+    }
+    return;
+}
 int count = args.Length > 0 ? int.Parse(args[0]) : 1000;
 int rounds = args.Length > 1 ? int.Parse(args[1]) : 4;
 if (count < 1 || rounds < 1 || args.Length > 3) throw new ArgumentException("Expected positive method count and rounds");

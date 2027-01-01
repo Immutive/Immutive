@@ -14,7 +14,7 @@ internal static class HeapDispatchScope
     private const string List = "Microsoft.CodeAnalysis.SyntaxList`1";
     private const string Attribute = "Microsoft.CodeAnalysis.CSharp.Syntax.AttributeListSyntax";
 
-    internal static void Report(string sdk, string[] paths, bool prefix = false)
+    internal static void Report(string sdk, string[] paths, bool prefix = false, bool sequence = false)
     {
         var format = Path.Combine(sdk, "DotnetTools", "dotnet-format");
         var cs = MetadataReference.CreateFromFile(Path.Combine(format, "Microsoft.CodeAnalysis.CSharp.dll"));
@@ -28,16 +28,30 @@ internal static class HeapDispatchScope
         var withoutLibrary = (IAssemblySymbol)single.GetAssemblyOrModuleSymbol(cs)!;
         var library = (IAssemblySymbol)linked.GetAssemblyOrModuleSymbol(common)!;
 
+        // The original 117 callers also check types, stack and premises.
+        // Cross-check the targets of every other success in its own image.
+        var assemblies = new Dictionary<string, IAssemblySymbol>();
         using var caller = prefix ? new PEReader(File.OpenRead(cs.FilePath!)) : null;
         var node = prefix ? ResultField(common.FilePath!) : default;
         int total = 0, complete = 0, one = 0, two = 0, prefixes = 0;
         var targets = new HashSet<int>();
+        int ordinary = 0, conditional = 0, lists = 0, tokens = 0;
+        var secondTargets = new HashSet<int>();
         Console.WriteLine("image\ttoken\tkey\tcohort\tstatus\tdeclaration\timplementation\ttarget\tresult\tcall\tcontinuation\tdepth\twork" +
-            (prefix ? "\tprefix-status\tfield-token\tresult-field\tnon-null\tprefix-work" : ""));
+            (prefix ? "\tprefix-status\tfield-token\tresult-field\tnon-null\tprefix-work" : "") +
+            (sequence ? "\tsequence-status\tsecond-call\tsecond-continuation\topcode\tsecond-declaration\tsecond-implementation" +
+                "\tsecond-result\tinitializations\tstack\tsequence-work\tsequence-total-work" : ""));
         HeapScope.Report(sdk, paths, bindings: true, instances: true, dispatch: Inspect);
         Console.Error.WriteLine($"instances={total}\tbound={complete}\tAttributeLists={one + two}\ttargets={targets.Count}" +
             $"\tdepth-1={one}\tdepth-2={two}");
         if (prefix) Console.Error.WriteLine($"prefixes={prefixes}\tchecked={one + two}\tpoints={5 * (one + two)}");
+        if (sequence)
+        {
+            Console.Error.WriteLine($"two-calls={ordinary}\tadditional-initialized={conditional}\tSyntaxTokenList={lists}" +
+                $"\tSyntaxToken={tokens}\tsecond-targets={secondTargets.Count}");
+            if ((lists, tokens, secondTargets.Count) != (80, 37, 50))
+                throw new InvalidDataException("Review second SDK calls");
+        }
         if ((total, one, two, targets.Count) != (2973, 79, 38, 50))
             throw new InvalidDataException("Review the SDK dispatch cohort");
 
@@ -90,8 +104,145 @@ internal static class HeapDispatchScope
                 $"{call.CallOffset}\t{call.ContinuationOffset}\t{depth}\t{call.Work}" +
                 (summary == null ? "" : $"\t{summary.Reason ?? "complete"}\t{field:X8}\t" +
                     (summary.Complete ? $"{summary.ResultField?.Name}\t{summary.RequiresNonNullValue}" : "\t") +
-                    $"\t{summary.Work}"));
+                    $"\t{summary.Work}") + (sequence ? Sequence(pair ?? session, path, receiver, key, il, cohort, call) : ""));
         }
+
+        string Sequence(AnalysisSession session, string path, string receiver, string key,
+            ReadOnlySpan<byte> il, bool cohort, HeapCallSite site)
+        {
+            var direct = session.BindCallSequence(key, 2);
+            // In this fixed order, compare asking for all premises once
+            // with a default query followed by a retry on every failure.
+            // The default query also serves as an independent control.
+            var result = session.BindCallSequenceAssumingInitializedTypes(key, 2);
+            long work = direct.Complete ? direct.Work : direct.Work + result.Work;
+            static IEnumerable<(string, int?, int?)> Origins(HeapCallSequence s) =>
+                s.Stack.Select(v => (v.Type, v.Argument, v.CallIndex));
+            if (direct.Complete && (!result.Complete || !direct.Calls.SequenceEqual(result.Calls) ||
+                !Origins(direct).SequenceEqual(Origins(result)) ||
+                !direct.Dependencies.ToHashSet().SetEquals(result.Dependencies)))
+                throw new InvalidDataException("Changed unconditional sequence: " + key);
+            if (!result.Complete)
+            {
+                if (cohort) throw new InvalidDataException($"{key} {result.Reason}");
+                return $"\t{result.Reason}{new string('\t', 9)}{result.Work}\t{work}";
+            }
+            if (result.RequiredInitializations.IsEmpty != direct.Complete || result.Calls.Length != 2)
+                throw new InvalidDataException("Review sequence prerequisites: " + key);
+            if (direct.Complete) ordinary++;
+            else conditional++;
+            var second = result.Calls[1];
+            if (cohort)
+            {
+                CheckSequence(withLibrary, library, il, site, result);
+                if (direct.Complete) lists++;
+                else tokens++;
+                secondTargets.Add(second.ImplementationToken);
+            }
+            else
+            {
+                if (!assemblies.TryGetValue(path, out var image))
+                {
+                    string file = Path.Combine(sdk, path);
+                    if (file == cs.FilePath) image = withLibrary;
+                    else if (file == common.FilePath) image = library;
+                    else
+                    {
+                        var reference = MetadataReference.CreateFromFile(file);
+                        image = (IAssemblySymbol)linked.AddReferences(reference).GetAssemblyOrModuleSymbol(reference)!;
+                    }
+                    assemblies.Add(path, image);
+                }
+                CheckTargets(image, receiver, il, result);
+            }
+            string types = string.Join(",", result.RequiredInitializations.Select(i => i.TypeName));
+            string stack = string.Join(",", result.Stack.Select(v => v.Argument.HasValue ? $"arg{v.Argument}" : $"call{v.CallIndex}"));
+            return $"\t{(direct.Complete ? "default" : "conditional")}\t{second.CallOffset}\t{second.ContinuationOffset}" +
+                $"\t{(second.IsCallVirt ? "callvirt" : "call")}\t{second.DeclarationToken:X8}\t{second.ImplementationToken:X8}" +
+                $"\t{second.ResultType}\t{types}\t{stack}\t{result.Work}\t{work}";
+        }
+    }
+
+    private static void CheckTargets(IAssemblySymbol image, string receiver, ReadOnlySpan<byte> il, HeapCallSequence sequence)
+    {
+        var start = image.GetTypeByMetadataName(receiver);
+        if (start is not { IsSealed: true, IsAbstract: false }) throw new InvalidDataException(receiver);
+        foreach (var call in sequence.Calls)
+        {
+            var bytes = il[call.CallOffset..];
+            int token = BinaryPrimitives.ReadInt32LittleEndian(bytes[1..]);
+            if (bytes[0] is not (0x28 or 0x6f) || call.IsCallVirt != (bytes[0] == 0x6f) ||
+                call.DeclarationToken != token || call.ContinuationOffset != call.CallOffset + 5)
+                throw new InvalidDataException("Unexpected call operand in " + sequence.Method);
+            IMethodSymbol? target = null;
+            for (var type = start; type != null && target == null &&
+                SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, image); type = type.BaseType)
+            {
+                foreach (var candidate in type.GetMembers().OfType<IMethodSymbol>())
+                {
+                    for (var m = candidate; m != null; m = call.IsCallVirt ? m.OverriddenMethod : null)
+                    {
+                        if (m.MetadataToken != token || !SymbolEqualityComparer.Default.Equals(m.ContainingAssembly, image))
+                            continue;
+                        if (target != null) throw new InvalidDataException("Ambiguous target in " + sequence.Method);
+                        target = candidate;
+                    }
+                }
+            }
+            if (target is not { IsAbstract: false, IsStatic: false, Parameters.IsEmpty: true } ||
+                target.MetadataToken != call.ImplementationToken)
+                throw new InvalidDataException("Unexpected target in " + sequence.Method);
+        }
+    }
+
+    private static void CheckSequence(IAssemblySymbol assembly, IAssemblySymbol library, ReadOnlySpan<byte> il,
+        HeapCallSite site, HeapCallSequence result)
+    {
+        // Only ExpressionStatementSyntax.WithExpression retains argument 1 between the two results.
+        int offset = il[7..] switch
+        {
+            [2, 0x28 or 0x6f, ..] => 8,
+            [3, 2, 0x28, ..] => 9,
+            _ => throw new InvalidDataException("Unexpected continuation: " + site.Method)
+        };
+        bool virt = il[offset] == 0x6f;
+        int declaration = BinaryPrimitives.ReadInt32LittleEndian(il[(offset + 1)..]);
+        bool Matches(IMethodSymbol? getter)
+        {
+            for (var m = getter; m != null; m = virt ? m.OverriddenMethod : null)
+                if (m.MetadataToken == declaration && SymbolEqualityComparer.Default.Equals(m.ContainingAssembly, assembly))
+                    return true;
+            return false;
+        }
+        var receiver = assembly.GetTypeByMetadataName(site.ReceiverType!)!;
+        var target = receiver.GetMembers().OfType<IPropertySymbol>().Select(p => p.GetMethod).Single(Matches)!;
+        string type = target.ReturnType.ToDisplayString();
+        string method = $"{site.ReceiverType}.{target.MetadataName}(this {site.ReceiverType})";
+        var first = result.Calls[0];
+        var second = result.Calls[1];
+        if (target.IsAbstract || !target.Parameters.IsEmpty || target.ReturnType is not INamedTypeSymbol value ||
+            value.TypeKind != TypeKind.Struct || !SymbolEqualityComparer.Default.Equals(value.ContainingAssembly, library) ||
+            type is not ("Microsoft.CodeAnalysis.SyntaxToken" or "Microsoft.CodeAnalysis.SyntaxTokenList") ||
+            value.StaticConstructors.IsEmpty != (type == "Microsoft.CodeAnalysis.SyntaxTokenList") ||
+            (value.StaticConstructors.IsEmpty ? !result.RequiredInitializations.IsEmpty :
+                !result.RequiredInitializations.SequenceEqual([new(library.Identity.GetDisplayName(), type, Common)])) ||
+            !result.Dependencies.Contains(new(type, Common, EvidenceKind.ImplementationType)) ||
+            result.Dependencies.Contains(new(type + ".cctor", Common, EvidenceKind.AssumedInitialization)) ==
+                value.StaticConstructors.IsEmpty ||
+            !result.Dependencies.Contains(new(method, CSharp, EvidenceKind.IL)) ||
+            first.CallOffset != 2 || first.ContinuationOffset != 7 || !first.IsCallVirt ||
+            first.DeclarationToken != site.DeclarationToken || first.ImplementationToken != site.ImplementationToken ||
+            first.ResultType != site.ResultType || second.DeclarationToken != declaration ||
+            second.ImplementationToken != target.MetadataToken || second.ResultType != type ||
+            second.IsCallVirt != virt || second.CallOffset != offset || second.ContinuationOffset != offset + 5)
+            throw new InvalidDataException("Wrong SDK call sequence: " + site.Method);
+
+        var expected = new List<(string Type, int? Argument, int? CallIndex)>
+            { (site.ReceiverType!, 0, null), (site.ResultType!, null, 0) };
+        if (offset == 9) expected.Add(("Microsoft.CodeAnalysis.CSharp.Syntax.ExpressionSyntax", 1, null));
+        expected.Add((type, null, 1));
+        if (!result.Stack.Select(v => (v.Type, v.Argument, v.CallIndex)).SequenceEqual(expected))
+            throw new InvalidDataException("Wrong SDK stack: " + site.Method);
     }
 
     private static string Getter(string owner) => $"{owner}.get_AttributeLists(this {owner})";

@@ -22,8 +22,8 @@ if (args is [var sourceRoot, "--sources", var project])
 }
 
 // Inspect trusted SDK files as data. Never load an input assembly or invoke target methods.
-if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope" or "--termination" or "--predicates" or "--heap" or "--heap-bindings" or "--heap-instances" or "--heap-getters" or "--heap-dispatch" or "--heap-prefix"]))
-    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope, --termination, --predicates, --heap, --heap-bindings, --heap-instances, --heap-getters, --heap-dispatch or --heap-prefix");
+if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope" or "--termination" or "--predicates" or "--heap" or "--heap-bindings" or "--heap-instances" or "--heap-getters" or "--heap-dispatch" or "--heap-prefix" or "--heap-sequence"]))
+    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope, --termination, --predicates, --heap, --heap-bindings, --heap-instances, --heap-getters, --heap-dispatch, --heap-prefix or --heap-sequence");
 var reuse = args is [_, "--reuse"] ? new Reanalysis() : null;
 var words = args is [_, "--words"] ? new WordCosts() : null;
 string sdk = Path.GetFullPath(args[0]);
@@ -36,9 +36,9 @@ string[] paths = [
     "NuGet.Protocol.dll", "Sdks/Microsoft.NET.Sdk/tools/net472/NuGet.Protocol.dll",
     "Newtonsoft.Json.dll", "Sdks/Microsoft.NET.Sdk/tools/net472/Newtonsoft.Json.dll",
 ];
-if (args is [_, "--heap-dispatch" or "--heap-prefix"])
+if (args is [_, "--heap-dispatch" or "--heap-prefix" or "--heap-sequence"])
 {
-    HeapDispatchScope.Report(sdk, paths, prefix: args[1] == "--heap-prefix");
+    HeapDispatchScope.Report(sdk, paths, prefix: args[1] == "--heap-prefix", sequence: args[1] == "--heap-sequence");
     return;
 }
 if (args is [_, "--heap" or "--heap-bindings" or "--heap-instances" or "--heap-getters"])
