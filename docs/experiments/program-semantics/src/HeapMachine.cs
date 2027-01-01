@@ -261,6 +261,15 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                     var x = Pop();
                     stack.Push(Concrete(x, y, step.Op));
                     break;
+                case HeapOp.Switch:
+                    var selector = Pop();
+                    if (selector.Expression.HasValue || selector.Pointer != null || !selector.Value.IsInteger)
+                        throw new Unsupported($"{site}: expected a concrete Int32 for switch");
+                    Guard(selector);
+                    var table = step.Targets!;
+                    int choice = selector.Value.Integer;
+                    if ((uint)choice < (uint)table.Length) pc = table[choice] - 1;
+                    break;
                 case HeapOp.BranchTrue or HeapOp.BranchFalse:
                     var test = Pop();
                     if (test.Expression.HasValue || test.Pointer != null)

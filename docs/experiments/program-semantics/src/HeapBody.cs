@@ -12,7 +12,7 @@ internal enum HeapOp
     Field, FieldAddress, StoreField, Static, StaticAddress, StoreStatic,
     Element, ElementAddress, StoreElement, Read, Write, Call, Return, Branch,
     Nop, Length, ArgumentAddress, LocalAddress, Equal, BranchTrue, BranchFalse, Recur, And, Or, Xor, GreaterUnsigned,
-    CastClass, IsInstance
+    CastClass, IsInstance, Switch
 }
 
 // An admitted constructor can only copy already evaluated arguments to its
@@ -26,7 +26,8 @@ internal enum HeapDispatch { Static, Checked, Direct }
 internal sealed record HeapInstruction(HeapOp Op, string Site, int Index = 0,
     string? Name = null, string? Type = null, string? Assembly = null, string[]? Parameters = null,
     HeapInitialization[]? Initializations = null, int? DefinitionToken = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HeapDispatch Dispatch = HeapDispatch.Static);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HeapDispatch Dispatch = HeapDispatch.Static,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int[]? Targets = null);
 
 // Each edge is checked in the defining compilation or image. A null
 // parent ends the local chain immediately below System.Object.
@@ -74,7 +75,8 @@ internal sealed record HeapBody(string Key, string Version, string[] Parameters,
             var op = b.Op == HeapOp.Recur ? HeapOp.Call : b.Op;
             if (a.Op != op || a.Dispatch != b.Dispatch || a.Site != b.Site || a.Index != b.Index || a.Name != b.Name ||
                 a.Type != b.Type || a.Assembly != b.Assembly || a.DefinitionToken != b.DefinitionToken ||
-                !Equal(a.Parameters, b.Parameters) || !Equal(a.Initializations, b.Initializations)) return false;
+                !Equal(a.Parameters, b.Parameters) || !Equal(a.Initializations, b.Initializations) ||
+                !Equal(a.Targets, b.Targets)) return false;
         }
         return true;
     }

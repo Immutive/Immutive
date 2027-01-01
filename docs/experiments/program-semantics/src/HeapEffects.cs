@@ -221,6 +221,15 @@ internal sealed class HeapRegions(HeapSummary root, AnalysisBudget budget)
             switch (op.Op)
             {
                 case HeapOp.Nop: break;
+                case HeapOp.Switch:
+                    Pop();
+                    foreach (int destination in op.Targets!)
+                    {
+                        budget.Charge();
+                        Join(frame, destination, stack);
+                    }
+                    // The default (including negative indices) falls through.
+                    break;
                 case HeapOp.Branch or HeapOp.BranchTrue or HeapOp.BranchFalse:
                     if ((uint)k >= body.Code.Length) throw new Unsupported("Invalid branch target");
                     live = op.Op != HeapOp.Branch;

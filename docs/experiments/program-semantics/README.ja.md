@@ -599,6 +599,31 @@ else Console.WriteLine(sequence.Reason);
 
 `SyntaxToken` の初期化成功を仮定すると、`IL_0002` で属性リスト、`IL_0008` で `break` のトークンを取得する実装が選ばれる。両方が戻れば、下から引数0、第1の結果、第2の結果が残る。[保証の範囲](heap.ja.md#正常復帰を仮定して呼出し列をたどる)は制御がそこまで進んだときの構造に限る。
 
+## 封印された型の実装と分岐表を調べる
+
+上の `session` と `ns` を使う。この例は内部ノードの実行時型を指定し、対応する `GetSlot` の本体を調べる。型初期化の前提は実行時の呼出し元で別に確認する。
+
+```csharp
+const string internalSyntax = ns + "InternalSyntax.";
+const string node = internalSyntax + "BreakStatementSyntax";
+const string selector = node + ".GetSlot(this " + node + ",int)";
+var slot = session.AnalyzeHeapOverrideAssumingInitializedTypes(selector);
+if (slot.Complete)
+{
+    foreach (var item in slot.RequiredInitializations) Console.WriteLine(item.TypeName);
+    var state = new HeapState().Object(1, node).Object(2, internalSyntax + "SyntaxToken")
+        .Field(1, "breakKeyword", HeapValue.Ref(2));
+    var selected = slot.Evaluate(state, HeapValue.Ref(1), HeapValue.Int(1));
+    var outside = slot.Evaluate(state, HeapValue.Ref(1), HeapValue.Int(-1));
+    Console.WriteLine($"{selected.Outcome} {selected.ReturnValue} {selected.Effects.Length}");
+    Console.WriteLine($"{outside.Outcome} {outside.ReturnValue} {outside.Effects.Length}");
+    Console.WriteLine(slot.AnalyzeEffects().NoExternalWrite);
+}
+else Console.WriteLine(slot.Reason);
+```
+
+指定した実装では、添字1なら `breakKeyword` を1回読み、格納された #2 を返す。−1なら欄を読まず null を返す。外部書込みなしの保証は入力例に依存しない。[この本体が選ばれる条件](heap.ja.md#封印された型の実装と分岐表を調べる)は、別のメソッドの呼出し位置ごとに確認する必要がある。
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。

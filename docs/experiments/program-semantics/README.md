@@ -599,6 +599,31 @@ else Console.WriteLine(sequence.Reason);
 
 Assuming prior initialization of `SyntaxToken`, `IL_0002` selects the attribute list getter and `IL_0008` selects the `break` token getter. Normal return from both leaves argument zero and then both call results on the stack. The [structural guarantee](heap.ja.md#正常復帰を仮定して呼出し列をたどる) is conditional on reaching each step.
 
+## Analyze a named override with a switch table
+
+Reuse `session` and `ns`. Specify the concrete internal node and inspect its `GetSlot` body. Check the reported initialization assumptions separately at the caller.
+
+```csharp
+const string internalSyntax = ns + "InternalSyntax.";
+const string node = internalSyntax + "BreakStatementSyntax";
+const string selector = node + ".GetSlot(this " + node + ",int)";
+var slot = session.AnalyzeHeapOverrideAssumingInitializedTypes(selector);
+if (slot.Complete)
+{
+    foreach (var item in slot.RequiredInitializations) Console.WriteLine(item.TypeName);
+    var state = new HeapState().Object(1, node).Object(2, internalSyntax + "SyntaxToken")
+        .Field(1, "breakKeyword", HeapValue.Ref(2));
+    var selected = slot.Evaluate(state, HeapValue.Ref(1), HeapValue.Int(1));
+    var outside = slot.Evaluate(state, HeapValue.Ref(1), HeapValue.Int(-1));
+    Console.WriteLine($"{selected.Outcome} {selected.ReturnValue} {selected.Effects.Length}");
+    Console.WriteLine($"{outside.Outcome} {outside.ReturnValue} {outside.Effects.Length}");
+    Console.WriteLine(slot.AnalyzeEffects().NoExternalWrite);
+}
+else Console.WriteLine(slot.Reason);
+```
+
+Index 1 reads `breakKeyword` once and returns #2. Index −1 returns null without reading a field. The absence of external writes holds independently of these input examples under the stated assumptions. Establish [which body is selected](heap.ja.md#封印された型の実装と分岐表を調べる) separately at each call site.
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.

@@ -10,12 +10,13 @@ internal sealed partial class IlModule
 {
     internal HeapBody? ResolveHeap(string key, CancellationToken token, bool external = false,
         string? initializedType = null, Action<int>? charge = null, bool requireInitializer = false,
-        HashSet<TypeInitialization>? prerequisites = null, IlModule? dependency = null, IlModule? primary = null)
+        HashSet<TypeInitialization>? prerequisites = null, IlModule? dependency = null, IlModule? primary = null,
+        bool overrideEntry = false)
     {
         token.ThrowIfCancellationRequested();
         using var pe = new PEReader(image);
         var md = pe.GetMetadataReader();
-        var selected = SelectHeap(md, key, token, charge);
+        var selected = SelectHeap(md, key, token, charge, overrideEntry);
         if (selected.IsNil) return null;
         CheckImplementation(md, key);
 
@@ -24,7 +25,7 @@ internal sealed partial class IlModule
             throw new Unsupported($"{key}: expected a type initializer on the selected IL entry");
         using var other = dependency == null ? null : new PEReader(dependency.image);
         return Reader(md, pe, token, initializedType, charge, prerequisites, dependency, other, primary)
-            .Read(selected, key, Version, external);
+            .Read(selected, key, Version, external, overrideEntry);
     }
 
     // Bind one supplied runtime class. This proves its upward chain only.
@@ -89,10 +90,10 @@ internal sealed partial class IlModule
         private readonly Dictionary<MethodDefinitionHandle, HeapInstruction> constructors = [];
         private const string BoolTemporary = "<bool temporary>";
 
-        internal HeapBody Read(MethodDefinitionHandle handle, string key, string version, bool external)
+        internal HeapBody Read(MethodDefinitionHandle handle, string key, string version, bool external, bool overrideEntry)
         {
             var method = md.GetMethodDefinition(handle);
-            var (name, parameters, result, instance) = Signature(handle, key);
+            var (name, parameters, result, instance) = Signature(handle, key, overrideEntry: overrideEntry);
             key = HeapKey.Format(name, parameters, instance);
             // At this point classes contains just the owner and the classes
             // exposed by the signature. Internal implementation types may be private.
@@ -337,7 +338,7 @@ internal sealed partial class IlModule
         }
 
         private (string Name, string[] Parameters, string Result, bool Instance) Signature(MethodDefinitionHandle handle, string site,
-            HashSet<Dependency>? structural = null, bool sequence = false)
+            HashSet<Dependency>? structural = null, bool sequence = false, bool overrideEntry = false)
         {
             var method = md.GetMethodDefinition(handle);
             string owner = Class(method.GetDeclaringType(), site);
@@ -347,13 +348,14 @@ internal sealed partial class IlModule
                 MethodImplAttributes.AggressiveInlining | MethodImplAttributes.AggressiveOptimization;
             bool instance = !method.Attributes.HasFlag(MethodAttributes.Static);
             if (method.RelativeVirtualAddress == 0 || method.GetGenericParameters().Count != 0 ||
-                (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.Abstract |
-                    MethodAttributes.PinvokeImpl)) != 0 ||
+                method.Attributes.HasFlag(MethodAttributes.Virtual) != overrideEntry ||
+                (method.Attributes & (MethodAttributes.Abstract | MethodAttributes.PinvokeImpl)) != 0 ||
                 method.Attributes.HasFlag(MethodAttributes.SpecialName) && !IsGetter(md, handle, token, charge) ||
                 (method.ImplAttributes & ~optimization) != 0 ||
                 HasAttribute(md, method.GetCustomAttributes(), "UnmanagedCallersOnlyAttribute") ||
                 HasAttribute(md, method.GetCustomAttributes(), "AsyncStateMachineAttribute"))
-                throw new Unsupported($"{site}: expected an ordinary nonvirtual managed method");
+                throw new Unsupported(overrideEntry ? $"{site}: invalid override body" :
+                    $"{site}: expected an ordinary nonvirtual managed method");
 
             var blob = md.GetBlobReader(method.Signature);
             if (blob.ReadSignatureHeader().RawValue != (instance ? 0x20 : 0) ||
@@ -507,6 +509,19 @@ internal sealed partial class IlModule
                 int value = il.ReadByte();
                 if (value == 0xfe) value = 0xfe00 | il.ReadByte();
                 var op = (ILOpCode)value;
+                if (op == ILOpCode.Switch)
+                {
+                    // ECMA-335 III, switch. All signed deltas share the same
+                    // origin, the instruction immediately after the table.
+                    int count = il.ReadInt32();
+                    if ((uint)count > il.RemainingBytes / 4) throw new Unsupported($"{site}: invalid switch size");
+                    charge?.Invoke(count);
+                    int end = checked(il.Offset + 4 * count);
+                    var targets = new int[count];
+                    for (int i = 0; i < count; i++) targets[i] = checked(end + il.ReadInt32());
+                    code.Add(new(HeapOp.Switch, site, Targets: targets));
+                    continue;
+                }
                 if (op.IsBranch())
                 {
                     int delta = op.GetBranchOperandSize() == 1 ? il.ReadSByte() : il.ReadInt32();
@@ -613,6 +628,16 @@ internal sealed partial class IlModule
             // Execution keeps the actual stack and charges each iteration.
             for (int i = 0; i < code.Count; i++)
             {
+                if (code[i] is { Op: HeapOp.Switch, Targets: { } table } dispatch)
+                {
+                    for (int j = 0; j < table.Length; j++)
+                    {
+                        if (!offsets.TryGetValue(table[j], out int destination) || BoolStore(code[destination]))
+                            throw new Unsupported($"{dispatch.Site}: invalid switch target");
+                        table[j] = destination;
+                    }
+                    continue;
+                }
                 if (code[i] is not { Op: HeapOp.Branch or HeapOp.BranchTrue or HeapOp.BranchFalse } branch) continue;
                 if (!offsets.TryGetValue(branch.Index, out int target) || BoolStore(code[target]))
                     throw new Unsupported($"{branch.Site}: invalid branch target");
