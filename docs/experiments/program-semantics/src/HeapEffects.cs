@@ -240,6 +240,11 @@ internal sealed class HeapRegions(HeapSummary root, AnalysisBudget budget)
                 case HeapOp.Dup:
                     var top = Pop(); stack.Push(top); stack.Push(top); break;
                 case HeapOp.Pop: Pop(); break;
+                // Success preserves the identity. A failed isinst adds no
+                // points. A throwing cast contributes no continuation, but
+                // keep the possible successful path for this may analysis.
+                case HeapOp.CastClass or HeapOp.IsInstance:
+                    stack.Push(Pop()); break;
                 case HeapOp.Not: Pop(); stack.Push(new(0)); break;
                 case HeapOp.Null or HeapOp.Constant: stack.Push(new(0)); break;
                 case HeapOp.Add or HeapOp.AddChecked or HeapOp.Sub or HeapOp.SubChecked or HeapOp.Less

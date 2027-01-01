@@ -336,6 +336,35 @@ Console.WriteLine(errors.AnalyzeEffects().NoExternalWrite); // Proved
 
 Select one exact runtime class for non-null receivers in an IL-only session. A different class gives an unknown result. A null invocation throws in the model. Supply enum values extended according to storage width and signedness. Boolean values are 0 or 1. Whether the object can be constructed in this state is a separate question. [Assumptions and checks (Japanese)](heap.ja.md#具体的な受け手とビットの読取り)
 
+## Follow reference conversions
+
+Use the same SDK implementation image to analyze a method that unwraps a chain of conversions. Ask about external writes and escape before choosing an input. Then supply a concrete heap with one conversion to identify the returned reference.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: image);
+const string collection = "Microsoft.CodeAnalysis.CSharp.BoundCollectionExpression";
+const string conversion = "Microsoft.CodeAnalysis.CSharp.BoundConversion";
+var unwrap = il.AnalyzeHeap($"{collection}.GetUnconvertedCollectionCreation(this {collection})");
+if (!unwrap.Complete) { Console.WriteLine(unwrap.Reason); return; }
+
+var effects = unwrap.AnalyzeEffects();
+Console.WriteLine(effects.NoExternalWrite); // Proved
+Console.WriteLine(effects.NoEscape); // Proved
+
+const string first = "<CollectionCreation>k__BackingField";
+const string next = "<Operand>k__BackingField";
+var state = new HeapState().Object(1, collection).Object(2, conversion)
+    .Field(1, first, Ref(2)).Field(2, next, Ref(1));
+var result = unwrap.Evaluate(state, Ref(1));
+Console.WriteLine(result.ReturnValue); // #1
+Console.WriteLine(result.ReturnDependencies.Single().Name); // <Operand>k__BackingField
+```
+
+For supported classes in one image, an incompatible non-null reference produces null with `isinst` and an InvalidCastException with `castclass`. Both preserve null. Missing class evidence yields an unknown result. The effect guarantees alone do not establish termination. [Cost and checks (Japanese)](heap.ja.md#参照変換と作用)
+
 ## Inspect a heap update that survives an exception
 
 When the second argument is null, the first box still holds the incremented value. Use a separate compilation containing these declarations. The example assumes valid, fixed bindings, ordinary fields, sequential execution and sufficient resources.

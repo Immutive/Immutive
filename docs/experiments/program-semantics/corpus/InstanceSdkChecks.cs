@@ -6,6 +6,8 @@ using static Immutive.SemanticsAnalysis.HeapValue;
 // These expectations come from the corresponding FieldDefs and IL, without loading the images.
 internal static class InstanceSdkChecks
 {
+    private const string Collection = "Microsoft.CodeAnalysis.CSharp.BoundCollectionExpression";
+    private const string Conversion = "Microsoft.CodeAnalysis.CSharp.BoundConversion";
     private const string Pattern = "Microsoft.CodeAnalysis.CSharp.BoundBinaryPattern";
     private const string Literal = "Microsoft.CodeAnalysis.CSharp.BoundDefaultLiteral";
     private const string Stream = "Microsoft.DiaSymReader.ComMemoryStream";
@@ -17,6 +19,35 @@ internal static class InstanceSdkChecks
     {
         switch (summary.Method)
         {
+            case Collection + ".GetUnconvertedCollectionCreation(this " + Collection + ")":
+            case Collection + ".Validate(this " + Collection + ")":
+            {
+                // 06000EBE follows BoundConversion.Operand until the reference
+                // no longer denotes a conversion. 06000EC0 also reads 0400050F.
+                bool validate = summary.DefinitionToken == 0x06000EC0;
+                Require(summary.DefinitionToken == 0x06000EBE || validate);
+                const string creation = "<CollectionCreation>k__BackingField";
+                const string operand = "<Operand>k__BackingField";
+                const string placeholder = "<CollectionBuilderElementsPlaceholder>k__BackingField";
+                var chain = new HeapState().Object(1, Collection).Object(2, Conversion).Object(3, Conversion)
+                    .Field(2, operand, Ref(3)).Field(3, operand, Ref(1)).Field(1, placeholder, Null);
+                foreach (var initial in new[] { Null, Ref(1), Ref(2), Ref(3) })
+                {
+                    var expected = new List<HeapLocation> { Field(1, creation) };
+                    if (initial == Ref(2)) expected.Add(Field(2, operand));
+                    if (initial == Ref(2) || initial == Ref(3)) expected.Add(Field(3, operand));
+                    var result = summary.Evaluate(chain.Field(1, creation, initial), Ref(1));
+                    var last = expected[^1];
+                    if (validate) expected.Add(Field(1, placeholder));
+                    Require(result is { Outcome: HeapOutcome.Returned, Allocated.IsEmpty: true } &&
+                        result.Effects.All(e => e.External && !e.Write) &&
+                        result.Effects.Select(e => e.Location).SequenceEqual(expected) &&
+                        (validate ? result.ReturnValue == null && result.ReturnDependencies.IsEmpty :
+                            result.ReturnValue == (initial == Null ? Null : Ref(1)) &&
+                            result.ReturnDependencies.SequenceEqual([last])));
+                }
+                return true;
+            }
             case Pattern + ".Validate(this " + Pattern + ")":
                 // 02289A0E0006262A calls get_Disjunction then pops the result.
                 // The getter reads Boolean FieldDef 040004FB (027BFB0400042A).

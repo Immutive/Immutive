@@ -364,6 +364,60 @@ done
 
 全1,286件が命令のオペランドにメソッド参照を含む。これは入口で型を解決できた場合の完了件数を示さない。例えば LanguageParser.GetOldParent（06005710）から CSharpSyntaxNode.get_Parent（0600353A）を呼ぶ。後者の `0228FD03000A74720200022A` には MemberRef 0A0003FD の呼出しと castclass がある。対になる実装画像 Microsoft.CodeAnalysis.dll の SyntaxNode.get_Parent（06001BE1）はフィールド 04000BF1 を読む。今後、両画像の同一性と宣言・呼出し規約を確認し、親が null、互換型、非互換型、型情報不足の場合を区別する必要がある。
 
+## 参照変換と作用
+
+[ECMA-335](https://ecma-international.org/publications-and-standards/standards/ecma-335/) III の castclass と isinst のうち、信頼した実装 IL 内のローカルな通常のクラスを対象とする。型引数、ボックス化、インターフェース、他画像の型、配列を変換先とする操作は対象外。実行時型、基底型、変換先を同じ実装画像から検査し、対象の型初期化に関する前提も伝播する。C# のユーザー定義変換をこの規則に置き換えない。
+
+|変換の入力|isinst|castclass|
+|---|---|---|
+|null|null|null|
+|同型または派生型|同じ参照|同じ参照|
+|基底型を Object 直下まで調べて非互換|入力に依存する null|直前までの作用を残して InvalidCastException|
+|必要な型の情報が不足|未確認|未確認|
+
+変換自体は物体やセルを変更しない。結果のデータ依存を引き継ぎ、castclass は成否を決める入力も制御依存に残す。固定した実行時型の基底列をたどる費用はその深さに比例する。抽象ヒープでは、入力が指し得る領域の集合をそのまま出力候補にする。成功時は同一の領域、null は空集合、例外時は通常の後続状態を作らないので、この写像は全ての通常の結果を被覆し、包含順で単調。過大近似では例外後に実行できない後続の作用も残り得る。型の適合や作用の存在は証明しない。
+
+[独立検査](checks/HeapCastChecks.cs)で同名の別クラス、別名、継承、失敗前の書込み、null に続く逆参照、初期化、編集時の基底型の変更を確認した。変換で参照の候補集合を空にする変異を加えると、変換先だけから可能な読取りの検査で失敗した。
+
+### 入口の再測定
+
+[選定時](https://github.com/Immutive/Immutive/issues/626#issuecomment-8281604328)の remaining 行で、最初の停止が isinst または castclass のものを画像と MethodDef で照合した。静的24件のうち8件が初期化の仮定付きで、インスタンス26件のうち2件が既定で完了。全10件で外部書込みと流出を排除できた。読取りなしは全て未確認。残る40件のうち13件は通常の非仮想メソッドの要件、8件はコンストラクター、7件はヒープ型で止まる。検査順に依存する最初の理由のみを数えた。
+
+|固定した7画像|既定の完了|うち ret のみ|初期化を仮定して追加|うち ret のみ|うち複数型の前提|追加分で外部書込みなし|
+|---|---:|---:|---:|---:|---:|---:|
+|静的766件|8|5|17|5|6|15|
+|インスタンス2,973件|33|21|18|3|5|8|
+
+静的17件には入口の宣言型だけを仮定して完了する7件も含む。[静的8件の11入力](corpus/ConditionalSdkChecks.cs)で Binder、判定木の入力、関数型へのフォールバックを照合。[インスタンス2件の8入力](corpus/InstanceSdkChecks.cs)では変換を0～2個たどるときの最終参照と読取り順を検査した。これらは型を満たす試験状態で、実際の構築可能性は別途必要となる。
+
+### 同じ要約に対する費用
+
+[日英の利用例](README.ja.md#参照変換をたどる) の GetUnconvertedCollectionCreation（06000EBE）で、入力を指定しない作用解析は Work 102。次に長さ n の BoundConversion の列の終端を受け手と同じ物体にした。`Evaluate` が完了する最小の WorkLimit は次のとおり。翻訳後の論理的な作業量で、実時間や他のメソッドに対する見積もりではない。
+
+|n|0|1|2|8|32|128|512|2,048|
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+|最小の WorkLimit|32|51|70|184|640|2,464|9,760|38,944|
+
+外部書込みを排除したいだけなら、全入力に対する作用の保証で止められる。どの物体を返すかには追加の情報が要る。n が128の場合、2,000単位では未確認、50,000単位で返り値と129回の読取りを得た。自己参照を持つ変換で2,000単位を使い切った場合は未確認のままにする。使用例の直後に以下を加えて追試できる。
+
+```csharp
+Console.WriteLine(effects.Work);
+foreach (var length in new[]{0,1,2,8,32,128,512,2048})
+{
+    var chain = new HeapState().Object(1,collection);
+    for(int i=2; i<=length+1; ++i)
+        chain = chain.Object(i,conversion).Field(i,next,Ref(i-1));
+    chain=chain.Field(1,first,Ref(length+1));
+    HeapResult Eval(int work) => unwrap.Evaluate(chain,[Ref(1)],new(WorkLimit:work));
+    int lo=0,hi=100000;
+    while(hi-lo>1){ int mid=(lo+hi)/2; if(Eval(mid).Complete) hi=mid; else lo=mid; }
+    var r=Eval(hi);
+    if(r.ReturnValue!=Ref(1) || r.Effects.Length!=length+1 || Eval(lo).Outcome!=HeapOutcome.Unknown) throw new Exception();
+    Console.WriteLine($"{length} {hi} {Eval(2000).Outcome} {Eval(50000).Outcome}");
+}
+Console.WriteLine(unwrap.Evaluate(state.Field(2,next,Ref(2)),[Ref(1)],new(WorkLimit:2000)).Outcome);
+```
+
 ## 独立検査と再現
 
 [HeapReuseChecks](checks/HeapReuseChecks.cs)、[HeapEffectChecks](checks/HeapEffectChecks.cs)、[HeapForChecks](checks/HeapForChecks.cs) を、検査用の一時コピーで次の変更を一つずつ有効にして実行した。変更なしでは成功し、7個の変異は全て対応する検査が検出した。これらの誤りへの感度を確認するもので、健全性全体の証明にはならない。
