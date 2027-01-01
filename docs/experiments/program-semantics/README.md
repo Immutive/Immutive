@@ -293,7 +293,32 @@ foreach (var access in result.Effects)
     Console.WriteLine(access.Location.Name);  // Parent.Value, Value
 ```
 
-Use simple names for fields declared on the runtime type. Always qualify inherited fields with the full declaring type, even without hiding. A point evaluation can use derived classes checked in the linked summary, with non-generic inheritance local to one compilation or one image. Parameterless nonvirtual instance getters use their actual bodies. Source analysis does not invent storage for auto-properties. Derived construction and inheritance across images are unsupported. [Assumptions and checks](heap.ja.md#継承と非仮想プロパティ)
+Use simple names for fields declared on the runtime type. Always qualify inherited fields with the full declaring type, even without hiding. A point evaluation can use derived classes checked in the linked summary, with non-generic inheritance. Parameterless nonvirtual instance getters use their actual bodies. Source analysis does not invent storage for auto-properties. Constructing derived objects remains unsupported. [Assumptions and checks](heap.ja.md#継承と非仮想プロパティ)
+
+## Read an inherited field across two implementation DLLs
+
+Use the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` and `Microsoft.CodeAnalysis.dll` as `csharp` and `common`. Ask whether getting a syntax node's parent can write external state. Then identify the returned object and the field it came from.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: csharp, heapDependency: common);
+const string owner = "Microsoft.CodeAnalysis.CSharp.CSharpSyntaxNode";
+const string block = "Microsoft.CodeAnalysis.CSharp.Syntax.BlockSyntax";
+var parent = il.AnalyzeHeapOn($"{owner}.get_Parent(this {owner})", block);
+if (!parent.Complete) { Console.WriteLine(parent.Reason); return; }
+
+Console.WriteLine(parent.AnalyzeEffects().NoExternalWrite); // Proved
+var state = new HeapState().Object(1, block).Object(2, block)
+    .Field(1, "Microsoft.CodeAnalysis.SyntaxNode._parent", Ref(2));
+var r = parent.Evaluate(state, Ref(1));
+if (r.Outcome != HeapOutcome.Returned) { Console.WriteLine(r.Outcome); return; }
+Console.WriteLine(r.ReturnValue == Ref(2)); // True
+Console.WriteLine(r.ReturnDependencies[0].Name); // Microsoft.CodeAnalysis.SyntaxNode._parent
+```
+
+The IL session checks the public base class and the public nonvirtual getter in the second image. No search of the host or execution of the target is involved. A missing implementation, ambiguous class name or incompatible signature leaves this query unresolved. Pass both images again to `Update`. Replacing either invalidates the linked IL summaries. [Assumptions and SDK results](heap.ja.md#別の実装画像を結合する)
 
 ## Inspect initialization premises across calls
 

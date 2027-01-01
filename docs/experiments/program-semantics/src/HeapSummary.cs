@@ -11,7 +11,8 @@ public enum HeapModel { CSharp, ImplementationIL, Mixed }
 public sealed partial class HeapSummary : ISemanticSummary
 {
     public const string Assumptions = Summary.Assumptions +
-        " Trusted, verifiable Roslyn IL when present. Sequential execution, valid typed heap and fixed runtime types, ordinary non-overlapping fields," +
+        " Trusted, mutually compatible and verifiable Roslyn images under exact assembly binding when present." +
+        " Sequential execution, valid typed heap and fixed runtime types, ordinary non-overlapping fields," +
         " no reflection, finalization or resource failures. C# checks assignment destinations before RHS." +
         " C# allocates class instances before constructor arguments. IL checks and allocates at each instruction." +
         " Instance entries check the receiver after argument evaluation. Only nonvirtual targets are supported." +
@@ -86,7 +87,6 @@ public sealed partial class HeapSummary : ISemanticSummary
             RuntimeReceiverType = receiver[0].Name;
             dependencies.Add(new(RuntimeReceiverType, implementationVersion!, EvidenceKind.ImplementationType));
         }
-        Dependencies = [.. dependencies];
 
         var schema = ImmutableDictionary.CreateBuilder<string, HeapClass>();
         void Include(HeapClass type)
@@ -94,6 +94,8 @@ public sealed partial class HeapSummary : ISemanticSummary
             charge(1);
             if (schema.TryGetValue(type.Name, out var prior) && prior != type)
                 throw new Unsupported($"Conflicting class declarations for {type.Name}");
+            if (type.ImportedVersion != null)
+                dependencies.Add(new(type.Name, type.ImportedVersion, EvidenceKind.ImplementationType));
             schema[type.Name] = type;
         }
         if (receiver != null)
@@ -103,6 +105,7 @@ public sealed partial class HeapSummary : ISemanticSummary
         foreach (var child in calls.Values)
             foreach (var type in child.Classes.Values) Include(type);
         Classes = schema.ToImmutable();
+        Dependencies = [.. dependencies];
     }
 
     public HeapResult Evaluate(HeapState state, params HeapValue[] arguments) =>
@@ -115,7 +118,7 @@ public sealed partial class HeapSummary : ISemanticSummary
 
 public sealed partial class AnalysisSession
 {
-    private readonly record struct HeapLookup(string Method, bool IL, string? Initialized, bool Collect);
+    private readonly record struct HeapLookup(string Method, bool IL, string? Initialized, bool Collect, bool InDependency);
     private readonly Dictionary<HeapLookup, HeapSummary> heaps = [];
     private readonly Dictionary<HeapLookup, HeapSummary> previousHeaps = [];
 
@@ -123,7 +126,8 @@ public sealed partial class AnalysisSession
     // introduced source type. A purely local source closure needs no image.
     private void CarryHeaps(AnalysisSession next, bool sameSource)
     {
-        bool sameImage = ReferenceEquals(module, next.module);
+        bool sameImage = ReferenceEquals(module, next.module) &&
+            ReferenceEquals(heapDependency, next.heapDependency);
         var destination = sameSource ? next.heaps : next.previousHeaps;
         foreach (var pair in heaps)
             if (sameImage || pair.Value.Model == HeapModel.CSharp)
@@ -191,10 +195,11 @@ public sealed partial class AnalysisSession
         var active = new HashSet<HeapLookup>();
         TypeInitialization? assumption = null;
 
-        HeapSummary Visit(string key, bool il, bool external = false)
+        HeapSummary Visit(string key, bool il, bool external = false, bool inDependency = false)
         {
             Charge(1);
-            var request = new HeapLookup(key, il, assumption?.TypeName, collect);
+            var image = inDependency ? heapDependency : module;
+            var request = new HeapLookup(key, il, assumption?.TypeName, collect, inDependency);
             // A cached internal IL call does not establish public accessibility.
             if (!external && heaps.TryGetValue(heapAliases.GetValueOrDefault(request, request), out var cached))
             {
@@ -202,9 +207,11 @@ public sealed partial class AnalysisSession
                 return cached;
             }
             if (active.Count >= 64) throw new Unsupported($"Call depth limit at {key}");
-            HashSet<string>? local = collect ? new(StringComparer.Ordinal) : null;
-            var body = (il ? module?.ResolveHeap(key, cancellationToken, external, assumption?.TypeName, Charge,
-                    requireInitializer: afterInitialization && active.Count == 0, prerequisites: local) :
+            HashSet<TypeInitialization>? local = collect ? [] : null;
+            var body = (il ? image?.ResolveHeap(key, cancellationToken, external,
+                    inDependency ? null : assumption?.TypeName, Charge,
+                    requireInitializer: afterInitialization && active.Count == 0, prerequisites: local,
+                    dependency: inDependency ? null : heapDependency, primary: inDependency ? module : null) :
                 source?.ResolveHeap(key, module?.Identity, cancellationToken, Charge))
                 ?? throw new Unsupported(il && moduleError != null ? moduleError : $"Missing implementation: {key}");
             var binding = request with { Method = body.Key };
@@ -251,7 +258,9 @@ public sealed partial class AnalysisSession
                 var call = body.Code[i];
                 if (call.Op != HeapOp.Call) continue;
                 bool remote = call.Assembly != null;
-                if (remote && module?.Identity != call.Assembly)
+                // The source boundary has its own accessibility rules. A MemberRef
+                // from IL was checked in the referring reader before cache lookup.
+                if (remote && (inDependency || (il ? heapDependency : module)?.Identity != call.Assembly))
                     throw new Unsupported($"Unresolved assembly at {call.Site}");
                 bool instance = call.Dispatch != HeapDispatch.Static;
                 string target = HeapKey.Format(call.Name!, call.Parameters!, instance);
@@ -264,7 +273,8 @@ public sealed partial class AnalysisSession
                     body.Code[i] = call with { Op = HeapOp.Recur };
                     continue;
                 }
-                var child = Visit(target, il || remote, remote);
+                var child = Visit(target, il || remote, external: !il && remote,
+                    inDependency: inDependency || il && remote);
                 if (il && child.DefinitionToken != call.DefinitionToken)
                     throw new Unsupported($"Changed target definition at {call.Site}");
                 if (child.IsInstance != instance || child.Body!.Result != call.Type || !child.Parameters.SequenceEqual(call.Parameters!))
@@ -276,9 +286,8 @@ public sealed partial class AnalysisSession
             // changes. Reuse the linked summary only with identical children.
             bool reuse = sameBody && calls.Count == prior!.Calls.Count &&
                 calls.All(pair => ReferenceEquals(prior.Calls.GetValueOrDefault(pair.Key), pair.Value));
-            IEnumerable<TypeInitialization> premises = local != null
-                ? local.Select(name => new TypeInitialization(module!.Identity, name, module.Version))
-                : assumption == null ? [] : [assumption];
+            IEnumerable<TypeInitialization> premises = local != null ? local :
+                assumption == null || inDependency ? [] : [assumption];
             var result = reuse ? prior! : new HeapSummary(body, il, calls, options, premises, module?.Version, Charge);
             Charge(0);
             previousHeaps.Remove(binding);
@@ -292,6 +301,9 @@ public sealed partial class AnalysisSession
         try
         {
             Charge(0);
+            if (heapDependencyError != null) throw new Unsupported(heapDependencyError);
+            if (heapDependency != null && (source != null || module == null || module.Identity == heapDependency.Identity))
+                throw new Unsupported("Expected two distinct implementation images in an IL-only session");
             if (collect && (source != null || module == null))
                 throw new Unsupported("Expected an IL-only session for type initialization assumptions");
             if (afterInitialization)
@@ -306,7 +318,7 @@ public sealed partial class AnalysisSession
             if (receiverType != null)
             {
                 if (!entry.IsInstance) throw new Unsupported("Expected an instance method");
-                var chain = module!.ResolveHeapReceiver(receiverType, cancellationToken, Charge);
+                var chain = module!.ResolveHeapReceiver(receiverType, cancellationToken, Charge, heapDependency);
                 if (!chain.Any(t => t.Name == entry.Parameters[0]))
                     throw new Unsupported($"Receiver {receiverType} does not inherit {entry.Parameters[0]}");
                 // Keep the linked transformer in the cache free of restrictions

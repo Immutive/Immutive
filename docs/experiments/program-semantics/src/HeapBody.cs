@@ -30,7 +30,8 @@ internal sealed record HeapInstruction(HeapOp Op, string Site, int Index = 0,
 
 // Each edge is checked in the defining compilation or image. A null
 // parent ends the local chain immediately below System.Object.
-internal sealed record HeapClass(string Name, string? Parent, bool Abstract);
+internal sealed record HeapClass(string Name, string? Parent, bool Abstract,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ImportedVersion = null);
 
 internal sealed record HeapBody(string Key, string Version, string[] Parameters,
     string Result, int Locals, HeapInstruction[] Code, string[]? DeclaredTypes = null, int? DefinitionToken = null,

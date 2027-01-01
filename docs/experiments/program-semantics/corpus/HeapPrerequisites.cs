@@ -6,7 +6,7 @@ internal sealed class HeapPrerequisites
 {
     private int attempted, complete, empty, multiple, singleEntry, replays;
 
-    internal void Check(AnalysisSession session, string path, int token, string version,
+    internal HeapSummary Check(AnalysisSession session, string path, int token, string version,
         string selector, string il, bool entryOnly)
     {
         attempted++;
@@ -15,7 +15,7 @@ internal sealed class HeapPrerequisites
         {
             if (entryOnly) throw new InvalidOperationException("Lost entry-only translation: " + selector);
             Console.Error.WriteLine($"remaining\t{path}\t{token:X8}\t{linked.Reason}");
-            return;
+            return linked;
         }
 
         var types = linked.RequiredInitializations;
@@ -33,6 +33,7 @@ internal sealed class HeapPrerequisites
         Console.Error.WriteLine($"premises\t{path}\t{token:X8}\t{selector}\t{types.Length}\t" +
             $"{effects.NoExternalRead}\t{effects.NoExternalWrite}\t{effects.NoEscape}\t" +
             string.Join(",", types.Select(t => t.TypeName)));
+        return linked;
     }
 
     internal void Report(bool instances)

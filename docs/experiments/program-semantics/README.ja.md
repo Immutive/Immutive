@@ -293,7 +293,32 @@ foreach (var access in result.Effects)
     Console.WriteLine(access.Location.Name);  // Parent.Value, Value
 ```
 
-実行時型自身の宣言は単純名、継承したフィールドは隠蔽の有無にかかわらず名前空間を含む宣言型とフィールド名を使う。同じソース内または同じ実装画像内の非総称クラスの継承を扱う。点評価で使用できる派生型は結合した要約で検査した型に限る。引数のない非仮想インスタンス getter は実際の本体を解析する。自動プロパティの暗黙の格納場所を C# で補わない。派生型の構築や DLL 境界の継承は未対応。[前提と検査](heap.ja.md#継承と非仮想プロパティ)
+実行時型自身の宣言は単純名、継承したフィールドは隠蔽の有無にかかわらず名前空間を含む宣言型とフィールド名を使う。非総称クラスの継承を扱う。点評価で使用できる派生型は結合した要約で検査した型に限る。引数のない非仮想インスタンス getter は実際の本体を解析する。自動プロパティの暗黙の格納場所を C# で補わない。派生型の構築は未対応。[前提と検査](heap.ja.md#継承と非仮想プロパティ)
+
+## 別の実装 DLL から継承したフィールドを読む
+
+SDK 10.0.405 の `DotnetTools/dotnet-format` にある `Microsoft.CodeAnalysis.CSharp.dll` と `Microsoft.CodeAnalysis.dll` のバイト列を順に `csharp` と `common` に渡す。構文ノードの親を取得するとき、外部の状態を書き換える可能性を調べる。次に、返る物体と読み出し元を特定する。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: csharp, heapDependency: common);
+const string owner = "Microsoft.CodeAnalysis.CSharp.CSharpSyntaxNode";
+const string block = "Microsoft.CodeAnalysis.CSharp.Syntax.BlockSyntax";
+var parent = il.AnalyzeHeapOn($"{owner}.get_Parent(this {owner})", block);
+if (!parent.Complete) { Console.WriteLine(parent.Reason); return; }
+
+Console.WriteLine(parent.AnalyzeEffects().NoExternalWrite); // Proved
+var state = new HeapState().Object(1, block).Object(2, block)
+    .Field(1, "Microsoft.CodeAnalysis.SyntaxNode._parent", Ref(2));
+var r = parent.Evaluate(state, Ref(1));
+if (r.Outcome != HeapOutcome.Returned) { Console.WriteLine(r.Outcome); return; }
+Console.WriteLine(r.ReturnValue == Ref(2)); // True
+Console.WriteLine(r.ReturnDependencies[0].Name); // Microsoft.CodeAnalysis.SyntaxNode._parent
+```
+
+IL 解析が依存先の公開基底型と公開の非仮想 getter を照合する。ホストの DLL を探索せず、対象を実行しない。依存先の欠落、型名の衝突、署名の不一致があればこの問いは未確認になる。`Update` でも両方の画像を指定する。片方が変わると結合した IL 要約は失効する。[成立条件と SDK の検証](heap.ja.md#別の実装画像を結合する)
 
 ## 呼出し先までの初期化の前提を調べる
 

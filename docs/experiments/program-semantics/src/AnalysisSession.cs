@@ -27,12 +27,14 @@ public interface ISemanticSummary
     ImmutableArray<Dependency> Dependencies { get; }
 }
 
-/// <summary>Single-consumer analysis of a fixed compilation and/or a single implementation image.</summary>
+/// <summary>Single-consumer analysis of a fixed compilation or implementation snapshot.</summary>
 public sealed partial class AnalysisSession
 {
     private readonly Source? source;
     private readonly IlModule? module;
     private readonly string? moduleError;
+    private readonly IlModule? heapDependency;
+    private readonly string? heapDependencyError;
     private readonly AnalysisOptions options;
     private enum Shape { Int32, Words, Predicate }
     private readonly Dictionary<(string Key, bool IL, Shape Format), Body> bodies = [];
@@ -57,32 +59,42 @@ public sealed partial class AnalysisSession
         words.Count + previousWords.Count + termination.Count + previousTermination.Count +
         predicates.Count + previousPredicates.Count + heaps.Count + previousHeaps.Count;
 
-    public AnalysisSession(CSharpCompilation? source = null, byte[]? implementation = null, AnalysisOptions? options = null)
-        : this(source, implementation, options, null) { }
+    /// <param name="source">Optional source compilation.</param>
+    /// <param name="implementation">Primary IL image, also used by mixed source queries.</param>
+    /// <param name="options">Default resource bounds and contracts.</param>
+    /// <param name="heapDependency">Optional second implementation for IL-only heap queries.
+    /// No other assembly is located or loaded. Both images are copied.</param>
+    public AnalysisSession(CSharpCompilation? source = null, byte[]? implementation = null, AnalysisOptions? options = null,
+        byte[]? heapDependency = null) : this(source, implementation, options, heapDependency, null) { }
 
-    private AnalysisSession(CSharpCompilation? source, byte[]? implementation, AnalysisOptions? options, IlModule? previousImage)
+    private AnalysisSession(CSharpCompilation? source, byte[]? implementation, AnalysisOptions? options,
+        byte[]? dependency, AnalysisSession? previousSession)
     {
         this.options = options ?? AnalysisOptions.Offline;
         this.source = source == null ? null : new Source(source);
-        if (implementation != null)
+        (module, moduleError) = Snapshot(implementation, previousSession?.module);
+        (heapDependency, heapDependencyError) = Snapshot(dependency, previousSession?.heapDependency);
+    }
+
+    private static (IlModule? Image, string? Error) Snapshot(byte[]? bytes, IlModule? prior)
+    {
+        if (bytes == null) return (null, null);
+        try
         {
-            try
-            {
-                module = previousImage != null && previousImage.Matches(implementation)
-                    ? previousImage : new IlModule(implementation);
-            }
-            catch (Exception ex) when (ex is BadImageFormatException or Unsupported or ArgumentException)
-            {
-                moduleError = ex.Message;
-            }
+            return (prior != null && prior.Matches(bytes) ? prior : new IlModule(bytes), null);
+        }
+        catch (Exception ex) when (ex is BadImageFormatException or Unsupported or ArgumentException)
+        {
+            return (null, ex.Message);
         }
     }
 
-    /// <summary>Replace the complete input snapshot. Omitted images are removed. Revalidate on demand.</summary>
+    /// <summary>Replace the complete input snapshot. Omitted images, including the optional
+    /// heap dependency, are removed. Revalidate on demand.</summary>
     public AnalysisSession Update(CSharpCompilation? source = null, byte[]? implementation = null,
-        AnalysisOptions? options = null)
+        AnalysisOptions? options = null, byte[]? heapDependency = null)
     {
-        var next = new AnalysisSession(source, implementation, options ?? this.options, module);
+        var next = new AnalysisSession(source, implementation, options ?? this.options, heapDependency, this);
         if (next.options == this.options)
         {
             CarryHeaps(next, this.source?.IsSnapshot(source) ?? source == null);
