@@ -13,6 +13,7 @@ public sealed partial class HeapSummary : ISemanticSummary
 {
     public const string Assumptions = Summary.Assumptions +
         " Trusted, mutually compatible and verifiable Roslyn images under exact assembly binding when present." +
+        " Standard platform semantics under full trust, including unrestricted entry to each modeled body." +
         " Sequential execution, valid typed heap and fixed runtime types, ordinary non-overlapping fields," +
         " no reflection, finalization or resource failures. C# checks assignment destinations before RHS." +
         " C# allocates class instances before constructor arguments. IL checks and allocates at each instruction." +

@@ -138,8 +138,13 @@ internal sealed partial class IlModule
             var assembly = md.GetAssemblyReference((AssemblyReferenceHandle)type.ResolutionScope);
             if (!assembly.Culture.IsNil || (assembly.Flags &
                 (AssemblyFlags.PublicKey | AssemblyFlags.ContentTypeMask | AssemblyFlags.Retargetable)) != 0) return false;
-            return (md.GetString(assembly.Name), Convert.ToHexStringLower(md.GetBlobBytes(assembly.PublicKeyOrToken))) is
-                ("System.Private.CoreLib", "7cec85d7bea7798e") or ("System.Runtime", "b03f5f7f11d50a3a");
+            var identity = (md.GetString(assembly.Name), Convert.ToHexStringLower(md.GetBlobBytes(assembly.PublicKeyOrToken)));
+            // Only the CLI primitives already modeled here. This does not
+            // import framework methods, grant friend access or unify runtimes.
+            if (identity == ("mscorlib", "b77a5c561934e089"))
+                return ns == "System" && name is ("Object" or "Enum" or "Int32") &&
+                    assembly.Flags == 0 && assembly.Version == new Version(4, 0, 0, 0);
+            return identity is ("System.Private.CoreLib", "7cec85d7bea7798e") or ("System.Runtime", "b03f5f7f11d50a3a");
         }
 
         private bool ClassShape(TypeDefinition type, string name) =>
