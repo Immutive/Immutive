@@ -5,6 +5,22 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
+if (args is [var sources, "--mathnet", var references])
+{
+    OssSurvey.RunMathNet(sources, references);
+    return;
+}
+if (args is [var root, "--sources"])
+{
+    OssSurvey.Run(root);
+    return;
+}
+if (args is [var sourceRoot, "--sources", var project])
+{
+    OssSurvey.Run(sourceRoot, project);
+    return;
+}
+
 // Inspect trusted SDK files as data. Never load an input assembly or invoke target methods.
 if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope" or "--termination" or "--predicates" or "--heap" or "--heap-bindings"]))
     throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope, --termination, --predicates, --heap or --heap-bindings");

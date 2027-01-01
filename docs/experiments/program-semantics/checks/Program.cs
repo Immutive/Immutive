@@ -108,6 +108,7 @@ HeapConstructorChecks.Run();
 HeapConstructorBindingChecks.Run();
 HeapSignatureChecks.Run();
 HeapSchemaChecks.Run();
+HeapEffectChecks.Run();
 HeapQuantifierChecks.Run();
 HeapComparisonChecks.Run();
 HeapFreshConditionChecks.Run();

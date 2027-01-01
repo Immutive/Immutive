@@ -276,6 +276,21 @@ Use a positive ID per object, including shared children and cycles. Declare obje
 
 `Model` distinguishes the C# specification reading, implementation IL and mixed calls. In `a.Value = checked(b.Value + 1)` with null `a` and maximal `b.Value`, the C# model fails on the destination. The tested IL overflows first. The supported fragment covers ordinary static methods, direct calls, plain classes, static and instance fields, zero-initialized allocations and one-dimensional Int32 arrays. Unresolved initializers and symbolic array indices remain unsupported. See [semantics and checks](heap.ja.md).
 
+## Check for effects without choosing an entry heap
+
+Use the same `Counter.Step` summary to check whether a new object can escape, before choosing the arguments or their sharing.
+
+```csharp
+var effects = step.AnalyzeEffects();
+if (!effects.Complete) { Console.WriteLine(effects.Reason); return; }
+Console.WriteLine(effects.NoEscape);          // Proved
+Console.WriteLine(effects.NoExternalWrite);   // Unknown
+foreach (var write in effects.PossibleExternalWrites)
+    Console.WriteLine($"{write.Method} {write.Site}");
+```
+
+An empty set rules out the effect on every admissible input. A candidate may be unreachable. Use `Evaluate` as above to check an individual input. The analysis includes effects before exceptions. Implicit array bounds checks count as control dependencies and are excluded from explicit reads. To replay a `ref int` entry, evaluate a caller that binds the cell. A store that publishes a new object remains a candidate even if a later store detaches it. Incomplete queries hide partial site sets. See the [semantics](heap.ja.md#入口のヒープを指定せずに作用を調べる) and [OSS measurements](corpus/oss.ja.md).
+
 ## Restrict inputs with an integer predicate
 
 Can `Step` overflow when `Check` returns true? Reuse the `domain` above with both arguments pointing to the same box. Then select the inputs on which the predicate itself overflows.
