@@ -50,6 +50,9 @@ internal static class WordSessions
             overflow.NonExample?.InputBits is [> 0] && change.Counterexample is { } input &&
             input.Replay<ulong>(checkedTake).Overflow && take.Compare(checkedTake, domain: odd).Verdict == Verdict.Proved,
             "README comparison");
+        var allowed = take.SubstitutionCondition(checkedTake, parameter: 0);
+        Require(allowed.Count == ulong.MaxValue && !allowed.Accepts(0UL) && allowed.Accepts(12UL),
+            "README substitution condition");
         const string other = """
             public static class Helper {
                 public static ulong Next(ref ulong a, ref ulong b) { a = 0; return checked(b - 1UL); }

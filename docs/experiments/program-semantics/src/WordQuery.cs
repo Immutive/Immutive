@@ -36,7 +36,17 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
         return groups;
     }
 
-    internal void Run(Observe observations, WordEvent? property)
+    private int excluded;
+
+    internal WordCondition Synthesize(Observe observations, int parameter)
+    {
+        Run(observations, null, parameter);
+        var result = d.Export(d.Not(excluded), width);
+        d.Charge(0);
+        return new(parameter, observations, Evidence, result.Root, result.Nodes, result.Count);
+    }
+
+    internal void Run(Observe observations, WordEvent? property, int? project = null)
     {
         d.Charge();
         if (!subject.Complete) throw new Unsupported(subject.Reason!);
@@ -46,6 +56,8 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
             if (subject.Kind != other.Kind || !subject.ByRef.SequenceEqual(other.ByRef))
                 throw new Unsupported("Different signatures");
         }
+        if (project is int index && (uint)index >= subject.ByRef.Length)
+            throw new ArgumentOutOfRangeException("parameter");
         int[]? selected = null;
         if (!domain.Cells.IsDefault)
         {
@@ -110,8 +122,14 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
                 {
                     int joint = d.And(gx, gy);
                     if (joint == 0) continue;
-                    int difference = Difference(observations, a, x, b, y, joint);
+                    int difference = Difference(observations, a, x, b, y, joint, project.HasValue);
                     if (difference == 0) continue;
+                    if (project is int parameter)
+                    {
+                        int keep = cells[parameter] < 0 ? parameter : cells[parameter];
+                        excluded = d.Or(excluded, d.Project(difference, keep, cells.Length));
+                        continue;
+                    }
                     Yes = Witness(difference);
                     d.Charge(0);
                     return;
@@ -166,8 +184,10 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
         return paths;
     }
 
-    // Return a satisfiable subset of joint as soon as one observation differs.
-    private int Difference(Observe observations, WordCircuit a, WordExit x, WordCircuit b, WordExit y, int joint)
+    // One difference suffices for a witness. Synthesis needs the union
+    // of all differences across bits, observations, paths and aliases.
+    private int Difference(Observe observations, WordCircuit a, WordExit x, WordCircuit b, WordExit y, int joint,
+        bool exhaustive)
     {
         if ((observations & (Observe.Return | Observe.Exception)) != 0 && x.Result.HasValue != y.Result.HasValue)
             return joint;
@@ -182,21 +202,17 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
                 if (l.Parameter != r.Parameter || l.Write != r.Write) return joint;
             }
         }
+        int different = 0;
         if (observations.HasFlag(Observe.Return) && x.Result is int lret && y.Result is int rret)
-        {
-            int bad = Unequal(lret, rret);
-            if (bad != 0) return bad;
-        }
+            Include(lret, rret);
         if (observations.HasFlag(Observe.ExternalState))
-            for (int i = 0; i < x.Cells.Length; i++)
-                if (x.Cells[i] == i)
-                {
-                    int bad = Unequal(x.After[i], y.After[i]);
-                    if (bad != 0) return bad;
-                }
-        return 0;
+            for (int i = 0; i < x.Cells.Length && !Done(); i++)
+                if (x.Cells[i] == i) Include(x.After[i], y.After[i]);
+        return exhaustive ? d.And(joint, different) : different;
 
-        int Unequal(int left, int right)
+        bool Done() => exhaustive ? different == 1 : different != 0;
+
+        void Include(int left, int right)
         {
             var l = a.Value(left);
             var r = b.Value(right);
@@ -204,10 +220,12 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
             for (int i = 0; i < width; i++)
             {
                 if (l[i] == r[i]) continue;
-                int bad = d.And(joint, d.Xor(l[i], r[i]));
-                if (bad != 0) return bad;
+                int bad = d.Xor(l[i], r[i]);
+                if (!exhaustive) bad = d.And(joint, bad);
+                if (bad == 0) continue;
+                different = different == 0 ? bad : d.Or(different, bad);
+                if (Done()) break;
             }
-            return 0;
         }
     }
 }

@@ -52,16 +52,18 @@ public sealed partial class WordSummary : IConclusion
         Dependencies = [.. dependencies];
     }
 
+    internal bool MatchesType<T>() => typeof(T) == (Kind switch
+    {
+        WordKind.Int32 => typeof(int), WordKind.UInt32 => typeof(uint),
+        WordKind.Int64 => typeof(long), WordKind.UInt64 => typeof(ulong), _ => null
+    });
+
     /// <summary>Read this summary for typed arguments, without executing its subject.
     /// Supply a cell ID per parameter for multiple refs. Value parameter IDs are ignored.</summary>
     public WordSample<T> Evaluate<T>(T[] inputs, int[]? cells = null) where T : unmanaged, IBinaryInteger<T>
     {
         if (!Complete) throw new InvalidOperationException(Reason);
-        if (typeof(T) != (Kind switch
-        {
-            WordKind.Int32 => typeof(int), WordKind.UInt32 => typeof(uint),
-            WordKind.Int64 => typeof(long), _ => typeof(ulong)
-        })) throw new ArgumentException($"Expected {Kind} inputs", nameof(inputs));
+        if (!MatchesType<T>()) throw new ArgumentException($"Expected {Kind} inputs", nameof(inputs));
         if (inputs.Length != ByRef.Length || (cells == null ? ByRef.Count(r => r) > 1 : cells.Length != inputs.Length))
             throw new ArgumentException("Supply entry values and explicit cell identities for multiple references.");
         var aliases = Summary.Canonical(ByRef, cells);

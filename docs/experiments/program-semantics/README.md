@@ -106,6 +106,20 @@ Console.WriteLine(take.Compare(checkedTake, domain: odd).Verdict); // Proved
 
 A mask selects values with `(input & Mask) == Bits`. Omit cell IDs to quantify over all valid alias partitions. The default observations include return, exception, final external state and the ordered external reads and writes. Select a subset with `Observe`. Inspect `Reason` on `Unknown`. The result retains the domain and the exact summaries it concerns. [Semantics and measurements (Japanese)](decisions.ja.md).
 
+## Find inputs that allow a substitution
+
+Select one argument to express the condition in. The result covers precisely the values for which the selected observations agree for every choice of the other arguments and valid reference sharing.
+
+```csharp
+var allowed = take.SubstitutionCondition(checkedTake, parameter: 0);
+if (!allowed.Complete) { Console.WriteLine(allowed.Reason); return; }
+Console.WriteLine(allowed.Count);         // 18446744073709551615
+Console.WriteLine(allowed.Accepts(0UL));  // False
+Console.WriteLine(allowed.Accepts(12UL)); // True
+```
+
+Here every nonzero input qualifies. Observing only the final external state also admits zero. Obtain both summaries again after an implementation or settings change. [Alignment and incremental checks (Japanese)](conditions.ja.md).
+
 ## Guarantees and limitations
 
 Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.
