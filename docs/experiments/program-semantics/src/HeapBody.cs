@@ -22,4 +22,27 @@ internal sealed record HeapInstruction(HeapOp Op, string Site, int Index = 0,
 
 internal sealed record HeapBody(string Key, string Version, string[] Parameters,
     string Result, int Locals, HeapInstruction[] Code, string[]? DeclaredTypes = null, int? DefinitionToken = null,
-    string[]? ExternalTypes = null);
+    string[]? ExternalTypes = null)
+{
+    // The new body still has Call at a self edge. ResolveHeap and the linker
+    // must independently validate that edge before the old summary can be used.
+    internal bool SameTranslation(HeapBody old)
+    {
+        static bool Equal<T>(T[]? a, T[]? b) =>
+            ReferenceEquals(a, b) || a != null && b != null && a.AsSpan().SequenceEqual(b);
+        if (Key != old.Key || Result != old.Result || Locals != old.Locals ||
+            DefinitionToken != old.DefinitionToken || DefinitionToken != null && Version != old.Version ||
+            !Equal(Parameters, old.Parameters) || !Equal(DeclaredTypes, old.DeclaredTypes) ||
+            !Equal(ExternalTypes, old.ExternalTypes) || Code.Length != old.Code.Length) return false;
+        for (int i = 0; i < Code.Length; i++)
+        {
+            var a = Code[i];
+            var b = old.Code[i];
+            var op = b.Op == HeapOp.Recur ? HeapOp.Call : b.Op;
+            if (a.Op != op || a.Site != b.Site || a.Index != b.Index || a.Name != b.Name ||
+                a.Type != b.Type || a.Assembly != b.Assembly || a.DefinitionToken != b.DefinitionToken ||
+                !Equal(a.Parameters, b.Parameters) || !Equal(a.Initializations, b.Initializations)) return false;
+        }
+        return true;
+    }
+}

@@ -5,9 +5,9 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
-if (args is [var sources, "--mathnet", var references])
+if (args is [var sources, "--mathnet" or "--mathnet-edits", var references])
 {
-    OssSurvey.RunMathNet(sources, references);
+    OssSurvey.RunMathNet(sources, references, args[1] == "--mathnet-edits");
     return;
 }
 if (args is [var root, "--sources"])

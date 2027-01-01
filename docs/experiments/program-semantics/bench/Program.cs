@@ -7,6 +7,7 @@ using Microsoft.CodeAnalysis.Text;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
 if (args is ["heap"]) { HeapBench.Run(); return; }
+if (args is ["heap-edits"]) { HeapEditBench.Run(); return; }
 int count = args.Length > 0 ? int.Parse(args[0]) : 1000;
 int rounds = args.Length > 1 ? int.Parse(args[1]) : 4;
 if (count < 1 || rounds < 1 || args.Length > 3) throw new ArgumentException("Expected positive method count and rounds");

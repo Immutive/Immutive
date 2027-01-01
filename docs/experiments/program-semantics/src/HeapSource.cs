@@ -208,13 +208,11 @@ internal sealed partial class Source
                     break;
                 case IWhileLoopOperation { ConditionIsTop: true, ConditionIsUntil: false,
                     Condition: { } condition } loop:
-                    int head = Code.Count;
-                    Emit(condition);
-                    int exit = Code.Count;
-                    Add(HeapOp.BranchFalse);
-                    Emit(loop.Body);
-                    Add(HeapOp.Branch, head);
-                    Code[exit] = Code[exit] with { Index = Code.Count };
+                    Loop(condition, loop.Body, []);
+                    break;
+                case IForLoopOperation counted:
+                    foreach (var start in counted.Before) Emit(start);
+                    Loop(counted.Condition, counted.Body, counted.AtLoopBottom);
                     break;
                 case IConditionalOperation branch when branch.Type == null:
                     Emit(branch.Condition);
@@ -238,6 +236,19 @@ internal sealed partial class Source
                     break;
                 case IExpressionStatementOperation { Operation: ISimpleAssignmentOperation assignment }:
                     Emit(assignment);
+                    break;
+                case IExpressionStatementOperation { Operation: IIncrementOrDecrementOperation
+                    { OperatorMethod: null, IsLifted: false, Type.SpecialType: SpecialType.System_Int32,
+                      Target: ILocalReferenceOperation { Local: { RefKind: RefKind.None,
+                          Type.SpecialType: SpecialType.System_Int32 } counter } } step }
+                    when locals.TryGetValue(counter, out int counterSlot):
+                    // Only the discarded form. A checked fault precedes the slot update.
+                    Add(HeapOp.Local, counterSlot);
+                    Add(HeapOp.Constant, 1);
+                    Add(step.Kind == OperationKind.Increment
+                        ? step.IsChecked ? HeapOp.AddChecked : HeapOp.Add
+                        : step.IsChecked ? HeapOp.SubChecked : HeapOp.Sub);
+                    Add(HeapOp.StoreLocal, counterSlot);
                     break;
                 case IExpressionStatementOperation { Operation: IInvocationOperation invocation }:
                     Emit(invocation);
@@ -302,10 +313,28 @@ internal sealed partial class Source
                     Arguments(creation.Arguments);
                     Code.Add(allocation);
                     break;
-                case IArrayCreationOperation { DimensionSizes: [var length], Initializer: null } array
+                case IArrayCreationOperation { DimensionSizes: [var length] } array
                     when TypeOf(array.Type!) == "int[]" && length.Type?.SpecialType == SpecialType.System_Int32:
                     Emit(length);
                     Add(HeapOp.NewArray);
+                    if (array.Initializer is { ElementValues: var elements })
+                    {
+                        // Roslyn supplies a constant length even for new[] { ... }.
+                        // Retain the fresh array below each pending element assignment.
+                        if (length.ConstantValue is not { HasValue: true, Value: int size } || size != elements.Length ||
+                            length is IConversionOperation { Conversion.IsIdentity: false }) throw Reject();
+                        for (int i = 0; i < elements.Length; i++)
+                        {
+                            var item = elements[i];
+                            if (item.Type?.SpecialType != SpecialType.System_Int32 ||
+                                item is IConversionOperation { Conversion.IsIdentity: false }) throw Reject();
+                            Add(HeapOp.Dup);
+                            Add(HeapOp.Constant, i);
+                            Add(HeapOp.ElementAddress);
+                            Emit(item);
+                            Code.Add(new(HeapOp.Write, Site(item)));
+                        }
+                    }
                     break;
                 case IArrayElementReferenceOperation { Indices: [var index] } element
                     when TypeOf(element.ArrayReference.Type!) == "int[]" && index.Type?.SpecialType == SpecialType.System_Int32:
@@ -371,6 +400,20 @@ internal sealed partial class Source
                     break;
                 case IEmptyOperation: break;
                 default: throw Reject();
+            }
+
+            // Before runs once. Normal fall-through from the body runs the
+            // iterators before retesting. Branch statements remain unsupported.
+            void Loop(IOperation? test, IOperation body, ImmutableArray<IOperation> bottom)
+            {
+                int head = Code.Count;
+                if (test != null) Emit(test);
+                int exit = Code.Count;
+                if (test != null) Add(HeapOp.BranchFalse);
+                Emit(body);
+                foreach (var iterator in bottom) Emit(iterator);
+                Add(HeapOp.Branch, head);
+                if (test != null) Code[exit] = Code[exit] with { Index = Code.Count };
             }
 
             // Preserve written order even for named arguments. Only then

@@ -50,7 +50,7 @@ public sealed partial class AnalysisSession
     public int Computed { get; private set; }
     public int Retained => cache.Count + previous.Count + affine.Count + previousAffine.Count +
         words.Count + previousWords.Count + termination.Count + previousTermination.Count +
-        predicates.Count + previousPredicates.Count + heaps.Count;
+        predicates.Count + previousPredicates.Count + heaps.Count + previousHeaps.Count;
 
     public AnalysisSession(CSharpCompilation? source = null, byte[]? implementation = null, AnalysisOptions? options = null)
         : this(source, implementation, options, null) { }
@@ -80,6 +80,7 @@ public sealed partial class AnalysisSession
         var next = new AnalysisSession(source, implementation, options ?? this.options, module);
         if (next.options == this.options)
         {
+            CarryHeaps(next, this.source?.IsSnapshot(source) ?? source == null);
             foreach (var pair in cache) next.previous.Add(pair.Key, pair.Value);
             foreach (var pair in words) next.previousWords.Add(pair.Key, pair.Value);
             foreach (var pair in predicates) next.previousPredicates.Add(pair.Key, pair.Value);
