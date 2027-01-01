@@ -7,6 +7,35 @@ namespace Immutive.SemanticsAnalysis;
 /// Children are 0 for reject, 1 for accept, or the index of an earlier test plus 2.</summary>
 public readonly record struct WordDecision(int Bit, int Zero, int One);
 
+internal static class DecisionReader
+{
+    internal static bool Contains(int id, ImmutableArray<WordDecision> nodes, ulong bits)
+    {
+        while (id > 1)
+        {
+            var test = nodes[id - 2];
+            id = ((bits >> test.Bit) & 1) == 0 ? test.Zero : test.One;
+        }
+        return id == 1;
+    }
+
+    internal static bool TryExample(int id, ImmutableArray<WordDecision> nodes, out ulong bits)
+    {
+        bits = 0;
+        while (id > 1)
+        {
+            var test = nodes[id - 2];
+            if (test.Zero != 0) id = test.Zero;
+            else
+            {
+                bits |= 1UL << test.Bit;
+                id = test.One;
+            }
+        }
+        return id == 1;
+    }
+}
+
 /// <summary>The exact set of values of one parameter for which the observations
 /// agree for all other arguments and valid reference sharing, subject to
 /// Evidence.RequiredInitializations and WordSummary.Assumptions.</summary>
@@ -32,13 +61,7 @@ public sealed class WordCondition
     {
         if (Root is not int id) throw new InvalidOperationException(Reason);
         if (!Evidence.Subject.MatchesType<T>()) throw new ArgumentException("Unexpected word type", nameof(value));
-        ulong bits = ulong.CreateTruncating(value);
-        while (id > 1)
-        {
-            var test = Nodes[id - 2];
-            id = ((bits >> test.Bit) & 1) == 0 ? test.Zero : test.One;
-        }
-        return id == 1;
+        return DecisionReader.Contains(id, Nodes, ulong.CreateTruncating(value));
     }
 }
 

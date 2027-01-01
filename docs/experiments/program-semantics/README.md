@@ -170,6 +170,31 @@ Console.WriteLine(ends.BackwardJumpBound);                 // 30
 
 `Condition(kind)` tests membership in an outcome set. Use its `TryGetExample(out int input)` to obtain a sample. `BackwardJumpBound` bounds backward jumps in the analyzed representation for finite executions. It is null if no execution terminates or analysis is incomplete. It measures neither time nor source-level iterations. Return values require a separate query. [Scope and independent checks (Japanese)](termination.ja.md).
 
+## Find every integer that satisfies a rule
+
+Consider a compilation containing this method.
+
+```csharp
+static class Orders
+{
+    public static bool Registered(long id) => id > 0;
+}
+```
+
+```csharp
+var rule = new AnalysisSession(compilation).AnalyzePredicate("Orders.Registered(long)");
+if (!rule.Complete) { Console.WriteLine(rule.Reason); return; }
+Console.WriteLine(rule.Count(PredicateOutcome.True));          // 9223372036854775807
+Console.WriteLine(rule.Classify(0L));                          // False
+var accepts = rule.Condition(PredicateOutcome.True);
+Console.WriteLine(accepts.Contains(1L));                       // True
+Console.WriteLine(rule.Count(PredicateOutcome.Overflow));      // 0
+```
+
+`AnalyzePredicate` accepts acyclic static Boolean methods with one by-value `int`, `uint`, `long` or `ulong` argument and no calls. It honors short-circuit evaluation and separates true, false and overflow. Use the exact input type in `accepts.TryGetExample(out long example)`. Counts use `UInt128` to represent up to 2^64 inputs. An incomplete result exposes no conditions.
+
+The IL-only query `AnalyzePredicateAfterInitialization` assumes successful initialization of the declaring type before entry. Pass along `RequiredInitialization` when sharing conditions or samples. [Checks against Invariants and the SDK (Japanese)](predicates.ja.md).
+
 ## Guarantees and limitations
 
 Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.

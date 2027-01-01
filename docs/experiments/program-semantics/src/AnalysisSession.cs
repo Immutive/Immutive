@@ -22,7 +22,8 @@ public sealed class AnalysisSession
     private readonly IlModule? module;
     private readonly string? moduleError;
     private readonly AnalysisOptions options;
-    private readonly Dictionary<(string Key, bool IL, bool Words), Body> bodies = [];
+    private enum Shape { Int32, Words, Predicate }
+    private readonly Dictionary<(string Key, bool IL, Shape Format), Body> bodies = [];
     private readonly Dictionary<(string Key, bool IL), Summary> cache = [];
     private readonly Dictionary<(string Key, bool IL), Summary> previous = [];
 
@@ -35,10 +36,14 @@ public sealed class AnalysisSession
     private readonly Dictionary<(string Key, bool IL), TerminationSummary> termination = [];
     private readonly Dictionary<(string Key, bool IL), TerminationSummary> previousTermination = [];
 
+    private readonly Dictionary<(string Key, bool IL), PredicateSummary> predicates = [];
+    private readonly Dictionary<(string Key, bool IL), PredicateSummary> previousPredicates = [];
+
     public int Reused { get; private set; }
     public int Computed { get; private set; }
     public int Retained => cache.Count + previous.Count + affine.Count + previousAffine.Count +
-        words.Count + previousWords.Count + termination.Count + previousTermination.Count;
+        words.Count + previousWords.Count + termination.Count + previousTermination.Count +
+        predicates.Count + previousPredicates.Count;
 
     public AnalysisSession(CSharpCompilation? source = null, byte[]? implementation = null, AnalysisOptions? options = null)
         : this(source, implementation, options, null) { }
@@ -70,6 +75,7 @@ public sealed class AnalysisSession
         {
             foreach (var pair in cache) next.previous.Add(pair.Key, pair.Value);
             foreach (var pair in words) next.previousWords.Add(pair.Key, pair.Value);
+            foreach (var pair in predicates) next.previousPredicates.Add(pair.Key, pair.Value);
             foreach (var pair in termination) next.previousTermination.Add(pair.Key, pair.Value);
             foreach (var pair in affine) next.previousAffine.Add(pair.Key, pair.Value);
         }
@@ -97,12 +103,15 @@ public sealed class AnalysisSession
         }
     }
 
-    private Body GetBody(string key, bool il, bool external, CancellationToken token, bool forWords = false)
+    private Body GetBody(string key, bool il, bool external, CancellationToken token, Shape format = Shape.Int32)
     {
-        if (!external && bodies.TryGetValue((key, il, forWords), out var known)) return known;
-        var body = il ? module?.Resolve(key, token, external, forWords) : source?.Resolve(key, token, forWords);
+        if (!external && bodies.TryGetValue((key, il, format), out var known)) return known;
+        bool word = format != Shape.Int32;
+        bool predicate = format == Shape.Predicate;
+        var body = il ? module?.Resolve(key, token, external, word, predicate: predicate)
+                      : source?.Resolve(key, token, word, predicate);
         if (body == null) throw new Unsupported(il && moduleError != null ? moduleError : $"Missing implementation: {key}");
-        return bodies[(key, il, forWords)] = body;
+        return bodies[(key, il, format)] = body;
     }
 
     /// <summary>Queries source if present, otherwise IL. No arbitrary fallback for missing definitions.</summary>
@@ -123,7 +132,23 @@ public sealed class AnalysisSession
         Cached(method, cancellationToken, words) ??
         Query(method, cancellationToken, words, previousWords,
             (body, il, resolve, charge) => new WordInterpreter(body, resolve, charge).Run(il),
-            static (key, reason) => new WordSummary(key, reason), forWords: true);
+            static (key, reason) => new WordSummary(key, reason), format: Shape.Words);
+
+    /// <summary>Derive true, false and overflow conditions for an acyclic static
+    /// bool method with one by-value int, uint, long or ulong argument.</summary>
+    public PredicateSummary AnalyzePredicate(string method, CancellationToken cancellationToken = default) =>
+        Cached(method, cancellationToken, predicates) ??
+        Query(method, cancellationToken, predicates, previousPredicates,
+            (body, il, _, charge) => PredicateSummary.Derive(body, il, options, cancellationToken, charge),
+            static (key, reason) => new PredicateSummary(key, reason), format: Shape.Predicate);
+
+    /// <summary>As for AnalyzeWordsAfterInitialization, assume the declaring type
+    /// has already initialized successfully. The obligation stays on every condition.
+    /// Requires an IL-only leaf query. Never warms ordinary predicate queries.</summary>
+    public PredicateSummary AnalyzePredicateAfterInitialization(string method, CancellationToken cancellationToken = default) =>
+        Query<PredicateSummary>(method, cancellationToken, new(), new(),
+            (body, il, _, charge) => PredicateSummary.Derive(body, il, options, cancellationToken, charge),
+            static (key, reason) => new PredicateSummary(key, reason), format: Shape.Predicate, afterInitialization: true);
 
     /// <summary>Partition the inputs of a static int method with one by-value int parameter.
     /// Only leaf computations with empty stacks at backward jumps are supported.
@@ -132,7 +157,7 @@ public sealed class AnalysisSession
         Cached(method, cancellationToken, termination) ??
         Query(method, cancellationToken, termination, previousTermination,
             (body, il, _, charge) => TerminationSummary.Derive(body, il, options, cancellationToken, charge),
-            static (key, reason) => new TerminationSummary(key, reason), forWords: true);
+            static (key, reason) => new TerminationSummary(key, reason), format: Shape.Words);
 
     /// <summary>Analyze a leaf in an IL-only snapshot under the explicit assumption that
     /// the declaring type has already finished initialization successfully. This neither
@@ -140,7 +165,7 @@ public sealed class AnalysisSession
     public WordSummary AnalyzeWordsAfterInitialization(string method, CancellationToken cancellationToken = default) =>
         Query<WordSummary>(method, cancellationToken, new(), new(),
             (body, il, resolve, charge) => new WordInterpreter(body, resolve, charge).Run(il),
-            static (key, reason) => new WordSummary(key, reason), forWords: true, afterInitialization: true);
+            static (key, reason) => new WordSummary(key, reason), format: Shape.Words, afterInitialization: true);
 
     // Repeated top-level queries need neither a call stack nor a resolver closure.
     // Retain the normal budget path for a deadline and all cross-snapshot checks.
@@ -157,7 +182,7 @@ public sealed class AnalysisSession
     private T Query<T>(string method, CancellationToken cancellationToken,
         Dictionary<(string Key, bool IL), T> cache, Dictionary<(string Key, bool IL), T> previous,
         Func<Body, bool, Func<Instruction, T>, Action<int>, T> derive, Func<string, string, T> unknown,
-        bool forWords = false, bool afterInitialization = false)
+        Shape format = Shape.Int32, bool afterInitialization = false)
         where T : IConclusion
     {
         var start = Stopwatch.GetTimestamp();
@@ -186,12 +211,13 @@ public sealed class AnalysisSession
             {
                 if (!il || external || active.Count != 1)
                     throw new Unsupported("Requires an IL-only leaf query");
-                var leaf = module?.Resolve(key, queryToken, words: true, afterInitialization: true)
+                var leaf = module?.Resolve(key, queryToken, words: true, afterInitialization: true,
+                    predicate: format == Shape.Predicate)
                     ?? throw new Unsupported(moduleError ?? $"Missing implementation: {key}");
                 Charge(0);
                 return leaf;
             }
-            var body = GetBody(key, il, external, queryToken, forWords);
+            var body = GetBody(key, il, external, queryToken, format);
             Charge(0);
             return body;
         }

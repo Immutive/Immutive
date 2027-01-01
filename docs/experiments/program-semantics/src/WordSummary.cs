@@ -97,7 +97,9 @@ public sealed partial class WordSummary : IConclusion
         return true;
     }
 
-    internal bool MatchesType<T>() => typeof(T) == (Kind switch
+    internal bool MatchesType<T>() => MatchesType<T>(Kind);
+
+    internal static bool MatchesType<T>(WordKind? kind) => typeof(T) == (kind switch
     {
         WordKind.Int32 => typeof(int), WordKind.UInt32 => typeof(uint),
         WordKind.Int64 => typeof(long), WordKind.UInt64 => typeof(ulong), _ => null

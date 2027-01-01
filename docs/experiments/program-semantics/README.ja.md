@@ -170,6 +170,31 @@ Console.WriteLine(ends.BackwardJumpBound);                 // 30
 
 `Condition(kind)` でその区分に属する入力を判定でき、`TryGetExample(out int input)` で一例を得られる。`BackwardJumpBound` は有限の実行について解析表現の後方ジャンプ回数を抑える上界。有限の実行がない場合と未確認では null になる。実行時間やソースの反復回数とは区別する。戻り値の計算は別の問い合わせになる。[適用範囲と独立検証](termination.ja.md)を参照。
 
+## 整数の規則を満たす入力を求める
+
+次のメソッドを含むコンパイルを調べる。
+
+```csharp
+static class Orders
+{
+    public static bool Registered(long id) => id > 0;
+}
+```
+
+```csharp
+var rule = new AnalysisSession(compilation).AnalyzePredicate("Orders.Registered(long)");
+if (!rule.Complete) { Console.WriteLine(rule.Reason); return; }
+Console.WriteLine(rule.Count(PredicateOutcome.True));          // 9223372036854775807
+Console.WriteLine(rule.Classify(0L));                          // False
+var accepts = rule.Condition(PredicateOutcome.True);
+Console.WriteLine(accepts.Contains(1L));                       // True
+Console.WriteLine(rule.Count(PredicateOutcome.Overflow));      // 0
+```
+
+`AnalyzePredicate` は `int`、`uint`、`long`、`ulong` のいずれか一つを値で受け取り `bool` を返す、ループや呼出しのない静的メソッドが対象。短絡評価を反映し、真・偽と桁あふれ例外を分ける。入力と同じ型で `accepts.TryGetExample(out long example)` を使うと一例を得られる。個数には 2^64 も表現できる `UInt128` を使う。未確認の場合は条件を取得できない。
+
+IL 単独の `AnalyzePredicateAfterInitialization` は、宣言型の初期化が入口より前に成功したと仮定する。条件や例を渡すときは `RequiredInitialization` も伝える。[Invariants と SDK での検証](predicates.ja.md)を参照。
+
 ## 保証と制限
 
 通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。
