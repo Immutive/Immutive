@@ -336,6 +336,35 @@ Console.WriteLine(errors.AnalyzeEffects().NoExternalWrite); // Proved
 
 実装 IL だけのセッションで、null 以外の受け手の実行時型を一つ指定する。異なる型なら未確認、null なら呼出し時の例外になる。列挙型の読取りには幅と符号に従って拡張した整数を渡す。真偽値は 0 または 1。どのオブジェクトが実際に構築されるかは別の問いになる。[前提と検査](heap.ja.md#具体的な受け手とビットの読取り)
 
+## 参照変換をたどる
+
+同じ SDK の実装画像で、コレクションの生成式から変換を順に外すメソッドを調べる。外部書込みと流出の有無は入力を決めずに問い合わせられる。どの参照が返るかは、変換を一つ含む具体的なヒープを与えて確認する。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var il = new AnalysisSession(implementation: image);
+const string collection = "Microsoft.CodeAnalysis.CSharp.BoundCollectionExpression";
+const string conversion = "Microsoft.CodeAnalysis.CSharp.BoundConversion";
+var unwrap = il.AnalyzeHeap($"{collection}.GetUnconvertedCollectionCreation(this {collection})");
+if (!unwrap.Complete) { Console.WriteLine(unwrap.Reason); return; }
+
+var effects = unwrap.AnalyzeEffects();
+Console.WriteLine(effects.NoExternalWrite); // Proved
+Console.WriteLine(effects.NoEscape); // Proved
+
+const string first = "<CollectionCreation>k__BackingField";
+const string next = "<Operand>k__BackingField";
+var state = new HeapState().Object(1, collection).Object(2, conversion)
+    .Field(1, first, Ref(2)).Field(2, next, Ref(1));
+var result = unwrap.Evaluate(state, Ref(1));
+Console.WriteLine(result.ReturnValue); // #1
+Console.WriteLine(result.ReturnDependencies.Single().Name); // <Operand>k__BackingField
+```
+
+同一画像内のクラスで、`isinst` は非互換なら null、`castclass` は非互換なら InvalidCastException になる。どちらも null はそのまま通す。クラスの関係を確認できない場合は未確認。作用の保証だけから個々の呼出しの終了は導けない。[計算量と検査](heap.ja.md#参照変換と作用)
+
 ## 例外の後に残るヒープ更新を調べる
 
 第2引数が null でも、第1引数の値は増えたまま残る。次の宣言を含む別のコンパイルを使う。参照先が有効で固定され、通常のフィールドを使い、逐次実行に十分な資源があると仮定する。

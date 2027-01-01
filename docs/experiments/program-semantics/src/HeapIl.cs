@@ -290,6 +290,17 @@ internal sealed partial class IlModule
                 DefinitionToken: MetadataTokens.GetToken(handle), Dispatch: dispatch);
         }
 
+        private HeapInstruction ClassTest(EntityHandle handle, string site, ILOpCode opcode)
+        {
+            // TypeDef is required even if the operand turns out to be null.
+            // Class validates the entire chain and its initialization premises.
+            string target = Class(handle, site);
+            var type = md.GetTypeDefinition((TypeDefinitionHandle)handle);
+            if (type.Attributes.HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed))
+                throw new Unsupported($"{site}: static cast target");
+            return new(opcode == ILOpCode.Isinst ? HeapOp.IsInstance : HeapOp.CastClass, site, Type: target);
+        }
+
         private HeapInstruction Field(EntityHandle handle, string site, HeapOp op)
         {
             if (handle.Kind != HandleKind.FieldDefinition) throw new Unsupported($"{site}: expected local field");
@@ -425,6 +436,8 @@ internal sealed partial class IlModule
                 {
                     ILOpCode.Nop => new(HeapOp.Nop, site),
                     ILOpCode.Ldnull => new(HeapOp.Null, site),
+                    ILOpCode.Castclass or ILOpCode.Isinst =>
+                        ClassTest(MetadataTokens.EntityHandle(il.ReadInt32()), site, op),
                     ILOpCode.Ldc_i4_m1 => new(HeapOp.Constant, site, -1),
                     >= ILOpCode.Ldc_i4_0 and <= ILOpCode.Ldc_i4_8 => new(HeapOp.Constant, site, op - ILOpCode.Ldc_i4_0),
                     ILOpCode.Ldc_i4_s => new(HeapOp.Constant, site, il.ReadSByte()),

@@ -110,20 +110,26 @@ internal static class HeapScope
                             obligation.AssemblyIdentity != binding.AssemblyIdentity || assumed.ResultType != result ||
                             !assumed.Parameters.SequenceEqual(args) || session.AnalyzeHeap(exact).Complete)
                             throw new InvalidOperationException("Incorrect initialization obligation: " + exact);
-                        // Both new signatures have abstract parameters. A null
-                        // value is valid here; do not invent abstract objects.
+                        // Null is valid for these signatures, including
+                        // parameters whose declaration is abstract.
                         var sample = assumed.Evaluate(new HeapState(), args.Select(_ => HeapValue.Null).ToArray());
                         bool matches = (token, key, il) switch
                         {
                             (0x060018AB, "Microsoft.CodeAnalysis.WellKnownAttributeData.Seal", "2A") or
                             (0x06002C4A, "Microsoft.CodeAnalysis.CSharp.LocalRewriter.AssertPlaceholderReplacement", "2A") =>
-                                sample.ReturnValue == null && sample.ReturnDependencies.IsEmpty,
+                                sample.Outcome == HeapOutcome.Returned && sample.ReturnValue == null &&
+                                sample.ReturnDependencies.IsEmpty,
                             (0x06002B72, "Microsoft.CodeAnalysis.CSharp.Instrumenter.InstrumentStatement", "032A") =>
-                                sample.ReturnValue == HeapValue.Null &&
+                                sample.Outcome == HeapOutcome.Returned && sample.ReturnValue == HeapValue.Null &&
                                 sample.ReturnDependencies.SequenceEqual([HeapLocation.Argument(1)]),
+                            // ldfld or callvirt faults before any successful access.
+                            (0x06000560, "Microsoft.CodeAnalysis.CSharp.Binder.TryGetContextualAttributeBinder", _) or
+                            (0x0600078B, "Microsoft.CodeAnalysis.CSharp.DecisionDagBuilder.SkipAllTypeEvaluations", _) or
+                            (0x0600078C or 0x0600078D, "Microsoft.CodeAnalysis.CSharp.DecisionDagBuilder.NotTypeEvaluationInput", _) =>
+                                sample.Exception == nameof(NullReferenceException),
                             _ => false
                         };
-                        if (!matches || sample is not { Outcome: HeapOutcome.Returned, Effects.IsEmpty: true })
+                        if (!matches || !sample.Complete || !sample.Effects.IsEmpty)
                             throw new InvalidOperationException("Review the conditional SDK body: " + exact);
                         conditional++;
                     }
@@ -192,10 +198,10 @@ internal static class HeapScope
         // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
         if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
             "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8" ||
-            instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 31, 21, 31, 5) ||
+            instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 33, 21, 33, 7) ||
                 !targets.SequenceEqual([1027, 419, 32, 621, 874])) ||
             (!instances && (!checkedFactory || (total, complete, empty) != (766, 8, 5) ||
-                bindings && ((selected, conditional) != (766, 3) || !targets.SequenceEqual([366, 152, 9, 127, 112])))))
+                bindings && ((selected, conditional) != (766, 7) || !targets.SequenceEqual([366, 152, 9, 127, 112])))))
             throw new InvalidOperationException("Review SDK 10.0.405 images and heap coverage");
     }
 

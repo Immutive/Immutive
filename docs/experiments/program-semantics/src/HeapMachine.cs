@@ -92,20 +92,28 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
         {
             if (value.Fits(type)) return;
         }
-        else if (!value.IsInteger)
-        {
-            if (value == HeapValue.Null) return;
-            string? actual = state.Types.GetValueOrDefault(value.ObjectId);
-            if (actual != null && subject.Classes.GetValueOrDefault(actual)?.Abstract == true)
-                throw new Unsupported($"Abstract runtime class {actual}");
-            while (actual != null)
-            {
-                if (actual == type) return;
-                budget.Charge();
-                actual = subject.Classes.GetValueOrDefault(actual)?.Parent;
-            }
-        }
+        else if (!value.IsInteger && Compatible(value, type)) return;
         throw new Unsupported($"Expected {type}, got {value}");
+    }
+
+    // Only a complete chain ending at Object can establish incompatibility.
+    // A missing class cannot justify either null from isinst or a cast fault.
+    private bool Compatible(HeapValue value, string type)
+    {
+        if (value == HeapValue.Null) return true;
+        string actual = state.Types.GetValueOrDefault(value.ObjectId)
+            ?? throw new Unsupported("Missing runtime type");
+        if (subject.Classes.GetValueOrDefault(actual)?.Abstract == true)
+            throw new Unsupported($"Abstract runtime class {actual}");
+        while (actual != type)
+        {
+            budget.Charge();
+            if (!subject.Classes.TryGetValue(actual, out var known))
+                throw new Unsupported($"Incomplete runtime hierarchy for {actual}");
+            if (known.Parent == null) return false;
+            actual = known.Parent;
+        }
+        return true;
     }
 
     private int Receiver(Slot receiver, string type)
@@ -228,6 +236,15 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
             {
                 case HeapOp.Nop: break;
                 case HeapOp.Branch: pc = k - 1; break;
+                case HeapOp.CastClass or HeapOp.IsInstance:
+                    var operand = Pop();
+                    if (operand.Pointer != null || operand.Value.IsInteger)
+                        throw new Unsupported($"{site}: expected an object reference");
+                    if (step.Op == HeapOp.CastClass) Guard(operand);
+                    if (Compatible(operand.Value, step.Type!)) stack.Push(operand);
+                    else if (step.Op == HeapOp.IsInstance) stack.Push(new(HeapValue.Null, operand.Data));
+                    else throw new Fault(nameof(InvalidCastException));
+                    break;
                 case HeapOp.Not:
                     var unary = Pop();
                     if (unary.Expression.HasValue || !unary.Value.IsInteger)
