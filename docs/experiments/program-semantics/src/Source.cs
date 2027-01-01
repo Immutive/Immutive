@@ -143,6 +143,8 @@ internal sealed class Source(CSharpCompilation compilation)
             BinaryOperatorKind.Add => !check ? Op.Add : Unsigned ? Op.AddCheckedUnsigned : Op.AddChecked,
             BinaryOperatorKind.Subtract => !check ? Op.Sub : Unsigned ? Op.SubCheckedUnsigned : Op.SubChecked,
             BinaryOperatorKind.Multiply when !words => check ? Op.MulChecked : Op.Mul,
+            BinaryOperatorKind.Divide when words => Unsigned ? Op.DivUnsigned : Op.Div,
+            BinaryOperatorKind.Remainder when words => Unsigned ? Op.RemUnsigned : Op.Rem,
             BinaryOperatorKind.And when words => Op.And,
             BinaryOperatorKind.Or when words => Op.Or,
             BinaryOperatorKind.ExclusiveOr when words => Op.Xor,

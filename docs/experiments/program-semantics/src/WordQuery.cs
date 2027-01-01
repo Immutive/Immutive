@@ -218,8 +218,10 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
             var l = a.Value(left);
             var r = b.Value(right);
             d.Charge(width);
-            for (int i = 0; i < width; i++)
+            bool highFirst = exhaustive && d.HighFirst(l, r, x.Cells.Length);
+            for (int j = 0; j < width; j++)
             {
+                int i = highFirst ? width - 1 - j : j;
                 if (l[i] == r[i]) continue;
                 int bad = d.Xor(l[i], r[i]);
                 if (!exhaustive) bad = d.And(joint, bad);

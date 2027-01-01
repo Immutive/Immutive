@@ -55,8 +55,8 @@ internal sealed class WordCosts
         var fallback = Run(Mode.Fallback, new AnalysisSession[inputs.Count], inspect: true);
         var words = Run(Mode.Words, new AnalysisSession[inputs.Count]);
         if (BitOperations.PopCount(baseline.Normal) != 3 || BitOperations.PopCount(baseline.Affine) != 3 ||
-            BitOperations.PopCount(baseline.Complete) != 4 || BitOperations.PopCount(words.Word) != 5 ||
-            BitOperations.PopCount(fallback.Complete) != 6 || words.WordQueries != 48 ||
+            BitOperations.PopCount(baseline.Complete) != 4 || BitOperations.PopCount(words.Word) != 8 ||
+            BitOperations.PopCount(fallback.Complete) != 9 || words.WordQueries != 48 ||
             fallback != new Coverage(baseline.Normal, baseline.Affine, words.Word & ~baseline.Complete, 44))
             throw new InvalidOperationException("Review SDK coverage");
 
@@ -95,14 +95,21 @@ internal sealed class WordCosts
     {
         const string align = "Roslyn.Utilities.BitArithmeticUtilities.Align(int,int)";
         const string error = "NuGet.Packaging.Signing.NativeMethods.GetHRForWin32Error(int)";
+        const string roslyn = "Microsoft.CodeAnalysis.Collections.Internal.BitHelper.ToIntArrayLength(int)";
+        const string build = "Microsoft.Build.Collections.BitHelper.ToIntArrayLength(int)";
+        const string length = "02163002162A0217591F205B17582A";
+        using var pe = new PEReader(new MemoryStream(image, writable: false));
+        var md = pe.GetMetadataReader();
+        string assembly = md.GetString(md.GetAssemblyDefinition().Name);
         var (row, expected) = key switch
         {
             align => (0x13A, "02031759665F0A06023302062A0603582A"),
             error => (0x66B, "026A20000000806E5F20000000806E3302022A0220FFFF00005F2000000780602A"),
+            roslyn when assembly == "Microsoft.CodeAnalysis" => (0x393D, length),
+            roslyn when assembly == "Microsoft.Build" => (0x2715, length),
+            build when assembly == "Microsoft.Build" => (0x1109, length),
             _ => throw new InvalidOperationException("Review new coverage " + key)
         };
-        using var pe = new PEReader(new MemoryStream(image, writable: false));
-        var md = pe.GetMetadataReader();
         var handle = MetadataTokens.MethodDefinitionHandle(row);
         var method = md.GetMethodDefinition(handle);
         var type = md.GetTypeDefinition(method.GetDeclaringType());
@@ -120,7 +127,12 @@ internal sealed class WordCosts
             checks++;
         }
 
-        if (key == align)
+        if (key is roslyn or build)
+        {
+            foreach (int x in new[] { int.MinValue, -33, -1, 0, 1, 31, 32, 33, 63, 64, 65, int.MaxValue })
+                Check([x], x <= 0 ? 0 : (int)(((long)x + 31) / 32));
+        }
+        else if (key == align)
         {
             // Compute the mathematical ceiling in Int64, then wrap the result.
             for (int k = 0; k <= 30; k++)

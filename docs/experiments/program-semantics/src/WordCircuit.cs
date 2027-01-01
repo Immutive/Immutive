@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Numerics;
 
 namespace Immutive.SemanticsAnalysis;
 
@@ -56,21 +57,10 @@ internal sealed class WordCircuit(DecisionDiagram d, WordSummary summary, int[][
                 if (n.Operation == WordOp.SignExtend) Array.Fill(result, a[^1], a.Length, result.Length - a.Length);
                 break;
             case WordOp.Equal or WordOp.LessSigned or WordOp.LessUnsigned:
-                int flag = n.Operation == WordOp.Equal ? 1 : 0;
-                for (int i = 0; i < a.Length; i++)
-                {
-                    if (a[i] == b[i]) continue;
-                    int different = d.Xor(a[i], b[i]);
-                    flag = d.And(flag, d.Not(different));
-                    if (n.Operation != WordOp.Equal)
-                    {
-                        // The most significant differing bit wins. A one
-                        // in the sign position denotes the smaller operand.
-                        int smaller = n.Operation == WordOp.LessSigned && i == a.Length - 1 ? a[i] : b[i];
-                        flag = d.Or(flag, d.And(different, smaller));
-                    }
-                }
-                result[0] = flag;
+                result[0] = Compare(n.Operation, a, b);
+                break;
+            case WordOp.DivideSigned or WordOp.DivideUnsigned or WordOp.RemainderSigned or WordOp.RemainderUnsigned:
+                Divide(n.Operation, a, BitOperations.TrailingZeroCount(summary.Nodes[n.Right].Bits), result);
                 break;
             case WordOp.Add or WordOp.Subtract or WordOp.AddOverflowSigned or WordOp.SubtractOverflowSigned
                 or WordOp.AddOverflowUnsigned or WordOp.SubtractOverflowUnsigned:
@@ -90,6 +80,66 @@ internal sealed class WordCircuit(DecisionDiagram d, WordSummary summary, int[][
                 break;
         }
         return result;
+    }
+
+    private int Compare(WordOp op, int[] a, int[] b)
+    {
+        bool highFirst = d.HighFirst(a, b, inputs.Length);
+        int equal = 1, less = 0;
+        for (int j = 0; j < a.Length; j++)
+        {
+            int i = highFirst ? a.Length - 1 - j : j;
+            if (a[i] == b[i]) continue;
+            int different = d.Xor(a[i], b[i]);
+            if (op == WordOp.Equal)
+            {
+                equal = d.And(equal, d.Not(different));
+                continue;
+            }
+            // A one at the sign position denotes the smaller operand.
+            int smaller = op == WordOp.LessSigned && i == a.Length - 1 ? a[i] : b[i];
+            int wins = d.And(different, smaller);
+            if (highFirst)
+            {
+                // Only the first difference in a descending scan can decide.
+                less = d.Or(less, d.And(equal, wins));
+                equal = d.And(equal, d.Not(different));
+                if (equal == 0) break;
+            }
+            else
+            {
+                // A later, more significant difference overrides earlier bits.
+                less = d.Or(d.And(less, d.Not(different)), wins);
+            }
+        }
+        return op == WordOp.Equal ? equal : less;
+    }
+
+    // For a negative x with discarded bits, floor(x / 2^k) is one
+    // smaller than the CLI quotient. The remainder is then low(x) - 2^k.
+    private void Divide(WordOp op, int[] x, int k, int[] output)
+    {
+        bool signed = op is WordOp.DivideSigned or WordOp.RemainderSigned;
+        int sign = signed ? x[^1] : 0;
+        int correction = 0;
+        if (sign != 0 && k != 0)
+        {
+            int any = 0;
+            for (int i = 0; i < k; i++) any = d.Or(any, x[i]);
+            correction = d.And(sign, any);
+        }
+        if (op is WordOp.RemainderSigned or WordOp.RemainderUnsigned)
+        {
+            Array.Copy(x, output, k);
+            Array.Fill(output, correction, k, output.Length - k);
+            return;
+        }
+        for (int i = 0; i < x.Length; i++)
+        {
+            int bit = i + k < x.Length ? x[i + k] : sign;
+            output[i] = correction == 0 ? bit : d.Xor(bit, correction);
+            if (correction != 0) correction = d.And(bit, correction);
+        }
     }
 
     private void Arithmetic(WordOp op, int[] a, int[] b, int[] output)

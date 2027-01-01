@@ -1,5 +1,7 @@
 # 一つの引数から、置換してよい条件を導く
 
+この記録は[比較順の変更前の固定版](https://github.com/Immutive/Immutive/tree/acb7fb4f1118422affac5278d9941c2b6d2168e1a2f433bbc16745640fc96070/docs/experiments/program-semantics)に基づく。[依存関係に応じた順序の選択と再計測](division.ja.md)も参照。
+
 [利用例](README.ja.md) ・ [比較の前提と観測](decisions.ja.md) ・ [研究課題 #626](https://github.com/Immutive/Immutive/issues/626)
 
 ## 丸め幅について何が言えるか

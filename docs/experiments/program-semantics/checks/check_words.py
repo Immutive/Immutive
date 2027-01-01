@@ -69,6 +69,9 @@ class Proof:
                 term = self.inputs[n]
             else:
                 term = literal(n, w)
+                if not hasattr(self, "_constants"):
+                    self._constants = {}
+                self._constants[len(self.widths)] = n
         elif op == "Not" or op in EXTEND:
             require(r == -1, "unexpected right operand")
             left = self.ref(l)
@@ -81,6 +84,17 @@ class Proof:
             if op in ARITHMETIC:
                 require(self.widths[l] == w, "invalid arithmetic width")
                 term = f"({ARITHMETIC[op]} {left} {right})"
+            elif op in ("DivideSigned", "DivideUnsigned", "RemainderSigned", "RemainderUnsigned"):
+                # Do not use SMT's total division semantics to admit a divisor
+                # outside the supported fragment, including signed MinValue.
+                divisor = getattr(self, "_constants", {}).get(r)
+                signed = op in ("DivideSigned", "RemainderSigned")
+                require(self.widths[l] == w and divisor is not None and divisor > 0 and
+                        divisor & (divisor - 1) == 0 and (not signed or divisor < 1 << (w - 1)),
+                        "expected a same-width positive power-of-two constant divisor")
+                operator = {"DivideSigned": "bvsdiv", "DivideUnsigned": "bvudiv",
+                            "RemainderSigned": "bvsrem", "RemainderUnsigned": "bvurem"}[op]
+                term = f"({operator} {left} {right})"
             else:
                 require(w == 32, "invalid predicate width")
                 if op in COMPARE:

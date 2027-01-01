@@ -1,5 +1,7 @@
 # ビット演算を含む整数の振る舞いを取り出す
 
+この記録は[除算対応前の固定版](https://github.com/Immutive/Immutive/tree/f63e941b9ef0c8f4bdd3003c795c3560959d6ed6812f40ca877002e8673c1c8f/docs/experiments/program-semantics)に基づく。[定数除算の追加と再計測](division.ja.md)も参照。
+
 [使い方](README.ja.md) ・ [#626](https://github.com/Immutive/Immutive/issues/626)
 
 `AnalyzeWords` で実装 DLL の丸めと、製品ソースの 64 ビット更新を同じ形式で調べられた。たとえば `TakeLowestBit` は 12 を渡すと 4 を返し、8 が残る。零ではコンパイル設定により、零を書いて正常に返る場合と、書込み前に例外になる場合がある。最終値だけを見るとこの差が見えない。

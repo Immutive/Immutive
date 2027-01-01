@@ -1,5 +1,7 @@
 # 型初期化とメソッド本体の境界
 
+この記録は[除算対応前の固定版](https://github.com/Immutive/Immutive/tree/33a4fd8386c78d031664a1fe95c04b1e3f06f7cc5e31ed864f8b4d2cf993ff6a/docs/experiments/program-semantics)に基づく。[定数除算の追加と再計測](division.ja.md)も参照。
+
 [使い方](README.ja.md) ・ [整数の要約](words.ja.md) ・ [研究課題 #626](https://github.com/Immutive/Immutive/issues/626)
 
 **型の初期化が既に正常完了したという前提の下で、SDK 同梱の通常 IL の 9 件を追加で解析できた。** 前提なしの `AnalyzeWords` は 58 候補のうち 6 件で完了する。追加の 9 件にはそれぞれ確認が必要な前提がある。この 2 群を一緒に無条件の保証として数えない。
