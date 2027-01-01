@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 
 namespace Immutive.SemanticsAnalysis;
@@ -6,7 +5,7 @@ namespace Immutive.SemanticsAnalysis;
 // One ordered, reduced Boolean decision diagram manager per query. Integer
 // handles are meaningful only in that manager. 0 and 1 are the terminals.
 internal sealed partial class DecisionDiagram(AnalysisOptions options, CancellationToken token, bool lowFirst = false,
-    Action<int>? sharedBudget = null)
+    Action<int>? sharedBudget = null) : AnalysisBudget(options, token, sharedBudget)
 {
     private enum Gate { And, Or, Xor }
     private readonly record struct Branch(int Variable, int Low, int High);
@@ -16,19 +15,8 @@ internal sealed partial class DecisionDiagram(AnalysisOptions options, Cancellat
     private readonly List<int>? highest = lowFirst ? [-1, -1] : null;
     private readonly Dictionary<Branch, int> unique = [];
     private readonly Dictionary<(Gate, int, int), int> computed = [];
-    private readonly long started = Stopwatch.GetTimestamp();
 
     internal int Count => nodes.Count - 2;
-    internal long Work { get; private set; }
-
-    internal void Charge(int cost = 1)
-    {
-        sharedBudget?.Invoke(cost);
-        token.ThrowIfCancellationRequested();
-        if ((Work += cost) > options.WorkLimit) throw new Unsupported("Work limit");
-        if (options.TimeLimit is { } limit && Stopwatch.GetElapsedTime(started) >= limit)
-            throw new Unsupported("Time limit");
-    }
 
     private int Make(int variable, int low, int high)
     {

@@ -195,6 +195,41 @@ Console.WriteLine(rule.Count(PredicateOutcome.Overflow));      // 0
 
 The IL-only query `AnalyzePredicateAfterInitialization` assumes successful initialization of the declaring type before entry. Pass along `RequiredInitialization` when sharing conditions or samples. [Checks against Invariants and the SDK (Japanese)](predicates.ja.md).
 
+## Select a method by signature
+
+Inspect a method with overloads for a cell and an array. Here `image` contains the implementation assembly compiled from this source. The analyzer never runs the methods or their initializers.
+
+```csharp
+namespace N;
+public sealed class Cell { public int Value; }
+public static class Op
+{
+    public static int Put(Cell c, int value) { c.Value = value; return c.Value; }
+    public static int Put(int[] a, int value) { a[0] = value; return a[0]; }
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var session = new AnalysisSession(implementation: image);
+Console.WriteLine(session.AnalyzeHeap("N.Op.Put").Complete);  // False
+const string target = "N.Op.Put(N.Cell,int)";
+var binding = session.BindHeapMethod(target);
+if (!binding.Complete) { Console.WriteLine(binding.Reason); return; }
+var put = session.AnalyzeHeap(target);
+if (!put.Complete) { Console.WriteLine(put.Reason); return; }
+Console.WriteLine(put.DefinitionToken == binding.DefinitionToken); // True
+var input = new HeapState().Object(1, "N.Cell").Field(1, "Value", HeapValue.Int(0));
+var result = put.Evaluate(input, HeapValue.Ref(1), HeapValue.Int(42));
+if (result.Outcome != HeapOutcome.Returned) { Console.WriteLine(result.Outcome); return; }
+Console.WriteLine(result.After.Field(1, "Value"));  // 42
+```
+
+`BindHeapMethod` identifies a declaration in the implementation image. A token is local to one image, so pair it with `Version`. `AnalyzeHeap` accepts the same selector for source. Specify `int`, `ref int`, `int[]` or namespace-qualified class names on ordinary static methods. Use `()` for zero arguments. There is no inference or implicit conversion. A successful summary’s `Method` and dependencies include parameter types even for a bare name.
+
+If the declaring type has an initializer and its prior success is independently guaranteed, use `AnalyzeHeapAfterInitialization(target)` in an IL-only session. Supply static storage at that point and preserve `RequiredInitialization` when using the result. This assumption does not cover other types or module initializers. See [binding and initialization](heap.ja.md#宣言の選択と型初期化の前提).
+
 ## Inspect a heap update that survives an exception
 
 When the second argument is null, the first box still holds the incremented value. Use a separate compilation containing these declarations. The example assumes valid, fixed bindings, ordinary fields, sequential execution and sufficient resources.

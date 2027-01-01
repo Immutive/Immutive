@@ -18,7 +18,8 @@ internal sealed record HeapInitialization(int Argument, string Field, string Typ
 
 internal sealed record HeapInstruction(HeapOp Op, string Site, int Index = 0,
     string? Name = null, string? Type = null, string? Assembly = null, string[]? Parameters = null,
-    HeapInitialization[]? Initializations = null);
+    HeapInitialization[]? Initializations = null, int? DefinitionToken = null);
 
 internal sealed record HeapBody(string Key, string Version, string[] Parameters,
-    string Result, int Locals, HeapInstruction[] Code, string[]? DeclaredTypes = null);
+    string Result, int Locals, HeapInstruction[] Code, string[]? DeclaredTypes = null, int? DefinitionToken = null,
+    string[]? ExternalTypes = null);

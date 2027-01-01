@@ -10,12 +10,49 @@ internal sealed partial class Source
 {
     internal bool Declares(string name) => compilation.Assembly.GetTypeByMetadataName(name) != null;
 
-    internal HeapBody? ResolveHeap(string key, string? implementation, CancellationToken token)
+    // Compare the requested spelling before lowering. An unrelated overload
+    // with an unsupported body or initializer must not poison this selection.
+    // Assembly identity and the complete field model are checked by lowering.
+    private static bool MatchesHeap(IMethodSymbol method, string[] parameters)
     {
+        if (!method.IsStatic || method.IsGenericMethod || method.IsVararg || method.Parameters.Length != parameters.Length) return false;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            var p = method.Parameters[i];
+            string? name = p.Type switch
+            {
+                { SpecialType: SpecialType.System_Int32 } when p.RefKind == RefKind.Ref => "ref int",
+                _ when p.RefKind != RefKind.None => null,
+                { SpecialType: SpecialType.System_Int32 } => "int",
+                IArrayTypeSymbol { IsSZArray: true, ElementType.SpecialType: SpecialType.System_Int32 } => "int[]",
+                INamedTypeSymbol { ContainingType: null, IsGenericType: false } t => HeapTypeName(t) switch
+                {
+                    "int" or "void" => null,
+                    var type => type
+                },
+                _ => null
+            };
+            if (name != parameters[i]) return false;
+        }
+        return true;
+    }
+
+    private static string HeapTypeName(INamedTypeSymbol type) =>
+        type.ContainingNamespace.IsGlobalNamespace ? type.MetadataName :
+            type.ContainingNamespace.ToDisplayString(NamespaceFormat) + "." + type.MetadataName;
+
+    internal HeapBody? ResolveHeap(string key, string? implementation, CancellationToken token, Action<int> charge)
+    {
+        var (owner, name, parameters) = HeapKey.Parse(key);
         Validate(token);
-        int dot = key.LastIndexOf('.');
-        if (dot <= 0 || compilation.Assembly.GetTypeByMetadataName(key[..dot]) is not { } type) return null;
-        if (type.GetMembers(key[(dot + 1)..]) is not [IMethodSymbol method] ||
+        if (compilation.Assembly.GetTypeByMetadataName(owner) is not { } type) return null;
+        var members = type.GetMembers(name);
+        charge(members.Length);
+        foreach (var candidate in members.OfType<IMethodSymbol>())
+            charge(candidate.Parameters.Length);
+        if (parameters != null)
+            members = [.. members.OfType<IMethodSymbol>().Where(m => MatchesHeap(m, parameters))];
+        if (members is not [IMethodSymbol method] ||
             method.DeclaringSyntaxReferences is not [var reference] ||
             reference.GetSyntax(token) is not MethodDeclarationSyntax syntax ||
             compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax, token)
@@ -24,9 +61,11 @@ internal sealed partial class Source
 
         var lower = new HeapLowering(compilation, implementation, token);
         var signature = lower.Signature(method);
+        key = HeapKey.Format(signature.Name!, signature.Parameters!);
         lower.Emit(block);
         if (method.ReturnsVoid) lower.Code.Add(new(HeapOp.Return, key));
-        return new HeapBody(key, "", signature.Parameters!, signature.Type!, lower.Slots, [.. lower.Code]);
+        return new HeapBody(key, "", signature.Parameters!, signature.Type!, lower.Slots, [.. lower.Code],
+            ExternalTypes: lower.ExternalTypes.Count == 0 ? null : [.. lower.ExternalTypes.Order(StringComparer.Ordinal)]);
     }
 
     private sealed class HeapLowering(CSharpCompilation compilation, string? implementation, CancellationToken token)
@@ -34,6 +73,7 @@ internal sealed partial class Source
         private readonly Dictionary<ILocalSymbol, int> locals = new(SymbolEqualityComparer.Default);
         private readonly Dictionary<IMethodSymbol, HeapInstruction> constructors = new(SymbolEqualityComparer.Default);
         internal List<HeapInstruction> Code { get; } = [];
+        internal HashSet<string> ExternalTypes { get; } = new(StringComparer.Ordinal);
         internal int Slots { get; private set; }
         private int depth;
 
@@ -49,12 +89,14 @@ internal sealed partial class Source
                 type.GetMembers().Any(m => m is IMethodSymbol { MethodKind: MethodKind.Destructor } or
                     IFieldSymbol { IsConst: true, Type.SpecialType: SpecialType.System_Decimal }))
                 throw new Unsupported($"{type}: unsupported heap class or initializer");
-            string name = type.ContainingNamespace.IsGlobalNamespace ? type.MetadataName :
-                type.ContainingNamespace.ToDisplayString(NamespaceFormat) + "." + type.MetadataName;
+            string name = HeapTypeName(type);
             if (name is "int" or "void" || !IsLocal(type) &&
                 (type.ContainingAssembly.Identity.GetDisplayName() != implementation ||
                  compilation.Assembly.GetTypeByMetadataName(name) != null))
                 throw new Unsupported($"{type}: ambiguous or missing class implementation");
+            // A static owner is checked by its linked call. Reference types in
+            // signatures and local storage require their own image check.
+            if (!IsLocal(type) && !type.IsStatic) ExternalTypes.Add(name);
             return name;
         }
 
@@ -72,7 +114,7 @@ internal sealed partial class Source
                 m.IsAsync || m.IsAbstract || m.IsExtern || m.IsExtensionMethod || m.RefKind != RefKind.None ||
                 m.IsPartialDefinition || m.PartialDefinitionPart != null || m.PartialImplementationPart != null ||
                 m.GetAttributes().Any(a => a.AttributeClass?.Name is "MethodImplAttribute" or
-                    "UnmanagedCallersOnlyAttribute" or "ConditionalAttribute") ||
+                    "UnmanagedCallersOnlyAttribute" or "ConditionalAttribute" or "SpecialNameAttribute") ||
                 m.Parameters.Any(p => p.IsParams || p.RefKind != RefKind.None &&
                     (p.RefKind != RefKind.Ref || p.Type.SpecialType != SpecialType.System_Int32)))
                 throw new Unsupported($"{m}: expected ordinary static method");
