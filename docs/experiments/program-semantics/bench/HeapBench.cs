@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Diagnostics;
 using Immutive.SemanticsAnalysis;
 using Microsoft.CodeAnalysis;
@@ -30,6 +31,35 @@ internal static class HeapBench
         Measure("cached-summary", 1000, () => ReferenceEquals(summary, session.AnalyzeHeap("Counter.Twice")));
         Measure("point", 100, () => summary.Evaluate(heap, Ref(1), Ref(1)).ReturnValue == Int(43));
         Measure("condition", 10, () => summary.InferPrecondition(HeapProperty.NoException, domain).Count == 4294967294);
+        var boxes = heap;
+        for (int i = 2; i <= 64; i++) boxes = boxes.Object(i, "Box").Field(i, "Value", Int(41));
+        foreach (int count in new[] { 1, 4, 16, 64 })
+        {
+            var inputs = new HeapAlternatives(boxes, [.. Enumerable.Range(1, count)
+                .Select(i => ImmutableArray.Create(Ref(i), Ref(1)))]);
+            Measure($"points-{count}", Math.Max(1, 64 / count), () =>
+            {
+                var join = summary.EvaluateAlternatives(inputs);
+                return join.Complete && join.PostValues(domain.Variable)?.Count == (count == 1 ? 1 : 2);
+            });
+            Measure($"conditions-{count}", Math.Max(1, 8 / count), () =>
+            {
+                var q = summary.InferPrecondition(HeapProperty.NoException, inputs, domain.Variable);
+                return q.Complete && q.All.Count == 4294967294 &&
+                    q.Any.Count == (count == 1 ? 4294967294UL : 4294967296UL);
+            });
+            // Reverse the arguments. Every tuple now updates the symbolic field.
+            var active = new HeapAlternatives(boxes, [.. Enumerable.Range(1, count)
+                .Select(i => ImmutableArray.Create(Ref(1), Ref(i)))]);
+            var larger = new AnalysisOptions(WorkLimit: 500_000);
+            var baseline = summary.InferPrecondition(HeapProperty.NoException, active, domain.Variable);
+            Console.Error.WriteLine($"active-{count} default: {baseline.Reason ?? "complete"}, work={baseline.Work}");
+            Measure($"active-{count}", Math.Max(1, 8 / count), () =>
+            {
+                var q = summary.InferPrecondition(HeapProperty.NoException, active, domain.Variable, larger);
+                return q.Complete && q.All.Count == 4294967294 && q.Any.Count == q.All.Count;
+            });
+        }
     }
 
     private static void Measure(string name, int batch, Func<bool> query)

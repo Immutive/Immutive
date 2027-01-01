@@ -240,6 +240,33 @@ Use a positive ID per object, including shared children and cycles. Declare obje
 
 `Model` distinguishes the C# specification reading, implementation IL and mixed calls. In `a.Value = checked(b.Value + 1)` with null `a` and maximal `b.Value`, the C# model fails on the destination. The tested IL overflows first. The supported fragment covers ordinary static methods, direct calls, plain classes, static and instance fields, zero-initialized allocations and one-dimensional Int32 arrays. Unresolved initializers and symbolic array indices remain unsupported. See [semantics and checks](heap.ja.md).
 
+## Preserve correlations between arguments
+
+Continue the Step example. The caller supplies two possible argument lists. Each uses two distinct boxes, so both executions return 41. The first field can end up as either 41 or 42. Only one field changes per execution.
+
+```csharp
+var two = heap.Object(2, "Box").Field(2, "Value", Int(41));
+var inputs = new HeapAlternatives(two, [[Ref(1), Ref(2)], [Ref(2), Ref(1)]]);
+var joined = step.EvaluateAlternatives(inputs);
+if (!joined.Complete) { Console.WriteLine(joined.Reason); return; }
+Console.WriteLine(joined.Writes(field));                // Sometimes
+Console.WriteLine(string.Join(",", joined.PostValues(field)!.Order())); // 41,42
+Console.WriteLine(joined.Cases.All(r => r.ReturnValue == Int(41)));     // True
+
+var edge = two.Field(2, "Value", Int(int.MaxValue));
+var choices = new HeapAlternatives(edge, [[Ref(1), Ref(1)], [Ref(2), Ref(1)]]);
+var q = step.InferPrecondition(HeapProperty.NoException, choices, field);
+if (!q.Complete) { Console.WriteLine(q.Reason); return; }
+Console.WriteLine(q.All.Count);                         // 0
+Console.WriteLine(q.Any.Count);                         // 4294967295
+if (q.Counterexample is { } bad)
+    Console.WriteLine(bad.Replay(step).Exception);        // OverflowException
+```
+
+Use `Cases` to see which writes and results belong together. `Reads` and `Writes` count external locations across runs, including exceptions and proven cycles. `PostValues` collects integer values at finite exits. Pass `HeapOutcome.Threw` to select exceptional exits. An empty set means no matching exits, and null means the requested values are unavailable.
+
+The second query varies the first field over all Int32 values. The second tuple always overflows. `All` therefore accepts no integer. `Any` accepts every integer except the maximum because the first tuple works. A `Witness` demonstrates one success, a `Counterexample` one failure. Both include the original case index and a concrete integer. Use `step.SubstitutionCondition(other, choices, field, Observe.Exception)` to compare exception types on the same tuples. A single incomplete case prevents a conclusion about the full set.
+
 ## Distinguish a cycle from an unfinished analysis
 
 Use a new compilation containing this traversal. It returns on a null link. A link back to the same node repeats the same read indefinitely under the sequential model with unbounded call stack. This is a statement about that model. A real CLR stack can run out.

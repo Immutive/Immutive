@@ -21,12 +21,14 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
     private ImmutableDictionary<HeapLocation, Slot> writes = ImmutableDictionary<HeapLocation, Slot>.Empty;
     private readonly HashSet<HeapLocation> control = [];
     private readonly List<HeapAccess> effects = [];
+    private bool captureTrace = true;
+    private int accesses, firstRead = int.MaxValue, firstWrite = int.MaxValue;
     private readonly List<int> allocated = [];
     private string site = "";
     private bool External(int id) => id == 0 || entry.Types.ContainsKey(id);
 
     private Slot Input(HeapLocation location, HeapValue value) =>
-        new(value, [location], Expression: location == variable ? 0 : null);
+        new(value, variable.HasValue ? [] : [location], Expression: location == variable ? 0 : null);
 
     private Slot Read(Address address)
     {
@@ -63,11 +65,23 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
         Record(place, true, value);
     }
 
-    private void Record(HeapLocation place, bool write, Slot value) =>
-        effects.Add(new(place, write, value.Value, External(place.ObjectId), site, value.Data));
+    private void Record(HeapLocation place, bool write, Slot value)
+    {
+        bool external = External(place.ObjectId);
+        if (captureTrace) effects.Add(new(place, write, value.Value, external, site, value.Data));
+        else if (external)
+        {
+            // An exit after k accesses includes a given kind exactly when
+            // its first zero-based occurrence is strictly less than k.
+            if (write) firstWrite = Math.Min(firstWrite, accesses);
+            else firstRead = Math.Min(firstRead, accesses);
+        }
+        accesses++;
+    }
 
     private void Guard(Slot slot)
     {
+        if (variable.HasValue) return;
         budget.Charge(slot.Data.Length);
         control.UnionWith(slot.Data);
     }
@@ -236,8 +250,11 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                         var index = Pop();
                         int owner = Receiver(Pop(), "int[]");
                         int offset = Fixed(index);
-                        if (External(owner)) control.Add(HeapLocation.Length(owner));
-                        else Guard(writes[HeapLocation.Length(owner)]);
+                        if (!variable.HasValue)
+                        {
+                            if (External(owner)) control.Add(HeapLocation.Length(owner));
+                            else Guard(writes[HeapLocation.Length(owner)]);
+                        }
                         if ((uint)offset >= state.Length(owner)) throw new Fault(nameof(IndexOutOfRangeException));
                         address = new(HeapLocation.Element(owner, offset), "int");
                     }
@@ -316,8 +333,11 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
             _ => throw new Unsupported($"{site}: unsupported concrete operation")
         };
         budget.Charge(a.Data.Length + b.Data.Length);
-        return new(HeapValue.Int(value), [.. a.Data.Union(b.Data)]);
+        return new(HeapValue.Int(value), OriginsOf(a, b));
     }
+
+    private static ImmutableArray<HeapLocation> OriginsOf(Slot a, Slot b) =>
+        a.Data.IsEmpty ? b.Data : b.Data.IsEmpty ? a.Data : [.. a.Data.Union(b.Data)];
 
     private Slot Arithmetic(Slot a, Slot b, HeapOp op)
     {
@@ -332,7 +352,7 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
         else if (check && result is < int.MinValue or > int.MaxValue)
             throw new Fault(nameof(OverflowException));
         budget.Charge(a.Data.Length + b.Data.Length);
-        return new(HeapValue.Int(unchecked((int)result)), [.. a.Data.Union(b.Data)], Expression: expression);
+        return new(HeapValue.Int(unchecked((int)result)), OriginsOf(a, b), Expression: expression);
     }
 
     private (Slot? Result, string? Error) Apply()

@@ -21,7 +21,7 @@ internal sealed partial class HeapMachine
         if (check)
         {
             int test = Node(new(add ? WordOp.AddOverflowSigned : WordOp.SubtractOverflowSigned, 32, left, right));
-            overflows.Add((test, effects.Count, writes));
+            overflows.Add((test, accesses, writes));
         }
         return Node(new(add ? WordOp.Add : WordOp.Subtract, 32, left, right));
     }
@@ -31,38 +31,41 @@ internal sealed partial class HeapMachine
     private sealed record Exit(int Guard, Slot? Return, string? Error, int Count,
         ImmutableDictionary<HeapLocation, Slot> Store);
     private WordCircuit? circuit;
+    // Construct after Apply, only if an observed value or guard needs bits.
+    private WordCircuit Circuit => circuit ??=
+        new(budget, [.. Nodes], [[.. Enumerable.Range(0, 32).Select(i => budget.Input(0, i, 1))]]);
 
-    private List<Exit> Partition()
+    private List<Exit> Partition(bool trace)
     {
+        captureTrace = trace;
         var (result, error) = Apply();
         if (allocated.Count != 0) throw new Unsupported("Symbolic allocation requires a fresh identity relation");
-        circuit = new WordCircuit(budget, [.. Nodes], [[.. Enumerable.Range(0, 32).Select(i => budget.Input(0, i, 1))]]);
         var exits = new List<Exit>();
         int live = 1;
-        foreach (var (test, accesses, store) in overflows)
+        foreach (var (test, count, store) in overflows)
         {
             budget.Charge();
-            int overflow = circuit.Value(test)[0];
+            int overflow = Circuit.Value(test)[0];
             int fault = budget.And(live, overflow);
-            if (fault != 0) exits.Add(new(fault, null, nameof(OverflowException), accesses, store));
+            if (fault != 0) exits.Add(new(fault, null, nameof(OverflowException), count, store));
             live = budget.And(live, budget.Not(overflow));
             if (live == 0) break;
         }
-        if (live != 0) exits.Add(new(live, result, error, effects.Count, writes));
+        if (live != 0) exits.Add(new(live, result, error, accesses, writes));
         return exits;
     }
 
     internal int Infer(HeapProperty property)
     {
         int accepted = 0;
-        foreach (var exit in Partition())
+        foreach (var exit in Partition(trace: false))
         {
-            budget.Charge(exit.Count);
+            budget.Charge();
             bool holds = property switch
             {
                 HeapProperty.NoException => exit.Error == null,
-                HeapProperty.NoExternalWrite => !effects.Take(exit.Count).Any(a => a.External && a.Write),
-                HeapProperty.NoExternalRead => !effects.Take(exit.Count).Any(a => a.External && !a.Write),
+                HeapProperty.NoExternalWrite => firstWrite >= exit.Count,
+                HeapProperty.NoExternalRead => firstRead >= exit.Count,
                 _ => throw new ArgumentOutOfRangeException(nameof(property))
             };
             if (holds) accepted = budget.Or(accepted, exit.Guard);
@@ -86,8 +89,9 @@ internal sealed partial class HeapMachine
         if (!subject.Parameters.SequenceEqual(other.Parameters) || subject.ResultType != other.ResultType)
             throw new Unsupported("Different heap signatures");
         var right = new HeapMachine(other, entry, arguments, budget, variable);
-        var first = Partition();
-        var second = right.Partition();
+        bool trace = observe.HasFlag(Observe.Accesses);
+        var first = Partition(trace);
+        var second = right.Partition(trace);
         int accepted = 0;
         foreach (var a in first)
         foreach (var b in second)
@@ -127,8 +131,8 @@ internal sealed partial class HeapMachine
                     return;
                 }
                 if (!x.Value.IsInteger || !y.Value.IsInteger) throw new Unsupported("Different location types");
-                var xs = x.Expression is int u ? circuit!.Value(u) : null;
-                var ys = y.Expression is int v ? right.circuit!.Value(v) : null;
+                var xs = x.Expression is int u ? Circuit.Value(u) : null;
+                var ys = y.Expression is int v ? right.Circuit.Value(v) : null;
                 for (int i = 0; i < 32 && joint != 0; i++)
                 {
                     int leftBit = xs?[i] ?? (x.Value.Integer >> i & 1);
@@ -149,6 +153,7 @@ public sealed record HeapDomain(HeapState State, ImmutableArray<HeapValue> Argum
 {
     internal void Validate()
     {
+        if (State == null || Arguments.IsDefault) throw new Unsupported("Missing input heap or arguments");
         bool valid = Variable.Kind switch
         {
             HeapLocationKind.Argument => (uint)Variable.Index < Arguments.Length && Arguments[Variable.Index].IsInteger,
@@ -160,12 +165,22 @@ public sealed record HeapDomain(HeapState State, ImmutableArray<HeapValue> Argum
         if (!valid) throw new Unsupported("Select an initialized Int32 argument, element or field");
     }
 
-    public HeapResult Replay(HeapSummary method, int value)
+    internal int Decide(HeapSummary subject, HeapProperty? property, HeapSummary? other, Observe? observe,
+        DecisionDiagram budget)
+    {
+        Validate();
+        var engine = new HeapMachine(subject, State, Arguments, budget, Variable);
+        return property.HasValue ? engine.Infer(property.Value) : engine.Agree(other!, observe!.Value);
+    }
+
+    public HeapResult Replay(HeapSummary method, int value) => Replay(method, value, method.Options);
+
+    public HeapResult Replay(HeapSummary method, int value, AnalysisOptions options, CancellationToken token = default)
     {
         Validate();
         return Variable.Kind == HeapLocationKind.Argument
-            ? method.Evaluate(State, [.. Arguments.SetItem(Variable.Index, HeapValue.Int(value))])
-            : method.Evaluate(State.Set(Variable, HeapValue.Int(value)), [.. Arguments]);
+            ? method.Evaluate(State, [.. Arguments.SetItem(Variable.Index, HeapValue.Int(value))], options, token)
+            : method.Evaluate(State.Set(Variable, HeapValue.Int(value)), [.. Arguments], options, token);
     }
 }
 
@@ -195,9 +210,7 @@ public sealed class HeapCondition
         try
         {
             d.Charge();
-            domain.Validate();
-            var engine = new HeapMachine(subject, domain.State, domain.Arguments, d, domain.Variable);
-            int root = property.HasValue ? engine.Infer(property.Value) : engine.Agree(other!, observe!.Value);
+            int root = domain.Decide(subject, property, other, observe, d);
             var output = d.Export(root, 32);
             int? rejected = null;
             if (root != 1)
@@ -221,7 +234,7 @@ public sealed partial class HeapSummary
 {
     public HeapCondition InferPrecondition(HeapProperty property, HeapDomain domain,
         AnalysisOptions? options = null, CancellationToken token = default) =>
-        new(this, domain, property, null, null, options ?? this.options, token);
+        new(this, domain, property, null, null, options ?? Options, token);
 
     public HeapCondition SubstitutionCondition(HeapSummary other, HeapDomain domain,
         Observe observations = Observe.All, AnalysisOptions? options = null, CancellationToken token = default)
@@ -229,6 +242,6 @@ public sealed partial class HeapSummary
         ArgumentNullException.ThrowIfNull(other);
         if (observations == 0 || (observations & ~Observe.All) != 0)
             throw new ArgumentOutOfRangeException(nameof(observations));
-        return new(this, domain, null, other, observations, options ?? this.options, token);
+        return new(this, domain, null, other, observations, options ?? Options, token);
     }
 }
