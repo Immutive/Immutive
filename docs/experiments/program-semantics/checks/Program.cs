@@ -112,6 +112,7 @@ HeapEffectChecks.Run();
 HeapReuseChecks.Run();
 HeapForChecks.Run();
 HeapInstanceChecks.Run();
+HeapHierarchyChecks.Run();
 HeapQuantifierChecks.Run();
 HeapComparisonChecks.Run();
 HeapFreshConditionChecks.Run();

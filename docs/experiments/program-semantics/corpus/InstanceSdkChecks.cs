@@ -6,6 +6,7 @@ using static Immutive.SemanticsAnalysis.HeapValue;
 // These expectations come from the corresponding FieldDefs and IL, without loading the images.
 internal static class InstanceSdkChecks
 {
+    private const string Literal = "Microsoft.CodeAnalysis.CSharp.BoundDefaultLiteral";
     private const string Stream = "Microsoft.DiaSymReader.ComMemoryStream";
     private const string Block = "Microsoft.CodeAnalysis.FlowAnalysis.BasicBlock";
     private const string Branch = "Microsoft.CodeAnalysis.FlowAnalysis.ControlFlowBranch";
@@ -15,6 +16,17 @@ internal static class InstanceSdkChecks
     {
         switch (summary.Method)
         {
+            case Literal + ".Update(this " + Literal + ")":
+                // ldarg.0, ret. The caller can distinguish a copy from the receiver.
+                Require(summary.DefinitionToken == 0x06001148);
+                var literals = new HeapState().Object(1, Literal).Object(2, Literal);
+                foreach (int id in new[] { 1, 2 })
+                {
+                    var result = summary.Evaluate(literals, Ref(id));
+                    Require(result is { Outcome: HeapOutcome.Returned, Effects.IsEmpty: true, Allocated.IsEmpty: true } &&
+                        result.ReturnValue == Ref(id) && result.ReturnDependencies.SequenceEqual([Argument(0)]));
+                }
+                return true;
             case Stream + ".SetPosition(this " + Stream + ",int)":
                 Require(summary.DefinitionToken == 0x06000886);
                 var stream = new HeapState().Object(1, Stream).Field(1, "_position", Int(2)).Field(1, "_length", Int(5));

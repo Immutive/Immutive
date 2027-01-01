@@ -54,29 +54,40 @@ internal sealed partial class Source
         if (parameters != null)
             members = [.. members.OfType<IMethodSymbol>().Where(m => MatchesHeap(m, parameters, instance))];
         if (members is not [IMethodSymbol method] || method.IsStatic == instance ||
-            method.DeclaringSyntaxReferences is not [var reference] ||
-            reference.GetSyntax(token) is not MethodDeclarationSyntax syntax ||
-            compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax, token)
-                is not IMethodBodyOperation root || (root.BlockBody ?? root.ExpressionBody) is not { } block)
+            method.DeclaringSyntaxReferences is not [var reference])
             throw new Unsupported($"{key}: expected a unique method with a body");
 
-        var lower = new HeapLowering(compilation, implementation, token, method);
+        var syntax = reference.GetSyntax(token);
+        var operation = compilation.GetSemanticModel(syntax.SyntaxTree).GetOperation(syntax, token);
+        // A property's expression body is the getter's own implicit block.
+        // A get accessor (including get => ...) instead has a method body.
+        var block = (syntax, operation) switch
+        {
+            (MethodDeclarationSyntax or AccessorDeclarationSyntax, IMethodBodyOperation root) =>
+                root.BlockBody ?? root.ExpressionBody,
+            (ArrowExpressionClauseSyntax, IBlockOperation body) when method.MethodKind == MethodKind.PropertyGet => body,
+            _ => null
+        };
+        if (block == null) throw new Unsupported($"{key}: expected a unique method with a body");
+        var lower = new HeapLowering(compilation, implementation, token, method, charge);
         var signature = lower.Signature(method);
         key = HeapKey.Format(signature.Name!, signature.Parameters!, instance);
         lower.Emit(block);
         if (method.ReturnsVoid) lower.Code.Add(new(HeapOp.Return, key));
         return new HeapBody(key, "", signature.Parameters!, signature.Type!, lower.Slots, [.. lower.Code],
             ExternalTypes: lower.ExternalTypes.Count == 0 ? null : [.. lower.ExternalTypes.Order(StringComparer.Ordinal)],
-            Instance: instance);
+            Instance: instance, Classes: lower.Classes);
     }
 
     private sealed class HeapLowering(CSharpCompilation compilation, string? implementation, CancellationToken token,
-        IMethodSymbol method)
+        IMethodSymbol method, Action<int> charge)
     {
         private readonly Dictionary<ILocalSymbol, int> locals = new(SymbolEqualityComparer.Default);
         private readonly Dictionary<IMethodSymbol, HeapInstruction> constructors = new(SymbolEqualityComparer.Default);
         internal List<HeapInstruction> Code { get; } = [];
         internal HashSet<string> ExternalTypes { get; } = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, HeapClass> classes = new(StringComparer.Ordinal);
+        internal HeapClass[]? Classes => classes.Count == 0 ? null : [.. classes.Values.OrderBy(c => c.Name, StringComparer.Ordinal)];
         internal int Slots { get; private set; }
         private int depth;
 
@@ -85,8 +96,34 @@ internal sealed partial class Source
 
         private string Class(INamedTypeSymbol type)
         {
+            string name = CheckClass(type);
+            if (type.IsStatic || !type.IsAbstract && type.BaseType?.SpecialType == SpecialType.System_Object ||
+                classes.ContainsKey(name))
+                return name;
+
+            // Only follow local class edges. An implementation image with a
+            // matching assembly identity can have a different base chain.
+            // Count the whole chain even when an ancestor is already known.
+            string current = name;
+            for (int level = 0; ; level++)
+            {
+                charge(1);
+                if (level >= 64 || !IsLocal(type))
+                    throw new Unsupported($"{type}: unsupported base class chain");
+                var parent = type.BaseType!;
+                string? next = parent.SpecialType == SpecialType.System_Object ? null : CheckClass(parent);
+                classes.TryAdd(current, new(current, next, type.IsAbstract));
+                if (next == null) break;
+                current = next;
+                type = parent;
+            }
+            return name;
+        }
+
+        private string CheckClass(INamedTypeSymbol type)
+        {
             if (type is not { TypeKind: TypeKind.Class, IsGenericType: false, ContainingType: null,
-                IsFileLocal: false, BaseType.SpecialType: SpecialType.System_Object } ||
+                IsFileLocal: false, IsComImport: false, BaseType: not null } ||
                 type.IsRecord || type.GetAttributes().Any(a => a.AttributeClass?.Name == "StructLayoutAttribute") ||
                 !type.StaticConstructors.IsEmpty ||
                 type.GetMembers().Any(m => m is IMethodSymbol { MethodKind: MethodKind.Destructor } or
@@ -113,8 +150,10 @@ internal sealed partial class Source
 
         internal HeapInstruction Signature(IMethodSymbol m)
         {
-            if (m.MethodKind != MethodKind.Ordinary || m.IsGenericMethod || m.IsVararg || m.IsVirtual || m.IsOverride ||
-                !m.IsStatic && m.ContainingType.IsAbstract ||
+            bool getter = m.MethodKind == MethodKind.PropertyGet && IsLocal(m) &&
+                m.AssociatedSymbol is IPropertySymbol { IsStatic: false, IsIndexer: false,
+                    Parameters.IsEmpty: true, ExplicitInterfaceImplementations.IsEmpty: true };
+            if (m.MethodKind != MethodKind.Ordinary && !getter || m.IsGenericMethod || m.IsVararg || m.IsVirtual || m.IsOverride ||
                 m.IsAsync || m.IsAbstract || m.IsExtern || m.IsExtensionMethod || m.RefKind != RefKind.None ||
                 !m.IsStatic && !IsLocal(m) && (m.DeclaredAccessibility != Accessibility.Public ||
                     m.ContainingType.DeclaredAccessibility != Accessibility.Public) ||
@@ -147,7 +186,8 @@ internal sealed partial class Source
             Unsupported Reject() => new($"{site}: unsupported constructor on {name}");
             // Initializers also run on an implicit constructor. Reject hidden
             // storage, primary constructors and nontrivial base/delegating calls.
-            if (ctor.MethodKind != MethodKind.Constructor || ctor.IsVararg || ctor.IsExtern ||
+            if (type.BaseType?.SpecialType != SpecialType.System_Object ||
+                ctor.MethodKind != MethodKind.Constructor || ctor.IsVararg || ctor.IsExtern ||
                 ctor.Parameters.Any(p => p.RefKind != RefKind.None || p.IsParams) ||
                 !ctor.GetAttributes().IsEmpty || type.GetMembers().Any(m =>
                     !m.IsStatic && m is IPropertySymbol or IEventSymbol ||
@@ -290,7 +330,8 @@ internal sealed partial class Source
                     Variable(HeapOp.Local, HeapOp.LocalAddress, slot, local.Local.RefKind);
                     break;
                 case IInstanceReferenceOperation { ReferenceKind: InstanceReferenceKind.ContainingTypeInstance } self
-                    when !method.IsStatic && SymbolEqualityComparer.Default.Equals(self.Type, method.ContainingType):
+                    when !method.IsStatic && SymbolEqualityComparer.Default.Equals(self.Type,
+                        self.Syntax is BaseExpressionSyntax ? method.ContainingType.BaseType : method.ContainingType):
                     Add(HeapOp.Argument, 0);
                     break;
                 // Captured primary-constructor parameters live in hidden fields.
@@ -307,13 +348,14 @@ internal sealed partial class Source
                     break;
                 case IConversionOperation c when c.OperatorMethod == null &&
                     (c.Conversion.IsIdentity || c.Conversion.IsReference && c.IsImplicit &&
-                        c.Type?.SpecialType == SpecialType.System_Object && c.Parent is IBinaryOperation ||
+                        (c.Type?.SpecialType == SpecialType.System_Object && c.Parent is IBinaryOperation ||
+                         c.Type is INamedTypeSymbol targetType && Upcast(c.Operand.Type, targetType)) ||
                      c.Operand is ILiteralOperation { ConstantValue.Value: null }
                         && c.Type?.IsReferenceType == true):
                     Emit(c.Operand);
                     break;
                 case IFieldReferenceOperation f when IsLocal(f.Field) && !f.Field.IsVolatile && !f.Field.IsConst &&
-                    !f.Field.IsFixedSizeBuffer && f.Field.GetAttributes().IsEmpty:
+                    !f.Field.IsImplicitlyDeclared && !f.Field.IsFixedSizeBuffer && f.Field.GetAttributes().IsEmpty:
                     if (f.Instance != null) Emit(f.Instance);
                     var op = f.Field.IsStatic ? address ? HeapOp.StaticAddress : HeapOp.Static :
                         address ? HeapOp.FieldAddress : HeapOp.Field;
@@ -363,6 +405,12 @@ internal sealed partial class Source
                     Emit(instance);
                     Add(HeapOp.Length);
                     break;
+                case IPropertyReferenceOperation { Property.GetMethod: { } getter, Arguments.IsEmpty: true,
+                    Instance: { } owner } when IsLocal(getter):
+                    var read = Signature(getter);
+                    Emit(owner);
+                    Code.Add(read with { Site = site });
+                    break;
                 case IUnaryOperation { OperatorMethod: null, IsLifted: false, OperatorKind: UnaryOperatorKind.BitwiseNegation,
                     Type.SpecialType: SpecialType.System_Int32 } complement:
                     Emit(complement.Operand);
@@ -410,7 +458,8 @@ internal sealed partial class Source
                     var target = Signature(call.TargetMethod);
                     if (call.Instance is { } receiver)
                     {
-                        if (!SymbolEqualityComparer.Default.Equals(receiver.Type, call.TargetMethod.ContainingType))
+                        if (!SymbolEqualityComparer.Default.Equals(receiver.Type, call.TargetMethod.ContainingType) &&
+                            !Upcast(receiver.Type, call.TargetMethod.ContainingType))
                             throw Reject();
                         // Save the receiver before evaluating arguments. Check for null only at Call.
                         Emit(receiver);
@@ -423,6 +472,15 @@ internal sealed partial class Source
                     break;
                 case IEmptyOperation: break;
                 default: throw Reject();
+            }
+
+            bool Upcast(ITypeSymbol? from, INamedTypeSymbol to)
+            {
+                if (from is not INamedTypeSymbol actual || !IsLocal(actual) || !IsLocal(to) ||
+                    compilation.ClassifyConversion(actual, to) is not { IsReference: true, IsImplicit: true }) return false;
+                Class(actual);
+                Class(to);
+                return true;
             }
 
             // Before runs once. Normal fall-through from the body runs the

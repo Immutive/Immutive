@@ -109,9 +109,20 @@ internal static class HeapScope
                             obligation.AssemblyIdentity != binding.AssemblyIdentity || assumed.ResultType != result ||
                             !assumed.Parameters.SequenceEqual(args) || session.AnalyzeHeap(exact).Complete)
                             throw new InvalidOperationException("Incorrect initialization obligation: " + exact);
-                        if (token != 0x060018AB || key != "Microsoft.CodeAnalysis.WellKnownAttributeData.Seal" ||
-                            il != "2A" || assumed.Evaluate(new HeapState(), HeapValue.Null) is not
-                                { Outcome: HeapOutcome.Returned, Effects.Length: 0, ReturnValue: null })
+                        // Both new signatures have abstract parameters. A null
+                        // value is valid here; do not invent abstract objects.
+                        var sample = assumed.Evaluate(new HeapState(), args.Select(_ => HeapValue.Null).ToArray());
+                        bool matches = (token, key, il) switch
+                        {
+                            (0x060018AB, "Microsoft.CodeAnalysis.WellKnownAttributeData.Seal", "2A") or
+                            (0x06002C4A, "Microsoft.CodeAnalysis.CSharp.LocalRewriter.AssertPlaceholderReplacement", "2A") =>
+                                sample.ReturnValue == null && sample.ReturnDependencies.IsEmpty,
+                            (0x06002B72, "Microsoft.CodeAnalysis.CSharp.Instrumenter.InstrumentStatement", "032A") =>
+                                sample.ReturnValue == HeapValue.Null &&
+                                sample.ReturnDependencies.SequenceEqual([HeapLocation.Argument(1)]),
+                            _ => false
+                        };
+                        if (!matches || sample is not { Outcome: HeapOutcome.Returned, Effects.IsEmpty: true })
                             throw new InvalidOperationException("Review the conditional SDK body: " + exact);
                         conditional++;
                     }
@@ -178,10 +189,10 @@ internal static class HeapScope
         // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
         if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
             "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8" ||
-            instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 10, 2, 10, 3) ||
+            instances && ((total, selected, complete, empty, nullChecks, replayed) != (2973, 2973, 30, 21, 30, 4) ||
                 !targets.SequenceEqual([1027, 419, 32, 621, 874])) ||
             (!instances && (!checkedFactory || (total, complete, empty) != (766, 8, 5) ||
-                bindings && ((selected, conditional) != (766, 1) || !targets.SequenceEqual([366, 152, 9, 127, 112])))))
+                bindings && ((selected, conditional) != (766, 3) || !targets.SequenceEqual([366, 152, 9, 127, 112])))))
             throw new InvalidOperationException("Review SDK 10.0.405 images and heap coverage");
     }
 

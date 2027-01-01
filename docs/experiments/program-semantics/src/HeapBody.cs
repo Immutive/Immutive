@@ -27,10 +27,15 @@ internal sealed record HeapInstruction(HeapOp Op, string Site, int Index = 0,
     HeapInitialization[]? Initializations = null, int? DefinitionToken = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] HeapDispatch Dispatch = HeapDispatch.Static);
 
+// Each edge is checked in the defining compilation or image. A null
+// parent ends the local chain immediately below System.Object.
+internal sealed record HeapClass(string Name, string? Parent, bool Abstract);
+
 internal sealed record HeapBody(string Key, string Version, string[] Parameters,
     string Result, int Locals, HeapInstruction[] Code, string[]? DeclaredTypes = null, int? DefinitionToken = null,
     string[]? ExternalTypes = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Instance = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool Instance = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HeapClass[]? Classes = null)
 {
     // The new body still has Call at a self edge. ResolveHeap and the linker
     // must independently validate that edge before the old summary can be used.
@@ -41,7 +46,7 @@ internal sealed record HeapBody(string Key, string Version, string[] Parameters,
         if (Key != old.Key || Instance != old.Instance || Result != old.Result || Locals != old.Locals ||
             DefinitionToken != old.DefinitionToken || DefinitionToken != null && Version != old.Version ||
             !Equal(Parameters, old.Parameters) || !Equal(DeclaredTypes, old.DeclaredTypes) ||
-            !Equal(ExternalTypes, old.ExternalTypes) || Code.Length != old.Code.Length) return false;
+            !Equal(Classes, old.Classes) || !Equal(ExternalTypes, old.ExternalTypes) || Code.Length != old.Code.Length) return false;
         for (int i = 0; i < Code.Length; i++)
         {
             var a = Code[i];

@@ -259,7 +259,41 @@ Console.WriteLine(set.Evaluate(state, Null, Int(7)).Exception);         // NullR
 Console.WriteLine(other.Evaluate(state, Null, Int(7)).Outcome);         // Returned
 ```
 
-直接指定した入口は、全ての引数が評価済みの状態で受け手を null 検査する。引数を評価する途中の作用と例外も必要なら、呼出し元を解析する。通常の非仮想メソッド、直接の基底型が System.Object の具体クラスに限る。IL の `callvirt` は対象が非仮想のときだけ扱う。[評価順と SDK の測定](heap.ja.md#非仮想インスタンス呼出し)
+直接指定した入口は、全ての引数が評価済みの状態で受け手を null 検査する。引数を評価する途中の作用と例外も必要なら、呼出し元を解析する。IL の `callvirt` は対象が非仮想のときだけ扱う。[評価順と SDK の測定](heap.ja.md#非仮想インスタンス呼出し)
+
+## 継承したフィールドを読み分ける
+
+別のコンパイルに次の二つのクラスを入れる。派生型の物体で、基底の getter が読んだ場所と派生型の同名フィールドを区別できる。
+
+```csharp
+class Parent
+{
+    public int Value;
+    public int Read => Value;
+}
+class Child : Parent
+{
+    public new int Value;
+    public int Sum => Read + Value;
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var session = new AnalysisSession(compilation);
+var sum = session.AnalyzeHeap("Child.get_Sum(this Child)");
+if (!sum.Complete) { Console.WriteLine(sum.Reason); return; }
+var state = new HeapState().Object(1, "Child")
+    .Field(1, "Parent.Value", Int(10)).Field(1, "Value", Int(3));
+var result = sum.Evaluate(state, Ref(1));
+Console.WriteLine(result.ReturnValue);   // 13
+foreach (var access in result.Effects)
+    Console.WriteLine(access.Location.Name);  // Parent.Value, Value
+```
+
+実行時型自身の宣言は単純名、継承したフィールドは隠蔽の有無にかかわらず名前空間を含む宣言型とフィールド名を使う。同じソース内または同じ実装画像内の非総称クラスの継承を扱う。点評価で使用できる派生型は結合した要約で検査した型に限る。引数のない非仮想インスタンス getter は実際の本体を解析する。自動プロパティの暗黙の格納場所を C# で補わない。派生型の構築や DLL 境界の継承は未対応。[前提と検査](heap.ja.md#継承と非仮想プロパティ)
 
 ## 例外の後に残るヒープ更新を調べる
 
