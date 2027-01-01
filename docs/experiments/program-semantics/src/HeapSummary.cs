@@ -24,7 +24,11 @@ public sealed partial class HeapSummary : ISemanticSummary
     /// with the receiver at argument zero. Other arguments are pre-evaluated.</summary>
     public bool IsInstance => Body?.Instance == true;
     public int? DefinitionToken => Body?.DefinitionToken;
-    public TypeInitialization? RequiredInitialization { get; }
+    /// <summary>All listed initializers must already have completed successfully.
+    /// Includes types mentioned only by signatures and untaken branches.</summary>
+    public ImmutableArray<TypeInitialization> RequiredInitializations { get; } = [];
+    /// <summary>Throws when more than one initialization is required.</summary>
+    public TypeInitialization? RequiredInitialization => RequiredInitializations.SingleOrDefault();
     public bool Complete => Reason == null;
     public string? Reason { get; }
     public HeapModel Model { get; }
@@ -45,9 +49,17 @@ public sealed partial class HeapSummary : ISemanticSummary
         (Method, Model, Reason, Options) = (method, model, reason, options);
 
     internal HeapSummary(HeapBody body, bool il, Dictionary<int, HeapSummary> calls, AnalysisOptions options,
-        TypeInitialization? initialization, string? implementationVersion, Action<int> charge)
+        IEnumerable<TypeInitialization> initializations, string? implementationVersion, Action<int> charge)
     {
-        RequiredInitialization = initialization;
+        // Premises flow from callee to caller. Never mutate a cached child
+        // with the assumptions of an unrelated caller or sibling.
+        var required = new HashSet<TypeInitialization>(initializations);
+        foreach (var child in calls.Values)
+        {
+            charge(child.RequiredInitializations.Length);
+            required.UnionWith(child.RequiredInitializations);
+        }
+        RequiredInitializations = [.. required.OrderBy(t => t.TypeName, StringComparer.Ordinal)];
         Depth = calls.Count == 0 ? 1 : 1 + calls.Values.Max(c => c.Depth);
         if (Depth > 64) throw new Unsupported("Call depth limit");
         Recursive = body.Code.Any(op => op.Op == HeapOp.Recur);
@@ -62,7 +74,7 @@ public sealed partial class HeapSummary : ISemanticSummary
         if (body.ExternalTypes != null)
             foreach (var name in body.ExternalTypes)
                 dependencies.Add(new(name, implementationVersion!, EvidenceKind.ImplementationType));
-        if (initialization != null)
+        foreach (var initialization in RequiredInitializations)
             dependencies.Add(new(initialization.TypeName + ".cctor", initialization.Version, EvidenceKind.AssumedInitialization));
         foreach (var callee in calls.Values) dependencies.UnionWith(callee.Dependencies);
         Dependencies = [.. dependencies];
@@ -92,7 +104,7 @@ public sealed partial class HeapSummary : ISemanticSummary
 
 public sealed partial class AnalysisSession
 {
-    private readonly record struct HeapLookup(string Method, bool IL, string? Initialized);
+    private readonly record struct HeapLookup(string Method, bool IL, string? Initialized, bool Collect);
     private readonly Dictionary<HeapLookup, HeapSummary> heaps = [];
     private readonly Dictionary<HeapLookup, HeapSummary> previousHeaps = [];
 
@@ -144,7 +156,15 @@ public sealed partial class AnalysisSession
     public HeapSummary AnalyzeHeapAfterInitialization(string method, CancellationToken cancellationToken = default) =>
         LinkHeap(method, afterInitialization: true, cancellationToken);
 
-    private HeapSummary LinkHeap(string method, bool afterInitialization, CancellationToken cancellationToken)
+    /// <summary>Implementation IL only. Infer a conservative set of types that
+    /// must be assumed initialized before entry. Check RequiredInitializations
+    /// before using the transformer. A successful translation does not show that
+    /// these initializers terminate, succeed or can all have completed together.</summary>
+    public HeapSummary AnalyzeHeapAssumingInitializedTypes(string method, CancellationToken cancellationToken = default) =>
+        LinkHeap(method, afterInitialization: false, cancellationToken, collect: true);
+
+    private HeapSummary LinkHeap(string method, bool afterInitialization, CancellationToken cancellationToken,
+        bool collect = false)
     {
         ArgumentNullException.ThrowIfNull(method);
         var budget = new AnalysisBudget(options, cancellationToken);
@@ -155,7 +175,7 @@ public sealed partial class AnalysisSession
         HeapSummary Visit(string key, bool il, bool external = false)
         {
             Charge(1);
-            var request = new HeapLookup(key, il, assumption?.TypeName);
+            var request = new HeapLookup(key, il, assumption?.TypeName, collect);
             // A cached internal IL call does not establish public accessibility.
             if (!external && heaps.TryGetValue(heapAliases.GetValueOrDefault(request, request), out var cached))
             {
@@ -163,8 +183,9 @@ public sealed partial class AnalysisSession
                 return cached;
             }
             if (active.Count >= 64) throw new Unsupported($"Call depth limit at {key}");
+            HashSet<string>? local = collect ? new(StringComparer.Ordinal) : null;
             var body = (il ? module?.ResolveHeap(key, cancellationToken, external, assumption?.TypeName, Charge,
-                    requireInitializer: afterInitialization && active.Count == 0) :
+                    requireInitializer: afterInitialization && active.Count == 0, prerequisites: local) :
                 source?.ResolveHeap(key, module?.Identity, cancellationToken, Charge))
                 ?? throw new Unsupported(il && moduleError != null ? moduleError : $"Missing implementation: {key}");
             var binding = request with { Method = body.Key };
@@ -181,7 +202,7 @@ public sealed partial class AnalysisSession
             // Rebinding also rechecks constructors, layout and visibility.
             // Compare the entire transformer before trusting an old version.
             bool sameBody = previousHeaps.TryGetValue(binding, out var prior) &&
-                assumption == prior.RequiredInitialization && body.SameTranslation(prior.Body!);
+                body.SameTranslation(prior.Body!); // Lookup includes the mode and the assumed entry type.
             if (!il)
             {
                 if (body.ExternalTypes != null)
@@ -236,7 +257,10 @@ public sealed partial class AnalysisSession
             // changes. Reuse the linked summary only with identical children.
             bool reuse = sameBody && calls.Count == prior!.Calls.Count &&
                 calls.All(pair => ReferenceEquals(prior.Calls.GetValueOrDefault(pair.Key), pair.Value));
-            var result = reuse ? prior! : new HeapSummary(body, il, calls, options, assumption, module?.Version, Charge);
+            IEnumerable<TypeInitialization> premises = local != null
+                ? local.Select(name => new TypeInitialization(module!.Identity, name, module.Version))
+                : assumption == null ? [] : [assumption];
+            var result = reuse ? prior! : new HeapSummary(body, il, calls, options, premises, module?.Version, Charge);
             Charge(0);
             previousHeaps.Remove(binding);
             active.Remove(binding);
@@ -249,6 +273,8 @@ public sealed partial class AnalysisSession
         try
         {
             Charge(0);
+            if (collect && (source != null || module == null))
+                throw new Unsupported("Expected an IL-only session for type initialization assumptions");
             if (afterInitialization)
             {
                 if (source != null || module == null)

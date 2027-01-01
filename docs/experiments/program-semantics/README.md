@@ -295,6 +295,24 @@ foreach (var access in result.Effects)
 
 Use simple names for fields declared on the runtime type. Always qualify inherited fields with the full declaring type, even without hiding. A point evaluation can use derived classes checked in the linked summary, with non-generic inheritance local to one compilation or one image. Parameterless nonvirtual instance getters use their actual bodies. Source analysis does not invent storage for auto-properties. Derived construction and inheritance across images are unsupported. [Assumptions and checks](heap.ja.md#継承と非仮想プロパティ)
 
+## Inspect initialization premises across calls
+
+Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+
+var il = new AnalysisSession(implementation: image);
+const string type = "Microsoft.CodeAnalysis.CSharp.SyntheticBoundNodeFactory";
+var check = il.AnalyzeHeapAssumingInitializedTypes($"{type}.CheckCurrentType(this {type})");
+if (!check.Complete) { Console.WriteLine(check.Reason); return; }
+Console.WriteLine(check.RequiredInitializations.Length);   // 4
+foreach (var required in check.RequiredInitializations)
+    Console.WriteLine(required.TypeName);
+Console.WriteLine(check.AnalyzeEffects().NoExternalWrite); // Proved
+```
+The default `AnalyzeHeap` rejects unresolved initialization. This IL-only query collects sufficient assumptions including signatures, ancestors and calls on untaken branches. It does not establish initializer success, effects or joint feasibility. Check the type, assembly and version on each side of a comparison. The singular `RequiredInitialization` throws for multiple types. [Checks and limits](heap.ja.md#複数の型の初期化を仮定する)
+
 ## Inspect a heap update that survives an exception
 
 When the second argument is null, the first box still holds the incremented value. Use a separate compilation containing these declarations. The example assumes valid, fixed bindings, ordinary fields, sequential execution and sufficient resources.

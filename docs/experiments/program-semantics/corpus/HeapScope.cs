@@ -35,6 +35,7 @@ internal static class HeapScope
     internal static void Report(string sdk, string[] paths, bool bindings, bool instances)
     {
         var manifest = new StringBuilder();
+        var prerequisites = new HeapPrerequisites();
         var reasons = new SortedDictionary<string, int>(StringComparer.Ordinal);
         var targets = new int[Enum.GetValues<Targets>().Length];
         int total = 0, complete = 0, empty = 0;
@@ -126,6 +127,7 @@ internal static class HeapScope
                             throw new InvalidOperationException("Review the conditional SDK body: " + exact);
                         conditional++;
                     }
+                    if (!summary.Complete) prerequisites.Check(session, path, token, version, exact, il, assumed?.Complete == true);
                     var subject = summary.Complete ? summary : assumed;
                     if (subject?.Complete == true)
                     {
@@ -186,6 +188,7 @@ internal static class HeapScope
         if (bindings)
             foreach (var group in Enum.GetValues<Targets>())
                 Console.Error.WriteLine($"callvirt-{group}\t{targets[(int)group]}");
+        if (bindings) prerequisites.Report(instances);
         // Hash the seven ordered path, MethodDef count and image SHA-256 lines (UTF-8, LF).
         if (Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(manifest.ToString()))) !=
             "661367474563f186845b3f06c053986263266da7e80f72354ea266f8bd6fccd8" ||
