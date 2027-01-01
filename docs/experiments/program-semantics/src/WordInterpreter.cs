@@ -87,6 +87,8 @@ internal sealed class WordInterpreter(Body body, Func<Instruction, WordSummary> 
     internal WordSummary Run(bool il)
     {
         dependencies.Add(new(body.Key, body.Version, il ? EvidenceKind.IL : EvidenceKind.Source));
+        if (body.RequiredInitialization is { } required)
+            dependencies.Add(new(required.TypeName + ".cctor", required.Version, EvidenceKind.AssumedInitialization));
         int n = body.ByRef.Length;
         if (n > 16 || body.Locals > 256) throw new Unsupported("Frame limit");
         var cells = new int[n];
@@ -221,6 +223,7 @@ internal sealed class WordInterpreter(Body body, Func<Instruction, WordSummary> 
 
     private void Compose(Frame s, WordSummary callee)
     {
+        if (callee.RequiredInitialization != null) throw new Unsupported("Conditional callee");
         if (callee.Kind != body.Kind) throw new Unsupported("Word type changed");
         charge(callee.Dependencies.Length + callee.Nodes.Length + callee.Exits.Length);
         dependencies.UnionWith(callee.Dependencies);

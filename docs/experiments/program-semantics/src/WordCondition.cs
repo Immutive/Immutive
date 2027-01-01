@@ -8,7 +8,8 @@ namespace Immutive.SemanticsAnalysis;
 public readonly record struct WordDecision(int Bit, int Zero, int One);
 
 /// <summary>The exact set of values of one parameter for which the observations
-/// agree regardless of other arguments and all valid reference sharing.</summary>
+/// agree for all other arguments and valid reference sharing, subject to
+/// Evidence.RequiredInitializations and WordSummary.Assumptions.</summary>
 public sealed class WordCondition
 {
     public int Parameter { get; }
@@ -44,7 +45,7 @@ public sealed class WordCondition
 public sealed partial class WordSummary
 {
     /// <summary>Synthesize the weakest sufficient condition using only one parameter.
-    /// The condition refers to the recorded summaries under WordSummary.Assumptions.</summary>
+    /// Requires WordSummary.Assumptions and every entry premise in Evidence.RequiredInitializations.</summary>
     public WordCondition SubstitutionCondition(WordSummary other, int parameter, Observe observations = Observe.All,
         AnalysisOptions? options = null, CancellationToken token = default)
     {

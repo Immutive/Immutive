@@ -91,7 +91,8 @@ internal sealed class WordQuery(WordSummary subject, WordSummary? other, WordDom
                 d.Satisfy(root, values);
                 for (int i = 0; i < values.Length; i++)
                     if (cells[i] >= 0) values[i] = values[cells[i]];
-                return new(subject.Kind!.Value, [.. values], cells);
+                return new(subject.Kind!.Value, [.. values], cells)
+                    { RequiredInitializations = Evidence.RequiredInitializations };
             }
 
             if (property is { } p)

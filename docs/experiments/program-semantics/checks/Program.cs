@@ -66,6 +66,7 @@ WordChecks.Run();
 WordSessions.Run();
 WordProofChecks.Run();
 WordConditionChecks.Run();
+InitializationChecks.Run();
 
 static byte[] Emit(CSharpCompilation compilation, bool referenceOnly = false)
 {
@@ -81,6 +82,40 @@ byte[] image = Emit(dependency);
 var client = Compile(caller, "Client", MetadataReference.CreateFromImage(image));
 var mixed = new AnalysisSession(client, image);
 var ilOnly = new AnalysisSession(implementation: Emit(source));
+// A consumer without an initialization proof can rely only on results
+// for ordinary entry. Keep the exception question separate from writes.
+static void CheckEvents(WordSummary method, Frequency read, Frequency write, Frequency overflow)
+{
+    foreach (var (property, expected) in new[] { (WordEvent.ExternalRead, read),
+        (WordEvent.ExternalWrite, write), (WordEvent.Overflow, overflow) })
+    {
+        var result = method.Classify(property);
+        Require(result.Frequency == expected && result.Evidence.RequiredInitializations.IsEmpty,
+            $"{method.Method} {property} expected {expected}: {result.Reason}");
+    }
+}
+foreach (var session in new[] { sourceOnly, ilOnly, mixed })
+{
+    var local = session.AnalyzeWords("Usage.F");
+    CheckEvents(local, Frequency.Never, Frequency.Never, Frequency.May);
+    Require(local.Evaluate<int>([41]).ReturnValue == 42 &&
+        local.Classify(WordEvent.Overflow).Example?.InputBits is [int.MaxValue], "private update or overflow");
+}
+CheckEvents(sourceOnly.AnalyzeWords("Counter.Step"), Frequency.Must, Frequency.May, Frequency.May);
+var guards = new AnalysisSession(Compile("""
+    static class Guards
+    {
+        static int Guard(int x) => x == int.MaxValue ? x : checked(x + 1);
+        static int Unchecked(int x) => unchecked(x + 1);
+        static int Clock(int x) => Unchecked(System.Environment.TickCount);
+        static int Same(ref int x) { x = x | 0; return x; }
+    }
+    """));
+foreach (string key in new[] { "Guards.Guard", "Guards.Unchecked" })
+    CheckEvents(guards.AnalyzeWords(key), Frequency.Never, Frequency.Never, Frequency.Never);
+CheckEvents(guards.AnalyzeWords("Guards.Same"), Frequency.Must, Frequency.Must, Frequency.Never);
+CheckEvents(guards.AnalyzeWords("Guards.Clock"), Frequency.Unknown, Frequency.Unknown, Frequency.Unknown);
+
 var old = sourceOnly.Analyze("Counter.Step");
 Require(old.Throws == Frequency.May && old.ExternalReads == Frequency.Must &&
     old.ExternalWrites == Frequency.May && old.Exits.Length == 4, "separate normal and overflow exits");

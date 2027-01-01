@@ -120,6 +120,23 @@ Console.WriteLine(allowed.Accepts(12UL)); // True
 
 Here every nonzero input qualifies. Observing only the final external state also admits zero. Obtain both summaries again after an implementation or settings change. [Alignment and incremental checks (Japanese)](conditions.ja.md).
 
+## When prior type initialization is known
+
+Ordinary queries remain inconclusive when type initialization could affect entry. If the declaring type has already completed initialization successfully, an IL-only session can analyze the body of a leaf under that explicit assumption.
+
+Here `image` contains the bytes of `DotnetTools/dotnet-format/Microsoft.Build.dll` from SDK 10.0.405.
+
+```csharp
+var il = new AnalysisSession(implementation: image);
+var leaf = il.AnalyzeWordsAfterInitialization("Microsoft.Build.Evaluation.IntrinsicFunctions.Add(long,long)");
+if (!leaf.Complete) { Console.WriteLine(leaf.Reason); return; }
+Console.WriteLine(leaf.RequiredInitialization);
+var writes = leaf.Classify(WordEvent.ExternalWrite);
+Console.WriteLine(writes.Frequency);
+```
+
+This query assumes prior success. It cannot establish reachability or account for initialization effects and failures. Check the obligations for both sides in `Evidence.RequiredInitializations` before using a result to suppress a diagnostic or allow a rewrite. [Specification, controls and coverage (Japanese)](initialization.ja.md).
+
 ## Guarantees and limitations
 
 Supported operations center on static int methods, int and ref int parameters, local integers, translations by constants, signed comparisons, branches, short circuiting and direct calls. Assume well-formed compiler output, loadable types and fixed accessible bindings, valid identical or byte-disjoint cells, no interference and adequate resources. Exclude hidden initialization, interception and runtime rewriting. Unresolved calls, unsupported exception handlers, recursion and exhausted budgets produce an explanation. Cancellation throws `OperationCanceledException`. Never use `Unknown` as permission.

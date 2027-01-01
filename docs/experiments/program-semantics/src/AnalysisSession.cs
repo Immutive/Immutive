@@ -121,6 +121,14 @@ public sealed class AnalysisSession
             (body, il, resolve, charge) => new WordInterpreter(body, resolve, charge).Run(il),
             static (key, reason) => new WordSummary(key, reason), forWords: true);
 
+    /// <summary>Analyze a leaf in an IL-only snapshot under the explicit assumption that
+    /// the declaring type has already finished initialization successfully. This neither
+    /// proves entry is possible nor models initialization effects. No session cache is used.</summary>
+    public WordSummary AnalyzeWordsAfterInitialization(string method, CancellationToken cancellationToken = default) =>
+        Query<WordSummary>(method, cancellationToken, new(), new(),
+            (body, il, resolve, charge) => new WordInterpreter(body, resolve, charge).Run(il),
+            static (key, reason) => new WordSummary(key, reason), forWords: true, afterInitialization: true);
+
     // Repeated top-level queries need neither a call stack nor a resolver closure.
     // Retain the normal budget path for a deadline and all cross-snapshot checks.
     private T? Cached<T>(string method, CancellationToken token, Dictionary<(string Key, bool IL), T> current)
@@ -136,7 +144,7 @@ public sealed class AnalysisSession
     private T Query<T>(string method, CancellationToken cancellationToken,
         Dictionary<(string Key, bool IL), T> cache, Dictionary<(string Key, bool IL), T> previous,
         Func<Body, bool, Func<Instruction, T>, Action<int>, T> derive, Func<string, string, T> unknown,
-        bool forWords = false)
+        bool forWords = false, bool afterInitialization = false)
         where T : IConclusion
     {
         var start = Stopwatch.GetTimestamp();
@@ -159,6 +167,17 @@ public sealed class AnalysisSession
         Body Load(string key, bool il, bool external = false)
         {
             Charge(1);
+            // Conditional bodies must never warm an ordinary lookup or
+            // discharge an initializer for a callee.
+            if (afterInitialization)
+            {
+                if (!il || external || active.Count != 1)
+                    throw new Unsupported("Requires an IL-only leaf query");
+                var leaf = module?.Resolve(key, queryToken, words: true, afterInitialization: true)
+                    ?? throw new Unsupported(moduleError ?? $"Missing implementation: {key}");
+                Charge(0);
+                return leaf;
+            }
             var body = GetBody(key, il, external, queryToken, forWords);
             Charge(0);
             return body;
