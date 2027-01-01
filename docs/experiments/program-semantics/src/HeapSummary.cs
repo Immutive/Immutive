@@ -71,10 +71,24 @@ public sealed partial class HeapSummary : ISemanticSummary
 
 public sealed partial class AnalysisSession
 {
-    // An Update starts with a fresh cache, even when the edited method's
-    // signature survives. Class layout and constructor bodies are dependencies too.
     private readonly record struct HeapLookup(string Method, bool IL, string? Initialized);
     private readonly Dictionary<HeapLookup, HeapSummary> heaps = [];
+    private readonly Dictionary<HeapLookup, HeapSummary> previousHeaps = [];
+
+    // One generation. An unchanged image can still collide with a newly
+    // introduced source type. A purely local source closure needs no image.
+    private void CarryHeaps(AnalysisSession next, bool sameSource)
+    {
+        bool sameImage = ReferenceEquals(module, next.module);
+        var destination = sameSource ? next.heaps : next.previousHeaps;
+        foreach (var pair in heaps)
+            if (sameImage || pair.Value.Model == HeapModel.CSharp)
+                destination.Add(pair.Key, pair.Value);
+        if (sameSource)
+            foreach (var pair in heapAliases)
+                if (next.heaps.ContainsKey(pair.Value)) next.heapAliases.Add(pair.Key, pair.Value);
+    }
+
     // Store bare-name aliases only after checking uniqueness in this snapshot.
     private readonly Dictionary<HeapLookup, HeapLookup> heapAliases = [];
 
@@ -143,6 +157,10 @@ public sealed partial class AnalysisSession
                     Charge(instruction.Parameters?.Length ?? 0);
                     Charge(instruction.Initializations?.Length ?? 0);
                 }
+            // Rebinding also rechecks constructors, layout and visibility.
+            // Compare the entire transformer before trusting an old version.
+            bool sameBody = previousHeaps.TryGetValue(binding, out var prior) &&
+                assumption == prior.RequiredInitialization && body.SameTranslation(prior.Body!);
             if (!il)
             {
                 if (body.ExternalTypes != null)
@@ -150,8 +168,9 @@ public sealed partial class AnalysisSession
                     if (module == null) throw new Unsupported("Missing implementation types");
                     module.CheckHeapTypes(body.ExternalTypes, cancellationToken, Charge);
                 }
-                var version = SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(body));
-                body = body with { Version = Convert.ToHexStringLower(version) };
+                string version = sameBody ? prior!.Body!.Version :
+                    Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(body)));
+                body = body with { Version = version };
             }
             if (source != null && body.DeclaredTypes?.Any(source.Declares) == true)
                 throw new Unsupported($"Ambiguous heap type across source and IL at {key}");
@@ -191,11 +210,17 @@ public sealed partial class AnalysisSession
                 Charge(child.Dependencies.Length);
                 calls.Add(i, child);
             }
-            var result = new HeapSummary(body, il, calls, options, assumption, module?.Version);
+            // A caller can retain its own source version while a callee
+            // changes. Reuse the linked summary only with identical children.
+            bool reuse = sameBody && calls.Count == prior!.Calls.Count &&
+                calls.All(pair => ReferenceEquals(prior.Calls.GetValueOrDefault(pair.Key), pair.Value));
+            var result = reuse ? prior! : new HeapSummary(body, il, calls, options, assumption, module?.Version);
             Charge(0);
+            previousHeaps.Remove(binding);
             active.Remove(binding);
             if (request != binding) heapAliases[request] = binding;
-            Computed++;
+            if (reuse) Reused++;
+            else Computed++;
             return heaps[binding] = result;
         }
 

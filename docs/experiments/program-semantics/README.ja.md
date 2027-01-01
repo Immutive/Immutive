@@ -291,6 +291,24 @@ foreach (var write in effects.PossibleExternalWrites)
 
 空の候補集合から、前提を満たす全入力でその作用が無いことが分かる。候補があれば、上の `Evaluate` のように具体的な入力で確認する。例外前の作用も含む。配列の暗黙の範囲検査は制御依存で、明示的な読取りに含めない。入口に `ref int` がある場合、具体評価は参照先を束縛する呼出し元から行う。新規物体を後で切り離しても、保存した時点の公開候補は残る。解析を打ち切った場合は候補集合を取得できない。[意味と限界](heap.ja.md#入口のヒープを指定せずに作用を調べる) ・ [OSS の測定範囲](corpus/oss.ja.md)
 
+## 編集後に保証を使い直す
+
+上の例のコンパイルから始め、編集した完全なコンパイルを `editedCompilation` とする。現在の入口をもう一度要求し、返された変換が同一なら、この変換だけに依存する作用の保証を再利用できる。
+
+```csharp
+var session = new AnalysisSession(compilation);
+var old = session.AnalyzeHeap("Counter.Step");
+var facts = old.AnalyzeEffects();
+
+var next = session.Update(editedCompilation);
+var current = next.AnalyzeHeap("Counter.Step");
+var currentFacts = facts.Complete && ReferenceEquals(facts.Subject, current)
+    ? facts : current.AnalyzeEffects();
+Console.WriteLine(currentFacts.NoExternalWrite);
+```
+
+型初期化の前提と実行条件も守る。ヒープの形状や観測条件に依存する別の結果を保存するなら、それらの条件も照合する。未解決になった名前や予算不足の結果から古い保証を使わない。[成立条件と再計算の比較](heap.ja.md#編集後に再利用できる保証)
+
 ## 整数述語で入力を絞る
 
 上の `Step` に、`Check` が真になる値だけを渡すと、桁あふれは起きるだろうか。同じ箱を両方の引数に渡す `domain` で調べる。続いて、述語自体が桁あふれする入力に切り替える。

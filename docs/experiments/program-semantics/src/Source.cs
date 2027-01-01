@@ -9,6 +9,7 @@ namespace Immutive.SemanticsAnalysis;
 
 internal sealed partial class Source(CSharpCompilation compilation)
 {
+    internal bool IsSnapshot(CSharpCompilation? candidate) => ReferenceEquals(compilation, candidate);
     private bool validated;
     private readonly HashSet<INamedTypeSymbol> checkedTypes = new(SymbolEqualityComparer.Default);
     private static readonly SymbolDisplayFormat NamespaceFormat = SymbolDisplayFormat.CSharpErrorMessageFormat

@@ -291,6 +291,24 @@ foreach (var write in effects.PossibleExternalWrites)
 
 An empty set rules out the effect on every admissible input. A candidate may be unreachable. Use `Evaluate` as above to check an individual input. The analysis includes effects before exceptions. Implicit array bounds checks count as control dependencies and are excluded from explicit reads. To replay a `ref int` entry, evaluate a caller that binds the cell. A store that publishes a new object remains a candidate even if a later store detaches it. Incomplete queries hide partial site sets. See the [semantics](heap.ja.md#入口のヒープを指定せずに作用を調べる) and [OSS measurements](corpus/oss.ja.md).
 
+## Reuse an effect result after an edit
+
+Start with the compilation from the example above. Supply the complete edited compilation as `editedCompilation`. Resolve the entry again. If you get the very same transformer back, a completed effect query on that transformer still applies under its original assumptions.
+
+```csharp
+var session = new AnalysisSession(compilation);
+var old = session.AnalyzeHeap("Counter.Step");
+var facts = old.AnalyzeEffects();
+
+var next = session.Update(editedCompilation);
+var current = next.AnalyzeHeap("Counter.Step");
+var currentFacts = facts.Complete && ReferenceEquals(facts.Subject, current)
+    ? facts : current.AnalyzeEffects();
+Console.WriteLine(currentFacts.NoExternalWrite);
+```
+
+Keep the initialization and execution assumptions. For other queries, check any additional inputs, such as the entry heap and observation choices. A failed lookup or an exhausted budget cannot authorize a stale guarantee. See [reuse conditions and measurements](heap.ja.md#編集後に再利用できる保証).
+
 ## Restrict inputs with an integer predicate
 
 Can `Step` overflow when `Check` returns true? Reuse the `domain` above with both arguments pointing to the same box. Then select the inputs on which the predicate itself overflows.

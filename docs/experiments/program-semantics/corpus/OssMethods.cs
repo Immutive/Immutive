@@ -12,7 +12,7 @@ internal static partial class OssSurvey
 {
     // Separate Roslyn model for the selected Math.NET declarations. Keep the two
     // additional files for binding only. Never load or execute the emitted image.
-    internal static void RunMathNet(string sourceRoot, string references)
+    internal static void RunMathNet(string sourceRoot, string references, bool edits)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var watch = Stopwatch.StartNew();
@@ -34,9 +34,12 @@ internal static partial class OssSurvey
         byte[] image = stream.ToArray();
         Console.Error.WriteLine($"emit_ms={watch.Elapsed.TotalMilliseconds:F2} sha256={Convert.ToHexStringLower(SHA256.HashData(image))}");
         Console.WriteLine("model\tlocation\tselector\tquery\tcomplete\tevidence");
-        Scan(compilation, files.Count, "source", new AnalysisSession(compilation));
+        var warm = new AnalysisSession(compilation);
+        Dictionary<string, HeapSummary>? previous = edits ? [] : null;
+        Scan(compilation, files.Count, "source", warm, previous);
         Scan(compilation, files.Count, "IL", new AnalysisSession(implementation: image));
         Scan(compilation, files.Count, "IL-after-init", new AnalysisSession(implementation: image));
+        if (previous != null) CompareEdits(compilation, warm, previous);
         using var process = Process.GetCurrentProcess();
         Console.Error.WriteLine($"total_ms={watch.Elapsed.TotalMilliseconds:F2} cpu_ms={process.TotalProcessorTime.TotalMilliseconds:F2} peak_B={process.PeakWorkingSet64} allocated_B={GC.GetTotalAllocatedBytes(true)}");
     }
@@ -50,7 +53,8 @@ internal static partial class OssSurvey
         SpecialType.System_Int64 => "long", SpecialType.System_UInt64 => "ulong", _ => null
     };
 
-    private static void Scan(CSharpCompilation compilation, int selected, string view, AnalysisSession session)
+    private static void Scan(CSharpCompilation compilation, int selected, string view, AnalysisSession session,
+        Dictionary<string, HeapSummary>? previous = null)
     {
         string? Heap(ITypeSymbol type) => type switch
         {
@@ -95,6 +99,7 @@ internal static partial class OssSurvey
                 {
                     queries++;
                     any |= result.Complete;
+                    if (result is HeapSummary h0) previous?.Add(key, h0);
                     if (result is PredicateSummary { Complete: true } bdd) MathNetChecks.Check(bdd);
                     if (result is HeapSummary { Complete: true } body) MathNetHeapChecks.Check(body);
                     if (result.Complete && (result.Method != key ||
