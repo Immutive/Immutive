@@ -17,4 +17,7 @@
   <ItemGroup>
     <None Include="../../README.md;../../README.ja.md;../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <ItemGroup>
+    <None Include="../../skills/immutive-rollingstatistics/SKILL.md" Pack="true" PackagePath="skills/immutive-rollingstatistics/SKILL.md" />
+  </ItemGroup>
 </Project>

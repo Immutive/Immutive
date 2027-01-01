@@ -41,7 +41,7 @@ def check(archive, temp):
             head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
             if meta.find("{*}repository").get("commit") != head:
                 raise ValueError("The candidate must come from this checkout")
-        for name in ("README.md", "README.ja.md", "LICENSE"):
+        for name in ("skills/immutive-rollingstatistics/SKILL.md", "README.md", "README.ja.md", "LICENSE"):
             if package.read(name).decode().replace("\r\n", "\n") != (ROOT / name).read_text(encoding="utf-8"):
                 raise ValueError(f"Unexpected {name}")
         library.write_bytes(package.read(f"lib/net10.0/{ID}.dll"))

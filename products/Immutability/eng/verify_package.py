@@ -15,6 +15,7 @@ ID = "Immutive.Immutability"
 PRODUCT = Path(__file__).resolve().parents[1]
 VERSION = ET.parse(PRODUCT / "Directory.Build.props").findtext("PropertyGroup/Version")
 PACKAGE = f"{ID}.{VERSION}.nupkg"
+SKILL = "skills/immutive-immutability/SKILL.md"
 READMES = ("README.md", "README.ja.md")
 DLL = f"analyzers/dotnet/cs/{ID}.Analyzers.dll"
 REPOSITORY = "https://github.com/Immutive/Immutive"
@@ -270,7 +271,7 @@ def inspect_package(feed, commit):
         check(DLL in names and spec in names, "Missing analyzer or nuspec")
         for name in names:
             check(name in (DLL, spec, "_rels/.rels", "[Content_Types].xml", "LICENSE", "LICENSE.txt",
-                           *READMES, "icon.png")
+                           *READMES, SKILL, "icon.png")
                   or re.fullmatch(r"package/services/metadata/core-properties/(?:nuget|[a-fA-F0-9]+)\.psmdcp", name),
                   f"Unexpected asset {name}")
         check(archive.testzip() is None and archive.read(DLL).startswith(b"MZ"), "Invalid package or DLL")
@@ -280,7 +281,7 @@ def inspect_package(feed, commit):
                                 ("license", "MIT"), ("readme", "README.md"), ("developmentDependency", "true")):
             value, = metadata.findall("{*}" + field)
             check(value.text == expected, f"Unexpected {field}")
-        for name in (*READMES, "LICENSE"):
+        for name in (*READMES, SKILL, "LICENSE"):
             check(name in names and archive.read(name) == (PRODUCT / name).read_bytes(), f"Wrong {name}")
         repo, = metadata.findall("{*}repository")
         check(repo.get("url") == REPOSITORY and repo.get("commit") == commit, "Repository mismatch")
@@ -387,7 +388,7 @@ def self_tests():
             with ZipFile(feed / PACKAGE, "w") as archive:
                 archive.writestr(ID + ".nuspec", spec)
                 archive.writestr(dll, b"MZ")
-                for name in (*READMES, "LICENSE"):
+                for name in (*READMES, SKILL, "LICENSE"):
                     if name != omit:
                         archive.write(PRODUCT / name, name)
                 if extra:

@@ -17,4 +17,7 @@
     <ProjectReference Include="../StructuralView.Editing/StructuralView.Editing.csproj" PrivateAssets="contentfiles;build" />
     <None Include="../../LICENSE" Pack="true" PackagePath="/" />
   </ItemGroup>
+  <ItemGroup>
+    <None Update="skills/immutive-structuralview-blazor/SKILL.md" Pack="true" PackagePath="skills/immutive-structuralview-blazor/SKILL.md" />
+  </ItemGroup>
 </Project>

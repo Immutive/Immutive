@@ -30,6 +30,10 @@ Immutive は、利用者が目的を安全かつ高効率に達成できるソ�
 
 **各製品の開発先はこのリポジトリです。** Optimize、SemanticCollections、Interning、Memoization はソースから試せる開発版です。 [新しい Issue](https://github.com/Immutive/Immutive/issues/new) と PR はここで管理し、検査・採番・配布は製品ごとに判断します。旧 StructuralView 0.4.0 と ValueCollections 1.0.1・1.0.2 は NuGet.org で一覧非表示・非推奨です。次の安定版は [製品別の GitHub Releases](https://github.com/Immutive/Immutive/releases) で案内します。[移行の記録](https://github.com/Immutive/Immutive/issues/3) ・ [今回の設計を一例で理解する](docs/understanding.md)
 
+## 復元した版のスキルを探す
+
+対象プロジェクトの `obj/project.assets.json` で対象フレームワークの解決結果を確認します。依存先を含め、各パッケージの `libraries` にある `path` を `packageFolders` の該当ルートからたどり、`skills/<name>/SKILL.md` を開きます。スキルのない旧版では同じ場所のパッケージ直下の README を参照します。更新・削除後は再確認してください。キャッシュには別プロジェクトの版も残ります。AI への登録は任意です。
+
 ## 製品計画と移行
 
 [開発ダッシュボード](https://immutive.github.io/Immutive/status/ja/#purposes)で、Immutive の理念から各製品の目的、具体的な作業と進捗までたどれます。
