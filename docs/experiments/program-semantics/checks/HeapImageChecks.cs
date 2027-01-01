@@ -73,7 +73,9 @@ internal static class HeapImageChecks
                 Version(key == Remote ? library : caller), "wrong image for " + key);
 
         var getter = session.AnalyzeHeapOn(Getter, "Tree.Leaf");
-        Unknown(session.AnalyzeHeap(Getter), "unbound abstract receiver");
+        var declaration = session.AnalyzeHeap(Getter);
+        Require(declaration.Complete && declaration.Evaluate(Input.Field(1, Link, Null), Ref(1)).Outcome ==
+            HeapOutcome.Unknown, "exact receiver must not leak to the declaration");
         Require(getter.AnalyzeEffects() is { Complete: true, NoExternalRead: Verdict.Unknown,
             NoExternalWrite: Verdict.Proved, NoEscape: Verdict.Proved } effects &&
             effects.PossibleExternalReads.Single().Method == Remote, getter.Reason ?? "remote effect");

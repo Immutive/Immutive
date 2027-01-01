@@ -25,10 +25,11 @@ internal sealed partial class Source
                 { SpecialType: SpecialType.System_Int32 } when p.RefKind == RefKind.Ref => "ref int",
                 _ when p.RefKind != RefKind.None => null,
                 { SpecialType: SpecialType.System_Int32 } => "int",
+                { SpecialType: SpecialType.System_String } => "string",
                 IArrayTypeSymbol { IsSZArray: true, ElementType.SpecialType: SpecialType.System_Int32 } => "int[]",
                 INamedTypeSymbol { ContainingType: null, IsGenericType: false } t => HeapTypeName(t) switch
                 {
-                    "int" or "bool" or "void" => null,
+                    var n when HeapKey.Reserved(n) => null,
                     var type => type
                 },
                 _ => null
@@ -130,7 +131,7 @@ internal sealed partial class Source
                     IFieldSymbol { IsConst: true, Type.SpecialType: SpecialType.System_Decimal }))
                 throw new Unsupported($"{type}: unsupported heap class or initializer");
             string name = HeapTypeName(type);
-            if (name is "int" or "bool" or "void" || !IsLocal(type) &&
+            if (HeapKey.Reserved(name) || type.SpecialType == SpecialType.System_String || !IsLocal(type) &&
                 (type.ContainingAssembly.Identity.GetDisplayName() != implementation ||
                  compilation.Assembly.GetTypeByMetadataName(name) != null))
                 throw new Unsupported($"{type}: ambiguous or missing class implementation");
@@ -143,6 +144,7 @@ internal sealed partial class Source
         private string TypeOf(ITypeSymbol type) => type switch
         {
             { SpecialType: SpecialType.System_Int32 } => "int",
+            { SpecialType: SpecialType.System_String } => "string",
             IArrayTypeSymbol { IsSZArray: true, ElementType.SpecialType: SpecialType.System_Int32 } => "int[]",
             INamedTypeSymbol t => Class(t),
             _ => throw new Unsupported($"{type}: unsupported heap type")
@@ -433,6 +435,14 @@ internal sealed partial class Source
                 case IBinaryOperation { OperatorMethod: null, IsLifted: false,
                     OperatorKind: BinaryOperatorKind.Equals or BinaryOperatorKind.NotEquals } test
                     when test.Type?.SpecialType == SpecialType.System_Boolean:
+                    // Roslyn also represents predefined string value equality
+                    // with no OperatorMethod. Only comparison with null is
+                    // determined by identity. Still evaluate both operands.
+                    if ((test.LeftOperand.Type?.SpecialType == SpecialType.System_String ||
+                         test.RightOperand.Type?.SpecialType == SpecialType.System_String) &&
+                        test.LeftOperand.ConstantValue is not { HasValue: true, Value: null } &&
+                        test.RightOperand.ConstantValue is not { HasValue: true, Value: null })
+                        throw new Unsupported($"{site}: string equality requires contents");
                     Emit(test.LeftOperand);
                     Emit(test.RightOperand);
                     Add(HeapOp.Equal);

@@ -419,6 +419,54 @@ Console.WriteLine(result.Effects[^1].DataDependencies.Single().Name); // _charPo
 
 実装 IL の順に、更新後の位置を読み直して呼出し先に渡す。完全信頼の標準環境と型の正しい入力を前提とする。`mscorlib` は指定の参照先の基本型に限る。ライブラリ全体の挙動やランタイム間の等価性は未確認。[照合条件と実測](heap.ja.md#標準型の参照先と全画像のプロパティ)
 
+## 文字列がどのフィールドから来たか調べる
+
+同じ `json` でプロパティ名の出所を調べる。`String(2)` で物体2を文字列として宣言し、フィールドにその参照を置く。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var session = new AnalysisSession(implementation: json);
+const string owner = "Newtonsoft.Json.Serialization.JsonProperty";
+var name = session.AnalyzeHeap($"{owner}.get_PropertyName(this {owner})");
+var state = new HeapState().Object(1, owner).String(2)
+    .Field(1, "_propertyName", Ref(2));
+var result = name.Evaluate(state, Ref(1));
+if (!result.Complete) { Console.WriteLine(result.Reason); return; }
+Console.WriteLine(result.ReturnValue == Ref(2)); // True
+Console.WriteLine(result.ReturnDependencies.Single().Name); // _propertyName
+```
+
+メソッドの署名では `string` と書く。異なる物体が同じ内容を持つこともある。C# の文字列と null の比較は扱える。内容の比較や文字列リテラルは未確認になる。[検査と前提](heap.ja.md#文字列の参照を追跡する)
+
+## 派生型を選ぶ前に継承する処理を調べる
+
+SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll` のバイト列を `common` とする。抽象クラスの非仮想 getter が返すフィールドを先に調べ、次に2種類の受け手で値を確かめる。
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+const string region = "Microsoft.Cci.ExceptionHandlerRegion";
+const string key = region + ".get_TryStartOffset(this " + region + ")";
+var session = new AnalysisSession(implementation: common);
+var declaration = session.AnalyzeHeap(key);
+var path = declaration.AnalyzeReadPaths();
+if (!path.Complete) { Console.WriteLine(path.Reason); return; }
+Console.WriteLine(path.ReturnPath.Fields.Single().Name); // <TryStartOffset>k__BackingField
+
+const string first = region + "Finally", second = region + "Fault";
+const string field = region + ".<TryStartOffset>k__BackingField";
+var state = new HeapState().Object(1, first).Object(2, second)
+    .Field(1, field, Int(7)).Field(2, field, Int(23));
+var withTypes = session.AnalyzeHeap(key, runtimeTypes: [first, second]);
+Console.WriteLine(withTypes.Evaluate(state, Ref(1)).ReturnValue == Int(7));  // True
+Console.WriteLine(withTypes.Evaluate(state, Ref(2)).ReturnValue == Int(23)); // True
+```
+
+`AnalyzeHeap` はセレクターで指定した宣言を扱う。翻訳できても、具体的な派生型が存在するとは限らない。抽象クラスそのものの物体や型の根拠が不足する入力は点評価で未確認になる。受け手を1型に限定するときは `AnalyzeHeapOn` を使う。[宣言と入力の区別](heap.ja.md#抽象クラスの非仮想宣言を解析する)
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。

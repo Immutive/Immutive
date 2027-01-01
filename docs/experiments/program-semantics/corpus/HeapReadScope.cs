@@ -22,7 +22,7 @@ internal sealed class HeapReadScope
     internal void Report(bool instances)
     {
         Console.Error.WriteLine($"translated={translated}\tpaths={ordinary}\tconditional-paths={conditional}\twith-reads={fields}");
-        if ((translated, ordinary, conditional, fields) != (instances ? (56, 2, 3, 1) : (28, 0, 3, 1)))
+        if ((translated, ordinary, conditional, fields) != (instances ? (81, 3, 13, 1) : (28, 0, 3, 1)))
             throw new InvalidOperationException("Review read path coverage on SDK 10.0.405");
     }
 

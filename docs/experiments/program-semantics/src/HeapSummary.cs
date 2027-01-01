@@ -18,7 +18,9 @@ public sealed partial class HeapSummary : ISemanticSummary
         " no reflection, finalization or resource failures. C# checks assignment destinations before RHS." +
         " C# allocates class instances before constructor arguments. IL checks and allocates at each instruction." +
         " Instance entries check the receiver after argument evaluation. Only nonvirtual targets are supported." +
+        " A declaration does not establish the existence of a concrete receiver." +
         " Boolean cells use 0 or 1. Enum fields use sign- or zero-extended values, with UInt32 passed as Int32 bits." +
+        " Strings are opaque entry identities. Distinct identities can have equal contents." +
         " Static storage is supplied by the caller. Comparisons require a common type and field schema:" +
         " equal names identify matching runtime types and declarations on both sides.";
     public string ExecutionAssumptions => Assumptions;
@@ -189,7 +191,9 @@ public sealed partial class AnalysisSession
         return false;
     }
 
-    /// <summary>Analyze a unique name or an exact signature such as N.C.F(N.Box,int[],ref int).</summary>
+    /// <summary>Analyze a unique name or an exact signature such as N.C.F(N.Box,int[],ref int).
+    /// An instance selector names the nonvirtual declaration, including on an
+    /// abstract base. Point evaluation needs evidence of a concrete receiver.</summary>
     public HeapSummary AnalyzeHeap(string method, CancellationToken cancellationToken = default) =>
         AnalyzeHeap(method, default, cancellationToken);
 
@@ -379,8 +383,9 @@ public sealed partial class AnalysisSession
                 if (!chain.Any(t => t.Name == entry.Parameters[0]))
                     throw new Unsupported($"Receiver {receiverType} does not inherit {entry.Parameters[0]}");
             }
-            else if (entry.IsInstance && entry.Classes.GetValueOrDefault(entry.Parameters[0])?.Abstract == true)
-                throw new Unsupported($"{method}: abstract receiver requires a subtype model");
+            // A nonvirtual body also describes calls through an abstract base.
+            // Receiver() checks the concrete class at evaluation. Translation
+            // alone never establishes that a non-null instance exists.
             if (!more && chain == null) return entry;
 
             // Derive a query-specific view. Keep both the declaration and

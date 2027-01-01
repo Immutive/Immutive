@@ -62,7 +62,10 @@ internal static class HeapRuntimeChecks
                 Parent(exact, 3).Exception == nameof(InvalidCastException) &&
                 exact.Evaluate(Input, Ref(2)).Outcome == HeapOutcome.Unknown &&
                 Parent(session.AnalyzeHeapOn(Getter, Leaf), 2).Outcome == HeapOutcome.Unknown, "exact receiver");
-            Unknown(session.AnalyzeHeap(Getter, runtimeTypes: [Leaf]));
+            var open = session.AnalyzeHeap(Getter, runtimeTypes: [Leaf]);
+            Require(Parent(open, 1).ReturnValue == Ref(1) && Parent(open, 2).Outcome == HeapOutcome.Unknown &&
+                session.AnalyzeHeap(Getter).Evaluate(test, Ref(1)).Outcome == HeapOutcome.Unknown,
+                "declaration evidence and exact receiver must remain separate");
             Unknown(session.AnalyzeHeapOn(Getter, Other, runtimeTypes: [Leaf]));
             foreach (string bad in new[] { "Absent", "Tree.Local", "Graph.Remote", "Tree.Ready" })
                 Unknown(session.AnalyzeHeap(Read, runtimeTypes: [Child, bad]));

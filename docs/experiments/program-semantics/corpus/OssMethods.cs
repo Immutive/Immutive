@@ -12,7 +12,7 @@ internal static partial class OssSurvey
 {
     // Separate Roslyn model for the selected Math.NET declarations. Keep the two
     // additional files for binding only. Never load or execute the emitted image.
-    internal static void RunMathNet(string sourceRoot, string references, bool edits)
+    internal static void RunMathNet(string sourceRoot, string references, string selection)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var watch = Stopwatch.StartNew();
@@ -33,9 +33,14 @@ internal static partial class OssSurvey
             .Where(d => d.Severity == DiagnosticSeverity.Error).Take(5)));
         byte[] image = stream.ToArray();
         Console.Error.WriteLine($"emit_ms={watch.Elapsed.TotalMilliseconds:F2} sha256={Convert.ToHexStringLower(SHA256.HashData(image))}");
+        if (selection == "--mathnet-getters")
+        {
+            MathNetGetters.Compare(compilation, files.Count, image);
+            return;
+        }
         Console.WriteLine("model\tlocation\tselector\tquery\tcomplete\tevidence");
         var warm = new AnalysisSession(compilation);
-        Dictionary<string, HeapSummary>? previous = edits ? [] : null;
+        Dictionary<string, HeapSummary>? previous = selection == "--mathnet-edits" ? [] : null;
         Scan(compilation, files.Count, "source", warm, previous);
         Scan(compilation, files.Count, "IL", new AnalysisSession(implementation: image));
         Scan(compilation, files.Count, "IL-after-init", new AnalysisSession(implementation: image));

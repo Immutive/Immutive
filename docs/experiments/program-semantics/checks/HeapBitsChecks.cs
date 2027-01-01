@@ -65,11 +65,20 @@ internal static class HeapBitsChecks
             Require(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
             var image = stream.ToArray();
             var session = new AnalysisSession(implementation: image);
-            Unknown(session.AnalyzeHeap(Done));
+            CheckDeclaration();
             CheckReceiver(session);
             CheckValues(session);
             CheckSkippedCall(session, level);
-            Unknown(session.AnalyzeHeap(Done));
+            CheckDeclaration();
+
+            void CheckDeclaration()
+            {
+                var open = session.AnalyzeHeap(Done);
+                var state = new HeapState().Object(1, Leaf).Field(1, State, Int(1));
+                Require(open is { Complete: true, RuntimeReceiverType: null } &&
+                    open.Evaluate(state, Ref(1)).Outcome == HeapOutcome.Unknown, "exact receiver evidence must stay local");
+            }
+
             foreach (var invalid in new[] { new AnalysisSession(source), new AnalysisSession(source, image),
                 new AnalysisSession(implementation: image, options: new(WorkLimit: 1)) })
                 Unknown(invalid.AnalyzeHeapOn(Done, Leaf));
@@ -208,7 +217,10 @@ internal static class HeapBitsChecks
                 throw new InvalidOperationException($"BoundNode.HasErrors({bits}) {r.Reason}");
         }
         Require(getter.Evaluate(start, Null).Exception == nameof(NullReferenceException), "SDK null invocation");
-        Unknown(session.AnalyzeHeap(key));
+        var declaration = session.AnalyzeHeap(key);
+        Require(declaration.AnalyzeEffects().NoExternalWrite == Verdict.Proved &&
+            declaration.Evaluate(start.Field(1, field, Int(1)), Ref(1)).Outcome == HeapOutcome.Unknown,
+            "known declaration, missing receiver evidence");
         Console.WriteLine("SDK BoundNode.HasErrors matched all 65,536 Int16 inputs on BoundDefaultLiteral.");
     }
 

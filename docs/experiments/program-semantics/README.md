@@ -419,6 +419,54 @@ Console.WriteLine(result.Effects[^1].DataDependencies.Single().Name); // _charPo
 
 The implementation IL reads the updated position and passes it to the callee. This assumes a well-typed input and standard full-trust execution. Only selected core types from a specific `mscorlib` reference are supported. This leaves whole-library behavior and equivalence across runtimes open. [Binding and measurements](heap.ja.md#標準型の参照先と全画像のプロパティ)
 
+## Find the field that supplied a string
+
+Use the same `json` image to track the property name. Declare identity 2 as a string with `String(2)` and store its reference in the field.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var session = new AnalysisSession(implementation: json);
+const string owner = "Newtonsoft.Json.Serialization.JsonProperty";
+var name = session.AnalyzeHeap($"{owner}.get_PropertyName(this {owner})");
+var state = new HeapState().Object(1, owner).String(2)
+    .Field(1, "_propertyName", Ref(2));
+var result = name.Evaluate(state, Ref(1));
+if (!result.Complete) { Console.WriteLine(result.Reason); return; }
+Console.WriteLine(result.ReturnValue == Ref(2)); // True
+Console.WriteLine(result.ReturnDependencies.Single().Name); // _propertyName
+```
+
+Use `string` in method signatures. Two different objects can contain the same text. The model supports C# string comparisons against null. Content comparisons and string literals remain unresolved. [Checks and assumptions](heap.ja.md#文字列の参照を追跡する)
+
+## Inspect an inherited method before choosing a concrete receiver
+
+Use the bytes of SDK 10.0.405’s `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll` as `common`. Identify the field returned by a nonvirtual getter declared on an abstract class. Then check its value on two concrete receivers.
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+const string region = "Microsoft.Cci.ExceptionHandlerRegion";
+const string key = region + ".get_TryStartOffset(this " + region + ")";
+var session = new AnalysisSession(implementation: common);
+var declaration = session.AnalyzeHeap(key);
+var path = declaration.AnalyzeReadPaths();
+if (!path.Complete) { Console.WriteLine(path.Reason); return; }
+Console.WriteLine(path.ReturnPath.Fields.Single().Name); // <TryStartOffset>k__BackingField
+
+const string first = region + "Finally", second = region + "Fault";
+const string field = region + ".<TryStartOffset>k__BackingField";
+var state = new HeapState().Object(1, first).Object(2, second)
+    .Field(1, field, Int(7)).Field(2, field, Int(23));
+var withTypes = session.AnalyzeHeap(key, runtimeTypes: [first, second]);
+Console.WriteLine(withTypes.Evaluate(state, Ref(1)).ReturnValue == Int(7));  // True
+Console.WriteLine(withTypes.Evaluate(state, Ref(2)).ReturnValue == Int(23)); // True
+```
+
+`AnalyzeHeap` describes the declaration named by the selector. A translation gives no evidence that a concrete subtype exists. An abstract object or insufficient runtime evidence leaves point evaluation unresolved. Use `AnalyzeHeapOn` to restrict the receiver to one exact class. [Declarations and inputs](heap.ja.md#抽象クラスの非仮想宣言を解析する)
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.

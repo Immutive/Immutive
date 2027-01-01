@@ -50,7 +50,7 @@ internal sealed class HeapImageScope
         const string ns = "Microsoft.CodeAnalysis.CSharp.Syntax.InternalSyntax";
         var types = new HeapRuntimeScope(md, ns);
         int count = 0, single = 0, ordinary = 0, assumed = 0, green = 0;
-        int reads = 0, writes = 0, escapes = 0, nested = 0;
+        int reads = 0, writes = 0, escapes = 0, nested = 0, abstractBodies = 0, abstractPaths = 0;
         foreach (var (getter, key) in HeapGetterScope.Select(md, ns))
         {
             var method = md.GetMethodDefinition(getter);
@@ -66,9 +66,20 @@ internal sealed class HeapImageScope
             else assumed++;
             if (result.Dependencies.Contains(new("Microsoft.CodeAnalysis.GreenNode", Library,
                 EvidenceKind.ImplementationType))) green++;
-            var fields = HeapReadScope.Getter(md, pe.GetMethodBody(method.RelativeVirtualAddress), result);
-            if (fields.Count == 2) nested++;
-            types.Check(pair, result, version, fields);
+            // Preserve the independent decoder and point tests on the
+            // original concrete cohort. Abstract declarations can also
+            // compute a value from multiple reads.
+            if (md.GetTypeDefinition(method.GetDeclaringType()).Attributes.HasFlag(System.Reflection.TypeAttributes.Abstract))
+            {
+                abstractBodies++;
+                if (result.AnalyzeReadPaths().Complete) abstractPaths++;
+            }
+            else
+            {
+                var fields = HeapReadScope.Getter(md, pe.GetMethodBody(method.RelativeVirtualAddress), result);
+                if (fields.Count == 2) nested++;
+                types.Check(pair, result, version, fields);
+            }
             var effects = result.AnalyzeEffects();
             if (result.DefinitionToken != token || !result.Dependencies.Contains(new(key, version, EvidenceKind.IL)) ||
                 first.Complete != result.RequiredInitializations.IsEmpty ||
@@ -81,9 +92,11 @@ internal sealed class HeapImageScope
             if (effects.NoEscape == Verdict.Proved) escapes++;
         }
         types.Report();
+        Console.Error.WriteLine($"abstract-bodies={abstractBodies}\tabstract-paths={abstractPaths}");
         Console.Error.WriteLine($"getters={count}\talone={single}\tdefault={ordinary}\tconditional={assumed}\t" +
             $"green={green}\tno-read={reads}\tno-write={writes}\tno-escape={escapes}\ttwo-reads={nested}");
-        if (nested != 4 || (count, single, ordinary, assumed, green, reads, writes, escapes) != (701, 5, 0, 605, 599, 0, 605, 605))
+        if ((nested, abstractBodies, abstractPaths) != (4, 3, 2) ||
+            (count, single, ordinary, assumed, green, reads, writes, escapes) != (701, 7, 0, 608, 599, 0, 608, 608))
             throw new InvalidOperationException("Review internal syntax getter coverage on SDK 10.0.405");
     }
 
@@ -91,7 +104,7 @@ internal sealed class HeapImageScope
     {
         Console.Error.WriteLine($"paired={total}\tcohort={blocked}\tdirect-parent={direct}\tnew={gained}\t" +
             $"new-conditional={conditional}\tnew-ret={empty}");
-        var expected = instances ? (1994, 966, 7, 0, 0, 0) : (548, 320, 9, 1, 2, 0);
+        var expected = instances ? (1994, 966, 7, 1, 0, 1) : (548, 320, 9, 1, 2, 0);
         if ((total, blocked, direct, gained, conditional, empty) != expected)
             throw new InvalidOperationException("Review cross-image coverage on SDK 10.0.405");
     }
