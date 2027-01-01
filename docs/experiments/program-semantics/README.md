@@ -574,6 +574,31 @@ else Console.WriteLine(prefix.Reason);
 
 When `attributeLists` points to #2, `_node` also points to #2. There is one read and the external heap is unchanged. An empty cache gives `Unknown` after one read. The [guarantee](heap.ja.md#仮想呼出しが返した値の内部参照を調べる) ends when the first call returns. Reachability of these typed examples in real syntax trees is open.
 
+## Trace the next calls assuming normal return
+
+With `session` and `entry` above, find two call targets and the origins of values left on the stack. Inspect any type initialization assumptions explicitly.
+
+```csharp
+var sequence = session.BindCallSequence(entry, 2);
+if (!sequence.Complete)
+{
+    Console.WriteLine(sequence.Reason);
+    sequence = session.BindCallSequenceAssumingInitializedTypes(entry, 2);
+}
+if (sequence.Complete)
+{
+    foreach (var required in sequence.RequiredInitializations)
+        Console.WriteLine($"assume initialized {required.TypeName}");
+    foreach (var step in sequence.Calls)
+        Console.WriteLine($"IL_{step.CallOffset:X4} {step.Target}");
+    foreach (var item in sequence.Stack)
+        Console.WriteLine(item.Argument is int i ? $"arg {i}" : $"call {item.CallIndex}");
+}
+else Console.WriteLine(sequence.Reason);
+```
+
+Assuming prior initialization of `SyntaxToken`, `IL_0002` selects the attribute list getter and `IL_0008` selects the `break` token getter. Normal return from both leaves argument zero and then both call results on the stack. The [structural guarantee](heap.ja.md#正常復帰を仮定して呼出し列をたどる) is conditional on reaching each step.
+
 ## Inspect initialization premises across calls
 
 Supply the bytes of SDK 10.0.405's `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` as `image`. The absence of external writes covers the method body under the hypothesis that all four listed types were successfully initialized before entry.

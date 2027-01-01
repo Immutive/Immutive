@@ -63,6 +63,13 @@ public sealed partial class AnalysisSession
         return summary ?? new(site, site.Reason!, site.Work);
     }
 
+    private IlModule CallImage()
+    {
+        if (source != null || module == null || heapDependencyError != null || heapDependency?.Identity == module.Identity)
+            throw new Unsupported(moduleError ?? heapDependencyError ?? "Expected distinct IL implementation images");
+        return module;
+    }
+
     private HeapCallSite FirstCall(string method, CancellationToken cancellationToken,
         bool analyze, out HeapCallSummary? summary)
     {
@@ -72,9 +79,7 @@ public sealed partial class AnalysisSession
         try
         {
             budget.Charge();
-            if (source != null || module == null || heapDependencyError != null || heapDependency?.Identity == module.Identity)
-                throw new Unsupported(moduleError ?? heapDependencyError ?? "Expected distinct IL implementation images");
-            return module.FirstVirtualCall(method, heapDependency, budget, cancellationToken, analyze, out summary);
+            return CallImage().FirstVirtualCall(method, heapDependency, budget, cancellationToken, analyze, out summary);
         }
         catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException)
         {
@@ -112,7 +117,7 @@ internal sealed partial class IlModule
 
     private sealed partial class HeapReader
     {
-        internal HeapCallSite FirstCall(MethodDefinitionHandle entry, string key, AnalysisBudget budget)
+        private (TypeDefinitionHandle Receiver, MethodBodyBlock Body) CallEntry(MethodDefinitionHandle entry)
         {
             var method = md.GetMethodDefinition(entry);
             var receiver = method.GetDeclaringType();
@@ -121,10 +126,15 @@ internal sealed partial class IlModule
                 method.Attributes.HasFlag(MethodAttributes.Static) || method.RelativeVirtualAddress == 0)
                 throw new Unsupported("Expected a sealed instance receiver");
 
-            // No branch into a later instruction can change the first visit.
-            // In particular a load of another argument is not evidence for this.
             var body = pe.GetMethodBody(method.RelativeVirtualAddress);
             if (!body.ExceptionRegions.IsEmpty) throw new Unsupported("Entry has exception handlers");
+            return (receiver, body);
+        }
+
+        internal HeapCallSite FirstCall(MethodDefinitionHandle entry, string key, AnalysisBudget budget)
+        {
+            var (receiver, body) = CallEntry(entry);
+            // No branch into a later instruction can change the first visit.
             var il = body.GetILReader();
             int copies = 0;
             while (il.RemainingBytes > 0)
@@ -147,15 +157,8 @@ internal sealed partial class IlModule
             key = HeapKey.Format(name, args, instance);
             var target = Dispatch(receiver, slot, key);
             dependencies.Add(new(key, imageOwner.Version, EvidenceKind.IL));
-            string Reference(MethodDefinitionHandle handle)
-            {
-                var m = md.GetMethodDefinition(handle);
-                string owner = TypeName(md, md.GetTypeDefinition(m.GetDeclaringType()));
-                string symbol = HeapKey.Format(owner + "." + md.GetString(m.Name), [owner], instance: true);
-                dependencies.Add(new(symbol, imageOwner.Version, EvidenceKind.IL));
-                return symbol;
-            }
-            string declaration = Reference(slot), implementation = Reference(target);
+            string declaration = CallReference(slot, dependencies);
+            string implementation = CallReference(target, dependencies);
             string result = VirtualResult(slot, key, dependencies);
             foreach (var item in Schema())
                 if (item.ImportedVersion != null)
@@ -163,6 +166,15 @@ internal sealed partial class IlModule
             budget.Charge(dependencies.Count);
             return new(key, args[0], offset, copies - 1, declaration, slot, implementation,
                 target, result, [.. dependencies], budget.Work);
+        }
+
+        private string CallReference(MethodDefinitionHandle handle, HashSet<Dependency> dependencies)
+        {
+            var m = md.GetMethodDefinition(handle);
+            string owner = TypeName(md, md.GetTypeDefinition(m.GetDeclaringType()));
+            string symbol = HeapKey.Format(owner + "." + md.GetString(m.Name), [owner], instance: true);
+            dependencies.Add(new(symbol, imageOwner.Version, EvidenceKind.IL));
+            return symbol;
         }
 
         // The selected slot starts at a local declaration. Ascend the actual
@@ -226,20 +238,28 @@ internal sealed partial class IlModule
             return target;
         }
 
-        private string VirtualResult(MethodDefinitionHandle slot, string key, HashSet<Dependency> dependencies)
+        private string VirtualResult(MethodDefinitionHandle slot, string key, HashSet<Dependency> dependencies,
+            bool sequence = false)
         {
             var blob = md.GetBlobReader(md.GetMethodDefinition(slot).Signature);
             blob.ReadUInt16(); // HASTHIS, zero arguments, checked by Dispatch.
-            string result = CallResult(ref blob, key, dependencies);
+            string result = CallResult(ref blob, key, dependencies, sequence);
             if (blob.RemainingBytes != 0) throw new Unsupported("Trailing return signature");
             return result;
         }
 
-        private string CallResult(ref BlobReader blob, string key, HashSet<Dependency> dependencies)
+        private string CallResult(ref BlobReader blob, string key, HashSet<Dependency> dependencies,
+            bool sequence = false)
         {
             string result;
             var copy = blob;
-            if (copy.ReadByte() == (byte)SignatureTypeCode.GenericTypeInstance)
+            byte kind = copy.ReadByte();
+            if (sequence && kind == (byte)SignatureTypeKind.ValueType)
+            {
+                result = OpaqueValue(copy.ReadTypeHandle(), dependencies);
+                blob = copy;
+            }
+            else if (kind == (byte)SignatureTypeCode.GenericTypeInstance)
             {
                 if (copy.ReadByte() != (byte)SignatureTypeKind.ValueType)
                     throw new Unsupported("Expected an instantiated value type");
@@ -271,7 +291,7 @@ internal sealed partial class IlModule
             }
             else throw new Unsupported("Missing implementation of the generic value type");
 
-            string name = owner.GenericValue(type, argument, Schema().ToDictionary(t => t.Name));
+            string name = owner.GenericValue(type, argument, this);
             var opposite = owner == this ? imports?.Image : imageOwner;
             if (opposite != null && !opposite.FindHeapType(name, charge).IsNil)
                 throw new Unsupported($"Ambiguous generic value type {name}");
@@ -279,17 +299,32 @@ internal sealed partial class IlModule
             return $"{name}[{argument}]";
         }
 
-        private string GenericValue(TypeDefinitionHandle type, string argument, Dictionary<string, HeapClass> schema)
+        private string ValueDefinition(TypeDefinitionHandle type, int arity)
         {
             var t = md.GetTypeDefinition(type);
             charge?.Invoke(t.GetMethods().Count + 1);
-            if (t.IsNested || !t.Attributes.HasFlag(TypeAttributes.Public) ||
+            string name = TypeName(md, t);
+            if (t.IsNested || HeapKey.Reserved(name) || !t.Attributes.HasFlag(TypeAttributes.Public) ||
                 !t.Attributes.HasFlag(TypeAttributes.Sealed) ||
-                (t.Attributes & (TypeAttributes.ExplicitLayout | TypeAttributes.Abstract | TypeAttributes.Interface)) != 0 ||
-                !Platform(md, t.BaseType, "ValueType") || t.GetGenericParameters().Count != 1 ||
-                HasInitializer(md, t) || HasAttribute(md, t.GetCustomAttributes(), "IsByRefLikeAttribute") ||
-                !schema.ContainsKey(argument))
-                throw new Unsupported("Unsupported value type or type argument");
+                (t.Attributes & (TypeAttributes.ExplicitLayout | TypeAttributes.Abstract |
+                    TypeAttributes.Interface | TypeAttributes.Import)) != 0 ||
+                !Platform(md, t.BaseType, "ValueType") || t.GetGenericParameters().Count != arity ||
+                HasAttribute(md, t.GetCustomAttributes(), "IsByRefLikeAttribute"))
+                throw new Unsupported("Unsupported value type");
+            if (HasInitializer(md, t))
+            {
+                // An open definition alone would not identify a closed initialization.
+                if (prerequisites == null || arity != 0) throw new Unsupported("Type initializer on " + name);
+                prerequisites.Add(new(imageOwner.Identity, name, imageOwner.Version));
+            }
+            return name;
+        }
+
+        private string GenericValue(TypeDefinitionHandle type, string argument, HeapReader caller)
+        {
+            string name = ValueDefinition(type, 1);
+            if (caller.KnownClass(argument) is not { } argumentType) throw new Unsupported("Unsupported type argument");
+            var t = md.GetTypeDefinition(type);
             var parameter = md.GetGenericParameter(t.GetGenericParameters().Single());
             if ((parameter.Attributes & ~GenericParameterAttributes.ReferenceTypeConstraint) != 0)
                 throw new Unsupported("Unsupported generic parameter constraint");
@@ -300,15 +335,15 @@ internal sealed partial class IlModule
                 if (bound.Kind != HandleKind.TypeDefinition)
                     throw new Unsupported("Unresolved generic constraint");
                 string required = Class(bound, argument);
-                var current = schema[argument];
+                var current = argumentType;
                 while (current.Name != required)
                 {
                     charge?.Invoke(1);
-                    if (current.Parent == null || !schema.TryGetValue(current.Parent, out current))
+                    if (current.Parent == null || (current = caller.KnownClass(current.Parent)) == null)
                         throw new Unsupported($"Unverified type constraint {required}");
                 }
             }
-            return TypeName(md, t);
+            return name;
         }
     }
 }

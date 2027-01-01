@@ -120,11 +120,27 @@ internal sealed partial class IlModule
                 Instance: instance, Classes: [.. Schema()]);
         }
 
-        internal IEnumerable<HeapClass> Schema()
+        // Populated on demand and extended as each class is decoded.
+        // A long sequence of different result types never rebuilds its
+        // entire name index for each direct call or generic constraint.
+        private Dictionary<string, HeapClass>? byName;
+
+        private HeapClass? KnownClass(string name)
+        {
+            byName ??= LocalClasses().ToDictionary(t => t.Name, StringComparer.Ordinal);
+            return byName.GetValueOrDefault(name) ?? imports?.KnownClass(name);
+        }
+
+        private IEnumerable<HeapClass> LocalClasses()
         {
             foreach (var (handle, type) in classes)
                 if (!md.GetTypeDefinition(handle).Attributes.HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed))
                     yield return type;
+        }
+
+        internal IEnumerable<HeapClass> Schema()
+        {
+            foreach (var type in LocalClasses()) yield return type;
             if (imports != null)
                 foreach (var type in imports.Schema()) yield return type;
         }
@@ -205,6 +221,8 @@ internal sealed partial class IlModule
                         TypeName(md, md.GetTypeDefinition((TypeDefinitionHandle)parent)) : importedBase;
                     classes.Add(current, new(name, baseName, type.Attributes.HasFlag(TypeAttributes.Abstract) &&
                         !type.Attributes.HasFlag(TypeAttributes.Sealed), primary == null ? null : imageOwner.Version));
+                    if (byName != null && !type.Attributes.HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed))
+                        byName.Add(name, classes[current]);
                 }
                 if (parent.Kind != HandleKind.TypeDefinition) return classes[definition].Name;
                 current = (TypeDefinitionHandle)parent;
@@ -319,7 +337,7 @@ internal sealed partial class IlModule
         }
 
         private (string Name, string[] Parameters, string Result, bool Instance) Signature(MethodDefinitionHandle handle, string site,
-            HashSet<Dependency>? structural = null)
+            HashSet<Dependency>? structural = null, bool sequence = false)
         {
             var method = md.GetMethodDefinition(handle);
             string owner = Class(method.GetDeclaringType(), site);
@@ -342,7 +360,8 @@ internal sealed partial class IlModule
                 method.GetParameters().Any(p => (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))
                 throw new Unsupported($"{site}: unsupported method signature");
             int count = blob.ReadCompressedInteger();
-            string result = structural == null ? ValueType(ref blob, site, result: true) : CallResult(ref blob, site, structural);
+            string result = structural == null ? ValueType(ref blob, site, result: true) :
+                CallResult(ref blob, site, structural, sequence);
             // HASTHIS is implicit in the signature but occupies IL argument 0.
             var parameters = Slots(ref blob, count, site);
             if (instance) parameters = [owner, .. parameters];

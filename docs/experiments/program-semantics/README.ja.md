@@ -574,6 +574,31 @@ else Console.WriteLine(prefix.Reason);
 
 `attributeLists` が #2 を指す場合は `_node` も #2。1回読み、外部ヒープは変わらない。空の場合は1回読んだところで未確認になる。[保証の範囲](heap.ja.md#仮想呼出しが返した値の内部参照を調べる)は最初の呼出しから戻るまで。入力例は型の整合した抽象的な状態で、実際の構文木からの到達は仮定していない。
 
+## 正常復帰を仮定して呼出し列をたどる
+
+上の `session` と `entry` に対し、2回目の呼出し先とスタックに残る値の由来を調べる。型初期化を仮定する場合は、その型を結果から確認する。
+
+```csharp
+var sequence = session.BindCallSequence(entry, 2);
+if (!sequence.Complete)
+{
+    Console.WriteLine(sequence.Reason);
+    sequence = session.BindCallSequenceAssumingInitializedTypes(entry, 2);
+}
+if (sequence.Complete)
+{
+    foreach (var required in sequence.RequiredInitializations)
+        Console.WriteLine($"assume initialized {required.TypeName}");
+    foreach (var step in sequence.Calls)
+        Console.WriteLine($"IL_{step.CallOffset:X4} {step.Target}");
+    foreach (var item in sequence.Stack)
+        Console.WriteLine(item.Argument is int i ? $"arg {i}" : $"call {item.CallIndex}");
+}
+else Console.WriteLine(sequence.Reason);
+```
+
+`SyntaxToken` の初期化成功を仮定すると、`IL_0002` で属性リスト、`IL_0008` で `break` のトークンを取得する実装が選ばれる。両方が戻れば、下から引数0、第1の結果、第2の結果が残る。[保証の範囲](heap.ja.md#正常復帰を仮定して呼出し列をたどる)は制御がそこまで進んだときの構造に限る。
+
 ## 呼出し先までの初期化の前提を調べる
 
 SDK 10.0.405 の `DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll` をバイト列 `image` で渡す。この例の外部書込みなしは、表示した4型が全て入口前に正常に初期化された場合の本体に限る。
