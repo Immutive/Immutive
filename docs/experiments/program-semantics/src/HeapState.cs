@@ -72,6 +72,9 @@ public sealed class HeapState
         return state;
     }
 
+    /// <summary>Use the simple field name for a declaration on the runtime class.
+    /// For inherited fields use the qualified declaring class and field name,
+    /// for example "N.Base.Value", even if the field is not hidden.</summary>
     public HeapState Field(int id, string name, HeapValue value)
     {
         if (!Types.TryGetValue(id, out string? type) || type == "int[]")
@@ -102,13 +105,6 @@ public sealed class HeapState
         if (!value.IsInteger && value.ObjectId != 0 && !Types.ContainsKey(value.ObjectId))
             throw new ArgumentException("Dangling reference", nameof(value));
         return new() { Types = Types, LastId = LastId, Defaults = Defaults, Data = Data.SetItem(location, value) };
-    }
-
-    internal void Check(HeapValue value, string type)
-    {
-        if (type == "int" ? !value.IsInteger : value.IsInteger ||
-            value != HeapValue.Null && Types.GetValueOrDefault(value.ObjectId) != type)
-            throw new Unsupported($"Expected {type}, got {value}");
     }
 }
 

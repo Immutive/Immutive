@@ -23,25 +23,31 @@ internal sealed partial class IlModule
         var type = md.GetTypeDefinition(md.GetMethodDefinition(selected).GetDeclaringType());
         if (requireInitializer && (initializedType != TypeName(md, type) || !HasInitializer(md, type)))
             throw new Unsupported($"{key}: expected a type initializer on the selected IL entry");
-        return new HeapReader(md, pe, token, initializedType).Read(selected, key, Version, external);
+        return new HeapReader(md, pe, token, initializedType, charge).Read(selected, key, Version, external);
     }
 
     // Trusted, verifiable Roslyn IL. Only local TypeDef/FieldDef/MethodDef identities
     // enter the heap model. No assembly loading, generic substitution or virtual dispatch.
-    private sealed class HeapReader(MetadataReader md, PEReader pe, CancellationToken token, string? initializedType)
+    private sealed class HeapReader(MetadataReader md, PEReader pe, CancellationToken token,
+        string? initializedType, Action<int>? charge)
     {
         // A mixed caller must not give two declaring types the same storage name.
-        private readonly Dictionary<TypeDefinitionHandle, string> classes = [];
+        private readonly Dictionary<TypeDefinitionHandle, HeapClass> classes = [];
         private readonly Dictionary<MethodDefinitionHandle, HeapInstruction> constructors = [];
         private const string BoolTemporary = "<bool temporary>";
 
         internal HeapBody Read(MethodDefinitionHandle handle, string key, string version, bool external)
         {
             var method = md.GetMethodDefinition(handle);
-            var (name, parameters, result, instance) = Signature(method, key);
+            var (name, parameters, result, instance) = Signature(handle, key);
             key = HeapKey.Format(name, parameters, instance);
             // At this point classes contains just the owner and the classes
             // exposed by the signature. Internal implementation types may be private.
+            // Mixed calls still require a direct Object base at the boundary.
+            // A replacement image must not silently turn a method into a getter.
+            if (external && (method.Attributes.HasFlag(MethodAttributes.SpecialName) ||
+                classes.Values.Any(t => t.Parent != null || t.Abstract)))
+                throw new Unsupported($"{key}: unsupported external getter or class hierarchy");
             if (external && ((method.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public ||
                 classes.Keys.Any(h => (md.GetTypeDefinition(h).Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public)))
                 throw new Unsupported($"{key}: external target is not public");
@@ -57,7 +63,9 @@ internal sealed partial class IlModule
             }
             var code = Decode(body.GetILReader(), key, parameters, locals, instance);
             return new HeapBody(key, version, parameters, result, locals.Length, code,
-                DeclaredTypes: [.. classes.Values], DefinitionToken: MetadataTokens.GetToken(handle), Instance: instance);
+                DeclaredTypes: [.. classes.Values.Select(t => t.Name)], DefinitionToken: MetadataTokens.GetToken(handle),
+                Instance: instance, Classes: [.. classes.Where(pair => !md.GetTypeDefinition(pair.Key).Attributes
+                    .HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed)).Select(pair => pair.Value)]);
         }
 
         private static bool Platform(MetadataReader md, EntityHandle handle, string name)
@@ -74,7 +82,7 @@ internal sealed partial class IlModule
         private static bool ClassShape(MetadataReader md, TypeDefinition type, string name) =>
             !type.IsNested && type.GetGenericParameters().Count == 0 && name is not ("void" or "int") &&
             (type.Attributes & (TypeAttributes.Interface | TypeAttributes.ExplicitLayout | TypeAttributes.Import)) == 0 &&
-            Platform(md, type.BaseType, "Object");
+            !type.BaseType.IsNil && (type.BaseType.Kind == HandleKind.TypeDefinition || Platform(md, type.BaseType, "Object"));
 
         internal static bool ReceiverType(MetadataReader md, TypeDefinitionHandle handle, string owner)
         {
@@ -94,16 +102,35 @@ internal sealed partial class IlModule
             if (handle.IsNil || handle.Kind != HandleKind.TypeDefinition)
                 throw new Unsupported($"{site}: expected a local class");
             var definition = (TypeDefinitionHandle)handle;
-            if (classes.TryGetValue(definition, out string? known)) return known;
-            var type = md.GetTypeDefinition(definition);
-            string name = TypeName(md, type);
-            if (!ClassShape(md, type, name))
-                throw new Unsupported($"{site}: unsupported class {name}");
-            if (name != initializedType && HasInitializer(md, type))
-                throw new Unsupported($"{site}: type initializer on {name}");
-            if (type.GetMethods().Any(m => md.StringComparer.Equals(md.GetMethodDefinition(m).Name, "Finalize")))
-                throw new Unsupported($"{site}: finalizer on {name}");
-            return classes[definition] = name;
+            if (classes.TryGetValue(definition, out var known)) return known.Name;
+            // Follow even previously seen parents to bound the entire chain.
+            // This also rejects a cycle before returning any usable class.
+            var current = definition;
+            for (int depth = 0; ; depth++)
+            {
+                token.ThrowIfCancellationRequested();
+                charge?.Invoke(1);
+                if (depth >= 64) throw new Unsupported($"{site}: class hierarchy depth limit");
+                var type = md.GetTypeDefinition(current);
+                var parent = type.BaseType;
+                if (!classes.ContainsKey(current))
+                {
+                    string name = TypeName(md, type);
+                    if (!ClassShape(md, type, name))
+                        throw new Unsupported($"{site}: unsupported class {name}");
+                    charge?.Invoke(type.GetMethods().Count);
+                    if (name != initializedType && HasInitializer(md, type))
+                        throw new Unsupported($"{site}: type initializer on {name}");
+                    if (type.GetMethods().Any(m => md.StringComparer.Equals(md.GetMethodDefinition(m).Name, "Finalize")))
+                        throw new Unsupported($"{site}: finalizer on {name}");
+                    string? baseName = parent.Kind == HandleKind.TypeDefinition ?
+                        TypeName(md, md.GetTypeDefinition((TypeDefinitionHandle)parent)) : null;
+                    classes.Add(current, new(name, baseName, type.Attributes.HasFlag(TypeAttributes.Abstract) &&
+                        !type.Attributes.HasFlag(TypeAttributes.Sealed)));
+                }
+                if (parent.Kind != HandleKind.TypeDefinition) return classes[definition].Name;
+                current = (TypeDefinitionHandle)parent;
+            }
         }
 
         // Read the raw class tag: ReadSignatureTypeCode merges classes and value types.
@@ -128,19 +155,19 @@ internal sealed partial class IlModule
             return slots;
         }
 
-        private (string Name, string[] Parameters, string Result, bool Instance) Signature(MethodDefinition method, string site)
+        private (string Name, string[] Parameters, string Result, bool Instance) Signature(MethodDefinitionHandle handle, string site)
         {
+            var method = md.GetMethodDefinition(handle);
             string owner = Class(method.GetDeclaringType(), site);
             string name = md.GetString(method.Name);
             if (name.Contains('.')) throw new Unsupported($"{site}: unsupported method name");
             const MethodImplAttributes optimization = MethodImplAttributes.NoInlining | MethodImplAttributes.NoOptimization |
                 MethodImplAttributes.AggressiveInlining | MethodImplAttributes.AggressiveOptimization;
             bool instance = !method.Attributes.HasFlag(MethodAttributes.Static);
-            if (instance && md.GetTypeDefinition(method.GetDeclaringType()).Attributes.HasFlag(TypeAttributes.Abstract))
-                throw new Unsupported($"{site}: abstract receiver requires a subtype model");
             if (method.RelativeVirtualAddress == 0 || method.GetGenericParameters().Count != 0 ||
                 (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.Abstract |
-                    MethodAttributes.PinvokeImpl | MethodAttributes.SpecialName)) != 0 ||
+                    MethodAttributes.PinvokeImpl)) != 0 ||
+                method.Attributes.HasFlag(MethodAttributes.SpecialName) && !IsGetter(md, handle, token, charge) ||
                 (method.ImplAttributes & ~optimization) != 0 ||
                 HasAttribute(md, method.GetCustomAttributes(), "UnmanagedCallersOnlyAttribute") ||
                 HasAttribute(md, method.GetCustomAttributes(), "AsyncStateMachineAttribute"))
@@ -162,8 +189,7 @@ internal sealed partial class IlModule
         {
             if (handle.IsNil || handle.Kind != HandleKind.MethodDefinition)
                 throw new Unsupported($"{site}: external or generic call");
-            var method = md.GetMethodDefinition((MethodDefinitionHandle)handle);
-            var (name, parameters, result, instance) = Signature(method, site);
+            var (name, parameters, result, instance) = Signature((MethodDefinitionHandle)handle, site);
             // Roslyn also emits callvirt for nonvirtual methods to check the
             // receiver after the argument expressions have been evaluated.
             if (op == ILOpCode.Callvirt && !instance)
@@ -179,6 +205,10 @@ internal sealed partial class IlModule
             if (handle.Kind != HandleKind.FieldDefinition) throw new Unsupported($"{site}: expected local field");
             var field = md.GetFieldDefinition((FieldDefinitionHandle)handle);
             string owner = Class(field.GetDeclaringType(), site);
+            string name = md.GetString(field.Name);
+            // A dot in a compiler-generated field name would obscure the
+            // declaring type in the qualified field key.
+            if (name.Contains('.')) throw new Unsupported($"{site}: unsupported field name");
             bool shared = op is HeapOp.Static or HeapOp.StaticAddress or HeapOp.StoreStatic;
             var blob = md.GetBlobReader(field.Signature);
             if (shared != field.Attributes.HasFlag(FieldAttributes.Static) ||
@@ -190,7 +220,7 @@ internal sealed partial class IlModule
             string type = ValueType(ref blob, site);
             if (blob.RemainingBytes != 0 || (type != "int" && op is HeapOp.FieldAddress or HeapOp.StaticAddress))
                 throw new Unsupported($"{site}: unsupported field signature or address");
-            return new(op, site, Name: $"{owner}.{md.GetString(field.Name)}", Type: type);
+            return new(op, site, Name: $"{owner}.{name}", Type: type);
         }
 
         // The only admitted body is Object::.ctor followed by zero or more
@@ -203,7 +233,8 @@ internal sealed partial class IlModule
             var ctor = md.GetMethodDefinition(definition);
             string name = Class(ctor.GetDeclaringType(), site);
             var signature = md.GetBlobReader(ctor.Signature);
-            if (ctor.RelativeVirtualAddress == 0 || ctor.ImplAttributes != MethodImplAttributes.IL ||
+            if (classes[ctor.GetDeclaringType()] is not { Parent: null, Abstract: false } ||
+                ctor.RelativeVirtualAddress == 0 || ctor.ImplAttributes != MethodImplAttributes.IL ||
                 (ctor.Attributes & (MethodAttributes.Static | MethodAttributes.Virtual | MethodAttributes.PinvokeImpl)) != 0 ||
                 !md.StringComparer.Equals(ctor.Name, ".ctor") || signature.ReadSignatureHeader().RawValue != 0x20 ||
                 ctor.GetParameters().Any(p => (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))

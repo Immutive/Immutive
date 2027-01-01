@@ -259,7 +259,41 @@ Console.WriteLine(set.Evaluate(state, Null, Int(7)).Exception);         // NullR
 Console.WriteLine(other.Evaluate(state, Null, Int(7)).Outcome);         // Returned
 ```
 
-A direct instance entry checks the receiver for null after the arguments have been supplied. Analyze the caller to include effects and exceptions during argument evaluation. This covers ordinary nonvirtual methods of concrete classes directly derived from System.Object. The IL reader accepts `callvirt` only with a statically identified nonvirtual target. See [evaluation order and SDK results](heap.ja.md#非仮想インスタンス呼出し).
+A direct instance entry checks the receiver for null after the arguments have been supplied. Analyze the caller to include effects and exceptions during argument evaluation. The IL reader accepts `callvirt` only with a statically identified nonvirtual target. See [evaluation order and SDK results](heap.ja.md#非仮想インスタンス呼出し).
+
+## Distinguish inherited fields
+
+Use a separate compilation with these two classes. The receiver has two fields named Value. The inherited getter reads the one declared by Parent.
+
+```csharp
+class Parent
+{
+    public int Value;
+    public int Read => Value;
+}
+class Child : Parent
+{
+    public new int Value;
+    public int Sum => Read + Value;
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var session = new AnalysisSession(compilation);
+var sum = session.AnalyzeHeap("Child.get_Sum(this Child)");
+if (!sum.Complete) { Console.WriteLine(sum.Reason); return; }
+var state = new HeapState().Object(1, "Child")
+    .Field(1, "Parent.Value", Int(10)).Field(1, "Value", Int(3));
+var result = sum.Evaluate(state, Ref(1));
+Console.WriteLine(result.ReturnValue);   // 13
+foreach (var access in result.Effects)
+    Console.WriteLine(access.Location.Name);  // Parent.Value, Value
+```
+
+Use simple names for fields declared on the runtime type. Always qualify inherited fields with the full declaring type, even without hiding. A point evaluation can use derived classes checked in the linked summary, with non-generic inheritance local to one compilation or one image. Parameterless nonvirtual instance getters use their actual bodies. Source analysis does not invent storage for auto-properties. Derived construction and inheritance across images are unsupported. [Assumptions and checks](heap.ja.md#継承と非仮想プロパティ)
 
 ## Inspect a heap update that survives an exception
 

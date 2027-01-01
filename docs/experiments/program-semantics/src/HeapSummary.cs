@@ -32,6 +32,9 @@ public sealed partial class HeapSummary : ISemanticSummary
     public ImmutableArray<string> Parameters { get; } = [];
     public string? ResultType => Body?.Result;
 
+    // Include the caller's class evidence when applying a base-class
+    // transformer to a derived instance. No global search for subtypes.
+    internal ImmutableDictionary<string, HeapClass> Classes { get; } = ImmutableDictionary<string, HeapClass>.Empty;
     internal bool Recursive { get; }
     internal int Depth { get; }
     internal HeapBody? Body { get; }
@@ -42,7 +45,7 @@ public sealed partial class HeapSummary : ISemanticSummary
         (Method, Model, Reason, Options) = (method, model, reason, options);
 
     internal HeapSummary(HeapBody body, bool il, Dictionary<int, HeapSummary> calls, AnalysisOptions options,
-        TypeInitialization? initialization, string? implementationVersion)
+        TypeInitialization? initialization, string? implementationVersion, Action<int> charge)
     {
         RequiredInitialization = initialization;
         Depth = calls.Count == 0 ? 1 : 1 + calls.Values.Max(c => c.Depth);
@@ -63,6 +66,20 @@ public sealed partial class HeapSummary : ISemanticSummary
             dependencies.Add(new(initialization.TypeName + ".cctor", initialization.Version, EvidenceKind.AssumedInitialization));
         foreach (var callee in calls.Values) dependencies.UnionWith(callee.Dependencies);
         Dependencies = [.. dependencies];
+
+        var schema = ImmutableDictionary.CreateBuilder<string, HeapClass>();
+        void Include(HeapClass type)
+        {
+            charge(1);
+            if (schema.TryGetValue(type.Name, out var prior) && prior != type)
+                throw new Unsupported($"Conflicting class declarations for {type.Name}");
+            schema[type.Name] = type;
+        }
+        if (body.Classes != null)
+            foreach (var type in body.Classes) Include(type);
+        foreach (var child in calls.Values)
+            foreach (var type in child.Classes.Values) Include(type);
+        Classes = schema.ToImmutable();
     }
 
     public HeapResult Evaluate(HeapState state, params HeapValue[] arguments) =>
@@ -219,7 +236,7 @@ public sealed partial class AnalysisSession
             // changes. Reuse the linked summary only with identical children.
             bool reuse = sameBody && calls.Count == prior!.Calls.Count &&
                 calls.All(pair => ReferenceEquals(prior.Calls.GetValueOrDefault(pair.Key), pair.Value));
-            var result = reuse ? prior! : new HeapSummary(body, il, calls, options, assumption, module?.Version);
+            var result = reuse ? prior! : new HeapSummary(body, il, calls, options, assumption, module?.Version, Charge);
             Charge(0);
             previousHeaps.Remove(binding);
             active.Remove(binding);
@@ -238,7 +255,12 @@ public sealed partial class AnalysisSession
                     throw new Unsupported("Expected an IL-only session for a type initialization assumption");
                 assumption = new(module.Identity, HeapKey.Parse(method).Owner, module.Version);
             }
-            return Visit(method, source == null);
+            var entry = Visit(method, source == null);
+            // An abstract owner may supply a nonvirtual callee on a derived
+            // object. A hit in the callee cache still needs this entry check.
+            if (entry.IsInstance && entry.Classes.GetValueOrDefault(entry.Parameters[0])?.Abstract == true)
+                throw new Unsupported($"{method}: abstract receiver requires a subtype model");
+            return entry;
         }
         catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException)
         {

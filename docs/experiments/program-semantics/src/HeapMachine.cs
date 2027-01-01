@@ -43,7 +43,7 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                     throw new Unsupported($"{site}: missing input at {place}");
                 value = address.Type == "int" ? HeapValue.Int(0) : HeapValue.Null;
             }
-            state.Check(value, address.Type);
+            Check(value, address.Type);
             result = external ? Input(place, value) : new Slot(value, []);
         }
         Record(place, false, result);
@@ -58,8 +58,8 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
             return;
         }
         var place = address.Location;
-        state.Check(value.Value, address.Type);
-        if (state.Data.TryGetValue(place, out var old)) state.Check(old, address.Type);
+        Check(value.Value, address.Type);
+        if (state.Data.TryGetValue(place, out var old)) Check(old, address.Type);
         state = state.Set(place, value.Value);
         writes = writes.SetItem(place, value);
         Record(place, true, value);
@@ -86,9 +86,31 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
         control.UnionWith(slot.Data);
     }
 
+    private void Check(HeapValue value, string type)
+    {
+        if (type == "int")
+        {
+            if (value.IsInteger) return;
+        }
+        else if (!value.IsInteger)
+        {
+            if (value == HeapValue.Null) return;
+            string? actual = state.Types.GetValueOrDefault(value.ObjectId);
+            if (actual != null && subject.Classes.GetValueOrDefault(actual)?.Abstract == true)
+                throw new Unsupported($"Abstract runtime class {actual}");
+            while (actual != null)
+            {
+                if (actual == type) return;
+                budget.Charge();
+                actual = subject.Classes.GetValueOrDefault(actual)?.Parent;
+            }
+        }
+        throw new Unsupported($"Expected {type}, got {value}");
+    }
+
     private int Receiver(Slot receiver, string type)
     {
-        state.Check(receiver.Value, type);
+        Check(receiver.Value, type);
         Guard(receiver);
         if (receiver.Value == HeapValue.Null) throw new Fault(nameof(NullReferenceException));
         return receiver.Value.ObjectId;
@@ -251,7 +273,10 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                     {
                         int dot = step.Name!.LastIndexOf('.');
                         int owner = Receiver(Pop(), step.Name[..dot]);
-                        address = new(HeapLocation.Field(owner, step.Name[(dot + 1)..]), step.Type!);
+                        // Physical storage depends on the declaring type, not
+                        // the static type of the expression used to reach it.
+                        string field = state.Types[owner] == step.Name[..dot] ? step.Name[(dot + 1)..] : step.Name;
+                        address = new(HeapLocation.Field(owner, field), step.Type!);
                     }
                     else
                     {
@@ -286,7 +311,7 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                     {
                         var argument = Pop();
                         if (argument.Pointer != null) throw new Unsupported($"{site}: managed constructor argument");
-                        state.Check(argument.Value, types[i]);
+                        Check(argument.Value, types[i]);
                         values[i] = argument;
                     }
                     // IL newobj allocates here. Source already reserved its
@@ -328,7 +353,7 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                         Receiver(actual[0]!, child.Parameters[0]);
                     else if (step.Dispatch == HeapDispatch.Direct)
                     {
-                        state.Check(actual[0]!.Value, child.Parameters[0]);
+                        Check(actual[0]!.Value, child.Parameters[0]);
                         if (actual[0]!.Value == HeapValue.Null)
                             throw new Unsupported("Direct IL call on a null receiver");
                     }
@@ -343,7 +368,7 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
                 case HeapOp.Return:
                     var result = body.Result == "void" ? null : Pop();
                     if (stack.Count != 0 || result?.Pointer != null) throw new Unsupported("Invalid return stack");
-                    if (result != null) state.Check(result.Value, body.Result);
+                    if (result != null) Check(result.Value, body.Result);
                     return result;
                 default: throw new Unsupported($"{site}: unsupported heap operation");
             }
@@ -406,7 +431,7 @@ internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
         for (int i = 0; i < args.Length; i++)
         {
             if (subject.Parameters[i] == "ref int") throw new Unsupported("Bind ref int in a caller");
-            state.Check(arguments[i], subject.Parameters[i]);
+            Check(arguments[i], subject.Parameters[i]);
             args[i] = Input(HeapLocation.Argument(i), arguments[i]);
         }
         try

@@ -18,7 +18,7 @@ internal sealed partial class IlModule
         if (HasAttribute(md, md.GetAssemblyDefinition().GetCustomAttributes(), "ReferenceAssemblyAttribute") ||
             HasInitializer(md, md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1))))
             throw new Unsupported("Expected implementation types without module initialization");
-        var reader = new HeapReader(md, pe, token, null);
+        var reader = new HeapReader(md, pe, token, null, charge);
         foreach (string name in names)
         {
             int dot = name.LastIndexOf('.');
@@ -32,8 +32,8 @@ internal sealed partial class IlModule
                 if (type.IsNested || !md.StringComparer.Equals(type.Name, simple) ||
                     !md.StringComparer.Equals(type.Namespace, ns)) continue;
                 if (!match.IsNil || (type.Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public ||
-                    type.Attributes.HasFlag(TypeAttributes.Abstract | TypeAttributes.Sealed))
-                    throw new Unsupported($"Ambiguous or inaccessible implementation type: {name}");
+                    type.Attributes.HasFlag(TypeAttributes.Abstract) || type.BaseType.Kind != HandleKind.TypeReference)
+                    throw new Unsupported($"Ambiguous, inaccessible or unsupported implementation type: {name}");
                 match = handle;
             }
             if (match.IsNil || reader.Class(match, name) != name)
@@ -82,7 +82,8 @@ internal sealed partial class IlModule
         var method = md.GetMethodDefinition(selected);
         if (parameters == null && (instance || !Matches(method)) ||
             method.Attributes.HasFlag(MethodAttributes.Static) == instance ||
-            (method.Attributes & (MethodAttributes.SpecialName | MethodAttributes.Virtual | MethodAttributes.Abstract)) != 0 ||
+            (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.Abstract)) != 0 ||
+            method.Attributes.HasFlag(MethodAttributes.SpecialName) && !IsGetter(md, selected, token, charge) ||
             instance && !HeapReader.ReceiverType(md, method.GetDeclaringType(), owner) ||
             method.GetParameters().Any(p =>
                 (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))
@@ -110,6 +111,32 @@ internal sealed partial class IlModule
             if (args.Any(p => p.External)) throw new Unsupported($"{key}: external or ambiguous parameter type");
             return true;
         }
+    }
+
+    // MethodSemantics binds a getter to a property. A name prefix or
+    // SpecialName alone is insufficient, even for a parameterless method.
+    private static bool IsGetter(MetadataReader md, MethodDefinitionHandle handle,
+        CancellationToken token, Action<int>? charge)
+    {
+        var method = md.GetMethodDefinition(handle);
+        string name = md.GetString(method.Name);
+        if (method.Attributes.HasFlag(MethodAttributes.Static) ||
+            !name.StartsWith("get_", StringComparison.Ordinal)) return false;
+        var signature = md.GetBlobReader(method.Signature);
+        if (signature.ReadByte() != 0x20 || signature.ReadCompressedInteger() != 0) return false;
+        foreach (var propertyHandle in md.GetTypeDefinition(method.GetDeclaringType()).GetProperties())
+        {
+            token.ThrowIfCancellationRequested();
+            charge?.Invoke(1);
+            var property = md.GetPropertyDefinition(propertyHandle);
+            if (property.GetAccessors().Getter != handle) continue;
+            var declaration = md.GetBlobReader(property.Signature);
+            return md.StringComparer.Equals(property.Name, name[4..]) &&
+                declaration.ReadByte() == 0x28 && declaration.ReadCompressedInteger() == 0 &&
+                declaration.ReadBytes(declaration.RemainingBytes).AsSpan()
+                    .SequenceEqual(signature.ReadBytes(signature.RemainingBytes));
+        }
+        return false;
     }
 
     private readonly record struct HeapParameter(string? Name, bool External = false);

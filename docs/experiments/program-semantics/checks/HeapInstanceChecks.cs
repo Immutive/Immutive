@@ -111,8 +111,11 @@ internal static class HeapInstanceChecks
             fault.ControlDependencies.SequenceEqual([Argument(0)]) &&
             self.Evaluate(Input, Ref(3)).Outcome == HeapOutcome.Unknown, "this without a field access");
         foreach (var key in new[] { "Cell.Touch", "Cell.Touch(int)", "Cell.Touch(this Holder,int)",
-            "Cell.Self", "Cell.Self()", "Base.Read(this Base)", "Cell.Open(this Cell)", "Derived.Read(this Derived)", "Property.Read(this Property)" })
+            "Cell.Self", "Cell.Self()", "Base.Read(this Base)", "Cell.Open(this Cell)" })
             Unknown(session.AnalyzeHeap(key));
+        foreach (string type in new[] { "Derived", "Property" })
+            Require(session.AnalyzeHeap($"{type}.Read(this {type})")
+                .Evaluate(new HeapState().Object(1, type), Ref(1)).ReturnValue == Int(23), type + " read");
     }
 
     private static void Calls(AnalysisSession session, HeapModel model)
