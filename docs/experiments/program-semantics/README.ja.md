@@ -195,6 +195,51 @@ Console.WriteLine(rule.Count(PredicateOutcome.Overflow));      // 0
 
 IL 単独の `AnalyzePredicateAfterInitialization` は、宣言型の初期化が入口より前に成功したと仮定する。条件や例を渡すときは `RequiredInitialization` も伝える。[Invariants と SDK での検証](predicates.ja.md)を参照。
 
+## 例外の後に残るヒープ更新を調べる
+
+第2引数が null でも、第1引数の値は増えたまま残る。次の宣言を含む別のコンパイルを使う。参照先が有効で固定され、通常のフィールドを使い、逐次実行に十分な資源があると仮定する。
+
+```csharp
+sealed class Box { public int Value; }
+static class Counter
+{
+    public static int Step(Box a, Box b)
+    {
+        a.Value = checked(a.Value + 1);
+        return b.Value;
+    }
+}
+```
+
+```csharp
+using Immutive.SemanticsAnalysis;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+var step = new AnalysisSession(compilation).AnalyzeHeap("Counter.Step");
+if (!step.Complete) { Console.WriteLine(step.Reason); return; }
+var heap = new HeapState().Object(1, "Box").Field(1, "Value", Int(41));
+var result = step.Evaluate(heap, Ref(1), Null);
+if (!result.Complete) { Console.WriteLine(result.Reason); return; }
+Console.WriteLine(result.Exception);                    // NullReferenceException
+Console.WriteLine(result.After.Field(1, "Value"));      // 42
+Console.WriteLine(result.Effects.Length);               // 2
+var alias = step.Evaluate(heap, Ref(1), Ref(1));
+if (!alias.Complete) { Console.WriteLine(alias.Reason); return; }
+var field = HeapLocation.Field(1, "Value");
+Console.WriteLine(alias.ReturnDependencies.Single() == field); // True
+var domain = new HeapDomain(heap, [Ref(1), Ref(1)], field);
+var safe = step.InferPrecondition(HeapProperty.NoException, domain);
+if (!safe.Complete) { Console.WriteLine(safe.Reason); return; }
+Console.WriteLine(safe.Count);                          // 4294967295
+Console.WriteLine(safe.Counterexample);                 // 2147483647
+```
+
+物体ごとに正の ID を指定する。共有子や循環も、先に物体を宣言してから参照を渡す。最初の書込みより先に読む入口フィールドには初期値が必要。配列なら `heap.Array(2, 41, 42)` と `Ref(2)` を使う。`Effects` は成功したアクセスの順序を示す。`External` は静的領域または入口に存在した物体を指す。`Escaped` は戻り参照、静的領域、入口の物体から出口で到達できる新規 ID の集合。実際に読んだ場所、戻り値のデータの出所、出口に至るまでに検査した入力は区別する。
+
+`HeapDomain` はグラフとほかの入力を固定し、指定した1か所を Int32 の全域で動かす。`step.SubstitutionCondition(other, domain, Observe.Exception | Observe.ExternalState)` で例外型と最終外部状態を比較できる。完了した条件はこの範囲で必要十分。`domain.Replay(step, value)` で反例に対する要約の結果を読める。未確認なら `Reason` を確認する。1入力に対する `After` を取得できるのは完了時のみ。
+
+`Model` は C# 仕様の読み、実装 IL、両者の混在を区別する。`a.Value = checked(b.Value + 1)` で a が null、b.Value が最大値のとき、C# モデルでは代入先の評価で失敗し、検証した IL では桁あふれが先に起きる。通常の静的メソッド、直接呼出し、単純なクラス、静的・インスタンスフィールド、ゼロ初期化される割当、Int32 の一次元配列を扱う。再帰、一般の分岐、未知の初期化、記号的な添字は未対応。[意味と検査](heap.ja.md)を参照。
+
 ## 保証と制限
 
 通常の静的 int メソッド、int / ref int 引数、局所整数、定数の加減算、符号付き比較、分岐、短絡、直接呼び出しが中心。正しくコンパイルされたコードとロード可能な型、固定したアクセス可能な参照先、有効で同一またはバイト単位で重ならない記憶場所、干渉のない実行、十分な資源を仮定する。初期化・再束縛・実行時の書き換えを隠さないこと。未知の呼び出し、未対応の例外処理、再帰や予算切れは理由付きの未確認。キャンセルは `OperationCanceledException`。 `Unknown` を許可に使わない。

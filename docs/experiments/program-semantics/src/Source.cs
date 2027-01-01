@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.Operations;
 
 namespace Immutive.SemanticsAnalysis;
 
-internal sealed class Source(CSharpCompilation compilation)
+internal sealed partial class Source(CSharpCompilation compilation)
 {
     private bool validated;
     private readonly HashSet<INamedTypeSymbol> checkedTypes = new(SymbolEqualityComparer.Default);

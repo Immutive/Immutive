@@ -1,0 +1,270 @@
+using System.Collections.Immutable;
+
+namespace Immutive.SemanticsAnalysis;
+
+// A location is either in one invocation's private frame or in the shared
+// store. Address formation and value access are separate observable steps.
+internal sealed partial class HeapMachine(HeapSummary subject, HeapState before,
+    ImmutableArray<HeapValue> arguments, DecisionDiagram budget, HeapLocation? variable = null)
+{
+    private sealed record Address(HeapLocation Location, string Type, Slot?[]? Frame = null, int Index = 0);
+    private sealed record Slot(HeapValue Value, ImmutableArray<HeapLocation> Data,
+        Address? Pointer = null, int? Expression = null)
+    {
+        internal static Slot Number(int n) => new(HeapValue.Int(n), []);
+        internal static Slot At(Address address) => new(default, [], address);
+    }
+
+    private sealed class Fault(string name) : Exception(name);
+    private HeapState state = before;
+    private readonly HeapState entry = before;
+    private ImmutableDictionary<HeapLocation, Slot> writes = ImmutableDictionary<HeapLocation, Slot>.Empty;
+    private readonly HashSet<HeapLocation> control = [];
+    private readonly List<HeapAccess> effects = [];
+    private readonly List<int> allocated = [];
+    private string site = "";
+    private bool External(int id) => id == 0 || entry.Types.ContainsKey(id);
+
+    private Slot Input(HeapLocation location, HeapValue value) =>
+        new(value, [location], Expression: location == variable ? 0 : null);
+
+    private Slot Read(Address address)
+    {
+        if (address.Frame is { } frame) return Load(frame, address.Index);
+        var place = address.Location;
+        if (!writes.TryGetValue(place, out var result))
+        {
+            bool external = External(place.ObjectId);
+            if (!state.Data.TryGetValue(place, out var value))
+            {
+                if (place.Kind != HeapLocationKind.Element && !state.Defaults.Contains(place.ObjectId))
+                    throw new Unsupported($"{site}: missing input at {place}");
+                value = address.Type == "int" ? HeapValue.Int(0) : HeapValue.Null;
+            }
+            state.Check(value, address.Type);
+            result = external ? Input(place, value) : new Slot(value, []);
+        }
+        Record(place, false, result);
+        return result;
+    }
+
+    private void Write(Address address, Slot value)
+    {
+        if (address.Frame is { } frame)
+        {
+            frame[address.Index] = value;
+            return;
+        }
+        var place = address.Location;
+        state.Check(value.Value, address.Type);
+        if (state.Data.TryGetValue(place, out var old)) state.Check(old, address.Type);
+        state = state.Set(place, value.Value);
+        writes = writes.SetItem(place, value);
+        Record(place, true, value);
+    }
+
+    private void Record(HeapLocation place, bool write, Slot value) =>
+        effects.Add(new(place, write, value.Value, External(place.ObjectId), site, value.Data));
+
+    private void Guard(Slot slot)
+    {
+        budget.Charge(slot.Data.Length);
+        control.UnionWith(slot.Data);
+    }
+
+    private int Receiver(Slot receiver, string type)
+    {
+        state.Check(receiver.Value, type);
+        Guard(receiver);
+        if (receiver.Value == HeapValue.Null) throw new Fault(nameof(NullReferenceException));
+        return receiver.Value.ObjectId;
+    }
+
+    private static Slot Load(Slot?[] frame, int i) =>
+        frame[i] ?? throw new Unsupported("Uninitialized local");
+
+    private Slot? Call(HeapSummary method, Slot?[] args)
+    {
+        var body = method.Body!;
+        budget.Charge(body.Locals + 1);
+        var locals = new Slot?[body.Locals];
+        var stack = new Stack<Slot>();
+        Slot Pop() => stack.TryPop(out var x) ? x : throw new Unsupported("Stack underflow");
+        Address Pointer() => Pop().Pointer ?? throw new Unsupported("Expected managed address");
+        for (int pc = 0; pc < body.Code.Length; pc++)
+        {
+            budget.Charge();
+            var step = body.Code[pc];
+            site = step.Site;
+            int k = step.Index;
+            switch (step.Op)
+            {
+                case HeapOp.Nop: break;
+                case HeapOp.Branch: pc = k - 1; break;
+                case HeapOp.Constant: stack.Push(Slot.Number(k)); break;
+                case HeapOp.Null: stack.Push(new(HeapValue.Null, [])); break;
+                case HeapOp.Local: stack.Push(Load(locals, k)); break;
+                case HeapOp.Argument: stack.Push(Load(args, k)); break;
+                case HeapOp.StoreLocal: locals[k] = Pop(); break;
+                case HeapOp.StoreArgument: args[k] = Pop(); break;
+                case HeapOp.LocalAddress: stack.Push(Slot.At(new(default, "", locals, k))); break;
+                case HeapOp.ArgumentAddress: stack.Push(Slot.At(new(default, "", args, k))); break;
+                case HeapOp.Dup: stack.Push(stack.Peek()); break;
+                case HeapOp.Pop: Pop(); break;
+                case HeapOp.Read: stack.Push(Read(Pointer())); break;
+                case HeapOp.Write:
+                    var saved = Pop();
+                    Write(Pointer(), saved);
+                    break;
+                case HeapOp.Field or HeapOp.FieldAddress or HeapOp.StoreField:
+                case HeapOp.Static or HeapOp.StaticAddress or HeapOp.StoreStatic:
+                case HeapOp.Element or HeapOp.ElementAddress or HeapOp.StoreElement:
+                    var stored = step.Op is HeapOp.StoreField or HeapOp.StoreStatic or HeapOp.StoreElement ? Pop() : null;
+                    Address address;
+                    if (step.Op is HeapOp.Static or HeapOp.StaticAddress or HeapOp.StoreStatic)
+                        address = new(HeapLocation.Static(step.Name!), step.Type!);
+                    else if (step.Op is HeapOp.Field or HeapOp.FieldAddress or HeapOp.StoreField)
+                    {
+                        int dot = step.Name!.LastIndexOf('.');
+                        int owner = Receiver(Pop(), step.Name[..dot]);
+                        address = new(HeapLocation.Field(owner, step.Name[(dot + 1)..]), step.Type!);
+                    }
+                    else
+                    {
+                        var index = Pop();
+                        int owner = Receiver(Pop(), "int[]");
+                        int offset = Fixed(index);
+                        if (External(owner)) control.Add(HeapLocation.Length(owner));
+                        else Guard(writes[HeapLocation.Length(owner)]);
+                        if ((uint)offset >= state.Length(owner)) throw new Fault(nameof(IndexOutOfRangeException));
+                        address = new(HeapLocation.Element(owner, offset), "int");
+                    }
+                    if (stored != null) Write(address, stored);
+                    else stack.Push(step.Op is HeapOp.ElementAddress or HeapOp.FieldAddress or HeapOp.StaticAddress
+                        ? Slot.At(address) : Read(address));
+                    break;
+                case HeapOp.Length:
+                    int array = Receiver(Pop(), "int[]");
+                    stack.Push(Read(new(HeapLocation.Length(array), "int")));
+                    break;
+                case HeapOp.NewObject or HeapOp.NewArray:
+                    int id = checked(state.LastId + 1);
+                    if (step.Op == HeapOp.NewObject) state = state.Fresh(id, step.Type!);
+                    else
+                    {
+                        var length = Pop();
+                        int n = Fixed(length);
+                        if (n < 0) throw new Fault(nameof(OverflowException));
+                        if (n > Array.MaxLength) throw new Unsupported("Array size outside resource model");
+                        state = state.ZeroArray(id, n);
+                        writes = writes.Add(HeapLocation.Length(id), length);
+                    }
+                    allocated.Add(id);
+                    stack.Push(new(HeapValue.Ref(id), []));
+                    break;
+                case HeapOp.Add or HeapOp.AddChecked or HeapOp.Sub or HeapOp.SubChecked:
+                    var right = Pop();
+                    stack.Push(Arithmetic(Pop(), right, step.Op));
+                    break;
+                case HeapOp.Call:
+                    var child = method.Calls[pc];
+                    budget.Charge(child.Parameters.Length);
+                    var actual = new Slot?[child.Parameters.Length];
+                    for (int i = actual.Length - 1; i >= 0; i--) actual[i] = Pop();
+                    if (Call(child, actual) is { } value) stack.Push(value);
+                    break;
+                case HeapOp.Return:
+                    var result = body.Result == "void" ? null : Pop();
+                    if (stack.Count != 0 || result?.Pointer != null) throw new Unsupported("Invalid return stack");
+                    if (result != null) state.Check(result.Value, body.Result);
+                    return result;
+                default: throw new Unsupported($"{site}: unsupported heap operation");
+            }
+        }
+        throw new Unsupported("Missing return");
+    }
+
+    private int Fixed(Slot slot)
+    {
+        if (slot.Expression.HasValue) throw new Unsupported($"{site}: symbolic array shape or index");
+        Guard(slot);
+        return slot.Value.Integer;
+    }
+
+    private Slot Arithmetic(Slot a, Slot b, HeapOp op)
+    {
+        bool add = op is HeapOp.Add or HeapOp.AddChecked;
+        bool check = op is HeapOp.AddChecked or HeapOp.SubChecked;
+        long right = b.Value.Integer;
+        long result = a.Value.Integer + (add ? right : -right);
+        if (check) { Guard(a); Guard(b); }
+        int? expression = null;
+        if (a.Expression.HasValue || b.Expression.HasValue)
+            expression = Symbolic(a, b, add, check);
+        else if (check && result is < int.MinValue or > int.MaxValue)
+            throw new Fault(nameof(OverflowException));
+        budget.Charge(a.Data.Length + b.Data.Length);
+        return new(HeapValue.Int(unchecked((int)result)), [.. a.Data.Union(b.Data)], Expression: expression);
+    }
+
+    private (Slot? Result, string? Error) Apply()
+    {
+        budget.Charge();
+        if (!subject.Complete) throw new Unsupported(subject.Reason!);
+        if (arguments.Length != subject.Parameters.Length) throw new Unsupported("Wrong argument count");
+        var args = new Slot?[arguments.Length];
+        for (int i = 0; i < args.Length; i++)
+        {
+            if (subject.Parameters[i] == "ref int") throw new Unsupported("Bind ref int in a caller");
+            state.Check(arguments[i], subject.Parameters[i]);
+            args[i] = Input(HeapLocation.Argument(i), arguments[i]);
+        }
+        try { return (Call(subject, args), null); }
+        catch (Fault error) { return (null, error.Message); }
+    }
+
+    internal HeapResult Evaluate()
+    {
+        try
+        {
+            var (result, error) = Apply();
+            var escape = Escape(result?.Value);
+            budget.Charge(0);
+            return new(subject, entry, arguments, effects, control, allocated, after: state, result: result?.Value,
+                exception: error, faultSite: error == null ? null : site, data: result?.Data ?? [], escaped: escape);
+        }
+        catch (Exception e) when (e is Unsupported or OverflowException)
+        {
+            return new(subject, entry, arguments, effects, control, allocated, reason: e.Message);
+        }
+    }
+
+    // A fresh id cannot occur in the entry heap. Only surviving reference
+    // writes and the outermost return can add edges to fresh objects.
+    private ImmutableArray<int> Escape(HeapValue? result)
+    {
+        if (allocated.Count == 0) return [];
+        var edges = new Dictionary<int, List<int>>();
+        var pending = new Stack<int>();
+        var seen = new HashSet<int>();
+        if (result is { IsInteger: false } root && !External(root.ObjectId)) pending.Push(root.ObjectId);
+        foreach (var (place, slot) in writes)
+        {
+            budget.Charge();
+            if (slot.Value.IsInteger || External(slot.Value.ObjectId)) continue;
+            if (External(place.ObjectId)) pending.Push(slot.Value.ObjectId);
+            else
+            {
+                if (!edges.TryGetValue(place.ObjectId, out var list)) edges.Add(place.ObjectId, list = []);
+                list.Add(slot.Value.ObjectId);
+            }
+        }
+        while (pending.TryPop(out int id))
+        {
+            budget.Charge();
+            if (seen.Add(id) && edges.TryGetValue(id, out var children))
+                foreach (int child in children) pending.Push(child);
+        }
+        return [.. allocated.Where(seen.Contains)];
+    }
+}

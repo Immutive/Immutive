@@ -1,0 +1,55 @@
+using System.Diagnostics;
+using Immutive.SemanticsAnalysis;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using static Immutive.SemanticsAnalysis.HeapValue;
+
+internal static class HeapBench
+{
+    internal static void Run()
+    {
+        const string input = """
+            sealed class Box { public int Value; }
+            static class Counter
+            {
+                static int Step(Box a, Box b) { a.Value = checked(a.Value + 1); return b.Value; }
+                static int Twice(Box a, Box b) { Step(a, b); return Step(a, b); }
+            }
+            """;
+        var compilation = CSharpCompilation.Create("Heap", [CSharpSyntaxTree.ParseText(input)],
+            [MetadataReference.CreateFromFile(typeof(object).Assembly.Location)],
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+        var heap = new HeapState().Object(1, "Box").Field(1, "Value", Int(41));
+        var domain = new HeapDomain(heap, [Ref(1), Ref(1)], HeapLocation.Field(1, "Value"));
+        var session = new AnalysisSession(compilation);
+        var summary = session.AnalyzeHeap("Counter.Twice");
+        if (!summary.Complete || session.Computed != 2) throw new Exception(summary.Reason);
+        Console.WriteLine("phase\tp50_us\tp95_us\tthread_B_per_query");
+        Measure("new-session", 1, () =>
+            new AnalysisSession(compilation).AnalyzeHeap("Counter.Twice").Complete);
+        Measure("cached-summary", 1000, () => ReferenceEquals(summary, session.AnalyzeHeap("Counter.Twice")));
+        Measure("point", 100, () => summary.Evaluate(heap, Ref(1), Ref(1)).ReturnValue == Int(43));
+        Measure("condition", 10, () => summary.InferPrecondition(HeapProperty.NoException, domain).Count == 4294967294);
+    }
+
+    private static void Measure(string name, int batch, Func<bool> query)
+    {
+        var samples = new double[21];
+        for (int i = 0; i < 3; i++) Check();
+        long initial = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < samples.Length; i++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            for (int j = 0; j < batch; j++) Check();
+            samples[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds / batch;
+        }
+        long size = (GC.GetAllocatedBytesForCurrentThread() - initial) / (samples.Length * batch);
+        Array.Sort(samples);
+        Console.WriteLine($"{name}\t{samples[10]:F2}\t{samples[19]:F2}\t{size}");
+
+        void Check()
+        {
+            if (!query()) throw new Exception(name);
+        }
+    }
+}

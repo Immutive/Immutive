@@ -10,7 +10,7 @@ namespace Immutive.SemanticsAnalysis;
 
 // Trusted Roslyn output. Bind identity, dependencies and evidence to one immutable
 // snapshot. Never load the target into the runtime or execute its initializers.
-internal sealed class IlModule
+internal sealed partial class IlModule
 {
     private readonly ImmutableArray<byte> image;
     internal string Identity { get; }

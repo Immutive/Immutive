@@ -1,0 +1,286 @@
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
+
+namespace Immutive.SemanticsAnalysis;
+
+internal sealed partial class IlModule
+{
+    internal HeapBody? ResolveHeap(string key, CancellationToken token, bool external = false)
+    {
+        token.ThrowIfCancellationRequested();
+        using var pe = new PEReader(image);
+        var md = pe.GetMetadataReader();
+        if (HasAttribute(md, md.GetAssemblyDefinition().GetCustomAttributes(), "ReferenceAssemblyAttribute"))
+            throw new Unsupported($"{key}: reference assembly has no implementation");
+        if (HasInitializer(md, md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1))))
+            throw new Unsupported($"{key}: module initializer");
+
+        int separator = key.LastIndexOf('.');
+        if (separator <= 0) return null;
+        string owner = key[..separator], name = key[(separator + 1)..];
+        foreach (var handle in md.TypeDefinitions)
+        {
+            token.ThrowIfCancellationRequested();
+            var type = md.GetTypeDefinition(handle);
+            if (type.IsNested || TypeName(md, type) != owner) continue;
+            MethodDefinitionHandle selected = default;
+            foreach (var candidate in type.GetMethods())
+            {
+                token.ThrowIfCancellationRequested();
+                if (!md.StringComparer.Equals(md.GetMethodDefinition(candidate).Name, name)) continue;
+                if (!selected.IsNil) throw new Unsupported($"{key}: overloaded method");
+                selected = candidate;
+            }
+            if (selected.IsNil) return null;
+            var method = md.GetMethodDefinition(selected);
+            if (external && ((method.Attributes & MethodAttributes.MemberAccessMask) != MethodAttributes.Public ||
+                (type.Attributes & TypeAttributes.VisibilityMask) != TypeAttributes.Public))
+                throw new Unsupported($"{key}: external target is not public");
+            return new HeapReader(md, pe, token).Read(method, key, Version);
+        }
+        return null;
+    }
+
+    // Trusted, verifiable Roslyn IL. Only local TypeDef/FieldDef/MethodDef identities
+    // enter the heap model. No assembly loading, generic substitution or dispatch.
+    private sealed class HeapReader(MetadataReader md, PEReader pe, CancellationToken token)
+    {
+        // A mixed caller must not give two declaring types the same storage name.
+        private readonly Dictionary<TypeDefinitionHandle, string> classes = [];
+
+        internal HeapBody Read(MethodDefinition method, string key, string version)
+        {
+            var (parameters, result) = Signature(method, key);
+            var body = pe.GetMethodBody(method.RelativeVirtualAddress);
+            if (!body.ExceptionRegions.IsEmpty) throw new Unsupported($"{key}: exception handlers");
+            string[] locals = [];
+            if (!body.LocalSignature.IsNil)
+            {
+                var blob = md.GetBlobReader(md.GetStandaloneSignature(body.LocalSignature).Signature);
+                if (!body.LocalVariablesInitialized || blob.ReadSignatureHeader().Kind != SignatureKind.LocalVariables)
+                    throw new Unsupported($"{key}: expected initialized locals");
+                locals = Slots(ref blob, blob.ReadCompressedInteger(), key);
+            }
+            var code = Decode(body.GetILReader(), key, parameters, locals);
+            return new HeapBody(key, version, parameters, result, locals.Length, code, DeclaredTypes: [.. classes.Values]);
+        }
+
+        private bool Platform(EntityHandle handle, string name)
+        {
+            if (handle.Kind != HandleKind.TypeReference) return false;
+            var type = md.GetTypeReference((TypeReferenceHandle)handle);
+            if (!md.StringComparer.Equals(type.Name, name) || !md.StringComparer.Equals(type.Namespace, "System") ||
+                type.ResolutionScope.Kind != HandleKind.AssemblyReference) return false;
+            var assembly = md.GetAssemblyReference((AssemblyReferenceHandle)type.ResolutionScope);
+            return (md.GetString(assembly.Name), Convert.ToHexStringLower(md.GetBlobBytes(assembly.PublicKeyOrToken))) is
+                ("System.Private.CoreLib", "7cec85d7bea7798e") or ("System.Runtime", "b03f5f7f11d50a3a");
+        }
+
+        private string Class(EntityHandle handle, string site)
+        {
+            if (handle.IsNil || handle.Kind != HandleKind.TypeDefinition)
+                throw new Unsupported($"{site}: expected a local class");
+            var definition = (TypeDefinitionHandle)handle;
+            if (classes.TryGetValue(definition, out string? known)) return known;
+            var type = md.GetTypeDefinition(definition);
+            string name = TypeName(md, type);
+            if (type.IsNested || type.GetGenericParameters().Count != 0 || name is "void" or "int" ||
+                (type.Attributes & (TypeAttributes.ExplicitLayout | TypeAttributes.Import)) != 0 ||
+                !Platform(type.BaseType, "Object"))
+                throw new Unsupported($"{site}: unsupported class {name}");
+            if (HasInitializer(md, type)) throw new Unsupported($"{site}: type initializer on {name}");
+            if (type.GetMethods().Any(m => md.StringComparer.Equals(md.GetMethodDefinition(m).Name, "Finalize")))
+                throw new Unsupported($"{site}: finalizer on {name}");
+            return classes[definition] = name;
+        }
+
+        // Read the raw class tag: ReadSignatureTypeCode merges classes and value types.
+        private string ValueType(ref BlobReader blob, string site, bool byRef = false, bool result = false) =>
+            blob.ReadByte() switch
+            {
+                (byte)SignatureTypeCode.Void when result => "void",
+                (byte)SignatureTypeCode.Int32 => "int",
+                (byte)SignatureTypeKind.Class => Class(blob.ReadTypeHandle(), site),
+                (byte)SignatureTypeCode.SZArray when blob.ReadSignatureTypeCode() == SignatureTypeCode.Int32 => "int[]",
+                (byte)SignatureTypeCode.ByReference when byRef && blob.ReadSignatureTypeCode() == SignatureTypeCode.Int32 => "ref int",
+                _ => throw new Unsupported($"{site}: unsupported heap type")
+            };
+
+        private string[] Slots(ref BlobReader blob, int count, string site)
+        {
+            if ((uint)count > blob.RemainingBytes) throw new Unsupported($"{site}: invalid signature size");
+            var slots = new string[count];
+            for (int i = 0; i < slots.Length; i++) slots[i] = ValueType(ref blob, site, byRef: true);
+            if (blob.RemainingBytes != 0) throw new Unsupported($"{site}: trailing signature data");
+            return slots;
+        }
+
+        private (string[] Parameters, string Result) Signature(MethodDefinition method, string site)
+        {
+            Class(method.GetDeclaringType(), site);
+            const MethodImplAttributes optimization = MethodImplAttributes.NoInlining | MethodImplAttributes.NoOptimization |
+                MethodImplAttributes.AggressiveInlining | MethodImplAttributes.AggressiveOptimization;
+            if (method.RelativeVirtualAddress == 0 || !method.Attributes.HasFlag(MethodAttributes.Static) ||
+                (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.PinvokeImpl | MethodAttributes.SpecialName)) != 0 ||
+                (method.ImplAttributes & ~optimization) != 0 ||
+                HasAttribute(md, method.GetCustomAttributes(), "UnmanagedCallersOnlyAttribute") ||
+                HasAttribute(md, method.GetCustomAttributes(), "AsyncStateMachineAttribute"))
+                throw new Unsupported($"{site}: expected an ordinary managed static method");
+
+            var blob = md.GetBlobReader(method.Signature);
+            if (blob.ReadSignatureHeader().RawValue != 0 ||
+                method.GetParameters().Any(p => (md.GetParameter(p).Attributes & (ParameterAttributes.In | ParameterAttributes.Out)) != 0))
+                throw new Unsupported($"{site}: unsupported method signature");
+            int count = blob.ReadCompressedInteger();
+            string result = ValueType(ref blob, site, result: true);
+            return (Slots(ref blob, count, site), result);
+        }
+
+        private HeapInstruction Call(EntityHandle handle, string site)
+        {
+            if (handle.Kind != HandleKind.MethodDefinition)
+                throw new Unsupported($"{site}: external or generic call");
+            var method = md.GetMethodDefinition((MethodDefinitionHandle)handle);
+            var (parameters, result) = Signature(method, site);
+            string owner = TypeName(md, md.GetTypeDefinition(method.GetDeclaringType()));
+            string name = md.GetString(method.Name);
+            if (name.Contains('.')) throw new Unsupported($"{site}: unsupported method name");
+            return new(HeapOp.Call, site, Name: $"{owner}.{name}", Type: result, Parameters: parameters);
+        }
+
+        private HeapInstruction Field(EntityHandle handle, string site, HeapOp op)
+        {
+            if (handle.Kind != HandleKind.FieldDefinition) throw new Unsupported($"{site}: expected local field");
+            var field = md.GetFieldDefinition((FieldDefinitionHandle)handle);
+            string owner = Class(field.GetDeclaringType(), site);
+            bool shared = op is HeapOp.Static or HeapOp.StaticAddress or HeapOp.StoreStatic;
+            var blob = md.GetBlobReader(field.Signature);
+            if (shared != field.Attributes.HasFlag(FieldAttributes.Static) ||
+                (field.Attributes & (FieldAttributes.Literal | FieldAttributes.HasFieldRVA)) != 0 ||
+                HasAttribute(md, field.GetCustomAttributes(), "ThreadStaticAttribute") ||
+                HasAttribute(md, field.GetCustomAttributes(), "ContextStaticAttribute") ||
+                blob.ReadSignatureHeader().Kind != SignatureKind.Field)
+                throw new Unsupported($"{site}: unsupported field");
+            string type = ValueType(ref blob, site);
+            if (blob.RemainingBytes != 0 || (type != "int" && op is HeapOp.FieldAddress or HeapOp.StaticAddress))
+                throw new Unsupported($"{site}: unsupported field signature or address");
+            return new(op, site, Name: $"{owner}.{md.GetString(field.Name)}", Type: type);
+        }
+
+        // Admit only a parameterless constructor whose sole action is the base Object
+        // constructor. Instance initializers are executable code, even on an implicit ctor.
+        private HeapInstruction New(EntityHandle handle, string site)
+        {
+            if (handle.Kind != HandleKind.MethodDefinition) throw new Unsupported($"{site}: external constructor");
+            var ctor = md.GetMethodDefinition((MethodDefinitionHandle)handle);
+            string name = Class(ctor.GetDeclaringType(), site);
+            ReadOnlySpan<byte> signature = [0x20, 0, 1]; // instance void ()
+            if (ctor.RelativeVirtualAddress == 0 || ctor.ImplAttributes != MethodImplAttributes.IL ||
+                !md.StringComparer.Equals(ctor.Name, ".ctor") || !md.GetBlobBytes(ctor.Signature).AsSpan().SequenceEqual(signature))
+                throw new Unsupported($"{site}: unsupported constructor");
+            var body = pe.GetMethodBody(ctor.RelativeVirtualAddress);
+            var il = body.GetILReader();
+            if (!body.ExceptionRegions.IsEmpty || il.ReadByte() != (byte)ILOpCode.Ldarg_0 ||
+                il.ReadByte() != (byte)ILOpCode.Call || MetadataTokens.EntityHandle(il.ReadInt32()) is not
+                    { Kind: HandleKind.MemberReference } target)
+                throw new Unsupported($"{site}: nontrivial constructor");
+            var method = md.GetMemberReference((MemberReferenceHandle)target);
+            while (il.RemainingBytes > 1)
+                if (il.ReadByte() != (byte)ILOpCode.Nop) throw new Unsupported($"{site}: nontrivial constructor");
+            if (il.ReadByte() != (byte)ILOpCode.Ret || !Platform(method.Parent, "Object") ||
+                !md.StringComparer.Equals(method.Name, ".ctor") || !md.GetBlobBytes(method.Signature).AsSpan().SequenceEqual(signature))
+                throw new Unsupported($"{site}: expected only System.Object constructor");
+            return new(HeapOp.NewObject, site, Type: name);
+        }
+
+        private HeapInstruction[] Decode(BlobReader il, string key, string[] arguments, string[] locals)
+        {
+            var code = new List<HeapInstruction>();
+            var offsets = new Dictionary<int, int>();
+            while (il.RemainingBytes > 0)
+            {
+                token.ThrowIfCancellationRequested();
+                offsets.Add(il.Offset, code.Count);
+                string site = $"{key} IL_{il.Offset:x4}";
+                int value = il.ReadByte();
+                if (value == 0xfe) value = 0xfe00 | il.ReadByte();
+                var op = (ILOpCode)value;
+                HeapInstruction step = op switch
+                {
+                    ILOpCode.Nop => new(HeapOp.Nop, site),
+                    ILOpCode.Ldnull => new(HeapOp.Null, site),
+                    ILOpCode.Ldc_i4_m1 => new(HeapOp.Constant, site, -1),
+                    >= ILOpCode.Ldc_i4_0 and <= ILOpCode.Ldc_i4_8 => new(HeapOp.Constant, site, op - ILOpCode.Ldc_i4_0),
+                    ILOpCode.Ldc_i4_s => new(HeapOp.Constant, site, il.ReadSByte()),
+                    ILOpCode.Ldc_i4 => new(HeapOp.Constant, site, il.ReadInt32()),
+                    >= ILOpCode.Ldarg_0 and <= ILOpCode.Ldarg_3 => new(HeapOp.Argument, site, op - ILOpCode.Ldarg_0),
+                    ILOpCode.Ldarg_s => new(HeapOp.Argument, site, il.ReadByte()),
+                    ILOpCode.Ldarg => new(HeapOp.Argument, site, il.ReadUInt16()),
+                    ILOpCode.Ldarga_s => new(HeapOp.ArgumentAddress, site, il.ReadByte()),
+                    ILOpCode.Ldarga => new(HeapOp.ArgumentAddress, site, il.ReadUInt16()),
+                    ILOpCode.Starg_s => new(HeapOp.StoreArgument, site, il.ReadByte()),
+                    ILOpCode.Starg => new(HeapOp.StoreArgument, site, il.ReadUInt16()),
+                    >= ILOpCode.Ldloc_0 and <= ILOpCode.Ldloc_3 => new(HeapOp.Local, site, op - ILOpCode.Ldloc_0),
+                    ILOpCode.Ldloc_s => new(HeapOp.Local, site, il.ReadByte()),
+                    ILOpCode.Ldloc => new(HeapOp.Local, site, il.ReadUInt16()),
+                    ILOpCode.Ldloca_s => new(HeapOp.LocalAddress, site, il.ReadByte()),
+                    ILOpCode.Ldloca => new(HeapOp.LocalAddress, site, il.ReadUInt16()),
+                    >= ILOpCode.Stloc_0 and <= ILOpCode.Stloc_3 => new(HeapOp.StoreLocal, site, op - ILOpCode.Stloc_0),
+                    ILOpCode.Stloc_s => new(HeapOp.StoreLocal, site, il.ReadByte()),
+                    ILOpCode.Stloc => new(HeapOp.StoreLocal, site, il.ReadUInt16()),
+                    ILOpCode.Dup => new(HeapOp.Dup, site),
+                    ILOpCode.Pop => new(HeapOp.Pop, site),
+                    ILOpCode.Add => new(HeapOp.Add, site),
+                    ILOpCode.Add_ovf => new(HeapOp.AddChecked, site),
+                    ILOpCode.Sub => new(HeapOp.Sub, site),
+                    ILOpCode.Sub_ovf => new(HeapOp.SubChecked, site),
+                    ILOpCode.Ldind_i4 => new(HeapOp.Read, site),
+                    ILOpCode.Stind_i4 => new(HeapOp.Write, site),
+                    ILOpCode.Ldfld => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.Field),
+                    ILOpCode.Ldflda => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.FieldAddress),
+                    ILOpCode.Stfld => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.StoreField),
+                    ILOpCode.Ldsfld => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.Static),
+                    ILOpCode.Ldsflda => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.StaticAddress),
+                    ILOpCode.Stsfld => Field(MetadataTokens.EntityHandle(il.ReadInt32()), site, HeapOp.StoreStatic),
+                    ILOpCode.Ldelem_i4 => new(HeapOp.Element, site),
+                    ILOpCode.Stelem_i4 => new(HeapOp.StoreElement, site),
+                    ILOpCode.Ldelema when Platform(MetadataTokens.EntityHandle(il.ReadInt32()), "Int32") =>
+                        new(HeapOp.ElementAddress, site),
+                    ILOpCode.Newarr when Platform(MetadataTokens.EntityHandle(il.ReadInt32()), "Int32") =>
+                        new(HeapOp.NewArray, site),
+                    ILOpCode.Ldlen when il.ReadByte() == (byte)ILOpCode.Conv_i4 => new(HeapOp.Length, site),
+                    ILOpCode.Newobj => New(MetadataTokens.EntityHandle(il.ReadInt32()), site),
+                    ILOpCode.Call => Call(MetadataTokens.EntityHandle(il.ReadInt32()), site),
+                    ILOpCode.Br or ILOpCode.Br_s => new(HeapOp.Branch, site,
+                        checked((op == ILOpCode.Br ? il.ReadInt32() : il.ReadSByte()) + il.Offset)),
+                    ILOpCode.Ret => new(HeapOp.Return, site),
+                    _ => throw new Unsupported($"{site}: unsupported IL opcode {op}")
+                };
+                string[]? slots = step.Op switch
+                {
+                    HeapOp.Argument or HeapOp.StoreArgument or HeapOp.ArgumentAddress => arguments,
+                    HeapOp.Local or HeapOp.StoreLocal or HeapOp.LocalAddress => locals,
+                    _ => null
+                };
+                if (slots != null && (step.Index >= slots.Length ||
+                    step.Op is HeapOp.LocalAddress or HeapOp.ArgumentAddress && slots[step.Index] != "int" ||
+                    step.Op == HeapOp.StoreArgument && slots[step.Index] == "ref int"))
+                    throw new Unsupported($"{site}: invalid slot or unsupported reference");
+                code.Add(step);
+            }
+
+            // A Debug return can branch to a common epilogue. Never jump into an
+            // operand (including the conversion following ldlen), or accept a loop.
+            for (int i = 0; i < code.Count; i++)
+            {
+                if (code[i] is not { Op: HeapOp.Branch } branch) continue;
+                if (!offsets.TryGetValue(branch.Index, out int target) || target <= i)
+                    throw new Unsupported($"{branch.Site}: invalid or backward branch");
+                code[i] = branch with { Index = target };
+            }
+            return code.ToArray();
+        }
+    }
+}
