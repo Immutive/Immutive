@@ -25,9 +25,24 @@ internal static class StorageDemandScope
     internal static void Report(byte[] math, string sdk)
     {
         Console.WriteLine("image\tlimit\ttoken\tflat\tdemand\tflat-read\tflat-write\tdemand-read\tdemand-write\tflat-work\tdemand-work\tflat-ns\tdemand-ns\tflat-bytes\tdemand-bytes\tflat-read-reason\tflat-write-reason\tdemand-read-reason\tdemand-write-reason");
-        Image(math, "MathNet.Numerics", "cfa23b035149aeab742f89202e316955cc770d6387a5f0f872335dc8f310522a");
-        foreach (var (path, hash) in Inputs)
-            Image(File.ReadAllBytes(Path.Combine(sdk, path)), Path.GetFileNameWithoutExtension(path), hash);
+        foreach (var (bytes, name) in Images(math, sdk))
+            Image(bytes, name);
+    }
+
+    internal static IEnumerable<(byte[] Bytes, string Name)> Images(byte[] math, string sdk)
+    {
+        if (Convert.ToHexStringLower(SHA256.HashData(math)) != "cfa23b035149aeab742f89202e316955cc770d6387a5f0f872335dc8f310522a")
+            throw new InvalidDataException("Different Math.NET input");
+        yield return (math, "MathNet.Numerics");
+        foreach (var input in Inputs) yield return Load(sdk, input);
+    }
+
+    internal static (byte[] Bytes, string Name) Load(string sdk, (string Path, string Digest) input)
+    {
+        var bytes = File.ReadAllBytes(Path.Combine(sdk, input.Path));
+        if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != input.Digest)
+            throw new InvalidDataException("Different input image: " + input.Path);
+        return (bytes, Path.GetFileNameWithoutExtension(input.Path));
     }
 
     private readonly record struct Sample(StorageEffectSummary Summary, long Ns, long Bytes)
@@ -39,15 +54,15 @@ internal static class StorageDemandScope
             noAccess == Unknown ? "site" : Summary.Gaps.IsEmpty ? "absent" : "gap";
     }
 
-    private static void Image(byte[] bytes, string name, string digest)
-    {
-        if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != digest)
-            throw new InvalidDataException("Different input image: " + name);
-        using var pe = new PEReader(new MemoryStream(bytes, writable: false));
-        var md = pe.GetMetadataReader();
-        int[] selected = md.MethodDefinitions.Where(h => md.GetMethodDefinition(h) is { } m &&
+    internal static int[] Select(MetadataReader md) =>
+        md.MethodDefinitions.Where(h => md.GetMethodDefinition(h) is { } m &&
             m.RelativeVirtualAddress != 0 && !m.Attributes.HasFlag(MethodAttributes.SpecialName))
             .Select(h => MetadataTokens.GetToken(h)).ToArray();
+
+    private static void Image(byte[] bytes, string name)
+    {
+        using var pe = new PEReader(new MemoryStream(bytes, writable: false));
+        int[] selected = Select(pe.GetMetadataReader());
         foreach (int limit in new[] { 256, 2000 })
         {
             var flat = new AnalysisSession(implementation: bytes);
