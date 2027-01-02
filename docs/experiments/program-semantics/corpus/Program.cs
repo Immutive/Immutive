@@ -5,6 +5,11 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
+if (args is ["--storage-runtime" or "--storage-guards" or "--storage-direct" or "--storage-entry-cost", var runtime])
+{
+    StorageRuntime.Run(runtime, args[0] != "--storage-runtime", args[0] == "--storage-direct", args[0] == "--storage-entry-cost");
+    return;
+}
 if (args is ["--storage-images", "default" or "stored", "witness" or "demand", .. var inputs])
 {
     StorageCalibration.ReportImages(inputs, stored: args[1] == "stored", demand: args[2] == "demand");
