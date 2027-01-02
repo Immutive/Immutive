@@ -13,7 +13,8 @@ internal static class StorageEntries
     internal static void Report(byte[] math, string sdk)
     {
         CheckExamples();
-        Console.WriteLine("group\timage\ttoken\tentry\tread\twrite\tbody-read\tbody-write\tunsupported");
+        Console.WriteLine("group\timage\ttoken\tentry\tread\twrite\tbody-read\tbody-write\tunsupported" +
+            "\tmore-read\tmore-write\tmore-body-read\tmore-body-write\tnext");
         foreach (var (group, name, bytes) in StorageCalibration.KnownImages(math, sdk))
         {
             using var pe = new PEReader(new MemoryStream(bytes, writable: false));
@@ -23,8 +24,16 @@ internal static class StorageEntries
             {
                 var entry = (MethodDefinitionHandle)MetadataTokens.EntityHandle(token);
                 var t = Label(pe, md, entry, out var unsupported);
+                ILOpCode? next = null;
+                StorageTruth extra = default;
+                if (unsupported is ILOpCode.Ldarga_s or ILOpCode.Ldloca_s or ILOpCode.Ldarga or ILOpCode.Ldloca)
+                {
+                    var il = pe.GetMethodBody(md.GetMethodDefinition(entry).RelativeVirtualAddress).GetILReader();
+                    extra = Absent(il, t.Rule, out next, localAddresses: true);
+                }
                 Console.WriteLine($"{group}\t{name}\t{token:X8}\t{t.Rule}\t{Mark(t.Read)}\t{Mark(t.Write)}" +
-                    $"\t{Mark(t.BodyRead)}\t{Mark(t.BodyWrite)}\t{unsupported}");
+                    $"\t{Mark(t.BodyRead)}\t{Mark(t.BodyWrite)}\t{unsupported}" +
+                    $"\t{Mark(extra.Read)}\t{Mark(extra.Write)}\t{Mark(extra.BodyRead)}\t{Mark(extra.BodyWrite)}\t{next}");
             }
         }
         static char Mark(bool? value) => value == true ? 'T' : '?';
@@ -62,11 +71,16 @@ internal static class StorageEntries
         // An admissible receiver and arguments are enough for nonemptiness.
         // No execution of this particular input is used to justify absence.
         var body = pe.GetMethodBody(method.RelativeVirtualAddress);
-        var (read, write, calls) = StorageOracle.Exclude(body.GetILReader(), out unsupported);
-        bool? r = read ? true : null, w = write ? true : null;
-        return new(calls ? null : r, calls ? null : w, r, w, "entry-" + rule);
+        return Absent(body.GetILReader(), "entry-" + rule, out unsupported, localAddresses: false);
 
         static StorageTruth Skip(string reason) => new(null, null, null, null, reason);
+    }
+
+    private static StorageTruth Absent(BlobReader il, string rule, out ILOpCode? unsupported, bool localAddresses)
+    {
+        var (read, write, calls) = StorageOracle.Exclude(il, out unsupported, localAddresses);
+        bool? r = read ? true : null, w = write ? true : null;
+        return new(calls ? null : r, calls ? null : w, r, w, rule);
     }
 
     // Choose System.Object for each unconstrained, class or new() parameter.
@@ -140,6 +154,21 @@ internal static class StorageEntries
 
     private static void CheckExamples()
     {
+        // Small decoder inputs, not complete methods. Include operand bytes
+        // that would look like a call or an access if decoded out of alignment.
+        static StorageTruth Decode(byte[] code)
+        {
+            using var buffer = new PEReader(ImmutableArray.CreateRange(code));
+            return Absent(buffer.GetEntireImage().GetReader(), "test", out _, true);
+        }
+        if (Decode([0x0f, 0x28, 0x26, 0x2a]) is not { Read: true, Write: true } ||
+            Decode([0xfe, 0x0d, 0x7b, 0x00, 0x26, 0x2a]) is not { Read: true, Write: true } ||
+            Decode([0xfe, 0x0a, 0, 0, 0x4a, 0x2a]) is not { BodyRead: null, BodyWrite: true } ||
+            Decode([0x12, 0, 0x16, 0x54, 0x2a]) is not { BodyRead: true, BodyWrite: null } ||
+            Decode([0x0f, 0, 0x28, 1, 0, 0, 6, 0x2a]) is not { Read: null, Write: null, BodyWrite: true } ||
+            Decode([0x12, 0, 0x7c, 1, 0, 0, 4]) is not { BodyRead: null, BodyWrite: null })
+            throw new InvalidDataException("Check address widths, unresolved instructions and indirect uses");
+
         var bytes = StorageInputs.Emit("""
             abstract class A { public static int S(ref int i) => 0; public int F() => 0; }
             sealed class B : A { public int G() => 0; }

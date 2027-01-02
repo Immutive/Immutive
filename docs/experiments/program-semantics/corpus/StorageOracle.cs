@@ -50,7 +50,8 @@ internal static class StorageOracle
     // The entire body must belong to this language. Every possible visit,
     // even in a loop or before an exception, is then to one of the decoded opcodes.
     // An occurrence can only REMOVE an absence label. Operands are never opcodes.
-    internal static (bool NoRead, bool NoWrite, bool Calls) Exclude(BlobReader il, out ILOpCode? unsupported)
+    internal static (bool NoRead, bool NoWrite, bool Calls) Exclude(BlobReader il, out ILOpCode? unsupported,
+        bool localAddresses = false)
     {
         unsupported = null;
         bool noRead = true, noWrite = true, calls = false;
@@ -69,6 +70,12 @@ internal static class StorageOracle
                 case Ldarg_s or Starg_s or Ldloc_s or Stloc_s or Ldc_i4_s:
                     width = 1; break;
                 case Ldarg or Starg or Ldloc or Stloc:
+                    width = 2; break;
+                // Obtaining a managed pointer to a local/argument is outside
+                // this observation. Indirect uses below are still observable.
+                case Ldarga_s or Ldloca_s when localAddresses:
+                    width = 1; break;
+                case Ldarga or Ldloca when localAddresses:
                     width = 2; break;
                 case Ldc_i4 or Ldc_r4 or Ldstr or Castclass or Isinst or Newarr:
                     width = 4; break;
