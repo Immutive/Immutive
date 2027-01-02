@@ -113,6 +113,7 @@
         else
         {
             var tracked = large.Fields.Parcels.ByKey(trackedId);
+            var subtotal = Parcel.Subtotal(tracked.Price.Value, tracked.Quantity.Value);
             <label><input id="large-headers" type="checkbox" @bind="headers" /> @L("Use column headers on all 10,000 parcels", "荷物 1 万件を列見出しで操作")</label>
             <label><input id="large-query" type="checkbox" @bind="highest" /> @L("Prices from 5001, highest first", "単価 5001 以上を降順で表示")</label>
             <div class="sv-actions">
@@ -120,7 +121,7 @@
                     <input type="number" min="1" max="10000" id="parcel-id" @bind:get="trackedId" @bind:set="(int id) => trackedId = Math.Clamp(id, 1, 10000)" />
                 </label>
                 <span>@L("Last valid subtotal", "有効な入力での小計")
-                    <output id="parcel-total">@(tracked.Price.Value * tracked.Quantity.Value)</output>
+                    <output id="parcel-total">@(subtotal?.ToString(CultureInfo.CurrentCulture) ?? L("Subtotal out of range", "小計が範囲外です"))</output>
                 </span>
                 <button id="parcel-add" disabled="@(locked || large.IsSaving || tracked.Quantity.InvalidText != null || tracked.Quantity.Value >= 999)"
                         @onclick="AddOne">@L("Add one unit", "数量を 1 増やす")</button>

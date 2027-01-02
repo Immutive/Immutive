@@ -1985,6 +1985,49 @@ def paste_cells(page, text):
     page.keyboard.press("Control+v")
 
 
+def check_parcel_total(page, root):
+    tracked = page.locator("#parcel-id")
+    subtotal = page.locator("#parcel-total")
+    first = root.locator(".sv-table tbody tr").first
+    price = first.locator('[data-field$=":Price"] input')
+    quantity = first.locator('[data-field$=":Quantity"] input')
+    amount = first.locator('[data-field$=":Total"]')
+    tracked.fill("1")
+    tracked.press("Tab")
+    maximum = "79228162514264337593543950335"
+    price.fill(maximum)
+    price.press("Tab")
+    expect(amount).to_have_text(maximum)
+    expect(subtotal).to_have_text(maximum)
+    # The active sort reads the calculated column before the visible cells are rendered.
+    page.locator("#large-headers").check()
+    header = root.locator('th[data-sv-column$=":Total"]')
+    header.locator(".sv-sort").click()
+    header.locator(".sv-sort").click()
+    expect(header).to_have_attribute("aria-sort", "descending", timeout=30000)
+    page.locator("#parcel-add").click()
+    expect(subtotal).to_have_text("Subtotal out of range")
+    expect(quantity).to_have_value("2")
+    expect(price).to_have_value(maximum)
+    expect(amount).to_have_text("—")
+    page.locator("#auto-ja").check()
+    expect(subtotal).to_have_text("小計が範囲外です")
+    page.locator("#auto-ja").uncheck()
+    price.fill("25")
+    price.press("Tab")
+    expect(amount).to_have_text("50")
+    expect(subtotal).to_have_text("50")
+    header.locator(".sv-sort").click()
+    expect(header).to_have_attribute("aria-sort", "ascending", timeout=30000)
+    expect(price).to_have_value("2")
+    root.locator(".sv-clear-grid").click()
+    root.locator(".sv-reset").click()
+    expect(subtotal).to_have_text("1")
+    tracked.fill("10000")
+    tracked.press("Tab")
+    page.locator("#large-headers").uncheck()
+
+
 def check_large_headers(page, root):
     # Start with the entire shipment. Filtering, grouping and counts must precede paging.
     page.locator("#large-headers").check()
@@ -2113,6 +2156,7 @@ def check_pages(page):
     expect(sheet).to_have_attribute("data-sv-grid", token)
     expect(first).to_have_value("1")
     expect(last).to_have_value("50")
+    check_parcel_total(page, root)
     second_quantity = rows.nth(1).locator('[data-field$=":Quantity"] input')
     assert check_grid_shortcuts(page, root, first, second_quantity) == "1\t1\n2\t1"
     paste_cells(page, "12\t3\r\n8\t4\r\n")
