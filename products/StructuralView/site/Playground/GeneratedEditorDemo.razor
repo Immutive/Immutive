@@ -2,6 +2,8 @@
 @using System.Globalization
 @using Microsoft.AspNetCore.Components
 @using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@inject IJSRuntime Storage
 @using EditingDomain
 @using Immutive.StructuralView.Editing
 @using Immutive.StructuralView.Blazor
@@ -42,6 +44,14 @@
     <section id="group-demo" hidden="@(Scene != "address")">
         <p>@L("Select a column header to sort. Use its menu to filter or group orders. Try >=15 on Price and compare the total across pages.",
               "列名を選ぶと並べ替え、列メニューで絞り込み・グループ化ができます。単価に >=15 を指定し、全ページの合計を確認します。")</p>
+        <div class="sv-actions">
+            <button type="button" id="order-save-layout" @onclick="SaveLayout">@L("Save view in this tab", "このタブに表示設定を保存")</button>
+            <button type="button" id="order-restore-layout" @onclick="RestoreLayout">@L("Restore view", "表示設定を復元")</button>
+            <button type="button" id="order-delete-layout" @onclick="DeleteLayout">@L("Delete saved view", "保存した表示設定を削除")</button>
+            <output id="order-layout-status">@layoutStatus</output>
+        </div>
+        <p>@L("Filter values are saved too. Reload this tab and choose Restore view. Resetting the grid keeps the saved copy.",
+              "フィルターの値も保存します。このタブを再読み込みし、「表示設定を復元」を押してください。表のリセット後も保存分は残ります。")</p>
         <details class="lab-options" id="address-tools">
             <summary>@L("Access, filters and row actions", "権限・絞り込み・行の操作")</summary>
         <div class="sv-actions">
@@ -102,7 +112,7 @@
                 }
             }
         </div>
-        <StructureEditor Session="@deliveries" Layout="@Addresses(orders)" Language="@Language" Culture="@Numbers"
+        <StructureEditor @ref="orderEditor" Session="@deliveries" Layout="@Addresses(orders)" Language="@Language" Culture="@Numbers"
                          OnCommit="@SaveDeliveries" />
     </section>
     <section id="auto-large" hidden="@(Scene != "large")">
@@ -149,6 +159,49 @@
     private bool ja, comma, custom, customInput, accent, cents, round;
     private bool pageOrders, descending, groupOrders, addressColumns, fixedColumns;
     private EditRowView<int, DeliveriesStructureEditing.Fields1> orders = null!;
+    private StructureEditor<Deliveries, DeliveriesStructureEditing.Fields0> orderEditor = null!;
+    private const string LayoutKey = "StructuralView.Playground.Orders.v1";
+    private string? layoutStatus;
+    private string StorageError => L("Check browser storage permissions.", "ブラウザーの保存権限を確認してください。");
+    private async Task SaveLayout()
+    {
+        if (orderEditor.SaveGridLayout(orders) is not { } json)
+        {
+            layoutStatus = L("No table available. The saved view is unchanged.", "表がないため保存分を変更しませんでした。");
+            return;
+        }
+        try
+        {
+            await Storage.InvokeVoidAsync("sessionStorage.setItem", LayoutKey, json);
+            layoutStatus = L("View saved in this tab.", "このタブに表示設定を保存しました。");
+        }
+        catch (JSException) { layoutStatus = StorageError; }
+    }
+    private async Task RestoreLayout()
+    {
+        string? json;
+        try { json = await Storage.InvokeAsync<string?>("sessionStorage.getItem", LayoutKey); }
+        catch (JSException) { layoutStatus = StorageError; return; }
+        if (json == null)
+        {
+            layoutStatus = L("No saved view in this tab.", "このタブに保存した表示設定はありません。");
+            return;
+        }
+        var skipped = orderEditor.RestoreGridLayout(orders, json);
+        layoutStatus = skipped.Any(s => s.ColumnId == null)
+            ? L("Cannot restore this view. Check the table and save again.", "復元できません。表を確認し、保存し直してください。")
+            : skipped.Count == 0 ? L("View restored.", "表示設定を復元しました。")
+            : L($"Restored available settings. Skipped {skipped.Count}.", $"適用できる設定を復元し、{skipped.Count} 件を除外しました。");
+    }
+    private async Task DeleteLayout()
+    {
+        try
+        {
+            await Storage.InvokeVoidAsync("sessionStorage.removeItem", LayoutKey);
+            layoutStatus = L("Saved view deleted. Current view unchanged.", "保存分を削除しました。現在の表示は変わりません。");
+        }
+        catch (JSException) { layoutStatus = StorageError; }
+    }
     private int minimumQuantity;
     private decimal minimumPrice;
     private void OrdersChanged(object? sender, EventArgs e) => _ = InvokeAsync(StateHasChanged);

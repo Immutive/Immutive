@@ -18,6 +18,7 @@ using var services = new ServiceCollection().AddLogging().AddSingleton<IJSRuntim
 await CheckDiagnostics();
 await CheckValueList();
 await CheckGrid();
+await CheckGridLayout();
 await CheckGridSearch();
 await CheckGridChoice();
 await CheckMixedGridChoices();
@@ -330,6 +331,176 @@ async Task CheckMixedGridChoices()
             root.ToHtmlString().Contains("class=\"sv-values\""))
             throw new Exception("Denying copy on even an unselectable distance must clear the column filter and choices.");
     });
+}
+
+async Task CheckGridLayout()
+{
+    var original = new Deliveries([new(7, 1, new("Tokyo", "HQ", 1), 9),
+        new(8, 1, new("Osaka", "West", 2), 10), new(9, 2, new("Tokyo", "East", 3), 15)]);
+    var first = Deliveries.StructureSchema.BeginEdit(original);
+    var source = first.RowView(f => f.Orders);
+    var order = first.Fields.Orders.ByKey(7);
+    string price = order.Price.Id, quantity = order.Quantity.Id, city = order.ShipTo.City.Id;
+    var current = Deliveries.StructureSchema.BeginEdit(original);
+    var query = current.RowView(f => f.Orders, filter: row => row.Price.Value >= 10);
+    var pending = current.Fields.Orders.ByKey(9);
+    string restricted = pending.ShipTo.City.Problem("restricted").Target;
+    bool allowCopy = true, hidePrice = false, visible = true, locked = false;
+    ParameterView Parameters(DeliveriesEditSession session, EditRowView view, string culture) =>
+        ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Session"] = session, ["WarnOnLeave"] = false,
+            ["Culture"] = CultureInfo.GetCultureInfo(culture),
+            ["Layout"] = new EditorLayout<Deliveries>
+            {
+                RowViews = [view], PageSize = 1, AllowColumnLayout = !locked,
+                Access = m => new(hidePrice && m.Id == price ? EditMode.Hidden : EditMode.Editable,
+                    allowCopy || m.Address != restricted),
+                ShowRow = (_, _) => visible
+            }
+        });
+    static void Check(bool ok, string issue)
+    {
+        if (!ok) throw new Exception("Grid layout: " + issue);
+    }
+    string json = "";
+    await using var writer = new GridRenderer(services);
+    await writer.Dispatcher.InvokeAsync(async () =>
+    {
+        var editor = new StructureEditor<Deliveries, DeliveriesStructureEditing.Fields0>();
+        var root = writer.BeginRenderingComponent(editor, Parameters(first, source, "fr-FR"));
+        await root.QuiescenceTask;
+        await writer.Click("sv-right", price);
+        await writer.Resize(price, 311);
+        await writer.Click("sv-pin", price);
+        await writer.Click("sv-hide", quantity);
+        source.Sort(price, true);
+        source.Sort(quantity, false, append: true);
+        source.GroupBy(city, true);
+        source.GroupBy(quantity, true);
+        Check(source.Filter(price, ">=9,5") && source.Filter(city, "~o") &&
+            source.FilterAny(quantity, ["1", "2"]), "valid saved inputs");
+        source.ToggleGroup(9);
+        Check(!source.Filter(price, "<"), "reject invalid replacement");
+        order.ShipTo.Site.Set("private-draft");
+        json = editor.SaveGridLayout(source) ?? throw new Exception("Missing displayed grid.");
+        Check(!json.Contains("private-draft") && !json.Contains("Tokyo") && !json.Contains("West") &&
+            !json.Contains("Osaka"), "do not persist draft, row data or collapsed paths");
+    });
+
+    await using var reader = new GridRenderer(services);
+    await reader.Dispatcher.InvokeAsync(async () =>
+    {
+        var editor = new StructureEditor<Deliveries, DeliveriesStructureEditing.Fields0>();
+        var root = reader.BeginRenderingComponent(editor, Parameters(current, query, "en-US"));
+        await root.QuiescenceTask;
+        current.EnableHistory(10);
+        pending.Price.Set(17);
+        pending.Quantity.SetInput("-", _ => (false, 0));
+        Check(query.Search("East", pending.ShipTo.Site.Id), "host search");
+        int queries = 0, edits = 0;
+        query.Changed += (_, _) => queries++;
+        current.Changed += (_, _) => edits++;
+        var rejected = editor.RestoreGridLayout(query, json);
+        string html = root.ToHtmlString();
+        Check(rejected.Count == 0 && queries == 1 && edits == 0 && query.SearchText == "East" &&
+            query.SortPriority(price) == -1 && query.SortPriority(quantity) == 2 &&
+            query.GroupPriority(city) == 1 && query.GroupPriority(quantity) == 2 &&
+            query.FilterValues(quantity).SequenceEqual(["1", "2"]) && query.FilterText(price) == ">=9,5" &&
+            query.Rows().Select(r => r.Key).SequenceEqual([9]) &&
+            html.Contains("width:311px") && html.Contains("sv-pinned") && html.Contains("sv-show-column") &&
+            !html.Contains("data-sv-column=\"" + quantity + "\""), "one refresh with visual and typed query state");
+        Check(ReferenceEquals(current.Original, original) && current.Fields.Orders.Keys().SequenceEqual([7, 8, 9]) &&
+            pending.Quantity.InvalidText == "-" && pending.Price.Value == 17 && current.CanUndo,
+            "no change to draft, invalid input, original or row order");
+        foreach (string malformed in new[]
+        {
+            "{", "null", "\ud800", json.Replace("\"version\":1", "\"version\":99"),
+            json.Replace("\"columns\":[", "\"columns\":[null,"), json.Replace("\"bands\":[]", "\"bands\":null"),
+            json.Replace("deliveries", "other-schema")
+        })
+            Check(editor.RestoreGridLayout(query, malformed) is [{ ColumnId: null }] && queries == 1 &&
+                query.FilterText(price) == ">=9,5", "reject invalid documents before replacing settings");
+        query.Search("");
+        await reader.Click("sv-show-column");
+        html = root.ToHtmlString();
+        Check(html.IndexOf("data-sv-column=\"" + price, StringComparison.Ordinal) >
+            html.IndexOf("data-sv-column=\"" + quantity, StringComparison.Ordinal) &&
+            query.Rows().Select(r => r.Key).SequenceEqual([9, 8]), "restore hidden sibling order and input culture");
+
+        // The denied cell is on a different page. Do not wait for it to render to reject the query.
+        allowCopy = false;
+        hidePrice = true;
+        rejected = editor.RestoreGridLayout(query, json);
+        Check(rejected.Any(r => r.ColumnId == price) && rejected.Any(r => r.ColumnId == city) &&
+            query.FilterText(city) == "" && query.FilterText(price) == "" && query.SortPriority(quantity) == 1 &&
+            query.GroupPriority(quantity) == 1 && !root.ToHtmlString().Contains("sv-pinned"),
+            "ignore restricted or missing fields without losing permitted priorities");
+        allowCopy = true;
+        hidePrice = false;
+        current.Refresh();
+        Check(query.GroupPriority(city) == 0 && query.FilterText(city) == "" && query.FilterText(price) == "",
+            "do not resurrect forbidden terms after a grant");
+        rejected = editor.RestoreGridLayout(query, json.Replace(price, "retired"));
+        Check(rejected.Any(r => r.ColumnId == "retired") && query.FilterText(city) == "~o" &&
+            query.SortPriority(price) == 0, "unrelated settings survive an unknown ID");
+        rejected = editor.RestoreGridLayout(query, json.Replace("System.Decimal", "System.String"));
+        Check(rejected.Any(r => r.ColumnId == price) && query.FilterText(price) == "", "reject changed storage types");
+        rejected = editor.RestoreGridLayout(query, json.Replace("311", "2048"));
+        Check(rejected.Any(r => r.ColumnId == price && r.Setting == "width") &&
+            query.FilterText(price) == ">=9,5" && !root.ToHtmlString().Contains("width:2048px"),
+            "reject an invalid width independently of a valid filter");
+        rejected = editor.RestoreGridLayout(query, json.Replace(price, quantity));
+        Check(rejected.Any(r => r.ColumnId == quantity) && query.SortPriority(quantity) == 0 &&
+            query.GroupPriority(city) == 1, "ambiguous IDs cannot take over another column");
+        rejected = editor.RestoreGridLayout(query, json.Replace("[\"1\",\"2\"]", "[\"1\",\"x\"]"));
+        Check(rejected.Contains((quantity, "filter")) && query.FilterValues(quantity).Count == 0 &&
+            query.FilterText(quantity) == "" && query.SortPriority(quantity) == 2,
+            "a bad member invalidates the whole multiple selection, preserving the sort");
+        locked = true;
+        await editor.SetParametersAsync(Parameters(current, query, "en-US"));
+        rejected = editor.RestoreGridLayout(query, json);
+        Check(rejected.Contains((price, "layout")) && query.FilterText(price) == ">=9,5" &&
+            !root.ToHtmlString().Contains("sv-pinned"), "locking the layout leaves queries available");
+        Check(query.FilterAny(city, [null, "", "null", "Tokyo"]), "accept literal and missing values");
+        var saved = editor.SaveGridLayout(query)!;
+        query.Clear();
+        Check(editor.RestoreGridLayout(query, saved).Count == 0 &&
+            query.FilterValues(city).ToHashSet().SetEquals([null, "", "null", "Tokyo"]),
+            "distinguish missing values from empty text and literal null");
+        visible = false;
+        Check(editor.RestoreGridLayout(query, json).Count > 0 && editor.SaveGridLayout(query) == null &&
+            query.FilterText(price) == "", "no authorized rows");
+        visible = true;
+        var empty = Deliveries.StructureSchema.BeginEdit(new Deliveries([]));
+        var vacant = empty.RowView(f => f.Orders);
+        await editor.SetParametersAsync(Parameters(empty, vacant, "en-US"));
+        Check(editor.SaveGridLayout(vacant) == null && editor.RestoreGridLayout(vacant, json).Count > 0 &&
+            editor.RestoreGridLayout(query, json).Count > 0, "empty or detached table");
+    });
+    await using var paged = new GridRenderer(services);
+    await paged.Dispatcher.InvokeAsync(async () =>
+    {
+        var model = new Shipment(new(1, 2), [new(1, 4, 1), new(2, 5, 2)], 0, null);
+        var session = Shipment.StructureSchema.BeginEdit(model);
+        var view = session.RowView(f => f.Parcels);
+        var total = session.FieldId(Shipment.StructureFields.Parcels.All().Total);
+        var editor = new Editor();
+        var root = paged.BeginRenderingComponent(editor, ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            ["Session"] = session, ["WarnOnLeave"] = false,
+            ["Layout"] = new EditorLayout<Shipment> { Tabs = false, RowViews = [view], PageSize = 1 }
+        }));
+        await root.QuiescenceTask;
+        view.Sort(total, false);
+        var saved = editor.SaveGridLayout(view)!;
+        view.Clear();
+        session.ObserveExternal(model with { Parcels = [model.Parcels[0], new(2, decimal.MaxValue, 2)] });
+        Check(session.ReloadExternal(), "load replacement snapshot");
+        Check(editor.RestoreGridLayout(view, saved).Contains((total, "sort")) && view.SortPriority(total) == 0,
+            "report unavailable calculated values outside the first page");
+    });
+    Console.WriteLine("Blazor grid layout round-trip, culture, access and schema changes passed.");
 }
 
 async Task CheckGrid()
@@ -718,6 +889,8 @@ sealed class GridRenderer(IServiceProvider services)
     : StaticHtmlRenderer(services, services.GetRequiredService<ILoggerFactory>())
 {
     public Task Click(string button, string? column = null) => Dispatch(button, column, "onclick", new MouseEventArgs());
+    public Task Resize(string column, int pixels) =>
+        Dispatch("sv-width", column, "onchange", new ChangeEventArgs { Value = pixels.ToString(CultureInfo.InvariantCulture) });
     public Task SearchChoices(string text) => Dispatch("sv-value-search", null, "oninput", new ChangeEventArgs { Value = text });
     public Task Choose(string value) => Dispatch("sv-values", null, "onchange", new ChangeEventArgs { Value = value });
 

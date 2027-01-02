@@ -163,6 +163,7 @@ public abstract partial class EditRowView
 
     private void Notify()
     {
+        if (restoringHeaders) return;
         headings.Clear();
         Changed?.Invoke(this, EventArgs.Empty);
     }

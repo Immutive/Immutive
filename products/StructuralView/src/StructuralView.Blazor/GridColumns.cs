@@ -29,7 +29,7 @@ internal sealed class GridColumns
 
     // Reorder only sibling input slots. Keys, computed values, summaries and
     // child tables stay in their original slots even when an input is hidden.
-    internal Item[] Apply(Item[] source)
+    internal Item[] Ordered(Item[] source)
     {
         if (positions.Count != 0)
         {
@@ -44,8 +44,50 @@ internal sealed class GridColumns
             }
             source = result;
         }
+        return source;
+    }
+
+    internal Item[] Apply(Item[] source)
+    {
+        source = Ordered(source);
         var shown = source.Where(c => !Hidden(c)).ToArray();
         return shown.Length == 0 ? source : shown;
+    }
+
+    internal GridPosition Position(Item column)
+    {
+        string id = column.Member.Id;
+        return new(column.Bands.Select(b => b.Id).ToArray(), widths.TryGetValue(id, out int pixels) ? pixels : null,
+            Hidden(column), Pinned == id && column.Bands.Length == 0);
+    }
+
+    internal void Restore(Item[] columns, List<(Item Column, GridPosition Position)> saved,
+        List<(string? ColumnId, string Setting)> skipped)
+    {
+        // A new column owns its current slot. Reorder only the remaining slots
+        // within each band, including input columns hidden by the user.
+        var ids = saved.Select(entry => entry.Column.Member.Id).ToHashSet();
+        var available = columns.Index().Where(pair => ids.Contains(pair.Item.Member.Id))
+            .GroupBy(pair => pair.Item.Bands.LastOrDefault(), pair => pair.Index)
+            .ToDictionary(group => group.Key, group => new Queue<int>(group));
+        foreach (var (column, position) in saved)
+        {
+            var id = column.Member.Id;
+            positions[id] = available[column.Bands.LastOrDefault()].Dequeue();
+            if (position.Width is int width)
+            {
+                if (width is >= 96 and <= 1024) Resize(id, width);
+                else skipped.Add((id, "width"));
+            }
+            if (position.Hidden)
+            {
+                if (hidden.Count + 1 < columns.Length) Show(id, false);
+                else skipped.Add((id, "hidden"));
+            }
+            if (!position.Pinned) continue;
+            if (Pinned == null && !position.Hidden && column.Bands.Length == 0) Pin(id);
+            else skipped.Add((id, "pinned"));
+        }
     }
 
     internal static Item[] Siblings(Item[] columns, Item column) => columns
