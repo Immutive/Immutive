@@ -10,16 +10,18 @@ using static Immutive.SemanticsAnalysis.Verdict;
 // classes resolves a slot, binds a signature or implies absence of a write.
 internal static class StorageObligations
 {
-    internal static void Report(byte[] math, string sdk)
+    internal static void Report(byte[] math, string sdk, bool specs)
     {
-        Console.WriteLine("image\troot\tcaller\toffset\tkind\toperand\tfamily\tform\topcode");
-        int questions = Image(math, "MathNet.Numerics", "cfa23b035149aeab742f89202e316955cc770d6387a5f0f872335dc8f310522a");
+        Console.WriteLine(specs ?
+            "image\troot\tcaller\toffset\toperand\topcode\ttarget\tarity\tentry-work\ttarget-work\tjoin-work\topen\tstatus" :
+            "image\troot\tcaller\toffset\tkind\toperand\tfamily\tform\topcode");
+        int questions = Image(math, "MathNet.Numerics", "cfa23b035149aeab742f89202e316955cc770d6387a5f0f872335dc8f310522a", specs);
         foreach (var (path, hash) in StorageDemandScope.Inputs)
-            questions += Image(File.ReadAllBytes(Path.Combine(sdk, path)), Path.GetFileNameWithoutExtension(path), hash);
+            questions += Image(File.ReadAllBytes(Path.Combine(sdk, path)), Path.GetFileNameWithoutExtension(path), hash, specs);
         if (questions != 22183) throw new InvalidDataException("Review write question selection");
     }
 
-    private static int Image(byte[] bytes, string name, string digest)
+    private static int Image(byte[] bytes, string name, string digest, bool specs)
     {
         if (Convert.ToHexStringLower(SHA256.HashData(bytes)) != digest) throw new InvalidDataException(name);
         var session = new AnalysisSession(implementation: bytes);
@@ -47,11 +49,69 @@ internal static class StorageObligations
                     || il.ReadInt32() != gap.Operand || gap.Kind == StorageGapKind.UnexpandedCall)
                     throw new InvalidDataException("Unmatched position");
                 var (family, form) = Classify(md, gap, op);
+                if (specs)
+                {
+                    if (result.Gaps.Length == 1 && family == "L" && form == "MethodSpec.MethodDef")
+                        Inspect(md, name, session, result, gap, op);
+                    continue;
+                }
                 Console.WriteLine($"{name}\t{id:X8}\t{gap.MethodToken:X8}\t{gap.Offset}\t{gap.Kind}\t{gap.Operand:X8}\t{family}\t{form}\t{op}");
             }
         }
         Console.Error.WriteLine($"{name}\t{count}");
         return count;
+    }
+
+    // Follow one declaration as a hypothesis. Charge both queries and the
+    // composition, including repeated work. Do not alter the original summary.
+    private static void Inspect(MetadataReader md, string name, AnalysisSession session,
+        StorageEffectSummary entry, StorageGap gap, ILOpCode op)
+    {
+        var spec = md.GetMethodSpecification((MethodSpecificationHandle)MetadataTokens.EntityHandle(gap.Operand));
+        var method = md.GetMethodDefinition((MethodDefinitionHandle)spec.Method);
+        int targetId = MetadataTokens.GetToken(spec.Method);
+        var args = md.GetBlobReader(spec.Signature);
+        int arity = method.GetGenericParameters().Count;
+        if (op is not (ILOpCode.Call or ILOpCode.Callvirt) ||
+            op == ILOpCode.Callvirt && (method.Attributes & (MethodAttributes.Virtual | MethodAttributes.Static)) != 0 ||
+            arity == 0 || args.ReadSignatureHeader().Kind != SignatureKind.MethodSpecification ||
+            args.ReadCompressedInteger() != arity)
+            throw new InvalidDataException("Unexpected transfer or arity");
+        int left = 2000 - checked((int)entry.Work);
+        var target = session.AnalyzeStorageEffects(targetId, new(left));
+        long join = 0;
+        int? open = null;
+        string status;
+        if (!target.Complete) status = target.Reason == "Work limit" ? "target-budget" : "unsupported";
+        else
+        {
+            var test = entry.ComposeTargets(
+                new Dictionary<StorageGap, System.Collections.Immutable.ImmutableArray<StorageEffectSummary>>
+                    { [gap] = [target] }, new(left - checked((int)target.Work)));
+            join = test.Work;
+            if (test.NoWrite != Unknown || entry.NoWrite != Unknown)
+                throw new InvalidDataException("Lost coverage requirement");
+            if (!test.Complete)
+            {
+                if (test.Reason != "Work limit" || test.NoWriteWhenCovered != Unknown)
+                    throw new InvalidDataException("Unexpected composition failure");
+                status = "join-budget";
+            }
+            else
+            {
+                var other = target.Gaps.Where(g => g != gap).ToHashSet();
+                bool writes = target.PossibleSites.Any(s => s.Access.HasFlag(StorageAccess.Write));
+                if (target.Work + join > left || test.RequiredTargets.Count != 1 ||
+                    test.RequiredTargets[gap].Single() != target || !other.SetEquals(test.RemainingGaps) ||
+                    test.NoWriteWhenCovered != (!writes && other.Count == 0 ? Proved : Unknown) ||
+                    test.NoWriteAssumingNoRemainingWrites != (!writes ? Proved : Unknown))
+                    throw new InvalidDataException("Unexpected conditional result");
+                open = test.RemainingGaps.Length;
+                status = writes ? "candidate" : open > 0 ? "gap" : "covered";
+            }
+        }
+        Console.WriteLine($"{name}\t{entry.DefinitionToken:X8}\t{gap.MethodToken:X8}\t{gap.Offset}\t{gap.Operand:X8}\t{op}" +
+            $"\t{targetId:X8}\t{arity}\t{entry.Work}\t{target.Work}\t{join}\t{open}\t{status}");
     }
 
     private static (string Family, string Form) Classify(MetadataReader md, StorageGap gap, ILOpCode op)
