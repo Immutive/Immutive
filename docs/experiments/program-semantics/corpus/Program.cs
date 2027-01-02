@@ -11,12 +11,13 @@ if (args is [var sdkRoot, "--storage-holdout", var mode])
     switch (mode)
     {
         case "fields": StorageFieldPrefixes.Report(images); break;
+        case "signatures": StorageEntries.Signatures(images); break;
         case "entries": StorageEntries.Report(images); break;
         case "leaves": StorageLeaves.Report(images); break;
         case "witness" or "demand":
             StorageCalibration.Report(images, refine: true, demand: mode == "demand");
             break;
-        default: throw new ArgumentException("Choose fields, entries, leaves, witness or demand");
+        default: throw new ArgumentException("Choose fields, entries, leaves, witness, demand or signatures");
     }
     return;
 }
@@ -27,7 +28,8 @@ if (args is [var validationSdk, "--storage-validation"])
     return;
 }
 if (args is [var storageRoot, "--storage-demand" or "--storage-calibration" or "--storage-witness" or
-    "--storage-demand-witness" or "--storage-entries" or "--storage-leaves" or "--storage-field-prefixes",
+    "--storage-demand-witness" or "--storage-entries" or "--storage-leaves" or "--storage-field-prefixes" or
+    "--storage-signatures",
     var storageRefs, var storageSdk])
 {
     OssSurvey.RunMathNet(storageRoot, storageRefs, args[1], Path.GetFullPath(storageSdk));

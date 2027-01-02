@@ -10,6 +10,45 @@ using Microsoft.CodeAnalysis;
 // Nonemptiness and exclusion over *all* inputs are separate obligations.
 internal static class StorageEntries
 {
+    // Measure both barriers even when the direct-entry check would stop first.
+    // Only the frozen cohort is compared, never use this as an admission test.
+    internal static void Signatures(IEnumerable<(string Group, string Name, byte[] Bytes)> images)
+    {
+        Console.WriteLine("group\timage\ttoken\towner\tgeneric\theader\tresult\targuments");
+        foreach (var (group, name, bytes) in images)
+        {
+            using var pe = new PEReader(new MemoryStream(bytes, writable: false));
+            var md = pe.GetMetadataReader();
+            StorageCalibration.CheckImplementation(md, name);
+            foreach (int token in StorageDemandScope.Select(md))
+            {
+                var m = md.GetMethodDefinition((MethodDefinitionHandle)MetadataTokens.EntityHandle(token));
+                var t = md.GetTypeDefinition(m.GetDeclaringType());
+                int types = t.GetGenericParameters().Count, methods = m.GetGenericParameters().Count;
+                bool instance = (m.Attributes & MethodAttributes.Static) == 0;
+                bool owner = !m.Attributes.HasFlag(MethodAttributes.SpecialName) && types == 0 && methods == 0 &&
+                    t.BaseType.Kind == HandleKind.TypeReference && Receiver(md, t) == "object" &&
+                    (t.Attributes & (TypeAttributes.Import | TypeAttributes.ExplicitLayout | TypeAttributes.Interface)) == 0 &&
+                    !(instance && t.Attributes.HasFlag(TypeAttributes.Abstract));
+                var sig = md.GetBlobReader(m.Signature);
+                var header = sig.ReadSignatureHeader();
+                if (header.IsGeneric) sig.ReadCompressedInteger();
+                int n = sig.ReadCompressedInteger();
+                var check = sig;
+                bool result = StorageOracle.SimpleType(ref check, true, out _);
+                // Advance over the complete return type, including nested
+                // signatures, regardless of what the narrow test accepted.
+                var decoder = new SignatureDecoder<bool, Limits>(Values.Instance, md, new(types, methods));
+                decoder.DecodeType(ref sig, allowTypeSpecifications: true);
+                bool args = true;
+                for (int i = 0; i < n && args; i++)
+                    args = StorageOracle.SimpleType(ref sig, false, out _);
+                Console.WriteLine($"{group}\t{name}\t{token:X8}\t{owner}\t{types + methods > 0}" +
+                    $"\t{header.RawValue == (instance ? 0x20 : 0)}\t{result}\t{args && sig.RemainingBytes == 0}");
+            }
+        }
+    }
+
     internal static void Report(IEnumerable<(string Group, string Name, byte[] Bytes)> images)
     {
         CheckExamples();

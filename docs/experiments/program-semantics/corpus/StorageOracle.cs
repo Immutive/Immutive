@@ -178,7 +178,7 @@ internal static class StorageOracle
             (field.Attributes & FieldAttributes.Literal) == 0 && (!write || (field.Attributes & FieldAttributes.InitOnly) == 0);
     }
 
-    private static bool SimpleType(ref BlobReader sig, bool result, out bool vector)
+    internal static bool SimpleType(ref BlobReader sig, bool result, out bool vector)
     {
         // ECMA-335 II.23.1.16. Preserve CLASS vs VALUETYPE, reject type specifications.
         byte tag = sig.ReadByte();
