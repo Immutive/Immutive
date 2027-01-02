@@ -284,6 +284,26 @@ Console.WriteLine($"{linked.RemainingGaps.Length} {linked.NoWriteWhenCovered} {l
 
 既知の呼出しも `UnexpandedCall` として残ることがある。転送前の範囲、必要な仮定、完了状態、費用は変わり得る。これらを詳しく調べる場合は `AnalyzeStorageEffects` を使う。[予算の境界と比較](heap.ja.md#全体の読書きだけを一回の走査で調べる)
 
+### 自分の本体の書込みに必要な呼出しを絞る
+
+同じ入力画像の `C` に次のメソッドを追加してビルドする。
+
+```csharp
+public static void Save(Base b, int[] a) => a[0] = b.M();
+```
+
+上の `session` で次を調べる。
+
+```csharp
+var save = session.AnalyzeLocalStorageEffects(Id("C", "Save"));
+var flow = save.AnalyzeBodyFlow(new(256));
+if (flow.Write.NoAccessBeforeCall == Verdict.Proved)
+    foreach (var site in flow.Write.FirstReturns)
+        Console.WriteLine($"IL_{site.Offset:X4}");
+```
+
+自本体の配列書込みには `b.M()` の正常復帰が必要で、候補にその位置が1つ出る。呼出し先が例外で終わる前の書込みは別の問。複数なら少なくとも1か所、空なら自本体に書込みがない。未確認では位置を取得できない。[条件と費用](heap.ja.md#呼出し元の操作に必要な正常復帰を位置で調べる)
+
 ### 読取りが成功する入力を一つ求める
 
 上の例で、配列の長さを読む処理を調べる。要約と反例探索に合わせて256単位を用意し、要約を作った残りだけを探索に渡す。
