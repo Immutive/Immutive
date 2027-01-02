@@ -44,6 +44,8 @@ With Playwright and Chromium installed, run `python3 verify.py http://127.0.0.1:
 
 Minimum and capacity are 1–64. Minimum cannot exceed capacity. A configuration has 1–32 queues with 1–64 slots each. Their sum cannot exceed capacity. IDs are unique positive integers. Order matters. Names may repeat and must contain 1–40 valid UTF-16 code units without control characters or leading or trailing whitespace.
 
+Try setting capacity to 65 and assigning 33 and 32 slots to two queues. The capacity and both slot counts have separate error links. Move a queue and use its link to return to the same field. Set capacity to 64 and reduce 32 to 31 to save.
+
 Import this version 1 file to set a minimum of one worker. Export writes version 2 with both limits in `pool`.
 
 ```json

@@ -1,9 +1,11 @@
 """Run the built example against a fresh disposable SQLite file, using local Chromium."""
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
+import json
 import os
 import re
 import shutil
+import sqlite3
 import statistics
 import subprocess
 import tempfile
@@ -37,6 +39,85 @@ def server(folder, root=Path(__file__).parent):
             if app.poll() is None:
                 app.terminate()
                 app.wait(timeout=15)
+
+
+def check_replacement(browser):
+    # A persisted line may have any positive Int32 key. Key 1 is still reserved
+    # by the original order even after its removal from the draft.
+    with tempfile.TemporaryDirectory() as folder, server(Path(folder)) as (url, _), \
+            closing(sqlite3.connect(Path(folder) / "shop.db")) as db:
+        lines = [(11, 1, 13), (22, 2, 1), (33, 1, 26), (2147483647, 2, 2), (1, 4, 1)]
+        before = dict(Customer="West", Lines=[dict(Id=k, Product=p, Quantity=q) for k, p, q in lines])
+        with db:
+            db.execute("INSERT INTO orders VALUES (1, ?)", (json.dumps(before),))
+            db.execute("UPDATE revision SET version=1")
+
+        def saved():
+            return json.loads(db.execute("SELECT data FROM orders WHERE id=1").fetchone()[0])
+
+        page = browser.new_page()
+        page.goto(url)
+        find = page.locator
+        expect(find("#matches")).to_have_text("100,000 matches", timeout=45000)
+        find("#orders").select_option("1")
+        selected = find('[aria-label="Line to remove"]')
+        customer = find(".sv-fields input").first
+        quantities = find(".sv-table tbody tr td:last-child input")
+        save = find(".sv-save")
+        expect(customer).to_have_value("West")
+        customer.fill("East")
+        customer.press("Tab")
+        selected.select_option("1")
+        find("#remove").click()
+        find('[aria-label="Add product 2"]').click()
+        expect(selected).to_have_value("2")
+        expect(quantities).to_have_count(5)
+        quantities.nth(2).fill("28")
+        quantities.nth(2).press("Tab")
+        expect(find(".sv-error")).to_have_count(2)
+        expect(save).to_be_disabled()
+        for index in (0, 2):
+            cell = quantities.nth(index)
+            error = find("#" + cell.get_attribute("aria-describedby"))
+            expect(error).to_contain_text("Requested 41")
+            error.click()
+            expect(cell).to_be_focused()
+        selected.select_option("22")
+        find("#remove").click()
+        expect(quantities.nth(1)).to_have_value("28")
+        find(".sv-error").last.click()
+        expect(quantities.nth(1)).to_be_focused()
+        find("#draftUndo").click()
+        expect(quantities.nth(2)).to_have_value("28")
+        find(".sv-error").last.click()
+        expect(quantities.nth(2)).to_be_focused()
+        quantities.nth(2).fill("27")
+        quantities.nth(2).press("Tab")
+        expect(save).to_be_enabled()
+        # Another writer advanced the revision without changing this order.
+        with db:
+            db.execute("UPDATE revision SET version=2")
+        save.click()
+        expect(find("#refresh-stock")).to_be_visible()
+        assert saved() == before
+        expect(find(".catalog tbody tr:first-child td:nth-child(3)")).to_have_text("1")
+        find("#refresh-stock").click()
+        expect(find("#version")).to_have_text("Revision 2")
+        expect(customer).to_have_value("East")
+        expect(quantities.nth(2)).to_have_value("27")
+        find("#draftUndo").click()
+        expect(find(".sv-error")).to_have_count(2)
+        find("#draftRedo").click()
+        expect(save).to_be_enabled()
+        save.click()
+        expect(find("#version")).to_have_text("Revision 3")
+        expect(find(".catalog tbody tr:first-child td:nth-child(3)")).to_have_text("0")
+        after = saved()
+        assert after["Customer"] == "East"
+        assert [(r["Id"], r["Product"], r["Quantity"]) for r in after["Lines"]] == [
+            (11, 1, 13), (22, 2, 1), (33, 1, 27), (2147483647, 2, 2), (2, 2, 1)]
+        page.close()
+        print("PASS line IDs, non-adjacent targets, removal, conflict, undo and replacement")
 
 
 def check(browser, url, *, storage_check=None):
@@ -555,5 +636,6 @@ def check(browser, url, *, storage_check=None):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder, server(Path(folder)) as (url, _), sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=shutil.which("chromium"))
+        check_replacement(browser)
         check(browser, url)
         browser.close()

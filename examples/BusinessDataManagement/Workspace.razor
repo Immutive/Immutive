@@ -210,7 +210,7 @@
     private DraftEditSession edit = null!;
     private EditorLayout<Draft> layout = null!;
     private long order;
-    private int nextId, selected, group = -1;
+    private int lastId, selected, group = -1;
     private string text = "", defaultCustomer = "";
     private Func<string>? notice;
     private Sort sort;
@@ -284,7 +284,7 @@
         order = id;
         defaultCustomer = L("Walk-in", "店頭");
         var draft = id == 0 ? new Draft(defaultCustomer, []) : ledger.Current.Orders[id].Edit();
-        nextId = draft.Lines.Select(l => l.Id).DefaultIfEmpty().Max() + 1;
+        lastId = draft.Lines.Select(l => l.Id).DefaultIfEmpty().Max();
         selected = draft.Lines.FirstOrDefault()?.Id ?? 0;
         edit = Draft.StructureSchema.BeginEdit(draft);
         edit.EnableHistory(30);
@@ -323,7 +323,13 @@
     private void Add(int id)
     {
         if (Busy || edit.Fields.Lines.Count >= Book.Limit) return;
-        selected = nextId++;
+        // After wrapping, even a removed original line still owns its key until commit.
+        var keys = edit.Fields.Lines.Keys();
+        do
+        {
+            lastId = lastId == int.MaxValue ? 1 : lastId + 1;
+        } while (keys.Contains(lastId) || edit.Original.Lines.Any(line => line.Id == lastId));
+        selected = lastId;
         edit.Fields.Lines.Add(new(selected, id, 1));
         notice = null;
     }
