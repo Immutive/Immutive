@@ -12,9 +12,10 @@ internal static class StorageEntries
 {
     // Measure both barriers even when the direct-entry check would stop first.
     // Only the frozen cohort is compared, never use this as an admission test.
-    internal static void Signatures(IEnumerable<(string Group, string Name, byte[] Bytes)> images)
+    internal static void Signatures(IEnumerable<(string Group, string Name, byte[] Bytes)> images, bool prefixes = false)
     {
-        Console.WriteLine("group\timage\ttoken\towner\tgeneric\theader\tresult\targuments");
+        Console.WriteLine(prefixes ? "group\timage\ttoken\tstatic\tsignature\tprefix" :
+            "group\timage\ttoken\towner\tgeneric\theader\tresult\targuments");
         foreach (var (group, name, bytes) in images)
         {
             using var pe = new PEReader(new MemoryStream(bytes, writable: false));
@@ -26,6 +27,14 @@ internal static class StorageEntries
                 var t = md.GetTypeDefinition(m.GetDeclaringType());
                 int types = t.GetGenericParameters().Count, methods = m.GetGenericParameters().Count;
                 bool instance = (m.Attributes & MethodAttributes.Static) == 0;
+                if (prefixes)
+                {
+                    var bytesOfIL = pe.GetMethodBody(m.RelativeVirtualAddress).GetILReader();
+                    var prefix = bytesOfIL.ReadBytes(Math.Min(48, bytesOfIL.RemainingBytes));
+                    Console.WriteLine($"{group}\t{name}\t{token:X8}\t{!instance}\t" +
+                        $"{Convert.ToHexString(md.GetBlobBytes(m.Signature))}\t{Convert.ToHexString(prefix)}");
+                    continue;
+                }
                 bool owner = !m.Attributes.HasFlag(MethodAttributes.SpecialName) && types == 0 && methods == 0 &&
                     t.BaseType.Kind == HandleKind.TypeReference && Receiver(md, t) == "object" &&
                     (t.Attributes & (TypeAttributes.Import | TypeAttributes.ExplicitLayout | TypeAttributes.Interface)) == 0 &&

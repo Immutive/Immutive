@@ -33,9 +33,9 @@ internal static partial class OssSurvey
             .Where(d => d.Severity == DiagnosticSeverity.Error).Take(5)));
         byte[] image = stream.ToArray();
         Console.Error.WriteLine($"emit_ms={watch.Elapsed.TotalMilliseconds:F2} sha256={Convert.ToHexStringLower(SHA256.HashData(image))}");
-        if (selection == "--storage-signatures")
+        if (selection is "--storage-signatures" or "--storage-prefix-data")
         {
-            StorageEntries.Signatures(StorageCalibration.KnownImages(image, sdk!));
+            StorageEntries.Signatures(StorageCalibration.KnownImages(image, sdk!), selection == "--storage-prefix-data");
             return;
         }
         if (selection == "--storage-field-prefixes")
