@@ -286,15 +286,21 @@ Known calls may remain as `UnexpandedCall`. The prefix, assumptions, completion 
 
 ### Find one input that leads to a successful read
 
-Continue the example with the array length query. Give the search its own budget when you need a counterexample.
+Continue the example with the array length query. Allocate 256 units for both steps and spend only the remaining work on the counterexample search.
 
 ```csharp
-var count = session.AnalyzeStorageEffects(Id("C", "Count"));
-var first = count.CheckFirstAccess(new(100));
-Console.WriteLine($"{first.NoRead} {first.NoWrite} {first.Witness?.Site.Offset}");
+const int limit = 256;
+var count = session.AnalyzeStorageAbsence(Id("C", "Count"), new(limit));
+if (count.Complete && count.Work < limit)
+{
+    var first = count.CheckFirstAccess(new(limit - (int)count.Work));
+    Console.WriteLine($"{first.NoRead} {first.NoWrite} {first.Witness?.Site.Offset}");
+}
 ```
 
-With a Release build this prints `Refuted Proved 1`. Passing a one-element array makes the length read succeed at IL offset 1. `Witness` records the input and instruction offsets for direct entry. Reachability from an application remains open. If the search fails, the original verdicts stand and `Reason` explains why. Total work is `count.Work + first.Work`. [Evidence and checks in Japanese](heap.ja.md#最初の操作が成功する入力から不在を反証する)
+With a Release build this prints `Refuted Proved 1`. Passing a one-element array makes the length read succeed at IL offset 1. `Witness` records the input and instruction offsets for direct entry. Reachability from an application remains open. If the search fails, the original verdicts stand and `Reason` explains why. Reported work is `count.Work + first.Work`. On exhaustion, it includes the last rejected charge. [Evidence and checks in Japanese](heap.ja.md#最初の操作が成功する入力から不在を反証する)
+
+Whenever the ordinary traversal completes under a work limit, the lighter query preserves the in-body verdicts and any witness found with the remaining budget. Check `count.Reason` if the summary is incomplete. The summary stays available if the search exhausts its budget. [Scope and comparison in Japanese](heap.ja.md#保留する位置の二重転記を省いて反例の予算を残す)
 
 ## Select a method by signature
 

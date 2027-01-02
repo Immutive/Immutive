@@ -286,15 +286,21 @@ Console.WriteLine($"{linked.RemainingGaps.Length} {linked.NoWriteWhenCovered} {l
 
 ### 読取りが成功する入力を一つ求める
 
-上の例で、配列の長さを読む処理を調べる。反例が必要なときだけ、要約を作った後に追加の予算を与える。
+上の例で、配列の長さを読む処理を調べる。要約と反例探索に合わせて256単位を用意し、要約を作った残りだけを探索に渡す。
 
 ```csharp
-var count = session.AnalyzeStorageEffects(Id("C", "Count"));
-var first = count.CheckFirstAccess(new(100));
-Console.WriteLine($"{first.NoRead} {first.NoWrite} {first.Witness?.Site.Offset}");
+const int limit = 256;
+var count = session.AnalyzeStorageAbsence(Id("C", "Count"), new(limit));
+if (count.Complete && count.Work < limit)
+{
+    var first = count.CheckFirstAccess(new(limit - (int)count.Work));
+    Console.WriteLine($"{first.NoRead} {first.NoWrite} {first.Witness?.Site.Offset}");
+}
 ```
 
-Release の例では `Refuted Proved 1`。長さ1の配列を渡すと IL の位置1で長さの読取りが成功する。`Witness` に入力と命令位置の列が残る。指定本体への直接の入口に限り、アプリからの到達は未確認。探索に失敗した場合は元の判定を保ち、`Reason` に理由が残る。総作業量は `count.Work + first.Work`。 [根拠と検査](heap.ja.md#最初の操作が成功する入力から不在を反証する)
+Release の例では `Refuted Proved 1`。長さ1の配列を渡すと IL の位置1で長さの読取りが成功する。`Witness` に入力と命令位置の列が残る。指定本体への直接の入口に限り、アプリからの到達は未確認。探索に失敗した場合は元の判定を保ち、`Reason` に理由が残る。記録上の作業量は `count.Work + first.Work`。予算切れでは最後に拒否した課金を含む。 [根拠と検査](heap.ja.md#最初の操作が成功する入力から不在を反証する)
+
+同じ論理予算で通常の照会が完了する場合、軽量な照会でも自本体の判定と残予算で見つかる反例を維持できる。要約が未完なら `count.Reason` を確認する。反例探索の予算が尽きても元の要約は使える。[保証の範囲と比較](heap.ja.md#保留する位置の二重転記を省いて反例の予算を残す)
 
 ## 署名でメソッドを指定する
 

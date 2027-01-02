@@ -81,6 +81,8 @@ internal static class StorageDemandScope
                 bool proved = x.NoRead == Proved || x.NoWrite == Proved;
                 if (x.NoRead != y.NoRead || x.NoWrite != y.NoWrite ||
                     x.NoRead == Refuted || x.NoWrite == Refuted ||
+                    x.Complete && (!y.Complete || x.NoReadInBody != y.NoReadInBody || x.NoWriteInBody != y.NoWriteInBody ||
+                        y.Work + y.Gaps.Count(g => g.Kind == StorageGapKind.UnexpandedCall) > x.Work) ||
                     proved && (x.Work != y.Work || !x.Gaps.IsEmpty || !y.Gaps.IsEmpty ||
                         !x.PossibleSites.SequenceEqual(y.PossibleSites) || !x.Dependencies.SequenceEqual(y.Dependencies)))
                     throw new InvalidDataException($"Changed whole-execution evidence at {name} {token:X8}");

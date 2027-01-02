@@ -27,11 +27,11 @@ internal static class StorageCalibration
         ("NuGet.Versioning.dll", "d6877eda4fe175476170abfb5a62d01b9d41f1ef070cf897807b26a9628e4096")
     ];
 
-    private static void Header(bool refine)
+    private static void Header(bool refine, bool demand = false)
     {
         CheckOracle();
         Console.WriteLine("group\timage\tlimit\ttoken\tproperty\ttruth\tbody-truth\trule\twhole\tbody\tcondition\treason\twork" +
-            (refine ? "\tresult\toffset\tmatched\textra\tsearch" : ""));
+            (refine ? "\tresult\toffset\tmatched\textra\tsearch" : "") + (demand ? "\tcuts" : ""));
     }
 
     internal static void Validate(string sdk)
@@ -44,13 +44,13 @@ internal static class StorageCalibration
         }
     }
 
-    internal static void Report(byte[] math, string sdk, bool refine)
+    internal static void Report(byte[] math, string sdk, bool refine, bool demand)
     {
-        Header(refine);
+        Header(refine, demand);
         foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
-            Image("control", level.ToString(), StorageInputs.Emit(StorageInputs.Code, level), refine);
+            Image("control", level.ToString(), StorageInputs.Emit(StorageInputs.Code, level), refine, demand);
         foreach (var (group, name, bytes) in KnownImages(math, sdk))
-            Image(group, name, bytes, refine);
+            Image(group, name, bytes, refine, demand);
     }
 
     internal static IEnumerable<(string Group, string Name, byte[] Bytes)> KnownImages(byte[] math, string sdk)
@@ -74,7 +74,7 @@ internal static class StorageCalibration
             throw new InvalidDataException($"Check implementation assumptions for {name}");
     }
 
-    private static void Image(string group, string name, byte[] bytes, bool refine)
+    private static void Image(string group, string name, byte[] bytes, bool refine, bool demand = false)
     {
         string digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
         using var pe = new PEReader(new MemoryStream(bytes, writable: false));
@@ -112,7 +112,8 @@ internal static class StorageCalibration
             long ticks = 0, allocated = 0;
             foreach (var (token, label) in selected)
             {
-                var s = engine.AnalyzeStorageEffects(token, options);
+                var s = demand ? engine.AnalyzeStorageAbsence(token, options) : engine.AnalyzeStorageEffects(token, options);
+                string cuts = demand ? $"\t{(s.Complete ? s.Gaps.Count(g => g.Kind == StorageGapKind.UnexpandedCall) : -1)}" : "";
                 if (!s.RequiresInitializedEnvironment || s.DefinitionToken != token || s.Version != digest ||
                     s.Complete && (s.Work > limit || s.Dependencies.Any(d => d.Version != digest) ||
                         s.Gaps.Any(g => g.Version != digest) ||
@@ -163,7 +164,7 @@ internal static class StorageCalibration
                     string extra = refine ? $"\t{result}\t{(hit ? found!.Site.Offset : -1)}\t{(hit && matched ? 1 : 0)}" +
                         $"\t{search?.Work ?? 0}\t{(search == null ? "skipped" : search.Reason ?? "found")}" : "";
                     Console.WriteLine($"{group}\t{name}\t{limit}\t{token:X8}\t{property}\t{Mark(truth)}\t{Mark(bodyTruth)}" +
-                        $"\t{label.Rule}\t{whole}\t{body}\t{(contract ? 1 : 0)}\t{reason}\t{s.Work}{extra}");
+                        $"\t{label.Rule}\t{whole}\t{body}\t{(contract ? 1 : 0)}\t{reason}\t{s.Work}{extra}{cuts}");
                 }
             }
             if (refine)

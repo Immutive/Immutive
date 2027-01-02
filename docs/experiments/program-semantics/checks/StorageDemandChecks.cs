@@ -25,6 +25,9 @@ internal static class StorageDemandChecks
             static int Open(C c, int n) => Store(n) + c.M() + Load();
             static int Through(C c, int n) => Open(c, n);
             static int Back(C c, int n) { c.M(); return n <= 0 ? 0 : Back(c, n - 1); }
+            int Again(int n) { value = n; int m = M(); return n <= 0 ? m : Again(n - 1) + Again(n - 1); }
+            int Twice() => value + Store(0) + M() + Store(1);
+            int Between() { value = Constant(); return M(); }
         }
         """;
 
@@ -52,6 +55,8 @@ internal static class StorageDemandChecks
             ("Direct", Proved, Proved, []), ("WriteOnly", Proved, Unknown, []),
             ("Loop", Unknown, Proved, []), ("Both", Unknown, Unknown, ["Both", "Constant"]),
             ("Branch", Unknown, Unknown, ["Constant"]), ("Open", Unknown, Unknown, ["Store", "Load"]),
+            ("Again", Unknown, Unknown, ["Again", "Again"]), ("Twice", Unknown, Unknown, ["Store", "Store"]),
+            ("Between", Unknown, Unknown, ["Constant"]),
             ("Through", Unknown, Unknown, ["Store", "Load"]), ("Back", Unknown, Unknown, ["Back"])
         };
         foreach (var (name, read, write, targets) in examples)
@@ -63,6 +68,7 @@ internal static class StorageDemandChecks
             Require(demand.Complete && full.Complete && (demand.NoRead, demand.NoWrite) == (read, write) &&
                 (full.NoRead, full.NoWrite) == (read, write), key);
             var cuts = demand.Gaps.Where(g => g.Kind == StorageGapKind.UnexpandedCall).ToArray();
+            Require(demand.Work + cuts.Length <= full.Work, "cost of retaining cuts in " + key);
             Require(cuts.Select(g => g.Operand).Order().SequenceEqual(targets.Select(Id).Order()) &&
                 cuts.All(g => g.MethodToken == (name == "Through" ? Id("Open") : id)), "wrong cut in " + key);
 
@@ -74,6 +80,9 @@ internal static class StorageDemandChecks
                 Require((a.NoRead, a.NoWrite) == (b.NoRead, b.NoWrite) &&
                     a.Complete == (limit >= full.Work) && b.Complete == (limit >= demand.Work),
                     $"{key} at {limit}");
+                if (a.Complete)
+                    Require(b.Complete && a.NoReadInBody == b.NoReadInBody && a.NoWriteInBody == b.NoWriteInBody,
+                        $"lost direct evidence in {key} at {limit}");
             }
             if (name == "Direct")
             {
@@ -86,9 +95,17 @@ internal static class StorageDemandChecks
             }
             if (name == "Back")
             {
-                // Retaining a new gap can cost more than revisiting a known cycle.
-                Require(demand.Work > full.Work && !session.AnalyzeStorageAbsence(id, new((int)full.Work)).Complete,
-                    "completion does not have to improve on a back edge");
+                // One retained location replaces one push/pop on the cycle.
+                Require(demand.Work + 1 == full.Work && demand.Gaps is
+                    [{ Kind: StorageGapKind.VirtualCall }, { Kind: StorageGapKind.UnexpandedCall }],
+                    "back edge must fit at the old boundary");
+            }
+            if (name == "Between")
+            {
+                // The write follows a direct call but precedes the first opaque transfer.
+                Require(full.NoWriteBeforeGap == Unknown && demand.NoWriteBeforeGap == Proved &&
+                    demand.NoWriteInBody == Unknown && demand.NoWriteAssumingNoGapWrites == Unknown &&
+                    demand.PossibleSites.SequenceEqual(full.PossibleSites), "first transfer in " + key);
             }
             if (name is "Open" or "Through")
             {
@@ -106,6 +123,31 @@ internal static class StorageDemandChecks
                     !session.AnalyzeStorageEffects(id, new((int)demand.Work)).Complete, "scope difference in " + key);
             }
             var map = cuts.ToDictionary(g => g, g => ImmutableArray.Create(session.AnalyzeStorageEffects(g.Operand)));
+            if (name is "Again" or "Twice")
+            {
+                var body = name == "Again" ? (Proved, Unknown) : (Unknown, Proved);
+                var answer = name == "Again" ? (Unknown, Refuted) : (Refuted, Unknown);
+                var first = full.CheckFirstAccess();
+                int total = checked((int)(full.Work + first.Work));
+                var reduced = new AnalysisSession(implementation: bytes).AnalyzeStorageAbsence(id, new(total));
+                Require(reduced.Complete && reduced.Work <= full.Work &&
+                    (full.NoReadInBody, full.NoWriteInBody) == body &&
+                    (reduced.NoReadInBody, reduced.NoWriteInBody) == body &&
+                    (reduced.NoReadBeforeGap, reduced.NoWriteBeforeGap) == body &&
+                    (full.NoReadBeforeGap, full.NoWriteBeforeGap) == (body.Item1, Unknown), "scope in " + key);
+                var kept = reduced.CheckFirstAccess(new(checked(total - (int)reduced.Work)));
+                Require((first.NoRead, first.NoWrite) == answer && (kept.NoRead, kept.NoWrite) == answer &&
+                    reduced.Work + kept.Work <= total && first.Witness is { } a && kept.Witness is { } b &&
+                    a.Site == b.Site && a.InstructionOffsets.SequenceEqual(b.InstructionOffsets), "witness in " + key);
+
+                // Even the same direct target must be covered independently at each offset.
+                var one = demand.ComposeTargets(new Dictionary<StorageGap, ImmutableArray<StorageEffectSummary>>
+                    { [cuts[0]] = map[cuts[0]] });
+                Require(cuts[0].Offset != cuts[1].Offset && full.Gaps is [{ Kind: StorageGapKind.VirtualCall }] &&
+                    one.Complete && one.RequiredTargets.Count == 1 && one.RemainingGaps.Length == 2 &&
+                    one.RemainingGaps.Contains(cuts[1]) && one.RemainingGaps.Contains(full.Gaps[0]) &&
+                    one.NoWriteAssumingNoRemainingWrites == Unknown, "one direct target site in " + key);
+            }
             var joined = demand.ComposeTargets(map);
             Require(joined.Complete && joined.RemainingGaps.ToHashSet().SetEquals(full.Gaps) &&
                 (joined.NoRead, joined.NoWrite) == (read, write) &&
