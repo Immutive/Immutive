@@ -5,6 +5,11 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
+if (args is [var root33, "--storage-budget", var refs33, var sdk33])
+{
+    OssSurvey.RunMathNet(root33, refs33, args[1], Path.GetFullPath(sdk33));
+    return;
+}
 if (args is [var sources, "--mathnet" or "--mathnet-edits" or "--mathnet-getters", var references])
 {
     OssSurvey.RunMathNet(sources, references, args[1]);
