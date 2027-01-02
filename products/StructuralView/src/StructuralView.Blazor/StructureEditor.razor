@@ -777,19 +777,29 @@
         if (ExternalUpdate || OnCommit == null || edit.IsSaving) return;
         var current = Project();
         if (current.Locked || current.Items.Any(i => i.Invalid)) return;
+        var session = edit;
+        var start = mount;
+        var tables = expanded.ToArray();
         try
         {
-            var ok = confirmed ? await edit.CommitConfirmedAsync(OnCommit.Invoke) : await edit.CommitAsync(OnCommit.Invoke);
+            var ok = confirmed ? await session.CommitConfirmedAsync(OnCommit.Invoke) : await session.CommitAsync(OnCommit.Invoke);
+            if (!ReferenceEquals(session, edit)) return;
             notice = ok ? Text.Saved : Text.Rejected;
             if (ok)
             {
                 if (Session == null && ReferenceEquals(edit.Original, Value)) source = Value;
                 review = onlyChanges = false;
             }
+            else if (mount == start && !edit.IsSaving && !ExternalUpdate && edit.ExternalUpdate == null)
+            {
+                // Changed closes child tables during a save. Only the rejected draft
+                // can reuse their row addresses. Rendering checks access again.
+                expanded.UnionWith(tables);
+            }
         }
         catch (Exception e) when (e is ArgumentException or OperationCanceledException || ExpectedError?.Invoke(e) == true)
         {
-            notice = Text.SaveFailed;
+            if (ReferenceEquals(session, edit)) notice = Text.SaveFailed;
         }
     }
 

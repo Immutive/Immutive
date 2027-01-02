@@ -23,6 +23,7 @@
             @L("Remove and re-add depot 2", "倉庫2を削除して再追加")</button>
         <button id="total-undo" disabled="@(!CanUndo)" @onclick="Undo">@L("Undo", "元に戻す")</button>
         <button id="total-redo" disabled="@(!CanRedo)" @onclick="Redo">@L("Redo", "やり直す")</button>
+        <label><input id="total-reject" type="checkbox" @bind="reject" /> @L("Reject save", "保存を拒否する")</label>
         <p>@L("Saved order", "保存順") <output id="total-saved">@Saved</output></p>
     }
     <StructureEditor Session="@session" Layout="@Layout()" OnCommit="@Save"
@@ -33,7 +34,7 @@
     private static Depot Sample(int id) => new(id, [new(7, "Pen", 1, 13), new(8, "Bag", 1, 20), new(9, "Pen", 1, 27)]);
     private readonly DispatchEditSession session = Dispatch.StructureSchema.BeginEdit(new Dispatch([Sample(1)]));
     private EditRowView[] views = [];
-    private bool filter, ja;
+    private bool filter, ja, reject;
     private EditMode mode = EditMode.Editable;
     private string L(string en, string jp) => ja ? jp : en;
     private bool CanEdit => mode == EditMode.Editable && !session.IsSaving;
@@ -102,7 +103,12 @@
             f.Depots.ByKey(2).Products.ByKey(9).Fee.Set(28);
         });
     }
-    private static Task<Dispatch?> Save(Dispatch value, CancellationToken token) => Task.FromResult<Dispatch?>(value);
+    private async Task<Dispatch?> Save(Dispatch value, CancellationToken token)
+    {
+        if (!reject) return value;
+        await Task.Yield();
+        return null;
+    }
     private void Refresh(object? sender, EventArgs args) => _ = InvokeAsync(StateHasChanged);
     public void Dispose() => session.Changed -= Refresh;
 }

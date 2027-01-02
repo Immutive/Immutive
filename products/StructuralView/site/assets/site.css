@@ -697,6 +697,8 @@ article .try-it:hover { background: #dceaff }
     .grid-sample td { padding:2px 9px }
     .lab-work .grid-tools { gap:6px }
     .lab-work .grid-total { width:100%; text-align:right }
+    .lab-work .product-grid td button { padding-inline:4px; overflow-wrap:normal }
+    .lab-work .product-grid td input:not([type=checkbox]) { width:5em }
     .lab-work .sv-editor fieldset { padding:8px }
     .lab-work .sv-actions label { min-width:0; max-width:100% }
     .lab-work .sv-sheet table td[data-sv-cell] input { min-width:3.8em }

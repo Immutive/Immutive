@@ -233,6 +233,39 @@ def exercise_second_view(page):
     expect(second).to_have_count(0)
 
 
+def exercise_rejection(page):
+    panel = page.get_by_role("region", name="Dispatch")
+    new = panel.get_by_role("button", name="New dispatch")
+    reject = panel.get_by_role("button", name="Reject dispatch")
+    table = panel.locator(".sv-table-cell")
+    price = panel.locator('.sv-subtable [data-field$=":Price"] input')
+    save = panel.locator(".sv-save")
+    notice = panel.locator("[role=status]")
+    new.click()
+    table.click()
+    price.fill("25")
+    price.press("Tab")
+    expect(save).to_be_enabled()
+    save.click()
+    expect(table).to_be_disabled()
+    expect(price).to_have_count(0)
+    reject.click()
+    expect(notice).to_have_text("Save rejected")
+    expect(price).to_have_value("25")
+    save.click()
+    expect(table).to_be_disabled()
+    # A fresh session can have the same row keys and addresses as the old one.
+    new.click()
+    expect(table).to_be_enabled()
+    reject.click()
+    expect(reject).to_have_count(0)
+    expect(notice).to_be_empty()
+    expect(table).to_have_attribute("aria-expanded", "false")
+    table.click()
+    expect(price).to_have_value("5")
+    expect(save).to_be_disabled()
+
+
 def exercise(page, url, renderer):
     page.goto(url)
     main = page.get_by_role("main")
@@ -292,6 +325,7 @@ def exercise(page, url, renderer):
     exercise_second_view(page)
     exercise_scores(page)
     exercise_seconds(page)
+    exercise_rejection(page)
     print(f"{url} → {renderer}: localized validation, focus, history, linked views, duplicate scores and save passed", flush=True)
 
 
