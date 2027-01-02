@@ -16,10 +16,28 @@ internal sealed partial class IlModule
     internal string Identity { get; }
     internal string Version { get; }
 
-    internal IlModule(byte[] bytes)
+    // Rejection is also an observation about a specific immutable input.
+    // Keep its digest without accepting the module or retaining rejected bytes.
+    internal static (IlModule? Image, string? Error, string Version) Snapshot(byte[]? bytes, IlModule? prior)
     {
-        image = ImmutableArray.CreateRange(bytes);
-        Version = Convert.ToHexStringLower(SHA256.HashData(image.AsSpan()));
+        if (bytes == null) return (null, null, "");
+        if (prior != null && prior.Matches(bytes)) return (prior, null, prior.Version);
+        var snapshot = ImmutableArray.CreateRange(bytes);
+        string version = Convert.ToHexStringLower(SHA256.HashData(snapshot.AsSpan()));
+        try
+        {
+            return (new IlModule(snapshot, version), null, version);
+        }
+        catch (Exception ex) when (ex is BadImageFormatException or Unsupported or ArgumentException)
+        {
+            return (null, ex.Message, version);
+        }
+    }
+
+    private IlModule(ImmutableArray<byte> snapshot, string version)
+    {
+        image = snapshot;
+        Version = version;
         using var pe = new PEReader(image);
         if (!pe.HasMetadata || pe.PEHeaders.CorHeader is not { } header ||
             !header.Flags.HasFlag(CorFlags.ILOnly) || header.ManagedNativeHeaderDirectory.Size != 0)

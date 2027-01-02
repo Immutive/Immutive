@@ -27,6 +27,8 @@ public sealed class StorageEffectSummary : ISemanticSummary
 {
     public string Method { get; }
     public int DefinitionToken { get; }
+    /// <summary>Digest of the supplied primary image, even if rejected. Empty when absent.
+    /// This identifies the input and does not establish support for its execution model.</summary>
     public string Version { get; }
     public bool Complete => Reason == null;
     public string? Reason { get; }
@@ -304,7 +306,7 @@ public sealed partial class AnalysisSession
         catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException or ArgumentException)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return new(definitionToken, module?.Version ?? "", e.Message, budget.Work);
+            return new(definitionToken, implementationVersion, e.Message, budget.Work);
         }
     }
 }

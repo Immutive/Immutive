@@ -1,6 +1,7 @@
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
+using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 using Microsoft.CodeAnalysis;
 using static Immutive.SemanticsAnalysis.StorageAccess;
@@ -128,5 +129,21 @@ internal static class StorageWitnessChecks
             throw new Exception("Cancelled first access check returned");
         }
         catch (OperationCanceledException) { }
+
+        // Keep the input identity on rejection. A direct IL trace cannot
+        // establish the effects of a native implementation of the same method.
+        var unsupported = (byte[])bytes.Clone();
+        int flags = pe.PEHeaders.CorHeaderStartOffset + 16;
+        unsupported[flags] &= unchecked((byte)~(int)CorFlags.ILOnly);
+        string digest = Convert.ToHexStringLower(SHA256.HashData(unsupported));
+        var rejected = session.Update(implementation: unsupported);
+        unsupported[flags] = bytes[flags];
+        var failure = rejected.AnalyzeStorageEffects(set.DefinitionToken);
+        if (failure.Complete || failure.Reason != "Expected a managed IL image" || failure.Version != digest ||
+            !failure.Dependencies.IsEmpty || rejected.RetainedStorageBodies != 0 ||
+            failure.CheckFirstAccess() is not { Witness: null, NoRead: Unknown, NoWrite: Unknown } ||
+            rejected.Update().AnalyzeStorageEffects(set.DefinitionToken).Version != "" ||
+            rejected.Update(implementation: bytes).AnalyzeStorageEffects(set.DefinitionToken).Version != set.Version)
+            throw new Exception("Rejected input was lost or reused across snapshots");
     }
 }
