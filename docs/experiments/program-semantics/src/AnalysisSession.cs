@@ -18,6 +18,9 @@ public interface ISemanticSummary
     bool Complete { get; }
     string? Reason { get; }
     string ExecutionAssumptions => Summary.Assumptions;
+    /// <summary>Requires prior successful initialization of the whole environment.
+    /// An empty list of individual types does not discharge this blanket assumption.</summary>
+    bool RequiresInitializedEnvironment => false;
     /// <summary>Single-premise view. Throws if multiple initializations are required.</summary>
     TypeInitialization? RequiredInitialization => null;
     /// <summary>All successful type initializations assumed before entry.

@@ -6,6 +6,8 @@
 
 [出力した要約の検査](report.ja.md#p4p7実装が返した要約の検査)では、独立した仕様と Z3 で照合できる。ソルバーの利用は試験時のみ。
 
+[仮想呼出し先が不明なときの書込みの検査](#未解決の呼出しを残して作用を調べる)
+
 ## 使用例
 
 .NET SDK 10.0.405 で [src](src/Immutive.SemanticsAnalysis.csproj) をプロジェクト参照し、[単独の利用例](checks/Checks.csproj) と同じ SDK の Roslyn を参照する。入力は正常に束縛された C# のコンパイル、または対応する実装 PE のバイト列。次のメソッドを含むコンパイルを `compilation` とする。
@@ -194,6 +196,62 @@ Console.WriteLine(rule.Count(PredicateOutcome.Overflow));      // 0
 `AnalyzePredicate` は `int`、`uint`、`long`、`ulong` のいずれか一つを値で受け取り `bool` を返す、ループや呼出しのない静的メソッドが対象。短絡評価を反映し、真・偽と桁あふれ例外を分ける。入力と同じ型で `accepts.TryGetExample(out long example)` を使うと一例を得られる。個数には 2^64 も表現できる `UInt128` を使う。未確認の場合は条件を取得できない。
 
 IL 単独の `AnalyzePredicateAfterInitialization` は、宣言型の初期化が入口より前に成功したと仮定する。条件や例を渡すときは `RequiredInitialization` も伝える。[Invariants と SDK での検証](predicates.ja.md)を参照。
+
+## 未解決の呼出しを残して作用を調べる
+
+仮想呼出しの相手が分からなくても、その直前までに書き込むか、どの候補なら呼出しを含めて書込みがないかを調べられる。対象は初期化済みの環境で実行される、信頼できる逐次の実装 IL。フィールド・配列・間接参照の明示的な読書きを観測する。割当やランタイムの暗黙の処理は範囲外。次を `Input.dll` にコンパイルする。
+
+```csharp
+public abstract class Base { public abstract int M(); }
+public sealed class Zero : Base { public override int M() => 0; }
+public sealed class Reader : Base { public int X; public override int M() => X; }
+public sealed class Writer : Base { public int X; public override int M() => ++X; }
+public static class C { public static int Select(Base b) => b.M(); }
+```
+
+別の .NET 10 コンソールから、暗黙の using を有効にして調べる。例では同一画像の大域名前空間でメソッド名が型ごとに一意なので、その定義トークンを使える。
+
+```csharp
+using System.Collections.Immutable;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
+using Immutive.SemanticsAnalysis;
+
+byte[] image = File.ReadAllBytes("Input.dll");
+using var pe = new PEReader(new MemoryStream(image, writable: false));
+var md = pe.GetMetadataReader();
+int Id(string type, string name)
+{
+    var t = md.TypeDefinitions.Select(md.GetTypeDefinition)
+        .Single(x => x.Namespace.IsNil && md.StringComparer.Equals(x.Name, type));
+    return MetadataTokens.GetToken(t.GetMethods().Single(h =>
+        md.StringComparer.Equals(md.GetMethodDefinition(h).Name, name)));
+}
+
+var session = new AnalysisSession(implementation: image);
+var call = session.AnalyzeStorageEffects(Id("C", "Select"));
+if (!call.Complete)
+{
+    Console.WriteLine(call.Reason);
+    return;
+}
+Console.WriteLine(call.ExecutionAssumptions);
+Console.WriteLine($"{call.NoWriteInBody} {call.NoWriteBeforeGap} {call.NoWrite}");
+var gap = call.Gaps.Single();
+var zero = session.AnalyzeStorageEffects(Id("Zero", "M"));
+var reader = session.AnalyzeStorageEffects(Id("Reader", "M"));
+var condition = call.AssumingTargets(
+    new Dictionary<StorageGap, ImmutableArray<StorageEffectSummary>>
+    {
+        [gap] = [zero, reader]
+    });
+Console.WriteLine($"{condition.NoReadWhenCovered} {condition.NoWriteWhenCovered}");
+```
+
+実行の前提に続いて `Proved Proved Unknown` と出る。呼出し元の命令にも最初の未解決の転送までにも書込みはない。呼出しを含む全体は未確認。次の行は `Unknown Proved`。毎回の呼出しで実際の処理を Zero または Reader の本体で尽くせると仮定すると、読取りの不在は未確認でも書込みの不在は保証できる。Writer を候補に加えると後者も未確認になる。
+
+`Complete` でも未解決の転送が `Gaps` に残る。候補がすべてを覆う根拠は利用者が別途確かめる。条件は `RequiredTargets` に残り、元の結果は変わらない。予算切れは `Reason` と `Unknown` で返る。自分の本体だけを調べるなら、最初から `AnalyzeLocalStorageEffects` を選ぶ。未解決の位置が変わるので接頭辞の範囲も変わる。[保証の定義と検査](heap.ja.md#未解決の呼出しを残して作用を調べる)
 
 ## 署名でメソッドを指定する
 
