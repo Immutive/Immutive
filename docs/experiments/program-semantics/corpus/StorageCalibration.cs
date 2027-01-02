@@ -44,6 +44,20 @@ internal static class StorageCalibration
         }
     }
 
+    internal static void ReportImages(string[] inputs, bool stored, bool demand)
+    {
+        if (inputs.Length == 0 || inputs.Length % 3 != 0)
+            throw new ArgumentException("Expected one or more groups of <cohort> <image> <sha256>");
+        Header(true, demand);
+        foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+            Image("control", level.ToString(), StorageInputs.Emit(StorageInputs.Code, level), true, demand, stored);
+        for (int i = 0; i < inputs.Length; i += 3)
+        {
+            var (bytes, name) = StorageDemandScope.Load("", (inputs[i + 1], inputs[i + 2]));
+            Image(inputs[i], name, bytes, true, demand, stored);
+        }
+    }
+
     internal static void Report(byte[] math, string sdk, bool refine, bool demand)
     {
         Header(refine, demand);
@@ -74,7 +88,7 @@ internal static class StorageCalibration
             throw new InvalidDataException($"Check implementation assumptions for {name}");
     }
 
-    private static void Image(string group, string name, byte[] bytes, bool refine, bool demand = false)
+    private static void Image(string group, string name, byte[] bytes, bool refine, bool demand = false, bool stored = false)
     {
         string digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
         using var pe = new PEReader(new MemoryStream(bytes, writable: false));
@@ -107,14 +121,18 @@ internal static class StorageCalibration
         Console.Error.WriteLine($"{group}\t{name}\t{selected.Count}");
         foreach (int limit in new[] { 256, 2000 })
         {
-            var engine = new AnalysisSession(implementation: bytes);
+            var engine = stored ? null : new AnalysisSession(implementation: bytes);
+            var cil = stored ? new StoredILSession(bytes) : null;
+            var model = stored ? StorageCodeModel.StoredIL : StorageCodeModel.ImplementationIL;
             var options = new AnalysisOptions(limit);
             long ticks = 0, allocated = 0;
             foreach (var (token, label) in selected)
             {
-                var s = demand ? engine.AnalyzeStorageAbsence(token, options) : engine.AnalyzeStorageEffects(token, options);
+                var s = cil != null
+                    ? demand ? cil.AnalyzeStorageAbsence(token, options) : cil.AnalyzeStorageEffects(token, options)
+                    : demand ? engine!.AnalyzeStorageAbsence(token, options) : engine!.AnalyzeStorageEffects(token, options);
                 string cuts = demand ? $"\t{(s.Complete ? s.Gaps.Count(g => g.Kind == StorageGapKind.UnexpandedCall) : -1)}" : "";
-                if (!s.RequiresInitializedEnvironment || s.DefinitionToken != token || s.Version != digest ||
+                if (s.CodeModel != model || !s.RequiresInitializedEnvironment || s.DefinitionToken != token || s.Version != digest ||
                     s.Complete && (s.Work > limit || s.Dependencies.Any(d => d.Version != digest) ||
                         s.Gaps.Any(g => g.Version != digest) ||
                         witnesses.TryGetValue(token, out var witness) && !s.PossibleSites.Contains(witness)))
@@ -132,7 +150,7 @@ internal static class StorageCalibration
                 }
                 var found = search?.Witness;
                 bool matched = witnesses.TryGetValue(token, out var expectedSite) && found != null;
-                if (found != null && (found.Version != digest || found.Site.MethodToken != token ||
+                if (found != null && (found.CodeModel != model || found.Version != digest || found.Site.MethodToken != token ||
                     !s.PossibleSites.Contains(found.Site) || found.InstructionOffsets[^1] != found.Site.Offset ||
                     matched && (found.Site != expectedSite ||
                         !found.InstructionOffsets.SequenceEqual(Enumerable.Range(0, found.Site.Offset + 1)))))

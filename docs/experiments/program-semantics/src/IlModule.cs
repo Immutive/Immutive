@@ -22,11 +22,21 @@ internal sealed partial class IlModule
     {
         if (bytes == null) return (null, null, "");
         if (prior != null && prior.Matches(bytes)) return (prior, null, prior.Version);
+        return Capture(bytes, storedIL: false);
+    }
+
+    // Only the dedicated storage reader can opt into this model. Its module
+    // is never supplied as a prior snapshot to AnalysisSession.Update.
+    internal static (IlModule? Image, string? Error, string Version) StoredIL(byte[] bytes) =>
+        Capture(bytes, storedIL: true);
+
+    private static (IlModule? Image, string? Error, string Version) Capture(byte[] bytes, bool storedIL)
+    {
         var snapshot = ImmutableArray.CreateRange(bytes);
         string version = Convert.ToHexStringLower(SHA256.HashData(snapshot.AsSpan()));
         try
         {
-            return (new IlModule(snapshot, version), null, version);
+            return (new IlModule(snapshot, version, storedIL), null, version);
         }
         catch (Exception ex) when (ex is BadImageFormatException or Unsupported or ArgumentException)
         {
@@ -34,14 +44,19 @@ internal sealed partial class IlModule
         }
     }
 
-    private IlModule(ImmutableArray<byte> snapshot, string version)
+    private IlModule(ImmutableArray<byte> snapshot, string version, bool storedIL)
     {
         image = snapshot;
         Version = version;
         using var pe = new PEReader(image);
-        if (!pe.HasMetadata || pe.PEHeaders.CorHeader is not { } header ||
-            !header.Flags.HasFlag(CorFlags.ILOnly) || header.ManagedNativeHeaderDirectory.Size != 0)
+        if (!pe.HasMetadata || pe.PEHeaders.CorHeader is not { } header)
             throw new Unsupported("Expected a managed IL image");
+        if (!header.Flags.HasFlag(CorFlags.ILOnly) || header.ManagedNativeHeaderDirectory.Size != 0)
+        {
+            if (!storedIL) throw new Unsupported("Expected a managed IL image");
+            if (!HasStoredILContainer(pe, header))
+                throw new Unsupported("Expected IL or a supported ReadyToRun image with stored CIL");
+        }
         var md = pe.GetMetadataReader();
         if (!md.IsAssembly || md.AssemblyFiles.Count != 0)
             throw new Unsupported("Expected a single-module assembly");

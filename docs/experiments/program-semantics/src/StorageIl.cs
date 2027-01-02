@@ -15,7 +15,8 @@ internal sealed partial class IlModule
     private ConcurrentDictionary<int, StorageBody>? storageBodies;
     internal int StorageBodyCount => storageBodies?.Count ?? 0;
 
-    internal StorageEffectSummary StorageEffects(int root, AnalysisBudget budget, StorageTraversal traversal, AnalysisOptions options)
+    internal StorageEffectSummary StorageEffects(int root, AnalysisBudget budget, StorageTraversal traversal,
+        AnalysisOptions options, StorageCodeModel model)
     {
         using var pe = new PEReader(image);
         var md = pe.GetMetadataReader();
@@ -46,7 +47,7 @@ internal sealed partial class IlModule
             budget.Charge(body.Calls.Length);
             foreach (var call in body.Calls) pending.Push(call.Operand);
         }
-        return new(root, Version, image, bodies, traversal, reused, budget, options);
+        return new(root, Version, image, bodies, traversal, reused, budget, options, model);
     }
 
     private static MethodDefinition StorageMethod(MetadataReader md, int id)

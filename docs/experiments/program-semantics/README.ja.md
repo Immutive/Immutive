@@ -308,6 +308,19 @@ Release の例では `Refuted Proved 1`。長さ1の配列を渡すと IL の位
 
 証人の再生では `first.Witness?.Receiver` を確認する。証人があり、受け手が null なら静的メソッド。`ExactObject` は指定の型の非 null の物体、`LocalAddress` はゼロ初期化した専用の構造体ローカルの管理アドレスを表す。後者ではコンストラクターを呼ばず、ボックス化もしない。`ReceiverType` だけでは区別できない。[受け手の条件](heap.ja.md#直接入口の受け手と保存場所を区別する)
 
+### 格納された CIL のみを明示して調べる
+
+既定の解析は ReadyToRun の画像を保留する。画像のバイト列を変えず、格納された CIL の処理に限って調べる場合は `StoredILSession` を使う。以下の番号は[検査対象の HTTP 画像](checks/StoredILChecks.cs)に固有。
+
+```csharp
+var stored = new StoredILSession(image);
+var body = stored.AnalyzeStorageAbsence(0x0600001E, new(10));
+var check = body.CheckFirstAccess(new(6));
+Console.WriteLine($"{body.CodeModel} {check.NoRead} {check.NoWrite} {check.Witness?.Site.Offset}");
+```
+
+結果は `StoredIL Refuted Proved 1`。復帰前の位置1でフィールドを読める。実行時のコード選択、フォールバック、ネイティブコードの振る舞いは未確認。同じ画像と観測モデルの要約を合成する。[前提と実測](heap.ja.md#格納された-cil-のみを明示して調べる)
+
 ## 署名でメソッドを指定する
 
 同じ名前で箱と配列のどちらにも書けるメソッドを、実装 DLL から調べる。`image` は次のソースをコンパイルした実装アセンブリのバイト列。対象の初期化子や本体は実行しない。

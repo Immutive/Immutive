@@ -26,6 +26,7 @@ public readonly record struct StorageReceiver(StorageReceiverKind Kind, int Type
 /// This does not establish reachability from application code.</summary>
 public sealed class StorageAccessWitness
 {
+    public StorageCodeModel CodeModel { get; }
     public string Version { get; }
     public StorageSite Site { get; }
     public ImmutableArray<int> InstructionOffsets { get; }
@@ -43,6 +44,7 @@ public sealed class StorageAccessWitness
     internal StorageAccessWitness(StorageEffectSummary subject, StorageAccess access, ImmutableArray<int> path,
         StorageReceiver? receiver, ImmutableArray<StorageInput> arguments, int? field, int? array, int? index)
     {
+        CodeModel = subject.CodeModel;
         Version = subject.Version;
         Site = new(subject.DefinitionToken, path[^1], access);
         InstructionOffsets = path;
@@ -269,7 +271,7 @@ internal sealed partial class IlModule
                 if (!Ordinary(ancestor)) throw new Unsupported("Unsupported direct-entry ancestor");
                 parent = ancestor.BaseType;
             }
-            if (!HeapReader.Platform(md, parent, "Object"))
+            if (!HeapReader.StorageRoot(md, parent))
                 throw new Unsupported("Unresolved direct-entry base type");
         }
         return instance ? new StorageReceiver(kind, MetadataTokens.GetToken(owner)) : null;

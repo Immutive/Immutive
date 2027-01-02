@@ -25,6 +25,7 @@ public readonly record struct StorageSite(int MethodToken, int Offset, StorageAc
 /// known part was closed. Gaps still denote arbitrary effects.</summary>
 public sealed class StorageEffectSummary : ISemanticSummary
 {
+    public StorageCodeModel CodeModel { get; }
     public string Method { get; }
     public int DefinitionToken { get; }
     /// <summary>Digest of the supplied primary image, even if rejected. Empty when absent.
@@ -37,6 +38,8 @@ public sealed class StorageEffectSummary : ISemanticSummary
     public int ReusedBodies { get; }
     public bool RequiresInitializedEnvironment => true;
     public string ExecutionAssumptions =>
+        (CodeModel == StorageCodeModel.StoredIL
+            ? "Only the stored CIL bodies. No claim about native code or runtime code selection. " : "") +
         "Trusted, verifiable compiler IL with stable binding and control flow. Direct entry to the named body." +
         " All relevant types and modules are already initialized. Calls return, unwind or diverge." +
         " Sequential managed IL, no interception, intrinsic substitution or implicit callbacks." +
@@ -83,12 +86,13 @@ public sealed class StorageEffectSummary : ISemanticSummary
 
     internal static string Key(int token) => $"MethodDef 0x{token:X8}";
 
-    internal StorageEffectSummary(int token, string version, string reason, long work) =>
-        (Method, DefinitionToken, Version, Reason, Work) = (Key(token), token, version, reason, work);
+    internal StorageEffectSummary(int token, string version, string reason, long work, StorageCodeModel model) =>
+        (Method, DefinitionToken, Version, Reason, Work, CodeModel) = (Key(token), token, version, reason, work, model);
 
     internal StorageEffectSummary(int token, string version, ImmutableArray<byte> image, Dictionary<int, StorageBody> bodies,
-        StorageTraversal traversal, int reused, AnalysisBudget budget, AnalysisOptions options)
+        StorageTraversal traversal, int reused, AnalysisBudget budget, AnalysisOptions options, StorageCodeModel model)
     {
+        CodeModel = model;
         this.options = options;
         Image = image;
         Method = Key(token);
@@ -240,6 +244,8 @@ public sealed class StorageCase
                         budget.Charge();
                         if (choice == null || choice.Version != summary.Version || !choice.Complete)
                             throw new Unsupported("Expected complete alternatives from this image");
+                        if (choice.CodeModel != summary.CodeModel)
+                            throw new Unsupported("Different storage code model");
                         if (choice.Image != summary.Image && (verified ??= []).Add(choice.Image))
                         {
                             budget.Charge(1 + choice.Image.Length / 4096);
@@ -316,20 +322,7 @@ public sealed partial class AnalysisSession
         QueryStorage(definitionToken, options ?? this.options, cancellationToken, StorageTraversal.Local);
 
     private StorageEffectSummary QueryStorage(int definitionToken, AnalysisOptions options,
-        CancellationToken cancellationToken, StorageTraversal traversal)
-    {
-        var budget = new AnalysisBudget(options, cancellationToken);
-        try
-        {
-            budget.Charge();
-            if (source != null || module == null)
-                throw new Unsupported(moduleError ?? "Expected an implementation IL image without source");
-            return module.StorageEffects(definitionToken, budget, traversal, options);
-        }
-        catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException or ArgumentException)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return new(definitionToken, implementationVersion, e.Message, budget.Work);
-        }
-    }
+        CancellationToken cancellationToken, StorageTraversal traversal) =>
+        new StorageQuery(source == null ? module : null, moduleError, implementationVersion, StorageCodeModel.ImplementationIL)
+            .Analyze(definitionToken, options, cancellationToken, traversal);
 }
