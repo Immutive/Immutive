@@ -860,6 +860,51 @@ def check_editor_keyboard(browser, base):
             page.close()
 
 
+def check_pinned_selection(page, group):
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.locator("#address-tools summary").tap()
+    group.locator("#group-band").check()
+    header = group.locator('th[data-sv-column$=":Price"]')
+    header.locator("summary").tap()
+    header.locator(".sv-pin").tap()
+    header.locator("summary").tap()
+    row = group.locator(".sv-table tbody tr").first
+    row.locator('[data-field$=":Price"] input').tap()
+
+    def extend(key, field):
+        page.keyboard.press("Shift+" + key)
+        cell = row.locator("td[data-sv-cell]").filter(has=page.locator(f'[data-field$=":{field}"]'))
+        expect(cell).to_be_focused()
+        # Focus can be entirely behind the pinned column or partly off the right edge.
+        assert cell.evaluate("""td => {
+            const box = td.getBoundingClientRect();
+            return [box.left + 2, box.right - 2].every(x =>
+                td.contains(document.elementFromPoint(x, box.top + box.height / 2)));
+        }"""), field
+
+    for field in ("Quantity", "City", "Floor", "Site"):
+        extend("ArrowRight", field)
+    for field in ("Floor", "City"):
+        extend("ArrowLeft", field)
+    expect(row.locator("[data-sv-selected]")).to_have_count(3)
+    page.keyboard.press("Control+c")
+    expect(group.locator(".sv-selection")).to_have_text("Copied")
+    assert page.evaluate("navigator.clipboard.readText()") == "10\t1\tTokyo"
+    for field in ("Quantity", "Price", "Id"):
+        extend("ArrowLeft", field)
+    expect(row.locator("[data-sv-selected]")).to_have_count(2)
+    for field in ("Price", "Quantity"):
+        extend("ArrowRight", field)
+    paste_cells(page, "11\t2")
+    expect(row.locator('[data-field$=":Price"] input')).to_have_value("11")
+    expect(row.locator('[data-field$=":Quantity"] input')).to_have_value("2")
+    expect(row.locator('[data-field$=":City"] input')).to_have_value("Tokyo")
+    expect(group.locator("#order-total")).to_have_text("62")
+    group.locator(".sv-reset").tap()
+    expect(group.locator("#order-total")).to_have_text("50")
+    page.context.clear_permissions()
+
+
 def check_editor_touch(browser, base, *, components=False):
     touch = browser.new_page(has_touch=True, viewport={"width": 390, "height": 844}, is_mobile=True)
     try:
@@ -893,6 +938,7 @@ def check_editor_touch(browser, base, *, components=False):
         expect(groups.first).to_have_attribute("aria-expanded", "false")
         group.locator(".sv-clear-grid").tap()
         expect(groups).to_have_count(0)
+        check_pinned_selection(touch, group)
         fits(touch)
         touch.locator(".lab-picker").select_option("grid")
         nested = touch.locator("#nested-grid")

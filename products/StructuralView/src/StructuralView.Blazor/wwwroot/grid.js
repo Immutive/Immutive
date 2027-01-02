@@ -21,6 +21,26 @@ function extent(text) {
 }
 
 const instances = new WeakMap();
+
+// Native focus can leave a selected cell clipped or covered by the sticky column.
+// Scroll only this table, keeping vertical focus movement up to the browser.
+function revealColumn(cell) {
+    const viewport = cell.closest('.sv-scroll, .grid-scroll');
+    if (!viewport || viewport.scrollWidth <= viewport.clientWidth) return;
+    let left = viewport.getBoundingClientRect().left + viewport.clientLeft;
+    let right = left + viewport.clientWidth;
+    const pinned = cell.parentElement.querySelector(':scope > .sv-pinned');
+    if (pinned && pinned.cellIndex < cell.cellIndex && getComputedStyle(pinned).position === 'sticky') {
+        const width = pinned.getBoundingClientRect().width;
+        if (getComputedStyle(pinned).direction === 'rtl') right -= width;
+        else left += width;
+    }
+    const box = cell.getBoundingClientRect();
+    if (right <= left || (box.left <= left && box.right >= right)) return;
+    if (box.left < left) viewport.scrollLeft += Math.floor(box.left - left);
+    else if (box.right > right) viewport.scrollLeft += Math.ceil(box.right - right);
+}
+
 export function attach(root, receiver) {
     instances.get(root)?.();
     const controller = new AbortController();
@@ -140,7 +160,11 @@ export function attach(root, receiver) {
         const [r,c] = current.end;
         const next = current.rows[r+delta[0]]?.[c+delta[1]];
         e.preventDefault();
-        if (next) { select(next, e.shiftKey); next.focus(); }
+        if (next) {
+            select(next, e.shiftKey);
+            next.focus();
+            revealColumn(next);
+        }
     });
     async function transfer(e) {
         const s = current;

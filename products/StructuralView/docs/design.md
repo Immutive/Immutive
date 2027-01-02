@@ -394,7 +394,9 @@ Review lists visible fields that differ under schema comparison and structural r
 
 In [the shipment editor](../site/Playground/GeneratedEditorDemo.razor), choose Review and download the draft HTML report. It includes the same fields and row operations across pages, in the current language and numeric culture, before display rounding. Download requires a nonempty review, valid inputs, no locked changes and copy access to every listed field and row operation. The report does not save or approve the draft.
 
-Drag across inputs or hold Shift and use the arrow keys. Press Ctrl+C, click the top-left destination and press Ctrl+V. For a multi-cell destination, paste the source once starting at the top left, regardless of the selection size. Escape clears the selection. The whole paste fails if it exceeds the current page or includes invalid values or protected cells. Select again after sorting or filtering.
+Drag across inputs or hold Shift and use the arrow keys. When an arrow key moves the selection beyond the table viewport or behind a pinned column, the table scrolls horizontally. If the pinned column and the selected cell cannot fit side by side, narrow or unpin the column.
+
+Press Ctrl+C, click the top-left destination and press Ctrl+V. For a multi-cell destination, paste the source once starting at the top left, regardless of the selection size. Escape clears the selection. The whole paste fails if it exceeds the current page or includes invalid values or protected cells. Select again after sorting or filtering.
 
 Use Copy or paste a range to select the first and last visible rows (one-based) and columns. Keys and computed columns are excluded. Custom inputs share the same conversion and access rules. Reselect if the session changes while reading the clipboard. Browser clipboard permission is required. Attach validation results with the field’s Problem method to navigate to an input across tabs. Counts distinguish errors from changes.
 
