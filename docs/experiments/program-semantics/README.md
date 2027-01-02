@@ -367,6 +367,20 @@ Console.WriteLine($"{attempt.NoRead} {attempt.Witness?.ReceiverType:X8}");
 
 This prints `Refuted` and the selected TypeDef token for `Invoice`. A virtual call may select a different body. Reuse the index for other summaries of the same snapshot. Check `receivers.Work` for preparation cost and `receivers.Reason` for an incomplete preparation. [Scope and reuse in Japanese](heap.ja.md#直接入口の受け手を画像単位で準備する)
 
+### Ask what suffices for the first access
+
+For `C.Count` above, find the parameter that must hold a non-null array for the length read.
+
+```csharp
+var entry = session.AnalyzeEntryAccess(Id("C", "Count"), new(8));
+if (entry.Required is { } access)
+    Console.WriteLine($"{entry.UnderCondition} {access.Condition} {access.Parameter} {access.Site.Access}");
+else
+    Console.WriteLine(entry.Reason);
+```
+
+The result is `Proved NonNullArray 0 Read`. Every valid direct entry with a non-null array at parameter zero first reads its length. The implication alone leaves existence open. Use `CheckFirstAccess` to try a concrete input. If you have an existing summary, `count.AnalyzeEntryAccess()` asks the same conditional question. [Premises, witnesses and budget in Japanese](heap.ja.md#入力の存在とは別に最初の操作を保証する)
+
 ### Inspect CIL stored in a ReadyToRun image
 
 Keep the original bytes. The default session rejects these images. To ask about the CIL alone, use a `StoredILSession`. The following entry is specific to the [pinned HTTP image](checks/StoredILChecks.cs).
