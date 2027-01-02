@@ -206,6 +206,7 @@ public abstract class Base { public abstract int M(); }
 public sealed class Zero : Base { public override int M() => 0; }
 public sealed class Reader : Base { public int X; public override int M() => X; }
 public sealed class Writer : Base { public int X; public override int M() => ++X; }
+public sealed class Relay(Base target) : Base { public override int M() => target.M(); }
 public static class C { public static int Select(Base b) => b.M(); }
 ```
 
@@ -252,6 +253,26 @@ Console.WriteLine($"{condition.NoReadWhenCovered} {condition.NoWriteWhenCovered}
 After the execution assumptions, the program prints `Proved Proved Unknown`. The caller's own instructions and the prefix before the first unresolved transfer are free of writes. The whole execution remains open. The next line reads `Unknown Proved`. If the bodies of Zero and Reader cover every invocation, we can rule out writes even though we cannot rule out reads. Adding Writer makes the second answer unknown as well.
 
 A `Complete` summary may still list unresolved transfers in `Gaps`. Check coverage separately. The condition stays in `RequiredTargets` and the original result remains unchanged. Budget exhaustion yields `Unknown` with a `Reason`. For a body-only query use `AnalyzeLocalStorageEffects` from the outset. This changes where the prefix can end. [Scope and checks in Japanese](heap.ja.md#未解決の呼出しを残して作用を調べる)
+
+To find which calls still need a contract, extend the example with partial coverage through Relay.
+
+```csharp
+var relay = session.AnalyzeStorageEffects(Id("Relay", "M"));
+var inner = relay.Gaps.Single();
+var graph = new Dictionary<StorageGap, ImmutableArray<StorageEffectSummary>>
+{
+    [gap] = [zero, relay]
+};
+var partial = call.ComposeTargets(graph);
+Console.WriteLine($"{partial.RemainingGaps.Length} {partial.NoWriteWhenCovered} {partial.NoWriteAssumingNoRemainingWrites}");
+graph[inner] = [reader, relay];
+var linked = call.ComposeTargets(graph);
+Console.WriteLine($"{linked.RemainingGaps.Length} {linked.NoWriteWhenCovered} {linked.NoWrite}");
+```
+
+The first line, `1 Unknown Proved`, leaves a transfer inside Relay open. In addition to coverage, ruling out writes requires a no-write contract there. The next line, `0 Proved Unknown`, rules out writes if Reader and Relay cover every inner invocation as well. Termination and actual coverage remain unverified. The previous answer is unchanged.
+
+`AssumingTargets` requires a single layer for every position. `ComposeTargets` follows a partial mapping within one image and consumes only reached entries. Use full site equality for keys. Omitted sites stay open. Empty candidate sets at visited sites are rejected. With a tight budget, check `Complete` before inspecting sites and alternatives. [Conditions and checks in Japanese](heap.ja.md#転送の条件を部分的に合成する)
 
 ## Select a method by signature
 
