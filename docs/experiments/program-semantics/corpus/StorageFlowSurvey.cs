@@ -10,10 +10,11 @@ internal static class StorageFlowSurvey
             .Concat(StorageHoldout.Images(sdk))
             .Concat(StorageHoldout.Families(Path.GetFullPath(Path.Combine(sdk, "..", ".."))));
 
-    internal static void Report(byte[] math, string sdk, bool trace)
+    internal static void Report(byte[] math, string sdk, bool trace, bool prepare)
     {
         const string key = "group\timage\ttoken\tlimit\twork\textra\treason\t";
-        Console.WriteLine(key + (trace ? "prior\tproperty\tfield\tpath" : "read\twrite"));
+        Console.WriteLine(key + (trace ? "prior\tproperty\tfield\tpath" : "read\twrite") +
+            (prepare ? "\tkind\treceiver\tpreparation" : ""));
         foreach (var (group, image, bytes) in Images(math, sdk))
         {
             using var pe = new PEReader(new MemoryStream(bytes, writable: false));
@@ -25,6 +26,17 @@ internal static class StorageFlowSurvey
             {
                 var session = stored ? null : new AnalysisSession(implementation: bytes);
                 var cil = stored ? new StoredILSession(bytes) : null;
+                StorageReceiverIndex? index = null;
+                if (prepare)
+                {
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    long allocated = GC.GetAllocatedBytesForCurrentThread();
+                    index = stored ? cil!.PrepareStorageReceivers() : session!.PrepareStorageReceivers();
+                    allocated = GC.GetAllocatedBytesForCurrentThread() - allocated;
+                    watch.Stop();
+                    if (!index.Complete || index.Work < 1) throw new InvalidDataException(index.Reason);
+                    Console.Error.WriteLine($"index\t{group}\t{image}\t{limit}\t{index.Work}\t{allocated}\t{watch.Elapsed.TotalMilliseconds:F4}");
+                }
                 foreach (int id in tokens)
                 {
                     var s = stored ? cil!.AnalyzeLocalStorageEffects(id, new(limit)) :
@@ -34,7 +46,7 @@ internal static class StorageFlowSurvey
                     string prefix = $"{group}\t{image}\t{id:X8}\t{limit}\t{s.Work}";
                     if (trace)
                     {
-                        Trace(prefix, s, limit);
+                        Trace(prefix, s, limit, index);
                         continue;
                     }
                     var flow = s.Complete ? s.AnalyzeBodyFlow(new(limit - (int)s.Work)) : null;
@@ -58,12 +70,19 @@ internal static class StorageFlowSurvey
         }
     }
 
-    private static void Trace(string prefix, StorageEffectSummary s, int limit)
+    private static void Trace(string prefix, StorageEffectSummary s, int limit, StorageReceiverIndex? index)
     {
         var remaining = new AnalysisOptions(limit - (int)s.Work);
         var old = s.Complete ? s.CheckFirstAccess(remaining).Witness : null;
-        var result = s.Complete ? s.CheckFirstAccessAcrossCalls(remaining) : null;
+        var original = s.Complete ? s.CheckFirstAccessAcrossCalls(remaining) : null;
+        var result = index != null && s.Complete ? index.CheckFirstAccessAcrossCalls(s, remaining) : original;
         var hit = result?.Witness;
+        if (index != null && original?.Witness is { } prior &&
+            (hit == null || prior.Site != hit.Site || prior.Receiver != hit.Receiver ||
+             prior.FieldToken != hit.FieldToken || prior.ElementIndex != hit.ElementIndex ||
+             prior.ArrayParameter != hit.ArrayParameter || !prior.Arguments.SequenceEqual(hit.Arguments) ||
+             !hit.Path.SequenceEqual(prior.Path) || original.Work != result!.Work))
+            throw new InvalidDataException("Changed trace after preparation");
         string reason = s.Reason ?? result?.Reason ?? "found";
         long extra = result?.Work ?? 0;
         if ((s.Work + extra > limit) != (reason == "Work limit") ||
@@ -86,7 +105,8 @@ internal static class StorageFlowSurvey
             property = hit.Site.Access == StorageAccess.Read ? "read" : "write";
             path = string.Join(",", hit.Path.Select(p => $"{p.MethodToken:X8}:{p.Offset}"));
         }
-        Console.WriteLine($"{prefix}\t{extra}\t{reason}\t{(old == null ? 0 : 1)}\t{property}\t{hit?.FieldToken:X8}\t{path}");
+        string suffix = index == null ? "" : $"\t{hit?.Receiver?.Kind}\t{hit?.ReceiverType:X8}\t{index.Work}";
+        Console.WriteLine($"{prefix}\t{extra}\t{reason}\t{(old == null ? 0 : 1)}\t{property}\t{hit?.FieldToken:X8}\t{path}{suffix}");
     }
 
     private static string Describe(StorageReturnCondition fact, HashSet<StorageGap> calls)

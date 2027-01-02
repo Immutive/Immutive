@@ -52,11 +52,12 @@ public sealed class StorageTraceCheck
     public StorageInstruction? StoppedAt { get; }
     public long Work { get; }
 
-    internal StorageTraceCheck(StorageEffectSummary subject, AnalysisOptions options, CancellationToken token)
+    internal StorageTraceCheck(StorageEffectSummary subject, AnalysisOptions options, CancellationToken token,
+        StorageReceiverIndex? receivers = null)
     {
         Subject = subject;
         var result = IlModule.FindAccess(subject, options, token, follow: true,
-            static (id, pc) => new StorageInstruction(id, pc));
+            static (id, pc) => new StorageInstruction(id, pc), receivers);
         Work = result.Work;
         Reason = result.Reason;
         StoppedAt = result.StoppedAt;
@@ -71,7 +72,7 @@ internal sealed partial class IlModule
 {
     internal static (StoragePrefix<T>? Hit, long Work, string? Reason, StorageInstruction? StoppedAt) FindAccess<T>(
         StorageEffectSummary subject, AnalysisOptions options, CancellationToken token,
-        bool follow, Func<int, int, T> position)
+        bool follow, Func<int, int, T> position, StorageReceiverIndex? receivers = null)
     {
         var budget = new AnalysisBudget(options, token);
         StorageInstruction? stopped = null;
@@ -83,7 +84,7 @@ internal sealed partial class IlModule
                 throw new Unsupported("No explicit access in this activation");
             if (follow && subject.NoRead == Verdict.Proved && subject.NoWrite == Verdict.Proved)
                 throw new Unsupported("No explicit access in this execution");
-            var hit = FirstAccess(subject, budget, follow, position, ref stopped);
+            var hit = FirstAccess(subject, budget, follow, position, ref stopped, receivers);
             budget.Charge(0);
             return (hit, budget.Work, null, null);
         }

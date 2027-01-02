@@ -89,7 +89,7 @@ internal sealed partial class IlModule
     private enum PrefixValue { Other, This, Zero, Vector }
 
     private static StoragePrefix<T> FirstAccess<T>(StorageEffectSummary subject, AnalysisBudget budget,
-        bool follow, Func<int, int, T> position, ref StorageInstruction? stopped)
+        bool follow, Func<int, int, T> position, ref StorageInstruction? stopped, StorageReceiverIndex? receivers)
     {
         using var pe = new PEReader(subject.Image);
         var md = pe.GetMetadataReader();
@@ -98,7 +98,12 @@ internal sealed partial class IlModule
         bool instance = !method.Attributes.HasFlag(MethodAttributes.Static);
         if (method.Attributes.HasFlag(MethodAttributes.SpecialName) || method.GetGenericParameters().Count != 0)
             throw new Unsupported("Unsupported direct-entry method");
-        var receiver = EntryReceiver(md, owner, instance, budget);
+        // Change only the concrete input. The executing MethodDef and the
+        // declaring type of its fields stay fixed, even under an override.
+        var choice = receivers?.Lookup(subject, owner);
+        TypeDefinitionHandle exact = instance && choice is { Kind: StorageReceiverKind.ExactObject } derived
+            ? (TypeDefinitionHandle)MetadataTokens.EntityHandle(derived.TypeToken) : owner;
+        var receiver = EntryReceiver(md, exact, instance, budget, choice?.Kind == StorageReceiverKind.LocalAddress);
 
         var signature = md.GetBlobReader(method.Signature);
         if (signature.ReadSignatureHeader().RawValue != (instance ? 0x20 : 0))
@@ -257,18 +262,15 @@ internal sealed partial class IlModule
     }
 
     private static StorageReceiver? EntryReceiver(MetadataReader md, TypeDefinitionHandle owner,
-        bool instance, AnalysisBudget budget)
+        bool instance, AnalysisBudget budget, bool preparedValueType)
     {
-        static bool Ordinary(TypeDefinition t) => t.GetGenericParameters().Count == 0 &&
-            (t.Attributes & (TypeAttributes.Interface | TypeAttributes.Import | TypeAttributes.ExplicitLayout)) == 0;
-
         var type = md.GetTypeDefinition(owner);
-        if (!Ordinary(type) || instance && type.Attributes.HasFlag(TypeAttributes.Abstract))
+        if (!OrdinaryReceiverType(type) || instance && type.Attributes.HasFlag(TypeAttributes.Abstract))
             throw new Unsupported("Unsupported direct-entry declaring type");
 
         var parent = type.BaseType;
         var kind = StorageReceiverKind.ExactObject;
-        if (HeapReader.Platform(md, parent, "ValueType"))
+        if (preparedValueType || HeapReader.Platform(md, parent, "ValueType"))
         {
             var attributes = type.GetCustomAttributes();
             budget.Charge(attributes.Count);
@@ -287,7 +289,7 @@ internal sealed partial class IlModule
                 budget.Charge();
                 if (--remaining == 0) throw new Unsupported("Cyclic direct-entry ancestry");
                 var ancestor = md.GetTypeDefinition((TypeDefinitionHandle)parent);
-                if (!Ordinary(ancestor)) throw new Unsupported("Unsupported direct-entry ancestor");
+                if (!OrdinaryReceiverType(ancestor)) throw new Unsupported("Unsupported direct-entry ancestor");
                 parent = ancestor.BaseType;
             }
             if (!HeapReader.StorageRoot(md, parent))

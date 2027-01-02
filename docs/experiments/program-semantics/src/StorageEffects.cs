@@ -49,9 +49,11 @@ public sealed class StorageEffectSummary : ISemanticSummary
     // Share the immutable bytes for exact comparisons between snapshots.
     // Do not retain the module's cache or the caller's mutable array.
     internal ImmutableArray<byte> Image { get; }
+    internal StorageSnapshot? StorageIdentity { get; }
     private readonly ImmutableArray<StorageGap> gaps;
     private readonly ImmutableArray<StorageSite> sites;
     private readonly AnalysisOptions options = AnalysisOptions.Offline;
+    internal AnalysisOptions SearchOptions => options;
     /// <summary>Unresolved transfers from the entire known closure. Available only when Complete.</summary>
     public ImmutableArray<StorageGap> Gaps => Complete ? gaps : throw new InvalidOperationException(Reason);
     /// <summary>Possible local effects throughout that closure. Available only when Complete.</summary>
@@ -103,12 +105,14 @@ public sealed class StorageEffectSummary : ISemanticSummary
     internal StorageEffectSummary(int token, string version, string reason, long work, StorageCodeModel model) =>
         (Method, DefinitionToken, Version, Reason, Work, CodeModel) = (Key(token), token, version, reason, work, model);
 
-    internal StorageEffectSummary(int token, string version, ImmutableArray<byte> image, Dictionary<int, StorageBody> bodies,
+    internal StorageEffectSummary(int token, string version, ImmutableArray<byte> image, StorageSnapshot snapshot,
+        Dictionary<int, StorageBody> bodies,
         StorageTraversal traversal, int reused, AnalysisBudget budget, AnalysisOptions options, StorageCodeModel model)
     {
         CodeModel = model;
         this.options = options;
         Image = image;
+        StorageIdentity = snapshot;
         Method = Key(token);
         DefinitionToken = token;
         Version = version;
@@ -311,6 +315,12 @@ public sealed partial class AnalysisSession
     /// those shared with sessions updated with byte-identical primary IL.</summary>
     public int RetainedStorageBodies => module?.StorageBodyCount ?? 0;
 
+    /// <summary>Prepare candidate direct-entry receivers once for the current
+    /// implementation image. No method bodies or runtime targets are loaded.</summary>
+    public StorageReceiverIndex PrepareStorageReceivers(AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        new(StorageImage, options ?? this.options, cancellationToken);
+
     /// <summary>Query an image-local MethodDef without translating its values.
     /// This IL-only observation assumes prior successful initialization of the
     /// entire environment. Unknown callees retain both possible effects.</summary>
@@ -335,8 +345,10 @@ public sealed partial class AnalysisSession
         CancellationToken cancellationToken = default) =>
         QueryStorage(definitionToken, options ?? this.options, cancellationToken, StorageTraversal.Local);
 
+    private StorageQuery StorageImage =>
+        new(source == null ? module : null, moduleError, implementationVersion, StorageCodeModel.ImplementationIL);
+
     private StorageEffectSummary QueryStorage(int definitionToken, AnalysisOptions options,
         CancellationToken cancellationToken, StorageTraversal traversal) =>
-        new StorageQuery(source == null ? module : null, moduleError, implementationVersion, StorageCodeModel.ImplementationIL)
-            .Analyze(definitionToken, options, cancellationToken, traversal);
+        StorageImage.Analyze(definitionToken, options, cancellationToken, traversal);
 }
