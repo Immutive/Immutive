@@ -55,13 +55,14 @@ def write_archive(site, releases):
         home = rel + locale
         other = rel + ("reports/" if ja else "ja/reports/")
         title = "パッケージ別の品質評価報告書" if ja else "Package quality reports"
+        digest_title = "release.json の SHA-256" if ja else "SHA-256 of release.json"
         note = ("パッケージ名を選ぶと、その版の検査記録への固定リンクを共有できます。"
                 "公開済みの版でも JSON の candidate は配布前の検査時点を示します。"
-                "版、コミット、SHA-256 は各版の release.json で照合できます。"
+                "版、コミット、各 .nupkg の SHA-256 は release.json で照合できます。"
                 "製品の公開記録は、未確認の検査の合格や再実行を示すものではありません。" if ja else
                 "Select a package name to share a link to that version’s checks. "
                 "The candidate label in the JSON refers to checks before distribution, even for published versions. "
-                "Verify the version, commit and SHA-256 against release.json. "
+                "Verify the version, commit and SHA-256 of each .nupkg against release.json. "
                 "A product release run does not show that unverified checks passed or ran again.")
         if not any(releases.values()):
             note = "この一覧では旧版の検査記録を参照できます。" if ja else "This index includes the archived report."
@@ -87,6 +88,9 @@ def write_archive(site, releases):
                     guide = f'{REPO}/blob/{row["commit"]}/assurance/README{".ja" if ja else ""}.md'
                     body.append(f'<p>{link(run, "製品の公開記録" if ja else "Release run")} · '
                                 f'{link(guide, "候補報告の再現手順" if ja else "Reproduce candidate reports")}</p>')
+                    body.append(f'<div class="prose"><details><summary>{digest_title}</summary>'
+                                f'<textarea readonly cols="32" rows="2" aria-label="{name} {version} · {digest_title}">'
+                                f'{row["release_sha256"]}</textarea></details></div>')
                 else:
                     body.append("<p>この版の公開記録との対応は未確認です。</p>" if ja else
                                 "<p>The release run for this version is unverified.</p>")
