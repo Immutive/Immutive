@@ -381,6 +381,45 @@ else
 
 The result is `Proved NonNullArray 0 Read`. Every valid direct entry with a non-null array at parameter zero first reads its length. The implication alone leaves existence open. Use `CheckFirstAccess` to try a concrete input. If you have an existing summary, `count.AnalyzeEntryAccess()` asks the same conditional question. [Premises, witnesses and budget in Japanese](heap.ja.md#入力の存在とは別に最初の操作を保証する)
 
+### Find a candidate on a generic type
+
+Add these types to `Input.dll`. The overload taking a long writes to a field. The one taking an int only reads it.
+
+```csharp
+public sealed class Shelf<T>(T item)
+{
+    private T value = item;
+    public T Pick(int index) => value;
+    public T Pick(long index) => value = default!;
+}
+public static class Catalog
+{
+    public static string First(Shelf<string> shelf) => shelf.Pick(0);
+}
+```
+
+Use the same session to ask which declaration matches the call in `First`.
+
+```csharp
+var firstItem = session.AnalyzeStorageEffects(Id("Catalog", "First"));
+var position = firstItem.Gaps.Single();
+var lookup = firstItem.FindLocalTarget(position);
+if (lookup.CandidateToken is int token)
+{
+    var pick = session.AnalyzeStorageEffects(token);
+    var result = firstItem.AssumingTargets(
+        new Dictionary<StorageGap, ImmutableArray<StorageEffectSummary>>
+        {
+            [position] = [pick]
+        });
+    Console.WriteLine($"{result.NoWrite} {result.NoWriteWhenCovered}");
+}
+else
+    Console.WriteLine(lookup.Reason);
+```
+
+The output is `Unknown Proved`. The declaration matches `Pick(int)`. The no-write guarantee needs that body to cover every visit under the stated execution assumptions. Binding, type constraints and reachability are still open. For arbitrary inputs, check `firstItem.Complete` before using `Gaps` and select the exact site. A missing candidate leaves the transfer unresolved. [Matching rules and limits in Japanese](heap.ja.md#総称型の宣言から合成の候補を求める)
+
 ### Inspect CIL stored in a ReadyToRun image
 
 Keep the original bytes. The default session rejects these images. To ask about the CIL alone, use a `StoredILSession`. The following entry is specific to the [pinned HTTP image](checks/StoredILChecks.cs).

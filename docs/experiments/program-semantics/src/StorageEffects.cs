@@ -108,6 +108,13 @@ public sealed class StorageEffectSummary : ISemanticSummary
         CancellationToken cancellationToken = default) =>
         new(this, options ?? this.options, cancellationToken);
 
+    /// <summary>Look for one matching local declaration at an ExternalCall
+    /// of this summary. A match is a candidate for conditional composition.
+    /// Binding and coverage at every visit remain open.</summary>
+    public StorageTargetLookup FindLocalTarget(StorageGap gap, AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        new(this, gap, options ?? this.options, cancellationToken);
+
     internal static string Key(int token) => $"MethodDef 0x{token:X8}";
 
     internal StorageEffectSummary(int token, string version, string reason, long work, StorageCodeModel model) =>

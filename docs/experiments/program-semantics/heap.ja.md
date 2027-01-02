@@ -1183,3 +1183,21 @@ DOTNET_TieredCompilation=0 dotnet run -c Release --project bench -- heap
 - 接頭辞が k 命令なら、既存の画像・メタデータの検査に加え、時間 O(k)、一時領域は訪れたスタックの最大深さに比例する。命令と最初の照会に課金し、成功時の依存は画像版と MethodDef。引数の個数から配列を確保しない。実装・型引数・外部の束縛・実行前提が変われば結論の再適用には再検査が必要。
 
 [測定条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8306941223)と[直接照会の追試条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8307016128)を分けた。11画像、6,254入口で別の PE 読取りと照合した1,307件のうち、要約経由では総予算256で1,277件、2,000で1,306件、直接照会では8でも1,307件を取得した。この入力群は直接照会の設計時点で既知。前の全体の未確認と重なる795件を既存の反証率・有用率に足していない。
+
+## 総称型の宣言から合成の候補を求める
+
+[使い方](README.ja.md#総称型から呼出し先の候補を探す) ・ [照合](src/StorageTargetLookup.cs) ・ [検査](checks/StorageTargetChecks.cs) ・ [評価条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8307337734) ・ [入力の選定と保留位置の分布](https://github.com/Immutive/Immutive/blob/65be7c0b24ea8a3916cd046eda688aebd9b39227f66143b62ebdbaa3d9a4917c/docs/experiments/program-semantics/corpus/demand-validation.ja.md)。
+
+`summary.FindLocalTarget(gap, options)` は、すべての訪問を覆えるかを調べたい位置について、同一画像から最大1個の MethodDef を提案する。`CandidateToken` があれば、その画像・モデルで改めて本体の要約を求める。`Complete` の範囲は候補の取得まで。入力の存在、型制約の充足、アクセス可能性、ロード時の束縛、実行時の本体選択は証明しない。候補なし・予算超過には `Reason` があり、元の要約は変えない。画像を編集したら以前の候補を流用しない。
+
+### 何を照合するか
+
+1. 信頼された有効な IL、安定した束縛、初期化済みの逐次実行など元の要約の前提を保つ。元の `Gaps` に同じ版・呼出し元・位置・種別・オペランドの ExternalCall があることを確かめる。推移的な要約では呼出し元と入口が異なり得る。元の位置で call、callvirt、newobj とオペランドを読み直す。constrained. が付いた位置や、既に展開可能な直接辺は対象外。
+2. ECMA-335 II.22.25、II.22.29、II.23.2 に従い、MethodSpec は実体化するメソッドの参照と型引数の個数に分ける。MethodDef を直接指す場合はその定義を取る。MemberRef の場合は親の TypeDef、または TypeSpec の GENERICINST の宣言が同じ画像の TypeDef であることを求める。宣言型の型引数の個数を照合し、同じ型に同名で開いた署名のバイト列が完全に一致する定義がちょうど1個ある場合に限る。型の変数 `!0` とメソッドの変数 `!!0` を代入前に区別する。等価な別表現、基底探索、型転送は解決しない。
+3. 両経路でメソッドの型引数の個数を署名と GenericParam の行数に照らす。型引数の中身の検証はしない。通常の管理本体だけが対象。callvirt が仮想メソッドを指すときは保留する。call による基底実装の直接呼出しとは異なる。
+
+### 保証の前提
+
+呼出し位置 g の候補を要約して `AssumingTargets` または `ComposeTargets` に渡す。仮定は「実際の呼出しで g を訪れるたびに、発散や例外前の作用も含むすべての有限接頭辞を候補の要約が覆う」。再帰で実体化が変わっても全訪問で必要。命令から得た作用の上界だけを使い、値や参照先の同一性は導かない。元の転送は ExternalCall のままなので `RequiredTargets` に残る。候補自身の保留位置があれば1層の合成では別の契約が必要。これらを仮定した結論と無条件の `NoWrite`、`NoRead` を分ける。
+
+1か所の所属検査は保留位置数に対し線形。MemberRef の照合は宣言型のメソッド数と名前・署名を比較した長さに応じる。作業上限には見た位置、型やメソッドの実体化、調べた各定義、同名同長の署名比較を課金する。全位置を個別に尋ねると所属検査の合計は位置数の二乗になり得る。名前の長さ、PE の準備やメタデータ参照の時間を直接表す単位ではない。追加の要約と合成は別に課金する。
