@@ -138,6 +138,8 @@ To defer validation while entering a draft, use `BeginEdit(shipment, validation:
 |---|---|---|
 | Change input controls (`?edit=form`) | Enter `1e-` for a price. The incomplete text survives a change of language or controls. | [Generated form](design.md#generate-a-blazor-editor) |
 | Open details from a table (`?edit=address`) | Change the floor in Tokyo · HQ from 2 to 4. The summary stays the same but one change remains. | [Group column](design.md#open-details-from-a-group-column) |
+| Increase a quantity (`?edit=address`) | Enter `1x` for order 7 and press Tab. Add one to order 8 and undo that change. Order 7 keeps `1x`. Correct it to `2147483646` and add one. The button becomes disabled at `2147483647`. | [Order buttons](../site/Playground/GeneratedEditorDemo.razor) |
+| Correct an out-of-range total (`?edit=address`) | Reset the orders. Enter `79228162514264337593543950335` as the price of order 8. Its quantity is 2, so the total reads **Total out of range**. Change the price to `25` to see **60** across both orders. | [Order total](../site/Playground/GeneratedEditorDemo.razor) |
 | Switch the comparison baseline (`?edit=compare`) | A price of 8 matches Standard. It still differs from the saved price of 5. | [Comparison](../site/Playground/ComparisonDemo.razor.cs) |
 | Check stock (`?edit=draft`) | Enable stock checks. Quantity 12 exceeds stock, and 7 allows saving. Simulate an external update to block saving again. | [Async validation](../site/Playground/EditingDemo.razor) |
 | Change insurance and service (`?edit=options`) | Review shows both changes. | [Form setup](../site/Playground/GeneratedEditorDemo.razor) |
