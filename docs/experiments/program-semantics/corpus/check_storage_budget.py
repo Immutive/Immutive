@@ -31,6 +31,17 @@ def score(r, whole, local):
     return "partial" if not proved and r["body"] == "Proved" and local else "other"
 
 
+def classify(a, labels, calls):
+    """Return independently checked absence (whole and direct) for this entry."""
+    whole, local = a["truth"] == "T", a["body-truth"] == "T"
+    if a["group"] != "control":
+        p, q = labels[key(a)], a["property"]
+        local = local_truth(a, p)
+        whole |= any(p[z + q] == "T" for z in ("", "more-", "derived-"))
+        whole |= local and calls[key(a)][q] == "T"
+    return whole, local
+
+
 def measure(baseline, entries, leaves, demand):
     # Check all previous digests, entry selection and exclusion rules first.
     compare(baseline, entries, leaves)
@@ -47,12 +58,7 @@ def measure(baseline, entries, leaves, demand):
         if a["result"] != "Unknown":
             require(all(a[k] == b[k] for k in ("result", "offset", "matched")), (a, b))
 
-        whole, local = a["truth"] == "T", a["body-truth"] == "T"
-        if g != "control":
-            p = labels[key(a)]
-            local = local_truth(a, p)
-            whole |= any(p[z + q] == "T" for z in ("", "more-", "derived-"))
-            whole |= local and calls[key(a)][q] == "T"
+        whole, local = classify(a, labels, calls)
         old, new = score(a, whole, local), score(b, whole, local)
         if old != new:
             require(old == "other" and cuts > 0 and new in ("partial", "refuted", "unchecked"), (a, b))

@@ -56,14 +56,25 @@ internal static class StorageEntries
     {
         unsupported = null;
         if (StorageOracle.Label(pe, md, handle).Rule != "input-unknown")
-            return Skip("retained");
+            return new(null, null, null, null, "retained");
         var method = md.GetMethodDefinition(handle);
+        var (admitted, rule) = Input(md, method, concrete);
+        if (!admitted) return new(null, null, null, null, rule);
+        var body = pe.GetMethodBody(method.RelativeVirtualAddress);
+        return Absent(body.GetILReader(), "entry-" + rule, out unsupported, localAddresses: !concrete.IsNil);
+    }
+
+    // Admissibility is independent of the instruction decoder and the
+    // property being checked. This does not establish application reachability.
+    internal static (bool Admitted, string Rule) Input(MetadataReader md, MethodDefinition method,
+        TypeDefinitionHandle concrete = default)
+    {
         var owner = md.GetTypeDefinition(method.GetDeclaringType());
         var types = owner.GetGenericParameters();
         var methods = method.GetGenericParameters();
-        if (!CanClose(md, types) || !CanClose(md, methods)) return Skip("constraint");
+        if (!CanClose(md, types) || !CanClose(md, methods)) return (false, "constraint");
         if ((owner.Attributes & (TypeAttributes.Import | TypeAttributes.Interface | TypeAttributes.ExplicitLayout)) != 0)
-            return Skip("owner");
+            return (false, "owner");
 
         bool instance = !method.Attributes.HasFlag(MethodAttributes.Static);
         string rule = "static";
@@ -76,9 +87,9 @@ internal static class StorageEntries
         }
         else if (instance)
         {
-            if (owner.Attributes.HasFlag(TypeAttributes.Abstract)) return Skip("abstract");
+            if (owner.Attributes.HasFlag(TypeAttributes.Abstract)) return (false, "abstract");
             rule = Receiver(md, owner);
-            if (rule == "base") return Skip(rule);
+            if (rule == "base") return (false, rule);
         }
 
         var reader = md.GetBlobReader(method.Signature);
@@ -86,14 +97,8 @@ internal static class StorageEntries
         var sig = decoder.DecodeMethodSignature(ref reader);
         if (reader.RemainingBytes != 0 || sig.Header.RawValue != ((instance ? 0x20 : 0) | (methods.Count > 0 ? 0x10 : 0)) ||
             sig.GenericParameterCount != methods.Count || !sig.ReturnType || !sig.ParameterTypes.All(x => x))
-            return Skip("signature");
-
-        // An admissible receiver and arguments are enough for nonemptiness.
-        // No execution of this particular input is used to justify absence.
-        var body = pe.GetMethodBody(method.RelativeVirtualAddress);
-        return Absent(body.GetILReader(), "entry-" + rule, out unsupported, localAddresses: !concrete.IsNil);
-
-        static StorageTruth Skip(string reason) => new(null, null, null, null, reason);
+            return (false, "signature");
+        return (true, rule);
     }
 
     private static StorageTruth Absent(BlobReader il, string rule, out ILOpCode? unsupported, bool localAddresses)
