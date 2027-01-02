@@ -18,7 +18,7 @@
 
 `[GenerateInvariantFactory]` を指定すると、生成エディターは `Create` で再構築します。下書きの検証を無効にした場合も警告を承認した場合も、不変条件は必須です。構築できない場合は `TryBuild` が返す `InvariantException` を確認します。
 
-[1.2.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.Editing-1.2.0)
+[1.3.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.Editing-1.3.0)
 
 ## 前回からの編集項目を調べる
 
@@ -37,7 +37,7 @@ bool onlyFee = edit.GetSingleChangedFieldId(before) == fee.Id;
 
 ## 元の行位置を再利用する
 
-利用側は引き続き `edit.Fields.Items.ByKey(7)` を呼びます。Core と Editing を 1.2.0 にそろえ、C# 14 でビルドすると、生成器が対象の表に自動で `EditScope.IndexedRows` を選びます。Immutive.Optimize の導入も Immutive.Immutability の `[Immutable]` 属性も不要です。配布済みの StructuralView 1.1.0 では通常の検索を使います。
+利用側は引き続き `edit.Fields.Items.ByKey(7)` を呼びます。Core と Editing を 1.3.0 にそろえ、C# 14 でビルドすると、生成器が対象の表に自動で `EditScope.IndexedRows` を選びます。Immutive.Optimize の導入も Immutive.Immutability の `[Immutable]` 属性も不要です。配布済みの StructuralView 1.1.0 では通常の検索を使います。
 
 生成器は、再帰しないルートモデル直下の `ImmutableArray<T>` について、行の型とキーを確認します。元のスナップショットは変更しないでください。行はモデルと同じアセンブリに宣言し、基底レコードや `partial` を使わない位置指定の `sealed record class` にします。キーは `[property: StructureSchemaKey]` を付けた位置指定の `int` で、コンパイラーが生成した getter を使います。ほかの一覧には `EditScope.Rows` を使います。
 

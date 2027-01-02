@@ -2,6 +2,12 @@
 
 [English](compatibility.md) ・ [ガイド一覧](README.ja.md)
 
+**1.2.0 から 1.3.0 に更新する場合**　使用中の StructuralView の参照を 1.3.0 にそろえ、モデルとアプリを再ビルドします。Core は単独で利用できます。Validation、Editing と各 UI には [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) 以上が必要です。
+
+従来の単一選択も使えます。表の表示後に `view.FilterAny(site, ["East", "West"])` を呼ぶと、どちらかの拠点に該当する行を抽出します。適用中の条件を表示・保存する場合は先に `view.FilterValues(site)` を調べ、空の一覧なら `view.FilterText(site)` を確認します。`FilterAny` に空の一覧を渡すと列の条件を解除します。
+
+Blazor では列メニューのチェックボックスで複数の値を選べます。アプリから描画後に[表示設定の保存と復元](grid-layout.ja.md)ができます。保存する条件は利用者と表ごとに保護し、復元時には戻り値で適用できなかった設定を確認します。自動保存は行いません。WinForms と WPF ではアプリから渡した複数選択の件数表示と解除ができます。
+
 **1.1.0 から 1.2.0 に更新する場合**　使用中の StructuralView パッケージを 1.2.0 にそろえ、モデルとアプリを一緒に再ビルドします。生成されたエディターが Editing の新しい API を呼ぶためです。Core は単独で使えます。Validation、Editing、各 UI では引き続き [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) 以上が必要です。
 
 `ByKey` の呼び出しはそのまま使えます。整数キーを持つ不変の表で条件を満たすと、生成器が元の行位置を再利用します。編集元は不変に保ってください。[対象の表と無効にする方法](../src/StructuralView.Editing/README.ja.md)を確認できます。下書きに目印を付けると、1 回だけ編集した項目を特定できます。`GetSingleChangedFieldId` が `null` を返したら通常どおり再計算します。保存前には毎回検証してください。

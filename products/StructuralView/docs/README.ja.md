@@ -6,7 +6,7 @@
 
 モデルのどこが変わったか、一目でわかる。注文の変更前後を一度比較するだけで、日英のレポートを作れます。
 
-- [属性で試す · v1.2.0](quick-start.ja.md)
+- [属性で試す · v1.3.0](quick-start.ja.md)
 - [構築済みのモデルを検証する](editing.ja.md#構築済みのモデルを検証する)
 - [下書きを編集・検証する](editing.ja.md)
 
@@ -30,7 +30,7 @@ API 名で探す · [コア](public-types.ja.md) · [検証・編集・UI](editi
 
 - **差分**　[並べ替えた要素を照合する](keys.ja.md) → [比較範囲を決める](selection.ja.md)
 - **帳票**　[表示名と言語を決める](display-defaults.ja.md) → [表に出力する](rendering.ja.md)
-- **設定の復元**　[保存した選択を戻す](restart.ja.md) → [定義の変更に対応する](stable-ids.ja.md)
+- **設定の復元**　[保存した選択を戻す](restart.ja.md) → [定義の変更に対応する](stable-ids.ja.md・ [Blazor の列配置と条件](grid-layout.ja.md) |
 - **既存クラス**　[属性のない型を使う](views.ja.md#属性が一つもないモデルを使う) → [型ごとの規則を決める](type-rules.ja.md)
 
 | 目的 | 最初に読むページ |

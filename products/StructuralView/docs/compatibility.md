@@ -2,6 +2,12 @@
 
 [日本語](compatibility.ja.md) · [All guides](README.md)
 
+**Upgrading from 1.2.0 to 1.3.0** — Align the StructuralView references you use at 1.3.0 and rebuild your model and app. Core still works independently. Validation, Editing and the UI adapters require [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) or later.
+
+Single-value filters still work. After projecting the grid, call `view.FilterAny(site, ["East", "West"])` to match either site. If you display or store active conditions, read `view.FilterValues(site)` first. An empty list means you should check `view.FilterText(site)`. Pass an empty list to `FilterAny` to clear that column.
+
+Blazor adds checkboxes to the column menu and lets the host [save and restore the layout](grid-layout.md) after rendering. Protect stored conditions per user and grid. Check the returned list of skipped settings after restoring. No settings are stored automatically. WinForms and WPF show and clear a host-supplied selection.
+
 **Upgrading from 1.1.0 to 1.2.0** — Align the StructuralView packages you use at 1.2.0. Rebuild the model and application together so that generated editors can call the new Editing API. Core works on its own. Validation, Editing and the UI adapters still require [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) or later.
 
 Keep using `ByKey`. The generator can reuse original positions in eligible immutable tables with integer keys. Keep the original snapshot immutable. See [row selection and opt-out](../src/StructuralView.Editing/README.md) for the limits. A checkpoint can identify one field edit. Recalculate normally if `GetSingleChangedFieldId` returns `null`. Always validate before saving.

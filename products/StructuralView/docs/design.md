@@ -495,7 +495,7 @@ All three editors use typed conditions, multi-key sorting, grouping and row iden
 |---|---|---|---|
 | Nested columns (GRID-COLUMN-HEADERS) | Parent headings span the child columns. Sort and filter each leaf. | Native headings show parent and leaf names. Hosts can shorten them. | Merging Windows headers needs theme checks during column moves and scaling. |
 | Value selection (GRID-VALUES) | Select one or more values. Narrow the search above 100 distinct choices. | Type a condition. | 1.0.0 deferred multiple selection and global search. Since 1.1.0 the host can select columns for a shared search. |
-| Pinning and layout (GRID-PIN, GRID-LAYOUT) | Pin one top-level input column. | Use the native control’s pinning features. | Keep preferences local to each grid. Shared multi-column pinning needs scroll and focus checks. Persistence needs field migration and permission checks. |
+| Pinning and layout (GRID-PIN, GRID-LAYOUT) | Pin one top-level input column. [Restore saved settings](grid-layout.md). | Use the native control’s pinning features. | Keep preferences local to each grid. Shared multi-column pinning needs scroll and focus checks. The host stores settings per user and grid. Restoration rechecks permissions and reports incompatible fields. |
 | Aggregates (GRID-SUMMARY) | Read matching rows before paging. | Read the same matches. | The host defines units, rounding, totals and group subtotals over authorized rows. |
 | Editing (GRID-EDITORS) | Supply custom input templates. | Extend or replace the native context menu. | Batch and validate multi-row edits. The host assigns new keys and controls who can add, duplicate, move or delete rows. |
 
