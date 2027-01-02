@@ -271,7 +271,7 @@ internal sealed partial class IlModule
                 if (!Ordinary(ancestor)) throw new Unsupported("Unsupported direct-entry ancestor");
                 parent = ancestor.BaseType;
             }
-            if (!HeapReader.Platform(md, parent, "Object"))
+            if (!HeapReader.StorageRoot(md, parent))
                 throw new Unsupported("Unresolved direct-entry base type");
         }
         return instance ? new StorageReceiver(kind, MetadataTokens.GetToken(owner)) : null;

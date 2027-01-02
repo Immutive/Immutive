@@ -528,3 +528,26 @@ dotnet build -c Release corpus
 python3 -B corpus/check_storage_models.py corpus/bin/Release/net10.0/Corpus.dll \
   "$DOTNET_ROOT" "$work/before" "$results"
 ```
+
+## netstandard の基底を保存場所の証人に限って識別する
+
+[事前の条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8300766104) ・ [前段の格納 CIL](https://github.com/Immutive/Immutive/blob/daacf8fd0b30bdd6604fec940b876f2f9d34aba9598651d746a7971197e6359b/docs/experiments/program-semantics/corpus/oss.ja.md#格納 CIL と既定の判定を分けた追試)。VSTest では読取りと書込みの既知の偽のうち、189問が受け手の基底で止まった。187問は netstandard の System.Object、読取りの残り2問は構築型の基底だった。通常の局所基底にこの参照先を加えた。前節の出力を再現するには前節のリンク先の版を使う。
+
+- 既定の画像の受入条件は維持。直接入口での型の識別に限り、TypeRef の名前空間・名前、AssemblyRef の名前、版 2.0.0.0、トークン cc7b13ffcd2ddd51、空のカルチャ、フラグ0をすべて要求する。型転送や外部の実装を解決する機能は含まない。正しく束縛された Object であることが前提で、名前や署名から真正性を証明しない。一般のヒープ、ValueType や別の型への許容範囲を広げない。
+- [実画像の検査](../checks/StorageFacadeChecks.cs)では、TestRequestHandler.WaitForRequestSenderConnection の未確認を再現後、位置1の読取り、型、フィールド、実引数、要約費14・反例費8を照合した。版・鍵・フラグ・名前・カルチャを1か所ずつ変えると保留する。合成した通常 IL でも対応範囲を確認する。
+- HTTP の結果は前節と同じ。VSTest で軽量版2,000の読取りの反証率は50.82% → 96.72%、書込みは40.63% → 100%（32問）。生成属性なしの読取りは89 → 213 / 225、書込みは2 → 10 / 10。読取りの画像等重みは97.45%、宣言型等重みは98.14%。増分最多の1画像を除いても読取り85・書込み12問の増分が残る。
+- **固定の分母外**で追加の読取り162問と書込み6問を得た。いずれも VSTest のインスタンスで、操作の直前の this と FieldDef、格納する値、先行命令と費用を別に照合した。これら168問は固定の反証数にも有用率にも加点しない。独立検査の初回は新規の照合成功を示す列まで同一と要求して失敗した。入力と正解を固定し、該当する先頭操作に一致した場合だけこの列の変化を認めた。
+
+|VSTest の方式|予算|読取りの反証 / 偽|書込みの反証 / 偽|分母外（読・書）|部分込み下限 / 全問|要約＋探索の作業|
+|---|---:|---:|---:|---:|---:|---:|
+|通常|256|299 / 366|30 / 32|137・6|1,697 / 4,942|232,720|
+|軽量|256|330 / 366|32 / 32|159・6|1,876 / 4,942|157,962|
+|通常|2,000|354 / 366|32 / 32|162・6|1,904 / 4,942|373,495|
+|軽量|2,000|354 / 366|32 / 32|162・6|1,913 / 4,942|175,440|
+
+前節の同じドライバーと正解に対し、この版で別の出力先に再実行する。追加の実画像の制御例は次で検査できる。
+
+```bash
+dotnet run -c Release --project checks -- --storage-facade \
+  "$DOTNET_ROOT/sdk/10.0.405/Microsoft.TestPlatform.CrossPlatEngine.dll"
+```

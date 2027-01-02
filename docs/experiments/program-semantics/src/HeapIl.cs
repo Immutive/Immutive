@@ -147,7 +147,15 @@ internal sealed partial class IlModule
                 foreach (var type in imports.Schema()) yield return type;
         }
 
-        internal static bool Platform(MetadataReader md, EntityHandle handle, string name, string ns = "System")
+        internal static bool Platform(MetadataReader md, EntityHandle handle, string name, string ns = "System") =>
+            MatchesPlatform(md, handle, name, ns, storageRoot: false);
+
+        // Only the direct-entry storage witness needs to recognize Object
+        // through this facade. Do not extend general heap binding or imports.
+        internal static bool StorageRoot(MetadataReader md, EntityHandle handle) =>
+            MatchesPlatform(md, handle, "Object", "System", storageRoot: true);
+
+        private static bool MatchesPlatform(MetadataReader md, EntityHandle handle, string name, string ns, bool storageRoot)
         {
             if (handle.Kind != HandleKind.TypeReference) return false;
             var type = md.GetTypeReference((TypeReferenceHandle)handle);
@@ -157,6 +165,8 @@ internal sealed partial class IlModule
             if (!assembly.Culture.IsNil || (assembly.Flags &
                 (AssemblyFlags.PublicKey | AssemblyFlags.ContentTypeMask | AssemblyFlags.Retargetable)) != 0) return false;
             var identity = (md.GetString(assembly.Name), Convert.ToHexStringLower(md.GetBlobBytes(assembly.PublicKeyOrToken)));
+            if (storageRoot && identity == ("netstandard", "cc7b13ffcd2ddd51"))
+                return assembly.Flags == 0 && assembly.Version == new Version(2, 0, 0, 0);
             // Only the CLI primitives already modeled here. This does not
             // import framework methods, grant friend access or unify runtimes.
             if (identity == ("mscorlib", "b77a5c561934e089"))
