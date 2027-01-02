@@ -49,13 +49,29 @@ internal static class StorageCalibration
         Header(refine);
         foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
             Image("control", level.ToString(), StorageInputs.Emit(StorageInputs.Code, level), refine);
+        foreach (var (group, name, bytes) in KnownImages(math, sdk))
+            Image(group, name, bytes, refine);
+    }
+
+    internal static IEnumerable<(string Group, string Name, byte[] Bytes)> KnownImages(byte[] math, string sdk)
+    {
         foreach (var (bytes, name) in StorageDemandScope.Images(math, sdk))
-            Image("fixed", name, bytes, refine);
+            yield return ("fixed", name, bytes);
         foreach (var input in Calibration)
         {
             var (bytes, name) = StorageDemandScope.Load(sdk, input);
-            Image("calibration", name, bytes, refine);
+            yield return ("calibration", name, bytes);
         }
+    }
+
+    internal static void CheckImplementation(MetadataReader md, string name)
+    {
+        // Pinned implementations only. A module initializer or reference image
+        // would invalidate the direct-entry labels for the whole image.
+        if (md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1)).GetMethods().Any(h =>
+                md.StringComparer.Equals(md.GetMethodDefinition(h).Name, ".cctor")) ||
+            md.GetAssemblyDefinition().GetCustomAttributes().Any(h => ReferenceMarker(md, h)))
+            throw new InvalidDataException($"Check implementation assumptions for {name}");
     }
 
     private static void Image(string group, string name, byte[] bytes, bool refine)
@@ -63,13 +79,7 @@ internal static class StorageCalibration
         string digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
         using var pe = new PEReader(new MemoryStream(bytes, writable: false));
         var md = pe.GetMetadataReader();
-        // Pinned implementations only. A module initializer or reference image
-        // would invalidate the direct-entry labels for the whole image.
-        if (md.GetTypeDefinition(MetadataTokens.TypeDefinitionHandle(1)).GetMethods().Any(h =>
-                md.StringComparer.Equals(md.GetMethodDefinition(h).Name, ".cctor")) ||
-            md.GetAssemblyDefinition().GetCustomAttributes().Any(h => ReferenceMarker(md, h)))
-            throw new InvalidDataException($"Check implementation assumptions for {name}");
-
+        CheckImplementation(md, name);
         var selected = new Dictionary<int, StorageTruth>();
         var witnesses = new Dictionary<int, StorageSite>();
         var controls = new HashSet<string>();

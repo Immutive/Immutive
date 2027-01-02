@@ -1,0 +1,183 @@
+using System.Collections.Immutable;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
+using Microsoft.CodeAnalysis;
+
+// Add absence labels without observing any answer from the analyzer. Direct
+// entry to trusted verifiable IL under the same initialized environment as D1.
+// Nonemptiness and exclusion over *all* inputs are separate obligations.
+internal static class StorageEntries
+{
+    internal static void Report(byte[] math, string sdk)
+    {
+        CheckExamples();
+        Console.WriteLine("group\timage\ttoken\tentry\tread\twrite\tbody-read\tbody-write\tunsupported");
+        foreach (var (group, name, bytes) in StorageCalibration.KnownImages(math, sdk))
+        {
+            using var pe = new PEReader(new MemoryStream(bytes, writable: false));
+            var md = pe.GetMetadataReader();
+            StorageCalibration.CheckImplementation(md, name);
+            foreach (int token in StorageDemandScope.Select(md))
+            {
+                var entry = (MethodDefinitionHandle)MetadataTokens.EntityHandle(token);
+                var t = Label(pe, md, entry, out var unsupported);
+                Console.WriteLine($"{group}\t{name}\t{token:X8}\t{t.Rule}\t{Mark(t.Read)}\t{Mark(t.Write)}" +
+                    $"\t{Mark(t.BodyRead)}\t{Mark(t.BodyWrite)}\t{unsupported}");
+            }
+        }
+        static char Mark(bool? value) => value == true ? 'T' : '?';
+    }
+
+    private static StorageTruth Label(PEReader pe, MetadataReader md, MethodDefinitionHandle handle, out ILOpCode? unsupported)
+    {
+        unsupported = null;
+        if (StorageOracle.Label(pe, md, handle).Rule != "input-unknown")
+            return Skip("retained");
+        var method = md.GetMethodDefinition(handle);
+        var owner = md.GetTypeDefinition(method.GetDeclaringType());
+        var types = owner.GetGenericParameters();
+        var methods = method.GetGenericParameters();
+        if (!CanClose(md, types) || !CanClose(md, methods)) return Skip("constraint");
+        if ((owner.Attributes & (TypeAttributes.Import | TypeAttributes.Interface | TypeAttributes.ExplicitLayout)) != 0)
+            return Skip("owner");
+
+        bool instance = !method.Attributes.HasFlag(MethodAttributes.Static);
+        string rule = "static";
+        if (instance)
+        {
+            if (owner.Attributes.HasFlag(TypeAttributes.Abstract)) return Skip("abstract");
+            rule = Receiver(md, owner);
+            if (rule == "base") return Skip(rule);
+        }
+
+        var reader = md.GetBlobReader(method.Signature);
+        var decoder = new SignatureDecoder<bool, Limits>(Values.Instance, md, new(types.Count, methods.Count));
+        var sig = decoder.DecodeMethodSignature(ref reader);
+        if (reader.RemainingBytes != 0 || sig.Header.RawValue != ((instance ? 0x20 : 0) | (methods.Count > 0 ? 0x10 : 0)) ||
+            sig.GenericParameterCount != methods.Count || !sig.ReturnType || !sig.ParameterTypes.All(x => x))
+            return Skip("signature");
+
+        // An admissible receiver and arguments are enough for nonemptiness.
+        // No execution of this particular input is used to justify absence.
+        var body = pe.GetMethodBody(method.RelativeVirtualAddress);
+        var (read, write, calls) = StorageOracle.Exclude(body.GetILReader(), out unsupported);
+        bool? r = read ? true : null, w = write ? true : null;
+        return new(calls ? null : r, calls ? null : w, r, w, "entry-" + rule);
+
+        static StorageTruth Skip(string reason) => new(null, null, null, null, reason);
+    }
+
+    // Choose System.Object for each unconstrained, class or new() parameter.
+    // Require a witness even for unused parameters and enclosing generic types.
+    private static bool CanClose(MetadataReader md, GenericParameterHandleCollection parameters)
+    {
+        foreach (var handle in parameters)
+        {
+            var p = md.GetGenericParameter(handle);
+            if (p.GetConstraints().Count != 0 || (p.Attributes & ~(GenericParameterAttributes.ReferenceTypeConstraint |
+                GenericParameterAttributes.DefaultConstructorConstraint)) != 0)
+                return false;
+        }
+        return true;
+    }
+
+    // Only ordinary concrete classes with a known local chain to Object,
+    // or a value type (managed pointer to an initialized typed local).
+    private static string Receiver(MetadataReader md, TypeDefinition owner)
+    {
+        var parent = owner.BaseType;
+        bool direct = true;
+        int remaining = md.TypeDefinitions.Count;
+        while (parent.Kind == HandleKind.TypeDefinition && !parent.IsNil)
+        {
+            if (--remaining < 0) throw new InvalidDataException("Cyclic base classes");
+            var local = md.GetTypeDefinition((TypeDefinitionHandle)parent);
+            if ((local.Attributes & (TypeAttributes.Import | TypeAttributes.Interface | TypeAttributes.ExplicitLayout)) != 0)
+                return "base";
+            parent = local.BaseType;
+            direct = false;
+        }
+        if (parent.Kind != HandleKind.TypeReference) return "base";
+        var t = md.GetTypeReference((TypeReferenceHandle)parent);
+        if (t.ResolutionScope.Kind != HandleKind.AssemblyReference || !md.StringComparer.Equals(t.Namespace, "System"))
+            return "base";
+        var a = md.GetAssemblyReference((AssemblyReferenceHandle)t.ResolutionScope);
+        if ((md.GetString(a.Name), Convert.ToHexStringLower(md.GetBlobBytes(a.PublicKeyOrToken))) is not
+            (("mscorlib", "b77a5c561934e089") or ("System.Runtime", "b03f5f7f11d50a3a") or
+             ("System.Private.CoreLib", "7cec85d7bea7798e"))) return "base";
+        if (md.StringComparer.Equals(t.Name, "Object")) return "object";
+        return direct && md.StringComparer.Equals(t.Name, "ValueType") ? "cell" : "base";
+    }
+
+    private readonly record struct Limits(int Types, int Methods);
+
+    // A valid, closed compiler signature admits null references (including
+    // arrays), zero-initialized values and a distinct typed local per byref.
+    // External definitions must already bind. The signature after substitution
+    // must be valid, including the constraints of constructed types.
+    private sealed class Values : ISignatureTypeProvider<bool, Limits>
+    {
+        internal static readonly Values Instance = new();
+        public bool GetPrimitiveType(PrimitiveTypeCode code) => code != PrimitiveTypeCode.TypedReference;
+        public bool GetTypeFromDefinition(MetadataReader md, TypeDefinitionHandle handle, byte kind) =>
+            !handle.IsNil && kind is 0x11 or 0x12;
+        public bool GetTypeFromReference(MetadataReader md, TypeReferenceHandle handle, byte kind) =>
+            !handle.IsNil && kind is 0x11 or 0x12;
+        public bool GetGenericInstantiation(bool generic, ImmutableArray<bool> args) => generic && args.All(x => x);
+        public bool GetGenericMethodParameter(Limits c, int i) => (uint)i < (uint)c.Methods;
+        public bool GetGenericTypeParameter(Limits c, int i) => (uint)i < (uint)c.Types;
+        public bool GetSZArrayType(bool item) => item;
+        public bool GetArrayType(bool item, ArrayShape shape) => item;
+        public bool GetByReferenceType(bool item) => item;
+        public bool GetFunctionPointerType(MethodSignature<bool> signature) => false;
+        public bool GetModifiedType(bool modifier, bool type, bool required) => false;
+        public bool GetPinnedType(bool item) => false;
+        public bool GetPointerType(bool item) => false;
+        public bool GetTypeFromSpecification(MetadataReader md, Limits context, TypeSpecificationHandle handle, byte kind) => false;
+    }
+
+    private static void CheckExamples()
+    {
+        var bytes = StorageInputs.Emit("""
+            abstract class A { public static int S(ref int i) => 0; public int F() => 0; }
+            sealed class B : A { public int G() => 0; }
+            struct V { public V() { throw null; } public int Value() => 0; }
+            class Box<T> where T : class, new() {
+                static int saved;
+                public int Any<U>(T a, U b) => 0;
+                public int Extern(System.IDisposable x) => System.Math.Abs(1);
+                public int Load() => saved;
+                public void Store() => saved = 1;
+                public void Before() { saved = 1; throw null; }
+                public void After(int i) { System.Math.Abs(i); saved = 1; }
+                public int Handler(int i) { try { return checked(i + 1); } catch { return saved; } }
+                public int Constrained<U>() where U : T => 0;
+            }
+            class Restricted<T> where T : struct { public static int Static() => 0; }
+            static class C {
+                public static int Ref(ref int i, ref string s) => 0;
+                public static int Values(System.DateTime d, int? n, V v, int[,] a,
+                    System.Collections.Generic.List<string[]> list) => 0;
+                public static int Existing(int i) => i;
+            }
+            """, OptimizationLevel.Release);
+        using var pe = new PEReader(new MemoryStream(bytes, writable: false));
+        var md = pe.GetMetadataReader();
+        StorageTruth At(string name) => Label(pe, md, md.MethodDefinitions.Single(h =>
+            md.StringComparer.Equals(md.GetMethodDefinition(h).Name, name)), out _);
+        foreach (var name in new[] { "S", "G", "Value", "Any", "Ref", "Values" })
+            if (At(name) is not { Read: true, Write: true, BodyRead: true, BodyWrite: true })
+                throw new InvalidDataException($"Check direct entry {name} {At(name)}");
+        if (At("F").Rule != "abstract" || At("Value").Rule != "entry-cell" ||
+            At("Static").Rule != "constraint" || At("Constrained").Rule != "constraint" ||
+            At("Existing").Rule != "retained" || At("Handler").Rule != "retained" ||
+            At("Before") is not { Read: true, Write: null, BodyRead: true, BodyWrite: null } ||
+            At("After") is not { Read: null, Write: null, BodyRead: true, BodyWrite: null } ||
+            At("Extern") is not { Read: null, Write: null, BodyRead: true, BodyWrite: true } ||
+            At("Load") is not { Read: null, Write: true, BodyRead: null, BodyWrite: true } ||
+            At("Store") is not { Read: true, Write: null, BodyRead: true, BodyWrite: null })
+            throw new InvalidDataException("Check generic, receiver and transfer boundaries");
+    }
+}

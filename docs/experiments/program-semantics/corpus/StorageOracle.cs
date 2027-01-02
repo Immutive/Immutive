@@ -30,7 +30,7 @@ internal static class StorageOracle
         if (!HasInput(md, method, instance, out bool vector))
             return new(null, null, null, null, "input-unknown");
 
-        var (noRead, noWrite, calls) = Exclude(body.GetILReader());
+        var (noRead, noWrite, calls) = Exclude(body.GetILReader(), out _);
         var (reads, witness, offset) = Witness(md, method.GetDeclaringType(), instance, vector, body.GetILReader());
         if ((reads == true && noRead) || (reads == false && noWrite))
             throw new InvalidOperationException("A successful access contradicts its exclusion.");
@@ -50,8 +50,9 @@ internal static class StorageOracle
     // The entire body must belong to this language. Every possible visit,
     // even in a loop or before an exception, is then to one of the decoded opcodes.
     // An occurrence can only REMOVE an absence label. Operands are never opcodes.
-    private static (bool NoRead, bool NoWrite, bool Calls) Exclude(BlobReader il)
+    internal static (bool NoRead, bool NoWrite, bool Calls) Exclude(BlobReader il, out ILOpCode? unsupported)
     {
+        unsupported = null;
         bool noRead = true, noWrite = true, calls = false;
         while (il.RemainingBytes > 0)
         {
@@ -84,7 +85,11 @@ internal static class StorageOracle
                 case Stind_i or >= Stelem_i and <= Stelem_ref or >= Stind_ref and <= Stind_r8:
                     noWrite = false; width = 0; break;
                 default:
-                    if (!op.IsBranch()) return default;
+                    if (!op.IsBranch())
+                    {
+                        unsupported = op;
+                        return default;
+                    }
                     width = op.GetBranchOperandSize(); break;
             }
             if (width > il.RemainingBytes) return default;
