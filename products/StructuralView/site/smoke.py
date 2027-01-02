@@ -860,6 +860,26 @@ def check_editor_keyboard(browser, base):
             page.close()
 
 
+def check_menu_after_copy(page, group):
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    group.locator("#group-no-copy").check()
+    sheet = group.locator(".sv-sheet")
+    for field, result in (("Price", "copied"), ("Site", "denied")):
+        # Clearing the message on pointerdown must not move the menu out from
+        # under the pointer before mouseup. Check the very first click.
+        header = sheet.locator(f'th[data-sv-column$=":{field}"]')
+        height = sheet.locator(".sv-grid-help").evaluate("e => e.offsetHeight")
+        sheet.locator(f'tbody [data-field$=":{field}"] input').first.click()
+        page.keyboard.press("Control+c")
+        expect(sheet.locator(".sv-selection")).to_have_text(sheet.get_attribute("data-" + result))
+        assert sheet.locator(".sv-grid-help").evaluate("e => e.offsetHeight") == height
+        header.locator("summary").click()
+        expect(header.locator("details")).to_have_attribute("open", "")
+        header.locator("summary").click()
+    group.locator("#group-no-copy").uncheck()
+    page.context.clear_permissions()
+
+
 def check_pinned_selection(page, group):
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     page.locator("#address-tools summary").tap()
@@ -939,6 +959,7 @@ def check_editor_touch(browser, base, *, components=False):
         group.locator(".sv-clear-grid").tap()
         expect(groups).to_have_count(0)
         check_pinned_selection(touch, group)
+        check_menu_after_copy(touch, group)
         fits(touch)
         touch.locator(".lab-picker").select_option("grid")
         nested = touch.locator("#nested-grid")
@@ -996,6 +1017,11 @@ def check_editor_touch(browser, base, *, components=False):
         expect(touch.locator("#auto-large > button")).to_be_visible(timeout=60000)
         expect(touch.locator(".lab-picker")).to_have_value("large")
         fits(touch)
+        touch.locator(".lab-picker").select_option("address")
+        touch.locator("#address-tools summary").tap()
+        group.locator("#group-band").check()
+        touch.set_viewport_size({"width": 1280, "height": 900})
+        check_menu_after_copy(touch, group)
     finally:
         touch.close()
 

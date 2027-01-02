@@ -205,7 +205,7 @@
                         (selected, text) => { PasteCells(selected, text); StateHasChanged(); });
                     <div class="sv-sheet" data-sv-grid="@token" data-copied="@Text.Copied"
                          data-denied="@Text.RangeDenied">
-                        <div class="sv-grid-help">
+                        <div class="sv-grid-help" data-reserve="@Text.RangeDenied">
                             @Text.RangeHelp
                             <span aria-live="polite" class="sv-selection"></span>
                         </div>

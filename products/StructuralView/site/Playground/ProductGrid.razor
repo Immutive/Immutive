@@ -73,9 +73,10 @@
     {
         var token = grid.Register(window.Length, 2, (r, c) => c == 0 ? window[r].Price : window[r].Fee,
             (selectedRange, text) => { Paste(selectedRange, text); StateHasChanged(); });
+        var denied = T("Check the range and permissions", "範囲と権限を確認してください");
         <div class="sv-sheet" data-sv-grid="@token" data-copied="@T("Copied", "コピーしました")"
-             data-denied="@T("Check the range and permissions", "範囲と権限を確認してください")">
-        <div class="sv-grid-help">@T("Drag cells or use Shift + arrows · Ctrl+C / Ctrl+V", "ドラッグまたは Shift＋矢印で範囲選択 · Ctrl+C / Ctrl+V")
+             data-denied="@denied">
+        <div class="sv-grid-help" data-reserve="@denied">@T("Drag cells or use Shift + arrows · Ctrl+C / Ctrl+V", "ドラッグまたは Shift＋矢印で範囲選択 · Ctrl+C / Ctrl+V")
             <span aria-live="polite" class="sv-selection"></span>
         </div>
         <div class="grid-scroll">
