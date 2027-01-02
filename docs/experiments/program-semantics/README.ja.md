@@ -274,6 +274,12 @@ Console.WriteLine($"{linked.RemainingGaps.Length} {linked.NoWriteWhenCovered} {l
 
 `AssumingTargets` は全位置に1段分を与える。`ComposeTargets` は同じ画像の部分的な対応表をたどり、到達した対応だけを使う。キーは位置全体で区別する。省略した位置は保留し、空の候補は拒否する。予算が小さい場合は `Complete` を確かめてから位置と候補を取り出す。[条件と検査](heap.ja.md#転送の条件を部分的に合成する)
 
+### 全体の読書きだけが必要な場合
+
+最初の照会を `session.AnalyzeStorageAbsence(Id("C", "Select"), new(256))` にすると、全体の `NoRead` と `NoWrite` に必要な範囲で呼出しをたどる。この例では両方とも `Unknown`。同じ作業上限での2判定は `AnalyzeStorageEffects` と一致する。実時間の制限とキャンセルは別に扱う。
+
+既知の呼出しも `UnexpandedCall` として残ることがある。転送前の範囲、必要な仮定、完了状態、費用は変わり得る。これらを詳しく調べる場合は `AnalyzeStorageEffects` を使う。[予算の境界と比較](heap.ja.md#全体の読書きだけを一回の走査で調べる)
+
 ## 署名でメソッドを指定する
 
 同じ名前で箱と配列のどちらにも書けるメソッドを、実装 DLL から調べる。`image` は次のソースをコンパイルした実装アセンブリのバイト列。対象の初期化子や本体は実行しない。
