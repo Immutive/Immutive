@@ -1659,6 +1659,66 @@ def check_review_access(section, root):
     expect(buttons.first).to_contain_text("Tokyo")
 
 
+def check_order_quantity(section, root):
+    quantity = root.locator('tbody [data-field$=":Quantity"] input')
+    add = section.locator(".order-add")
+    total = section.locator("#order-total")
+    quantity.first.fill("1x")
+    quantity.first.press("Tab")
+    expect(add.first).to_be_disabled()
+    add.last.click()
+    expect(quantity.last).to_have_value("3")
+    expect(quantity.first).to_have_value("1x")
+    expect(root.locator(".sv-save")).to_be_disabled()
+    expect(total).to_have_text("70")
+    root.locator('tbody [data-field$=":Quantity"]').last.locator(".sv-undo").click()
+    expect(total).to_have_text("50")
+    expect(quantity.first).to_have_value("1x")
+    quantity.first.fill("2147483646")
+    quantity.first.press("Tab")
+    add.first.click()
+    expect(quantity.first).to_have_value("2147483647")
+    expect(add.first).to_be_disabled()
+    expect(add.last).to_be_enabled()
+    root.locator(".sv-reset").click()
+    expect(quantity.first).to_have_value("1")
+    expect(add.first).to_be_enabled()
+
+
+def check_order_total(page, section, root):
+    prices = root.locator('tbody [data-field$=":Price"] input')
+    total = section.locator("#order-total")
+    maximum = "79228162514264337593543950335"
+    # The individual amounts fit, but the second page adds another 40.
+    section.locator("#group-pages").check()
+    prices.first.fill(maximum)
+    prices.first.press("Tab")
+    expect(total).to_have_text("Total out of range")
+    section.locator("#order-search").fill("tok")
+    expect(total).to_have_text(maximum)
+    # Blocking copies of the site column clears the search, restoring both orders.
+    section.locator("#group-no-copy").check()
+    expect(section.locator("#order-search")).to_have_count(0)
+    expect(total).to_have_text("Total out of range")
+    section.locator("#group-no-copy").uncheck()
+    expect(prices.first).to_have_value(maximum)
+    root.locator(".sv-reset").click()
+    expect(total).to_have_text("50")
+    section.locator("#group-pages").uncheck()
+    # The second order alone exceeds decimal.MaxValue at quantity 2.
+    prices.last.fill(maximum)
+    prices.last.press("Tab")
+    expect(total).to_have_text("Total out of range")
+    page.locator("#auto-ja").check()
+    expect(total).to_have_text("合計が範囲外です")
+    page.locator("#auto-ja").uncheck()
+    prices.last.fill("25")
+    prices.last.press("Tab")
+    expect(total).to_have_text("60")
+    root.locator(".sv-reset").click()
+    expect(total).to_have_text("50")
+
+
 def check_group_column(page):
     section = page.locator("#group-demo")
     page.locator("#lab-address").click()
@@ -1668,6 +1728,8 @@ def check_group_column(page):
     detail = root.locator(".sv-group-detail")
     floor = detail.locator('[data-field$=":Floor"] input')
     mode = section.locator("#group-mode")
+    check_order_quantity(section, root)
+    check_order_total(page, section, root)
     check_grid_headers(page, section, root)
     check_review_access(section, root)
     expect(buttons).to_have_count(2)

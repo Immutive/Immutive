@@ -138,6 +138,8 @@ if (!edit.HasInvalidInput && edit.Problems.Count == 0 &&
 |---|---|---|
 | 入力部品を替える (`?edit=form`) | 単価に `1e-` と入力し、言語や部品を替えても入力途中の文字列が残る | [生成フォーム](design.ja.md#blazor-で編集画面を生成する) |
 | 表から詳細を開く (`?edit=address`) | Tokyo · HQ の階を 2 から 4 にすると、要約が同じでも変更が 1 件残る | [グループ列](design.ja.md#グループ列から詳細を開く) |
+| 数量を増やす (`?edit=address`) | 注文 7 の数量に `1x` と入力して Tab を押す。注文 8 の数量を 1 増やしてから元に戻しても、注文 7 の `1x` は残る。`2147483646` に直すと 1 回だけ加算でき、上限の `2147483647` でボタンが無効になる | [行ごとのボタン](../site/Playground/GeneratedEditorDemo.razor) |
+| 合計を計算できる値に直す (`?edit=address`) | 注文をリセットし、注文 8 の単価に `79228162514264337593543950335` と入力する。数量が 2 なので「合計が範囲外です」と表示される。単価を `25` に直すと 2 件の合計は **60** になる | [注文の合計](../site/Playground/GeneratedEditorDemo.razor) |
 | 比較基準を替える (`?edit=compare`) | 単価を 8 にして標準テンプレートと比べると差分が消える。保存値 5 との違いは残る | [比較処理](../site/Playground/ComparisonDemo.razor.cs) |
 | 在庫を確認する (`?edit=draft`) | 在庫確認を有効にすると数量 12 は在庫不足、7 は保存可能。外部更新を再現すると保存が止まる | [非同期の検査](../site/Playground/EditingDemo.razor) |
 | 保険と配送種別を変更する (`?edit=options`) | 変更確認で 2 項目を見比べられる | [画面の定義](../site/Playground/GeneratedEditorDemo.razor) |

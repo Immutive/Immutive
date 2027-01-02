@@ -73,6 +73,15 @@
         </details>
         @{
             var matches = orders.Rows();
+            string total;
+            try
+            {
+                total = matches.Sum(r => r.Fields.Price.Value * r.Fields.Quantity.Value).ToString(CultureInfo.CurrentCulture);
+            }
+            catch (OverflowException)
+            {
+                total = L("Total out of range", "合計が範囲外です");
+            }
         }
         <div class="sv-actions">
             @if (CanSearchAddress)
@@ -82,13 +91,14 @@
                            @bind:set="SearchAddress" @bind:event="oninput" />
                 </label>
             }
-            <strong>@L("All matching pages", "全ページの抽出結果") · <output id="order-total">@matches.Sum(r => r.Fields.Price.Value * r.Fields.Quantity.Value)</output></strong>
+            <strong>@L("All matching pages", "全ページの抽出結果") · <output id="order-total">@total</output></strong>
             @if (!hideOrderId)
             {
                 @foreach (var row in matches)
                 {
-                    <button type="button" @key="row.Key" class="order-add" disabled="@deliveries.IsSaving"
-                            @onclick="() => row.Fields.Quantity.Set(row.Fields.Quantity.Value + 1)">@L("Add one to order", "数量を 1 増やす注文") @row.Key</button>
+                    var quantity = row.Fields.Quantity;
+                    <button type="button" @key="row.Key" class="order-add" disabled="@(NextQuantity(quantity) == null)"
+                            @onclick="() => Increment(quantity)">@L("Add one to order", "数量を 1 増やす注文") @row.Key</button>
                 }
             }
         </div>
@@ -164,6 +174,13 @@
     private bool CanEditSeven => CanEditAddress && HasSeven;
     private bool CanAdd => CanEditAddress && !deliveries.Fields.Orders.Keys().Contains(9);
     private bool CanMove => !deliveries.IsSaving && HasSeven && deliveries.Fields.Orders.Count > 1;
+    private int? NextQuantity(EditField<int> quantity) =>
+        !deliveries.IsSaving && quantity.TryGetInputValue(out var current) && current < int.MaxValue
+            ? current + 1 : null;
+    private void Increment(EditField<int> quantity)
+    {
+        if (NextQuantity(quantity) is int next) quantity.Set(next);
+    }
     private void AddOrder()
     {
         if (CanAdd) deliveries.Fields.Orders.Add(new(9, 1, new("Otsu", "East", 1), 15m));
