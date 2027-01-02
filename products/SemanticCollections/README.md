@@ -49,6 +49,22 @@ catch (ArgumentException)
 
 `WithValue` enforces order and the duplicate policy and always returns a `StoredSequence`. You cannot access `Step` after correcting a generated sequence. Use the returned sequence for subsequent searches.
 
+### Catch a lost correction at build time
+
+Calling `frames.WithValue(4, 1.125);` on its own leaves the search on the original sequence at 5. Keep the result in `corrected` and search it to get 4.
+
+The [sample .editorconfig](sample/.editorconfig) adds this method's signature to the SDK's CA1806 rule. To opt in, add these settings to your application's `.editorconfig`. Choose the file scope carefully because the warning also applies to the rule's built-in checks.
+
+```ini
+[*.cs]
+dotnet_diagnostic.CA1806.severity = warning
+dotnet_code_quality.CA1806.additional_use_results_methods = M:Immutive.SemanticCollections.SortedSequence.WithValue(System.Int32,System.Double)
+```
+
+Run `dotnet build sample -p:DefineConstants=IGNORED_UPDATE` here to see CA1806 on the discarded correction.
+
+SDKs 10.0.405 and 11.0.101 miss discarded results in `frames?.WithValue(4, 1.125);`. For nullable inputs, keep the result and check for null before searching. Use `_ =` for an intentional discard, as in the exception check above.
+
 ## Choose a project reference
 
 - [Immutive.Collections.Abstractions](src/Immutive.Collections.Abstractions/Immutive.Collections.Abstractions.csproj) defines the .NET Standard 2.0 contracts. The [query assembly](sample/Queries/Search.cs) references only this project. `ISortedSequence<T>` supports reading, ordering and boundary searches. `ISteppedSequence` also describes the generation rule for finite doubles.

@@ -49,6 +49,22 @@ catch (ArgumentException)
 
 `WithValue` は順序と重複の指定を守り、常に `StoredSequence` を返します。生成列を補正した後は `Step` を参照できません。以後の検索には戻り値を使います。
 
+### 補正結果の使い忘れをビルドで見つける
+
+`frames.WithValue(4, 1.125);` とだけ書くと、元の列を検索するため結果は 5 のままです。上の例のように戻り値を `corrected` に受けて検索すると 4 になります。
+
+[サンプルの .editorconfig](sample/.editorconfig) では、SDK 標準の CA1806 にこのメソッドのシグネチャを追加しています。利用側で同じ警告を出すには、次の設定をアプリの `.editorconfig` に追加します。CA1806 の既定の検査対象にも警告が出るため、適用するファイルの範囲を選んでください。
+
+```ini
+[*.cs]
+dotnet_diagnostic.CA1806.severity = warning
+dotnet_code_quality.CA1806.additional_use_results_methods = M:Immutive.SemanticCollections.SortedSequence.WithValue(System.Int32,System.Double)
+```
+
+このディレクトリで `dotnet build sample -p:DefineConstants=IGNORED_UPDATE` を実行すると、補正結果を捨てた行で CA1806 を確認できます。
+
+SDK 10.0.405 と 11.0.101 では、`frames?.WithValue(4, 1.125);` の使い忘れは検出できません。入力が null になり得る場合は、戻り値を受けて null かどうかを確認してから検索します。例外の確認など意図的な破棄には、上の例のように `_ =` を使えます。
+
 ## 参照先を選ぶ
 
 - [Immutive.Collections.Abstractions](src/Immutive.Collections.Abstractions/Immutive.Collections.Abstractions.csproj) は .NET Standard 2.0 の契約です。[検索関数の DLL](sample/Queries/Search.cs) はこのプロジェクトだけを参照します。`ISortedSequence<T>` は読み取りと順序・境界検索を、`ISteppedSequence` は有限な double の生成規則も表します。

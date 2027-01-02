@@ -49,8 +49,8 @@ public abstract class SortedSequence : ISortedSequence<double>
     public abstract SortedSequence Slice(int start, int count);
 
     /// <summary>
-    /// Changes a single value, producing a stored copy even for a generated sequence.
-    /// Order and the original duplicate policy are preserved.
+    /// Returns a stored copy with one value changed, preserving order and the duplicate policy.
+    /// Use the returned sequence for subsequent searches. This sequence stays unchanged.
     /// </summary>
     /// <exception cref="ArgumentException">The change violates the order or duplicate policy.</exception>
     public StoredSequence WithValue(int index, double value)

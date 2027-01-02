@@ -28,7 +28,8 @@ public sealed class InterningContext
 
     /// <summary>
     /// Returns this scope's representative of the complete input, normalizing children first.
-    /// The result can be the input itself. No reference identity is promised across scopes.
+    /// The result can be the input itself. Keep the return value to use the shared reference.
+    /// Discarding it can still populate the pool. No reference identity is promised across scopes.
     /// Use only records for which exchanging equal values preserves all required observations.
     /// </summary>
     /// <exception cref="ArgumentNullException">The input is null.</exception>
