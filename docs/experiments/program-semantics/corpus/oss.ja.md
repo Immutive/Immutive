@@ -154,6 +154,8 @@ C# で増えた35件は自動実装の int 17件、bool 14件と、委譲する4
 
 ## 独立に真偽が分かる問いで回答を校正する
 
+以降の校正で #708 までの出力を再現する場合は[当時の解析器と検査](https://github.com/Immutive/Immutive/tree/5e251270a30238c619e95f312625c546f2d269297d69c8dcb02a00d8b2c820a9/docs/experiments/program-semantics)を使う。現在の反例探索は[同じ正解による版間比較](#反例が増えた問を同じ正解と照合する)で照合する。
+
 [事前の選定と用途](https://github.com/Immutive/Immutive/issues/626#issuecomment-8296462346)。[初期化済みの逐次実装 IL](../heap.ja.md#未解決の呼出しを残して作用を調べる) を直接呼び出したとき、明示的な記憶域の読取り・書込みがないかを一つずつ調べた。レビューでその操作の調査先を呼出し先に絞れるかも知りたい場合に限り、全体が未確認のときに自分の活性化だけで不在を証明できれば役に立つ。転送の前後や局所への間接操作も含める。処理全体を置換したり純粋とみなしたりする判断には使えない。
 
 ### 何を正解とするか
@@ -390,4 +392,44 @@ python3 -B check_storage_budget.py "$out/witness.tsv" "$out/entries.tsv" "$out/l
 ```bash
 dotnet bin/Release/net10.0/Corpus.dll "$WORK/source" --storage-field-prefixes "$refs" "$sdk" > "$out/fields.tsv" 2> "$out/fields.log"
 python3 -B check_storage_field_prefixes.py "$out/witness.tsv" "$out/entries.tsv" "$out/leaves.tsv" "$out/demand-witness.tsv" "$out/fields.tsv"
+```
+
+## 反例が増えた問を同じ正解と照合する
+
+[比較前の条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8299748402) ・ [戻り型と引数](../heap.ja.md#戻り型の検査と反例の入力構成を分ける) ・ [変更前の計測手順](https://github.com/Immutive/Immutive/blob/5e251270a30238c619e95f312625c546f2d269297d69c8dcb02a00d8b2c820a9/docs/experiments/program-semantics/corpus/oss.ja.md) ・ [別集団と事前の見積もり](https://github.com/Immutive/Immutive/blob/a903b1d834639774bb2131a8b23ef46f11dc6e8fdfe1a944e8049183bf643cdd/docs/experiments/program-semantics/corpus/storage-validation.ja.md)。3群とも既知。初期化済みの有効な実装 IL に直接入る。前節までの測定は各時点の正解と解析器での値を残す。
+
+[再集計](check_storage_refinement.py)では旧5ファイルの版を固定した。既存と追加で各方式253,676行、別集団で各18,316行（いずれも制御例を含む）。同じ画像・入口・性質・予算の組で、元の要約の答え、前提、理由、費用と保留位置数を照合する。反例の位置と費用を含めて既存の成功を保持し、通常版で得られた判定は軽量版でも保つ。以前の不在証明、独立に真と分かった問、フィールド操作の位置との矛盾は0件。表では制御例を除く。
+
+|総予算と方式|既存8の読取り / 偽|追加3の読取り / 偽|別16の読取り / 偽|部分を含む有用数の下限（8・3・16）|
+|---|---:|---:|---:|---:|
+|256 通常|2,406 / 6,380|85 / 177|205 / 447|37,834・1,928・3,059|
+|256 軽量|3,016 / 6,380|106 / 177|251 / 447|48,806・2,202・3,693|
+|2,000 通常|3,056 / 6,380|104 / 177|253 / 447|46,279・2,216・3,661|
+|2,000 軽量|3,204 / 6,380|110 / 177|259 / 447|50,867・2,272・3,813|
+
+- 軽量版2,000で増えた読取りの反証は618・23・47問。戻り型だけの制約で止まった既知の偽をすべて確認できた。画像を等重みとした読取りの反証率は55.61%・54.47%・58.81%。増分の最多画像を除けば493・2・27問増。書込みの反証数は345・18・46問のまま。既存群で新たに分母外の反例7問（通常256は5問）が得られた。配列長を読む入力と位置を別に照合したが、既存の16問と同様に得点に含めない。
+- 軽量版2,000の要約と探索の総作業は4,802,649 → 4,837,310、107,163 → 107,960、266,373 → 268,425。入口ごとに共有する探索を1回だけ数え、最後に拒否した課金を予算までに切り詰めた。軽量版256で探索が予算切れになる入口は14 → 35、0 → 1、3 → 3。以前得た答えを失った件数とは区別する。
+- 別集団で、旧版 A と変更版 B を ABBA BAAB 順に独立プロセスで測定。全出力の一致を各版の基準で確認した。軽量版2,000で入口のある15画像の探索時間の合計は中央値250.5 → 200.3 ms、範囲233.1–281.1 → 146.6–289.3 ms。同じ区間の現スレッド割当は中央値11,134,784 → 11,163,836 B。両予算・制御例を含むプロセス全体の最大常駐量（Linux の wait4）は中央値202,038 → 199,924 KiB。各4回で計時の揺れも大きい。高速化やメモリ削減の根拠には使わない。
+- 初回の費用比較ではドライバーをシンボリックリンクで共有するとリンク元の解析器を使ってしまい、旧版の出力照合で停止した。計測には実体を別々に配置し、版ごとの全行一致を要求した。
+
+再現には上記の変更前の手順と別集団の手順で、前節までの5ファイルと別集団の5ファイルをそれぞれ作る。旧版の SHA-256 検査は旧版の出力に適用する。変更後の作業ディレクトリはこの版の corpus。以下の `prior` と `replica` は旧版の出力先、`driver` は別集団の版でビルドした Corpus.dll のあるディレクトリ。解析対象をロードせず、ドライバー側の解析ライブラリだけを差し替える。
+
+```bash
+set -eu
+export DOTNET_PROCESSOR_COUNT=2
+dotnet build -c Release
+work="$(mktemp -d)"
+mkdir "$work/base" "$work/known" "$work/extra" "$work/driver"
+cp "$prior"/{entries,leaves,fields,witness}.tsv "$work/base/"
+cp "$prior/demand-witness.tsv" "$work/base/demand.tsv"
+cp -R "$driver"/. "$work/driver/"
+cp bin/Release/net10.0/Immutive.SemanticsAnalysis.dll "$work/driver/"
+for mode in demand witness; do
+  flag="--storage-witness"
+  if [ "$mode" = demand ]; then flag="--storage-demand-witness"; fi
+  dotnet "$work/driver/Corpus.dll" "$sdk" --storage-holdout "$mode" > "$work/extra/$mode.tsv" 2> "$work/extra/$mode.log"
+  dotnet "$work/driver/Corpus.dll" "$WORK/source" "$flag" "$refs" "$sdk" > "$work/known/$mode.tsv" 2> "$work/known/$mode.log"
+done
+python3 -B check_storage_refinement.py known "$work/base" "$work/known"
+python3 -B check_storage_refinement.py extra "$replica" "$work/extra"
 ```

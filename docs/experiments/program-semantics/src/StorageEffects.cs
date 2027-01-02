@@ -74,7 +74,9 @@ public sealed class StorageEffectSummary : ISemanticSummary
 
     /// <summary>Try a concrete input for this direct IL entry. Only a successful
     /// explicit operation can refute absence. This separate search has its own
-    /// budget and never changes this summary or a target assumption.</summary>
+    /// budget and never changes this summary or a target assumption.
+    /// Stable, verifiable binding includes valid constructed return types.
+    /// Checking the return shape does not resolve its external constraints.</summary>
     public StorageAccessCheck CheckFirstAccess(AnalysisOptions? options = null,
         CancellationToken cancellationToken = default) =>
         new(this, options ?? this.options, cancellationToken);
