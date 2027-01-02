@@ -16,7 +16,7 @@ internal static class WordScope
 
     // These features may overlap. A flag is about the bytes, not reachability.
     internal static string Inventory(BlobReader blob, Action<EntityHandle>? onCallvirt = null,
-        Action<EntityHandle>? onCall = null)
+        Action<EntityHandle>? onCall = null, Action<OpCode>? onInstruction = null)
     {
         var features = new SortedSet<string>(StringComparer.Ordinal);
         while (blob.RemainingBytes > 0)
@@ -24,6 +24,7 @@ internal static class WordScope
             ushort value = blob.ReadByte();
             if (value == 0xfe) value = (ushort)(0xfe00 | blob.ReadByte());
             var op = Instructions[value];
+            onInstruction?.Invoke(op);
             if (onCallvirt != null && op == OpCodes.Callvirt)
             {
                 var operand = blob;

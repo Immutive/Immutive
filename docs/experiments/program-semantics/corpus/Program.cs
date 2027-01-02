@@ -27,8 +27,8 @@ if (args is [var slotsSdk, "--heap-slots"])
     HeapSlotScope.Report(Path.GetFullPath(slotsSdk));
     return;
 }
-if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope" or "--termination" or "--predicates" or "--heap" or "--heap-bindings" or "--heap-instances" or "--heap-getters" or "--heap-dispatch" or "--heap-prefix" or "--heap-sequence"]))
-    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope, --termination, --predicates, --heap, --heap-bindings, --heap-instances, --heap-getters, --heap-dispatch, --heap-prefix, --heap-sequence or --heap-slots");
+if (args is not ([_] or [_, "--reuse" or "--words" or "--word-scope" or "--termination" or "--predicates" or "--heap" or "--heap-bindings" or "--heap-instances" or "--heap-getters" or "--heap-dispatch" or "--heap-prefix" or "--heap-sequence" or "--storage-effects"]))
+    throw new ArgumentException("Supply the .NET SDK 10.0.405 directory and optionally --reuse, --words, --word-scope, --termination, --predicates, --heap, --heap-bindings, --heap-instances, --heap-getters, --heap-dispatch, --heap-prefix, --heap-sequence, --heap-slots or --storage-effects");
 var reuse = args is [_, "--reuse"] ? new Reanalysis() : null;
 var words = args is [_, "--words"] ? new WordCosts() : null;
 string sdk = Path.GetFullPath(args[0]);
@@ -41,6 +41,11 @@ string[] paths = [
     "NuGet.Protocol.dll", "Sdks/Microsoft.NET.Sdk/tools/net472/NuGet.Protocol.dll",
     "Newtonsoft.Json.dll", "Sdks/Microsoft.NET.Sdk/tools/net472/Newtonsoft.Json.dll",
 ];
+if (args is [_, "--storage-effects"])
+{
+    StorageScope.Report(sdk, paths);
+    return;
+}
 if (args is [_, "--heap-dispatch" or "--heap-prefix" or "--heap-sequence"])
 {
     HeapDispatchScope.Report(sdk, paths, prefix: args[1] == "--heap-prefix", sequence: args[1] == "--heap-sequence");

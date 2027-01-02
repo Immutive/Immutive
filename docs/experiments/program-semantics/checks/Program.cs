@@ -132,6 +132,8 @@ static void Require(bool condition, string detail)
     if (!condition) throw new Exception(detail);
 }
 Independent.Run();
+StorageChecks.Run();
+StorageCaseChecks.Run();
 HeapChecks.Run();
 HeapRecursionChecks.Run();
 HeapLoopChecks.Run();

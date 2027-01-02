@@ -6,6 +6,8 @@ Passing one variable to two reference parameters can change the return value. Us
 
 [Check the exported summaries against independent specifications](report.ja.md#p4p7実装が返した要約の検査) with the optional Z3 test. The library itself uses no solver.
 
+[Check writes when virtual targets are unknown](#check-effects-with-unresolved-calls)
+
 ## Example
 
 Use .NET SDK 10.0.405, reference the [library project](src/Immutive.SemanticsAnalysis.csproj) and the SDK Roslyn assemblies as in the [independent consumer](checks/Checks.csproj). Let `compilation` be a successfully bound C# compilation with these methods.
@@ -194,6 +196,62 @@ Console.WriteLine(rule.Count(PredicateOutcome.Overflow));      // 0
 `AnalyzePredicate` accepts acyclic static Boolean methods with one by-value `int`, `uint`, `long` or `ulong` argument and no calls. It honors short-circuit evaluation and separates true, false and overflow. Use the exact input type in `accepts.TryGetExample(out long example)`. Counts use `UInt128` to represent up to 2^64 inputs. An incomplete result exposes no conditions.
 
 The IL-only query `AnalyzePredicateAfterInitialization` assumes successful initialization of the declaring type before entry. Pass along `RequiredInitialization` when sharing conditions or samples. [Checks against Invariants and the SDK (Japanese)](predicates.ja.md).
+
+## Check effects with unresolved calls
+
+Find out whether a method can write before a virtual call and which candidate implementations would rule out writes throughout the call. This query observes explicit field, array and indirect accesses in trusted sequential IL after successful initialization of the environment. Allocation and implicit runtime work are outside its scope. Compile the following into `Input.dll`.
+
+```csharp
+public abstract class Base { public abstract int M(); }
+public sealed class Zero : Base { public override int M() => 0; }
+public sealed class Reader : Base { public int X; public override int M() => X; }
+public sealed class Writer : Base { public int X; public override int M() => ++X; }
+public static class C { public static int Select(Base b) => b.M(); }
+```
+
+Use a separate .NET 10 console project with implicit usings enabled. The sample uses definition tokens from the same image. Each method name is unique within its type in the global namespace here.
+
+```csharp
+using System.Collections.Immutable;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
+using Immutive.SemanticsAnalysis;
+
+byte[] image = File.ReadAllBytes("Input.dll");
+using var pe = new PEReader(new MemoryStream(image, writable: false));
+var md = pe.GetMetadataReader();
+int Id(string type, string name)
+{
+    var t = md.TypeDefinitions.Select(md.GetTypeDefinition)
+        .Single(x => x.Namespace.IsNil && md.StringComparer.Equals(x.Name, type));
+    return MetadataTokens.GetToken(t.GetMethods().Single(h =>
+        md.StringComparer.Equals(md.GetMethodDefinition(h).Name, name)));
+}
+
+var session = new AnalysisSession(implementation: image);
+var call = session.AnalyzeStorageEffects(Id("C", "Select"));
+if (!call.Complete)
+{
+    Console.WriteLine(call.Reason);
+    return;
+}
+Console.WriteLine(call.ExecutionAssumptions);
+Console.WriteLine($"{call.NoWriteInBody} {call.NoWriteBeforeGap} {call.NoWrite}");
+var gap = call.Gaps.Single();
+var zero = session.AnalyzeStorageEffects(Id("Zero", "M"));
+var reader = session.AnalyzeStorageEffects(Id("Reader", "M"));
+var condition = call.AssumingTargets(
+    new Dictionary<StorageGap, ImmutableArray<StorageEffectSummary>>
+    {
+        [gap] = [zero, reader]
+    });
+Console.WriteLine($"{condition.NoReadWhenCovered} {condition.NoWriteWhenCovered}");
+```
+
+After the execution assumptions, the program prints `Proved Proved Unknown`. The caller's own instructions and the prefix before the first unresolved transfer are free of writes. The whole execution remains open. The next line reads `Unknown Proved`. If the bodies of Zero and Reader cover every invocation, we can rule out writes even though we cannot rule out reads. Adding Writer makes the second answer unknown as well.
+
+A `Complete` summary may still list unresolved transfers in `Gaps`. Check coverage separately. The condition stays in `RequiredTargets` and the original result remains unchanged. Budget exhaustion yields `Unknown` with a `Reason`. For a body-only query use `AnalyzeLocalStorageEffects` from the outset. This changes where the prefix can end. [Scope and checks in Japanese](heap.ja.md#未解決の呼出しを残して作用を調べる)
 
 ## Select a method by signature
 

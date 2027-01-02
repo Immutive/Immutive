@@ -1,0 +1,223 @@
+using System.Collections.Immutable;
+
+namespace Immutive.SemanticsAnalysis;
+
+/// <summary>Explicit operations on field, array or addressed storage in a managed
+/// IL trace. Direct local/argument operations and implicit runtime work are
+/// outside this observation. Indirect operations can also address locals.</summary>
+[Flags]
+public enum StorageAccess { None = 0, Read = 1, Write = 2 }
+
+/// <summary>ExternalCall includes MemberRef and MethodSpec operands whose
+/// definitions may turn out to be local. UnexpandedCall marks an explicit cut.</summary>
+public enum StorageGapKind { VirtualCall, ExternalCall, IndirectCall, RuntimeBody, ConstrainedCall, UnexpandedCall }
+
+/// <summary>Location of a possible transfer. The operand is an image-local metadata
+/// token, not necessarily a MethodDef. One site can have different targets on each visit.</summary>
+public readonly record struct StorageGap(string Version, int MethodToken, int Offset,
+    StorageGapKind Kind, int Operand);
+
+/// <summary>A possible event, not a witness of reachability.</summary>
+public readonly record struct StorageSite(int MethodToken, int Offset, StorageAccess Access);
+
+/// <summary>An upper bound on explicit IL storage operations over finite prefixes,
+/// including exceptional and nonterminating executions. Complete means that the
+/// known part was closed. Gaps still denote arbitrary effects.</summary>
+public sealed class StorageEffectSummary : ISemanticSummary
+{
+    public string Method { get; }
+    public int DefinitionToken { get; }
+    public string Version { get; }
+    public bool Complete => Reason == null;
+    public string? Reason { get; }
+    public long Work { get; }
+    public int ScannedBodies { get; }
+    public int ReusedBodies { get; }
+    public bool RequiresInitializedEnvironment => true;
+    public string ExecutionAssumptions =>
+        "Trusted, verifiable compiler IL with stable binding and control flow. Direct entry to the named body." +
+        " All relevant types and modules are already initialized. Calls return, unwind or diverge." +
+        " Sequential managed IL, no interception, intrinsic substitution or implicit callbacks." +
+        " Only explicit field, array and indirect storage events are observed." +
+        " No claim about implicit runtime work, allocation, termination or purity.";
+    public ImmutableArray<Dependency> Dependencies { get; } = [];
+    private readonly ImmutableArray<StorageGap> gaps;
+    private readonly ImmutableArray<StorageSite> sites;
+    private readonly AnalysisOptions options = AnalysisOptions.Offline;
+    /// <summary>Unresolved transfers from the entire known closure. Available only when Complete.</summary>
+    public ImmutableArray<StorageGap> Gaps => Complete ? gaps : throw new InvalidOperationException(Reason);
+    /// <summary>Possible local effects throughout that closure. Available only when Complete.</summary>
+    public ImmutableArray<StorageSite> PossibleSites => Complete ? sites : throw new InvalidOperationException(Reason);
+
+    private readonly StorageAccess direct, prefix, known;
+    private Verdict Absent(StorageAccess upper, StorageAccess access) =>
+        Complete && (upper & access) == 0 ? Verdict.Proved : Verdict.Unknown;
+
+    /// <summary>Only instructions in this body, excluding nested activations.</summary>
+    public Verdict NoReadInBody => Absent(direct, StorageAccess.Read);
+    public Verdict NoWriteInBody => Absent(direct, StorageAccess.Write);
+    /// <summary>Until the first transfer at any reported gap, across known calls.
+    /// Includes the whole execution when it never reaches such a transfer.</summary>
+    public Verdict NoReadBeforeGap => Absent(prefix, StorageAccess.Read);
+    public Verdict NoWriteBeforeGap => Absent(prefix, StorageAccess.Write);
+    /// <summary>Sufficient assumption for all dynamic visits, including exceptional prefixes.
+    /// No claim that the required contracts hold.</summary>
+    public Verdict NoReadAssumingNoGapReads => Absent(known, StorageAccess.Read);
+    public Verdict NoWriteAssumingNoGapWrites => Absent(known, StorageAccess.Write);
+    public Verdict NoRead => Complete && gaps.IsEmpty ? NoReadAssumingNoGapReads : Verdict.Unknown;
+    public Verdict NoWrite => Complete && gaps.IsEmpty ? NoWriteAssumingNoGapWrites : Verdict.Unknown;
+
+    internal static string Key(int token) => $"MethodDef 0x{token:X8}";
+
+    internal StorageEffectSummary(int token, string version, string reason, long work) =>
+        (Method, DefinitionToken, Version, Reason, Work) = (Key(token), token, version, reason, work);
+
+    internal StorageEffectSummary(int token, string version, Dictionary<int, StorageBody> bodies,
+        int reused, AnalysisBudget budget, AnalysisOptions options)
+    {
+        this.options = options;
+        Method = Key(token);
+        DefinitionToken = token;
+        Version = version;
+        ReusedBodies = reused;
+        ScannedBodies = bodies.Count - reused;
+        direct = bodies[token].Access;
+        var dependencies = ImmutableArray.CreateBuilder<Dependency>();
+        var sites = ImmutableArray.CreateBuilder<StorageSite>();
+        var gaps = ImmutableArray.CreateBuilder<StorageGap>();
+        foreach (var (id, body) in bodies)
+        {
+            budget.Charge(1 + body.Sites.Length + body.Gaps.Length);
+            dependencies.Add(new(Key(id), version, EvidenceKind.IL));
+            known |= body.Access;
+            sites.AddRange(body.Sites);
+            gaps.AddRange(body.Gaps);
+        }
+
+        // The prefix has its own reachability relation. A later call cannot
+        // contribute an event before an earlier, unavoidable opaque transfer.
+        var pending = new Stack<int>();
+        var seen = new HashSet<int>();
+        pending.Push(token);
+        while (pending.TryPop(out int id))
+        {
+            budget.Charge();
+            if (!seen.Add(id)) continue;
+            var body = bodies[id];
+            prefix |= body.Prefix;
+            budget.Charge(body.PrefixCalls);
+            for (int i = 0; i < body.PrefixCalls; i++) pending.Push(body.Calls[i].Operand);
+        }
+        Dependencies = dependencies.ToImmutable();
+        this.sites = sites.ToImmutable();
+        this.gaps = gaps.ToImmutable();
+        budget.Charge(0);
+        Work = budget.Work;
+    }
+
+    /// <summary>Substitute a nonempty disjunction of target bodies for each gap.
+    /// The result explicitly requires coverage at every dynamic visit. This operation
+    /// neither resolves slots nor changes this summary's unconditional answers.</summary>
+    public StorageCase AssumingTargets(
+        IReadOnlyDictionary<StorageGap, ImmutableArray<StorageEffectSummary>> targets,
+        AnalysisOptions? options = null, CancellationToken cancellationToken = default) =>
+        new(this, targets, options ?? this.options, cancellationToken);
+}
+
+/// <summary>A sufficient condition on the actual callees. All alternatives must
+/// satisfy the property. Coverage, correct binding, and each target's entry
+/// assumptions are obligations of the consumer, not consequences of this join.</summary>
+public sealed class StorageCase
+{
+    public StorageEffectSummary Subject { get; }
+    public ImmutableDictionary<StorageGap, ImmutableArray<StorageEffectSummary>> RequiredTargets { get; } =
+        ImmutableDictionary<StorageGap, ImmutableArray<StorageEffectSummary>>.Empty;
+    public bool Complete => Reason == null;
+    public string? Reason { get; }
+    public long Work { get; }
+    public Verdict NoReadWhenCovered { get; }
+    public Verdict NoWriteWhenCovered { get; }
+
+    internal StorageCase(StorageEffectSummary summary,
+        IReadOnlyDictionary<StorageGap, ImmutableArray<StorageEffectSummary>> targets,
+        AnalysisOptions options, CancellationToken token)
+    {
+        Subject = summary;
+        ArgumentNullException.ThrowIfNull(targets);
+        var budget = new AnalysisBudget(options, token);
+        try
+        {
+            budget.Charge();
+            if (!summary.Complete) throw new Unsupported(summary.Reason!);
+            if (targets.Count != summary.Gaps.Length) throw new Unsupported("Expected one condition per gap");
+            var required = RequiredTargets.ToBuilder();
+            bool noRead = summary.NoReadAssumingNoGapReads == Verdict.Proved;
+            bool noWrite = summary.NoWriteAssumingNoGapWrites == Verdict.Proved;
+            foreach (var gap in summary.Gaps)
+            {
+                budget.Charge();
+                if (!targets.TryGetValue(gap, out var choices) || choices.IsDefaultOrEmpty)
+                    throw new Unsupported("Missing target alternatives");
+                foreach (var choice in choices)
+                {
+                    budget.Charge();
+                    if (choice == null || choice.Version != summary.Version || !choice.Complete)
+                        throw new Unsupported("Expected complete alternatives from this image");
+                    if (gap.Kind == StorageGapKind.UnexpandedCall && gap.Operand != choice.DefinitionToken)
+                        throw new Unsupported("Wrong direct target at a local cut");
+                    noRead &= choice.NoRead == Verdict.Proved;
+                    noWrite &= choice.NoWrite == Verdict.Proved;
+                }
+                required.Add(gap, choices);
+            }
+            RequiredTargets = required.ToImmutable();
+            budget.Charge(0);
+            NoReadWhenCovered = noRead ? Verdict.Proved : Verdict.Unknown;
+            NoWriteWhenCovered = noWrite ? Verdict.Proved : Verdict.Unknown;
+        }
+        catch (Exception e) when (e is Unsupported or OverflowException) { Reason = e.Message; }
+        Work = budget.Work;
+    }
+}
+
+internal sealed record StorageBody(StorageAccess Access, StorageAccess Prefix,
+    ImmutableArray<StorageSite> Sites, ImmutableArray<StorageGap> Gaps,
+    ImmutableArray<StorageGap> Calls, int PrefixCalls, StorageAccess BeforeFirstCall, int DecodeWork);
+
+public sealed partial class AnalysisSession
+{
+    /// <summary>Fully decoded local bodies retained by this image, including
+    /// those shared with sessions updated with byte-identical primary IL.</summary>
+    public int RetainedStorageBodies => module?.StorageBodyCount ?? 0;
+
+    /// <summary>Query an image-local MethodDef without translating its values.
+    /// This IL-only observation assumes prior successful initialization of the
+    /// entire environment. Unknown callees retain both possible effects.</summary>
+    public StorageEffectSummary AnalyzeStorageEffects(int definitionToken, AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        QueryStorage(definitionToken, options ?? this.options, cancellationToken, local: false);
+
+    /// <summary>Use the same initialized-environment observation, stopping at
+    /// every call. Even a known callee remains a gap. No callees are decoded.</summary>
+    public StorageEffectSummary AnalyzeLocalStorageEffects(int definitionToken, AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        QueryStorage(definitionToken, options ?? this.options, cancellationToken, local: true);
+
+    private StorageEffectSummary QueryStorage(int definitionToken, AnalysisOptions options,
+        CancellationToken cancellationToken, bool local)
+    {
+        var budget = new AnalysisBudget(options, cancellationToken);
+        try
+        {
+            budget.Charge();
+            if (source != null || module == null)
+                throw new Unsupported(moduleError ?? "Expected an implementation IL image without source");
+            return module.StorageEffects(definitionToken, budget, local, options);
+        }
+        catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException or ArgumentException)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new(definitionToken, module?.Version ?? "", e.Message, budget.Work);
+        }
+    }
+}
