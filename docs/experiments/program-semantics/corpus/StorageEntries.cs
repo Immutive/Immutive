@@ -147,6 +147,20 @@ internal static class StorageEntries
 
     private readonly record struct Limits(int Types, int Methods);
 
+    // The corpus is trusted to have valid instantiations, including constraints.
+    // Check arity, signature form and the scope of type/method variables here.
+    internal static bool ClosedArguments(MetadataReader md, MethodDefinition caller,
+        MethodSpecification instance, MethodDefinition callee)
+    {
+        var context = new Limits(md.GetTypeDefinition(caller.GetDeclaringType()).GetGenericParameters().Count,
+            caller.GetGenericParameters().Count);
+        var decoder = new SignatureDecoder<bool, Limits>(Values.Instance, md, context);
+        var signature = md.GetBlobReader(instance.Signature);
+        var args = decoder.DecodeMethodSpecificationSignature(ref signature);
+        return args.Length > 0 && args.Length == callee.GetGenericParameters().Count &&
+            signature.RemainingBytes == 0 && args.All(x => x);
+    }
+
     // A valid, closed compiler signature admits null references (including
     // arrays), zero-initialized values and a distinct typed local per byref.
     // External definitions must already bind. The signature after substitution

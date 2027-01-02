@@ -51,7 +51,7 @@ internal static class StorageOracle
     // even in a loop or before an exception, is then to one of the decoded opcodes.
     // An occurrence can only REMOVE an absence label. Operands are never opcodes.
     internal static (bool NoRead, bool NoWrite, bool Calls) Exclude(BlobReader il, out ILOpCode? unsupported,
-        bool localAddresses = false)
+        bool localAddresses = false, Action<ILOpCode, int>? transfer = null)
     {
         unsupported = null;
         bool noRead = true, noWrite = true, calls = false;
@@ -82,7 +82,10 @@ internal static class StorageOracle
                 case Ldc_i8 or Ldc_r8:
                     width = 8; break;
                 case Call or Callvirt or Newobj:
-                    calls = true; width = 4; break;
+                    var operand = il.ReadInt32();
+                    transfer?.Invoke(op, operand);
+                    calls = true;
+                    continue;
                 case Ldfld or Ldsfld or Ldelem or Ldobj:
                     noRead = false; width = 4; break;
                 case Stfld or Stsfld or Stelem or Stobj:
