@@ -274,6 +274,12 @@ The first line, `1 Unknown Proved`, leaves a transfer inside Relay open. In addi
 
 `AssumingTargets` requires a single layer for every position. `ComposeTargets` follows a partial mapping within one image and consumes only reached entries. Use full site equality for keys. Omitted sites stay open. Empty candidate sets at visited sites are rejected. With a tight budget, check `Complete` before inspecting sites and alternatives. [Conditions and checks in Japanese](heap.ja.md#転送の条件を部分的に合成する)
 
+### When only whole-execution reads and writes matter
+
+Use `session.AnalyzeStorageAbsence(Id("C", "Select"), new(256))` for the initial query to limit traversal to what can affect `NoRead` and `NoWrite`. Both are `Unknown` here. These two verdicts agree with `AnalyzeStorageEffects` at the same work limit. Elapsed time limits and cancellation are separate.
+
+Known calls may remain as `UnexpandedCall`. The prefix, assumptions, completion status and cost can change. Use `AnalyzeStorageEffects` to examine those details. [Budget boundaries and comparison in Japanese](heap.ja.md#全体の読書きだけを一回の走査で調べる)
+
 ## Select a method by signature
 
 Inspect a method with overloads for a cell and an array. Here `image` contains the implementation assembly compiled from this source. The analyzer never runs the methods or their initializers.

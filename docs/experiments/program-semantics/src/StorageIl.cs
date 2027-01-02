@@ -15,7 +15,7 @@ internal sealed partial class IlModule
     private ConcurrentDictionary<int, StorageBody>? storageBodies;
     internal int StorageBodyCount => storageBodies?.Count ?? 0;
 
-    internal StorageEffectSummary StorageEffects(int root, AnalysisBudget budget, bool local, AnalysisOptions options)
+    internal StorageEffectSummary StorageEffects(int root, AnalysisBudget budget, StorageTraversal traversal, AnalysisOptions options)
     {
         using var pe = new PEReader(image);
         var md = pe.GetMetadataReader();
@@ -40,7 +40,12 @@ internal sealed partial class IlModule
                 body = DecodeStorage(pe, md, id, budget);
                 cache.TryAdd(id, body);
             }
-            if (local && !body.Calls.IsEmpty)
+            // Once both unconditional absence proofs are blocked, expanding
+            // this body's callees cannot recover either. Preserve the cuts on
+            // the query's copy so that callers can inspect and recompose them.
+            bool stop = traversal == StorageTraversal.Local || traversal == StorageTraversal.Absence &&
+                (!body.Gaps.IsEmpty || body.Access == (StorageAccess.Read | StorageAccess.Write));
+            if (stop && !body.Calls.IsEmpty)
             {
                 budget.Charge(body.Gaps.Length + body.Calls.Length);
                 body = body with { Gaps = body.Gaps.AddRange(body.Calls), Calls = [],

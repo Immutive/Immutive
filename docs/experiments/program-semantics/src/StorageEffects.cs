@@ -253,6 +253,8 @@ internal sealed record StorageBody(StorageAccess Access, StorageAccess Prefix,
     ImmutableArray<StorageSite> Sites, ImmutableArray<StorageGap> Gaps,
     ImmutableArray<StorageGap> Calls, int PrefixCalls, StorageAccess BeforeFirstCall, int DecodeWork);
 
+internal enum StorageTraversal { Local, Known, Absence }
+
 public sealed partial class AnalysisSession
 {
     /// <summary>Fully decoded local bodies retained by this image, including
@@ -264,16 +266,25 @@ public sealed partial class AnalysisSession
     /// entire environment. Unknown callees retain both possible effects.</summary>
     public StorageEffectSummary AnalyzeStorageEffects(int definitionToken, AnalysisOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        QueryStorage(definitionToken, options ?? this.options, cancellationToken, local: false);
+        QueryStorage(definitionToken, options ?? this.options, cancellationToken, StorageTraversal.Known);
+
+    /// <summary>Ask only for whole-execution NoRead and NoWrite under the
+    /// initialized-environment model of AnalyzeStorageEffects. At a fixed work
+    /// limit these verdicts agree, absent timeouts or cancellation. Known calls
+    /// can remain in Gaps, changing prefixes, contracts and completion status.
+    /// Use AnalyzeStorageEffects when those observations matter.</summary>
+    public StorageEffectSummary AnalyzeStorageAbsence(int definitionToken, AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        QueryStorage(definitionToken, options ?? this.options, cancellationToken, StorageTraversal.Absence);
 
     /// <summary>Use the same initialized-environment observation, stopping at
     /// every call. Even a known callee remains a gap. No callees are decoded.</summary>
     public StorageEffectSummary AnalyzeLocalStorageEffects(int definitionToken, AnalysisOptions? options = null,
         CancellationToken cancellationToken = default) =>
-        QueryStorage(definitionToken, options ?? this.options, cancellationToken, local: true);
+        QueryStorage(definitionToken, options ?? this.options, cancellationToken, StorageTraversal.Local);
 
     private StorageEffectSummary QueryStorage(int definitionToken, AnalysisOptions options,
-        CancellationToken cancellationToken, bool local)
+        CancellationToken cancellationToken, StorageTraversal traversal)
     {
         var budget = new AnalysisBudget(options, cancellationToken);
         try
@@ -281,7 +292,7 @@ public sealed partial class AnalysisSession
             budget.Charge();
             if (source != null || module == null)
                 throw new Unsupported(moduleError ?? "Expected an implementation IL image without source");
-            return module.StorageEffects(definitionToken, budget, local, options);
+            return module.StorageEffects(definitionToken, budget, traversal, options);
         }
         catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException or ArgumentException)
         {
