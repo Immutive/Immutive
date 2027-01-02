@@ -22,6 +22,11 @@ public sealed class StoredILSession
 
     public int RetainedStorageBodies => query.Module?.StorageBodyCount ?? 0;
 
+    /// <inheritdoc cref="AnalysisSession.PrepareStorageReceivers"/>
+    public StorageReceiverIndex PrepareStorageReceivers(AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        new(query, options ?? AnalysisOptions.Offline, cancellationToken);
+
     /// <inheritdoc cref="AnalysisSession.AnalyzeStorageEffects"/>
     public StorageEffectSummary AnalyzeStorageEffects(int definitionToken, AnalysisOptions? options = null,
         CancellationToken cancellationToken = default) =>

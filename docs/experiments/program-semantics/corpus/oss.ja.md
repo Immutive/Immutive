@@ -598,3 +598,30 @@ PYTHONPATH="$WORK" python3 -B expected_calls.py "$sdk" "$results" > "$WORK/expec
 dotnet "$driver" "$WORK/source" --storage-trace "$refs" "$sdk" > "$WORK/trace.tsv"
 python3 -B check_storage_trace.py "$WORK/trace.tsv" "$WORK/expected.tsv" "$WORK/flow.tsv"
 ```
+
+## 受け手の準備と反例の増分
+
+[検査条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8306630635)。前節の44画像、72,608入口で、準備済みの照会と従来の反例を比較した。準備は各画像で1回、局所要約とその後の探索を合わせて256・2,000。1入口につき読書き両問を取得する。実行モデルは変更しない。
+
+|群|256の新規・正例一致|2,000の従来・新規|2,000の正例一致（具象派生型・値型）|2,000の正例の最大総費用（準備別）|
+|---|---:|---:|---:|---:|
+|既存8|779・603|8,213・965|361・427|1,656|
+|追加3|17・15|234・17|15・0|40|
+|別16|72・50|737・74|52・0|293|
+|HTTP|0・0|330・0|0・0|対象なし|
+|VSTest|18・16|665・26|9・15|819|
+
+- 比較用の正例は既知43画像で以前の軽量照会・自本体・呼出しを含む反例のいずれでも回答できなかった879問。別の PE 読取りで受け手の型と種類、最初の操作が入口か呼出し先か、呼出し・操作の位置、読書き、フィールドを照合した。68問は1段の呼出し先で起きる。256では684問が一致、残り195問は予算切れ。2,000では全件一致。既存の反例10,179件は作業量も含めて維持。1,082件の増加のうち203件は正例外。正例のない HTTP に率を置かない。
+- 具象派生型437問（読404・書33、宣言型99）では417問に複数の候補があり、最小の適格な TypeDef で一致。生成属性なしは425問で、うち205問が Microsoft.CodeAnalysis.CSharp。値型442問（読441・書1、宣言型435）では生成属性ありが429問で、うち297問は NuGet.Protocol。手書きのコード全般への効果や準備費用込みの有用率には換算しない。
+- 最初の費用検査では準備記録が86行しかなかった。入口のない System.Composition.AttributedModel も対象に含めて再測定し、44画像×2予算の88行を確認。画像を索引から保持しない変更も行い、全145,216回答行は初回とバイト一致（SHA-256 `136f197927e15c4632066124dd6916752e346ca4fd43410e5af5445cf2990af4`）。2回の準備の論理費用は各17,293、1画像の最大は4,346。準備時のスレッド割当合計は1,191,744・1,065,264バイト、経過時間合計55.45・40.06 ms。初回コンパイルや並行作業を含む単発観測。割当と保持は区別する。前節と同じ条件で再測定した全プロセスの経過95.5秒、ピーク RSS 539,064 KiB。
+- 既存8画像の宣言型による停止が12,889から7,655入口に減る一方、基底未解決での停止は10,813から11,406へ増えた。前の検査を通った場合にだけ後の制約が見える。未知の基底は仮定で埋めない。
+- 別画像の受入、候補順の逆転、間接の祖先の無視、個別の予算の無視の4変異を検出。隠しフィールド、仮想命令、同名の別型、抽象型しかない場合、総称型、画像変更と同一内容の再利用、byref-like、参照の版・公開キートークン・フラグの違いを検査した。
+
+前節と同じ作業ディレクトリを使う。`known`、`out`、`work/before` は[以前の生成属性の検査](https://github.com/Immutive/Immutive/blob/b3a1705069a769a85d7972af5abce0649c565411f9ea3202123fa04aedf1ac00/docs/experiments/program-semantics/corpus/storage-validation.ja.md#生成属性と宣言型への集中を分ける)で作った既存・別16・格納 CIL のラベルの場所。
+
+```bash
+PYTHONPATH="$WORK" python3 -B expected_receivers.py "$sdk" "$results" "$WORK/trace.tsv" > "$WORK/receivers.expected"
+dotnet "$driver" "$WORK/source" --storage-receivers "$refs" "$sdk" > "$WORK/receivers.tsv" 2> "$WORK/receivers.log"
+python3 -B check_storage_receivers.py "$WORK/receivers.tsv" "$WORK/receivers.log" "$WORK/trace.tsv" \
+    "$WORK/receivers.expected" "$known/origins.tsv" "$out/origins.tsv" "$work/before/origins.tsv"
+```

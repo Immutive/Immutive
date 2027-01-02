@@ -343,6 +343,30 @@ if (trace.Witness is { } hit)
 
 出力の先頭行は `Proved Refuted`。経路には呼出し先の命令も入り、受け手と引数は入口のもの。探索失敗時は `Reason` と `StoppedAt` を確認する。呼出しを含む判定は元のまま残る。[仮定と範囲](heap.ja.md#実引数を渡して呼出しをまたぐ反例を求める)
 
+### 抽象クラスに実装された本体を調べる
+
+`Input.dll` に次の型を加える。派生型が上書きしていても、ここでの問いは `Document.Read` の本体に直接入った場合の読取り。
+
+```csharp
+public abstract class Document
+{
+    protected int revision;
+    public virtual int Read() => revision;
+}
+public sealed class Invoice : Document { public override int Read() => 0; }
+```
+
+同じセッションで一度だけ受け手を準備する。
+
+```csharp
+var receivers = session.PrepareStorageReceivers();
+var read = session.AnalyzeLocalStorageEffects(Id("Document", "Read"));
+var attempt = receivers.CheckFirstAccessAcrossCalls(read, new(256));
+Console.WriteLine($"{attempt.NoRead} {attempt.Witness?.ReceiverType:X8}");
+```
+
+出力は `Refuted` と選択した `Invoice` の型トークン。仮想呼出しでこの本体が選ばれる保証はない。同じ画像の複数の要約で索引を共有できる。準備費は `receivers.Work`、未完の理由は `receivers.Reason` で確認する。[範囲と再利用](heap.ja.md#直接入口の受け手を画像単位で準備する)
+
 ### 格納された CIL のみを明示して調べる
 
 既定の解析は ReadyToRun の画像を保留する。画像のバイト列を変えず、格納された CIL の処理に限って調べる場合は `StoredILSession` を使う。以下の番号は[検査対象の HTTP 画像](checks/StoredILChecks.cs)に固有。

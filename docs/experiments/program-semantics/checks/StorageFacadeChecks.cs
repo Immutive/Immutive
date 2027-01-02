@@ -11,8 +11,9 @@ internal static class StorageFacadeChecks
     internal static void Scope()
     {
         var original = StorageInputs.Emit("""
-            class Box { public int netstandard; public int Read() => netstandard; }
+            class Box { public int netstandard, mscorlib; public int Read() => netstandard; }
             struct Value { public int n; public int Other() => n; }
+            ref struct StackOnly { public int n; public int Restricted() => n; }
             """, Microsoft.CodeAnalysis.OptimizationLevel.Release);
         using var pe = new PEReader(new MemoryStream(original));
         var md = pe.GetMetadataReader();
@@ -40,6 +41,37 @@ internal static class StorageFacadeChecks
             session.AnalyzeStorageAbsence(Id("Other")).CheckFirstAccess().NoRead != Refuted ||
             facade.AnalyzeStorageAbsence(Id("Other")).CheckFirstAccess().Witness != null)
             throw new InvalidDataException("Facade support must be local to the Object root of storage queries");
+
+        // Only a prepared receiver search recognizes these additional ValueType
+        // references. Preserve the original unprepared and general heap checks.
+        var desktop = (byte[])copy.Clone();
+        var mscorlib = md.FieldDefinitions.Select(h => md.GetFieldDefinition(h).Name)
+            .Single(h => md.StringComparer.Equals(h, "mscorlib"));
+        BinaryPrimitives.WriteUInt64LittleEndian(desktop.AsSpan(row), 4);
+        BinaryPrimitives.WriteUInt16LittleEndian(desktop.AsSpan(row + 14), checked((ushort)MetadataTokens.GetHeapOffset(mscorlib)));
+        Convert.FromHexString("b77a5c561934e089").CopyTo(desktop, blob + 1);
+        foreach (var bytes in new[] { copy, desktop })
+        {
+            var test = new AnalysisSession(implementation: bytes);
+            var index = test.PrepareStorageReceivers();
+            var value = test.AnalyzeLocalStorageEffects(Id("Other"));
+            var restricted = test.AnalyzeLocalStorageEffects(Id("Restricted"));
+            if (!index.Complete || !value.Complete || !restricted.Complete ||
+                value.CheckFirstAccessAcrossCalls().Witness != null ||
+                index.CheckFirstAccessAcrossCalls(value) is not
+                    { NoRead: Refuted, Witness.Receiver.Kind: StorageReceiverKind.LocalAddress } ||
+                index.CheckFirstAccessAcrossCalls(restricted).Witness != null)
+                throw new InvalidDataException("Unexpected prepared value receiver");
+            foreach (int offset in new[] { row, row + 2, row + 4, row + 6, row + 8, blob + 1 })
+            {
+                var invalid = (byte[])bytes.Clone();
+                invalid[offset] ^= 1;
+                var edited = test.Update(implementation: invalid);
+                var other = edited.AnalyzeLocalStorageEffects(Id("Other"));
+                if (!other.Complete || edited.PrepareStorageReceivers().CheckFirstAccessAcrossCalls(other).Witness != null)
+                    throw new InvalidDataException($"Accepted another ValueType identity at {offset}");
+            }
+        }
     }
 
     internal static void Run(byte[] image)

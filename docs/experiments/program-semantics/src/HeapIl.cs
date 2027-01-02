@@ -150,10 +150,13 @@ internal sealed partial class IlModule
         internal static bool Platform(MetadataReader md, EntityHandle handle, string name, string ns = "System") =>
             MatchesPlatform(md, handle, name, ns, storageRoot: false);
 
-        // Only the direct-entry storage witness needs to recognize Object
-        // through this facade. Do not extend general heap binding or imports.
+        // These two roots are local to direct-entry storage witnesses.
+        // Do not extend general heap binding or imports.
         internal static bool StorageRoot(MetadataReader md, EntityHandle handle) =>
             MatchesPlatform(md, handle, "Object", "System", storageRoot: true);
+
+        internal static bool StorageValueType(MetadataReader md, EntityHandle handle) =>
+            MatchesPlatform(md, handle, "ValueType", "System", storageRoot: true);
 
         private static bool MatchesPlatform(MetadataReader md, EntityHandle handle, string name, string ns, bool storageRoot)
         {
@@ -170,7 +173,7 @@ internal sealed partial class IlModule
             // Only the CLI primitives already modeled here. This does not
             // import framework methods, grant friend access or unify runtimes.
             if (identity == ("mscorlib", "b77a5c561934e089"))
-                return ns == "System" && name is ("Object" or "Enum" or "Int32") &&
+                return ns == "System" && (name is "Object" or "Enum" or "Int32" || storageRoot && name == "ValueType") &&
                     assembly.Flags == 0 && assembly.Version == new Version(4, 0, 0, 0);
             return identity is ("System.Private.CoreLib", "7cec85d7bea7798e") or ("System.Runtime", "b03f5f7f11d50a3a");
         }
