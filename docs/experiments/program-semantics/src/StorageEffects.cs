@@ -37,8 +37,9 @@ public sealed class StorageEffectSummary : ISemanticSummary
     public int ScannedBodies { get; }
     public int ReusedBodies { get; }
     public bool RequiresInitializedEnvironment => true;
-    public string ExecutionAssumptions =>
-        (CodeModel == StorageCodeModel.StoredIL
+    public string ExecutionAssumptions => Assumptions(CodeModel);
+    internal static string Assumptions(StorageCodeModel model) =>
+        (model == StorageCodeModel.StoredIL
             ? "Only the stored CIL bodies. No claim about native code or runtime code selection. " : "") +
         "Trusted, verifiable compiler IL with stable binding and control flow. Direct entry to the named body." +
         " All relevant types and modules are already initialized. Calls return, unwind or diverge." +
@@ -97,6 +98,13 @@ public sealed class StorageEffectSummary : ISemanticSummary
     /// first transfers must have returned. No callee is assumed to return.
     /// The flow graph is temporary and charged to a separate budget.</summary>
     public StorageBodyFlow AnalyzeBodyFlow(AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        new(this, options ?? this.options, cancellationToken);
+
+    /// <summary>Find a sufficient condition for the first explicit operation
+    /// before any call, for every valid direct entry. The condition can have
+    /// no instances. This query cannot refute either absence property.</summary>
+    public StorageEntryCheck AnalyzeEntryAccess(AnalysisOptions? options = null,
         CancellationToken cancellationToken = default) =>
         new(this, options ?? this.options, cancellationToken);
 
@@ -320,6 +328,13 @@ public sealed partial class AnalysisSession
     public StorageReceiverIndex PrepareStorageReceivers(AnalysisOptions? options = null,
         CancellationToken cancellationToken = default) =>
         new(StorageImage, options ?? this.options, cancellationToken);
+
+    /// <summary>Ask for a sufficient condition for the first access before any
+    /// transfer. Only the entry prefix is decoded. No claim that an admissible
+    /// input exists or that the rest of this body has been analyzed.</summary>
+    public StorageEntryCheck AnalyzeEntryAccess(int definitionToken, AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        new(StorageImage, definitionToken, options ?? this.options, cancellationToken);
 
     /// <summary>Query an image-local MethodDef without translating its values.
     /// This IL-only observation assumes prior successful initialization of the

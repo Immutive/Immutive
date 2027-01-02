@@ -367,6 +367,20 @@ Console.WriteLine($"{attempt.NoRead} {attempt.Witness?.ReceiverType:X8}");
 
 出力は `Refuted` と選択した `Invoice` の型トークン。仮想呼出しでこの本体が選ばれる保証はない。同じ画像の複数の要約で索引を共有できる。準備費は `receivers.Work`、未完の理由は `receivers.Reason` で確認する。[範囲と再利用](heap.ja.md#直接入口の受け手を画像単位で準備する)
 
+### 入力を作らずに最初の操作を調べる
+
+先ほどの `C.Count` について、どの引数の非 null が長さの読取りに十分かを知りたいとする。
+
+```csharp
+var entry = session.AnalyzeEntryAccess(Id("C", "Count"), new(8));
+if (entry.Required is { } access)
+    Console.WriteLine($"{entry.UnderCondition} {access.Condition} {access.Parameter} {access.Site.Access}");
+else
+    Console.WriteLine(entry.Reason);
+```
+
+出力は `Proved NonNullArray 0 Read`。有効な直接入口で第0引数が非 null 配列なら、最初の操作として長さを読める。この条件に合う入力が実在するかは別の問。配列の具体例が必要なら `CheckFirstAccess` が使える。既に要約があれば `count.AnalyzeEntryAccess()` でも条件を取得できる。[前提、反例との違い、予算](heap.ja.md#入力の存在とは別に最初の操作を保証する)
+
 ### 格納された CIL のみを明示して調べる
 
 既定の解析は ReadyToRun の画像を保留する。画像のバイト列を変えず、格納された CIL の処理に限って調べる場合は `StoredILSession` を使う。以下の番号は[検査対象の HTTP 画像](checks/StoredILChecks.cs)に固有。

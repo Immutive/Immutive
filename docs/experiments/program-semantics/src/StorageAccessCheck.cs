@@ -167,28 +167,11 @@ internal sealed partial class IlModule
             int pc = il.Offset;
             if (follow) stopped = new(id, pc);
             path.Add(position(id, pc));
-            int opcode = il.ReadByte();
-            if (opcode == 0xfe) opcode = 0xfe00 | il.ReadByte();
-            var op = (ILOpCode)opcode;
+            var op = ReadStorageOpcode(ref il);
+            if (ForwardPrefix(op, ref il, stack, args, static (a, i) => a[i],
+                PrefixValue.Zero, PrefixValue.Other)) continue;
             switch (op)
             {
-                case ILOpCode.Nop: break;
-                case ILOpCode.Dup:
-                    if (!stack.TryPeek(out var top)) throw new Unsupported("Empty stack");
-                    stack.Push(top); break;
-                case ILOpCode.Pop: Pop(); break;
-                case >= ILOpCode.Ldarg_0 and <= ILOpCode.Ldarg_3:
-                    stack.Push(args[opcode - (int)ILOpCode.Ldarg_0]); break;
-                case ILOpCode.Ldarg_s: stack.Push(args[il.ReadByte()]); break;
-                case ILOpCode.Ldarg: stack.Push(args[il.ReadUInt16()]); break;
-                case ILOpCode.Ldc_i4_0: stack.Push(PrefixValue.Zero); break;
-                case ILOpCode.Ldnull:
-                case >= ILOpCode.Ldc_i4_m1 and <= ILOpCode.Ldc_i4_8:
-                    stack.Push(PrefixValue.Other); break;
-                case ILOpCode.Ldc_i4_s: PushInt(il.ReadSByte()); break;
-                case ILOpCode.Ldc_i4: PushInt(il.ReadInt32()); break;
-                case ILOpCode.Ldc_r4: il.ReadSingle(); stack.Push(PrefixValue.Other); break;
-                case ILOpCode.Ldc_i8 or ILOpCode.Ldc_r8: il.ReadInt64(); stack.Push(PrefixValue.Other); break;
                 case ILOpCode.Call or ILOpCode.Callvirt when follow:
                 {
                     int target = il.ReadInt32();
@@ -252,7 +235,6 @@ internal sealed partial class IlModule
         throw new Unsupported("No witnessed operation");
 
         PrefixValue Pop() => stack.TryPop(out var value) ? value : throw new Unsupported("Empty stack");
-        void PushInt(int n) => stack.Push(n == 0 ? PrefixValue.Zero : PrefixValue.Other);
         StoragePrefix<T> Success(bool write, int? field = null, int? array = null, int? index = null)
         {
             budget.Charge(path.Count + inputs.Count);

@@ -27,6 +27,11 @@ public sealed class StoredILSession
         CancellationToken cancellationToken = default) =>
         new(query, options ?? AnalysisOptions.Offline, cancellationToken);
 
+    /// <inheritdoc cref="AnalysisSession.AnalyzeEntryAccess"/>
+    public StorageEntryCheck AnalyzeEntryAccess(int definitionToken, AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        new(query, definitionToken, options ?? AnalysisOptions.Offline, cancellationToken);
+
     /// <inheritdoc cref="AnalysisSession.AnalyzeStorageEffects"/>
     public StorageEffectSummary AnalyzeStorageEffects(int definitionToken, AnalysisOptions? options = null,
         CancellationToken cancellationToken = default) =>

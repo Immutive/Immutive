@@ -89,11 +89,16 @@ internal sealed partial class IlModule
             .Select(f => (OpCode)f.GetValue(null)!).ToDictionary(op => unchecked((ILOpCode)op.Value));
     }
 
-    private static ILOpCode StorageOpcode(ref BlobReader il, out OpCode instruction)
+    private static ILOpCode ReadStorageOpcode(ref BlobReader il)
     {
         int value = il.ReadByte();
         if (value == 0xfe) value = 0xfe00 | il.ReadByte();
-        var op = (ILOpCode)value;
+        return (ILOpCode)value;
+    }
+
+    private static ILOpCode StorageOpcode(ref BlobReader il, out OpCode instruction)
+    {
+        var op = ReadStorageOpcode(ref il);
         if (!StorageOpcodes.Table.TryGetValue(op, out instruction) || !Enum.IsDefined(op))
             throw new Unsupported("Unsupported IL opcode in storage query");
         return op;
