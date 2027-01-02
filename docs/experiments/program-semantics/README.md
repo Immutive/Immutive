@@ -207,7 +207,11 @@ public sealed class Zero : Base { public override int M() => 0; }
 public sealed class Reader : Base { public int X; public override int M() => X; }
 public sealed class Writer : Base { public int X; public override int M() => ++X; }
 public sealed class Relay(Base target) : Base { public override int M() => target.M(); }
-public static class C { public static int Select(Base b) => b.M(); }
+public static class C
+{
+    public static int Select(Base b) => b.M();
+    public static int Count(int[] a) => a.Length;
+}
 ```
 
 Use a separate .NET 10 console project with implicit usings enabled. The sample uses definition tokens from the same image. Each method name is unique within its type in the global namespace here.
@@ -279,6 +283,18 @@ The first line, `1 Unknown Proved`, leaves a transfer inside Relay open. In addi
 Use `session.AnalyzeStorageAbsence(Id("C", "Select"), new(256))` for the initial query to limit traversal to what can affect `NoRead` and `NoWrite`. Both are `Unknown` here. These two verdicts agree with `AnalyzeStorageEffects` at the same work limit. Elapsed time limits and cancellation are separate.
 
 Known calls may remain as `UnexpandedCall`. The prefix, assumptions, completion status and cost can change. Use `AnalyzeStorageEffects` to examine those details. [Budget boundaries and comparison in Japanese](heap.ja.md#全体の読書きだけを一回の走査で調べる)
+
+### Find one input that leads to a successful read
+
+Continue the example with the array length query. Give the search its own budget when you need a counterexample.
+
+```csharp
+var count = session.AnalyzeStorageEffects(Id("C", "Count"));
+var first = count.CheckFirstAccess(new(100));
+Console.WriteLine($"{first.NoRead} {first.NoWrite} {first.Witness?.Site.Offset}");
+```
+
+With a Release build this prints `Refuted Proved 1`. Passing a one-element array makes the length read succeed at IL offset 1. `Witness` records the input and instruction offsets for direct entry. Reachability from an application remains open. If the search fails, the original verdicts stand and `Reason` explains why. Total work is `count.Work + first.Work`. [Evidence and checks in Japanese](heap.ja.md#最初の操作が成功する入力から不在を反証する)
 
 ## Select a method by signature
 

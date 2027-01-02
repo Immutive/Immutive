@@ -5,7 +5,12 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
-if (args is [var storageRoot, "--storage-demand" or "--storage-calibration", var storageRefs, var storageSdk])
+if (args is [var validationSdk, "--storage-validation"])
+{
+    StorageCalibration.Validate(Path.GetFullPath(validationSdk));
+    return;
+}
+if (args is [var storageRoot, "--storage-demand" or "--storage-calibration" or "--storage-witness", var storageRefs, var storageSdk])
 {
     OssSurvey.RunMathNet(storageRoot, storageRefs, args[1], Path.GetFullPath(storageSdk));
     return;

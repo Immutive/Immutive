@@ -147,7 +147,7 @@ internal sealed partial class IlModule
                 foreach (var type in imports.Schema()) yield return type;
         }
 
-        private static bool Platform(MetadataReader md, EntityHandle handle, string name, string ns = "System")
+        internal static bool Platform(MetadataReader md, EntityHandle handle, string name, string ns = "System")
         {
             if (handle.Kind != HandleKind.TypeReference) return false;
             var type = md.GetTypeReference((TypeReferenceHandle)handle);

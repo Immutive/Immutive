@@ -207,7 +207,11 @@ public sealed class Zero : Base { public override int M() => 0; }
 public sealed class Reader : Base { public int X; public override int M() => X; }
 public sealed class Writer : Base { public int X; public override int M() => ++X; }
 public sealed class Relay(Base target) : Base { public override int M() => target.M(); }
-public static class C { public static int Select(Base b) => b.M(); }
+public static class C
+{
+    public static int Select(Base b) => b.M();
+    public static int Count(int[] a) => a.Length;
+}
 ```
 
 別の .NET 10 コンソールから、暗黙の using を有効にして調べる。例では同一画像の大域名前空間でメソッド名が型ごとに一意なので、その定義トークンを使える。
@@ -279,6 +283,18 @@ Console.WriteLine($"{linked.RemainingGaps.Length} {linked.NoWriteWhenCovered} {l
 最初の照会を `session.AnalyzeStorageAbsence(Id("C", "Select"), new(256))` にすると、全体の `NoRead` と `NoWrite` に必要な範囲で呼出しをたどる。この例では両方とも `Unknown`。同じ作業上限での2判定は `AnalyzeStorageEffects` と一致する。実時間の制限とキャンセルは別に扱う。
 
 既知の呼出しも `UnexpandedCall` として残ることがある。転送前の範囲、必要な仮定、完了状態、費用は変わり得る。これらを詳しく調べる場合は `AnalyzeStorageEffects` を使う。[予算の境界と比較](heap.ja.md#全体の読書きだけを一回の走査で調べる)
+
+### 読取りが成功する入力を一つ求める
+
+上の例で、配列の長さを読む処理を調べる。反例が必要なときだけ、要約を作った後に追加の予算を与える。
+
+```csharp
+var count = session.AnalyzeStorageEffects(Id("C", "Count"));
+var first = count.CheckFirstAccess(new(100));
+Console.WriteLine($"{first.NoRead} {first.NoWrite} {first.Witness?.Site.Offset}");
+```
+
+Release の例では `Refuted Proved 1`。長さ1の配列を渡すと IL の位置1で長さの読取りが成功する。`Witness` に入力と命令位置の列が残る。指定本体への直接の入口に限り、アプリからの到達は未確認。探索に失敗した場合は元の判定を保ち、`Reason` に理由が残る。総作業量は `count.Work + first.Work`。 [根拠と検査](heap.ja.md#最初の操作が成功する入力から不在を反証する)
 
 ## 署名でメソッドを指定する
 

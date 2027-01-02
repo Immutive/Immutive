@@ -36,6 +36,7 @@ public sealed partial class AnalysisSession
     private readonly Source? source;
     private readonly IlModule? module;
     private readonly string? moduleError;
+    private readonly string implementationVersion;
     private readonly IlModule? heapDependency;
     private readonly string? heapDependencyError;
     private readonly AnalysisOptions options;
@@ -75,21 +76,8 @@ public sealed partial class AnalysisSession
     {
         this.options = options ?? AnalysisOptions.Offline;
         this.source = source == null ? null : new Source(source);
-        (module, moduleError) = Snapshot(implementation, previousSession?.module);
-        (heapDependency, heapDependencyError) = Snapshot(dependency, previousSession?.heapDependency);
-    }
-
-    private static (IlModule? Image, string? Error) Snapshot(byte[]? bytes, IlModule? prior)
-    {
-        if (bytes == null) return (null, null);
-        try
-        {
-            return (prior != null && prior.Matches(bytes) ? prior : new IlModule(bytes), null);
-        }
-        catch (Exception ex) when (ex is BadImageFormatException or Unsupported or ArgumentException)
-        {
-            return (null, ex.Message);
-        }
+        (module, moduleError, implementationVersion) = IlModule.Snapshot(implementation, previousSession?.module);
+        (heapDependency, heapDependencyError, _) = IlModule.Snapshot(dependency, previousSession?.heapDependency);
     }
 
     /// <summary>Replace the complete input snapshot. Omitted images, including the optional
