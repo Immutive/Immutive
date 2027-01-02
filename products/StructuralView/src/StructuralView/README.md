@@ -1,4 +1,4 @@
-# Immutive.StructuralView 1.1.0
+# Immutive.StructuralView 1.2.0
 
 **Define once. View anywhere.**
 
@@ -18,7 +18,7 @@ Both DLLs embed debug symbols for Source Link. When upgrading from v0.3.0, revie
 - [Selection diagram](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/order-view.svg) · [Schemas and trees](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/views.md)
 - [Compatibility and upgrades](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/compatibility.md) · [Upgrade from v0.1.0](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/upgrade-0.2.md) · [Restore saved selections](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/restart.md)
 
-[Quality report for 1.1.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView-1.1.0)
+[Quality report for 1.2.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView-1.2.0)
 
 ## Example
 

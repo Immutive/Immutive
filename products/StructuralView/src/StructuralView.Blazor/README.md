@@ -18,4 +18,4 @@ An unkeyed list displays zero-based storage indices. After a move the caption ch
 
 Review and error links follow the field in its parent row after a move or filter change. Read-only fields can receive focus. Disabled fields remain visible in review without a navigation action. Hidden fields and removed rows have no cell link.
 
-[Quality report for 1.1.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Blazor-1.1.0)
+[Quality report for 1.2.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Blazor-1.2.0)

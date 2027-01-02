@@ -12,4 +12,4 @@ Immutive.Invariants も導入されます。生成前に必須の条件は `[Gen
 
 既定の .resx で項目、モデル、共通の順に最初の空白でない文言のキーを選びます。翻訳は同じキーで登録します。未訳なら ResourceManager が同じキーで親言語、既定言語を検索します。`issue.GetMessage(culture)` で表示します。生成ファクトリを使うモデルの必須・範囲検査では、訳がない場合や書式が不正な場合、単独の生成時と同じ違反コードを返します。
 
-[1.1.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.Validation-1.1.0)
+[1.2.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.Validation-1.2.0)

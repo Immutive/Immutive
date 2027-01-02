@@ -4,19 +4,19 @@
 
 Declare your model and its translation resources. StructuralView generates a typed schema for the whole tree, including nested records and collections. One comparison supplies both the current report and the changes, in either language.
 
-Use the .NET 10 or 11 SDK and Core 1.1.0. [Check the output](#check-the-output) to see how the same line is tracked in both languages.
+Use the .NET 10 or 11 SDK and Core 1.2.0. [Check the output](#check-the-output) to see how the same line is tracked in both languages.
 
 ## Add the package
 
 Use `net10.0` or `net11.0` for this example and C# 14 or later for generated fields. [Check the target and SDK](overview.md) before adding the package.
 
-In an empty working directory, download `Immutive.StructuralView.1.1.0.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.1.0) into `./packages`. The package includes the source generator. You can [build it from source](overview.md#build-the-package-from-source).
+In an empty working directory, download `Immutive.StructuralView.1.2.0.nupkg` from [GitHub Release 1.2.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.2.0) into `./packages`. The package includes the source generator. You can [build it from source](overview.md#build-the-package-from-source).
 
-To download with the GitHub CLI, run `gh release download structuralview/v1.1.0 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.1.0.nupkg --dir ./packages` from the working directory.
+To download with the GitHub CLI, run `gh release download structuralview/v1.2.0 --repo Immutive/Immutive --pattern Immutive.StructuralView.1.2.0.nupkg --dir ./packages` from the working directory.
 
 ```sh
 dotnet new console --name FirstView --no-restore
-dotnet package add Immutive.StructuralView --project FirstView --version 1.1.0 --source ./packages
+dotnet package add Immutive.StructuralView --project FirstView --version 1.2.0 --source ./packages
 ```
 
 <a id="select-and-compare-one-price"></a>

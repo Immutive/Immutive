@@ -2,6 +2,12 @@
 
 [English](compatibility.md) ・ [ガイド一覧](README.ja.md)
 
+**1.1.0 から 1.2.0 に更新する場合**　使用中の StructuralView パッケージを 1.2.0 にそろえ、モデルとアプリを一緒に再ビルドします。生成されたエディターが Editing の新しい API を呼ぶためです。Core は単独で使えます。Validation、Editing、各 UI では引き続き [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) 以上が必要です。
+
+`ByKey` の呼び出しはそのまま使えます。整数キーを持つ不変の表で条件を満たすと、生成器が元の行位置を再利用します。編集元は不変に保ってください。[対象の表と無効にする方法](../src/StructuralView.Editing/README.ja.md)を確認できます。下書きに目印を付けると、1 回だけ編集した項目を特定できます。`GetSingleChangedFieldId` が `null` を返したら通常どおり再計算します。保存前には毎回検証してください。
+
+Blazor では NaN など等価条件で選べない値が混じっても、ほかの候補が残ります。メニュー内を検索しても、値を選ぶまで現在の絞り込みは変わりません。
+
 **1.0.1 から 1.1.0 に更新する場合**　使用中の StructuralView パッケージを 1.1.0 に揃え、モデルと呼び出し側を再ビルドします。Core 単独の比較では Invariants は不要です。Validation、Editing、各 UI では [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) 以上が必要です。
 
 複数の行に関わる違反には [`EditTargets.Rows`](../src/StructuralView.Editing/README.ja.md) を使い、`ValidateWith` で毎回対象の行キーを求めます。旧版の生成コードでは新しい診断の対象を特定できません。特定できない対象が一つでもあれば、`Problems` は本文を伏せた診断を 1 件返します。本文に値を含める前に表示先の権限を確認してください。

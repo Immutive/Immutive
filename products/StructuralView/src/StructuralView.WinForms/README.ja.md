@@ -8,4 +8,4 @@ Windows の .NET 10 以降で、生成した編集セッションを `StructureE
 
 表には `StructureGrid.Create(session, repeat)` を使います。子表を含むセルをクリックするか Enter キーを押すと、その場で明細を編集できます。下書きは共通で、選択範囲は表ごとに独立しています。コピーと貼り付けには親子両方の許可が必要です。セルの入力を終えてから Esc キーまたは「閉じる」で親のセルに戻ります。
 
-[1.1.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.WinForms-1.1.0)
+[1.2.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.WinForms-1.2.0)

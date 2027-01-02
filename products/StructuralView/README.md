@@ -12,11 +12,11 @@ Use a list of points to define a schema, [select a point by ID](https://immutive
 
 ## Try the stable release
 
-Download the Core package from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.1.0) into `./packages`. Follow the guide to [compare orders](docs/package-usage.md) or [use separate model and application projects](skills/structuralview/SKILL.md). See [compatibility and migration](docs/compatibility.md) before upgrading.
+Download the Core package from [GitHub Release 1.2.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.2.0) into `./packages`. Follow the guide to [compare orders](docs/package-usage.md) or [use separate model and application projects](skills/structuralview/SKILL.md). See [compatibility and migration](docs/compatibility.md) before upgrading.
 
 Core alone supports comparison. Keep the StructuralView packages you use at the same version. For Validation, place Core, Validation and [Immutive.Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0), the minimum supported version, in the same folder. You can also [use Invariants on its own](src/Immutive.Invariants/README.md).
 
-See the [Core 1.1.0 quality report](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView-1.1.0) for release checks. [Invariants quality evidence](https://immutive.github.io/Immutive/Invariants/#quality) covers generated size, build cost and test scope for each version.
+See the [Core 1.2.0 quality report](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView-1.2.0) for release checks. [Invariants quality evidence](https://immutive.github.io/Immutive/Invariants/#quality) covers generated size, build cost and test scope for each version.
 
 ## Try the development build
 

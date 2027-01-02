@@ -8,11 +8,11 @@ Use the .NET 10 or 11 SDK. The Core package includes the library and the C# 14 s
 
 ## Create a console app
 
-Create a fresh working directory with a `./packages` subfolder. Download `Immutive.StructuralView.1.1.0.nupkg` from [GitHub Release 1.1.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.1.0) into the subfolder. Run the following commands from the working directory.
+Create a fresh working directory with a `./packages` subfolder. Download `Immutive.StructuralView.1.2.0.nupkg` from [GitHub Release 1.2.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.2.0) into the subfolder. Run the following commands from the working directory.
 
 ```sh
 dotnet new console --name OrderGuide --no-restore
-dotnet package add Immutive.StructuralView --project OrderGuide --version 1.1.0 --source ./packages
+dotnet package add Immutive.StructuralView --project OrderGuide --version 1.2.0 --source ./packages
 ```
 
 `--source` applies to this restore only. For subsequent restores, specify `--source ./packages` again or add the folder to `NuGet.Config`.
@@ -142,6 +142,6 @@ These results are for the historical 0.4.0 package.
 
 Each example includes its model definitions, namespace imports and generated property access. The verification script restores from a local folder. It checks the two online guide URLs in the packaged README and verifies that all other links point to files at the package commit. These checks work offline.
 
-To check this version, run `python3 eng/verify_usage.py artifacts/packages/Immutive.StructuralView.1.1.0.nupkg` from `products/StructuralView`. The [script](../eng/verify_usage.py) isolates the working directory and package cache for each SDK and guide.
+To check this version, run `python3 eng/verify_usage.py artifacts/packages/Immutive.StructuralView.1.2.0.nupkg` from `products/StructuralView`. The [script](../eng/verify_usage.py) isolates the working directory and package cache for each SDK and guide.
 
 If your data has no stable ID, [choose how to match elements](keys.md) before saving a preset.

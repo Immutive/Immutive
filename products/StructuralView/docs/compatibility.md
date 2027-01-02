@@ -2,6 +2,12 @@
 
 [日本語](compatibility.ja.md) · [All guides](README.md)
 
+**Upgrading from 1.1.0 to 1.2.0** — Align the StructuralView packages you use at 1.2.0. Rebuild the model and application together so that generated editors can call the new Editing API. Core works on its own. Validation, Editing and the UI adapters still require [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) or later.
+
+Keep using `ByKey`. The generator can reuse original positions in eligible immutable tables with integer keys. Keep the original snapshot immutable. See [row selection and opt-out](../src/StructuralView.Editing/README.md) for the limits. A checkpoint can identify one field edit. Recalculate normally if `GetSingleChangedFieldId` returns `null`. Always validate before saving.
+
+In Blazor, a value such as NaN that cannot be selected by equality no longer hides the other choices. Searching the menu leaves the current filter in place until you select a value.
+
 **Upgrading from 1.0.1 to 1.1.0** — Align the StructuralView packages you use at 1.1.0 and rebuild both models and callers. Core comparisons work without Invariants. Validation, Editing and the UI adapters require [Invariants 1.0.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.0.0) or later.
 
 For an error that spans several rows, use [`EditTargets.Rows`](../src/StructuralView.Editing/README.md) and recompute the contributing keys in `ValidateWith` each time. Earlier generated editors cannot resolve the new targets. If any target cannot be resolved, `Problems` returns one restricted diagnostic with the message withheld. Check permissions before including values in the message.
