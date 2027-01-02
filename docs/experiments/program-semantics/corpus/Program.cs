@@ -5,9 +5,10 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
-if (args is ["--storage-runtime" or "--storage-guards" or "--storage-direct" or "--storage-entry-cost", var runtime])
+if (args is ["--storage-runtime" or "--storage-guards" or "--storage-direct" or "--storage-entry-cost" or "--storage-runtime-demand", var runtime])
 {
-    StorageRuntime.Run(runtime, args[0] != "--storage-runtime", args[0] == "--storage-direct", args[0] == "--storage-entry-cost");
+    StorageRuntime.Run(runtime, args[0] != "--storage-runtime", args[0] == "--storage-direct",
+        args[0] == "--storage-entry-cost", args[0] == "--storage-runtime-demand");
     return;
 }
 if (args is ["--storage-images", "default" or "stored", "witness" or "demand", .. var inputs])

@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Reflection.PortableExecutable;
 using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
 using System.Security.Cryptography;
 using System.Text;
 using Immutive.SemanticsAnalysis;
@@ -11,7 +12,7 @@ internal static class StorageRuntime
 {
     private const string Pin = "86eeed259ad6945002738a0e84847ac4b3a151411419af8f90a957f08f823f75";
 
-    internal static void Run(string root, bool guards, bool direct, bool costs)
+    internal static void Run(string root, bool guards, bool direct, bool costs, bool demand)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var folder = Path.Combine(root, "shared", "Microsoft.NETCore.App", "10.0.16");
@@ -24,7 +25,8 @@ internal static class StorageRuntime
         string list = string.Concat(files.Select(f => $"{Digest(f.Bytes)}  {f.Name}\n"));
         if (files.Length != 11 || Digest(Encoding.UTF8.GetBytes(list)) != Pin)
             throw new InvalidDataException("Different runtime images");
-        Console.WriteLine(costs ? "image\ttoken\trun\tdirect\tns\tbytes\twork\tresult" : guards
+        Console.WriteLine(demand ? "image\ttoken\tlimit\tmode\twork\textra\tread\twrite\tbodyRead\tbodyWrite\tconditionalRead\tconditionalWrite\tgaps\tfailed\treason\tproperty\tfield\tkind\treceiver\tpath\ttrueRead\ttrueWrite\tlocalRead\tlocalWrite\toracleOffset\tdecoded\treused"
+            : costs ? "image\ttoken\trun\tdirect\tns\tbytes\twork\tresult" : guards
             ? "image\ttoken\tlimit\twork\textra\treason\tproperty\toffset\toperand\tguard\tparameter"
             : "image\ttoken\tlimit\tmode\twork\textra\tread\twrite\treason\tproperty\tfield\tkind\treceiver\tpath");
         foreach (var (file, bytes) in files)
@@ -32,6 +34,11 @@ internal static class StorageRuntime
             using var pe = new PEReader(new MemoryStream(bytes, writable: false));
             int[] tokens = StorageDemandScope.Select(pe.GetMetadataReader());
             string image = Path.GetFileNameWithoutExtension(file);
+            if (demand)
+            {
+                Compare(bytes, image, tokens, pe);
+                continue;
+            }
             if (costs)
             {
                 Measure(bytes, image, tokens);
@@ -112,6 +119,45 @@ internal static class StorageRuntime
                     }
                 }
             }
+        }
+    }
+
+    private static void Compare(byte[] bytes, string image, int[] tokens, PEReader pe)
+    {
+        var md = pe.GetMetadataReader();
+        StorageCalibration.CheckImplementation(md, image);
+        var labels = tokens.ToDictionary(t => t, t => StorageOracle.Label(pe, md,
+            (MethodDefinitionHandle)MetadataTokens.EntityHandle(t)));
+        foreach (int limit in new[] { 256, 2000 })
+        foreach (string mode in new[] { "local", "absence", "full" })
+        {
+            var session = new StoredILSession(bytes);
+            var receivers = session.PrepareStorageReceivers();
+            if (!receivers.Complete) throw new InvalidDataException(receivers.Reason);
+            foreach (int id in tokens)
+            {
+                var s = mode switch
+                {
+                    "local" => session.AnalyzeLocalStorageEffects(id, new(limit)),
+                    "absence" => session.AnalyzeStorageAbsence(id, new(limit)),
+                    _ => session.AnalyzeStorageEffects(id, new(limit))
+                };
+                var check = s.Complete ? receivers.CheckFirstAccessAcrossCalls(s, new(limit - (int)s.Work)) : null;
+                var hit = check?.Witness;
+                var label = labels[id];
+                string path = hit == null ? "-" : string.Join(",", hit.Path.Select(v => $"{v.MethodToken:X8}:{v.Offset}"));
+                string property = hit == null ? "-" : hit.Site.Access == StorageAccess.Read ? "read" : "write";
+                string gaps = s.Complete ? string.Join(",", s.Gaps.Select(g =>
+                    $"{g.MethodToken:X8}:{g.Offset}:{g.Kind}:{g.Operand:X8}")) : "-";
+                if (hit is { } h && (h.Site.Access == StorageAccess.Write ? s.NoWrite : s.NoRead) == Proved)
+                    throw new InvalidDataException("Refuted an exclusion");
+                Console.WriteLine($"{image}\t{id:X8}\t{limit}\t{mode}\t{s.Work}\t{check?.Work ?? 0}\t" +
+                    $"{check?.NoRead ?? s.NoRead}\t{check?.NoWrite ?? s.NoWrite}\t{s.NoReadInBody}\t{s.NoWriteInBody}\t" +
+                    $"{s.NoReadAssumingNoGapReads}\t{s.NoWriteAssumingNoGapWrites}\t{gaps}\t{s.Reason}\t{check?.Reason ?? s.Reason ?? "found"}\t" +
+                    $"{property}\t{hit?.FieldToken:X8}\t{hit?.Receiver?.Kind}\t{hit?.ReceiverType:X8}\t{path}\t" +
+                    $"{label.Read}\t{label.Write}\t{label.BodyRead}\t{label.BodyWrite}\t{label.Offset}\t{s.ScannedBodies}\t{s.ReusedBodies}");
+            }
+            Console.Error.WriteLine($"{image}\t{limit}\t{mode}\t{receivers.Work}\t{session.RetainedStorageBodies}");
         }
     }
 
