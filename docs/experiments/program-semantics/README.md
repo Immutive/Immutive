@@ -308,6 +308,19 @@ Use `first.Witness?.Arguments` in signature order. For example, `void Put(int? x
 
 To replay a witness, inspect `first.Witness?.Receiver`. A witness with a null receiver denotes a static method. For `ExactObject`, supply a non-null instance of the exact class. For `LocalAddress`, pass the managed address of a dedicated zero-initialized struct local without calling a constructor or boxing. Use `Receiver?.Kind` to distinguish these cases. Both have a `ReceiverType` token. [Receiver conditions in Japanese](heap.ja.md#直接入口の受け手と保存場所を区別する)
 
+### Inspect CIL stored in a ReadyToRun image
+
+Keep the original bytes. The default session rejects these images. To ask about the CIL alone, use a `StoredILSession`. The following entry is specific to the [pinned HTTP image](checks/StoredILChecks.cs).
+
+```csharp
+var stored = new StoredILSession(image);
+var body = stored.AnalyzeStorageAbsence(0x0600001E, new(10));
+var check = body.CheckFirstAccess(new(6));
+Console.WriteLine($"{body.CodeModel} {check.NoRead} {check.NoWrite} {check.Witness?.Site.Offset}");
+```
+
+The result is `StoredIL Refuted Proved 1`. The witness reads a field before returning. The model makes no claim about native code, runtime code selection or fallback. Use the same code model and image when composing summaries. [Scope and comparison in Japanese](heap.ja.md#格納された CIL のみを明示して調べる)
+
 ## Select a method by signature
 
 Inspect a method with overloads for a cell and an array. Here `image` contains the implementation assembly compiled from this source. The analyzer never runs the methods or their initializers.

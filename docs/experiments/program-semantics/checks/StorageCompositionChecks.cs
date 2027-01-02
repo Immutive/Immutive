@@ -75,6 +75,18 @@ internal static class StorageCompositionChecks
         var outer = start.Gaps.Single();
         var inner = relay.Gaps.Single();
         var self = new Dictionary<StorageGap, ImmutableArray<StorageEffectSummary>> { [inner] = [relay] };
+        var stored = new StoredILSession(bytes);
+        var savedRelay = stored.AnalyzeLocalStorageEffects(relay.DefinitionToken);
+        var storedSelf = new Dictionary<StorageGap, ImmutableArray<StorageEffectSummary>> { [inner] = [savedRelay] };
+        Require(savedRelay.Version == relay.Version && savedRelay.Gaps.SequenceEqual(relay.Gaps) &&
+            savedRelay.CodeModel == StorageCodeModel.StoredIL && relay.CodeModel == StorageCodeModel.ImplementationIL &&
+            savedRelay.ExecutionAssumptions != relay.ExecutionAssumptions, "Code model must survive identical bytes");
+        Expect(savedRelay.ComposeTargets(storedSelf), Unknown, Unknown, Proved, Proved, Proved, Proved);
+        foreach (var mixed in new[] { savedRelay.AssumingTargets(self), savedRelay.ComposeTargets(self),
+                     relay.AssumingTargets(storedSelf), relay.ComposeTargets(storedSelf) })
+            Require(!mixed.Complete && mixed.NoRead == Unknown && mixed.NoWrite == Unknown &&
+                mixed.NoReadWhenCovered == Unknown && mixed.NoWriteWhenCovered == Unknown,
+                "Cross-model substitution must not yield a guarantee");
         var once = relay.AssumingTargets(self);
         var recursive = relay.ComposeTargets(self);
         Expect(once, Unknown, Unknown, Unknown, Unknown, Proved, Proved);

@@ -5,6 +5,11 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
+if (args is ["--storage-images", "default" or "stored", "witness" or "demand", .. var inputs])
+{
+    StorageCalibration.ReportImages(inputs, stored: args[1] == "stored", demand: args[2] == "demand");
+    return;
+}
 if (args is [var validationSdk, "--storage-validation"])
 {
     StorageCalibration.Validate(Path.GetFullPath(validationSdk));
