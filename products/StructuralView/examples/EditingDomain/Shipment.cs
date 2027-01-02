@@ -13,7 +13,13 @@ public sealed record Parcel([property: StructureSchemaKey] int Id, decimal Price
     [property: System.ComponentModel.DataAnnotations.Range(1, Parcel.MaximumQuantity)] int Quantity)
 {
     public const int MaximumQuantity = 999;
-    public decimal Total => Price * Quantity;
+    public decimal Total => Subtotal(Price, Quantity) ?? throw new ArgumentException("Parcel subtotal out of range.");
+
+    public static decimal? Subtotal(decimal price, int quantity)
+    {
+        try { return price * quantity; }
+        catch (OverflowException) { return null; }
+    }
 }
 // </snippet>
 

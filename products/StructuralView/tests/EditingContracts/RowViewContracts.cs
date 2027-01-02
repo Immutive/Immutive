@@ -243,7 +243,28 @@ internal static class RowViewContracts
         scores.Fields.Scores.Move(2, 0);
         Check(ordered.Select(r => r.Key).SequenceEqual([1, 0, 2]) &&
             byValue.Rows().Select(r => r.Key).SequenceEqual([1, 2, 0]), "positional identity through moves and ties");
+        CheckParcelTotals();
         Console.WriteLine("Row views: typed multi-sort, filters, groups, permissions, paste, save");
+    }
+
+    private static void CheckParcelTotals()
+    {
+        var edit = Shipment.StructureSchema.BeginEdit(new Shipment(new(10, 20),
+            [new(1, decimal.MinValue, 1), new(2, 5m, 2)], 0m, null));
+        var parcels = edit.RowView(f => f.Parcels);
+        var columns = Shipment.StructureFields.Parcels.All();
+        string total = edit.FieldId(columns.Total), price = edit.FieldId(columns.Price);
+        parcels.Sort(total, false);
+        parcels.Sort(price, true, append: true);
+        Check(parcels.Filter(total, "null") && !parcels.Rows().Any(), "minimum parcel amount is available");
+        var first = edit.Fields.Parcels.ByKey(1);
+        first.Quantity.Set(2);
+        Check(parcels.Rows().Select(r => r.Key).SequenceEqual([2, 1]) && parcels.SortPriority(price) == -1 &&
+            parcels.SortPriority(total) == 0 && parcels.FilterText(total) == "" && !parcels.CanQuery(total),
+            "overflow drops only the unavailable total, retaining the price order");
+        first.Price.Set(4m);
+        Check(parcels.Project(edit.Fields.Parcels)!.Count == 2 && parcels.Filter(total, "=8") && parcels.Rows().Single().Key == 1,
+            "correcting the price restores the calculated column");
     }
 
     internal static void Measure()

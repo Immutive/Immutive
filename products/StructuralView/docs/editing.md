@@ -152,7 +152,10 @@ To defer validation while entering a draft, use `BeginEdit(shipment, validation:
 |---|---|---|
 | Paste a range (`?edit=grid`) | Copy the sample and paste at the price of Pen. The total goes from 16 to 22. From the initial state, pasting price 8 and fee 2 together changes neither. | [Permissions and batch updates](design.md#editing-a-filtered-table) |
 | Filter 10,000 rows (`?edit=large`) | Sort prices from 5001 highest first. Set the first price to 31. Parcel 10000 leaves the table. Add one unit to it to see a subtotal of 62. | [Tracking a row](design.md#share-a-row-query-across-views) |
+| Correct a parcel subtotal (`?edit=large`) | Load the parcels and track parcel 1. Set its price to `79228162514264337593543950335` and select **Add one unit**. At quantity 2, the cell shows **—** and the tracked subtotal reads **Subtotal out of range**. Set the price to `25` to see **50** in both places. | [Parcel calculation](../examples/EditingDomain/Shipment.cs) |
 | Find duplicate codes (`?edit=virtual`) | Allow renaming and set the first code to P00002. Two errors appear. Change the code to Box to clear both. | [Off-screen rows](design.md#edit-off-screen-rows) |
+
+If a parcel subtotal exceeds the `decimal` range, the table clears any sort or filter on **Total**. Other columns keep their settings. You can sort or filter by **Total** again after correcting the price or quantity.
 
 ## Share the data on Windows
 
