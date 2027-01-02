@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using Immutive.StructuralView.Editing;
 using Microsoft.AspNetCore.Components;
 
@@ -71,6 +72,30 @@ public partial class StructureEditor<T, TFields>
     }
 
     private void HideChoices() => requestedValues = null;
+
+    // HTML option labels collapse ASCII whitespace. Keep the search label
+    // and equality expression intact and escape only the displayed option.
+    private static string OptionLabel(string label)
+    {
+        StringBuilder? result = null;
+        for (int i = 0; i < label.Length; i++)
+        {
+            string? token = label[i] switch
+            {
+                '\\' => @"\\",
+                '\t' => @"\t",
+                '\n' => @"\n",
+                '\r' => @"\r",
+                '\f' => @"\f",
+                ' ' when (i > 0 && label[i - 1] == ' ') ||
+                         (i + 1 < label.Length && label[i + 1] == ' ') => @"\s",
+                _ => null
+            };
+            if (token == null) result?.Append(label[i]);
+            else (result ??= new StringBuilder(label.Length).Append(label, 0, i)).Append(token);
+        }
+        return result?.ToString() ?? label;
+    }
 
     private bool Browsing(EditRowView view, string id) =>
         requestedValues?.View == view && requestedValues.Id == id;
