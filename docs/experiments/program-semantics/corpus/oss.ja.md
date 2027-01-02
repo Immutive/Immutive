@@ -572,3 +572,56 @@ dotnet run -c Release --project checks -- --storage-facade \
 dotnet "$driver" "$WORK/source" --storage-flow "$refs" "$sdk" > "$WORK/flow.tsv"
 python3 -B check_storage_flow.py "$WORK/flow.tsv" "$results" "$routes" "$returns"
 ```
+
+## 実引数を引き継ぐ反例の照合
+
+[固定した問いと正例](https://github.com/Immutive/Immutive/issues/626#issuecomment-8306412258)。44画像、72,608入口について局所要約を作り、残りの作業上限を自本体専用の照会と呼出しをたどる照会にそれぞれ与えた。2照会は別の試行。比較に使った入口と要約費用は前節の全行と一致した。従来の証人は入力・位置・経路を含めて維持された。
+
+|群|入口|予算256で新規・正例一致|予算2,000で新規の読・書|2,000で正例一致・そのうち以前の本体も未確認|正例の最大総費用（2,000）|
+|---|---:|---:|---:|---:|---:|
+|既存8|61,609|2,329・1,115|2,318・44|1,129・486|540|
+|追加3|1,748|68・37|67・2|38・8|273|
+|別16|4,517|310・119|303・7|119・29|210|
+|HTTP|2,263|97・50|97・0|50・27|106|
+|VSTest|2,471|106・54|107・4|54・25|145|
+
+- 既存8のうち Math.NET を除く7画像と残り4群、計43画像で、実装前に別の PE 読取りにより、引数をロードして同じ宣言型内の非仮想インスタンスメソッドを呼び、その中で元の受け手のフィールド操作が成功する正例を固定した。後2群は格納 CIL に限る。実際の呼出し位置、MethodDef、命令位置、読書き、FieldDef を比較した。予算256では1,375 / 1,390問が一致、他15問は予算切れ。2,000では読取り1,380・書込み10問すべて一致。うち575問では以前の軽量照会で本体の部分回答もなかった。個別に抽出した既知の正例であり、未知の入力の成功率や一般の健全性の証明には使わない。
+- 44画像での自本体専用の成功数は予算256・2,000の順に6,951・7,230件。新しい照会ではさらに2,910・2,949件が呼出し先で成功。うち1,535・1,559件は上記の独立照合の外。復帰後の新たな成功はいずれも0件。全体の予算切れは2,158・22入口。例として ServiceCollection.Clear では、要約17、追加15で位置1の CheckReadOnly に入り、0400000C を位置1で読む。自本体の読取りに必要な正常復帰を使わず、全体の読取りの不在を反証できた。
+- 2,000で最も多い停止理由は既存8では宣言型12,889件、次いで基底型10,813件。追加3では ldarga.s 204件、別16と HTTP では宣言型916・452件、VSTest では未解決の ExternalCall 264件。反例探索だけの未確認と、全体の不在を証明済みの入口は異なる。停止理由だけを解消件数に換算しない。
+- 2回の出力は同一（SHA-256 `4b682ea0fc268c9d96216e4ea05d835848f468541fd36cd957edf0c1455fb56e`）。Linux、SDK 10.0.405、DOTNET_PROCESSOR_COUNT=2、並行作業あり。Math.NET のコンパイル、2照会、出力を含むプロセスで146.4・136.9秒、ピーク RSS 558,832・561,420 KiB。準備済み照会の待ち時間と区別する。制御例では同一メソッドの再訪、値を返す関数と void の復帰、例外前の作用、予算とキャンセルを検査。配列の存在を捏造、呼出し元のスタックを破棄、戻り値を常にゼロに変更、例外を正常復帰として通過する4変異を検出した。
+
+前節の入力を使う。期待値は [保存した PE の読み方](https://github.com/Immutive/Immutive/blob/b3a1705069a769a85d7972af5abce0649c565411f9ea3202123fa04aedf1ac00/docs/experiments/program-semantics/corpus/check_netstandard.py) を使って再生成する。`$results` は以前の3組の demand.tsv の親ディレクトリ。対象アセンブリは実行しない。
+
+```bash
+git show b3a1705069a769a85d7972af5abce0649c565411f9ea3202123fa04aedf1ac00:docs/experiments/program-semantics/corpus/check_netstandard.py > "$WORK/check_netstandard.py"
+PYTHONPATH="$WORK" python3 -B expected_calls.py "$sdk" "$results" > "$WORK/expected.tsv"
+dotnet "$driver" "$WORK/source" --storage-trace "$refs" "$sdk" > "$WORK/trace.tsv"
+python3 -B check_storage_trace.py "$WORK/trace.tsv" "$WORK/expected.tsv" "$WORK/flow.tsv"
+```
+
+## 受け手の準備と反例の増分
+
+[検査条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8306630635)。前節の44画像、72,608入口で、準備済みの照会と従来の反例を比較した。準備は各画像で1回、局所要約とその後の探索を合わせて256・2,000。1入口につき読書き両問を取得する。実行モデルは変更しない。
+
+|群|256の新規・正例一致|2,000の従来・新規|2,000の正例一致（具象派生型・値型）|2,000の正例の最大総費用（準備別）|
+|---|---:|---:|---:|---:|
+|既存8|779・603|8,213・965|361・427|1,656|
+|追加3|17・15|234・17|15・0|40|
+|別16|72・50|737・74|52・0|293|
+|HTTP|0・0|330・0|0・0|対象なし|
+|VSTest|18・16|665・26|9・15|819|
+
+- 比較用の正例は既知43画像で以前の軽量照会・自本体・呼出しを含む反例のいずれでも回答できなかった879問。別の PE 読取りで受け手の型と種類、最初の操作が入口か呼出し先か、呼出し・操作の位置、読書き、フィールドを照合した。68問は1段の呼出し先で起きる。256では684問が一致、残り195問は予算切れ。2,000では全件一致。既存の反例10,179件は作業量も含めて維持。1,082件の増加のうち203件は正例外。正例のない HTTP に率を置かない。
+- 具象派生型437問（読404・書33、宣言型99）では417問に複数の候補があり、最小の適格な TypeDef で一致。生成属性なしは425問で、うち205問が Microsoft.CodeAnalysis.CSharp。値型442問（読441・書1、宣言型435）では生成属性ありが429問で、うち297問は NuGet.Protocol。手書きのコード全般への効果や準備費用込みの有用率には換算しない。
+- 最初の費用検査では準備記録が86行しかなかった。入口のない System.Composition.AttributedModel も対象に含めて再測定し、44画像×2予算の88行を確認。画像を索引から保持しない変更も行い、全145,216回答行は初回とバイト一致（SHA-256 `136f197927e15c4632066124dd6916752e346ca4fd43410e5af5445cf2990af4`）。2回の準備の論理費用は各17,293、1画像の最大は4,346。準備時のスレッド割当合計は1,191,744・1,065,264バイト、経過時間合計55.45・40.06 ms。初回コンパイルや並行作業を含む単発観測。割当と保持は区別する。前節と同じ条件で再測定した全プロセスの経過95.5秒、ピーク RSS 539,064 KiB。
+- 既存8画像の宣言型による停止が12,889から7,655入口に減る一方、基底未解決での停止は10,813から11,406へ増えた。前の検査を通った場合にだけ後の制約が見える。未知の基底は仮定で埋めない。
+- 別画像の受入、候補順の逆転、間接の祖先の無視、個別の予算の無視の4変異を検出。隠しフィールド、仮想命令、同名の別型、抽象型しかない場合、総称型、画像変更と同一内容の再利用、byref-like、参照の版・公開キートークン・フラグの違いを検査した。
+
+前節と同じ作業ディレクトリを使う。`known`、`out`、`work/before` は[以前の生成属性の検査](https://github.com/Immutive/Immutive/blob/b3a1705069a769a85d7972af5abce0649c565411f9ea3202123fa04aedf1ac00/docs/experiments/program-semantics/corpus/storage-validation.ja.md#生成属性と宣言型への集中を分ける)で作った既存・別16・格納 CIL のラベルの場所。
+
+```bash
+PYTHONPATH="$WORK" python3 -B expected_receivers.py "$sdk" "$results" "$WORK/trace.tsv" > "$WORK/receivers.expected"
+dotnet "$driver" "$WORK/source" --storage-receivers "$refs" "$sdk" > "$WORK/receivers.tsv" 2> "$WORK/receivers.log"
+python3 -B check_storage_receivers.py "$WORK/receivers.tsv" "$WORK/receivers.log" "$WORK/trace.tsv" \
+    "$WORK/receivers.expected" "$known/origins.tsv" "$out/origins.tsv" "$work/before/origins.tsv"
+```

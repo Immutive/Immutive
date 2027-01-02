@@ -50,7 +50,7 @@ internal static class StorageHoldout
             StorageCalibration.CheckImplementation(md, name);
             int n = StorageDemandScope.Select(md).Length;
             Console.Error.WriteLine($"selected {name} {n}");
-            if (n > 0) yield return (group, name, bytes);
+            yield return (group, name, bytes);
         }
         static string Digest(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
     }

@@ -15,7 +15,8 @@ if (args is [var validationSdk, "--storage-validation"])
     StorageCalibration.Validate(Path.GetFullPath(validationSdk));
     return;
 }
-if (args is [var storageRoot, "--storage-flow" or "--storage-demand" or "--storage-calibration" or "--storage-witness" or
+if (args is [var storageRoot, "--storage-receivers" or "--storage-trace" or "--storage-flow" or "--storage-demand" or
+    "--storage-calibration" or "--storage-witness" or
     "--storage-demand-witness" or "--storage-entries" or "--storage-leaves" or "--storage-field-prefixes",
     var storageRefs, var storageSdk])
 {

@@ -328,6 +328,45 @@ Use `first.Witness?.Arguments` in signature order. For example, `void Put(int? x
 
 To replay a witness, inspect `first.Witness?.Receiver`. A witness with a null receiver denotes a static method. For `ExactObject`, supply a non-null instance of the exact class. For `LocalAddress`, pass the managed address of a dedicated zero-initialized struct local without calling a constructor or boxing. Use `Receiver?.Kind` to distinguish these cases. Both have a `ReceiverType` token. [Receiver conditions in Japanese](heap.ja.md#直接入口の受け手と保存場所を区別する)
 
+### Trace the first access across a call
+
+Add `public static int LengthOf(int[] a) => Count(a);` to `C` above and rebuild. The body of `LengthOf` has no read. Passing its actual array to `Count` gives a successful read inside the call.
+
+```csharp
+var wrapper = session.AnalyzeLocalStorageEffects(Id("C", "LengthOf"));
+var trace = wrapper.CheckFirstAccessAcrossCalls(new(256));
+Console.WriteLine($"{wrapper.NoReadInBody} {trace.NoRead}");
+if (trace.Witness is { } hit)
+    foreach (var step in hit.Path)
+        Console.WriteLine($"{step.MethodToken:X8} IL_{step.Offset:X4}");
+```
+
+The first line is `Proved Refuted`. The path includes instructions in the callee. Receiver and arguments describe the entry. If the search fails, inspect `Reason` and `StoppedAt`. The whole-execution verdicts then stay unchanged. [Assumptions and scope in Japanese](heap.ja.md#実引数を渡して呼出しをまたぐ反例を求める)
+
+### Try an inherited body with a concrete receiver
+
+Add the following types to `Input.dll`. The question concerns direct entry into the body of `Document.Read`, even when a descendant overrides it.
+
+```csharp
+public abstract class Document
+{
+    protected int revision;
+    public virtual int Read() => revision;
+}
+public sealed class Invoice : Document { public override int Read() => 0; }
+```
+
+Prepare receivers once in the same session.
+
+```csharp
+var receivers = session.PrepareStorageReceivers();
+var read = session.AnalyzeLocalStorageEffects(Id("Document", "Read"));
+var attempt = receivers.CheckFirstAccessAcrossCalls(read, new(256));
+Console.WriteLine($"{attempt.NoRead} {attempt.Witness?.ReceiverType:X8}");
+```
+
+This prints `Refuted` and the selected TypeDef token for `Invoice`. A virtual call may select a different body. Reuse the index for other summaries of the same snapshot. Check `receivers.Work` for preparation cost and `receivers.Reason` for an incomplete preparation. [Scope and reuse in Japanese](heap.ja.md#直接入口の受け手を画像単位で準備する)
+
 ### Inspect CIL stored in a ReadyToRun image
 
 Keep the original bytes. The default session rejects these images. To ask about the CIL alone, use a `StoredILSession`. The following entry is specific to the [pinned HTTP image](checks/StoredILChecks.cs).

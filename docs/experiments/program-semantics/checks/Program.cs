@@ -154,6 +154,8 @@ StorageCaseChecks.Run();
 StorageCompositionChecks.Run();
 StorageDemandChecks.Run();
 StorageBodyFlowChecks.Run();
+StorageTraceChecks.Run();
+StorageReceiverIndexChecks.Run();
 HeapChecks.Run();
 HeapRecursionChecks.Run();
 HeapLoopChecks.Run();
