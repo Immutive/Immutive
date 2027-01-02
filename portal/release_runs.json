@@ -125,6 +125,12 @@
     "run": 52639454837,
     "attempt": 1
   },
+  "structuralview/v1.2.0": {
+    "commit": "5c00e009bc488a7a34c97e9fb860acbcda93527c3e5eafec7f543fdb7566efb5",
+    "release_sha256": "383eac5c85e6ce91242086f7b32a1125cd466ec778150cbc20636f088e02e2d3",
+    "run": 53239940879,
+    "attempt": 1
+  },
   "valuecollections/v1.1.0": {
     "commit": "7285603fb73a44cf971283d562b3793dfb21398b6f9be99209dc9c659cd5e8cc",
     "release_sha256": "5403f2440a3867a7ac50ebe18d951744d8ee2ada1ed32f3c8bd87cf1e6161eba",
