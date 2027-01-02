@@ -37,7 +37,7 @@ python3 -B eng/mixed_trial.py --feed artifacts/local-feed
 python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed artifacts/local-feed
 ```
 
-The integration run checks Source Link and consumer behavior across nine packages from four products. Only the six StructuralView packages share this release version. The mixed-version check exercises Validation with the published Invariants 1.0.0 minimum and an upgraded dependency.
+The integration run uses the package lists in `eng/products.json` at the repository root to check Source Link and consumer behavior across products. Only the six StructuralView packages share this release version. The mixed-version check exercises Validation with the published Invariants 1.0.0 minimum and an upgraded dependency.
 
 ## Debug the version you installed
 
@@ -60,6 +60,10 @@ Choose the version matching your package in GitHub Pages. The main site follows 
 The [installation checks](../eng/verify_usage.py) verify both online index URLs and check each versioned link against the matching checkout, including its language. A relative link, a link to `main` or a missing file fails verification. The check runs locally without contacting GitHub.
 
 ## Check a downloaded file
+
+StructuralView 1.2.0 has 13 assets. Each of the six packages has a quality report, and `release.json` lists both sets of files. For example, for Blazor, use the manifest’s `sha256` entry for `Immutive.StructuralView.Blazor.1.2.0.nupkg` and the `quality` entry for `Immutive.StructuralView.Blazor.json`. Match the report’s `id`, `version`, `commit` and `sha256` to that package.
+
+The report records the packaging stage. Its `stage` stays `candidate` and `publication` stays `false` after publication. Follow **release checks** in the release notes to see the subsequent checks on both operating systems and the publication result. A check marked `unverified` has no result in this report. An empty history cannot establish that performance stayed the same.
 
 After publication, get the nupkg from [GitHub Releases](https://github.com/Immutive/Immutive/releases). Compare its digest with the entry for that file in the release notes.
 

@@ -37,7 +37,7 @@ python3 -B eng/mixed_trial.py --feed artifacts/local-feed
 python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed artifacts/local-feed
 ```
 
-4 製品の 9 パッケージを組み合わせ、Source Link と利用側からの動作を検査します。StructuralView の配布対象は同一版の 6 パッケージです。Validation の依存下限には公開済みの Invariants 1.0.0 を使用し、更新した依存先でも利用側が動くことを確認します。
+リポジトリのルートにある `eng/products.json` から各製品のパッケージを選び、組み合わせて Source Link と利用側からの動作を検査します。StructuralView の配布対象は同一版の 6 パッケージです。Validation の依存下限には公開済みの Invariants 1.0.0 を使用し、更新した依存先でも利用側が動くことを確認します。
 
 ## インストールした版をデバッグする
 
@@ -60,6 +60,10 @@ GitHub Pages の版選択でパッケージと同じ版を開きます。main �
 [導入手順の検査](../eng/verify_usage.py)では、オンラインガイド一覧の URL を言語ごとに確認し、版を固定したリンクの言語と参照先を同じコミットのファイルと照合します。相対リンク、`main` へのリンク、存在しないファイルへのリンクは検査でエラーになります。この照合で GitHub への接続は不要です。
 
 ## 入手したファイルを確かめる
+
+StructuralView 1.2.0 の添付は、6 個のパッケージ、各パッケージの品質報告 6 件、目録 `release.json` の計 13 件です。例えば Blazor を使う場合は、目録の `sha256` で `Immutive.StructuralView.Blazor.1.2.0.nupkg`、`quality` で `Immutive.StructuralView.Blazor.json` のハッシュを確認します。報告の `id`、`version`、`commit` と `sha256` が対象パッケージと一致することも確認します。
+
+品質報告は梱包時の記録です。公開後も `stage` は `candidate`、`publication` は `false` のままです。両 OS の後続検査と公開の成否はリリースノートの「配布時の検査」から確認します。報告の `unverified` はその記録では未確認という意味です。過去の測定値がないときも、性能が変わらなかったとは判断できません。
 
 公開後に [GitHub Releases](https://github.com/Immutive/Immutive/releases) から nupkg を取得し、次のコマンドの結果をリリースノートの同名ファイルのハッシュと照合します。
 
