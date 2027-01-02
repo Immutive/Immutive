@@ -37,6 +37,18 @@ Console.WriteLine(ReferenceEquals(a, c));             // False
 
 Every positional field participates, including future additions. Record equality, constructors, validation and serialization keep their usual behavior. Calling `new` or `with` alone never interns the result.
 
+Importing another quote at the same price leaves the input reference unchanged. Keep the returned quote to use the shared price.
+
+```csharp
+var input = new Quote("D", new Price("USD", 1.00m));
+_ = batch.Intern(input);
+Console.WriteLine(ReferenceEquals(a.Price, input.Price));  // False
+var shared = batch.Intern(input);
+Console.WriteLine(ReferenceEquals(a.Price, shared.Price)); // True
+```
+
+Discarding the result can still populate a strong pool. Use `_ =` as above when you intend only to preload the pool.
+
 ## Choose the lifetime
 
 - `CreateStrong()` retains every representative for the life of the context. Use a short scope such as one import. There is no capacity limit.

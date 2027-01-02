@@ -8,6 +8,9 @@ if (typeof(Search).Assembly.GetReferencedAssemblies()
     throw new InvalidOperationException("The query now depends on a concrete implementation.");
 
 var frames = SteppedSequence.Create(start: 0, step: 0.25, count: 9);
+#if IGNORED_UPDATE
+frames.WithValue(4, 1.125); // CA1806 with the sample's .editorconfig. The first matching frame is still 5.
+#endif
 var corrected = frames.WithValue(4, 1.125);
 var scores = StoredSequence.Copy([90, 72, 60, 60, 45], descending: true, allowDuplicates: true);
 if (!Search.HasCadence(frames.Slice(2, 4), 0.25)) throw new InvalidOperationException();

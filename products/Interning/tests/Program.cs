@@ -15,6 +15,7 @@ static class Program
 {
     static void Main()
     {
+        Preload();
         foreach (bool weak in new[] { false, true })
         {
             Prices(weak);
@@ -31,6 +32,21 @@ static class Program
     static void Check(bool condition, [CallerArgumentExpression(nameof(condition))] string expression = "")
     {
         if (!condition) throw new Exception(expression);
+    }
+
+    static void Preload()
+    {
+        var batch = InterningContext.CreateStrong();
+        var seed = new Price("USD", 1.00m, 0);
+        _ = batch.Intern(seed);
+        var original = seed with { };
+        var raw = new Item("tool", original);
+        batch.Intern(raw);
+        Check(ReferenceEquals(raw.Price, original));
+        var shared = batch.Intern(raw);
+        Check(!ReferenceEquals(shared, raw));
+        Check(ReferenceEquals(shared.Price, seed));
+        Check(ReferenceEquals(shared, batch.Intern(raw with { })));
     }
 
     static bool Same(Price a, Price b) =>

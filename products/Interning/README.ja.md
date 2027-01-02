@@ -37,6 +37,18 @@ Console.WriteLine(ReferenceEquals(a, c));             // False
 
 後から増えた項目も含め、位置指定の全項目を照合します。レコード本来の等価性、コンストラクター、検証、保存形式は変えません。`new` や `with` だけでは共有されません。
 
+例えば、同じ価格を持つ別の入力を取り込んでも、入力の参照は変わりません。共有した価格を使うには、返されたレコードを保存します。
+
+```csharp
+var input = new Quote("D", new Price("USD", 1.00m));
+_ = batch.Intern(input);
+Console.WriteLine(ReferenceEquals(a.Price, input.Price));  // False
+var shared = batch.Intern(input);
+Console.WriteLine(ReferenceEquals(a.Price, shared.Price)); // True
+```
+
+戻り値を捨てても、強参照の表には代表を登録できます。事前登録だけが目的なら、上のように `_ =` で意図を示せます。
+
 ## 保持期間を選ぶ
 
 - `CreateStrong()` はコンテキストの生存中すべての代表を保持します。件数上限がないので、取込1回など短い範囲で使います。
