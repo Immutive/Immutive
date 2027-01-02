@@ -51,6 +51,8 @@ python3 sessions.py  # Linux, six browser sessions
 
 The optional Python test uses Playwright and Chromium. It starts the Release build on loopback with a temporary database. The model comparison uses an ordinary immutable C# record as its control. [Results](results.ja.md) distinguish model cost, SQLite transactions and browser response. No new CI or production package is required.
 
+Line numbers stay with their lines when the order changes. If an order already contains line 2147483647, **Add** searches from 1 for a free number. Numbers of removed lines stay reserved until you save the order.
+
 ## Run the same editor in a browser
 
 The [standalone host](Browser/) keeps orders in local SQLite storage across restarts. Run these commands in this folder with the SDK and runtime above, Python 3 and curl. The staging script verifies the pinned SQLite archive and builds a new catalogue from synthetic data in a temporary directory.

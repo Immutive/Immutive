@@ -401,6 +401,48 @@ def check(page, url):
         upload.set_input_files(target)
         expect(find("#allocation")).to_contain_text("5 / 8")
         expect(find("#result")).to_contain_text("imported")
+
+        # Both capacity and total can exceed 64. Each error should point to
+        # its own field, even after moving a queue with a non-positional key.
+        boundary = {"version": 2, "pool": {"minimum": 1, "capacity": 64},
+                    "queues": [{"id": 41, "name": "A", "slots": 33},
+                               {"id": 7, "name": "B", "slots": 31}]}
+        upload.set_input_files({"name": "boundary.json", "mimeType": "application/json",
+                                "buffer": json.dumps(boundary).encode()})
+        expect(find("#allocation")).to_contain_text("64 / 64")
+        original_export = find("#export").get_attribute("href")
+        names = find(".sv-table tbody td:nth-last-child(2) input")
+        change(names.first, "Keep")
+        change(slots.last, 32)
+        expect(find(".sv-error")).to_have_count(2)
+        change(capacity, 65)
+        expect(find(".sv-error")).to_have_count(3)
+        find("#row").select_option("7")
+        find("#up").click()
+        expect(slots.first).to_have_value("32")
+        for cell, message in ((capacity, "Capacity 65"), (slots.first, "Reduce the total"),
+                              (slots.last, "Reduce the total")):
+            error = find("#" + cell.get_attribute("aria-describedby").split()[0])
+            expect(error).to_contain_text(message)
+            error.click()
+            expect(cell).to_be_focused()
+        expect(save).to_be_disabled()
+        expect(find("#export")).to_have_attribute("href", original_export)
+        change(capacity, 64)
+        expect(find(".sv-error")).to_have_count(2)
+        change(slots.first, 31)
+        expect(save).to_be_enabled()
+        find("#undo").click()
+        expect(save).to_be_disabled()
+        find("#redo").click()
+        expect(names.last).to_have_value("Keep")
+        save.click()
+        expect(save).to_be_disabled()
+        with page.expect_download() as result:
+            find("#export").click()
+        result.value.save_as(target)
+        assert json.loads(target.read_bytes()) == {
+            **boundary, "queues": [boundary["queues"][1], {"id": 41, "name": "Keep", "slots": 33}]}
     assert not errors, errors
     print("Two languages × four widths, cell errors, review, history, dispatch, read conflicts and JSON passed.")
 
