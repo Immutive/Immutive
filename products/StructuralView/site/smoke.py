@@ -974,6 +974,68 @@ def check_report(page, root, language, *expected):
         assert any(text in cell for row in result[3] for cell in row), text
 
 
+def check_depot_totals(products):
+    # The copy of Pen puts depot 1 on both pages. Every item in that depot costs 6 including fees.
+    count = products.locator("#grid-count")
+    total = products.locator("#grid-sum")
+    subtotals = products.locator(".grid-subtotal")
+    group = products.locator("#grid-group")
+    group.check()
+    expect(count).to_have_text("4")
+    expect(subtotals).to_have_text(["Rows across pages 3 · Subtotal 18"])
+    products.locator("#grid-next").click()
+    expect(subtotals).to_have_text(["Rows across pages 3 · Subtotal 18", "Rows across pages 1 · Subtotal 4"])
+    expect(total).to_have_text("22")
+    products.locator("#grid-prev").click()
+    price = products.locator("#price-1-7")
+    price.fill("7")
+    price.press("Tab")
+    expect(subtotals).to_have_text(["Rows across pages 3 · Subtotal 20"])
+    expect(total).to_have_text("24")
+    price.fill("5")
+    price.press("Tab")
+    search = products.locator("#grid-search")
+    search.fill("Pen")
+    search.press("Tab")
+    expect(count).to_have_text("2")
+    expect(subtotals).to_have_text(["Rows across pages 2 · Subtotal 12"])
+    expect(total).to_have_text("12")
+    copy = products.locator("#grid-copy")
+    for allowed in (False, True):
+        copy.set_checked(allowed)
+        for value in (count, total, subtotals):
+            assert value.evaluate("el => el.dispatchEvent(new Event('copy', {bubbles:true, cancelable:true}))") == allowed
+    products.locator("#grid-mode").select_option("Hidden")
+    expect(products.locator("#grid-count, #grid-sum, .grid-subtotal")).to_have_count(0)
+    products.locator("#grid-mode").select_option("Editable")
+    expect(total).to_have_text("12")
+    search.fill("absent")
+    search.press("Tab")
+    expect(count).to_have_text("0")
+    expect(total).to_have_text("0")
+    expect(subtotals).to_have_count(0)
+    search.fill("")
+    search.press("Tab")
+    group.uncheck()
+    expect(subtotals).to_have_count(0)
+    expect(total).to_have_text("22")
+
+
+def check_depot_prices(section, price):
+    total = section.locator("#nested-sum")
+    maximum = 79228162514264337593543950335
+    # The other product in this depot costs 4, and the second depot contributes 3.
+    for value, expected in ((maximum, "Total out of range"), (maximum - 4, "Total out of range"),
+                            (maximum - 7, str(maximum)), (25, "32")):
+        price.fill(str(value))
+        price.press("Tab")
+        expect(price).to_have_value(str(value))
+        expect(total).to_have_text(expected)
+    section.locator("#nested-revert-1").click()
+    expect(price).to_have_value("5")
+    expect(total).to_have_text("12")
+
+
 def check_nested_tables(page):
     page.context.grant_permissions(["clipboard-read", "clipboard-write"])
     page.locator("#lab-grid").click()
@@ -1000,6 +1062,7 @@ def check_nested_tables(page):
     expect(tables.last.locator("thead th").first).to_have_css("background-color", "rgb(213, 244, 236)")
     expect(left).to_have_value("5")
     expect(right).to_have_value("3")
+    check_depot_prices(section, left)
     section.locator("#nested-headers").check()
     expect(tables.first.locator("th[scope=rowgroup]")).to_have_text("1")
     expect(tables.last.locator("th[scope=rowgroup]")).to_have_text("2")
@@ -1298,8 +1361,35 @@ def check_parent_totals(section):
     reveal(9)
     fee(9).fill("27")
     fee(9).press("Tab")
+    # Only depot 1 is saved. Rejection must preserve the reordered draft, its history
+    # and the target of the violation when the correction is undone.
+    reject = root.locator("#total-reject")
+    reject.check()
+    save.click()
+    expect(root.locator("[role=status]")).to_have_text("Save rejected")
+    expect(root.locator("#total-saved")).to_have_text("1 [7,8,9]")
+    expect(parents.first).to_contain_text("Depots [2]")
+    expect(table).to_have_accessible_name("Depots [2] / Products")
+    expect(fee(9)).to_have_value("27")
+    expect(save).to_be_enabled()
+    undo.click()
+    expect(errors).to_have_count(2)
+    reveal(9)
+    expect(fee(9)).to_have_value("28")
+    expect(save).to_be_disabled()
+    root.locator("#total-redo").click()
+    expect(fee(9)).to_have_value("27")
+    expect(errors).to_have_count(0)
+    root.locator("#total-ja").check()
+    save.click()
+    expect(root.locator("[role=status]")).to_have_text("保存されませんでした")
+    expect(table).to_have_accessible_name("倉庫 [2] / 商品")
+    expect(fee(9)).to_have_value("27")
+    root.locator("#total-ja").uncheck()
+    reject.uncheck()
     save.click()
     expect(root.locator("#total-saved")).to_have_text("2 [8,9,7] 1 [7,8,9]")
+    expect(table).to_have_count(0)
     toggle.uncheck()
 
 
@@ -2635,6 +2725,7 @@ def check_app(page, base):
     at("#grid-duplicate").click()
     expect(at("#grid-sum")).to_have_text("22")
     expect(at("#price-1-100")).to_be_focused()
+    check_depot_totals(products)
     at("#grid-revert").click()
     expect(at("#grid-sum")).to_have_text("16")
     page.context.clear_permissions()

@@ -53,6 +53,17 @@
             <output id="milliseconds">@timing.Original.Samples[0].Milliseconds</output>
         </section>
     }
+    <section aria-label="Dispatch">
+        <button @onclick="OpenDispatch">New dispatch</button>
+        @if (dispatch != null)
+        {
+            <StructureEditor Session="@dispatch" Layout="@dispatchLayout" OnCommit="@HoldSave" Language="@Language" />
+            @if (pending != null)
+            {
+                <button @onclick="Reject">Reject dispatch</button>
+            }
+        }
+    </section>
 </main>
 
 @code {
@@ -99,6 +110,26 @@
 
     private readonly EditorLayout<Scores> scoreLayout = new() { Tabs = false };
     private ScoresEditSession? scores;
+
+    private readonly EditorLayout<Dispatch> dispatchLayout = new() { Tabs = false };
+    private DispatchEditSession? dispatch;
+    private TaskCompletionSource<Dispatch?>? pending;
+
+    private void OpenDispatch() =>
+        dispatch = Dispatch.StructureSchema.BeginEdit(new Dispatch([new(1, [new(7, "Pen", 5, 1)])]));
+
+    private Task<Dispatch?> HoldSave(Dispatch value, CancellationToken token)
+    {
+        pending = new();
+        StateHasChanged();
+        return pending.Task;
+    }
+
+    private void Reject()
+    {
+        pending!.SetResult(null);
+        pending = null;
+    }
 
     private TimingLogEditSession? timing;
     private bool seconds = true;

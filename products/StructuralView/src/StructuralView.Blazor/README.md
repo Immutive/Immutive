@@ -16,6 +16,8 @@ Set `Tabs = false` on `EditorLayout<T>` to open a repeated child inside its pare
 
 An unkeyed list displays zero-based storage indices. After a move the caption changes while the binding follows the same draft row. In `ShowRow`, use the supplied draft-local row identity only within this session.
 
+If you press Save and `OnCommit` returns `null`, the editor reopens the child tables you can still access in the same draft. It clears the set of open tables after a successful save or a session change.
+
 Review and error links follow the field in its parent row after a move or filter change. Read-only fields can receive focus. Disabled fields remain visible in review without a navigation action. Hidden fields and removed rows have no cell link.
 
 [Quality report for 1.2.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Blazor-1.2.0)

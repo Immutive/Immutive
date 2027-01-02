@@ -24,12 +24,13 @@
     </div>
     @if (!hidden)
     {
-        decimal sum = 0;
+        decimal? sum = 0;
         @foreach (int depot in session.Fields.Depots.Keys())
         {
             var products = session.Fields.Depots.ByKey(depot).Products;
             var product = products.ByKey(7);
-            sum += products.Keys().Sum(key => products.ByKey(key).Price.Value);
+            try { sum += products.Keys().Sum(key => products.ByKey(key).Price.Value); }
+            catch (OverflowException) { sum = null; }
             <p @oncopy:preventDefault="@noCopy">@L("Depot", "倉庫") @depot · @product.Name.Value
                 <output id="nested-price-@depot">@product.Price.Value</output>
                 <button type="button" id="nested-revert-@depot" disabled="@(session.IsSaving || readOnly || lockFee)"
@@ -38,7 +39,9 @@
                 </button>
             </p>
         }
-        <p @oncopy:preventDefault="@noCopy">@L("Total price", "単価の合計") <output id="nested-sum">@sum</output></p>
+        <p @oncopy:preventDefault="@noCopy">@L("Total price", "単価の合計")
+            <output id="nested-sum">@(sum?.ToString(CultureInfo.CurrentCulture) ?? L("Total out of range", "合計が範囲外です"))</output>
+        </p>
     }
     <StructureEditor Session="@session" Language="@CultureInfo.GetCultureInfo(Japanese ? "ja-JP" : "en-US")"
                      Layout="@Layout()" OnCommit="@Save" />

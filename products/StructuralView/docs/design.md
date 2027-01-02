@@ -382,6 +382,8 @@ Editor() pairs the schema with the typed session factory. To share a session, su
 
 Blazor enables `EditorLayout<T>.Tabs` by default. Set it to `false` to work with a child table inside a parent cell. Identical child keys under different parents refer to distinct rows. Only operations permitted by both the parent and the child are available.
 
+The editor closes child tables while saving. If the app rejects a request from the Save button, the editor reopens the tables still accessible in the same draft so you can [correct the values and retry](../site/Playground/NestedTotals.razor). After a successful save or a session change, the same identifiers may refer to different rows, so the tables stay closed.
+
 EditorLayout controls placement, input components and access. Combine FieldStyle Tab, Group and Order with Columns and Flatten. Templates receive EditorInput with text, validation state and guarded input. Bind Element to the focus target. Pass EditConversions from Editing to Conversions to pair display units with input conversion. Untouched values retain their precision. Language controls labels and Culture controls value formatting. Actions support English and Japanese. Labels come from the schema and Translate.
 
 [Unit conversions](../tests/EditingContracts/ReversibleContracts.cs) preserve the source placement and row. A rounded display cannot change an untouched draft. Convert the parsed view value back to storage, check the forward round trip, then apply the schema comparer. History keeps invalid text with its unit. Another unit shows the last valid value. Validation, invariants and review use storage units. [Windows](../examples/DesktopPlayground/UnitViews.cs) and [Blazor](../eng/BlazorModes/Client/Editor.razor) use the same definition.

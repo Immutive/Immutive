@@ -9,6 +9,9 @@
 @{
     grid.BeginRender();
     var rows = Rows();
+    // A depot can span pages. Count only the filtered rows the user may see.
+    var totals = group ? rows.GroupBy(r => r.Depot).ToDictionary(g => g.Key,
+        g => (Count: g.Count(), Amount: g.Sum(r => r.Amount()))) : null;
     var window = rows.Skip(page * 2).Take(2).ToArray();
     var range = Range(rows);
     var clipboard = range?.Copy();
@@ -62,7 +65,7 @@
             <label>@T("Product", "商品") <input id="grid-search" @bind="filter" @bind:after="ResetPage" /></label>
             <label>@T("Min price", "最低単価") <input type="number" min="0" @bind="minimum" @bind:after="ResetPage" /></label>
             <label><input type="checkbox" @bind="sort" @bind:after="ResetPage" /> @T("Sort by amount", "金額順")</label>
-            <label><input type="checkbox" @bind="group" @bind:after="ResetPage" /> @T("Group by depot", "倉庫別")</label>
+            <label><input id="grid-group" type="checkbox" @bind="group" @bind:after="ResetPage" /> @T("Group by depot", "倉庫別")</label>
         </div>
     }
     </details>
@@ -81,9 +84,13 @@
                 <tbody>
                 @foreach (var part in window.GroupBy(r => group ? r.Depot : 0))
                 {
-                    @if (group)
+                    @if (totals != null)
                     {
-                        <tr><th colspan="5">@T("Depot", "倉庫") @part.Key</th></tr>
+                        var subtotal = totals[part.Key];
+                        <tr><th colspan="5" @oncopy:preventDefault="@(!editor.Access.CanCopy)">
+                            @T("Depot", "倉庫") @part.Key ·
+                            <span class="grid-subtotal">@T("Rows across pages", "全ページの件数") @subtotal.Count · @T("Subtotal", "小計") @subtotal.Amount</span>
+                        </th></tr>
                     }
                     @foreach (var row in part)
                     {
@@ -103,10 +110,13 @@
         </div>
         </div>
         <div class="grid-tools">
-            <button disabled="@(page == 0)" @onclick="() => page--">@T("Previous", "前へ")</button>
+            <button id="grid-prev" disabled="@(page == 0)" @onclick="() => page--">@T("Previous", "前へ")</button>
             <button id="grid-next" disabled="@((page + 1) * 2 >= rows.Length)" @onclick="() => page++">@T("Next", "次へ")</button>
             <span>@(page + 1) / @Math.Max(1, (rows.Length + 1) / 2)</span>
-            <strong class="grid-total">@T("Total across pages", "全ページの合計") <output id="grid-sum">@rows.Sum(r => r.Amount())</output></strong>
+            <strong class="grid-total" @oncopy:preventDefault="@(!editor.Access.CanCopy)">
+                @T("All pages", "全ページ") · @T("Rows", "件数") <output id="grid-count">@rows.Length</output> ·
+                @T("Total", "合計") <output id="grid-sum">@rows.Sum(r => r.Amount())</output>
+            </strong>
         </div>
         <div class="grid-tools grid-inspector">
             @{ var detail = editor.Bind(selected.Depot, selected.Id); }
