@@ -43,9 +43,10 @@ internal static partial class OssSurvey
             StorageEntries.Report(image, sdk!);
             return;
         }
-        if (selection is "--storage-calibration" or "--storage-witness")
+        if (selection is "--storage-calibration" or "--storage-witness" or "--storage-demand-witness")
         {
-            StorageCalibration.Report(image, sdk!, selection == "--storage-witness");
+            StorageCalibration.Report(image, sdk!, refine: selection != "--storage-calibration",
+                demand: selection == "--storage-demand-witness");
             return;
         }
         if (selection == "--storage-demand")

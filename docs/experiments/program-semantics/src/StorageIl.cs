@@ -40,22 +40,13 @@ internal sealed partial class IlModule
                 body = DecodeStorage(pe, md, id, budget);
                 cache.TryAdd(id, body);
             }
-            // Once both unconditional absence proofs are blocked, expanding
-            // this body's callees cannot recover either. Preserve the cuts on
-            // the query's copy so that callers can inspect and recompose them.
-            bool stop = traversal == StorageTraversal.Local || traversal == StorageTraversal.Absence &&
-                (!body.Gaps.IsEmpty || body.Access == (StorageAccess.Read | StorageAccess.Write));
-            if (stop && !body.Calls.IsEmpty)
-            {
-                budget.Charge(body.Gaps.Length + body.Calls.Length);
-                body = body with { Gaps = body.Gaps.AddRange(body.Calls), Calls = [],
-                    PrefixCalls = 0, Prefix = body.BeforeFirstCall };
-            }
             bodies.Add(id, body);
+            // Retained calls are copied and charged once in the final summary.
+            if (body.DeferCalls(traversal)) continue;
             budget.Charge(body.Calls.Length);
             foreach (var call in body.Calls) pending.Push(call.Operand);
         }
-        return new(root, Version, image, bodies, reused, budget, options);
+        return new(root, Version, image, bodies, traversal, reused, budget, options);
     }
 
     private static MethodDefinition StorageMethod(MetadataReader md, int id)

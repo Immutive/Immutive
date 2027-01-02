@@ -17,6 +17,11 @@ def key(r):
     return r["group"], r["image"], r["token"]
 
 
+def local_truth(r, entry):
+    return r["body-truth"] == "T" or any(
+        entry[prefix + "body-" + r["property"]] == "T" for prefix in ("", "more-", "derived-"))
+
+
 def compare(baseline, labels, leaves):
     # Include the checks on every prior answer, the fixed selection and costs.
     old = summarize(baseline, labels)
@@ -51,8 +56,7 @@ def compare(baseline, labels, leaves):
         if a[q] != "T":
             continue
         require(r["result"] != "Refuted" and r["truth"] != "F" and r["body-truth"] != "F", r)
-        local = r["body-truth"] == "T" or any(p[prefix + "body-" + q] == "T" for prefix in ("", "more-", "derived-"))
-        if not local:
+        if not local_truth(r, p):
             # Keep the #704 cohort even where the new decoder alone could
             # exclude an access. The previous local label also proves input existence.
             if r["limit"] == "2000":

@@ -85,7 +85,7 @@ public sealed class StorageEffectSummary : ISemanticSummary
         (Method, DefinitionToken, Version, Reason, Work) = (Key(token), token, version, reason, work);
 
     internal StorageEffectSummary(int token, string version, ImmutableArray<byte> image, Dictionary<int, StorageBody> bodies,
-        int reused, AnalysisBudget budget, AnalysisOptions options)
+        StorageTraversal traversal, int reused, AnalysisBudget budget, AnalysisOptions options)
     {
         this.options = options;
         Image = image;
@@ -105,6 +105,13 @@ public sealed class StorageEffectSummary : ISemanticSummary
             known |= body.Access;
             sites.AddRange(body.Sites);
             gaps.AddRange(body.Gaps);
+            if (body.DeferCalls(traversal))
+            {
+                // A deferred location costs one copy instead of a push and pop,
+                // even when the ordinary traversal would revisit a known body.
+                budget.Charge(body.Calls.Length);
+                gaps.AddRange(body.Calls);
+            }
         }
 
         // The prefix has its own reachability relation. A later call cannot
@@ -117,6 +124,11 @@ public sealed class StorageEffectSummary : ISemanticSummary
             budget.Charge();
             if (!seen.Add(id)) continue;
             var body = bodies[id];
+            if (body.DeferCalls(traversal))
+            {
+                prefix |= body.BeforeFirstCall;
+                continue;
+            }
             prefix |= body.Prefix;
             budget.Charge(body.PrefixCalls);
             for (int i = 0; i < body.PrefixCalls; i++) pending.Push(body.Calls[i].Operand);
@@ -260,7 +272,14 @@ public sealed class StorageCase
 
 internal sealed record StorageBody(StorageAccess Access, StorageAccess Prefix,
     ImmutableArray<StorageSite> Sites, ImmutableArray<StorageGap> Gaps,
-    ImmutableArray<StorageGap> Calls, int PrefixCalls, StorageAccess BeforeFirstCall, int DecodeWork);
+    ImmutableArray<StorageGap> Calls, int PrefixCalls, StorageAccess BeforeFirstCall, int DecodeWork)
+{
+    // A local gap or candidates of both kinds already block both unconditional
+    // proofs. Keep this decision query-local and identical in both traversals.
+    internal bool DeferCalls(StorageTraversal traversal) =>
+        !Calls.IsEmpty && (traversal == StorageTraversal.Local || traversal == StorageTraversal.Absence &&
+            (!Gaps.IsEmpty || Access == (StorageAccess.Read | StorageAccess.Write)));
+}
 
 internal enum StorageTraversal { Local, Known, Absence }
 
@@ -279,7 +298,9 @@ public sealed partial class AnalysisSession
 
     /// <summary>Ask only for whole-execution NoRead and NoWrite under the
     /// initialized-environment model of AnalyzeStorageEffects. At a fixed work
-    /// limit these verdicts agree, absent timeouts or cancellation. Known calls
+    /// limit these verdicts agree, absent timeouts or cancellation. If the
+    /// ordinary traversal completes, this one completes with at least as much
+    /// work left for CheckFirstAccess and the same in-body verdicts. Known calls
     /// can remain in Gaps, changing prefixes, contracts and completion status.
     /// Use AnalyzeStorageEffects when those observations matter.</summary>
     public StorageEffectSummary AnalyzeStorageAbsence(int definitionToken, AnalysisOptions? options = null,
