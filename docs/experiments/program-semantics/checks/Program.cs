@@ -135,6 +135,7 @@ Independent.Run();
 StorageChecks.Run();
 StorageWitnessChecks.Run();
 StorageResultChecks.Run();
+StorageReceiverChecks.Run();
 StorageCaseChecks.Run();
 StorageCompositionChecks.Run();
 StorageDemandChecks.Run();

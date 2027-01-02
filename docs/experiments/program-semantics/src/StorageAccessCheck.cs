@@ -10,16 +10,27 @@ namespace Immutive.SemanticsAnalysis;
 /// fresh zero-initialized vector of the exact declared primitive element type.</summary>
 public enum StorageInput { Zero, Null, SingleElementArray }
 
+/// <summary>Use a non-null object of the given class, or the managed
+/// address of a dedicated, writable, zero-initialized local of that struct.
+/// Neither input requires executing a constructor.</summary>
+public enum StorageReceiverKind { ExactObject, LocalAddress }
+
+/// <summary>Direct-entry this and its TypeDef in the witness image.</summary>
+public readonly record struct StorageReceiver(StorageReceiverKind Kind, int TypeToken);
+
 /// <summary>A successful operation in the subject's own activation. Replay the
-/// offsets in order on the identified image. The receiver, when present, is a
-/// non-null object of the exact TypeDef. Initial field contents are irrelevant.
+/// offsets in order on the identified image with the indicated receiver and
+/// explicit arguments. Initial field contents do not affect the first access.
 /// This does not establish reachability from application code.</summary>
 public sealed class StorageAccessWitness
 {
     public string Version { get; }
     public StorageSite Site { get; }
     public ImmutableArray<int> InstructionOffsets { get; }
-    public int? ReceiverType { get; }
+    /// <summary>Null for static methods, including those on structs.</summary>
+    public StorageReceiver? Receiver { get; }
+    /// <summary>Image-local TypeDef. Use Receiver?.Kind to distinguish object and address.</summary>
+    public int? ReceiverType => Receiver?.TypeToken;
     public ImmutableArray<StorageInput> Arguments { get; }
     public int? FieldToken { get; }
     /// <summary>Zero-based explicit argument number, excluding this.</summary>
@@ -28,12 +39,12 @@ public sealed class StorageAccessWitness
     public int? ElementIndex { get; }
 
     internal StorageAccessWitness(StorageEffectSummary subject, StorageAccess access, ImmutableArray<int> path,
-        int? receiver, ImmutableArray<StorageInput> arguments, int? field, int? array, int? index)
+        StorageReceiver? receiver, ImmutableArray<StorageInput> arguments, int? field, int? array, int? index)
     {
         Version = subject.Version;
         Site = new(subject.DefinitionToken, path[^1], access);
         InstructionOffsets = path;
-        ReceiverType = receiver;
+        Receiver = receiver;
         Arguments = arguments;
         FieldToken = field;
         ArrayParameter = array;
@@ -91,13 +102,10 @@ internal sealed partial class IlModule
         var md = pe.GetMetadataReader();
         var method = StorageMethod(md, subject.DefinitionToken);
         var owner = method.GetDeclaringType();
-        var type = md.GetTypeDefinition(owner);
         bool instance = !method.Attributes.HasFlag(MethodAttributes.Static);
-        if (method.Attributes.HasFlag(MethodAttributes.SpecialName) || method.GetGenericParameters().Count != 0 ||
-            type.GetGenericParameters().Count != 0 || !HeapReader.Platform(md, type.BaseType, "Object") ||
-            (type.Attributes & (TypeAttributes.Interface | TypeAttributes.Import | TypeAttributes.ExplicitLayout)) != 0 ||
-            instance && type.Attributes.HasFlag(TypeAttributes.Abstract))
-            throw new Unsupported("Expected a concrete direct entry on an ordinary class");
+        if (method.Attributes.HasFlag(MethodAttributes.SpecialName) || method.GetGenericParameters().Count != 0)
+            throw new Unsupported("Unsupported direct-entry method");
+        var receiver = EntryReceiver(md, owner, instance, budget);
 
         var signature = md.GetBlobReader(method.Signature);
         if (signature.ReadSignatureHeader().RawValue != (instance ? 0x20 : 0))
@@ -216,8 +224,48 @@ internal sealed partial class IlModule
         {
             budget.Charge(path.Count + inputs.Count);
             return new(subject, write ? StorageAccess.Write : StorageAccess.Read, path.ToImmutable(),
-                instance ? MetadataTokens.GetToken(owner) : null, inputs.ToImmutable(), field, array, index);
+                receiver, inputs.ToImmutable(), field, array, index);
         }
+    }
+
+    private static StorageReceiver? EntryReceiver(MetadataReader md, TypeDefinitionHandle owner,
+        bool instance, AnalysisBudget budget)
+    {
+        static bool Ordinary(TypeDefinition t) => t.GetGenericParameters().Count == 0 &&
+            (t.Attributes & (TypeAttributes.Interface | TypeAttributes.Import | TypeAttributes.ExplicitLayout)) == 0;
+
+        var type = md.GetTypeDefinition(owner);
+        if (!Ordinary(type) || instance && type.Attributes.HasFlag(TypeAttributes.Abstract))
+            throw new Unsupported("Unsupported direct-entry declaring type");
+
+        var parent = type.BaseType;
+        var kind = StorageReceiverKind.ExactObject;
+        if (HeapReader.Platform(md, parent, "ValueType"))
+        {
+            var attributes = type.GetCustomAttributes();
+            budget.Charge(attributes.Count);
+            if (!type.Attributes.HasFlag(TypeAttributes.Sealed) || type.Attributes.HasFlag(TypeAttributes.Abstract) ||
+                HasAttribute(md, attributes, "IsByRefLikeAttribute"))
+                throw new Unsupported("Unsupported direct-entry struct");
+            kind = StorageReceiverKind.LocalAddress;
+        }
+        else
+        {
+            // Intermediate classes can be abstract. Never substitute a base
+            // TypeDef for the actual receiver or the owner of a field.
+            int remaining = md.TypeDefinitions.Count;
+            while (parent.Kind == HandleKind.TypeDefinition && !parent.IsNil)
+            {
+                budget.Charge();
+                if (--remaining == 0) throw new Unsupported("Cyclic direct-entry ancestry");
+                var ancestor = md.GetTypeDefinition((TypeDefinitionHandle)parent);
+                if (!Ordinary(ancestor)) throw new Unsupported("Unsupported direct-entry ancestor");
+                parent = ancestor.BaseType;
+            }
+            if (!HeapReader.Platform(md, parent, "Object"))
+                throw new Unsupported("Unresolved direct-entry base type");
+        }
+        return instance ? new StorageReceiver(kind, MetadataTokens.GetToken(owner)) : null;
     }
 
     private static bool IsScalar(byte code) =>

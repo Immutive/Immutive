@@ -304,6 +304,8 @@ Whenever the ordinary traversal completes under a work limit, the lighter query 
 
 The same query refutes the absence of reads in `static int? First(int[] a, int i) => a[i];`. Pass a one-element array and zero. The read succeeds before the method builds the nullable result. A supported struct or constructed return type may still be unsupported as an argument. [Type and budget conditions in Japanese](heap.ja.md#戻り型の検査と反例の入力構成を分ける)
 
+To replay a witness, inspect `first.Witness?.Receiver`. A witness with a null receiver denotes a static method. For `ExactObject`, supply a non-null instance of the exact class. For `LocalAddress`, pass the managed address of a dedicated zero-initialized struct local without calling a constructor or boxing. Use `Receiver?.Kind` to distinguish these cases. Both have a `ReceiverType` token. [Receiver conditions in Japanese](heap.ja.md#直接入口の受け手と保存場所を区別する)
+
 ## Select a method by signature
 
 Inspect a method with overloads for a cell and an array. Here `image` contains the implementation assembly compiled from this source. The analyzer never runs the methods or their initializers.

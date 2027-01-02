@@ -52,7 +52,19 @@ def retain(old, new):
     require(int(new["extra"]) >= 0 and new["search"], new)
 
 
-def compare(group, base, candidate):
+def transitions(baseline, current, previous):
+    if previous is None:
+        yield from zip(pairs(baseline), pairs(current), strict=True)
+        return
+    # Compare adjacent versions without discarding the original inputs or
+    # allowing a change to the original summary to pass through the middle.
+    for frozen_pair, older, newer in zip(pairs(baseline), pairs(previous), pairs(current), strict=True):
+        for reference, old in zip(frozen_pair, older, strict=True):
+            retain(reference, old)
+        yield older, newer
+
+
+def compare(group, base, candidate, previous=None):
     names = ("entries", "leaves", "fields", "witness", "demand")
     paths = [base / (s + ".tsv") for s in names]
     for path, digest in zip(paths, frozen[group], strict=True):
@@ -61,8 +73,9 @@ def compare(group, base, candidate):
     labels, calls, fields = ({key(r): r for r in rows(p)} for p in paths[:3])
     require(labels.keys() == calls.keys() == fields.keys(), "Different cohorts")
     counts = defaultdict(Counter)
-    for a, b, x, y in zip(pairs(paths[3]), pairs(paths[4]),
-                          pairs(candidate / "witness.tsv"), pairs(candidate / "demand.tsv"), strict=True):
+    usual_pairs, demand_pairs = (transitions(p, candidate / p.name, previous / p.name if previous else None)
+                                  for p in paths[3:])
+    for (a, x), (b, y) in zip(usual_pairs, demand_pairs, strict=True):
         for prev, light, usual, demand in zip(a, b, x, y, strict=True):
             retain(prev, usual)
             retain(light, demand)
@@ -77,6 +90,8 @@ def compare(group, base, candidate):
             e = fields[k]
             field = e["op"] in (("Ldfld", "Ldsfld") if prop == "read" else ("Stfld", "Stsfld"))
             for mode, old, new in (("usual", prev, usual), ("demand", light, demand)):
+                if previous:
+                    score(old, whole, local)
                 verdict = score(new, whole, local)
                 hit = new["result"] == "Refuted"
                 if field and hit:
@@ -119,5 +134,6 @@ def report(counts):
 
 
 if __name__ == "__main__":
-    _, group, base, candidate = sys.argv
-    report(compare(group, Path(base), Path(candidate)))
+    require(len(sys.argv) in (4, 5), "Expected group, frozen data, candidate and optional previous output")
+    _, group, base, candidate, *previous = sys.argv
+    report(compare(group, Path(base), Path(candidate), Path(previous[0]) if previous else None))
