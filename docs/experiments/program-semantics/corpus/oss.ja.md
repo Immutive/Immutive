@@ -499,7 +499,7 @@ PY
 
 ## 格納 CIL と既定の判定を分けた追試
 
-[選定と全件保留の記録](https://github.com/Immutive/Immutive/blob/9704bab9c982d121ea1cd81b9eee1c25c612d01904f554b4581be85110c2f8cc/docs/experiments/program-semantics/corpus/storage-validation.ja.md#新しい対象で全問が未確認になった理由) ・ [明示選択の事前条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8300588299) ・ [観測と前提](../heap.ja.md#格納された CIL のみを明示して調べる)。既知になった17画像、4,734入口を維持した。既定の AnalysisSession は両方式とも #714 の全行とバイト一致。0 / 17画像、0 / 4,734入口で形式検査を通り、全問が未確認だった。既存3群の543,984行も #714 とバイト一致した。
+[選定と全件保留の記録](https://github.com/Immutive/Immutive/blob/9704bab9c982d121ea1cd81b9eee1c25c612d01904f554b4581be85110c2f8cc/docs/experiments/program-semantics/corpus/storage-validation.ja.md#新しい対象で全問が未確認になった理由) ・ [明示選択の事前条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8300588299) ・ [観測と前提](../heap.ja.md#格納された-cil-のみを明示して調べる)。既知になった17画像、4,734入口を維持した。既定の AnalysisSession は両方式とも #714 の全行とバイト一致。0 / 17画像、0 / 4,734入口で形式検査を通り、全問が未確認だった。既存3群の543,984行も #714 とバイト一致した。
 
 **以下は格納 CIL を指定した結果だけ**を示す。17 / 17画像の形式を受理した。通常・軽量とも未対応による入口の拒否は0。予算と方式で要約の完了数は変化する。全体を証明した場合と、自本体についてのみ証明した部分回答を区別した。
 
@@ -531,7 +531,7 @@ python3 -B corpus/check_storage_models.py corpus/bin/Release/net10.0/Corpus.dll 
 
 ## netstandard の基底を保存場所の証人に限って識別する
 
-[事前の条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8300766104) ・ [前段の格納 CIL](https://github.com/Immutive/Immutive/blob/daacf8fd0b30bdd6604fec940b876f2f9d34aba9598651d746a7971197e6359b/docs/experiments/program-semantics/corpus/oss.ja.md#格納 CIL と既定の判定を分けた追試)。VSTest では読取りと書込みの既知の偽のうち、189問が受け手の基底で止まった。187問は netstandard の System.Object、読取りの残り2問は構築型の基底だった。通常の局所基底にこの参照先を加えた。前節の出力を再現するには前節のリンク先の版を使う。
+[事前の条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8300766104) ・ [前段の格納 CIL](https://github.com/Immutive/Immutive/blob/daacf8fd0b30bdd6604fec940b876f2f9d34aba9598651d746a7971197e6359b/docs/experiments/program-semantics/corpus/oss.ja.md#格納-cil-と既定の判定を分けた追試)。VSTest では読取りと書込みの既知の偽のうち、189問が受け手の基底で止まった。187問は netstandard の System.Object、読取りの残り2問は構築型の基底だった。通常の局所基底にこの参照先を加えた。前節の出力を再現するには前節のリンク先の版を使う。
 
 - 既定の画像の受入条件は維持。直接入口での型の識別に限り、TypeRef の名前空間・名前、AssemblyRef の名前、版 2.0.0.0、トークン cc7b13ffcd2ddd51、空のカルチャ、フラグ0をすべて要求する。型転送や外部の実装を解決する機能は含まない。正しく束縛された Object であることが前提で、名前や署名から真正性を証明しない。一般のヒープ、ValueType や別の型への許容範囲を広げない。
 - [実画像の検査](../checks/StorageFacadeChecks.cs)では、TestRequestHandler.WaitForRequestSenderConnection の未確認を再現後、位置1の読取り、型、フィールド、実引数、要約費14・反例費8を照合した。版・鍵・フラグ・名前・カルチャを1か所ずつ変えると保留する。合成した通常 IL でも対応範囲を確認する。

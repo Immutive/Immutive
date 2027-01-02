@@ -319,7 +319,7 @@ var check = body.CheckFirstAccess(new(6));
 Console.WriteLine($"{body.CodeModel} {check.NoRead} {check.NoWrite} {check.Witness?.Site.Offset}");
 ```
 
-結果は `StoredIL Refuted Proved 1`。復帰前の位置1でフィールドを読める。実行時のコード選択、フォールバック、ネイティブコードの振る舞いは未確認。同じ画像と観測モデルの要約を合成する。[前提と実測](heap.ja.md#格納された CIL のみを明示して調べる)
+結果は `StoredIL Refuted Proved 1`。復帰前の位置1でフィールドを読める。実行時のコード選択、フォールバック、ネイティブコードの振る舞いは未確認。同じ画像と観測モデルの要約を合成する。[前提と実測](heap.ja.md#格納された-cil-のみを明示して調べる)
 
 ## 署名でメソッドを指定する
 

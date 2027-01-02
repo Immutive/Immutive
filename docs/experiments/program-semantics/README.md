@@ -319,7 +319,7 @@ var check = body.CheckFirstAccess(new(6));
 Console.WriteLine($"{body.CodeModel} {check.NoRead} {check.NoWrite} {check.Witness?.Site.Offset}");
 ```
 
-The result is `StoredIL Refuted Proved 1`. The witness reads a field before returning. The model makes no claim about native code, runtime code selection or fallback. Use the same code model and image when composing summaries. [Scope and comparison in Japanese](heap.ja.md#格納された CIL のみを明示して調べる)
+The result is `StoredIL Refuted Proved 1`. The witness reads a field before returning. The model makes no claim about native code, runtime code selection or fallback. Use the same code model and image when composing summaries. [Scope and comparison in Japanese](heap.ja.md#格納された-cil-のみを明示して調べる)
 
 ## Select a method by signature
 
