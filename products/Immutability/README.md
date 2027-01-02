@@ -68,6 +68,53 @@ Change the member types in `OptedIn` and `View` to `ImmutableArray<int>` and reb
 
 For an existing project, add the `PackageReference` above and keep your current sources when adding the local folder. The sample’s `--source` restricts that restore to one directory.
 
+### Reuse an input buffer without changing saved settings
+
+Restore the original `Models.cs` with `int[]` and `IReadOnlyList<int>`, then add `Program.cs` below. The loader saves a slot count of 7, then reuses its input. Check which records still show 7.
+
+```csharp
+using System;
+using System.Collections.Immutable;
+using System.Linq;
+using Immutive.Immutability;
+
+[Immutable] sealed record ShallowRows(ImmutableArray<int[]> Rows); // IMM001
+[Immutable] sealed record SavedRows(ImmutableArray<ImmutableArray<int>> Rows); // OK
+
+static class Program
+{
+    static void Main()
+    {
+        int[] slots = [7];
+        var direct = new OptedIn(slots);
+        var view = new View(Array.AsReadOnly(slots));
+        var saved = new Snapshot(ImmutableArray.CreateRange(slots));
+
+        int[][] rows = [slots];
+        var shallow = new ShallowRows(ImmutableArray.CreateRange(rows));
+        var deep = new SavedRows(rows.Select(row => ImmutableArray.CreateRange(row)).ToImmutableArray());
+
+        rows[0] = [21];
+        slots[0] = 13;
+        Console.WriteLine($"{direct.Items[0]} {view.Items[0]} {saved.Items[0]}");
+        Console.WriteLine($"{shallow.Rows[0][0]} {deep.Rows[0][0]}");
+    }
+}
+```
+
+```sh
+dotnet run --project Demo.csproj --no-restore -p:OutputType=Exe
+```
+
+```text
+13 13 7
+13 7
+```
+
+The first line shows that the array and its read-only view both expose the new value. Copy the input once with `ImmutableArray.CreateRange` when loading the settings. Later history entries can share that snapshot.
+
+On the second line, replacing a row with `[21]` leaves both saved collections intact. But `ShallowRows.Rows<T>` still points to the original row, so writing 13 through `slots` changes its contents. For mutable rows, snapshot each row and the outer collection. Remove `Program.cs` before continuing.
+
 ### Enforce the rules in your build
 
 Restore the original `Models.cs` and add these settings to a file named `.editorconfig` next to `Demo.csproj`.

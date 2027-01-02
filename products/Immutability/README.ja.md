@@ -68,6 +68,53 @@ dotnet build Demo.csproj --no-restore
 
 既存のプロジェクトでは上記の `PackageReference` を追加し、既存の復元元にローカルフォルダーを追加してください。例の `--source` は、このプロジェクトの復元元を1か所に限定します。
 
+### 設定の履歴を保ったまま入力配列を再利用する
+
+`Models.cs` を `int[]` と `IReadOnlyList<int>` を使った最初の例に戻し、次の `Program.cs` を追加します。設定の読み込みで枠数 7 を保存してから入力を再利用します。どの型で 7 が残るかを確認してください。
+
+```csharp
+using System;
+using System.Collections.Immutable;
+using System.Linq;
+using Immutive.Immutability;
+
+[Immutable] sealed record ShallowRows(ImmutableArray<int[]> Rows); // IMM001
+[Immutable] sealed record SavedRows(ImmutableArray<ImmutableArray<int>> Rows); // OK
+
+static class Program
+{
+    static void Main()
+    {
+        int[] slots = [7];
+        var direct = new OptedIn(slots);
+        var view = new View(Array.AsReadOnly(slots));
+        var saved = new Snapshot(ImmutableArray.CreateRange(slots));
+
+        int[][] rows = [slots];
+        var shallow = new ShallowRows(ImmutableArray.CreateRange(rows));
+        var deep = new SavedRows(rows.Select(row => ImmutableArray.CreateRange(row)).ToImmutableArray());
+
+        rows[0] = [21];
+        slots[0] = 13;
+        Console.WriteLine($"{direct.Items[0]} {view.Items[0]} {saved.Items[0]}");
+        Console.WriteLine($"{shallow.Rows[0][0]} {deep.Rows[0][0]}");
+    }
+}
+```
+
+```sh
+dotnet run --project Demo.csproj --no-restore -p:OutputType=Exe
+```
+
+```text
+13 13 7
+13 7
+```
+
+1行目では、配列とその読み取り専用の窓口の両方から変更後の値が見えます。読み込み時に `ImmutableArray.CreateRange` で一度コピーすると、その後の履歴では同じスナップショットを共有できます。
+
+2行目では、行を `[21]` に差し替えても、保存した2つのコレクションに影響しません。ただし `ShallowRows.Rows<T>` は元の行を参照しているため、`slots` 経由で 13 を書き込むと値が変わります。行が可変なら、各行と外側のコレクションの両方を不変にします。次の例に進む前に `Program.cs` を削除してください。
+
 ### 不変性のルールをビルドで強制する
 
 `Models.cs` を最初の例に戻し、`Demo.csproj` と同じフォルダーの `.editorconfig` に次の設定を追加します。

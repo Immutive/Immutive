@@ -22,6 +22,7 @@ REPOSITORY = "https://github.com/Immutive/Immutive"
 PROJECT_URL = REPOSITORY + "/tree/main/products/Immutability"
 SDKS = (("10.0.405", "net10.0"), ("11.0.101", "net11.0"))
 MUTABLE, UNKNOWN = "IMM001", "IMM002"
+HISTORY_OUTPUT = "13 13 7\n13 7\n"
 MESSAGES = {
     MUTABLE: "contains mutable state",
     UNKNOWN: "contains state whose immutability is unknown",
@@ -337,30 +338,34 @@ def readme_example(markdown):
     check(f'<PackageReference Include="{ID}" Version="{VERSION}" PrivateAssets="all" />' in blocks[0][1],
           "README must reference this exact analyzer package")
     examples = [code for lang, code in blocks if lang == "csharp"]
+    check(("text", HISTORY_OUTPUT) in blocks,
+          "Missing or stale history example output")
     groups = (("OptedIn", "View", "Snapshot"), ("Catalog", "Entry", "BufferEntry", "OpenCatalog", "Draft"))
-    check(len(examples) == len(groups) + 1 and examples[-1] == DEFAULT_EXAMPLE,
-          "Missing or stale assembly opt-in example")
-    for code, names in zip(examples[:-1], groups, strict=True):
+    check(len(examples) == 4 and examples[-1] == DEFAULT_EXAMPLE, "Missing or stale README example")
+    models, program, trust, _ = examples
+    for code, names in zip((models, trust), groups, strict=True):
         rows = [line.split("//") for line in code.splitlines() if line.startswith("[Immutable]")]
         actual = [(source.rstrip(), comment.strip()) for source, comment in rows]
         expected = [(CASES[name][1], CASES[name][0] or "OK") for name in names]
         check(actual == expected, "README must show the compiled declarations and their diagnostics")
     for declaration in (CASES["PartId"][1], "[assembly: AssumeImmutable(typeof(Version))]",
                         "[assembly: AssumeImmutable(typeof(KeyValuePair<,>))]"):
-        check(declaration in examples[1].splitlines(), "Missing trust declaration in README")
+        check(declaration in trust.splitlines(), "Missing trust declaration in README")
     for name in ("OptedIn", "View"):
         check(expected_message(name, EXPECTED[name]) in markdown, f"Stale README diagnostic for {name}")
-    return blocks
+    return blocks, (models, program)
 
 
 def check_readmes(english, japanese):
-    check(readme_example(english) == readme_example(japanese), "English and Japanese README examples differ")
+    blocks, history = readme_example(english)
+    check(blocks == readme_example(japanese)[0], "English and Japanese README examples differ")
     for filename, guide in zip(READMES, (english, japanese), strict=True):
         path = f"products/Immutability/quality/{filename}"
         anchor = "v" + VERSION.replace(".", "")
         check(f"]({REPOSITORY}/blob/main/{path}#{anchor})" in guide, "Missing versioned quality link")
         headings = (PRODUCT / "quality" / filename).read_text(encoding="utf-8").splitlines()
         check(headings.count("## v" + VERSION) == 1, "Missing or duplicate version in quality report")
+    return history
 
 
 def self_tests():
@@ -440,6 +445,7 @@ def self_tests():
     reject(lambda: readme_example(guide.replace("[assembly: Model.ByDefault]", "")))
     reject(lambda: readme_example(guide.replace("OptedIn.Items (array int[])", "OptedIn")))
     reject(lambda: readme_example(guide.replace("// IMM001", "// OK")))
+    reject(lambda: readme_example(guide.replace(HISTORY_OUTPUT, "13 13 7\n13 13\n")))
     reject(lambda: readme_example(guide.replace("[assembly: AssumeImmutable(typeof(Version))]", "")))
     reject(lambda: readme_example(guide.replace("IImmutableList<PartId>", "IReadOnlyList<PartId>")))
     japanese = (PRODUCT / "README.ja.md").read_text(encoding="utf-8")
@@ -450,7 +456,7 @@ def self_tests():
     return rejected + 3
 
 
-def consume(feed, sha256, sdk, tfm, *, verify_defaults=True):
+def consume(feed, sha256, sdk, tfm, *, verify_defaults=True, history=None):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         cache = root / "packages"
@@ -496,9 +502,9 @@ def consume(feed, sha256, sdk, tfm, *, verify_defaults=True):
         run("build", "--no-restore", "-c", "Release", "-tl:off", "-v:minimal")
         actual = parse_sarif(json.loads((root / "compiler.sarif").read_text(encoding="utf-8-sig")))
 
-        def rebuild(label, source, expected):
+        def rebuild(label, source, expected, *args):
             (root / "Models.cs").write_text(source)
-            run("build", "--no-restore", "--no-incremental", "-c", "Release", "-tl:off", "-v:minimal")
+            run("build", "--no-restore", "--no-incremental", "-c", "Release", "-tl:off", "-v:minimal", *args)
             build, = json.loads((root / "compiler.sarif").read_text(encoding="utf-8-sig"))["runs"]
             messages = sorted((item["level"], item["ruleId"], item["message"]["text"]) for item in build["results"]
                               if item.get("level") not in ("note", "none"))
@@ -515,6 +521,17 @@ def consume(feed, sha256, sdk, tfm, *, verify_defaults=True):
                 ("warning", UNKNOWN, "Preview contains state whose immutability is unknown at Preview.Value (unverified type UserDraft)"),
             ])
             print(f"PASS qualified attributes on {tfm} (2 warnings)")
+        if history:
+            models, program = history
+            (root / "Program.cs").write_text(program)
+            rebuild("Input reuse", models, [
+                ("warning", MUTABLE, expected_message("OptedIn", MUTABLE)),
+                ("warning", MUTABLE, "ShallowRows contains mutable state at ShallowRows.Rows<T> (array int[])"),
+                ("warning", UNKNOWN, expected_message("View", UNKNOWN)),
+            ], "-p:OutputType=Exe")
+            output = run(f"bin/Release/{tfm}/Consumer.dll")
+            check(output == HISTORY_OUTPUT, f"Unexpected history on {tfm}: {output!r}")
+            print(f"PASS input reuse on {tfm} (5 types, 3 warnings)")
         return dict(sdk=sdk, tfm=tfm, expected=EXPECTED, actual=actual, counts=counts(actual))
 
 
@@ -525,10 +542,10 @@ def main():
     parser.add_argument("output", type=Path)
     args = parser.parse_args()
     check(args.feed.is_absolute(), "Expected absolute feed path")
-    check_readmes(*((PRODUCT / name).read_text(encoding="utf-8") for name in READMES))
+    history = check_readmes(*((PRODUCT / name).read_text(encoding="utf-8") for name in READMES))
     tests = self_tests()
     digest = inspect_package(args.feed, args.commit)
-    sdks = [consume(args.feed, digest, *target) for target in SDKS]
+    sdks = [consume(args.feed, digest, *target, history=history) for target in SDKS]
     totals = {key: sum(run["counts"][key] for run in sdks) for key in sdks[0]["counts"]}
     passed = all(run["expected"] == run["actual"] for run in sdks)
     result = dict(id=ID, version=VERSION, sha256=digest, repository=REPOSITORY, commit=args.commit,
