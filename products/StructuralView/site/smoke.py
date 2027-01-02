@@ -1519,6 +1519,35 @@ def check_nested_order(page, section, root):
     expect(cities.last).to_have_value("Osaka")
 
 
+def check_site_spaces(root, site, sites):
+    # HTML option names collapse consecutive spaces and tabs. Inspect the
+    # browser's labels, then verify that selection uses the unescaped value.
+    for first, last, first_label, last_label in (
+        ("North Dock", "North  Dock", '"North Dock" (1)', r'"North\s\sDock" (1)'),
+        (r"A\tB", "A\tB", r'"A\\tB" (1)', r'"A\tB" (1)'),
+    ):
+        for field, value in ((sites.first, first), (sites.last, last)):
+            field.fill(value)
+            field.press("Tab")
+        site.locator("summary").click()
+        site.locator(".sv-browse-values").click()
+        choices = site.locator(".sv-values")
+        options = choices.locator("option:not(:disabled)")
+        expect(options).to_have_count(2)
+        assert set(options.evaluate_all("items => items.map(item => item.label)")) == {first_label, last_label}
+        if "  " in last:
+            site.locator(".sv-value-search").fill(last)
+            expect(options).to_have_count(1)
+            expect(sites).to_have_count(2)
+        choices.select_option(label=last_label)
+        expect(site.locator(".sv-filter")).to_have_value("=" + last)
+        expect(sites).to_have_count(1)
+        expect(sites.first).to_have_value(last)
+        site.locator(".sv-clear-filter").click()
+        site.locator("summary").click()
+        root.locator(".sv-reset").click()
+
+
 def check_grid_headers(page, section, root):
     # The detail buttons and subtotal cover the whole filtered result, including the next page.
     price = root.locator('th[data-sv-column$=":Price"]')
@@ -1693,6 +1722,7 @@ def check_grid_headers(page, section, root):
     site = root.locator('th[data-sv-column$=":Site"]')
     expect(site.locator(".sv-sort")).to_have_count(1)
     sites = root.locator('tbody [data-field$=":Site"] input')
+    check_site_spaces(root, site, sites)
     for field, text in ((sites.first, ""), (sites.last, "null")):
         field.fill(text)
         field.press("Tab")

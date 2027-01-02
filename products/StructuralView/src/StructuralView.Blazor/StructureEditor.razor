@@ -514,7 +514,7 @@
                                                 <option selected disabled>@Text.ChooseValue</option>
                                                 @for (int i = 0; i < choices.Options.Count; i++)
                                                 {
-                                                    <option value="@i">@choices.Options[i].Label</option>
+                                                    <option value="@i">@OptionLabel(choices.Options[i].Label)</option>
                                                 }
                                             </select>
                                         }
