@@ -572,3 +572,29 @@ dotnet run -c Release --project checks -- --storage-facade \
 dotnet "$driver" "$WORK/source" --storage-flow "$refs" "$sdk" > "$WORK/flow.tsv"
 python3 -B check_storage_flow.py "$WORK/flow.tsv" "$results" "$routes" "$returns"
 ```
+
+## 実引数を引き継ぐ反例の照合
+
+[固定した問いと正例](https://github.com/Immutive/Immutive/issues/626#issuecomment-8306412258)。44画像、72,608入口について局所要約を作り、残りの作業上限を自本体専用の照会と呼出しをたどる照会にそれぞれ与えた。2照会は別の試行。比較に使った入口と要約費用は前節の全行と一致した。従来の証人は入力・位置・経路を含めて維持された。
+
+|群|入口|予算256で新規・正例一致|予算2,000で新規の読・書|2,000で正例一致・そのうち以前の本体も未確認|正例の最大総費用（2,000）|
+|---|---:|---:|---:|---:|---:|
+|既存8|61,609|2,329・1,115|2,318・44|1,129・486|540|
+|追加3|1,748|68・37|67・2|38・8|273|
+|別16|4,517|310・119|303・7|119・29|210|
+|HTTP|2,263|97・50|97・0|50・27|106|
+|VSTest|2,471|106・54|107・4|54・25|145|
+
+- 既存8のうち Math.NET を除く7画像と残り4群、計43画像で、実装前に別の PE 読取りにより、引数をロードして同じ宣言型内の非仮想インスタンスメソッドを呼び、その中で元の受け手のフィールド操作が成功する正例を固定した。後2群は格納 CIL に限る。実際の呼出し位置、MethodDef、命令位置、読書き、FieldDef を比較した。予算256では1,375 / 1,390問が一致、他15問は予算切れ。2,000では読取り1,380・書込み10問すべて一致。うち575問では以前の軽量照会で本体の部分回答もなかった。個別に抽出した既知の正例であり、未知の入力の成功率や一般の健全性の証明には使わない。
+- 44画像での自本体専用の成功数は予算256・2,000の順に6,951・7,230件。新しい照会ではさらに2,910・2,949件が呼出し先で成功。うち1,535・1,559件は上記の独立照合の外。復帰後の新たな成功はいずれも0件。全体の予算切れは2,158・22入口。例として ServiceCollection.Clear では、要約17、追加15で位置1の CheckReadOnly に入り、0400000C を位置1で読む。自本体の読取りに必要な正常復帰を使わず、全体の読取りの不在を反証できた。
+- 2,000で最も多い停止理由は既存8では宣言型12,889件、次いで基底型10,813件。追加3では ldarga.s 204件、別16と HTTP では宣言型916・452件、VSTest では未解決の ExternalCall 264件。反例探索だけの未確認と、全体の不在を証明済みの入口は異なる。停止理由だけを解消件数に換算しない。
+- 2回の出力は同一（SHA-256 `4b682ea0fc268c9d96216e4ea05d835848f468541fd36cd957edf0c1455fb56e`）。Linux、SDK 10.0.405、DOTNET_PROCESSOR_COUNT=2、並行作業あり。Math.NET のコンパイル、2照会、出力を含むプロセスで146.4・136.9秒、ピーク RSS 558,832・561,420 KiB。準備済み照会の待ち時間と区別する。制御例では同一メソッドの再訪、値を返す関数と void の復帰、例外前の作用、予算とキャンセルを検査。配列の存在を捏造、呼出し元のスタックを破棄、戻り値を常にゼロに変更、例外を正常復帰として通過する4変異を検出した。
+
+前節の入力を使う。期待値は [保存した PE の読み方](https://github.com/Immutive/Immutive/blob/b3a1705069a769a85d7972af5abce0649c565411f9ea3202123fa04aedf1ac00/docs/experiments/program-semantics/corpus/check_netstandard.py) を使って再生成する。`$results` は以前の3組の demand.tsv の親ディレクトリ。対象アセンブリは実行しない。
+
+```bash
+git show b3a1705069a769a85d7972af5abce0649c565411f9ea3202123fa04aedf1ac00:docs/experiments/program-semantics/corpus/check_netstandard.py > "$WORK/check_netstandard.py"
+PYTHONPATH="$WORK" python3 -B expected_calls.py "$sdk" "$results" > "$WORK/expected.tsv"
+dotnet "$driver" "$WORK/source" --storage-trace "$refs" "$sdk" > "$WORK/trace.tsv"
+python3 -B check_storage_trace.py "$WORK/trace.tsv" "$WORK/expected.tsv" "$WORK/flow.tsv"
+```

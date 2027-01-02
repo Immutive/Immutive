@@ -328,6 +328,21 @@ Use `first.Witness?.Arguments` in signature order. For example, `void Put(int? x
 
 To replay a witness, inspect `first.Witness?.Receiver`. A witness with a null receiver denotes a static method. For `ExactObject`, supply a non-null instance of the exact class. For `LocalAddress`, pass the managed address of a dedicated zero-initialized struct local without calling a constructor or boxing. Use `Receiver?.Kind` to distinguish these cases. Both have a `ReceiverType` token. [Receiver conditions in Japanese](heap.ja.md#直接入口の受け手と保存場所を区別する)
 
+### Trace the first access across a call
+
+Add `public static int LengthOf(int[] a) => Count(a);` to `C` above and rebuild. The body of `LengthOf` has no read. Passing its actual array to `Count` gives a successful read inside the call.
+
+```csharp
+var wrapper = session.AnalyzeLocalStorageEffects(Id("C", "LengthOf"));
+var trace = wrapper.CheckFirstAccessAcrossCalls(new(256));
+Console.WriteLine($"{wrapper.NoReadInBody} {trace.NoRead}");
+if (trace.Witness is { } hit)
+    foreach (var step in hit.Path)
+        Console.WriteLine($"{step.MethodToken:X8} IL_{step.Offset:X4}");
+```
+
+The first line is `Proved Refuted`. The path includes instructions in the callee. Receiver and arguments describe the entry. If the search fails, inspect `Reason` and `StoppedAt`. The whole-execution verdicts then stay unchanged. [Assumptions and scope in Japanese](heap.ja.md#実引数を渡して呼出しをまたぐ反例を求める)
+
 ### Inspect CIL stored in a ReadyToRun image
 
 Keep the original bytes. The default session rejects these images. To ask about the CIL alone, use a `StoredILSession`. The following entry is specific to the [pinned HTTP image](checks/StoredILChecks.cs).

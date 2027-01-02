@@ -73,23 +73,11 @@ public sealed class StorageAccessCheck
     internal StorageAccessCheck(StorageEffectSummary subject, AnalysisOptions options, CancellationToken token)
     {
         Subject = subject;
-        var budget = new AnalysisBudget(options, token);
-        try
-        {
-            budget.Charge();
-            if (!subject.Complete) throw new Unsupported(subject.Reason!);
-            if (subject.NoReadInBody == Verdict.Proved && subject.NoWriteInBody == Verdict.Proved)
-                throw new Unsupported("No explicit access in this activation");
-            var example = IlModule.FirstAccess(subject, budget);
-            budget.Charge(0);
-            Witness = example;
-        }
-        catch (Exception e) when (e is Unsupported or BadImageFormatException or OverflowException or ArgumentException)
-        {
-            token.ThrowIfCancellationRequested();
-            Reason = e.Message;
-        }
-        Work = budget.Work;
+        var result = IlModule.FindAccess(subject, options, token, follow: false, static (_, pc) => pc);
+        Work = result.Work;
+        Reason = result.Reason;
+        if (result.Hit is { } w)
+            Witness = new(subject, w.Access, w.Path, w.Receiver, w.Arguments, w.Field, w.Array, w.Index);
     }
 }
 
@@ -100,7 +88,8 @@ internal sealed partial class IlModule
     // indirect operation. Other scalar values may be copied but never indexed.
     private enum PrefixValue { Other, This, Zero, Vector }
 
-    internal static StorageAccessWitness FirstAccess(StorageEffectSummary subject, AnalysisBudget budget)
+    private static StoragePrefix<T> FirstAccess<T>(StorageEffectSummary subject, AnalysisBudget budget,
+        bool follow, Func<int, int, T> position, ref StorageInstruction? stopped)
     {
         using var pe = new PEReader(subject.Image);
         var md = pe.GetMetadataReader();
@@ -161,12 +150,18 @@ internal sealed partial class IlModule
         if (signature.RemainingBytes != 0) throw new Unsupported("Trailing signature data");
 
         var il = pe.GetMethodBody(method.RelativeVirtualAddress).GetILReader();
-        var path = ImmutableArray.CreateBuilder<int>();
+        int id = subject.DefinitionToken;
+        var path = ImmutableArray.CreateBuilder<T>();
+        IReadOnlyList<PrefixValue> args = values;
         var stack = new Stack<PrefixValue>();
+        Stack<PrefixFrame>? callers = null;
+        HashSet<int>? active = null;
         while (il.RemainingBytes != 0)
         {
             budget.Charge();
-            path.Add(il.Offset);
+            int pc = il.Offset;
+            if (follow) stopped = new(id, pc);
+            path.Add(position(id, pc));
             int opcode = il.ReadByte();
             if (opcode == 0xfe) opcode = 0xfe00 | il.ReadByte();
             var op = (ILOpCode)opcode;
@@ -178,9 +173,9 @@ internal sealed partial class IlModule
                     stack.Push(top); break;
                 case ILOpCode.Pop: Pop(); break;
                 case >= ILOpCode.Ldarg_0 and <= ILOpCode.Ldarg_3:
-                    stack.Push(values[opcode - (int)ILOpCode.Ldarg_0]); break;
-                case ILOpCode.Ldarg_s: stack.Push(values[il.ReadByte()]); break;
-                case ILOpCode.Ldarg: stack.Push(values[il.ReadUInt16()]); break;
+                    stack.Push(args[opcode - (int)ILOpCode.Ldarg_0]); break;
+                case ILOpCode.Ldarg_s: stack.Push(args[il.ReadByte()]); break;
+                case ILOpCode.Ldarg: stack.Push(args[il.ReadUInt16()]); break;
                 case ILOpCode.Ldc_i4_0: stack.Push(PrefixValue.Zero); break;
                 case ILOpCode.Ldnull:
                 case >= ILOpCode.Ldc_i4_m1 and <= ILOpCode.Ldc_i4_8:
@@ -189,6 +184,30 @@ internal sealed partial class IlModule
                 case ILOpCode.Ldc_i4: PushInt(il.ReadInt32()); break;
                 case ILOpCode.Ldc_r4: il.ReadSingle(); stack.Push(PrefixValue.Other); break;
                 case ILOpCode.Ldc_i8 or ILOpCode.Ldc_r8: il.ReadInt64(); stack.Push(PrefixValue.Other); break;
+                case ILOpCode.Call or ILOpCode.Callvirt when follow:
+                {
+                    int target = il.ReadInt32();
+                    active ??= [id];
+                    if (!active.Add(target)) throw new Unsupported("Recursive call in access prefix");
+                    var call = BindPrefix(md, owner, op, target, stack, budget);
+                    (callers ??= new()).Push(new(id, il, args, stack, call.ReturnsValue));
+                    id = target;
+                    il = pe.GetMethodBody(call.Rva).GetILReader();
+                    args = call.Arguments;
+                    stack = new();
+                    break;
+                }
+                case ILOpCode.Ret when follow:
+                {
+                    if (callers == null || !callers.TryPop(out var caller))
+                        throw new Unsupported("Returned before any access");
+                    if (stack.Count != (caller.ExpectsValue ? 1 : 0))
+                        throw new Unsupported("Unexpected return stack");
+                    if (caller.ExpectsValue) caller.Stack.Push(Pop());
+                    active!.Remove(id);
+                    (id, il, args, stack) = (caller.Id, caller.Continuation, caller.Arguments, caller.Stack);
+                    break;
+                }
                 case ILOpCode.Ldfld or ILOpCode.Ldsfld or ILOpCode.Stfld or ILOpCode.Stsfld:
                 {
                     bool write = op is ILOpCode.Stfld or ILOpCode.Stsfld;
@@ -220,19 +239,19 @@ internal sealed partial class IlModule
                     return Success(write, array: 0, index: op == ILOpCode.Ldlen ? null : 0);
                 }
                 default:
-                    // This includes calls, branches, potentially throwing
+                    // This includes unresolved calls, branches, potentially throwing
                     // computations and prefixes affecting the next instruction.
-                    throw new Unsupported($"Unresolved prefix at IL_{path[^1]:X4}: {op}");
+                    throw new Unsupported($"Unresolved prefix at IL_{pc:X4}: {op}");
             }
         }
         throw new Unsupported("No witnessed operation");
 
         PrefixValue Pop() => stack.TryPop(out var value) ? value : throw new Unsupported("Empty stack");
         void PushInt(int n) => stack.Push(n == 0 ? PrefixValue.Zero : PrefixValue.Other);
-        StorageAccessWitness Success(bool write, int? field = null, int? array = null, int? index = null)
+        StoragePrefix<T> Success(bool write, int? field = null, int? array = null, int? index = null)
         {
             budget.Charge(path.Count + inputs.Count);
-            return new(subject, write ? StorageAccess.Write : StorageAccess.Read, path.ToImmutable(),
+            return new(write ? StorageAccess.Write : StorageAccess.Read, path.ToImmutable(),
                 receiver, inputs.ToImmutable(), field, array, index);
         }
     }

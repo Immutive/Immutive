@@ -328,6 +328,21 @@ Release の例では `Refuted Proved 1`。長さ1の配列を渡すと IL の位
 
 証人の再生では `first.Witness?.Receiver` を確認する。証人があり、受け手が null なら静的メソッド。`ExactObject` は指定の型の非 null の物体、`LocalAddress` はゼロ初期化した専用の構造体ローカルの管理アドレスを表す。後者ではコンストラクターを呼ばず、ボックス化もしない。`ReceiverType` だけでは区別できない。[受け手の条件](heap.ja.md#直接入口の受け手と保存場所を区別する)
 
+### 呼出しをまたいで最初の操作を確かめる
+
+先ほどの `C` に `public static int LengthOf(int[] a) => Count(a);` を加えて再ビルドする。`LengthOf` の本体だけを調べると読取りはない。呼出しを含めると同じ配列が `Count` に渡り、長さを読み取れる。
+
+```csharp
+var wrapper = session.AnalyzeLocalStorageEffects(Id("C", "LengthOf"));
+var trace = wrapper.CheckFirstAccessAcrossCalls(new(256));
+Console.WriteLine($"{wrapper.NoReadInBody} {trace.NoRead}");
+if (trace.Witness is { } hit)
+    foreach (var step in hit.Path)
+        Console.WriteLine($"{step.MethodToken:X8} IL_{step.Offset:X4}");
+```
+
+出力の先頭行は `Proved Refuted`。経路には呼出し先の命令も入り、受け手と引数は入口のもの。探索失敗時は `Reason` と `StoppedAt` を確認する。呼出しを含む判定は元のまま残る。[仮定と範囲](heap.ja.md#実引数を渡して呼出しをまたぐ反例を求める)
+
 ### 格納された CIL のみを明示して調べる
 
 既定の解析は ReadyToRun の画像を保留する。画像のバイト列を変えず、格納された CIL の処理に限って調べる場合は `StoredILSession` を使う。以下の番号は[検査対象の HTTP 画像](checks/StoredILChecks.cs)に固有。
