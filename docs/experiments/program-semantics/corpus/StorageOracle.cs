@@ -168,7 +168,7 @@ internal static class StorageOracle
     private static bool Value(ILOpCode op) =>
         op is >= Ldarg_0 and <= Ldarg_3 or >= Ldnull and <= Ldc_i4_8;
 
-    private static bool OwnField(MetadataReader md, TypeDefinitionHandle owner, BlobReader il, bool shared, bool write)
+    internal static bool OwnField(MetadataReader md, TypeDefinitionHandle owner, BlobReader il, bool shared, bool write)
     {
         if (il.RemainingBytes < 4) return false;
         var handle = MetadataTokens.EntityHandle(il.ReadInt32());

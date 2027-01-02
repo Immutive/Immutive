@@ -11,7 +11,7 @@ if (args is [var validationSdk, "--storage-validation"])
     return;
 }
 if (args is [var storageRoot, "--storage-demand" or "--storage-calibration" or "--storage-witness" or
-    "--storage-demand-witness" or "--storage-entries" or "--storage-leaves",
+    "--storage-demand-witness" or "--storage-entries" or "--storage-leaves" or "--storage-field-prefixes",
     var storageRefs, var storageSdk])
 {
     OssSurvey.RunMathNet(storageRoot, storageRefs, args[1], Path.GetFullPath(storageSdk));
