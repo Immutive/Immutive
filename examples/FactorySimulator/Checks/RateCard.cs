@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Numerics;
 using Immutive.StructuralView;
 using Immutive.ValueCollections;
 
@@ -31,14 +32,26 @@ public sealed class SiteRows
         (Id, Name, Limit, Rates, CodeComparer, ChargeComparer) = (id, name, limit, rates, codeComparer, chargeComparer);
     }
 
-    internal static bool WithinLimit(IEnumerable<RateRow> rates, decimal remaining)
+    internal static bool WithinLimit(IEnumerable<RateRow> rates, decimal limit)
     {
-        // Reject an over-budget charge before a sum could overflow.
-        if (remaining < 0) return false;
+        // Subtracting 1e-28m directly from 10m rounds back to 10m. Keep whole units
+        // separate so the fractional difference always fits in 28 decimal places.
+        if (limit < 0) return false;
+        decimal units = decimal.Truncate(limit);
+        decimal fraction = limit - units;
         foreach (var row in rates)
         {
-            if (row.Amount < 0 || row.Amount > remaining) return false;
-            remaining -= row.Amount;
+            if (row.Amount < 0) return false;
+            decimal whole = decimal.Truncate(row.Amount);
+            if (whole > units) return false;
+            units -= whole;
+            fraction -= row.Amount - whole;
+            if (fraction < 0)
+            {
+                if (units == 0) return false;
+                units--;
+                fraction += 1m;
+            }
         }
         return true;
     }
@@ -204,6 +217,53 @@ internal static class RateCardCheck
         north.Rates.ByKey(7).Amount.Set(decimal.MaxValue);
         Rejected("Site total");
         edit.Revert();
+
+        // A tiny charge still exceeds a full budget, whichever row is read first.
+        const decimal tiny = 1e-28m;
+        var over = original.Sites[0] with
+        {
+            Limit = 10m,
+            Charges = original.Sites[0].Charges.SetItem("Extra", new Charge(8, tiny))
+        };
+        foreach (int[] order in new[] { new[] { 8, 7 }, new[] { 7, 8 } })
+        {
+            bool rejected = false;
+            try { RateCardMapping.ToRows(new RateCard(40m, new([over with { Order = new(order) }]))); }
+            catch (ArgumentException e) when (e.Message.Contains("Site total")) { rejected = true; }
+            Check(rejected, $"Restoring row {order[0]} first hid an over-budget charge");
+
+            north.Rates.Move(order[0], 0);
+            north.Rates.ByKey(8).Amount.Set(tiny);
+            north.Limit.Set(10m);
+            Rejected("Site total");
+            north.Limit.Revert();
+            edit.Fields.Limit.Set(30m);
+            Rejected("All-site");
+            Check(north.Rates.ByKey(8).Amount.Value == tiny, "Rejected amount lost");
+            north.Rates.ByKey(7).Amount.Set(9.9m);
+            north.Rates.ByKey(8).Amount.Set(0.1m);
+            north.Limit.Set(10m);
+            RoundTrip(Build());
+            edit.Revert();
+        }
+
+        // Independent check: add integer coefficients at a common scale without rounding.
+        static BigInteger Scaled(decimal value)
+        {
+            var bits = decimal.GetBits(value);
+            var coefficient = ((BigInteger)(uint)bits[2] << 64) + ((BigInteger)(uint)bits[1] << 32) + (uint)bits[0];
+            return (value < 0 ? -coefficient : coefficient) * BigInteger.Pow(10, 28 - value.Scale);
+        }
+        decimal[] amounts = [decimal.MinValue, -tiny, -0.00m, 0m, tiny, 0.1m, 0.9m, 1m, 9.9m, 10m,
+            decimal.MaxValue - 1m, decimal.MaxValue];
+        foreach (decimal limit in amounts)
+        foreach (decimal first in amounts)
+        foreach (decimal second in amounts)
+        {
+            bool expected = first >= 0 && second >= 0 && Scaled(first) + Scaled(second) <= Scaled(limit);
+            Check(SiteRows.WithinLimit([new(7, "BASE", first), new(8, "Extra", second)], limit) == expected,
+                $"Wrong decision for {first} + {second} against {limit}");
+        }
 
         // Individual sites fit. Summing their totals would overflow a decimal.
         edit.Batch(f =>

@@ -18,6 +18,7 @@
 
 - `ToRows` で順序の欠落・重複や未知のIDを拒否します。料金表ではキーと値の比較器を編集項目から除外し、`[StructureFactory]` で元の拠点から引き継ぎます。
 - 料金表は入力時の検証を切り離し、`TryBuild` で拠点と全体の上限を検査し、成功した設定だけを `ToCard` で辞書に戻します。北を1増やし、南を1減らす一括変更は総額40を維持し、1回のUndoで元に戻ります。
+- 上限 10 に対して料金が 10 なら、さらに `1e-28m` を加えると行順にかかわらず超過です。`decimal` で 10 からこの微小額を直接引くと残額が 10 に丸まるため、料金表では整数部と小数部を別々に管理します。9.9 と 0.1 なら上限と一致し、受理されます。
 - 料金表は型付きの入力を扱います。工場で数値に変換できない入力は [Editor.cs](../Editor.cs) が保持し、他の設備を部分適用しても失いません。比較器のインスタンスはメモリ内での引継ぎに限ります。
 
 ## 検査を実行する
@@ -29,6 +30,34 @@ dotnet run --project Checks -c Release
 ```
 
 工場の検査に続いて料金表の往復、比較器、親の制約、取消、Undo/Redoを確認します。料金表は検査用の例で、ブラウザーの配信物には入りません。
+
+<details>
+<summary>公開済みの4製品で金額の判定と保存・復元を確かめる</summary>
+
+.NET 10 のコンソールプロジェクトを別に作り、null 許容参照型と暗黙的な using を有効にします。[Model.cs](../Model.cs)、[Documents.cs](../Documents.cs)、[RateCard.cs](RateCard.cs) をコピーします。次の GitHub Releases から6パッケージをローカルの取得元に保存し、すべて参照します。
+
+- [StructuralView 1.1.0](https://github.com/Immutive/Immutive/releases/tag/structuralview/v1.1.0) — `Immutive.StructuralView`, `Immutive.StructuralView.Validation`, `Immutive.StructuralView.Editing`
+- [Immutive.Invariants 1.8.0](https://github.com/Immutive/Immutive/releases/tag/invariants/v1.8.0), [Immutive.Immutability 1.1.0](https://github.com/Immutive/Immutive/releases/tag/immutability/v1.1.0), [Immutive.ValueCollections 1.1.3](https://github.com/Immutive/Immutive/releases/tag/valuecollections/v1.1.3)
+
+`Program.cs` を次の内容に置き換え、`dotnet run -c Release` を実行します。工場の速度を 100 から 105.00 に変更し、JSON から読み直しても小数点以下が2桁のままか確かめます。料金表では各金額の桁数をそろえて整数で加算し、上限判定の結果と照合します。
+
+```cs
+using FactorySimulator;
+
+var original = Factory.Sample();
+var edit = Draft.StructureSchema.BeginEdit(original);
+edit.Fields.Rates.ByKey(1).Speed.Set(105.00m);
+if (!edit.TryBuild(out var next, out _) || Factory.Validate(next).Count != 0 ||
+    !Draft.StructureSchema.Compare(original, next).HasChanges || original.Rates[0].Speed != 100m)
+    throw new InvalidOperationException("Edit failed");
+var saved = Documents.Import(Documents.Export(next));
+if (saved is null || Factory.Validate(saved).Count != 0 ||
+    saved.Rates[0].Speed != 105m || saved.Rates[0].Speed.Scale != 2)
+    throw new InvalidOperationException("Speed lost on reload");
+RateCardExample.RateCardCheck.Run();
+```
+
+</details>
 
 ## 生成できる範囲
 
