@@ -11,7 +11,7 @@
     <SV>../../../products/StructuralView/src</SV>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Catalog.cs;../OrderText.cs;../Ledger.cs;../Model.cs;../Wire.cs" />
+    <Compile Include="../Catalog.cs;../OrderText.cs;../Ledger.cs;../LineActions.cs;../Model.cs;../Wire.cs" />
     <Content Include="../Workspace.razor" Link="Workspace.razor" />
     <Content Include="../wwwroot/business.css;../../app.css;../../app.js;../../../design/tokens.css;../../../design/immutive.png" Link="wwwroot/%(Filename)%(Extension)" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="10.0.16" />

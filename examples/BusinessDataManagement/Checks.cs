@@ -63,6 +63,7 @@ internal static class Checks
         Require(products.Search(book.Current, new("0"), 0).Count == 0, "Missing SKU");
         Require(products.Search(book.Current, new("Nothing here"), 9).Rows.Length == 0, "Empty page");
         CheckSkuFormat(products, book.Current);
+        CheckLineActions(products);
 
         var filter = products.Search(book.Current, new("slate", 0, true, Sort.HighPrice), 0);
         var expected = Enumerable.Range(1, Catalog.Size).Select(i => products.Get(i)!)
@@ -180,6 +181,95 @@ internal static class Checks
         UnconfirmedCreate();
         Comparison.Verify();
         Console.WriteLine($"PASS {count} catalogue, ordering, isolation, history and comparison checks");
+    }
+
+    private static void CheckLineActions(Catalog products)
+    {
+        var original = new Draft("North", [new(11, 1, 13), new(22, 2, 1), new(33, 1, 26)]);
+        var edit = Draft.StructureSchema.BeginEdit(original);
+        edit.EnableHistory(30);
+        bool busy = false, available = true;
+        using var lines = new LineActions(edit, products, () => busy, _ => available);
+        var first = lines.Current;
+        int changes = 0;
+        edit.Changed += (_, _) => changes++;
+        var rows = edit.Fields.Lines;
+        lines.Increase(first);
+        Require(changes == 1 && edit.TryBuild(out var candidate, out _) &&
+            candidate.Lines.SequenceEqual([new Line(11, 1, 14), new(22, 2, 1), new(33, 1, 27)]) &&
+            Book.Empty.Add(products, 1, candidate, out _) != null && edit.Original == original,
+            "Increment all matching lines together, keep excess stock in the draft");
+        Require(edit.Undo() && !edit.CanUndo && !edit.HasChanges && edit.CanRedo, "Single-step line undo");
+        lines.Increase(first);
+        lines.Remove(first);
+        lines.Move(first, 1);
+        lines.Duplicate(first);
+        Require(changes == 2 && edit.Redo() && edit.Undo(), "Commands from before undo cannot edit its result");
+        lines.Select(lines.Current, 33);
+        var selected = lines.Current;
+        busy = true;
+        lines.Increase(selected);
+        lines.Move(selected, -1);
+        lines.Remove(selected);
+        lines.Duplicate(selected);
+        busy = false;
+        available = false;
+        lines.Duplicate(selected);
+        available = true;
+        Require(changes == 4 && !edit.HasChanges && edit.CanRedo, "Queued commands recheck access");
+
+        var quantity = rows.ByKey(33).Quantity;
+        quantity.SetInput("oops", _ => (false, 0));
+        var invalid = lines.Current;
+        lines.Increase(invalid);
+        lines.Duplicate(invalid);
+        Require(changes == 5 && rows.ByKey(11).Quantity.Value == 13 && quantity.InvalidText == "oops" &&
+            edit.Undo() && !edit.CanUndo && edit.Redo(), "No partial increment or clone of the last typed quantity");
+        quantity.Set(100);
+        lines.Increase(lines.Current);
+        Require(quantity.Value == 100 && rows.ByKey(11).Quantity.Value == 13 && edit.Undo() &&
+            quantity.InvalidText == "oops", "A capped last target blocks the whole group");
+        quantity.Set(3);
+        lines.Duplicate(lines.Current);
+        Require(rows.Keys().SequenceEqual([11, 22, 33, 34]) && rows.ByKey(34).Quantity.Value == 3,
+            "The duplicate has its own key and the edited quantity");
+        lines.Move(lines.Current, -1);
+        Require(rows.Keys().SequenceEqual([11, 22, 34, 33]) && edit.Undo() && edit.Undo() &&
+            rows.Keys().SequenceEqual([11, 22, 33]), "Move and duplicate are separate history entries");
+
+        // A blur precedes the click on the wire. The new selection is explicit,
+        // whereas a command targeting the old group must never follow that change.
+        var beforeBlur = lines.Current;
+        edit.Fields.Customer.Set("East");
+        lines.Select(beforeBlur, 22);
+        lines.Remove(beforeBlur);
+        Require(lines.Current.Id == 22 && rows.Count == 3, "Keep an explicit selection across an unrelated blur");
+        var beforeRemove = lines.Current;
+        lines.Remove(beforeRemove);
+        lines.Add(beforeRemove, products.Get(2)!);
+        Require(rows.Keys().SequenceEqual([11, 33, 35]) && lines.Current.Id == 35,
+            "A queued catalogue addition uses the current free key");
+        var added = lines.Current;
+        rows.ByKey(33).Product.SetInput("oops", _ => (false, 0));
+        lines.Increase(lines.Current);
+        Require(rows.ByKey(35).Quantity.Value == 1 && rows.ByKey(33).Product.InvalidText == "oops",
+            "An unreadable SKU cannot be silently left out of an increase");
+        edit.ObserveExternal(original with { Customer = "South" });
+        Require(edit.ReloadExternal(), "Replace the draft baseline");
+        lines.Add(added, products.Get(2)!);
+        lines.Select(added, 33);
+        Require(!edit.HasChanges && !edit.CanUndo && lines.Current.Id == 11,
+            "A different baseline invalidates even additions and explicit selections");
+
+        var full = Draft.StructureSchema.BeginEdit(For(Enumerable.Repeat(1, 100).ToArray()));
+        full.EnableHistory(2);
+        using var all = new LineActions(full, products, () => false, _ => true);
+        all.Duplicate(all.Current);
+        all.Add(all.Current, products.Get(2)!);
+        Require(!full.HasChanges && !full.CanUndo, "Neither add nor duplicate exceeds 100 lines");
+        all.Increase(all.Current);
+        Require(full.TryBuild(out var many, out _) && many.Lines.All(l => l.Quantity == 2) &&
+            full.Undo() && !full.HasChanges, "Increment includes lines outside the current page");
     }
 
     private static void CheckReplacement(Catalog products)

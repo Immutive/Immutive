@@ -44,6 +44,7 @@
         <p>@L("Use sample data in one tab. Orders are saved in this browser (SQLite). Clearing site data deletes them.",
               "サンプルデータだけを使い、1 タブで開いてください。注文はこのブラウザー内に保存され、サイトデータを消すと失われます。")</p>
     }
+    @{ var targetLines = lines.Current; }
     <div class="split">
         <section aria-label="@L("Inventory", "在庫一覧")">
             <div class="line">
@@ -96,8 +97,8 @@
                             <tr @key="p.Id">
                                 <td>@p.Name<small>#@p.Id · @Category(p.Group)</small></td>
                                 <td>@Money(p.Price)</td><td>@available</td>
-                                <td><button disabled="@(!CanAdd(p) || edit.Fields.Lines.Count == Book.Limit || Busy)"
-                                    aria-label="@L($"Add product {p.Id}", $"商品 {p.Id} を追加")" @onclick="() => Add(p.Id)">@L("+ Add", "＋ 追加")</button></td>
+                                <td><button disabled="@(!lines.CanAdd(targetLines, p))"
+                                    aria-label="@L($"Add product {p.Id}", $"商品 {p.Id} を追加")" @onclick="() => lines.Add(targetLines, p)">@L("+ Add", "＋ 追加")</button></td>
                             </tr>
                         }
                     </tbody>
@@ -152,15 +153,46 @@
             <div class="line">
                 <button id="draftUndo" disabled="@(Busy || !edit.CanUndo)" @onclick="() => { if (!Busy) edit.Undo(); }">@L("Undo edit", "編集を元に戻す")</button>
                 <button id="draftRedo" disabled="@(Busy || !edit.CanRedo)" @onclick="() => { if (!Busy) edit.Redo(); }">@L("Redo edit", "編集をやり直す")</button>
-                @if (edit.Fields.Lines.Count > 0)
-                {
-                    int key = selected;
-                    <select aria-label="@L("Line to remove", "削除する明細")" disabled="@Busy" @bind="selected">
-                        @foreach (int id in edit.Fields.Lines.Keys()) { <option value="@id">@L("Line", "明細") @id</option> }
-                    </select>
-                    <button id="remove" disabled="@Busy" @onclick="() => Remove(key)">@L("Remove", "行を削除")</button>
-                }
             </div>
+            @if (targetLines.Keys.Count > 0)
+            {
+                <div class="line">
+                    @* A move changes the option order without changing the bound ID.
+                       Rebuild the list so the browser does not keep the old index. *@
+                    <select @key="string.Join(',', targetLines.Keys)" id="line" aria-label="@L("Order line", "操作する明細")" disabled="@Busy"
+                            @bind:get="targetLines.Id" @bind:set="id => lines.Select(targetLines, id)">
+                        @foreach (int id in targetLines.Keys) { <option value="@id">@L("Line", "明細") @id</option> }
+                    </select>
+                    <button id="up" disabled="@(!lines.CanMove(targetLines, -1))" @onclick="() => lines.Move(targetLines, -1)">@L("Move up", "上へ移動")</button>
+                    <button id="down" disabled="@(!lines.CanMove(targetLines, 1))" @onclick="() => lines.Move(targetLines, 1)">@L("Move down", "下へ移動")</button>
+                    <button id="duplicate" disabled="@(!lines.CanDuplicate(targetLines))" @onclick="() => lines.Duplicate(targetLines)">@L("Duplicate", "複製")</button>
+                    <button id="remove" disabled="@Busy" @onclick="() => lines.Remove(targetLines)">@L("Remove", "行を削除")</button>
+                </div>
+                <div class="line">
+                    <button id="increase" disabled="@(!lines.CanIncrease(targetLines))" @onclick="() => lines.Increase(targetLines)">
+                        @if (targetLines.Product is { } product && !targetLines.Unresolved)
+                        {
+                            @L($"SKU {product.Id} · +1 per line ({targetLines.Matches} {(targetLines.Matches == 1 ? "line" : "lines")})", $"SKU {product.Id} の全 {targetLines.Matches} 行を 1 個ずつ増やす")
+                        }
+                        else
+                        {
+                            @L("+1 per matching line", "同じ SKU の明細を 1 個ずつ増やす")
+                        }
+                    </button>
+                    @if (targetLines.Unresolved || targetLines.Product == null)
+                    {
+                        <small>@L("Check the SKUs first.", "SKU を確認してください。")</small>
+                    }
+                    else if (!targetLines.WithinLimit)
+                    {
+                        <small>@L("Each matching line must start at 1–99 units.", "対象の数量は各行 1～99 個にしてください。")</small>
+                    }
+                    @if (targetLines.Keys.Count == Book.Limit)
+                    {
+                        <small>@L("100-line limit reached.", "明細数が上限の 100 行に達しました。")</small>
+                    }
+                </div>
+            }
             @if (!Dirty)
             {
                 <p class="review-tip" role="status">
@@ -210,7 +242,8 @@
     private DraftEditSession edit = null!;
     private EditorLayout<Draft> layout = null!;
     private long order;
-    private int lastId, selected, group = -1;
+    private LineActions lines = null!;
+    private int group = -1;
     private string text = "", defaultCustomer = "";
     private Func<string>? notice;
     private Sort sort;
@@ -281,14 +314,14 @@
     private void Open(long id)
     {
         if (edit != null) edit.Changed -= Refresh;
+        lines?.Dispose();
         order = id;
         defaultCustomer = L("Walk-in", "店頭");
         var draft = id == 0 ? new Draft(defaultCustomer, []) : ledger.Current.Orders[id].Edit();
-        lastId = draft.Lines.Select(l => l.Id).DefaultIfEmpty().Max();
-        selected = draft.Lines.FirstOrDefault()?.Id ?? 0;
         edit = Draft.StructureSchema.BeginEdit(draft);
         edit.EnableHistory(30);
         edit.ValidateWith(Validate);
+        lines = new(edit, Data.Catalog, () => pending, CanAdd);
         edit.Changed += Refresh;
         layout = new EditorLayout<Draft>
         {
@@ -312,32 +345,12 @@
     private void Refresh(object? sender, EventArgs args)
     {
         if (edit.HasPendingChanges && !edit.IsSaving && notice == Saved) notice = null;
-        if (!edit.Fields.Lines.Keys().Contains(selected)) selected = edit.Fields.Lines.Keys().FirstOrDefault();
         _ = InvokeAsync(StateHasChanged);
     }
 
     // A fully reserved product may still be reallocated within this draft.
     private bool CanAdd(Product p) => ledger.Current.Available(p) > 0 ||
         ledger.Current.Orders.TryGetValue(order, out var existing) && existing.Lines.Any(l => l.Product == p.Id);
-
-    private void Add(int id)
-    {
-        if (Busy || edit.Fields.Lines.Count >= Book.Limit) return;
-        // After wrapping, even a removed original line still owns its key until commit.
-        var keys = edit.Fields.Lines.Keys();
-        do
-        {
-            lastId = lastId == int.MaxValue ? 1 : lastId + 1;
-        } while (keys.Contains(lastId) || edit.Original.Lines.Any(line => line.Id == lastId));
-        selected = lastId;
-        edit.Fields.Lines.Add(new(selected, id, 1));
-        notice = null;
-    }
-
-    private void Remove(int id)
-    {
-        if (!Busy && selected == id && edit.Fields.Lines.Keys().Contains(id)) edit.Fields.Lines.Remove(id);
-    }
 
     private IEnumerable<EditProblem> Validate(DraftStructureEditing.Fields0 f)
     {
@@ -417,6 +430,7 @@
 
     public void Dispose()
     {
+        lines?.Dispose();
         if (edit != null) edit.Changed -= Refresh;
     }
 }

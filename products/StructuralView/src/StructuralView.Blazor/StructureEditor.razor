@@ -12,7 +12,8 @@
 @{
     grid.BeginRender();
     var view = Project();
-    if (requestedValues is { } request && (view.Choices == null || !request.View.CanQuery(request.Id)))
+    if (requestedValues is { } request && (view.Choices == null || !request.View.CanQuery(request.Id) ||
+        request.Selection?.Uses(Culture) == false))
         HideChoices();
     var stamp = (mount, revision);
     hasEmbeddedTables = view.Embedded.Count > 0;
@@ -460,7 +461,7 @@
                     int priority = sortable ? query.SortPriority(id) : 0;
                     var direction = priority < 0 ? Text.Descending : Text.Ascending;
                     var group = sortable ? query.GroupPriority(id) : 0;
-                    var condition = sortable ? query.FilterText(id) : string.Empty;
+                    var condition = sortable ? Text.FilterSummary(query, id) : string.Empty;
                     var filter = column.Converted ? Text.FilterOriginal : Text.Filter;
                     var choosing = sortable && Browsing(query, id) && choices != null;
                     @* Keep menu commands and unsubmitted filter text out of the header name. *@
@@ -492,23 +493,54 @@
                                     <label>@filter · @column.Label
                                         <input type="text" class="sv-filter" placeholder="@Text.FilterHelp"
                                             aria-invalid="@Pressed(rejected != null)"
-                                            @bind:get="@(rejected ?? condition)" @bind:set="(string? value) => SetFilter(query, id, value ?? string.Empty)" />
+                                            @bind:get="@(rejected ?? query.FilterText(id))" @bind:set="(string? value) => SetFilter(query, id, value ?? string.Empty)" />
                                     </label>
                                     @if (rejected != null) { <span role="alert">@Text.InvalidFilter</span> }
                                     var browse = prefix + "browse-" + column.TableAddress + "-" + id;
                                     <button @ref="elements[browse]" type="button" class="sv-browse-values" aria-expanded="@Pressed(choosing)"
-                                        @onclick="() => requestedValues = choosing ? null : new(query, id)">@(choosing ? Text.HideValues : Text.ChooseValue)</button>
+                                        @onclick="() => Browse(query, id)">@(choosing ? Text.HideValues : Text.ChooseValue)</button>
                                     @if (choosing)
                                     {
+                                        var active = requestedValues!;
+                                        <button type="button" class="sv-multiple" aria-pressed="@Pressed(active.Selection != null)"
+                                            @onclick="() => ToggleMultiple(active)">@Text.Multiple</button>
                                         <label>@Text.SearchValues · @column.Label
                                             <input type="search" class="sv-value-search" @bind:event="oninput"
                                                 @bind:get="choices!.Search" @bind:set="(string? value) => SearchChoices(query, id, value)" />
                                         </label>
                                         @if (choices.TooMany) { <span class="sv-many-values" role="status">@Text.ManyValues</span> }
                                         else if (choices.Options.Count == 0) { <span role="status">@Text.NoValues</span> }
-                                        else
+                                        @if (choices.HasUnselectableValues && choices.Options.Count != 0)
                                         {
-                                            @if (choices.HasUnselectableValues) { <span role="status">@Text.SkippedValues</span> }
+                                            <span role="status">@Text.SkippedValues</span>
+                                        }
+                                        @if (active.Selection is { } selection)
+                                        {
+                                            var full = selection.Count >= EditRowView.ChoiceLimit;
+                                            var remaining = choices.Options.Count(o => !selection.Contains(o.Value));
+                                            var exceeds = remaining + selection.Count > EditRowView.ChoiceLimit;
+                                            <button class="sv-select-shown" type="button" disabled="@(exceeds || remaining == 0)"
+                                                @onclick="() => SelectShown(selection, choices)">@Text.SelectShown</button>
+                                            @if (exceeds) { <span role="status">@Text.LimitValues</span> }
+                                            <div class="sv-choice-list">
+                                                @foreach (var option in choices.Options)
+                                                {
+                                                    var included = selection.Contains(option.Value);
+                                                    <label @key="option.Expression">
+                                                        <input class="sv-check-value" type="checkbox" checked="@included" disabled="@(full && !included)"
+                                                            @onchange="e => selection.Set(option.Value, option.Value == null ? null : option.Expression[1..], e.Value is true)" />
+                                                        @OptionLabel(option.Label)
+                                                    </label>
+                                                }
+                                            </div>
+                                            <button type="button" class="sv-uncheck" disabled="@(selection.Count == 0)"
+                                                @onclick="selection.Clear">@Text.Uncheck</button>
+                                            <span role="status">@Text.SelectedValues(selection.Count)</span>
+                                            <button type="button" class="sv-apply-values" disabled="@(selection.Count == 0)"
+                                                @onclick="() => ApplyValues(active, browse)">@Text.ApplyValues</button>
+                                        }
+                                        else if (choices.Options.Count != 0)
+                                        {
                                             <select class="sv-values" aria-label="@($"{Text.ChooseValue} · {column.Label}")"
                                                 @onchange="args => Choose(query, choices, args, browse)">
                                                 <option selected disabled>@Text.ChooseValue</option>

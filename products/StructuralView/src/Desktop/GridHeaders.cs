@@ -119,7 +119,7 @@ public sealed partial class StructureGrid
             // 矢印を発話しない読み上げでも、並びの向きと優先順位が分かるようにする。
             if (priority != 0) label += " " + SortIndicator(priority);
             if (rowView.GroupPriority(id) is > 0 and var level) label += " · " + ui.GroupBy + " " + level;
-            if (rowView.FilterText(id) is { Length: > 0 } condition) label += " · " + FilterLabel(field) + " " + condition;
+            if (ui.FilterSummary(rowView, id) is { Length: > 0 } condition) label += " · " + FilterLabel(field) + " " + condition;
         }
         return lastHeadings[id] = label;
     }
@@ -130,7 +130,7 @@ public sealed partial class StructureGrid
         int current = Position().Item2;
         if ((uint)current < (uint)displayed.Length && ColumnVisible(current)) return current;
         var visible = VisibleOrder();
-        return visible.FirstOrDefault(i => rowView!.FilterText(displayed[i].Id).Length != 0,
+        return visible.FirstOrDefault(i => ui.FilterSummary(rowView!, displayed[i].Id).Length != 0,
             visible.Length == 0 ? -1 : visible[0]);
     }
 
@@ -175,7 +175,7 @@ public sealed partial class StructureGrid
             // Dismiss an obsolete menu without applying its input or inviting another retry.
             // 表が更新済みなら、古い条件の適用も再入力の案内もせずに閉じる。
             AddFilter(menu, FilterLabel(field), view.FilterText(id), text => !Valid() || view.Filter(id, text));
-            if (view.FilterText(id).Length > 0) Add("ClearFilter", ui.ClearFilter, () => view.Filter(id, null));
+            if (ui.FilterSummary(view, id).Length > 0) Add("ClearFilter", ui.ClearFilter, () => view.Filter(id, null));
             int level = view.GroupPriority(id);
             Add("Group", level == 0 ? ui.GroupBy : ui.Ungroup, () => view.GroupBy(id, level == 0));
             int row = Position().Item1;

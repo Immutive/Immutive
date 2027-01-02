@@ -27,7 +27,8 @@ internal sealed record Item(EditMember Member, string Label, string Tab, string 
 }
 
 internal sealed record RowReview(string Path, string Kind, string Label, string Before, string After);
-internal sealed record ChoiceRequest(EditRowView View, string Id, string Search = "");
+internal sealed record ChoiceRequest(EditRowView View, string Id, string Search = "",
+    EditRowView.ValueSet? Selection = null);
 
 internal sealed class Projection<T, F> : IEditVisitor where T : class where F : IEditFields
 {
@@ -60,6 +61,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
     private readonly bool changesOnly, allRows;
     internal Dictionary<string, (TablePages.Page Page, HashSet<object> Keys)> Windows { get; } = new();
     internal Dictionary<string, Dictionary<object, (int Rank, string? Group)>> Orders { get; } = new();
+    private readonly GridLayoutTarget? layoutTarget;
     private readonly ChoiceRequest? requested;
     internal EditRowView.ValueChoices? Choices { get; private set; }
     internal Dictionary<string, EditRowView> Queries { get; } = new();
@@ -79,8 +81,9 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
     internal Projection(EditSession<T, F> session, EditorLayout<T> layout, string prefix,
         EditorText text, CultureInfo culture, Dictionary<string, ElementReference> elements,
         Func<EditProblem, string>? translate, string? selected, TablePages pages, bool changesOnly, bool allRows,
-        ChoiceRequest? requested)
+        ChoiceRequest? requested, GridLayoutTarget? layoutTarget = null)
     {
+        this.layoutTarget = layoutTarget;
         this.selected = selected;
         this.requested = requested;
         this.pages = pages;
@@ -120,6 +123,7 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         if (field.IsChanged && !policy.CanEdit) Locked = true;
         if (!policy.Visible) return;
         var style = Style(m);
+        layoutTarget?.Record<V>(m.Id, tableAddress);
         var cell = layout.Conversions.Bind(field, m.Id, Policy, culture);
         bool converted = cell.Unit != null;
         string? storage = converted ? Name(m) : null;
@@ -152,8 +156,16 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         var style = Style(m);
         var label = style.Label ?? Name(m);
         string text;
-        try { text = Scalar<V>.Format(read(), culture); }
-        catch (ArgumentException) { text = "—"; }
+        try
+        {
+            text = Scalar<V>.Format(read(), culture);
+            layoutTarget?.Record<V>(m.Id, tableAddress);
+        }
+        catch (ArgumentException)
+        {
+            text = "—";
+            layoutTarget?.Record<V>(m.Id, tableAddress, failed: true);
+        }
         Register(Tab(style));
         Items.Add(new(m, label, Tab(style), Panel(style), table, row, Join(trail, label), style,
             null, text, null, null, false, false, false, null, null, null, Error(m)) { Access = access, TableAddress = tableAddress, RowKey = rowKey, ParentAddress = detail?.Address, Bands = Bands(style) });
@@ -254,6 +266,13 @@ internal sealed class Projection<T, F> : IEditVisitor where T : class where F : 
         {
             if (!view.Prepare(rows, culture)) continue;
             Queries.Add(m.Address, view);
+            if (layoutTarget?.View == view)
+            {
+                // A computed column may fail beyond the first page. Check its availability
+                // before accepting a saved query and publishing the updated view.
+                layoutTarget.Table = m;
+                sparse = paged = false;
+            }
             if (ancestors.Length > 0 && !layout.Flatten) RowHeaders.Add(m.Address, ancestors);
             EditRowView.ValueChoices? request = null;
             if (requested is { } choice && choice.View == view)

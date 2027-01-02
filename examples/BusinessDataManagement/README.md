@@ -28,6 +28,14 @@ Both hosts open in English by default. Append `?lang=ja` for Japanese or `?lang=
 
 Change the customer to “North” on a new order with no lines. The order prompts you to add a product. An invalid customer name has its own field error. If you remove the last line, add a product or undo the removal before saving.
 
+### Edit several lines together
+
+With 40 units of SKU 1 available, add SKU 1 to a new order. Enter 20 for Quantity, leave the field and choose **Duplicate**. The copy appears at the end with a new number. Choose **Move up** or **Move down** to change the order in which lines are saved. Both lines keep their numbers.
+
+Choose **+1 per line** for SKU 1. The two quantities become 21. All lines with the selected SKU count, including those on other pages. The draft shows both stock errors and blocks saving. **Undo edit** restores both quantities to 20 in one step. **Redo edit** reapplies the increase.
+
+[LineActions.cs](LineActions.cs) checks the selected line and current draft before each command. An unreadable SKU or a matching quantity outside 1–99 blocks the whole increase. Duplication requires a known product eligible for addition and a valid quantity of 1–100. An order can have up to 100 lines. Saving and reloading stock temporarily disable line actions.
+
 ## What the libraries do
 
 [Model.cs](Model.cs) declares the data first. Immutability warnings fail the build. Invariants generates `Allocation.TryCreate`. The application checks keys, bounds and duplicate lines, then sums quantities by product. ValueCollections gives stored orders ordered value equality. [Workspace.razor](Workspace.razor) uses StructuralView for the generated form, keyed lines, standard SKU input with the current product name, validation, draft history and review. [Ledger.cs](Ledger.cs) rechecks the order and uses `History<T>` from Immutive.StateMachines to prepare a save, undo or redo. [Store.cs](Store.cs) checks the database revision and writes the order in one SQLite transaction. The ledger adopts the new history only after that transaction succeeds.
@@ -51,7 +59,7 @@ python3 sessions.py  # Linux, six browser sessions
 
 The optional Python test uses Playwright and Chromium. It starts the Release build on loopback with a temporary database. The model comparison uses an ordinary immutable C# record as its control. [Results](results.ja.md) distinguish model cost, SQLite transactions and browser response. No new CI or production package is required.
 
-Line numbers stay with their lines when the order changes. If an order already contains line 2147483647, **Add** searches from 1 for a free number. Numbers of removed lines stay reserved until you save the order.
+If an order already contains line 2147483647, **Add** and **Duplicate** search from 1 for a free number. Numbers of removed original lines stay reserved until you save the order.
 
 ## Run the same editor in a browser
 

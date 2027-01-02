@@ -1,4 +1,4 @@
-# Immutive.StructuralView 1.2.0
+# Immutive.StructuralView 1.3.0
 
 **Define once. View anywhere.**
 
@@ -18,7 +18,7 @@
 - [図で見る注文の比較](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/order-view.ja.svg) ・ [スキーマとツリーの使い分け](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/views.ja.md)
 - [互換性と更新手順](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/compatibility.ja.md) ・ [v0.1.0 からの移行](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/upgrade-0.2.ja.md) ・ [保存した選択の復元](https://github.com/Immutive/Immutive/blob/main/products/StructuralView/docs/restart.ja.md)
 
-[1.2.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView-1.2.0)
+[1.3.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView-1.3.0)
 
 ## 実行例
 

@@ -74,7 +74,8 @@ def check_storage(page):
     find = page.locator
     hold_write(page, find(".sv-save"))
     expect(find(".sv-save")).to_be_disabled()
-    expect(find("#remove")).to_be_disabled()
+    for control in ("line", "remove", "duplicate", "up", "down", "increase"):
+        expect(find("#" + control)).to_be_disabled()
     expect(find("#draftUndo")).to_be_disabled()
     expect(find("#version")).to_have_text("Revision 0")
     page.evaluate("window.rejectWrite()")

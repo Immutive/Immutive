@@ -48,7 +48,7 @@ public partial class StructureEditor<T, TFields>
         int priority = query.SortPriority(id);
         string state = priority == 0 ? "" : (priority > 0 ? "↑" : "↓") + Math.Abs(priority);
         if (query.GroupPriority(id) is > 0 and var level) state += $" · {Text.GroupBy} {level}";
-        if (query.FilterText(id) is { Length: > 0 } filter)
+        if (Text.FilterSummary(query, id) is { Length: > 0 } filter)
             state += $" · {(column.Converted ? Text.FilterOriginal : Text.Filter)} {filter}";
         return state;
     }
@@ -72,6 +72,38 @@ public partial class StructureEditor<T, TFields>
     }
 
     private void HideChoices() => requestedValues = null;
+
+    private void Browse(EditRowView view, string id)
+    {
+        if (Browsing(view, id) || !view.CanQuery(id)) HideChoices();
+        else requestedValues = new(view, id, Selection:
+            view.FilterValues(id).Count == 0 ? null : view.StartSelection(id));
+    }
+
+    private void ToggleMultiple(ChoiceRequest request)
+    {
+        if (requestedValues == request && request.View.CanQuery(request.Id))
+            requestedValues = request with
+            {
+                Selection = request.Selection == null ? request.View.StartSelection(request.Id) : null
+            };
+    }
+
+    private void ApplyValues(ChoiceRequest request, string browse)
+    {
+        if (requestedValues != request || request.Selection is not { Count: > 0 } selection ||
+            !selection.Uses(Culture) || !request.View.CanQuery(request.Id)) return;
+        target = browse;
+        if (!request.View.FilterAny(request.Id, selection.Values())) target = null;
+    }
+
+    private static void SelectShown(EditRowView.ValueSet selection, EditRowView.ValueChoices choices)
+    {
+        if (selection.Count + choices.Options.Count(o => !selection.Contains(o.Value)) > EditRowView.ChoiceLimit)
+            return;
+        foreach (var option in choices.Options)
+            selection.Set(option.Value, option.Value == null ? null : option.Expression[1..], true);
+    }
 
     // HTML option labels collapse ASCII whitespace. Keep the search label
     // and equality expression intact and escape only the displayed option.
@@ -103,7 +135,7 @@ public partial class StructureEditor<T, TFields>
     private void SearchChoices(EditRowView view, string id, string? text)
     {
         if (Browsing(view, id) && view.CanQuery(id))
-            requestedValues = new(view, id, text ?? "");
+            requestedValues = requestedValues! with { Search = text ?? "" };
     }
 
     private void Choose(EditRowView view, EditRowView.ValueChoices choices, ChangeEventArgs args, string browse)

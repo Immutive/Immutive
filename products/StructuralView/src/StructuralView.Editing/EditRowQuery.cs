@@ -7,13 +7,15 @@ public abstract partial class EditRowView
 {
     private readonly List<(string Id, bool Descending)> sorts = [];
     private readonly List<string> groups = [];
-    private readonly Dictionary<string, (string Text, Predicate<object?> Matches)> filters = [];
+    private sealed record Condition(string Text, Predicate<object?> Matches, CultureInfo Culture,
+        IReadOnlyList<string?>? Values = null);
+    private readonly Dictionary<string, Condition> filters = [];
     private sealed record TextSearch(string Text, Dictionary<string, Predicate<object?>> Terms);
     private TextSearch? search;
     private readonly HashSet<GroupPath> collapsed = [];
     private readonly Dictionary<object, (string Label, int Count, bool Collapsed, object Id)[]> headings = [];
     private CultureInfo culture = CultureInfo.CurrentCulture;
-    private Dictionary<string, ParseCondition>? columns;
+    private Dictionary<string, ColumnHandlers>? columns;
     private bool HasFilter => search != null || filters.Count != 0;
     internal bool ProjectsAll => StorageOrder && !HasFilter && collapsed.Count == 0;
     private protected bool HasQuery => HasFilter || sorts.Count + groups.Count != 0;
@@ -58,8 +60,8 @@ public abstract partial class EditRowView
         Notify();
     }
 
-    /// <summary>Return the accepted input for the field, or an empty string if there is no filter.</summary>
-    public string FilterText(string id) => filters.GetValueOrDefault(id).Text ?? "";
+    /// <summary>Return the accepted condition, or an empty string for a multiple selection or no filter. Check FilterValues for a multiple selection.</summary>
+    public string FilterText(string id) => filters.GetValueOrDefault(id)?.Text ?? "";
 
     /// <summary>Filter by a typed comparison (=, !=, &lt;, &lt;=, &gt;, &gt;=), null, !null or a ~substring.
     /// Empty input clears the filter. Invalid input returns false without replacing the condition.</summary>
@@ -71,8 +73,8 @@ public abstract partial class EditRowView
         }
         else
         {
-            if (!CanQuery(id) || columns![id](expression, culture) is not { } predicate) return false;
-            filters[id] = (expression, predicate);
+            if (!CanQuery(id) || columns![id].Parse(expression, culture) is not { } predicate) return false;
+            filters[id] = new(expression, predicate, culture);
         }
         Notify();
         return true;
@@ -98,7 +100,7 @@ public abstract partial class EditRowView
             string expression = "~" + text;
             foreach (var id in ids)
             {
-                if (id == null || !CanQuery(id) || columns![id](expression, culture) is not { } matches)
+                if (id == null || !CanQuery(id) || columns![id].Parse(expression, culture) is not { } matches)
                     return false;
                 terms[id] = matches;
             }
@@ -161,6 +163,7 @@ public abstract partial class EditRowView
 
     private void Notify()
     {
+        if (restoringHeaders) return;
         headings.Clear();
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -170,7 +173,7 @@ public abstract partial class EditRowView
     {
         internal string Id => id;
         internal string Search => search;
-        internal List<(string Expression, string Label)> Options { get; } = [];
+        internal List<(string Expression, string Label, object? Value)> Options { get; } = [];
         internal bool TooMany { get; set; }
         internal bool HasUnselectableValues { get; set; }
     }
@@ -244,8 +247,8 @@ public abstract partial class EditRowView
         }
         // Count after visibility and copy checks, before grouping, collapsing or paging.
         // Replacing a filter must also offer alternatives hidden by that very filter.
-        if (choices != null && reader.Columns.TryGetValue(choices.Id, out var parse))
-            CollectChoices(choices, values, parse, result);
+        if (choices != null && reader.Columns.TryGetValue(choices.Id, out var handlers))
+            CollectChoices(choices, values, handlers.Parse, result);
         foreach (var (id, filter) in filters)
         {
             var column = values[id];
@@ -365,7 +368,7 @@ public abstract partial class EditRowView
             if (!searching) counts[i] = counts.GetValueOrDefault(i) + 1;
             else if (culture.CompareInfo.IndexOf(ChoiceLabel(column[i]), choices.Search, CompareOptions.IgnoreCase) >= 0)
                 counts.TryAdd(i, 0);
-            if (counts.Count > 100) { choices.TooMany = true; return; }
+            if (counts.Count > ChoiceLimit) { choices.TooMany = true; return; }
         }
         // Different labels can select the same typed value (10 and 10.00).
         // Count every eligible match of the chosen values, keeping only the bounded set of labels.
@@ -383,7 +386,7 @@ public abstract partial class EditRowView
                 choices.HasUnselectableValues = true;
                 continue;
             }
-            choices.Options.Add((expression, $"{label} ({count})"));
+            choices.Options.Add((expression, $"{label} ({count})", value));
         }
 
         string ChoiceLabel(object? value) => value switch
@@ -399,6 +402,15 @@ public abstract partial class EditRowView
         Comparer<object?>.Default.Compare(a, b);
 
     private delegate Predicate<object?>? ParseCondition(string text, CultureInfo culture);
+
+    private readonly record struct ColumnHandlers(ParseCondition Parse,
+        Func<string, CultureInfo, (bool Success, object? Value)> Read);
+
+    private static (bool, object?) ReadValue<V>(string text, CultureInfo culture)
+    {
+        var (ok, value) = Scalar<V>.Parse(text, culture);
+        return (ok, value);
+    }
 
     private static Predicate<object?>? Parse<V>(string text, CultureInfo culture)
     {
@@ -430,7 +442,7 @@ public abstract partial class EditRowView
     // Visit generated fields rather than inspecting model properties via reflection.
     private sealed class ColumnReader(Func<EditMember, EditAccess>? access, Dictionary<string, object?[]> values) : IEditVisitor
     {
-        internal Dictionary<string, ParseCondition> Columns { get; } = [];
+        internal Dictionary<string, ColumnHandlers> Columns { get; } = [];
         private int row;
         internal void Read(IEditFields? fields)
         {
@@ -446,7 +458,7 @@ public abstract partial class EditRowView
                 Columns.Remove(member.Id);
                 return null;
             }
-            if (row == 0) Columns[member.Id] = Parse<V>;
+            if (row == 0) Columns[member.Id] = new(Parse<V>, ReadValue<V>);
             return values.TryGetValue(member.Id, out var column) && Columns.ContainsKey(member.Id) ? column : null;
         }
 

@@ -18,7 +18,7 @@ Use `Batch` to change a parent and several rows together. An exception restores 
 
 With `[GenerateInvariantFactory]`, the generated editor rebuilds through `Create`. Disabling draft validation or confirming warnings cannot bypass the factory. Inspect the `InvariantException` returned by `TryBuild` if construction fails.
 
-[Quality report for 1.2.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Editing-1.2.0)
+[Quality report for 1.3.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Editing-1.3.0)
 
 ## Identify a single field edit
 
@@ -37,7 +37,7 @@ Custom bindings must map each slot to a unique field ID within its scope, as gen
 
 ## Reuse row positions
 
-Keep calling `edit.Fields.Items.ByKey(7)`. With Core and Editing 1.2.0 and C# 14, the generator selects `EditScope.IndexedRows` automatically for eligible tables. You need neither Immutive.Optimize nor the Immutive.Immutability `[Immutable]` attribute. StructuralView 1.1.0 uses ordinary lookups.
+Keep calling `edit.Fields.Items.ByKey(7)`. With Core and Editing 1.3.0 and C# 14, the generator selects `EditScope.IndexedRows` automatically for eligible tables. You need neither Immutive.Optimize nor the Immutive.Immutability `[Immutable]` attribute. StructuralView 1.1.0 uses ordinary lookups.
 
 For an `ImmutableArray<T>` directly on a nonrecursive root model, the generator checks the row type and key. Keep the original snapshot immutable. Declare the row in the same assembly as the model. Use a positional `sealed record class` with no base record or `partial` modifier. Mark the positional `int` key with `[property: StructureSchemaKey]` and keep its compiler-generated getter. Other lists use `EditScope.Rows`.
 

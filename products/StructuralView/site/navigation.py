@@ -56,6 +56,7 @@ SECTIONS = [
         ("rendering", "Export a report", "レポートを出力する"),
     ]),
     ("Save & upgrade", "保存と移行", [
+        ("grid-layout", "Restore a Blazor table view", "Blazor の表の表示設定を復元する"),
         ("restart", "Restore a selection", "選択を復元する"),
         ("selection-parts", "Store selections in parts", "選択を分けて保存する"),
         ("stable-ids", "Keep IDs stable", "項目の ID を固定する"),
