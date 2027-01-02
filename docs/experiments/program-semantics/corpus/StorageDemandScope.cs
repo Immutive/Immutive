@@ -11,7 +11,7 @@ using static Immutive.SemanticsAnalysis.Verdict;
 // The separate two-pass control used these same eight images.
 internal static class StorageDemandScope
 {
-    private static readonly (string Path, string Digest)[] Inputs =
+    internal static readonly (string Path, string Digest)[] Inputs =
     [
         ("DotnetTools/dotnet-format/Microsoft.CodeAnalysis.dll", "26edbcba1cfee05ac666312df9d0f7f1184878b6a8a665d676c5eedd3bc1dc70"),
         ("DotnetTools/dotnet-format/Microsoft.CodeAnalysis.CSharp.dll", "2aa6967987b536528e2711f97d79e785123333176869d5d88296898ec712f7f2"),

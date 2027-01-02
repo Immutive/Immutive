@@ -32,6 +32,11 @@ internal static partial class OssSurvey
         if (!emitted.Success) throw new InvalidDataException(string.Join("\n", emitted.Diagnostics
             .Where(d => d.Severity == DiagnosticSeverity.Error).Take(5)));
         byte[] image = stream.ToArray();
+        if (selection == "--storage-obligations")
+        {
+            StorageObligations.Report(image, sdk!);
+            return;
+        }
         Console.Error.WriteLine($"emit_ms={watch.Elapsed.TotalMilliseconds:F2} sha256={Convert.ToHexStringLower(SHA256.HashData(image))}");
         if (selection == "--storage-demand")
         {

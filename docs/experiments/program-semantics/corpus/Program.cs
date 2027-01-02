@@ -5,7 +5,7 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
-if (args is [var storageRoot, "--storage-demand", var storageRefs, var storageSdk])
+if (args is [var storageRoot, "--storage-demand" or "--storage-obligations", var storageRefs, var storageSdk])
 {
     OssSurvey.RunMathNet(storageRoot, storageRefs, args[1], Path.GetFullPath(storageSdk));
     return;
