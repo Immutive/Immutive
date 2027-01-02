@@ -888,24 +888,36 @@ def check_pinned_selection(page, group):
     header.locator("summary").tap()
     header.locator(".sv-pin").tap()
     header.locator("summary").tap()
-    row = group.locator(".sv-table tbody tr").first
+    rows = group.locator(".sv-table tbody tr")
+    row = rows.first
+    group.locator("#group-add").tap()
+    expect(rows).to_have_count(3)
+    original_size = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 320})
     row.locator('[data-field$=":Price"] input').tap()
 
-    def extend(key, field):
+    def extend(key, field, index=0):
         page.keyboard.press("Shift+" + key)
-        cell = row.locator("td[data-sv-cell]").filter(has=page.locator(f'[data-field$=":{field}"]'))
+        cell = rows.nth(index).locator("td[data-sv-cell]").filter(has=page.locator(f'[data-field$=":{field}"]'))
         expect(cell).to_be_focused()
-        # Focus can be entirely behind the pinned column or partly off the right edge.
+        # Both the pinned column and the two-level header can cover a focused cell.
         assert cell.evaluate("""td => {
             const box = td.getBoundingClientRect();
             return [box.left + 2, box.right - 2].every(x =>
-                td.contains(document.elementFromPoint(x, box.top + box.height / 2)));
-        }"""), field
+                [box.top + 2, box.bottom - 2].every(y =>
+                    td.contains(document.elementFromPoint(x, y))));
+        }"""), (field, index)
 
     for field in ("Quantity", "City", "Floor", "Site"):
         extend("ArrowRight", field)
     for field in ("Floor", "City"):
         extend("ArrowLeft", field)
+    extend("ArrowDown", "City", 1)
+    extend("ArrowDown", "City", 2)
+    expect(group.locator("[data-sv-selected]")).to_have_count(9)
+    extend("ArrowUp", "City", 1)
+    extend("ArrowUp", "City", 0)
+    page.set_viewport_size(original_size)
     expect(row.locator("[data-sv-selected]")).to_have_count(3)
     page.keyboard.press("Control+c")
     expect(group.locator(".sv-selection")).to_have_text("Copied")
@@ -919,7 +931,7 @@ def check_pinned_selection(page, group):
     expect(row.locator('[data-field$=":Price"] input')).to_have_value("11")
     expect(row.locator('[data-field$=":Quantity"] input')).to_have_value("2")
     expect(row.locator('[data-field$=":City"] input')).to_have_value("Tokyo")
-    expect(group.locator("#order-total")).to_have_text("62")
+    expect(group.locator("#order-total")).to_have_text("77")
     group.locator(".sv-reset").tap()
     expect(group.locator("#order-total")).to_have_text("50")
     page.context.clear_permissions()
