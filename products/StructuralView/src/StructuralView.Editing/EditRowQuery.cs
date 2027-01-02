@@ -172,6 +172,7 @@ public abstract partial class EditRowView
         internal string Search => search;
         internal List<(string Expression, string Label)> Options { get; } = [];
         internal bool TooMany { get; set; }
+        internal bool HasUnselectableValues { get; set; }
     }
 
     // Paths use typed values, including null. Labels are not unique and may change with culture.
@@ -377,7 +378,11 @@ public abstract partial class EditRowView
             string label = ChoiceLabel(value);
             string expression = value == null ? "null" : "=" + (value as string ?? label);
             // Only offer values the existing filter understands without losing precision.
-            if (parse(expression, culture)?.Invoke(value) != true) { choices.Options.Clear(); break; }
+            if (parse(expression, culture)?.Invoke(value) != true)
+            {
+                choices.HasUnselectableValues = true;
+                continue;
+            }
             choices.Options.Add((expression, $"{label} ({count})"));
         }
 

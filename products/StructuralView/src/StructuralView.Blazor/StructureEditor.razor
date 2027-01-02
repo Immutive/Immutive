@@ -508,6 +508,7 @@
                                         else if (choices.Options.Count == 0) { <span role="status">@Text.NoValues</span> }
                                         else
                                         {
+                                            @if (choices.HasUnselectableValues) { <span role="status">@Text.SkippedValues</span> }
                                             <select class="sv-values" aria-label="@($"{Text.ChooseValue} · {column.Label}")"
                                                 @onchange="args => Choose(query, choices, args, browse)">
                                                 <option selected disabled>@Text.ChooseValue</option>

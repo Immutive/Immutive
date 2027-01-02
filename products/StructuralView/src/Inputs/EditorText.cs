@@ -106,6 +106,7 @@ internal readonly struct EditorText(CultureInfo language, StructureLabels? label
     internal string HideValues => Get("Hide values", "候補を閉じる");
     internal string SearchValues => Get("Search choices", "候補を検索");
     internal string ManyValues => Get("More than 100 values. Narrow the search.", "100 種類を超えています。候補を検索して絞り込んでください。");
+    internal string SkippedValues => Get("Some values cannot be used as filters and are omitted.", "絞り込みに使えない値を候補から除いています。");
     internal string NoValues => Get("No choices available. Change the search or enter a filter.", "選択できる値がありません。検索語を変えるか、条件を入力してください。");
     internal string ClearFilter => Get("Clear filter", "絞り込みを解除");
     internal string GroupBy => Get("Group by this column", "この列でグループ化");

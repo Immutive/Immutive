@@ -20,6 +20,7 @@ await CheckValueList();
 await CheckGrid();
 await CheckGridSearch();
 await CheckGridChoice();
+await CheckMixedGridChoices();
 await CheckSupplement();
 await CheckBindingParity();
 foreach (int count in args.Contains("--measure") ? new[] { 50, 10000 } : new[] { 50 })
@@ -259,6 +260,68 @@ async Task CheckGridChoice()
         finally { CultureInfo.CurrentCulture = previous; }
     });
     Console.WriteLine("Blazor grid choice mapped to the displayed row regardless of current culture signs.");
+}
+
+async Task CheckMixedGridChoices()
+{
+    var edit = Routes.StructureSchema.BeginEdit(new Routes([
+        new(1, "Osaka", "Nara", 1, null), new(2, "Tokyo", "Kobe", 1, 10),
+        new(3, "Osaka", "Tokyo", 1, double.NaN), new(4, "Kyoto", "Kobe", 1, 10),
+        new(5, "Nara", "Osaka", 1, double.PositiveInfinity), new(6, "Kobe", "Tokyo", 1, 10)]));
+    var query = edit.RowView(f => f.Trips);
+    var distance = edit.Fields.Trips.ByKey(3).Distance;
+    string restricted = distance.Problem("restricted").Target;
+    bool allowCopy = true;
+    const string skipped = "Some values cannot be used as filters and are omitted.";
+    var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+    {
+        ["Session"] = edit, ["WarnOnLeave"] = false,
+        ["Language"] = CultureInfo.InvariantCulture, ["Culture"] = CultureInfo.InvariantCulture,
+        ["Layout"] = new EditorLayout<Routes>
+        {
+            Tabs = false, RowViews = [query], ShowRow = (_, key) => key != "6",
+            Access = m => new(EditMode.Editable, allowCopy || m.Address != restricted)
+        }
+    });
+    await using var renderer = new GridRenderer(services);
+    await renderer.Dispatcher.InvokeAsync(async () =>
+    {
+        var root = renderer.BeginRenderingComponent(typeof(StructureEditor<Routes, RoutesStructureEditing.Fields0>), parameters);
+        await root.QuiescenceTask;
+        await renderer.Click("sv-browse-values", distance.Id);
+        var menu = Regex.Match(root.ToHtmlString(), @"<select class=""sv-values"".*?</select>", RegexOptions.Singleline);
+        var choices = Regex.Matches(menu.Value, @"<option value=""\d+"">([^<]+)</option>");
+        if (!root.ToHtmlString().Contains(skipped) ||
+            !choices.Select(o => o.Groups[1].Value).SequenceEqual(["null (1)", "10 (2)"]))
+            throw new Exception("Unselectable distances must not hide missing or finite choices: " + menu.Value);
+        void ExpectRows(string filter, params string[] keys)
+        {
+            var rows = Regex.Matches(root.ToHtmlString(), @"<th scope=""row"">(\d+)");
+            if (query.FilterText(distance.Id) != filter || edit.HasChanges ||
+                !rows.Select(r => r.Groups[1].Value).SequenceEqual(keys))
+                throw new Exception($"Expected filter '{filter}' and rows {string.Join(",", keys)} with no draft edits.");
+        }
+        await renderer.SearchChoices("NaN");
+        ExpectRows("", "1", "2", "3", "4", "5");
+        if (!root.ToHtmlString().Contains("No choices available.") || root.ToHtmlString().Contains(skipped))
+            throw new Exception("An unselectable match alone must show the empty menu.");
+        await renderer.SearchChoices("");
+        await renderer.Choose("0");
+        ExpectRows("null", "1");
+        await renderer.Click("sv-browse-values", distance.Id);
+        await renderer.SearchChoices("10");
+        ExpectRows("null", "1");
+        if (root.ToHtmlString().Contains(skipped) || !root.ToHtmlString().Contains("<option value=\"0\">10 (2)</option>"))
+            throw new Exception("The finite choice must include both visible matches.");
+        await renderer.Choose("0");
+        ExpectRows("=10", "2", "4");
+        await renderer.Click("sv-browse-values", distance.Id);
+        allowCopy = false;
+        edit.Refresh();
+        if (query.CanQuery(distance.Id) || query.FilterText(distance.Id) != "" || root.ToHtmlString().Contains(skipped) ||
+            root.ToHtmlString().Contains("class=\"sv-values\""))
+            throw new Exception("Denying copy on even an unselectable distance must clear the column filter and choices.");
+    });
 }
 
 async Task CheckGrid()
@@ -638,7 +701,8 @@ async Task CheckValueList()
 
 [GenerateStructureSchema("routes"), GenerateStructureEdits]
 public sealed record Routes(System.Collections.Immutable.ImmutableArray<Trip> Trips);
-public sealed record Trip([property: StructureSchemaKey] int Id, string Origin, string Destination, int Zone);
+public sealed record Trip([property: StructureSchemaKey] int Id, string Origin, string Destination, int Zone,
+    double? Distance = null);
 
 // Dispatch the actual controls from this test's single root component.
 #pragma warning disable BL0006
@@ -646,6 +710,7 @@ sealed class GridRenderer(IServiceProvider services)
     : StaticHtmlRenderer(services, services.GetRequiredService<ILoggerFactory>())
 {
     public Task Click(string button, string? column = null) => Dispatch(button, column, "onclick", new MouseEventArgs());
+    public Task SearchChoices(string text) => Dispatch("sv-value-search", null, "oninput", new ChangeEventArgs { Value = text });
     public Task Choose(string value) => Dispatch("sv-values", null, "onchange", new ChangeEventArgs { Value = value });
 
     private Task Dispatch(string control, string? column, string attribute, EventArgs args)
