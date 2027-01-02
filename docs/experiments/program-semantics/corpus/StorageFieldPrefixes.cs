@@ -12,11 +12,11 @@ internal static class StorageFieldPrefixes
     private enum Step { Receiver, Other, Copy, Drop }
     private readonly record struct Hit(ILOpCode Operation, int Offset, int Field);
 
-    internal static void Report(byte[] math, string sdk)
+    internal static void Report(IEnumerable<(string Group, string Name, byte[] Bytes)> images)
     {
         CheckExamples();
         Console.WriteLine("group\timage\ttoken\tentry\treceiver\teh\top\toffset\tfield");
-        foreach (var (group, name, bytes) in StorageCalibration.KnownImages(math, sdk))
+        foreach (var (group, name, bytes) in images)
         {
             using var pe = new PEReader(new MemoryStream(bytes, writable: false));
             var md = pe.GetMetadataReader();

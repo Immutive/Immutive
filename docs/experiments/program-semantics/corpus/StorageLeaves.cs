@@ -10,11 +10,11 @@ internal static class StorageLeaves
 {
     private readonly record struct Label(bool Read, bool Write, bool Instantiated);
 
-    internal static void Report(byte[] math, string sdk)
+    internal static void Report(IEnumerable<(string Group, string Name, byte[] Bytes)> images)
     {
         CheckExamples();
         Console.WriteLine("group\timage\ttoken\tread\twrite\tinstantiated\tdefinitions");
-        foreach (var (group, name, bytes) in StorageCalibration.KnownImages(math, sdk))
+        foreach (var (group, name, bytes) in images)
         {
             using var pe = new PEReader(new MemoryStream(bytes, writable: false));
             var md = pe.GetMetadataReader();

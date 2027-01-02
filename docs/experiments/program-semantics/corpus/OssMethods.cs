@@ -35,22 +35,22 @@ internal static partial class OssSurvey
         Console.Error.WriteLine($"emit_ms={watch.Elapsed.TotalMilliseconds:F2} sha256={Convert.ToHexStringLower(SHA256.HashData(image))}");
         if (selection == "--storage-field-prefixes")
         {
-            StorageFieldPrefixes.Report(image, sdk!);
+            StorageFieldPrefixes.Report(StorageCalibration.KnownImages(image, sdk!));
             return;
         }
         if (selection == "--storage-leaves")
         {
-            StorageLeaves.Report(image, sdk!);
+            StorageLeaves.Report(StorageCalibration.KnownImages(image, sdk!));
             return;
         }
         if (selection == "--storage-entries")
         {
-            StorageEntries.Report(image, sdk!);
+            StorageEntries.Report(StorageCalibration.KnownImages(image, sdk!));
             return;
         }
         if (selection is "--storage-calibration" or "--storage-witness" or "--storage-demand-witness")
         {
-            StorageCalibration.Report(image, sdk!, refine: selection != "--storage-calibration",
+            StorageCalibration.Report(StorageCalibration.KnownImages(image, sdk!), refine: selection != "--storage-calibration",
                 demand: selection == "--storage-demand-witness");
             return;
         }

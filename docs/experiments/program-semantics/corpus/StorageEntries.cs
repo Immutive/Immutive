@@ -10,13 +10,13 @@ using Microsoft.CodeAnalysis;
 // Nonemptiness and exclusion over *all* inputs are separate obligations.
 internal static class StorageEntries
 {
-    internal static void Report(byte[] math, string sdk)
+    internal static void Report(IEnumerable<(string Group, string Name, byte[] Bytes)> images)
     {
         CheckExamples();
         Console.WriteLine("group\timage\ttoken\tentry\tread\twrite\tbody-read\tbody-write\tunsupported" +
             "\tmore-read\tmore-write\tmore-body-read\tmore-body-write\tnext" +
             "\treceiver\treceiver-rule\tderived-read\tderived-write\tderived-body-read\tderived-body-write\tblocked");
-        foreach (var (group, name, bytes) in StorageCalibration.KnownImages(math, sdk))
+        foreach (var (group, name, bytes) in images)
         {
             using var pe = new PEReader(new MemoryStream(bytes, writable: false));
             var md = pe.GetMetadataReader();

@@ -44,12 +44,12 @@ internal static class StorageCalibration
         }
     }
 
-    internal static void Report(byte[] math, string sdk, bool refine, bool demand)
+    internal static void Report(IEnumerable<(string Group, string Name, byte[] Bytes)> images, bool refine, bool demand)
     {
         Header(refine, demand);
         foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
             Image("control", level.ToString(), StorageInputs.Emit(StorageInputs.Code, level), refine, demand);
-        foreach (var (group, name, bytes) in KnownImages(math, sdk))
+        foreach (var (group, name, bytes) in images)
             Image(group, name, bytes, refine, demand);
     }
 

@@ -5,6 +5,22 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
+if (args is [var sdkRoot, "--storage-holdout", var mode])
+{
+    var images = StorageHoldout.Images(Path.GetFullPath(sdkRoot));
+    switch (mode)
+    {
+        case "fields": StorageFieldPrefixes.Report(images); break;
+        case "entries": StorageEntries.Report(images); break;
+        case "leaves": StorageLeaves.Report(images); break;
+        case "witness" or "demand":
+            StorageCalibration.Report(images, refine: true, demand: mode == "demand");
+            break;
+        default: throw new ArgumentException("Choose fields, entries, leaves, witness or demand");
+    }
+    return;
+}
+
 if (args is [var validationSdk, "--storage-validation"])
 {
     StorageCalibration.Validate(Path.GetFullPath(validationSdk));
