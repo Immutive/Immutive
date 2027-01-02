@@ -40,8 +40,11 @@
 /* Keep the selection frame independent of draft highlights and the host's ChangedClass. */
 .sv-sheet { min-width: 0 }
 /* The first selection appears between pointerdown and click. Keep its slot even when empty. */
-.sv-grid-help { display:grid; grid-template-columns:minmax(0,1fr) min(7em,40%); align-items:center; gap:var(--sv-gap,.5rem); margin:var(--sv-gap,.5rem) 0; font-size:.87em; color:var(--sv-color,#455d74); overflow-wrap:anywhere }
-.sv-selection { justify-self:end; min-block-size:1lh; box-sizing:content-box; text-align:end; font-weight:650; font-variant-numeric:tabular-nums; padding:var(--sv-padding,.12rem .55rem); border-radius:var(--sv-radius,.35rem) }
+.sv-grid-help { display:grid; grid-template-columns:minmax(0,1fr) min(18em,40%); align-items:center; gap:var(--sv-gap,.5rem); margin:var(--sv-gap,.5rem) 0; font-size:.87em; color:var(--sv-color,#455d74); overflow-wrap:anywhere }
+/* Measure the longest localized notice outside the live region. Clearing it on
+   pointerdown must not move the column controls before the click. */
+.sv-grid-help[data-reserve]::after { content:attr(data-reserve); visibility:hidden }
+.sv-grid-help[data-reserve]::after, .sv-selection { grid-area:1 / 2; justify-self:end; min-block-size:1lh; box-sizing:content-box; text-align:end; font-weight:650; font-variant-numeric:tabular-nums; padding:var(--sv-padding,.12rem .55rem); border-radius:var(--sv-radius,.35rem) }
 .sv-selection:not(:empty) { background:var(--sv-selection-background,#e5f0ff); color:var(--sv-selection-color,#114b92) }
 .sv-sheet :is(.sv-scroll,.grid-scroll) { border:1px solid var(--sv-border,#bfcedb); border-radius:var(--sv-radius,.55rem); overflow:auto; max-height:min(60vh,38rem); overscroll-behavior:contain }
 .sv-sheet table { border-spacing:0; border-collapse:separate; font-variant-numeric:tabular-nums }
