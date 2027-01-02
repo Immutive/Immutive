@@ -302,7 +302,9 @@ With a Release build this prints `Refuted Proved 1`. Passing a one-element array
 
 Whenever the ordinary traversal completes under a work limit, the lighter query preserves the in-body verdicts and any witness found with the remaining budget. Check `count.Reason` if the summary is incomplete. The summary stays available if the search exhausts its budget. [Scope and comparison in Japanese](heap.ja.md#保留する位置の二重転記を省いて反例の予算を残す)
 
-The same query refutes the absence of reads in `static int? First(int[] a, int i) => a[i];`. Pass a one-element array and zero. The read succeeds before the method builds the nullable result. A supported struct or constructed return type may still be unsupported as an argument. [Type and budget conditions in Japanese](heap.ja.md#戻り型の検査と反例の入力構成を分ける)
+The same query refutes the absence of reads in `static int? First(int[] a, int i) => a[i];`. Pass a one-element array and zero. The read succeeds before the method builds the nullable result. [Type and budget conditions in Japanese](heap.ja.md#戻り型の検査と反例の入力構成を分ける)
+
+Use `first.Witness?.Arguments` in signature order. For example, `void Put(int? x) { item = x; throw null; }` writes before throwing. The witness supplies `StorageInput.DefaultValue`, the unboxed zero-initialized value of the declared parameter type. A constructed reference type such as `List<int>` gets `StorageInput.Null`. [Argument rules in Japanese](heap.ja.md#値渡し引数の初期値と参照を区別する)
 
 To replay a witness, inspect `first.Witness?.Receiver`. A witness with a null receiver denotes a static method. For `ExactObject`, supply a non-null instance of the exact class. For `LocalAddress`, pass the managed address of a dedicated zero-initialized struct local without calling a constructor or boxing. Use `Receiver?.Kind` to distinguish these cases. Both have a `ReceiverType` token. [Receiver conditions in Japanese](heap.ja.md#直接入口の受け手と保存場所を区別する)
 

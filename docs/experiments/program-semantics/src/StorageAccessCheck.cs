@@ -6,9 +6,11 @@ using System.Reflection.PortableExecutable;
 
 namespace Immutive.SemanticsAnalysis;
 
-/// <summary>Argument values for a concrete direct-entry prefix. The array is a
-/// fresh zero-initialized vector of the exact declared primitive element type.</summary>
-public enum StorageInput { Zero, Null, SingleElementArray }
+/// <summary>Argument values for a concrete direct-entry prefix. SingleElementArray is a
+/// fresh zero-initialized vector of the exact declared primitive element type.
+/// DefaultValue is a zero-initialized value of the parameter's declared type,
+/// passed by value without invoking a constructor or boxing.</summary>
+public enum StorageInput { Zero, Null, SingleElementArray, DefaultValue }
 
 /// <summary>Use a non-null object of the given class, or the managed
 /// address of a dedicated, writable, zero-initialized local of that struct.
@@ -111,36 +113,41 @@ internal sealed partial class IlModule
         if (signature.ReadSignatureHeader().RawValue != (instance ? 0x20 : 0))
             throw new Unsupported("Unsupported entry calling convention");
         int count = signature.ReadCompressedInteger();
-        // The return value is not an IL argument, even when the native ABI
-        // uses a hidden buffer. Preserve the old unit cost for simple types.
-        budget.Charge();
-        var probe = signature;
-        byte result = probe.ReadByte();
-        bool simple = result == (byte)SignatureTypeCode.Void ||
-            TryInputType(md, ref probe, result, out _);
-        if (simple) signature = probe;
-        else
-        {
-            // Only charge the full blob for shapes we can actually inspect.
-            // In particular a byref return fails here at the original cost.
-            if (result is not ((byte)SignatureTypeKind.ValueType or (byte)SignatureTypeCode.GenericTypeInstance or
-                (byte)SignatureTypeCode.SZArray or (byte)SignatureTypeCode.Array or
-                (byte)SignatureTypeCode.IntPtr or (byte)SignatureTypeCode.UIntPtr))
-                throw new Unsupported("Unsupported direct-entry type");
-            // Prepay all signature bytes, including the header and arguments.
-            budget.Charge(signature.Length - 1);
-            ReadClosedType(md, ref signature, budget);
-        }
         var values = new List<PrefixValue>();
         var inputs = ImmutableArray.CreateBuilder<StorageInput>();
         if (instance) values.Add(PrefixValue.This);
-        for (int i = 0; i < count; i++)
+        // Slot 0 is the return type, never an IL argument. The receiver
+        // precedes explicit arguments in IL numbering but not in this blob.
+        bool prepaid = false;
+        for (int slot = 0; slot <= count; slot++)
         {
-            budget.Charge(simple ? 1 : 0);
-            byte element = signature.ReadByte();
-            if (!TryInputType(md, ref signature, element, out var input))
-                throw new Unsupported("Unsupported direct-entry type");
-            if (i != 0 && input == StorageInput.SingleElementArray) input = StorageInput.Null;
+            budget.Charge(prepaid ? 0 : 1);
+            var probe = signature;
+            byte tag = probe.ReadByte();
+            if (slot == 0 && tag == (byte)SignatureTypeCode.Void)
+            {
+                signature = probe;
+                continue;
+            }
+            if (TryInputType(md, ref probe, tag, out var input))
+                signature = probe;
+            else
+            {
+                if (tag is not ((byte)SignatureTypeKind.ValueType or (byte)SignatureTypeCode.GenericTypeInstance or
+                    (byte)SignatureTypeCode.SZArray or (byte)SignatureTypeCode.Array or
+                    (byte)SignatureTypeCode.IntPtr or (byte)SignatureTypeCode.UIntPtr))
+                    throw new Unsupported("Unsupported direct-entry type");
+                if (!prepaid)
+                {
+                    // Preserve the unit price of simple signatures. At the
+                    // first extension we have already paid for slot + 1 tags.
+                    budget.Charge(signature.Length - (slot + 1));
+                    prepaid = true;
+                }
+                input = ReadClosedType(md, ref signature, budget);
+            }
+            if (slot == 0) continue;
+            if (slot != 1 && input == StorageInput.SingleElementArray) input = StorageInput.Null;
             inputs.Add(input);
             values.Add(input switch
             {
@@ -303,30 +310,31 @@ internal sealed partial class IlModule
     // ECMA-335 II.23.2. Consume exactly one closed type under the existing
     // valid, bound IL assumption. No type loading or construction. Avoid
     // unbounded recursion and allocations based on encoded list lengths.
-    private static void ReadClosedType(MetadataReader md, ref BlobReader sig, AnalysisBudget budget, int depth = 0)
+    private static StorageInput ReadClosedType(MetadataReader md, ref BlobReader sig, AnalysisBudget budget, int depth = 0)
     {
         budget.Charge(0);
-        if (depth >= 32) throw new Unsupported("Return type nesting limit");
+        if (depth >= 32) throw new Unsupported("Signature type nesting limit");
         byte tag = sig.ReadByte();
-        if (IsScalar(tag)) return;
+        if (IsScalar(tag)) return StorageInput.Zero;
         switch ((SignatureTypeCode)tag)
         {
-            case SignatureTypeCode.String or SignatureTypeCode.Object or
-                SignatureTypeCode.IntPtr or SignatureTypeCode.UIntPtr: return;
+            case SignatureTypeCode.String or SignatureTypeCode.Object: return StorageInput.Null;
+            case SignatureTypeCode.IntPtr or SignatureTypeCode.UIntPtr: return StorageInput.Zero;
             case (SignatureTypeCode)SignatureTypeKind.Class or (SignatureTypeCode)SignatureTypeKind.ValueType:
                 ReadNamedType(md, ref sig);
-                return;
+                return NamedInput(tag);
             case SignatureTypeCode.GenericTypeInstance:
-                if (sig.ReadByte() is not ((byte)SignatureTypeKind.Class or (byte)SignatureTypeKind.ValueType))
+                byte kind = sig.ReadByte();
+                if (kind is not ((byte)SignatureTypeKind.Class or (byte)SignatureTypeKind.ValueType))
                     throw new Unsupported("Expected a named generic type");
                 ReadNamedType(md, ref sig);
                 int arity = sig.ReadCompressedInteger();
                 if (arity == 0) throw new Unsupported("Missing type arguments");
                 for (int i = 0; i < arity; i++) ReadClosedType(md, ref sig, budget, depth + 1);
-                return;
+                return NamedInput(kind);
             case SignatureTypeCode.SZArray:
                 ReadClosedType(md, ref sig, budget, depth + 1);
-                return;
+                return StorageInput.Null;
             case SignatureTypeCode.Array:
                 ReadClosedType(md, ref sig, budget, depth + 1);
                 int rank = sig.ReadCompressedInteger(), sizes = sig.ReadCompressedInteger();
@@ -335,8 +343,13 @@ internal sealed partial class IlModule
                 int bounds = sig.ReadCompressedInteger();
                 if (bounds > rank) throw new Unsupported("Unsupported array bounds");
                 for (int i = 0; i < bounds; i++) sig.ReadCompressedSignedInteger();
-                return;
+                return StorageInput.Null;
             default: throw new Unsupported("Unsupported direct-entry type");
         }
+
+        // Only the outer type selects an argument. In particular, a
+        // Nullable<T> is still a value, even when boxing it would yield null.
+        static StorageInput NamedInput(byte kind) =>
+            kind == (byte)SignatureTypeKind.ValueType ? StorageInput.DefaultValue : StorageInput.Null;
     }
 }

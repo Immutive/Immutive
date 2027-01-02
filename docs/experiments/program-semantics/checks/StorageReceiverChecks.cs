@@ -97,7 +97,7 @@ internal static class StorageReceiverChecks
                 var site = new StorageSite(subject.DefinitionToken, path[^1], access);
                 var before = (subject.NoRead, subject.NoWrite);
                 int extra = classEdges ?? md.GetTypeDefinition(owner).GetCustomAttributes().Count;
-                int signature = name == "Indexed" ? md.GetBlobReader(method.Signature).Length : 1 + inputs.Length;
+                int signature = name is "Indexed" or "ByValue" ? md.GetBlobReader(method.Signature).Length : 1 + inputs.Length;
                 int cost = 1 + extra + signature + 2 * path.Length + inputs.Length;
                 var shortfall = subject.CheckFirstAccess(new(cost - 1));
                 if (shortfall is not { Witness: null, Reason: "Work limit" } || shortfall.Work != cost ||
@@ -123,6 +123,7 @@ internal static class StorageReceiverChecks
             Expect("Set", ExactObject, Write, write, "n", [Zero], 2);
             Expect("Shared", null, Read, [0], "saved", [], 2);
             Expect("Load", LocalAddress, Read, [0, 1], "n", []);
+            Expect("ByValue", LocalAddress, Read, [0, 1], "n", [DefaultValue]);
             Expect("BeforeNull", LocalAddress, Read, [0, 1], "box", []);
             Expect("Store", LocalAddress, Write, write, "n", [Zero]);
             Expect("Fetch", null, Read, [0], "saved", []);
@@ -130,7 +131,7 @@ internal static class StorageReceiverChecks
             Expect("Indexed", LocalAddress, Read, [0, 1, 2], null, [SingleElementArray, Zero, Null]);
 
             foreach (var name in new[] { "AbstractOwner", "Inherited", "SetInherited", "InheritedStatic", "Other",
-                "GenericMethod", "Second", "ByValue", "ByRef", "get_Special", "ThrowsFirst", "StackRead", "StackStatic",
+                "GenericMethod", "Second", "ByRef", "get_Special", "ThrowsFirst", "StackRead", "StackStatic",
                 "OpenRead", "ClosedRead", "DefaultBody", "ExternalRead", "ImportedRead", "OverlayRead", "LayoutRead" })
             {
                 var subject = Subject(name);
