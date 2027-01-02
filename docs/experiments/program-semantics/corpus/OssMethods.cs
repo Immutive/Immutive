@@ -33,9 +33,9 @@ internal static partial class OssSurvey
             .Where(d => d.Severity == DiagnosticSeverity.Error).Take(5)));
         byte[] image = stream.ToArray();
         Console.Error.WriteLine($"emit_ms={watch.Elapsed.TotalMilliseconds:F2} sha256={Convert.ToHexStringLower(SHA256.HashData(image))}");
-        if (selection == "--storage-routes")
+        if (selection is "--storage-routes" or "--storage-returns")
         {
-            StorageRoutes.Report(StorageCalibration.KnownImages(image, sdk!));
+            StorageRoutes.Report(StorageCalibration.KnownImages(image, sdk!), selection == "--storage-returns");
             return;
         }
         if (selection == "--storage-origins")

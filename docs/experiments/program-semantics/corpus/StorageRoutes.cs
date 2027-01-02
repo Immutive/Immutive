@@ -6,7 +6,7 @@ using System.Reflection.PortableExecutable;
 
 // Structural upper bounds only. No target loading, binding or execution.
 // Reflect over the SDK constants and consult the pinned images as PE data.
-internal static class StorageRoutes
+internal static partial class StorageRoutes
 {
     private static readonly Dictionary<int, OpCode> Codes = typeof(OpCodes)
         .GetFields(BindingFlags.Static | BindingFlags.Public)
@@ -28,13 +28,14 @@ internal static class StorageRoutes
         _ => 0
     };
 
-    private sealed record Node(string Op, int Access, bool Branch, int[] Next);
+    private sealed record Node(string Op, int Access, bool Branch, bool Constrained, int[] Next);
 
     private static Dictionary<int, Node> Read(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes, writable: false);
         using var il = new BinaryReader(stream);
         var graph = new Dictionary<int, Node>();
+        bool constrained = false;
         while (stream.Position < bytes.Length)
         {
             int offset = (int)stream.Position;
@@ -67,16 +68,19 @@ internal static class StorageRoutes
             }
             if (op != "jmp" && code.FlowControl is not (FlowControl.Branch or FlowControl.Return or FlowControl.Throw))
                 next.Add((int)stream.Position);
-            graph.Add(offset, new(op, Mask(op), code.FlowControl is FlowControl.Branch or FlowControl.Cond_Branch, next.ToArray()));
+            graph.Add(offset, new(op, Mask(op), code.FlowControl is FlowControl.Branch or FlowControl.Cond_Branch,
+                constrained, next.ToArray()));
+            if (op == "constrained.") constrained = true;
+            else if (code.OpCodeType != OpCodeType.Prefix) constrained = false;
         }
         if (!graph.ContainsKey(0) || graph.Values.SelectMany(v => v.Next).Any(x => !graph.ContainsKey(x)))
             throw new InvalidDataException("Expected all successors to be instruction boundaries");
         return graph;
     }
 
-    private enum Mode { Linear, Local, Across }
+    private enum Mode { Linear, Local, Direct, Across }
 
-    private static HashSet<int> Reach(Dictionary<int, Node> graph, Mode mode)
+    private static HashSet<int> Reach(Dictionary<int, Node> graph, Mode mode, HashSet<int>? allowed = null)
     {
         var seen = new HashSet<int>();
         var work = new Stack<int>();
@@ -85,7 +89,7 @@ internal static class StorageRoutes
         {
             if (!seen.Add(pc)) continue;
             var node = graph[pc];
-            if (mode != Mode.Across && node.Op is "call" or "callvirt" or "calli" or "newobj" or "jmp")
+            if (mode != Mode.Across && Transfer(node) && !(mode == Mode.Direct && allowed!.Contains(pc)))
                 continue;
             if (mode == Mode.Linear && node.Branch) continue;
             foreach (int target in node.Next) work.Push(target);
@@ -122,10 +126,11 @@ internal static class StorageRoutes
         }
     }
 
-    internal static void Report(IEnumerable<(string Group, string Name, byte[] Bytes)> images)
+    internal static void Report(IEnumerable<(string Group, string Name, byte[] Bytes)> images, bool returns = false)
     {
         CheckRoutes();
-        Console.WriteLine("group\timage\ttoken\teh\tlinear\tlocal\tacross\tall\tsites");
+        if (returns) CheckReturns();
+        Console.WriteLine(returns ? "group\timage\ttoken\tdirect\tfirst" : "group\timage\ttoken\teh\tlinear\tlocal\tacross\tall\tsites");
         foreach (var (group, image, bytes) in images)
         {
             using var pe = new PEReader(new MemoryStream(bytes, writable: false));
@@ -135,7 +140,8 @@ internal static class StorageRoutes
             {
                 var m = md.GetMethodDefinition((MethodDefinitionHandle)MetadataTokens.EntityHandle(token));
                 var block = pe.GetMethodBody(m.RelativeVirtualAddress);
-                var g = Read(block.GetILBytes() ?? throw new InvalidDataException("No CIL"));
+                var body = block.GetILBytes() ?? throw new InvalidDataException("No CIL");
+                var g = Read(body);
                 bool eh = !block.ExceptionRegions.IsEmpty;
                 HashSet<int> Points(Mode mode) => eh ? [.. g.Keys] : Reach(g, mode);
                 var linear = Points(Mode.Linear);
@@ -144,6 +150,12 @@ internal static class StorageRoutes
                 if (!linear.IsSubsetOf(local) || !local.IsSubsetOf(across))
                     throw new InvalidDataException("Reachable sets not nested");
                 int Score(IEnumerable<int> set) => set.Aggregate(0, (mask, offset) => mask | g[offset].Access);
+                if (returns)
+                {
+                    string facts = eh ? "-\t-" : Returns(md, body, g, local, Score(across));
+                    Console.WriteLine($"{group}\t{image}\t{token:X8}\t{facts}");
+                    continue;
+                }
                 string sites = string.Join(",", linear.Where(i => g[i].Access != 0).Order().Select(i => $"{i}:{g[i].Access}"));
                 Console.WriteLine($"{group}\t{image}\t{token:X8}\t{(eh ? 1 : 0)}\t{Score(linear)}\t{Score(local)}\t" +
                     $"{Score(across)}\t{Score(g.Keys)}\t{sites}");
