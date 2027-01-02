@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
@@ -18,22 +19,46 @@ internal static class StorageCalibration
         (Tools + "Microsoft.Extensions.DependencyInjection.dll", "d577fb44131811af0567b530cbe10a71078a62bcb3142acc9edc1e309ec9e888")
     ];
 
-    internal static void Report(byte[] math, string sdk)
+    private static readonly (string Path, string Digest)[] Validation =
+    [
+        (Tools + "Microsoft.Extensions.FileSystemGlobbing.dll", "bab2a48d8355f697e03ca00e011304baaf7ad91fe405e073c98190728e1bf03b"),
+        (Tools + "Microsoft.Extensions.Logging.dll", "52cea616952a51ba807b08a571a9944deb0913302cc0c7dcb92c92617f9c1fac"),
+        (Tools + "Microsoft.NET.StringTools.dll", "5ddd89a55fc18325382723d470c8209d9e54521e48aed5739bb9e0b1b361a7c5"),
+        ("NuGet.Versioning.dll", "d6877eda4fe175476170abfb5a62d01b9d41f1ef070cf897807b26a9628e4096")
+    ];
+
+    private static void Header(bool refine)
     {
         CheckOracle();
-        Console.WriteLine("group\timage\tlimit\ttoken\tproperty\ttruth\tbody-truth\trule\twhole\tbody\tcondition\treason\twork");
-        foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
-            Image("control", level.ToString(), StorageInputs.Emit(StorageInputs.Code, level));
-        foreach (var (bytes, name) in StorageDemandScope.Images(math, sdk))
-            Image("fixed", name, bytes);
-        foreach (var input in Calibration)
+        Console.WriteLine("group\timage\tlimit\ttoken\tproperty\ttruth\tbody-truth\trule\twhole\tbody\tcondition\treason\twork" +
+            (refine ? "\tresult\toffset\tmatched\textra\tsearch" : ""));
+    }
+
+    internal static void Validate(string sdk)
+    {
+        Header(true);
+        foreach (var input in Validation)
         {
             var (bytes, name) = StorageDemandScope.Load(sdk, input);
-            Image("calibration", name, bytes);
+            Image("validation", name, bytes, true);
         }
     }
 
-    private static void Image(string group, string name, byte[] bytes)
+    internal static void Report(byte[] math, string sdk, bool refine)
+    {
+        Header(refine);
+        foreach (var level in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+            Image("control", level.ToString(), StorageInputs.Emit(StorageInputs.Code, level), refine);
+        foreach (var (bytes, name) in StorageDemandScope.Images(math, sdk))
+            Image("fixed", name, bytes, refine);
+        foreach (var input in Calibration)
+        {
+            var (bytes, name) = StorageDemandScope.Load(sdk, input);
+            Image("calibration", name, bytes, refine);
+        }
+    }
+
+    private static void Image(string group, string name, byte[] bytes, bool refine)
     {
         string digest = Convert.ToHexStringLower(SHA256.HashData(bytes));
         using var pe = new PEReader(new MemoryStream(bytes, writable: false));
@@ -74,6 +99,7 @@ internal static class StorageCalibration
         {
             var engine = new AnalysisSession(implementation: bytes);
             var options = new AnalysisOptions(limit);
+            long ticks = 0, allocated = 0;
             foreach (var (token, label) in selected)
             {
                 var s = engine.AnalyzeStorageEffects(token, options);
@@ -82,10 +108,32 @@ internal static class StorageCalibration
                         s.Gaps.Any(g => g.Version != digest) ||
                         witnesses.TryGetValue(token, out var witness) && !s.PossibleSites.Contains(witness)))
                     throw new InvalidDataException($"Check model, entry, budget or site at {name} {token:X8}");
-                Row("read", label.Read, label.BodyRead, s.NoRead, s.NoReadInBody, s.NoReadAssumingNoGapReads);
-                Row("write", label.Write, label.BodyWrite, s.NoWrite, s.NoWriteInBody, s.NoWriteAssumingNoGapWrites);
+                StorageAccessCheck? search = null;
+                if (refine && s.Complete && s.Work < limit && (s.NoReadInBody != Proved || s.NoWriteInBody != Proved))
+                {
+                    long initial = GC.GetAllocatedBytesForCurrentThread(), start = Stopwatch.GetTimestamp();
+                    search = s.CheckFirstAccess(new(limit - (int)s.Work));
+                    ticks += Stopwatch.GetTimestamp() - start;
+                    allocated += GC.GetAllocatedBytesForCurrentThread() - initial;
+                    if (!ReferenceEquals(search.Subject, s) || (s.Work + search.Work > limit) != (search.Reason == "Work limit") ||
+                        (search.Witness == null) != (search.Reason != null))
+                        throw new InvalidDataException($"Check witness budget at {name} {token:X8}");
+                }
+                var found = search?.Witness;
+                bool matched = witnesses.TryGetValue(token, out var expectedSite) && found != null;
+                if (found != null && (found.Version != digest || found.Site.MethodToken != token ||
+                    !s.PossibleSites.Contains(found.Site) || found.InstructionOffsets[^1] != found.Site.Offset ||
+                    matched && (found.Site != expectedSite ||
+                        !found.InstructionOffsets.SequenceEqual(Enumerable.Range(0, found.Site.Offset + 1)))))
+                    throw new InvalidDataException($"Check witness location at {name} {token:X8}");
 
-                void Row(string property, bool? truth, bool? bodyTruth, Verdict whole, Verdict body, Verdict conditional)
+                Row("read", label.Read, label.BodyRead, s.NoRead, s.NoReadInBody, s.NoReadAssumingNoGapReads,
+                    search?.NoRead ?? s.NoRead, StorageAccess.Read);
+                Row("write", label.Write, label.BodyWrite, s.NoWrite, s.NoWriteInBody, s.NoWriteAssumingNoGapWrites,
+                    search?.NoWrite ?? s.NoWrite, StorageAccess.Write);
+
+                void Row(string property, bool? truth, bool? bodyTruth, Verdict whole, Verdict body, Verdict conditional,
+                    Verdict result, StorageAccess access)
                 {
                     if (whole == Refuted || body == Refuted || conditional == Refuted ||
                         whole == Proved && (truth == false || conditional != Proved || !s.Gaps.IsEmpty) ||
@@ -98,10 +146,18 @@ internal static class StorageCalibration
                             s.Gaps.IsEmpty ? "site" : "site+gap" :
                             !s.Gaps.IsEmpty ? "gap" : throw new InvalidDataException("Unexplained outcome");
                     bool contract = s.Complete && !s.Gaps.IsEmpty && conditional == Proved;
+                    bool hit = found?.Site.Access == access;
+                    if (hit ? result != Refuted || whole != Unknown || body != Unknown ||
+                        truth == true || bodyTruth == true || matched && truth != false : result != whole)
+                        throw new InvalidDataException($"Check refutation at {name} {token:X8} {property}");
+                    string extra = refine ? $"\t{result}\t{(hit ? found!.Site.Offset : -1)}\t{(hit && matched ? 1 : 0)}" +
+                        $"\t{search?.Work ?? 0}\t{(search == null ? "skipped" : search.Reason ?? "found")}" : "";
                     Console.WriteLine($"{group}\t{name}\t{limit}\t{token:X8}\t{property}\t{Mark(truth)}\t{Mark(bodyTruth)}" +
-                        $"\t{label.Rule}\t{whole}\t{body}\t{(contract ? 1 : 0)}\t{reason}\t{s.Work}");
+                        $"\t{label.Rule}\t{whole}\t{body}\t{(contract ? 1 : 0)}\t{reason}\t{s.Work}{extra}");
                 }
             }
+            if (refine)
+                Console.Error.WriteLine($"search\t{group}\t{name}\t{limit}\t{Stopwatch.GetElapsedTime(0, ticks).TotalMilliseconds:F3}\t{allocated}");
         }
     }
 

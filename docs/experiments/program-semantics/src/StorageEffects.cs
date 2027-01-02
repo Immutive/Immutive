@@ -70,6 +70,13 @@ public sealed class StorageEffectSummary : ISemanticSummary
     public Verdict NoRead => Complete && gaps.IsEmpty ? NoReadAssumingNoGapReads : Verdict.Unknown;
     public Verdict NoWrite => Complete && gaps.IsEmpty ? NoWriteAssumingNoGapWrites : Verdict.Unknown;
 
+    /// <summary>Try a concrete input for this direct IL entry. Only a successful
+    /// explicit operation can refute absence. This separate search has its own
+    /// budget and never changes this summary or a target assumption.</summary>
+    public StorageAccessCheck CheckFirstAccess(AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        new(this, options ?? this.options, cancellationToken);
+
     internal static string Key(int token) => $"MethodDef 0x{token:X8}";
 
     internal StorageEffectSummary(int token, string version, string reason, long work) =>

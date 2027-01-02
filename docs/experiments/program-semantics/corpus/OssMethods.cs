@@ -33,9 +33,9 @@ internal static partial class OssSurvey
             .Where(d => d.Severity == DiagnosticSeverity.Error).Take(5)));
         byte[] image = stream.ToArray();
         Console.Error.WriteLine($"emit_ms={watch.Elapsed.TotalMilliseconds:F2} sha256={Convert.ToHexStringLower(SHA256.HashData(image))}");
-        if (selection == "--storage-calibration")
+        if (selection is "--storage-calibration" or "--storage-witness")
         {
-            StorageCalibration.Report(image, sdk!);
+            StorageCalibration.Report(image, sdk!, selection == "--storage-witness");
             return;
         }
         if (selection == "--storage-demand")
