@@ -23,6 +23,7 @@ class PublishedReports(unittest.TestCase):
                 self.assertIn("ValueCollections 1.0.2", page)
                 self.assertNotIn("/releases/download/", page)
                 self.assertNotIn("/actions/runs/", page)
+                self.assertNotIn("<textarea", page)
 
     def test_all_versions_including_superseded_and_prerelease(self):
         releases = {"StructuralView": dict.fromkeys(["1.9.0", "1.10.0", "2.0.0-alpha.1"]),
@@ -92,6 +93,7 @@ class PublishedReports(unittest.TestCase):
         releases = {"StructuralView": {"1.0.0": sha, "1.0.1": sha},
                     "ValueCollections": {"1.1.0": sha}, "Invariants": {"2.0.0": sha}}
         manifest = (assemble.ROOT / "eng/products.json").read_text()
+        records = quality_archive.verified_runs()
         with TemporaryDirectory() as tmp, patch("quality_archive.git", return_value=manifest):
             site = Path(tmp)
             write_archive(site, releases)
@@ -102,10 +104,21 @@ class PublishedReports(unittest.TestCase):
                 self.assertIn("未確認の検査" if locale else "unverified checks", page)
                 self.assertEqual(page.count("この版の公開記録との対応は未確認" if locale else
                                             "The release run for this version is unverified"), 2)
-                for tag, run in (("structuralview/v1.0.0", 51951621248), ("valuecollections/v1.1.0", 51953104843)):
+                title = "release.json の SHA-256" if locale else "SHA-256 of release.json"
+                self.assertIn(".nupkg", page)
+                self.assertEqual(page.count("<textarea"), 2)
+                self.assertNotIn(records["structuralview/v1.0.1"]["release_sha256"], page)
+                for name, version, run in (("StructuralView", "1.0.0", 51951621248),
+                                           ("ValueCollections", "1.1.0", 51953104843)):
+                    tag = f"{name.lower()}/v{version}"
                     section = page.split(f"/download/{tag}/release.json", 1)[1].split("<ul>", 1)[0]
                     self.assertIn(f"https://github.com/Immutive/Immutive/actions/runs/{run}/attempts/1", section)
                     self.assertIn(f"/blob/{sha}/assurance/{guide}", section)
+                    self.assertIn(f"<details><summary>{title}</summary>", section)
+                    self.assertIn(f'aria-label="{name} {version} · {title}"', section)
+                    digest = records[tag]["release_sha256"]
+                    self.assertRegex(section, f'<textarea [^>]*readonly[^>]*>{digest}</textarea>')
+                    self.assertEqual(page.count(digest), 1)
                 for entry in page.split('<li id="Immutive.')[1:]:
                     self.assertEqual(entry.split("</li>", 1)[0].count('href="'), 2)
 
