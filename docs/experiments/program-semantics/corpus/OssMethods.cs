@@ -33,6 +33,11 @@ internal static partial class OssSurvey
             .Where(d => d.Severity == DiagnosticSeverity.Error).Take(5)));
         byte[] image = stream.ToArray();
         Console.Error.WriteLine($"emit_ms={watch.Elapsed.TotalMilliseconds:F2} sha256={Convert.ToHexStringLower(SHA256.HashData(image))}");
+        if (selection == "--storage-flow")
+        {
+            StorageFlowSurvey.Report(image, sdk!);
+            return;
+        }
         if (selection == "--storage-field-prefixes")
         {
             StorageFieldPrefixes.Report(image, sdk!);

@@ -84,6 +84,13 @@ public sealed class StorageEffectSummary : ISemanticSummary
         CancellationToken cancellationToken = default) =>
         new(this, options ?? this.options, cancellationToken);
 
+    /// <summary>If a body access requires a return, at least one of the listed
+    /// first transfers must have returned. No callee is assumed to return.
+    /// The flow graph is temporary and charged to a separate budget.</summary>
+    public StorageBodyFlow AnalyzeBodyFlow(AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        new(this, options ?? this.options, cancellationToken);
+
     internal static string Key(int token) => $"MethodDef 0x{token:X8}";
 
     internal StorageEffectSummary(int token, string version, string reason, long work, StorageCodeModel model) =>

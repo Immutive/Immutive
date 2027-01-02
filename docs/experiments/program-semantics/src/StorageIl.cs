@@ -89,6 +89,19 @@ internal sealed partial class IlModule
             .Select(f => (OpCode)f.GetValue(null)!).ToDictionary(op => unchecked((ILOpCode)op.Value));
     }
 
+    private static ILOpCode StorageOpcode(ref BlobReader il, out OpCode instruction)
+    {
+        int value = il.ReadByte();
+        if (value == 0xfe) value = 0xfe00 | il.ReadByte();
+        var op = (ILOpCode)value;
+        if (!StorageOpcodes.Table.TryGetValue(op, out instruction) || !Enum.IsDefined(op))
+            throw new Unsupported("Unsupported IL opcode in storage query");
+        return op;
+    }
+
+    private static bool StorageTransfer(ILOpCode op) =>
+        op is ILOpCode.Call or ILOpCode.Callvirt or ILOpCode.Calli or ILOpCode.Jmp or ILOpCode.Newobj;
+
     private StorageBody DecodeStorage(PEReader pe, MetadataReader md, int id, AnalysisBudget budget)
     {
         long start = budget.Work;
@@ -109,11 +122,7 @@ internal sealed partial class IlModule
         {
             budget.Charge();
             int offset = il.Offset;
-            int value = il.ReadByte();
-            if (value == 0xfe) value = 0xfe00 | il.ReadByte();
-            var op = (ILOpCode)value;
-            if (!StorageOpcodes.Table.TryGetValue(op, out var instruction) || !Enum.IsDefined(op))
-                throw new Unsupported("Unsupported IL opcode in storage query");
+            var op = StorageOpcode(ref il, out var instruction);
             var effect = ExplicitAccess(op);
             if (effect != StorageAccess.None)
             {
@@ -121,7 +130,7 @@ internal sealed partial class IlModule
                 sites.Add(new(id, offset, effect));
             }
 
-            if (op is ILOpCode.Call or ILOpCode.Callvirt or ILOpCode.Calli or ILOpCode.Jmp or ILOpCode.Newobj)
+            if (StorageTransfer(op))
             {
                 int operand = il.ReadInt32();
                 if (straight) beforeFirstCall ??= access;

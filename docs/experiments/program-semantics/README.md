@@ -284,6 +284,26 @@ Use `session.AnalyzeStorageAbsence(Id("C", "Select"), new(256))` for the initial
 
 Known calls may remain as `UnexpandedCall`. The prefix, assumptions, completion status and cost can change. Use `AnalyzeStorageEffects` to examine those details. [Budget boundaries and comparison in Japanese](heap.ja.md#全体の読書きだけを一回の走査で調べる)
 
+### Identify calls that must have returned before a write in the caller
+
+Add this method to `C` and rebuild the input image.
+
+```csharp
+public static void Save(Base b, int[] a) => a[0] = b.M();
+```
+
+Use the session above to inspect the write.
+
+```csharp
+var save = session.AnalyzeLocalStorageEffects(Id("C", "Save"));
+var flow = save.AnalyzeBodyFlow(new(256));
+if (flow.Write.NoAccessBeforeCall == Verdict.Proved)
+    foreach (var site in flow.Write.FirstReturns)
+        Console.WriteLine($"IL_{site.Offset:X4}");
+```
+
+A successful array write here requires a normal return from `b.M()`. The list contains that one call site. Writes inside the callee before a throw are a separate question. If several positions are listed, at least one must have returned. An empty list proves absence in this activation. An unknown condition exposes no list. [Scope and cost in Japanese](heap.ja.md#呼出し元の操作に必要な正常復帰を位置で調べる)
+
 ### Find one input that leads to a successful read
 
 Continue the example with the array length query. Allocate 256 units for both steps and spend only the remaining work on the counterexample search.

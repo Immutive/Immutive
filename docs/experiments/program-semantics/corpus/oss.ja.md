@@ -551,3 +551,24 @@ python3 -B corpus/check_storage_models.py corpus/bin/Release/net10.0/Corpus.dll 
 dotnet run -c Release --project checks -- --storage-facade \
   "$DOTNET_ROOT/sdk/10.0.405/Microsoft.TestPlatform.CrossPlatEngine.dll"
 ```
+
+## 正常復帰の必要条件の照合
+
+[検査条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8306227201)に従い、既存8画像、追加3画像、別16画像、HTTP 7画像、VSTest 10画像を固定した。前3群は初期化済みの逐次実装 IL、後2群は格納 CIL。対象は既知の72,608入口。局所要約と `AnalyzeBodyFlow` の作業合計を制限した。両問は同じグラフを使う。
+
+|総予算|完了入口|予算切れ|例外節で保留|その他の保留|自本体で不在の問|復帰位置が必要な問|転送前に候補がある問|前回の24,630問中で位置を取得|
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+|256|61,836|6,553|4,217|2|86,330|17,745|19,597|17,739|
+|2,000|67,482|132|4,992|2|88,470|24,498|21,996|24,488|
+|10,000,000|67,613|0|4,993|2|88,481|24,667|22,078|24,630|
+
+- 各問の最後の3分類は完了入口数の2倍に一致する。保留は先に停止した理由で数える。その他は通常の管理対象本体として受け入れなかった2入口。前回は予算2,000の全体・自本体の回答が残らず、調査で転送後の本体にだけ候補があった問を選定した。今回は同じ問への必要条件の取得数。従来の有用率には加算しない。
+- 2,000で前回の問に位置を返せたのは順に20,895 / 21,016、465 / 465、1,328 / 1,331、980 / 991、820 / 827。Newtonsoft.Json の 060004A8 は要約172、追加334。読取りは位置15の ExternalCall、書込みは位置185の UnexpandedCall。別々の集合となる。
+- 3予算の全217,824行について入口、費用、停止理由を調べ、完了した各問について[前回の別実装の探索](https://github.com/Immutive/Immutive/blob/b3a1705069a769a85d7972af5abce0649c565411f9ea3202123fa04aedf1ac00/docs/experiments/program-semantics/corpus/storage-validation.ja.md#呼出し元の操作に必要な最初の正常復帰)と不在、未確認、該当する全位置・種類・オペランドを照合した。差は0件。実行可能性の正解を与える検査ではない。制御例で読書きの位置の混同、転送時の打切り漏れ、例外節の無視、後方辺の削除を個別に加え、4種とも検出した。
+
+前回の手順で作る `demand.tsv` は `$results/{known,extra,stored}/`、同じ3群の `routes.tsv` と `returns.tsv` はそれぞれ `$routes`、`$returns` の直下で `known.tsv`、`extra.tsv`、`stored.tsv` とする。検査側で9ファイルのハッシュを確認する。ここでの `driver` はこの版の Release ビルドを指定する。
+
+```bash
+dotnet "$driver" "$WORK/source" --storage-flow "$refs" "$sdk" > "$WORK/flow.tsv"
+python3 -B check_storage_flow.py "$WORK/flow.tsv" "$results" "$routes" "$returns"
+```
