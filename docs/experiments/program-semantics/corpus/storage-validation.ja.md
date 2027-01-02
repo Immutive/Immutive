@@ -103,3 +103,35 @@ dotnet bin/Release/net10.0/Corpus.dll "$WORK/source" --storage-prefix-data "$ref
 dotnet bin/Release/net10.0/Corpus.dll "$sdk" --storage-holdout prefix-data > "$out/prefix-data.tsv"
 python3 -B check_storage_prefix_data.py "$known" "$out"
 ```
+
+## 生成属性と宣言型への集中を分ける
+
+[事前に決めた比較](https://github.com/Immutive/Immutive/issues/626#issuecomment-8300125691)。軽量版2,000、[戻り型を分離した版](https://github.com/Immutive/Immutive/blob/b924f264107a2275fe31ef3bdb5eab0264f962503d00556e80019922f9f56415/docs/experiments/program-semantics/corpus/oss.ja.md#反例が増えた問を同じ正解と照合する) → [構造体と派生クラスを扱う版](https://github.com/Immutive/Immutive/blob/dfd705947554f2c9b2bcd3fe5655c29d42e277842529cf517e9aec028bb57d88/docs/experiments/program-semantics/corpus/oss.ja.md#構造体と局所継承先の反例を照合する)。全3群を既知として扱い、入口・正解・分母を変更しない。入口のメソッド、宣言型、外側の型のいずれかに System.Runtime.CompilerServices.CompilerGeneratedAttribute が見えれば「あり」とする。属性の名前と名前空間を照合した。属性の出所や手書きかどうかを証明しない。判別不能な入口は今回は0。分母のない層の率は未定義。
+
+|性質の偽・群|全問の反証 / 偽|属性あり|属性なし|画像等重み（%）|宣言型等重み（%）|増分最多を除く増分（画像・型・欄）|
+|---|---:|---:|---:|---:|---:|---:|
+|読取り・既存8|3,204 → 4,527 / 6,380|1,400 → 1,526 / 2,104|1,804 → 3,001 / 4,276|55.61 → 72.29|49.60 → 67.66|703・1,277・1,281|
+|読取り・追加3|110 → 127 / 177|60 → 65 / 72|50 → 62 / 105|54.47 → 64.92|55.79 → 71.55|8・14・15|
+|読取り・別16|259 → 345 / 447|117 → 156 / 169|142 → 189 / 278|58.81 → 79.28|56.87 → 85.39|53・81・81|
+|書込み・既存8|345 → 384 / 433|286 → 286 / 287|59 → 98 / 146|84.71 → 90.61|83.41 → 91.28|19・34・34|
+|書込み・追加3|18 → 18 / 18|17 → 17 / 17|1 → 1 / 1|100 → 100|100 → 100|増分なし|
+|書込み・別16|46 → 52 / 61|36 → 36 / 36|10 → 16 / 25|85.87 → 93.36|84.62 → 94.23|2・4・4|
+
+- 等重みは偽が1問以上ある画像ごと、または（画像、TypeDef）ごとの率の平均。読取りは8・3・14画像と2,764・92・233型、書込みは8・2・9画像と356・14・52型。除外は各単位で独立に1個ずつ。欄は（画像、FieldDef）で識別し、新規反証は全件がこの欄と位置を持つ。同率首位なら辞書順の先頭を取る。残る増分の数は選び方に依存しない。
+- 読取りの属性なしは70.18%・59.05%・67.99%。全問で70%を超えた後も、追加3画像の属性なしでは12問、別16では6問不足。宣言型等重みでは既存8画像も届かない。型等重みでも、型ごとに同じ形の処理を生成する影響は残り得る。
+- 既存群で直接の基底で止まった値型の読取り429問では全件の参照先が System.ValueType、mscorlib 4.0.0.0、フラグ0、カルチャ空、トークン b77a5c561934e089。うち415問で生成属性が見える。追加・別群では該当なし。基底の判別だけを先に広げても、3群の改善にはならない。
+
+**結果を見てからの次候補の調査**　読取りの偽で署名の型が未対応なのは1,063・30・38問。前節の独立した署名の読取りを再利用し、最初の管理ポインターで止まる185・10・8問を分けた。残り878・20・30問は値渡し引数で、属性なしが745・15・17問。書込みは24・0・0問。値型の初期値、閉じた参照型の null、配列の種別の扱いを検討する。署名上の候補を反証数に含めない。
+
+前節の2群の prefix-data.tsv と fields.tsv、両版で全件比較を通した demand.tsv を使う。下記の `before` と `after` の配下にそれぞれ known と extra を置く。4種の測定資料と生成属性のファイルのハッシュ、全入口との対応を再確認する。
+
+```bash
+dotnet bin/Release/net10.0/Corpus.dll "$WORK/source" --storage-origins "$refs" "$sdk" > "$known/origins.tsv"
+dotnet bin/Release/net10.0/Corpus.dll "$sdk" --storage-holdout origins > "$out/origins.tsv"
+for cohort in known extra; do
+    root="$known"
+    if [ "$cohort" = extra ]; then root="$out"; fi
+    python3 -B check_storage_origins.py "$cohort" "$root/origins.tsv" "$root/fields.tsv" \
+        "$before/$cohort/demand.tsv" "$after/$cohort/demand.tsv" "$root/prefix-data.tsv"
+done
+```
