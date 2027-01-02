@@ -50,7 +50,7 @@ internal sealed partial class IlModule
             budget.Charge(body.Calls.Length);
             foreach (var call in body.Calls) pending.Push(call.Operand);
         }
-        return new(root, Version, bodies, reused, budget, options);
+        return new(root, Version, image, bodies, reused, budget, options);
     }
 
     private static MethodDefinition StorageMethod(MetadataReader md, int id)

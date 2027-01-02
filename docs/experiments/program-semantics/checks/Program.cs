@@ -134,6 +134,7 @@ static void Require(bool condition, string detail)
 Independent.Run();
 StorageChecks.Run();
 StorageCaseChecks.Run();
+StorageCompositionChecks.Run();
 HeapChecks.Run();
 HeapRecursionChecks.Run();
 HeapLoopChecks.Run();

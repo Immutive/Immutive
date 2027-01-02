@@ -41,6 +41,9 @@ public sealed class StorageEffectSummary : ISemanticSummary
         " Only explicit field, array and indirect storage events are observed." +
         " No claim about implicit runtime work, allocation, termination or purity.";
     public ImmutableArray<Dependency> Dependencies { get; } = [];
+    // Share the immutable bytes for exact comparisons between snapshots.
+    // Do not retain the module's cache or the caller's mutable array.
+    internal ImmutableArray<byte> Image { get; }
     private readonly ImmutableArray<StorageGap> gaps;
     private readonly ImmutableArray<StorageSite> sites;
     private readonly AnalysisOptions options = AnalysisOptions.Offline;
@@ -72,10 +75,11 @@ public sealed class StorageEffectSummary : ISemanticSummary
     internal StorageEffectSummary(int token, string version, string reason, long work) =>
         (Method, DefinitionToken, Version, Reason, Work) = (Key(token), token, version, reason, work);
 
-    internal StorageEffectSummary(int token, string version, Dictionary<int, StorageBody> bodies,
+    internal StorageEffectSummary(int token, string version, ImmutableArray<byte> image, Dictionary<int, StorageBody> bodies,
         int reused, AnalysisBudget budget, AnalysisOptions options)
     {
         this.options = options;
+        Image = image;
         Method = Key(token);
         DefinitionToken = token;
         Version = version;
@@ -121,7 +125,16 @@ public sealed class StorageEffectSummary : ISemanticSummary
     public StorageCase AssumingTargets(
         IReadOnlyDictionary<StorageGap, ImmutableArray<StorageEffectSummary>> targets,
         AnalysisOptions? options = null, CancellationToken cancellationToken = default) =>
-        new(this, targets, options ?? this.options, cancellationToken);
+        new(this, targets, options ?? this.options, cancellationToken, compose: false);
+
+    /// <summary>Follow a partial graph of alternatives, including recursive edges.
+    /// Only mappings reached from this summary are consumed. An omitted transfer
+    /// remains open. Use exact StorageGap equality. Supplying an empty set
+    /// for a visited transfer is invalid.</summary>
+    public StorageCase ComposeTargets(
+        IReadOnlyDictionary<StorageGap, ImmutableArray<StorageEffectSummary>> targets,
+        AnalysisOptions? options = null, CancellationToken cancellationToken = default) =>
+        new(this, targets, options ?? this.options, cancellationToken, compose: true);
 }
 
 /// <summary>A sufficient condition on the actual callees. All alternatives must
@@ -130,17 +143,34 @@ public sealed class StorageEffectSummary : ISemanticSummary
 public sealed class StorageCase
 {
     public StorageEffectSummary Subject { get; }
-    public ImmutableDictionary<StorageGap, ImmutableArray<StorageEffectSummary>> RequiredTargets { get; } =
-        ImmutableDictionary<StorageGap, ImmutableArray<StorageEffectSummary>>.Empty;
+    private readonly ImmutableDictionary<StorageGap, ImmutableArray<StorageEffectSummary>>? required;
+    private readonly ImmutableArray<StorageGap> remaining;
+    /// <summary>Visited substitutions. UnexpandedCall links have a checked direct
+    /// binding. All other links require a coverage assumption on every visit.</summary>
+    public ImmutableDictionary<StorageGap, ImmutableArray<StorageEffectSummary>> RequiredTargets =>
+        required ?? throw new InvalidOperationException(Reason);
+    /// <summary>Positions still requiring a contract, in no particular order.</summary>
+    public ImmutableArray<StorageGap> RemainingGaps =>
+        Complete ? remaining : throw new InvalidOperationException(Reason);
     public bool Complete => Reason == null;
     public string? Reason { get; }
     public long Work { get; }
+    /// <summary>No target assumptions beyond the subject's execution model.</summary>
+    public Verdict NoRead { get; }
+    public Verdict NoWrite { get; }
+    /// <summary>Assumes coverage of the visited substitutions only.</summary>
     public Verdict NoReadWhenCovered { get; }
     public Verdict NoWriteWhenCovered { get; }
+    /// <summary>Requires coverage of the visited substitutions and no reads
+    /// at any remaining transfer, including exceptional and diverging traces.</summary>
+    public Verdict NoReadAssumingNoRemainingReads { get; }
+    /// <summary>Requires coverage of the visited substitutions and no writes
+    /// at any remaining transfer, including exceptional and diverging traces.</summary>
+    public Verdict NoWriteAssumingNoRemainingWrites { get; }
 
     internal StorageCase(StorageEffectSummary summary,
         IReadOnlyDictionary<StorageGap, ImmutableArray<StorageEffectSummary>> targets,
-        AnalysisOptions options, CancellationToken token)
+        AnalysisOptions options, CancellationToken token, bool compose)
     {
         Subject = summary;
         ArgumentNullException.ThrowIfNull(targets);
@@ -149,31 +179,70 @@ public sealed class StorageCase
         {
             budget.Charge();
             if (!summary.Complete) throw new Unsupported(summary.Reason!);
-            if (targets.Count != summary.Gaps.Length) throw new Unsupported("Expected one condition per gap");
-            var required = RequiredTargets.ToBuilder();
-            bool noRead = summary.NoReadAssumingNoGapReads == Verdict.Proved;
-            bool noWrite = summary.NoWriteAssumingNoGapWrites == Verdict.Proved;
-            foreach (var gap in summary.Gaps)
+            if (!compose && targets.Count != summary.Gaps.Length)
+                throw new Unsupported("Expected one condition per gap");
+            var links = ImmutableDictionary.CreateBuilder<StorageGap, ImmutableArray<StorageEffectSummary>>();
+            var open = new HashSet<StorageGap>();
+            HashSet<ImmutableArray<byte>>? verified = null;
+            // A local cut and a transitive summary may share a MethodDef but
+            // name different obligations. Never identify them by token alone.
+            var seen = new HashSet<StorageEffectSummary>();
+            var pending = new Stack<(StorageEffectSummary Node, bool Expand)>();
+            pending.Push((summary, true));
+            if (compose) seen.Add(summary);
+            bool noRead = true, noWrite = true, directOnly = true;
+            while (pending.TryPop(out var item))
             {
                 budget.Charge();
-                if (!targets.TryGetValue(gap, out var choices) || choices.IsDefaultOrEmpty)
-                    throw new Unsupported("Missing target alternatives");
-                foreach (var choice in choices)
+                noRead &= item.Node.NoReadAssumingNoGapReads == Verdict.Proved;
+                noWrite &= item.Node.NoWriteAssumingNoGapWrites == Verdict.Proved;
+                foreach (var gap in item.Node.Gaps)
                 {
                     budget.Charge();
-                    if (choice == null || choice.Version != summary.Version || !choice.Complete)
-                        throw new Unsupported("Expected complete alternatives from this image");
-                    if (gap.Kind == StorageGapKind.UnexpandedCall && gap.Operand != choice.DefinitionToken)
-                        throw new Unsupported("Wrong direct target at a local cut");
-                    noRead &= choice.NoRead == Verdict.Proved;
-                    noWrite &= choice.NoWrite == Verdict.Proved;
+                    // AssumingTargets stops after the first level, even if the
+                    // same position occurs again inside a supplied alternative.
+                    if (!item.Expand) { open.Add(gap); continue; }
+                    if (links.ContainsKey(gap) || open.Contains(gap)) continue;
+                    if (!targets.TryGetValue(gap, out var choices))
+                    {
+                        if (!compose) throw new Unsupported("Missing target alternatives");
+                        open.Add(gap);
+                        continue;
+                    }
+                    if (choices.IsDefaultOrEmpty) throw new Unsupported("Empty target alternatives");
+                    bool direct = gap.Kind == StorageGapKind.UnexpandedCall;
+                    directOnly &= direct;
+                    foreach (var choice in choices)
+                    {
+                        budget.Charge();
+                        if (choice == null || choice.Version != summary.Version || !choice.Complete)
+                            throw new Unsupported("Expected complete alternatives from this image");
+                        if (choice.Image != summary.Image && (verified ??= []).Add(choice.Image))
+                        {
+                            budget.Charge(1 + choice.Image.Length / 4096);
+                            if (!choice.Image.AsSpan().SequenceEqual(summary.Image.AsSpan()))
+                                throw new Unsupported("Different implementation image");
+                        }
+                        if (direct && gap.Operand != choice.DefinitionToken)
+                            throw new Unsupported("Wrong direct target at a local cut");
+                        if (seen.Add(choice)) pending.Push((choice, compose));
+                    }
+                    links.Add(gap, choices);
                 }
-                required.Add(gap, choices);
             }
-            RequiredTargets = required.ToImmutable();
+            var snapshot = links.ToImmutable();
+            var gaps = open.ToImmutableArray();
             budget.Charge(0);
-            NoReadWhenCovered = noRead ? Verdict.Proved : Verdict.Unknown;
-            NoWriteWhenCovered = noWrite ? Verdict.Proved : Verdict.Unknown;
+            required = snapshot;
+            remaining = gaps;
+            NoReadAssumingNoRemainingReads = noRead ? Verdict.Proved : Verdict.Unknown;
+            NoWriteAssumingNoRemainingWrites = noWrite ? Verdict.Proved : Verdict.Unknown;
+            if (gaps.IsEmpty)
+            {
+                NoReadWhenCovered = NoReadAssumingNoRemainingReads;
+                NoWriteWhenCovered = NoWriteAssumingNoRemainingWrites;
+                if (directOnly) (NoRead, NoWrite) = (NoReadWhenCovered, NoWriteWhenCovered);
+            }
         }
         catch (Exception e) when (e is Unsupported or OverflowException) { Reason = e.Message; }
         Work = budget.Work;

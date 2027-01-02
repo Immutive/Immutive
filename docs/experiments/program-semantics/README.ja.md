@@ -206,6 +206,7 @@ public abstract class Base { public abstract int M(); }
 public sealed class Zero : Base { public override int M() => 0; }
 public sealed class Reader : Base { public int X; public override int M() => X; }
 public sealed class Writer : Base { public int X; public override int M() => ++X; }
+public sealed class Relay(Base target) : Base { public override int M() => target.M(); }
 public static class C { public static int Select(Base b) => b.M(); }
 ```
 
@@ -252,6 +253,26 @@ Console.WriteLine($"{condition.NoReadWhenCovered} {condition.NoWriteWhenCovered}
 実行の前提に続いて `Proved Proved Unknown` と出る。呼出し元の命令にも最初の未解決の転送までにも書込みはない。呼出しを含む全体は未確認。次の行は `Unknown Proved`。毎回の呼出しで実際の処理を Zero または Reader の本体で尽くせると仮定すると、読取りの不在は未確認でも書込みの不在は保証できる。Writer を候補に加えると後者も未確認になる。
 
 `Complete` でも未解決の転送が `Gaps` に残る。候補がすべてを覆う根拠は利用者が別途確かめる。条件は `RequiredTargets` に残り、元の結果は変わらない。予算切れは `Reason` と `Unknown` で返る。自分の本体だけを調べるなら、最初から `AnalyzeLocalStorageEffects` を選ぶ。未解決の位置が変わるので接頭辞の範囲も変わる。[保証の定義と検査](heap.ja.md#未解決の呼出しを残して作用を調べる)
+
+`Relay` を含む候補を部分的に与えて、次に確かめるべき位置を求める。同じ例の末尾に続ける。
+
+```csharp
+var relay = session.AnalyzeStorageEffects(Id("Relay", "M"));
+var inner = relay.Gaps.Single();
+var graph = new Dictionary<StorageGap, ImmutableArray<StorageEffectSummary>>
+{
+    [gap] = [zero, relay]
+};
+var partial = call.ComposeTargets(graph);
+Console.WriteLine($"{partial.RemainingGaps.Length} {partial.NoWriteWhenCovered} {partial.NoWriteAssumingNoRemainingWrites}");
+graph[inner] = [reader, relay];
+var linked = call.ComposeTargets(graph);
+Console.WriteLine($"{linked.RemainingGaps.Length} {linked.NoWriteWhenCovered} {linked.NoWrite}");
+```
+
+`1 Unknown Proved` のときは Relay の内部の転送が1か所残る。候補の被覆に加えて、そこでの書込みの不在も仮定する必要がある。次の `0 Proved Unknown` では、内部の転送先も毎回 Reader と Relay で尽くせると仮定して書込みを除外できる。再帰が止まることや実際に候補が揃うことは未確認。以前の結果は変わらない。
+
+`AssumingTargets` は全位置に1段分を与える。`ComposeTargets` は同じ画像の部分的な対応表をたどり、到達した対応だけを使う。キーは位置全体で区別する。省略した位置は保留し、空の候補は拒否する。予算が小さい場合は `Complete` を確かめてから位置と候補を取り出す。[条件と検査](heap.ja.md#転送の条件を部分的に合成する)
 
 ## 署名でメソッドを指定する
 
