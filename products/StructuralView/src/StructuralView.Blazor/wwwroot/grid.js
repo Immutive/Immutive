@@ -22,23 +22,39 @@ function extent(text) {
 
 const instances = new WeakMap();
 
-// Native focus can leave a selected cell clipped or covered by the sticky column.
-// Scroll only this table, keeping vertical focus movement up to the browser.
-function revealColumn(cell) {
+function scrollDelta(start, end, low, high) {
+    if (high <= low || (start <= low && end >= high)) return 0;
+    if (start < low) return Math.floor(start - low);
+    if (end > high) return Math.ceil(end - high);
+    return 0;
+}
+
+// Native focus can leave a cell behind the sticky header or pinned column.
+// Measure this table's visible area before adjusting either scroll offset.
+function revealCell(cell) {
     const viewport = cell.closest('.sv-scroll, .grid-scroll');
-    if (!viewport || viewport.scrollWidth <= viewport.clientWidth) return;
-    let left = viewport.getBoundingClientRect().left + viewport.clientLeft;
+    if (!viewport) return;
+    const horizontal = viewport.scrollWidth > viewport.clientWidth;
+    const vertical = viewport.scrollHeight > viewport.clientHeight;
+    if (!horizontal && !vertical) return;
+    const frame = viewport.getBoundingClientRect();
+    let top = frame.top + viewport.clientTop;
+    const bottom = top + viewport.clientHeight;
+    const header = vertical && cell.closest('table')?.tHead;
+    if (header && getComputedStyle(header).position === 'sticky')
+        top = Math.max(top, header.getBoundingClientRect().bottom);
+    let left = frame.left + viewport.clientLeft;
     let right = left + viewport.clientWidth;
-    const pinned = cell.parentElement.querySelector(':scope > .sv-pinned');
+    const pinned = horizontal && cell.parentElement.querySelector(':scope > .sv-pinned');
     if (pinned && pinned.cellIndex < cell.cellIndex && getComputedStyle(pinned).position === 'sticky') {
         const width = pinned.getBoundingClientRect().width;
         if (getComputedStyle(pinned).direction === 'rtl') right -= width;
         else left += width;
     }
     const box = cell.getBoundingClientRect();
-    if (right <= left || (box.left <= left && box.right >= right)) return;
-    if (box.left < left) viewport.scrollLeft += Math.floor(box.left - left);
-    else if (box.right > right) viewport.scrollLeft += Math.ceil(box.right - right);
+    const dx = horizontal ? scrollDelta(box.left, box.right, left, right) : 0;
+    const dy = vertical ? scrollDelta(box.top, box.bottom, top, bottom) : 0;
+    if (dx || dy) viewport.scrollBy(dx, dy);
 }
 
 export function attach(root, receiver) {
@@ -163,7 +179,7 @@ export function attach(root, receiver) {
         if (next) {
             select(next, e.shiftKey);
             next.focus();
-            revealColumn(next);
+            revealCell(next);
         }
     });
     async function transfer(e) {
