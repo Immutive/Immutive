@@ -14,12 +14,14 @@ internal static class StorageEntries
     {
         CheckExamples();
         Console.WriteLine("group\timage\ttoken\tentry\tread\twrite\tbody-read\tbody-write\tunsupported" +
-            "\tmore-read\tmore-write\tmore-body-read\tmore-body-write\tnext");
+            "\tmore-read\tmore-write\tmore-body-read\tmore-body-write\tnext" +
+            "\treceiver\treceiver-rule\tderived-read\tderived-write\tderived-body-read\tderived-body-write\tblocked");
         foreach (var (group, name, bytes) in StorageCalibration.KnownImages(math, sdk))
         {
             using var pe = new PEReader(new MemoryStream(bytes, writable: false));
             var md = pe.GetMetadataReader();
             StorageCalibration.CheckImplementation(md, name);
+            var choices = StorageReceivers.Index(md);
             foreach (int token in StorageDemandScope.Select(md))
             {
                 var entry = (MethodDefinitionHandle)MetadataTokens.EntityHandle(token);
@@ -31,15 +33,26 @@ internal static class StorageEntries
                     var il = pe.GetMethodBody(md.GetMethodDefinition(entry).RelativeVirtualAddress).GetILReader();
                     extra = Absent(il, t.Rule, out next, localAddresses: true);
                 }
+                int receiver = 0;
+                StorageTruth derived = default;
+                ILOpCode? blocked = null;
+                if (t.Rule == "abstract" && choices.TryGetValue(md.GetMethodDefinition(entry).GetDeclaringType(), out var concrete))
+                {
+                    receiver = MetadataTokens.GetToken(concrete);
+                    derived = Label(pe, md, entry, out blocked, concrete);
+                }
                 Console.WriteLine($"{group}\t{name}\t{token:X8}\t{t.Rule}\t{Mark(t.Read)}\t{Mark(t.Write)}" +
                     $"\t{Mark(t.BodyRead)}\t{Mark(t.BodyWrite)}\t{unsupported}" +
-                    $"\t{Mark(extra.Read)}\t{Mark(extra.Write)}\t{Mark(extra.BodyRead)}\t{Mark(extra.BodyWrite)}\t{next}");
+                    $"\t{Mark(extra.Read)}\t{Mark(extra.Write)}\t{Mark(extra.BodyRead)}\t{Mark(extra.BodyWrite)}\t{next}" +
+                    $"\t{receiver:X8}\t{derived.Rule}\t{Mark(derived.Read)}\t{Mark(derived.Write)}" +
+                    $"\t{Mark(derived.BodyRead)}\t{Mark(derived.BodyWrite)}\t{blocked}");
             }
         }
         static char Mark(bool? value) => value == true ? 'T' : '?';
     }
 
-    private static StorageTruth Label(PEReader pe, MetadataReader md, MethodDefinitionHandle handle, out ILOpCode? unsupported)
+    private static StorageTruth Label(PEReader pe, MetadataReader md, MethodDefinitionHandle handle,
+        out ILOpCode? unsupported, TypeDefinitionHandle concrete = default)
     {
         unsupported = null;
         if (StorageOracle.Label(pe, md, handle).Rule != "input-unknown")
@@ -54,7 +67,14 @@ internal static class StorageEntries
 
         bool instance = !method.Attributes.HasFlag(MethodAttributes.Static);
         string rule = "static";
-        if (instance)
+        if (!concrete.IsNil)
+        {
+            if (!instance || !owner.Attributes.HasFlag(TypeAttributes.Abstract) ||
+                !StorageReceivers.Reaches(md, concrete, method.GetDeclaringType()))
+                throw new InvalidDataException("Wrong concrete receiver for the specified direct entry");
+            rule = "derived";
+        }
+        else if (instance)
         {
             if (owner.Attributes.HasFlag(TypeAttributes.Abstract)) return Skip("abstract");
             rule = Receiver(md, owner);
@@ -71,7 +91,7 @@ internal static class StorageEntries
         // An admissible receiver and arguments are enough for nonemptiness.
         // No execution of this particular input is used to justify absence.
         var body = pe.GetMethodBody(method.RelativeVirtualAddress);
-        return Absent(body.GetILReader(), "entry-" + rule, out unsupported, localAddresses: false);
+        return Absent(body.GetILReader(), "entry-" + rule, out unsupported, localAddresses: !concrete.IsNil);
 
         static StorageTruth Skip(string reason) => new(null, null, null, null, reason);
     }
@@ -99,7 +119,7 @@ internal static class StorageEntries
 
     // Only ordinary concrete classes with a known local chain to Object,
     // or a value type (managed pointer to an initialized typed local).
-    private static string Receiver(MetadataReader md, TypeDefinition owner)
+    internal static string Receiver(MetadataReader md, TypeDefinition owner)
     {
         var parent = owner.BaseType;
         bool direct = true;
@@ -170,8 +190,19 @@ internal static class StorageEntries
             throw new InvalidDataException("Check address widths, unresolved instructions and indirect uses");
 
         var bytes = StorageInputs.Emit("""
-            abstract class A { public static int S(ref int i) => 0; public int F() => 0; }
-            sealed class B : A { public int G() => 0; }
+            abstract class A {
+                protected static int n;
+                public static int S(ref int i) => 0;
+                public virtual int F() => 0;
+                public object Pack(int value) => value;
+                public void Transfer() { F(); n = 1; }
+                public void Fail() { n = 1; throw null; }
+            }
+            abstract class Middle : A { }
+            sealed class B : Middle { public int G() => 0; public override int F() => ++n; }
+            abstract class Other { public int Uncovered() => 0; }
+            abstract class NotConcrete : Other { }
+            sealed class Generic<T> : Other { }
             struct V { public V() { throw null; } public int Value() => 0; }
             class Box<T> where T : class, new() {
                 static int saved;
@@ -194,8 +225,25 @@ internal static class StorageEntries
             """, OptimizationLevel.Release);
         using var pe = new PEReader(new MemoryStream(bytes, writable: false));
         var md = pe.GetMetadataReader();
-        StorageTruth At(string name) => Label(pe, md, md.MethodDefinitions.Single(h =>
-            md.StringComparer.Equals(md.GetMethodDefinition(h).Name, name)), out _);
+        TypeDefinitionHandle Type(string name) => md.TypeDefinitions.Single(h =>
+            md.StringComparer.Equals(md.GetTypeDefinition(h).Name, name));
+        var a = Type("A");
+        var b = Type("B");
+        var choices = StorageReceivers.Index(md);
+        if (choices.Count != 2 || choices[a] != b || choices[Type("Middle")] != b ||
+            StorageReceivers.Reaches(md, b, Type("Other")) || StorageReceivers.Reaches(md, Type("Middle"), a) ||
+            StorageReceivers.Reaches(md, Type("Generic`1"), Type("Other")))
+            throw new InvalidDataException("Check concrete paths, abstract intermediates and open type parameters");
+
+        StorageTruth At(string name, bool derived = false) => Label(pe, md, md.MethodDefinitions.Single(h =>
+            md.StringComparer.Equals(md.GetMethodDefinition(h).Name, name) &&
+            (name != "F" || md.GetMethodDefinition(h).GetDeclaringType() == a)), out _, derived ? b : default);
+        if (At("F", true) is not { Read: true, Write: true, BodyRead: true, BodyWrite: true } ||
+            At("Pack", true) is not { Rule: "entry-derived", Read: null, Write: null, BodyRead: null, BodyWrite: null } ||
+            At("Transfer", true) is not { Read: null, Write: null, BodyRead: true, BodyWrite: null } ||
+            At("Fail", true) is not { Read: true, Write: null, BodyRead: true, BodyWrite: null } ||
+            At("Uncovered").Rule != "abstract")
+            throw new InvalidDataException("Check the declared body independently of dispatch");
         foreach (var name in new[] { "S", "G", "Value", "Any", "Ref", "Values" })
             if (At(name) is not { Read: true, Write: true, BodyRead: true, BodyWrite: true })
                 throw new InvalidDataException($"Check direct entry {name} {At(name)}");
