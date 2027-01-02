@@ -302,6 +302,8 @@ With a Release build this prints `Refuted Proved 1`. Passing a one-element array
 
 Whenever the ordinary traversal completes under a work limit, the lighter query preserves the in-body verdicts and any witness found with the remaining budget. Check `count.Reason` if the summary is incomplete. The summary stays available if the search exhausts its budget. [Scope and comparison in Japanese](heap.ja.md#保留する位置の二重転記を省いて反例の予算を残す)
 
+The same query refutes the absence of reads in `static int? First(int[] a, int i) => a[i];`. Pass a one-element array and zero. The read succeeds before the method builds the nullable result. A supported struct or constructed return type may still be unsupported as an argument. [Type and budget conditions in Japanese](heap.ja.md#戻り型の検査と反例の入力構成を分ける)
+
 ## Select a method by signature
 
 Inspect a method with overloads for a cell and an array. Here `image` contains the implementation assembly compiled from this source. The analyzer never runs the methods or their initializers.
