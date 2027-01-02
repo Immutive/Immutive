@@ -381,6 +381,45 @@ else
 
 出力は `Proved NonNullArray 0 Read`。有効な直接入口で第0引数が非 null 配列なら、最初の操作として長さを読める。この条件に合う入力が実在するかは別の問。配列の具体例が必要なら `CheckFirstAccess` が使える。既に要約があれば `count.AnalyzeEntryAccess()` でも条件を取得できる。[前提、反例との違い、予算](heap.ja.md#入力の存在とは別に最初の操作を保証する)
 
+### 総称型から呼出し先の候補を探す
+
+次の型を `Input.dll` に追加する。long を受け取る方はフィールドに書き込み、int を受け取る方は読み取る。
+
+```csharp
+public sealed class Shelf<T>(T item)
+{
+    private T value = item;
+    public T Pick(int index) => value;
+    public T Pick(long index) => value = default!;
+}
+public static class Catalog
+{
+    public static string First(Shelf<string> shelf) => shelf.Pick(0);
+}
+```
+
+同じセッションを使い、`First` の呼出しと一致する宣言を調べる。
+
+```csharp
+var firstItem = session.AnalyzeStorageEffects(Id("Catalog", "First"));
+var position = firstItem.Gaps.Single();
+var lookup = firstItem.FindLocalTarget(position);
+if (lookup.CandidateToken is int token)
+{
+    var pick = session.AnalyzeStorageEffects(token);
+    var result = firstItem.AssumingTargets(
+        new Dictionary<StorageGap, ImmutableArray<StorageEffectSummary>>
+        {
+            [position] = [pick]
+        });
+    Console.WriteLine($"{result.NoWrite} {result.NoWriteWhenCovered}");
+}
+else
+    Console.WriteLine(lookup.Reason);
+```
+
+出力は `Unknown Proved`。一致した宣言は `Pick(int)`。既に示した実行の前提に加え、この本体がすべての訪問を覆うと仮定すると書込みがない。実際の束縛、型制約の充足、到達可能性は未確認。一般の入力では `firstItem.Complete` を確かめてから `Gaps` で位置を選ぶ。候補が得られないときはその転送を保留する。[照合規則と限界](heap.ja.md#総称型の宣言から合成の候補を求める)
+
 ### 格納された CIL のみを明示して調べる
 
 既定の解析は ReadyToRun の画像を保留する。画像のバイト列を変えず、格納された CIL の処理に限って調べる場合は `StoredILSession` を使う。以下の番号は[検査対象の HTTP 画像](checks/StoredILChecks.cs)に固有。
