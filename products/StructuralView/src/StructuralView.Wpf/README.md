@@ -8,4 +8,4 @@ On Windows with .NET 10 or later, pass a generated edit session to `StructureEdi
 
 Use `StructureGrid.Create(session, repeat)` for a table. Click a nested table cell or press Enter to edit its rows in place. Each table has its own selection and shares the draft. Both the parent and child must allow clipboard operations. After finishing cell input, press Esc or choose Close to return to the parent.
 
-[Quality report for 1.1.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Wpf-1.1.0)
+[Quality report for 1.2.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Wpf-1.2.0)

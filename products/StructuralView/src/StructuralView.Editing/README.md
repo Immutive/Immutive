@@ -18,9 +18,9 @@ Use `Batch` to change a parent and several rows together. An exception restores 
 
 With `[GenerateInvariantFactory]`, the generated editor rebuilds through `Create`. Disabling draft validation or confirming warnings cannot bypass the factory. Inspect the `InvariantException` returned by `TryBuild` if construction fails.
 
-[Quality report for 1.1.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Editing-1.1.0)
+[Quality report for 1.2.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Editing-1.2.0)
 
-## Identify a single field edit in development builds
+## Identify a single field edit
 
 When only the shipping fee changes, a displayed total that depends solely on item quantities can stay as it is. Mark the draft used for the previous calculation.
 
@@ -35,9 +35,9 @@ Changing the fee from 5 to 6 makes `onlyFee` true. In a table the ID identifies 
 
 Custom bindings must map each slot to a unique field ID within its scope, as generated editors do. The ID describes the draft edit. A factory can change other fields when building the model. A checkpoint keeps neither the model nor the edit history alive. It makes no guarantees about validation results or external data. Use normal validation for saves and call `Refresh()` when external conditions change.
 
-## Reuse row positions in development builds
+## Reuse row positions
 
-Keep calling `edit.Fields.Items.ByKey(7)`. With matching development builds of Core and Editing and C# 14, the generator selects `EditScope.IndexedRows` automatically for eligible tables. You need neither Immutive.Optimize nor the Immutive.Immutability `[Immutable]` attribute. StructuralView 1.1.0 uses ordinary lookups.
+Keep calling `edit.Fields.Items.ByKey(7)`. With Core and Editing 1.2.0 and C# 14, the generator selects `EditScope.IndexedRows` automatically for eligible tables. You need neither Immutive.Optimize nor the Immutive.Immutability `[Immutable]` attribute. StructuralView 1.1.0 uses ordinary lookups.
 
 For an `ImmutableArray<T>` directly on a nonrecursive root model, the generator checks the row type and key. Keep the original snapshot immutable. Declare the row in the same assembly as the model. Use a positional `sealed record class` with no base record or `partial` modifier. Mark the positional `int` key with `[property: StructureSchemaKey]` and keep its compiler-generated getter. Other lists use `EditScope.Rows`.
 

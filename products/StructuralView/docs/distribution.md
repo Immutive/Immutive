@@ -26,7 +26,7 @@ To generate factories that enforce model invariants, reference `Immutive.Invaria
 
 Reference `Immutive.StructuralView.Validation` to validate a model against a schema or `Immutive.StructuralView.Editing` to edit it. In the UI project, reference the corresponding adapter. Add the output directory as a NuGet source and use the version printed at the end of the command throughout the application. Validation depends on Core and Invariants and brings in both generators. Microsoft packages for Blazor or Windows are available from NuGet.org.
 
-## Rehearse 1.1.0 without publishing
+## Rehearse 1.2.0 without publishing
 
 From the monorepo root, run the checks below in a clean checkout with the same build settings as CI. Use a new feed directory. These commands create no tags and upload no packages.
 
@@ -46,7 +46,7 @@ Core embeds the debug symbols for both the library and the source generator. Ena
 After publication, check out the tag, place the downloaded file in `products/StructuralView/packages` and run this from `products/StructuralView`.
 
 ```sh
-python3 eng/verify_source_link.py packages/Immutive.StructuralView.1.1.0.nupkg --online
+python3 eng/verify_source_link.py packages/Immutive.StructuralView.1.2.0.nupkg --online
 ```
 
 The product release workflow checks Source Link paths and SHA-256 checksums against the local Git checkout at the release commit. To check that the source files are also accessible on GitHub and match the PDBs, run the [Source Link check](../eng/verify_source_link.py) with `--online` as shown above.
@@ -64,12 +64,12 @@ The [installation checks](../eng/verify_usage.py) verify both online index URLs 
 After publication, get the nupkg from [GitHub Releases](https://github.com/Immutive/Immutive/releases). Compare its digest with the entry for that file in the release notes.
 
 ```sh
-sha256sum Immutive.StructuralView.1.1.0.nupkg
+sha256sum Immutive.StructuralView.1.2.0.nupkg
 ```
 
 The SHA-256 in the release notes applies to the original GitHub download. NuGet.org adds a repository signature when it publishes a package, so the complete file hash changes. For packages available on NuGet.org, [verify the signature and compare the contents](../eng/README.md#publish-an-existing-release-to-nugetorg). Every file except `.signature.p7s` must match the GitHub download.
 
-In PowerShell, use `Get-FileHash Immutive.StructuralView.1.1.0.nupkg -Algorithm SHA256`. Compare only with the v1.1.0 release notes.
+In PowerShell, use `Get-FileHash Immutive.StructuralView.1.2.0.nupkg -Algorithm SHA256`. Compare only with the v1.2.0 release notes.
 
 ### Verify the v0.2.0 baseline
 

@@ -12,4 +12,4 @@ Immutive.Invariants is included. Use `[GenerateInvariantFactory]` and `[Invarian
 
 Select the first nonblank entry in the neutral .resx in field, model, shared order. Translate that key in every language. ResourceManager searches parent cultures and the default resources for that key only. Call `issue.GetMessage(culture)` to display the result. For required and range checks on models with a generated factory, a missing or malformed template falls back to the same violation code as standalone construction.
 
-[Quality report for 1.1.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Validation-1.1.0)
+[Quality report for 1.2.0](https://immutive.github.io/Immutive/reports/#Immutive.StructuralView.Validation-1.2.0)

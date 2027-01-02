@@ -18,4 +18,4 @@ Blazor でモデルを編集し、保存を拒否されたときも下書きを�
 
 行の移動や絞り込みの後も、変更確認やエラーから元の親行の項目へ移動できます。読み取り専用の項目にもフォーカスできます。無効な項目は変更確認に表示しますが、移動はできません。非表示の項目や削除した行にはセルへのリンクを表示しません。
 
-[1.1.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.Blazor-1.1.0)
+[1.2.0 の品質報告](https://immutive.github.io/Immutive/ja/reports/#Immutive.StructuralView.Blazor-1.2.0)
