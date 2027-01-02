@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Track statistics for a moving window · RollingStatistics · Immutive</title>
+<link rel="stylesheet" href="../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">RollingStatistics</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../StructuralView/">StructuralView</a><a href="../../Invariants/">Invariants</a><a href="../../ValueCollections/">ValueCollections</a><a href="../../Immutability/">Immutability</a><a href="../../Purity/">Purity</a><a href="../../Interning/next/">Interning</a><a href="../../Memoization/next/">Memoization</a><a href="../../Optimize/next/">Optimize</a><a href="../../RollingStatistics/next/">RollingStatistics</a><a href="../../SemanticCollections/next/">SemanticCollections</a><a href="../../StateMachines/next/">StateMachines</a></div></details><a href="../../#libraries">Compare libraries</a><a href="#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../RollingStatistics/" data-route="">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../RollingStatistics/next/ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">Development build (main). Features may differ from released versions.</div><script defer src="../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides, apps and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="RollingStatistics"><details open>
+<summary>RollingStatistics guides</summary><a href="./" aria-current="page">Get started</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/RollingStatistics/README.md">View source<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../#development">Libraries in development</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">Development (main)</span> Immutive.RollingStatistics</div>
+<h1 id="title">Track statistics for a moving window</h1>
+<p>Use <code>DoubleWindow</code> for binary64 measurements or <code>Int32Window</code> for counts in whole units. Each <code>Push</code> returns a value snapshot of the latest samples. When old readings expire, they leave no accumulated rounding error. This is a .NET 10 preview with no additional package dependencies.</p>
+<h2 id="install">Install</h2>
+<p>Save <code>Immutive.RollingStatistics.1.0.0-alpha.1.nupkg</code> from the <a href="https://github.com/Immutive/Immutive/releases/tag/rollingstatistics/v1.0.0-alpha.1">GitHub Release</a> in <code>./packages</code>. From a .NET 10 project using the .NET 10 SDK, run</p>
+<pre tabindex="0"><code>dotnet package add Immutive.RollingStatistics --version 1.0.0-alpha.1 --source ./packages</code></pre>
+<h2 id="track-one-stream">Track one stream</h2>
+<p>The first window ends with two identical readings. The second ends with 2, 3 and 4.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">RollingStatistics</span>;
+
+<span class="k">var</span> readings = <span class="k">new</span> <span class="nf">DoubleWindow</span>(<span class="m">2</span>);
+readings.<span class="nf">Push</span>(<span class="m">0</span>.<span class="m">1</span>);
+readings.<span class="nf">Push</span>(<span class="m">0</span>.<span class="m">2</span>);
+<span class="k">var</span> stable = readings.<span class="nf">Push</span>(<span class="m">0</span>.<span class="m">2</span>);
+if (stable.<span class="nf">Mean</span> != <span class="m">0</span>.<span class="m">2</span> || stable.<span class="nf">SampleVariance</span> != <span class="m">0</span>)
+    throw <span class="k">new</span> <span class="nf">InvalidOperationException</span>();
+
+<span class="k">var</span> counts = <span class="k">new</span> <span class="nf">Int32Window</span>(<span class="m">3</span>);
+counts.<span class="nf">Push</span>(<span class="m">1</span>);
+counts.<span class="nf">Push</span>(<span class="m">2</span>);
+counts.<span class="nf">Push</span>(<span class="m">3</span>);
+<span class="k">var</span> latest = counts.<span class="nf">Push</span>(<span class="m">4</span>);
+if (latest != <span class="k">new</span> <span class="nf">WindowStatistics</span>(<span class="m">3</span>, <span class="m">3</span>, <span class="m">1</span>, <span class="m">2</span>, <span class="m">4</span>))
+    throw <span class="k">new</span> <span class="nf">InvalidOperationException</span>();</code></pre>
+<p>Create a separate window for each ordered stream. The window is mutable. Synchronize all access if sharing one instance. To start over, construct a new window.</p>
+<h2 id="numeric-contract">Numeric contract</h2>
+<ul><li><code>Capacity</code> must be 2 through 65,536 inclusive. Other values throw <code>ArgumentOutOfRangeException</code>. <code>Count</code> starts at zero. Each push adds one observation and discards the oldest if full. A previous snapshot never changes.</li><li>The mean and extrema use all samples present. Sample variance divides by <code>Count - 1</code> and is NaN for one sample. Both APIs return binary64 statistics. Use whole <code>int</code> inputs for the integer window. Use <code>checked((int)sample)</code> to reject an out-of-range <code>long</code> before the call. An unchecked conversion can already have lost data.</li><li>For finite inputs the implementation keeps exact sums and sums of squares, then rounds to nearest with ties to even. Tiny results can round to zero. An overflowing variance becomes positive infinity. Signed zeros compare equal. NaN payloads and zero signs are unspecified.</li><li>NaN occupies one slot and makes all four statistics NaN. Otherwise, infinities participate in the extrema and make the variance NaN. The mean takes the sign of the infinity unless both signs occur, when it is NaN. All effects end on eviction.</li><li>Use identical binary64 inputs when comparing environments. Conversions to and from <code>decimal</code> can differ between runtime versions. Changing a running average can change displayed digits at rounding boundaries. Check downstream rounding, missing-sample rules and warm-up behavior before migrating.</li></ul>
+<h2 id="cost-and-optional-history">Cost and optional history</h2>
+<p>Each update recomputes at most 16 extrema inputs and one path through a tree. Moment arithmetic has fixed size for this domain. Space is linear in capacity. Normal updates require no managed heap allocation after initialization. Scheduling and garbage collection can still affect latency. If you only read an occasional average, computing four statistics on every push can cost more.</p>
+<p>Keep <code>WindowStatistics</code> values to retain results. To replay a window, keep the samples in order as well. If you already use ValueCollections, you can store the input ring in a persistent <code>ValueListBuilder<wbr>&lt;T&gt;</code>, replace the current slot and save <code>ToValueList()</code> together with the cursor and count at checkpoints. With <code>ValueList<wbr>&lt;T&gt;.SetItem</code> retain the returned list. Saving a version on every sample adds work and memory.</p>
+<h2 id="verify">Verify</h2>
+<p>In the product source directory with Python 3 and the SDK in <code>global.json</code>, run the package, example and numeric checks together.</p>
+<pre tabindex="0"><code>python3 -B eng/ci.py</code></pre>
+<p><a href="https://github.com/Immutive/Immutive/issues/546">Verification scope and measurements</a> · <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/RollingStatistics/LICENSE">MIT</a></p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>Review examples and checks in the source revision used for this guide.</p><p>Behavior and measurements can change during development.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/RollingStatistics">Source for this revision</a></nav></section>
+</article>
+<nav class="toc" aria-label="Contents"><strong>On this page</strong>
+<a href="#install">Install</a><a href="#track-one-stream">Track one stream</a><a href="#numeric-contract">Numeric contract</a><a href="#cost-and-optional-history">Cost and optional history</a><a href="#verify">Verify</a></nav></main>
+<footer class="wrap"><span><a href="../../">Immutive</a> / RollingStatistics</span><a href="../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

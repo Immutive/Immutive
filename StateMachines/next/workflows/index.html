@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Examples · StateMachines · Immutive</title>
+<link rel="stylesheet" href="../../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">StateMachines</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../../StructuralView/">StructuralView</a><a href="../../../Invariants/">Invariants</a><a href="../../../ValueCollections/">ValueCollections</a><a href="../../../Immutability/">Immutability</a><a href="../../../Purity/">Purity</a><a href="../../../Interning/next/">Interning</a><a href="../../../Memoization/next/">Memoization</a><a href="../../../Optimize/next/">Optimize</a><a href="../../../RollingStatistics/next/">RollingStatistics</a><a href="../../../SemanticCollections/next/">SemanticCollections</a><a href="../../../StateMachines/next/">StateMachines</a></div></details><a href="../../../#libraries">Compare libraries</a><a href="../#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../../StateMachines/" data-route="workflows/">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../../StateMachines/next/ja/workflows/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">Development build (main). Features may differ from released versions.</div><script defer src="../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides, apps and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="StateMachines"><details open>
+<summary>StateMachines guides</summary><a href="../">Get started</a><a href="../api/">API</a><a href="../performance/">Performance</a><a href="../workflows/" aria-current="page">Examples</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Workflows/README.md">View source<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../../#development">Libraries in development</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">Development (main)</span> Immutive.StateMachines</div>
+<h1 id="title">Examples</h1>
+<p><a href="../">Library guide</a></p>
+<p>Edit a plan, simulate an actuator, aggregate readings or publish a report. Each command publishes a CSV and records the accepted change. A rejected change leaves the previous version intact.</p>
+<h2 id="run">Run</h2>
+<p>From <code>products/StateMachines</code>, use the .NET 10 SDK and the local package produced by the <a href="../">library build</a>. With only the nupkg, follow the <a href="../#run-and-install">extraction and restore steps</a>, then add <code>--no-restore</code> to each <code>dotnet run</code> in the extracted folder. Use a fresh output folder for each example. The examples below use a POSIX shell and unused output folders. The four commands share <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Workflows/Program.cs">the console host</a>. Each has its own C# model, rule and output.</p>
+<h3 id="edit-a-grid">Edit a grid</h3>
+<p><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Workflows/Grid.cs">Grid.cs</a> selects a job by team and job ID. Job 1 exists in both teams. Set team 20&#x27;s job 1 to five units, then edit team 10 in version 1.</p>
+<pre tabindex="0"><code>dotnet run -c Release --project samples/Workflows -- grid plan new 20 1 5
+dotnet run -c Release --project samples/Workflows -- grid plan 1 10 1 4
+cat plan/1.csv</code></pre>
+<pre tabindex="0"><code>team,job,units
+10,1,4
+10,2,3
+20,1,5
+20,2,2</code></pre>
+<p>Each team allows 10 units. The plan allows 14 in total. Raising the first row to 5 at version 2 fails because the total would be 15. Retry at version 2 with 3. Only the edited path is copied. Validation and CSV export scan all rows.</p>
+<h3 id="move-an-actuator">Move an actuator</h3>
+<p><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Workflows/Device.cs">Device.cs</a> accepts a target between 0 and 100, a speed between 1 and 25 units per tick and a closed guard. From rest, request position 12 at speed 5.</p>
+<pre tabindex="0"><code>dotnet run -c Release --project samples/Workflows -- device axis new 12 5 closed
+cat axis/0.csv</code></pre>
+<pre tabindex="0"><code>tick,position
+0,0
+1,5
+2,10
+3,12</code></pre>
+<p><code>open</code> rejects motion. This is a simulator. A physical device needs independent interlocks at motion time and reliable evidence of execution.</p>
+<h3 id="import-readings">Import readings</h3>
+<p><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Workflows/Import.cs">Import.cs</a> doubles each reading and accumulates the count and sum. Supply a text file with one nonnegative 32-bit integer per line, using 1–10 ASCII digits. The cumulative sum cannot exceed 100,000,000.</p>
+<pre tabindex="0"><code>printf &#x27;2\n3\n5\n&#x27; &gt; readings.txt
+dotnet run -c Release --project samples/Workflows -- import totals new readings.txt
+cat totals/0.csv</code></pre>
+<pre tabindex="0"><code>count,scaled_sum
+3,20</code></pre>
+<p>Each page of up to 16,384 lines commits separately. A failure preserves earlier pages. Correct only uncommitted rows and repeat the file with its original numeric starting version. Accepted pages must match exactly. A separate file starts at the current version. The reader processes one page at a time. The journal retains all accepted input and loads it when reopened.</p>
+<h3 id="publish-a-report">Publish a report</h3>
+<p><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Workflows/Report.cs">Report.cs</a> takes a population ID, source revision, population size, selected count and verified count. With all 10 selected and six verified, six belong to both sets.</p>
+<pre tabindex="0"><code>dotnet run -c Release --project samples/Workflows -- report reports new 42 1 10 10 6
+cat reports/0.csv</code></pre>
+<pre tabindex="0"><code>population,revision,size,selected_and_verified
+42,1,10,6</code></pre>
+<p>The source revision must increase. With four selected and six verified, the intersection could range from zero to four. The command refuses to publish. Supply counts that establish a unique result or consult the original rows. The caller must verify that the source actually uses the same population for both counts.</p>
+<h2 id="retry-and-recovery">Retry and recovery</h2>
+<p>Use <code>new</code> once for each empty, dedicated folder. Reopen with a numeric version, including <code>0</code> after an initial rejection. The source version identifies the request and names the CSV. For example, replaying <code>grid plan 0 20 1 5</code> after the second edit returns the original receipt and keeps version 2 current. A different input for that accepted ID conflicts. Check the reported current version before making another edit.</p>
+<p>The journal and outputs require one trusted owner, stable paths and intact files. <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Workflows/Output.cs">Output.cs</a> flushes a staged file and publishes it under an unused name. Publishing the CSV is the entire effect. The receiver runs synchronously and declares no safe automatic retry. After a lost response, reopen with the same numeric version and arguments. A pending request can be confirmed from its exact published bytes under these assumptions. A missing or inconsistent receipt for a pending request, partial log or unexpected set of CSV names stops execution. Keep the folder intact and reconcile with the authoritative records. Never delete the log to retry.</p>
+<p>If publication is uncertain, the CLI stops. An operator can use the library as shown in <a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs">CheckFencedOutput</a>.</p>
+<ol><li>Open the same journal with the same model, operation and receiver. Call <code>RequestReview</code> for the pending key and version. Wait for <code>NeedsReview</code>.</li><li>Independently establish that the file was never published and that no outstanding writer or delayed request can still publish it. A missing file or an unfinished <code>.part</code> alone proves neither fact. Without evidence, keep the request pending.</li><li>Call <code>Resolve</code> with the same key and version, <code>Resolution.NotAppliedAndFenced</code> and a reference to the verified evidence. After <code>NotApplied</code>, the state is unchanged and the version has advanced. Use that new version for a new attempt. For an import, submit only the uncommitted rows after this resolution.</li></ol>
+<p>Every closed version requires its CSV unless explicitly fenced, in which case its CSV must be absent. Startup checks all CSV names, including older gaps, and compares the contents of the pending output only. This takes time and space proportional to history. A previous complete log with matching old outputs can evade the continuity check. Keep a separately protected source of freshness when rollback matters. These examples cover process interruption on a local filesystem. Physical power loss, tampering and multiple owners are outside the contract.</p>
+<h2 id="check-the-examples">Check the examples</h2>
+<p>Run this test from <code>products/StateMachines</code> in the <a href="https://github.com/Immutive/Immutive/tree/main/products/StateMachines">source checkout</a>.</p>
+<pre tabindex="0"><code>dotnet run -c Release --project tests/Workflows</code></pre>
+<p><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs">Checks.cs</a> exercises every rule with invalid and conflicting inputs, delayed and lost replies, cancellation, an independent resource, retry deadlines, external failure and manual review. A child process exits forcibly after each output is published. The test reopens the journal and also checks a truncated frame and an old prefix. The bulk test imports one million readings in 62 pages and checks the resulting sum. A second test rejects a negative reading on page two, refuses changes to page one and retries the corrected file twice. Both runs finish with exactly 16,385 readings and a scaled sum of 32,774.</p>
+
+</article>
+<nav class="toc" aria-label="Contents"><strong>On this page</strong>
+<a href="#run">Run</a><a href="#edit-a-grid">Edit a grid</a><a href="#move-an-actuator">Move an actuator</a><a href="#import-readings">Import readings</a><a href="#publish-a-report">Publish a report</a><a href="#retry-and-recovery">Retry and recovery</a><a href="#check-the-examples">Check the examples</a></nav></main>
+<footer class="wrap"><span><a href="../../../">Immutive</a> / StateMachines</span><a href="../../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

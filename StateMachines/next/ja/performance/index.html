@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>性能 · StateMachines · Immutive</title>
+<link rel="stylesheet" href="../../../../portal.css"></head><body>
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../../ja/"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">StateMachines</span>
+<nav id="primary" aria-label="メイン"><details class="switcher"><summary>製品</summary><div><a href="../../../../StructuralView/ja/">StructuralView</a><a href="../../../../Invariants/ja/">Invariants</a><a href="../../../../ValueCollections/ja/">ValueCollections</a><a href="../../../../Immutability/ja/">Immutability</a><a href="../../../../Purity/ja/">Purity</a><a href="../../../../Interning/next/ja/">Interning</a><a href="../../../../Memoization/next/ja/">Memoization</a><a href="../../../../Optimize/next/ja/">Optimize</a><a href="../../../../RollingStatistics/next/ja/">RollingStatistics</a><a href="../../../../SemanticCollections/next/ja/">SemanticCollections</a><a href="../../../../StateMachines/next/ja/">StateMachines</a></div></details><a href="../../../../ja/#libraries">製品を比較</a><a href="../#quality">品質評価</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled
+ data-root="../../../../StateMachines/" data-route="ja/performance/">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../../../StateMachines/next/performance/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">開発版（main）です。公開版と仕様が異なる場合があります。</div><script defer src="../../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">製品・ガイド・アプリ・品質評価を検索</label>
+<button type="button" aria-label="閉じる" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="例　差分、TryCreate、ValueList" maxlength="100">
+<select id="stage" aria-label="対象の版">
+<option value="all">すべての版</option>
+<option value="stable">安定版</option><option value="preview">公開プレビュー</option><option value="dev">開発版</option>
+<option value="archive">旧版（非推奨）</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>さらに表示</button></form></dialog>
+<script defer src="../../../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="StateMachines"><details open>
+<summary>StateMachines のガイド</summary><a href="../">使い始める</a><a href="../api/">API</a><a href="../performance/" aria-current="page">性能</a><a href="../workflows/">実行例</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/PERFORMANCE.ja.md">原文<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../../../ja/#development">開発中の製品</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">開発版（main）</span> Immutive.StateMachines</div>
+<h1 id="title">性能</h1>
+<p><a href="../">導入</a></p>
+<p>単純な数値更新100万件では構造体の規則が手書きの中央値に近づきました。永続化が必要な仕事では、保存回数を減らす効果が最大でした。どちらも処理内容に依存します。</p>
+<h2 id="handling-events-and-issuing-commands">イベント処理とコマンドの費用</h2>
+<p>1.0.0-rc.1 の <code>Handle</code> に100万件を1スレッドで渡しました。手書き側も排他、再入禁止、遷移元と遷移先の制約、版、拒否理由と不変配列を使います。8入力中4件受理、2件は明示的に拒否し、2件は提案後に制約で拒否します。時間は5プロセス各16組の中央値です。比は組ごとに求めた中央値です。割当は初期化込みの100万件あたりの最大値です。</p>
+<div class="table-scroll" role="region" aria-labelledby="handling-events-and-issuing-commands" tabindex="0"><table class="metrics"><thead><tr><th scope="col">各提案の件数</th><th scope="col">手書き ns/入力</th><th scope="col">Handle ns/入力</th><th scope="col">比</th><th scope="col">手書き B</th><th scope="col">Handle B</th></tr></thead><tbody><tr><th scope="row">0</th><td><span>47.48</span></td><td><span>76.35</span></td><td><span>1.61</span></td><td><span>80</span></td><td><span>112</span></td></tr><tr><th scope="row">1</th><td><span>56.14</span></td><td><span>83.88</span></td><td><span>1.50</span></td><td><span>24,000,080</span></td><td><span>24,000,112</span></td></tr></tbody></table></div>
+<p><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/rc1/samples.csv">生データ</a> と <a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/rc1/costs.csv">集計</a> は下記の <code>--measure</code> で採取する2ケースです。提案ごとに1件の値型コマンドを入れると、75万回の配列生成に双方とも24 MBを使います。初期化後の0件では入力ごとの割当がありません。汎用の判断と結果を介する差は約28～29 ns/入力でした。呼び出し側に列を安全に渡すため不変配列を選びました。競合時の待ち、外部実行、永続化を含みません。</p>
+<p><a href="https://github.com/Immutive/Immutive/tree/00a52d09fcbcc83e0ad3217f896444485f18dc5ee38d9c2b0f68e90b15835049/products/StateMachines">測定した実装</a> の配布設定で作ったパッケージを使い、<code>verify.py</code> の <code>measure</code> を実行しました。100万件の平均処理時間を80回分並べた p95（小さい順に76番目）は、0件で手書き 55.618 ns、Handle 90.070 ns、1件で 66.018 ns と 88.905 ns でした。個々のイベントの待ち時間は測っていません。</p>
+<p>状態管理をアプリが引き受ける場合も測りました。受理と拒否を混ぜた数値更新では、手書き 5.92 ns、デリゲートでの <code>Step</code> 23.10 ns、構造体の規則 6.18 ns でした（手書きはデリゲートとの組での中央値）。いずれも割当はありません。通常は読みやすい遷移を使い、排他や版を必要とせず計測でここが律速となる場合に構造体を選べます。</p>
+<h2 id="earlier-measurements">以前の測定について</h2>
+<p>以下の測定対象は <a href="https://github.com/Immutive/Immutive/tree/6635ccfe3e7297115f2c8b2afdc795281831e8cda590b5bad53a58455d0d24fd/products/StateMachines">β版の実装</a> です。その後、保存時に照合記録の大きさを調べる分岐を追加しました。大きな記録では追加の直列化が発生します。</p>
+<h2 id="in-memory-transitions">メモリ上の遷移</h2>
+<p><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/CostProfile/README.ja.md">ストリームの比較</a> では100万件の増減を100回処理します。各方式で元の状態、入力、算術オーバーフロー、更新先を検査し、毎回の状態・エラー・受理判定が一致することを確認します。<a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/profile.csv">実測値</a> は準備済み入力を1回すべて処理する時間です。ファイルの読込や数値変換は含みません。</p>
+<div class="table-scroll" role="region" aria-labelledby="in-memory-transitions" tabindex="0"><table class="metrics"><thead><tr><th scope="col">方式</th><th scope="col">p50 ms</th><th scope="col">p95 ms</th><th scope="col">p99 ms</th><th scope="col">p50 時点の百万件/秒</th><th scope="col">1回の割当バイト数の中央値</th></tr></thead><tbody><tr><th scope="row">手書き</th><td><span>3.228</span></td><td><span>5.175</span></td><td><span>6.752</span></td><td><span>309.8</span></td><td><span>0</span></td></tr><tr><th scope="row">デリゲート</th><td><span>17.297</span></td><td><span>29.624</span></td><td><span>35.215</span></td><td><span>57.8</span></td><td><span>0</span></td></tr><tr><th scope="row">構造体の規則</th><td><span>3.128</span></td><td><span>6.313</span></td><td><span>12.584</span></td><td><span>319.7</span></td><td><span>0</span></td></tr></tbody></table></div>
+<p>デリゲートの手書きに対する時間比の中央値は5.35倍です。負担が問題になるまでは単純なデリゲートを使い、必要な場合に生成器なしで型に特化できる構造体を選べます。構造体でも p99 は手書きより長く、任意の規則で同等の効率を保証できません。</p>
+<p><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/costs.csv">各80組の比較</a> は同じ検査・応答履歴・模擬受信側を使う別の手書き実装と比較します。定義と所有者の新規作成は API 259 ns、手書き131 ns。同期の依頼は448対686 ns、即時完了する非同期は329対374 ns、応答消失からの復旧は492対510 ns でした。内部の保存表現は異なります。受付や履歴管理を含み、永続化、実際の待機やネットワークは含みません。</p>
+<h2 id="history-and-io">履歴と入出力</h2>
+<ul><li>10万件の受付とメモリ上のログを保持すると GC 後に約39.8 MB でした。保持済みログからの索引再構築は追加6.52 MB、26.19 ms で、1万件では2.26 ms でした。記録サイズが一定なら全履歴の再生と保持は件数に比例します。辞書検索は平均定数時間です。</li><li><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/disk-cost.csv">単一ファイル</a> では5回の中央値で1依頼0.94 ms、128件からの再開2.64 ms でした。全記録を読みます。完全な古い版への復元は検出できません。</li><li><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/indexed-cost-summary.csv">索引版</a> は別に保護した記録と照合します。同じ SQLite 実装を使い順序を入れ替えた8組で、正常時は1件11.50 ms、手書き12.01 ms、割当はともに約9.45 KB でした。応答消失と再送では12.95対12.61 ms でした。保存の上に載る実行処理の比較です。単一ファイルとは保証が異なります。</li><li><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/group-cost-summary.csv">到着済み32件</a> の個別実行と一括実行でコミット数は64回から2回、総時間の中央値は348.77から15.30 ms、処理量は毎秒92件から2,093件になりました。一括時の依頼別待ち時間 p50/p95 は15.30/20.51 ms です。8件の末尾だけ50 ms 待つと先頭の応答は一括61.94 ms、4件ずつなら10.67 ms でした。遅延を予測できないときは所有者を分けます。<a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/GroupCost/README.ja.md">測定方法</a> と<a href="https://github.com/Immutive/Immutive/issues/459">停止の影響の比較</a>を参照してください。</li></ul>
+<p><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/evidence/indexed-summary.csv">200万件の履歴</a> に未解決1件を加え、別プロセスで再開しました。索引版の初回は357 ms、同じプロセスで開き直した7回の中央値は0.320 ms、全履歴を読むファイル版は1回27.38秒でした。索引版は最新の2行879バイトを取得し、全走査は0回でした。過去の応答は必要なときに索引から読みます。データの準備、未完了の SQLite トランザクションの復旧、外部処理の照合時間は含みません。初回は JIT などの費用を含み、ディスクキャッシュは消去していません。再開後の照合と次の依頼、古い ID の照会も検査しました。</p>
+<h2 id="reproduce">再現方法</h2>
+<p>次のコマンドは<a href="https://github.com/Immutive/Immutive/tree/main/products/StateMachines">ソースツリー</a>の <code>products/StateMachines</code> で実行します。検証用のプロジェクトとスクリプトはソースツリーにあります。</p>
+<p>Linux x64、CPU 上限4、Xeon Platinum 8573C、ローカルの overlay ファイルシステム、.NET SDK 10.0.405、ランタイム10.0.16、SQLite 3.46.1 で測定しました。ほかの負荷が少ない環境で、大規模検査用に4 GB 以上の空きを確保します。外部サービスは使いません。専用の測定では階層型コンパイルを無効にしています。キャッシュと仮想環境のスケジューリングで変動します。割当はネイティブメモリを除きます。復旧時間は履歴の準備時間を含みません。</p>
+<pre tabindex="0"><code>python3 -B verify.py --measure artifacts/measurements --output packages
+dotnet build tests/IndexedScale -c Release
+python3 -B tests/IndexedScale/measure.py tests/IndexedScale/bin/Release/net10.0/IndexedScale.dll artifacts/large</code></pre>
+<p>クリーンなソースからのパッケージ作成は復元込みで6.09秒、業務例のビルドは4.29秒でした。732バイトの C# 回帰試験の初回生成は5.07 ms、利用側の復元込みビルドは4.05秒でした。各1回の観測で、ビルドにはツール起動も含みます。製品はビルド時の生成器を同梱しません。IDE 編集時の費用は未測定です。</p>
+
+</article>
+<nav class="toc" aria-label="目次"><strong>このページの内容</strong>
+<a href="#handling-events-and-issuing-commands">イベント処理とコマンドの費用</a><a href="#earlier-measurements">以前の測定について</a><a href="#in-memory-transitions">メモリ上の遷移</a><a href="#history-and-io">履歴と入出力</a><a href="#reproduce">再現方法</a></nav></main>
+<footer class="wrap"><span><a href="../../../../ja/">Immutive</a> / StateMachines</span><a href="../../../../ja/#libraries">製品一覧</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">品質保証方針</a></footer></body></html>

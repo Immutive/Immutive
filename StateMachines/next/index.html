@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recover after a lost response · StateMachines · Immutive</title>
+<link rel="stylesheet" href="../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">StateMachines</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../StructuralView/">StructuralView</a><a href="../../Invariants/">Invariants</a><a href="../../ValueCollections/">ValueCollections</a><a href="../../Immutability/">Immutability</a><a href="../../Purity/">Purity</a><a href="../../Interning/next/">Interning</a><a href="../../Memoization/next/">Memoization</a><a href="../../Optimize/next/">Optimize</a><a href="../../RollingStatistics/next/">RollingStatistics</a><a href="../../SemanticCollections/next/">SemanticCollections</a><a href="../../StateMachines/next/">StateMachines</a></div></details><a href="../../#libraries">Compare libraries</a><a href="#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../StateMachines/" data-route="">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../StateMachines/next/ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">Development build (main). Features may differ from released versions.</div><script defer src="../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides, apps and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="StateMachines"><details open>
+<summary>StateMachines guides</summary><a href="./" aria-current="page">Get started</a><a href="./api/">API</a><a href="./performance/">Performance</a><a href="./workflows/">Examples</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/README.md">View source<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../#development">Libraries in development</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">Development (main)</span> Immutive.StateMachines</div>
+<h1 id="title">Recover after a lost response</h1>
+<p>.NET 10 · 1.0.0-rc.1 · release candidate</p>
+<p>Define transitions once in ordinary C# to handle concurrent events, issue commands and check for counterexamples.</p>
+<p><a href="./workflows/">Run four workflows</a> · <a href="./api/">API and troubleshooting</a> · <a href="#verification-and-performance">Verification and performance</a></p>
+<h2 id="keep-the-last-value-when-a-limit-is-exceeded">Keep the last value when a limit is exceeded</h2>
+<p>Send 1, 1, 0 and −1 to a counter limited to 0 through 3. The second event exceeds the limit. The third is invalid in its own right. The value stays at 3 after both. Check that notifications are issued only on reaching the limit.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Verification</span>;
+<span class="k">using</span> <span class="k">static</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Decision</span>;
+
+<span class="k">var</span> transition = <span class="k">new</span> <span class="nf">Transition</span>&lt;<span class="k">int</span>, <span class="k">int</span>, <span class="k">string</span>&gt;(
+    initial: <span class="m">2</span>,
+    decide: (count, delta) =&gt; delta switch
+    {
+        <span class="m">1</span> when count == <span class="m">2</span> =&gt; <span class="nf">Accept</span>(<span class="m">3</span>, <span class="s">&quot;Limit reached&quot;</span>),
+        <span class="m">1</span> or -<span class="m">1</span> =&gt; <span class="nf">Accept</span>(count + delta),
+        _ =&gt; <span class="nf">Reject</span>(<span class="s">&quot;Use +1 or -1.&quot;</span>)
+    },
+    isValid: count =&gt; count is &gt;= <span class="m">0</span> and &lt;= <span class="m">3</span>);
+
+<span class="k">var</span> counter = transition.<span class="nf">Start</span>();
+foreach (<span class="k">var</span> delta in <span class="k">new</span>[] { <span class="m">1</span>, <span class="m">1</span>, <span class="m">0</span>, -<span class="m">1</span> })
+{
+    <span class="k">var</span> result = counter.<span class="nf">Handle</span>(delta);
+    <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;v{result.Version} {result.State} {result.Error ?? &quot;</span><span class="nf">OK</span><span class="s">&quot;}&quot;</span>);
+    foreach (<span class="k">var</span> command in result) <span class="nf">Console</span>.<span class="nf">WriteLine</span>(command);
+}
+
+<span class="k">var</span> model = transition.<span class="nf">Explore</span>([-<span class="m">1</span>, <span class="m">0</span>, <span class="m">1</span>], maxStates: <span class="m">4</span>);
+<span class="k">var</span> check = model.<span class="nf">EveryStep</span>((before, delta, step) =&gt; before + delta == <span class="m">3</span> &amp;&amp; delta == <span class="m">1</span>
+    ? step.<span class="nf">Accepted</span> &amp;&amp; step.<span class="nf">Commands</span> is [<span class="s">&quot;Limit reached&quot;</span>]
+    : step.<span class="nf">Commands</span>.<span class="nf">IsEmpty</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(check.<span class="nf">Verdict</span>);</code></pre>
+<pre tabindex="0"><code>v1 3 OK
+Limit reached
+v1 3 Invalid target state.
+v1 3 Use +1 or -1.
+v2 2 OK
+Satisfied</code></pre>
+<p><code>Transition</code> is an immutable definition with an initial state and a pure decision. Each <code>Start()</code> creates an independent <code>StateMachine</code>. Its <code>Handle</code> returns the decision and commands together. Both the first and last events succeed, with one command and zero commands respectively. The two rejections leave the version unchanged.</p>
+<ul><li>When you can ignore rejections, use <code>foreach (var command in counter.Handle(delta))</code> directly. The caller decides when and in what order to run commands. Enumerating twice reads the same commands twice.</li><li>Read <code>counter.Current</code> once for a consistent state and version. Accepted versions give the commit order. Concurrent callers can consume results in a different order. There is no delivery queue. Discarding a result or losing the process can lose commands.</li><li>Use <code>transition.Step(state, delta)</code> to keep your own state or <code>Transition<wbr>&lt;S,E&gt;</code> if no commands are needed. <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Commands/README.md">Reports and device control</a> model pending work and delayed replies as events.</li></ul>
+<div class="table-scroll" role="region" aria-labelledby="keep-the-last-value-when-a-limit-is-exceeded" tabindex="0"><table class="facts"><thead><tr><th scope="col">Situation</th><th scope="col">Result and action</th></tr></thead><tbody><tr><th scope="row">Invalid initial state</th><td><span>The constructor throws <code>ArgumentException</code>. Check the initial value and invariant.</span></td></tr><tr><th scope="row">Invalid source</th><td><span><code>Invalid source state.</code> The original invalid value is returned. Restore a valid snapshot.</span></td></tr><tr><th scope="row">Domain rejection</th><td><span>The reason passed to <code>Reject</code> is returned. Correct the input.</span></td></tr><tr><th scope="row">Invalid proposal</th><td><span><code>Invalid target state.</code> The source is retained.</span></td></tr><tr><th scope="row">Rule returned <code>default</code></th><td><span><code>InvalidOperationException</code>. Return <code>Accept</code> or <code>Reject</code> on every path.</span></td></tr></tbody></table></div>
+<p>Omitting <code>isValid</code> disables state constraints. Use non-null types and deeply immutable states, inputs and effect descriptions. Keep decisions and predicates pure. Mutations of shared references cannot be detected automatically or undone. Exceptions propagate to the caller.</p>
+<p>The <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Constrained/README.md">bookings example</a> uses generated Invariants checks. It also checks for refusals while seats are available and for missing display updates.</p>
+<h2 id="check-a-state-machine">Check a state machine</h2>
+<p>An edit between approval and publication exposes a stale approval. The <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Verification/Program.cs">report example</a> introduces that error, finds the shortest counterexample <code>Approve → Edit → Publish</code> and replays it against both versions. Rejecting everything would satisfy the prohibition, so the example also checks that publication is possible.</p>
+<p>Here <code>EveryStep</code> checks that a notification is issued exactly once when required. Checking each issued command with <code>EveryCommand</code> alone would miss omissions. <code>model.CanReach(s =&gt; s == 0)</code> returns <code>Satisfied</code> with the shortest trace <code>[-1, -1]</code>. An undecided question at a limit returns <code>Inconclusive</code>. Your application need not call the checker.</p>
+<p>The <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Verification/Booking.cs">booking example</a> stays within capacity yet can get stuck when full. See <a href="./api/#finite-model-checking">finite model checking</a> for assumptions, trace interpretation and limits.</p>
+<h2 id="keep-redo-available-when-a-save-falls-through">Keep redo available when a save falls through</h2>
+<p>If your application already validates input, pass the accepted values directly to <code>History<wbr>&lt;T&gt;</code>. Undo the change to 12, then propose 8 from the previous value of 10.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>;
+
+<span class="k">var</span> edits = <span class="k">new</span> <span class="nf">History</span>&lt;<span class="k">int</span>&gt;(<span class="m">10</span>, capacity: <span class="m">20</span>);
+edits = edits.<span class="nf">Record</span>(<span class="m">12</span>);
+if (edits.<span class="nf">Move</span>(-<span class="m">1</span>) is { } undo) edits = undo;
+
+<span class="k">var</span> proposal = edits.<span class="nf">Record</span>(<span class="m">8</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;{edits.Current} {edits.CanRedo}&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;{proposal.Current} {proposal.CanRedo}&quot;</span>);</code></pre>
+<pre tabindex="0"><code>10 True
+8 False</code></pre>
+<p>The original history can still redo 12. Assign <code>edits = proposal</code> only after a successful save. That branch drops the path to 12. History lives in memory. The application handles persistence and reversal of external operations. See <a href="./api/#edit-history">equal values, capacity and revisions</a>.</p>
+<h2 id="run-and-install">Run and install</h2>
+<p>Download <code>Immutive.StateMachines.1.0.0-rc.1.nupkg</code> from <a href="https://github.com/Immutive/Immutive/releases/tag/statemachines/v1.0.0-rc.1">GitHub Releases</a> into an empty directory. Compare its SHA-256 with the entry in <code>release.json</code>. If you have already built the same version locally, set <code>NUGET_PACKAGES</code> to a new directory before restoring.</p>
+<p>To try the counter above in a fresh .NET 10 project, substitute the absolute download directory for <code>/path/to/packages</code>. After adding the package, replace <code>Program.cs</code> with the counter example and run <code>dotnet run --no-restore</code>. The last line should be <code>Satisfied</code>.</p>
+<pre tabindex="0"><code>dotnet new console -n CounterApp -f net10.0 --no-restore
+cd CounterApp
+dotnet add package Immutive.StateMachines --version &quot;[1.0.0-rc.1]&quot; --source /path/to/packages</code></pre>
+<p>In an existing project, run only the last line. Keep the directory available as a NuGet source for future clean restores. There are no additional NuGet dependencies. The indexed and warehouse samples and full verification require Linux with libsqlite3.so.0 (SQLite 3.37+). Square brackets pin the exact package version.</p>
+<p>In the <a href="https://github.com/Immutive/Immutive/tree/main/products/StateMachines">source checkout</a>, open <code>products/StateMachines</code> and run <code>dotnet pack src/Immutive.StateMachines -c Release</code> with .NET SDK 10.0.405 or a later patch in the 10.0.4xx feature band. The last two examples also require Linux and SQLite 3.37 or later.</p>
+<pre tabindex="0"><code>dotnet run --project samples/Counter -c Release
+dotnet run --project samples/Commands -c Release
+dotnet run --project samples/Edits -c Release
+dotnet run --project samples/Verification -c Release
+dotnet run --project samples/Operations -c Release
+dotnet run --project samples/Recovery -c Release
+dotnet run --project samples/Local -c Release
+dotnet run --project samples/Independent -c Release
+dotnet run --project samples/Indexed -c Release
+dotnet run --project samples/Group -c Release</code></pre>
+<p><code>Counter</code> prints four event results, one notification and a verdict. <code>Commands</code> exercises reporting and device control. <code>Edits</code> prints the current and proposed values with their redo flags. <code>Operations</code> exercises editing an order line, dispensing from a device, importing a batch and publishing a report. Each example checks the normal and lost-reply paths, rejection without dispatch and repeat submissions. All four use the same <code>ReconcileFromFile</code> procedure to verify an external receipt and check that the dispatch count stays at one after reopening.</p>
+<p><strong>With only the nupkg</strong>, extract it into a new writable folder. Keep <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/Directory.Build.props">Directory.Build.props</a> alongside <code>samples</code>. The archive omits feed settings. In the extracted folder, restore from the directory containing the original nupkg. Repeat the restore for each sample you use and run it with <code>--no-restore</code>.</p>
+<pre tabindex="0"><code>dotnet restore samples/Workflows --source /path/to/packages
+dotnet run -c Release --no-restore --project samples/Workflows -- grid first-plan new 20 1 5</code></pre>
+<h2 id="when-the-device-stops-responding">When the device stops responding</h2>
+<p>The device dispenses 3 of 8 units and its reply is lost. It remembers each key for 24 hours. At 23 hours we retry, at 24 or 48 we stop. No real device is involved. <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Operations/Business.cs">Device.Decide</a> checks the guard and quantity and proposes the new stock and dispense command. Include that source file in the same project to run this program.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Recovery</span>;
+<span class="k">using</span> <span class="nf">Operations</span>;
+
+<span class="k">var</span> transition = <span class="k">new</span> <span class="nf">Transition</span>&lt;<span class="nf">Device</span>.<span class="nf">Station</span>, <span class="nf">Device</span>.<span class="nf">Release</span>, <span class="nf">Device</span>.<span class="nf">Dispense</span>&gt;(
+    <span class="k">new</span>(<span class="m">8</span>), <span class="nf">Device</span>.<span class="nf">Decide</span>, s =&gt; s.<span class="nf">Stock</span> &gt;= <span class="m">0</span>);
+<span class="k">var</span> release = transition.<span class="nf">AsOperation</span>(<span class="s">&quot;release/v1&quot;</span>,
+    <span class="k">new</span> <span class="nf">Assumptions</span>(<span class="nf">TimeSpan</span>.<span class="nf">FromHours</span>(<span class="m">48</span>), <span class="nf">TimeSpan</span>.<span class="nf">Zero</span>, <span class="nf">RecoveryWithinWindow</span>: true));
+
+foreach (<span class="k">int</span> hours in <span class="k">new</span>[] { <span class="m">23</span>, <span class="m">24</span>, <span class="m">48</span> })
+{
+    <span class="k">var</span> device = <span class="k">new</span> <span class="nf">Simulator</span>();
+    <span class="k">using</span> <span class="k">var</span> journal = <span class="k">new</span> <span class="nf">OperationJournal</span>&lt;<span class="nf">Device</span>.<span class="nf">Station</span>, <span class="nf">Device</span>.<span class="nf">Release</span>, <span class="nf">Device</span>.<span class="nf">Dispense</span>&gt;(
+        <span class="s">&quot;station-1&quot;</span>, transition.<span class="nf">Initial</span>);
+    <span class="k">var</span> runner = release.<span class="nf">Bind</span>(journal, device, device);
+    <span class="k">var</span> first = await runner.<span class="nf">ExecuteAsync</span>(<span class="s">&quot;A&quot;</span>, <span class="m">0</span>, <span class="k">new</span>(<span class="m">3</span>, <span class="nf">GuardClosed</span>: true));
+    <span class="k">var</span> next = runner.<span class="nf">Execute</span>(<span class="s">&quot;B&quot;</span>, <span class="m">0</span>, <span class="k">new</span>(<span class="m">1</span>, <span class="nf">GuardClosed</span>: true));
+
+    device.<span class="nf">Hour</span> = hours;
+    <span class="k">var</span> recovered = runner.<span class="nf">Resume</span>(<span class="s">&quot;A&quot;</span>);
+    <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;{hours}h {first.Status} {next.Status} {recovered.Status} &quot;</span> +
+        $<span class="s">&quot;stock={runner.Current.State.Stock} writes={device.Writes}&quot;</span>);
+}
+
+<span class="k">sealed</span> <span class="k">class</span> <span class="nf">Simulator</span> : <span class="nf">TimeProvider</span>, <span class="nf">IReceiver</span>&lt;<span class="nf">Device</span>.<span class="nf">Dispense</span>&gt;
+{
+    <span class="k">private</span> readonly <span class="nf">Dictionary</span>&lt;<span class="nf">RequestKey</span>, <span class="k">int</span>&gt; applied = <span class="k">new</span>();
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Hour</span> { <span class="k">get</span>; set; }
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Writes</span> { <span class="k">get</span>; <span class="k">private</span> set; }
+    <span class="k">public</span> <span class="nf">ReceiverContract</span> <span class="nf">Contract</span> =&gt; <span class="k">new</span>(<span class="nf">ReplaySafety</span>.<span class="nf">Deduplicated</span>, <span class="nf">TimeSpan</span>.<span class="nf">FromHours</span>(<span class="m">24</span>));
+    <span class="k">public</span> override <span class="nf">DateTimeOffset</span> <span class="nf">GetUtcNow</span>() =&gt; <span class="nf">DateTimeOffset</span>.<span class="nf">UnixEpoch</span>.<span class="nf">AddHours</span>(<span class="nf">Hour</span>);
+
+    <span class="k">public</span> <span class="nf">EffectOutcome</span> <span class="nf">Apply</span>(<span class="nf">RequestKey</span> key, <span class="nf">Device</span>.<span class="nf">Dispense</span> effect, <span class="nf">CancellationToken</span> token)
+    {
+        if (!applied.<span class="nf">TryGetValue</span>(key, <span class="k">out</span> <span class="k">int</span> first) || <span class="nf">Hour</span> - first &gt;= <span class="m">24</span>)
+        {
+            applied[key] = <span class="nf">Hour</span>;
+            <span class="nf">Writes</span>++;
+            return <span class="nf">EffectOutcome</span>.<span class="nf">Unknown</span>;
+        }
+        return <span class="nf">EffectOutcome</span>.<span class="nf">Confirmed</span>;
+    }
+
+    <span class="k">public</span> async <span class="nf">ValueTask</span>&lt;<span class="nf">EffectOutcome</span>&gt; <span class="nf">ApplyAsync</span>(
+        <span class="nf">RequestKey</span> key, <span class="nf">Device</span>.<span class="nf">Dispense</span> effect, <span class="nf">CancellationToken</span> token)
+    {
+        await <span class="nf">Task</span>.<span class="nf">Yield</span>();
+        return <span class="nf">Apply</span>(key, effect, token);
+    }
+}</code></pre>
+<pre tabindex="0"><code>23h Uncertain Busy Completed stock=5 writes=1
+24h Uncertain Busy NeedsReview stock=8 writes=1
+48h Uncertain Busy NeedsReview stock=8 writes=1</code></pre>
+<p><code>Uncertain</code> means no conclusive reply. <code>Busy</code> means A blocked B. The 8 for <code>NeedsReview</code> is the last committed local stock. The remote quantity is unknown to the caller. The simulator exposes <code>writes</code> only for observation. Each line is an independent experiment. The example assumes zero delivery delay on a manually advanced clock. Real systems need a justified upper bound.</p>
+<h3 id="responsibilities">Responsibilities</h3>
+<ul><li>A transition used with <code>Operation</code> must issue exactly one command on acceptance. <code>Operation</code> uses the same decision for synchronous and asynchronous execution and exploration. A different count throws before recording or sending. Editing and reporting allow repeated writes with the <code>SameOutcome</code> contract. Dispensing and additive imports use <code>AtMostOnce</code> to forbid even a second identical write.</li><li>Pass a stable logical ID, source version and input to <code>Execute</code> or <code>ExecuteAsync</code>. <code>Rejected</code> creates no entry or dispatch. Acceptance records one unresolved plan per resource before sending. The journal writes synchronously. Receivers can suspend. Each call makes at most one attempt.</li><li><code>Resume</code> and <code>ResumeAsync</code> reuse the saved plan without rerunning its decision. In automatic recovery a <code>Confirmed</code> response and a successful completion append establish <code>Completed</code> and advance the current state and version. <code>Resume(&quot;A&quot;)</code> returns A&#x27;s historical receipt. After 8 → 5 → 2, A still reports 5 and <code>runner.Current.State</code> is 2.</li><li><code>Conflict</code> can indicate a version, payload, definition or contract mismatch. <code>NotFound</code> means the ID has no record. Both and <code>Busy</code> have <code>HasState</code> false. Check the authoritative log and current snapshot before interpreting a missing record.</li><li>Exceptions and cancellation propagate. A token already cancelled at entry leaves no record. After execution starts, a request can remain pending even if cancellation occurs before dispatch. After dispatch the effect may have happened. Recover the same ID from the latest log. A positive receipt wins over late cancellation. <code>NeedsReview</code> is terminal for automatic recovery and blocks new work. Reconcile externally before proceeding. The file example below demonstrates the review procedure.</li></ul>
+<h3 id="matching-assumptions-to-guarantees">Matching assumptions to guarantees</h3>
+<p><code>release.Analyze(device.Contract)</code> checks the declaration against the requirement. Let W be the maximum time to a retry decision, D the maximum time from a decision to atomic application and R the retention period starting at the first application. To cover the full window, <strong>R &gt; W + D</strong>. The key expires at equality. <code>RequiredRetention</code> gives W + D + 1 tick if representable. D includes local suspension, initial logging and network delays.</p>
+<ul><li>By default each retry is restricted to a safe interval. <code>CanReplay</code> checks elapsed time E against 0 ≤ E ≤ W and E &lt; R − D. Unknown retention or delay disables reliance on deduplication. <code>Idempotent</code> only works with <code>SameOutcome</code> when even late writes and secondary effects are harmless.</li><li><code>CoversWindow</code> is true if the entire configured window is safe for retries. <code>CompletionSupported</code> additionally assumes the host can resume, communicate reliably and persist the result within that window. <code>Bind(..., requireAutomaticCompletion: true)</code> rejects insufficient contracts before dispatch with a <code>Limitation</code> message. That would reject the 24-hour receiver here. Actual compliance and the time of recovery cannot be established from declarations alone.</li><li><code>OperationJournal</code> defaults to memory. For custom storage supply an <code>append</code> callback that atomically persists one record before returning and the entire <code>history</code> from the same starting value. Reopen the authoritative log after a write exception. <a href="https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/RestartV2">Restart tests</a> kill processes between writes. Torn media and physical power failures are outside this test.</li><li>Use one owner and one log per resource across all processes. Runners share one live journal. Never truncate history or reuse IDs. Preserve value equality of states, inputs and effects through storage. Change the definition ID for changes in rules, device identity or encoding. Resolve pending work under its original definition. History grows linearly with accepted requests.</li><li>Key and effect must be atomic on a deduplicating receiver. Hidden duplicate sends must be excluded and elapsed time must never be underestimated across restarts. A negative interval is rejected, but <code>TimeProvider.System</code> alone cannot prevent clock skew. Hardware interlocks and guard checks at the time of motion remain the receiver&#x27;s responsibility.</li><li>The default <code>transition.AsOperation(&quot;v1&quot;)</code> requires <code>AtMostOnce</code> and stops automatic replay after a lost reply. With explicit bounds, <code>LastSafeRetry</code> gives the maximum permitted elapsed time since the original intent timestamp, inclusive. A null value means review is required.</li></ul>
+<h2 id="reopen-the-file-and-resolve-an-uncertain-request">Reopen the file and resolve an uncertain request</h2>
+<p>In <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Local/Program.cs">this example</a>, a device dispenses 3 of 8 units and loses the reply. The host reopens its file, freezes retries and consults the device&#x27;s independent records before dispensing one more unit. The simulated device lives in memory.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Recovery</span>;
+<span class="k">using</span> <span class="nf">Journal</span> = <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Recovery</span>.<span class="nf">OperationJournal</span>&lt;<span class="k">int</span>, <span class="k">int</span>, <span class="k">int</span>&gt;;
+<span class="k">using</span> <span class="k">static</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Decision</span>;
+
+<span class="k">var</span> transition = <span class="k">new</span> <span class="nf">Transition</span>&lt;<span class="k">int</span>, <span class="k">int</span>, <span class="k">int</span>&gt;(<span class="m">8</span>, (stock, count) =&gt; count &gt; <span class="m">0</span>
+    ? <span class="nf">Accept</span>(stock - count, count)
+    : <span class="nf">Reject</span>(<span class="s">&quot;Use a positive quantity.&quot;</span>), stock =&gt; stock &gt;= <span class="m">0</span>);
+<span class="k">var</span> release = transition.<span class="nf">AsOperation</span>(<span class="s">&quot;release/v1&quot;</span>);
+
+<span class="k">var</span> device = <span class="k">new</span> <span class="nf">SimulatedDevice</span>();
+<span class="k">var</span> folder = <span class="nf">Directory</span>.<span class="nf">CreateTempSubdirectory</span>();
+<span class="k">var</span> path = <span class="nf">Path</span>.<span class="nf">Combine</span>(folder.<span class="nf">FullName</span>, <span class="s">&quot;station.log&quot;</span>);
+try
+{
+    <span class="k">using</span> (<span class="k">var</span> journal = <span class="nf">Journal</span>.<span class="nf">CreateFile</span>(path, <span class="s">&quot;station&quot;</span>, transition.<span class="nf">Initial</span>))
+    {
+        <span class="k">var</span> app = release.<span class="nf">Bind</span>(journal, device);
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>(app.<span class="nf">Execute</span>(<span class="s">&quot;A&quot;</span>, <span class="m">0</span>, <span class="m">3</span>).<span class="nf">Status</span>);
+    }
+
+    <span class="c">// The device has its own records and survives closing the host.</span>
+    <span class="k">using</span> (<span class="k">var</span> journal = <span class="nf">Journal</span>.<span class="nf">OpenFile</span>(path, <span class="s">&quot;station&quot;</span>, transition.<span class="nf">Initial</span>))
+    {
+        <span class="k">var</span> app = release.<span class="nf">Bind</span>(journal, device);
+        if (journal.<span class="nf">Pending</span> is not { } plan) return;
+        <span class="k">var</span> review = app.<span class="nf">RequestReview</span>(plan.<span class="nf">Key</span>, plan.<span class="nf">Version</span>);
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>(review.<span class="nf">Status</span>);
+        if (review.<span class="nf">Status</span> != <span class="nf">ExecutionStatus</span>.<span class="nf">NeedsReview</span>) return;
+        <span class="k">var</span> proof = device.<span class="nf">CheckReceipt</span>(plan.<span class="nf">Key</span>, plan.<span class="nf">Version</span>, plan.<span class="nf">Effect</span>);
+        if (proof is null) return;
+        <span class="k">var</span> result = app.<span class="nf">Resolve</span>(proof);
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;{result.Status} stock={app.Current.State}&quot;</span>);
+        if (result.<span class="nf">Status</span> != <span class="nf">ExecutionStatus</span>.<span class="nf">Completed</span>) return;
+        <span class="k">var</span> next = app.<span class="nf">Execute</span>(<span class="s">&quot;B&quot;</span>, app.<span class="nf">Current</span>.<span class="nf">Version</span>, <span class="m">1</span>);
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;{next.Status} stock={app.Current.State} writes={device.Writes}&quot;</span>);
+    }
+}
+finally
+{
+    <span class="c">// Only this demo deletes its disposable data.</span>
+    folder.<span class="nf">Delete</span>(recursive: true);
+}
+
+<span class="k">sealed</span> <span class="k">class</span> <span class="nf">SimulatedDevice</span> : <span class="nf">IReceiver</span>&lt;<span class="k">int</span>&gt;
+{
+    <span class="k">private</span> readonly <span class="nf">List</span>&lt;(<span class="nf">RequestKey</span> <span class="nf">Key</span>, <span class="k">int</span> <span class="nf">Quantity</span>)&gt; dispensed = [];
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Writes</span> =&gt; dispensed.<span class="nf">Count</span>;
+    <span class="k">public</span> <span class="nf">ReceiverContract</span> <span class="nf">Contract</span> =&gt; <span class="k">new</span>(<span class="nf">ReplaySafety</span>.<span class="nf">None</span>);
+
+    <span class="k">public</span> <span class="nf">EffectOutcome</span> <span class="nf">Apply</span>(<span class="nf">RequestKey</span> key, <span class="k">int</span> quantity, <span class="nf">CancellationToken</span> token)
+    {
+        dispensed.<span class="nf">Add</span>((key, quantity));
+        return <span class="nf">Writes</span> == <span class="m">1</span> ? <span class="nf">EffectOutcome</span>.<span class="nf">Unknown</span> : <span class="nf">EffectOutcome</span>.<span class="nf">Confirmed</span>;
+    }
+
+    <span class="c">// Each call finishes synchronously, with no delayed deliveries in this simulation.</span>
+    <span class="k">public</span> <span class="nf">ResolutionEvidence</span>? <span class="nf">CheckReceipt</span>(<span class="nf">RequestKey</span> key, <span class="k">long</span> version, <span class="k">int</span> quantity) =&gt;
+        dispensed.<span class="nf">Count</span>(row =&gt; row.<span class="nf">Key</span> == key) == <span class="m">1</span> &amp;&amp; dispensed.<span class="nf">Contains</span>((key, quantity))
+            ? <span class="k">new</span>(key, version, <span class="nf">Resolution</span>.<span class="nf">Applied</span>, <span class="s">&quot;station/receipt/&quot;</span> + key.<span class="nf">RequestId</span>)
+            : null;
+}</code></pre>
+<pre tabindex="0"><code>Uncertain
+NeedsReview
+Completed stock=5
+Completed stock=4 writes=2</code></pre>
+<ul><li>Inspect <code>journal.Pending</code> without sending anything. Call <code>RequestReview(key, version)</code> to freeze automatic retries. An expired replay can also lead to <code>NeedsReview</code>. Read the latest published state from <code>Current</code>.</li><li><code>Resolve(evidence)</code> checks the resource, request ID and source version before recording a conclusion and reference. <code>Applied</code> commits the proposal. <code>NotAppliedAndFenced</code> keeps the source and returns <code>NotApplied</code>. Both close the ID and advance the version by one. Repeating identical evidence returns the original receipt. Contradictory evidence yields <code>Conflict</code>. Look up the reference with <code>journal.FindResolution(&quot;A&quot;)</code>.</li><li>The application must authenticate the external record, match the payload and rule out harmful late arrivals. A negative result requires proof that the effect never happened and can no longer happen. An empty lookup, timeout or silence leaves the request pending. The <a href="https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Disk">multi-process test</a> records a receiver-side block on that key first.</li><li><code>CreateFile</code> only creates a new file. <code>OpenFile</code> requires the original file, matching resource, model types and assemblies, and starting value. Replacing a file after a failed open can cause duplicates. The demo alone deletes its temporary data. Keep one stable protected path per real resource and dispose after all work finishes.</li><li>Files contain plaintext. Each strict JSON record has a 16 MiB limit and a round-trip equality check before writing. Equality must capture all business-relevant data. Keep secrets out of evidence references. Every append and reopen calls <code>Flush(true)</code>. This requires a single owner honoring file exclusion, a durable directory entry and storage that honors flushes.</li><li>Partial records, checksum failures and invalid sequences stop recovery without truncation. SHA-256 cannot protect against deletion of whole trailing records, rollback or deliberate modification. A test demonstrates that a complete version 1 prefix still opens after version 2 exists. Keep the application stopped until the authoritative log is established. Physical power loss and multi-host ownership remain outside this test.</li></ul>
+<h2 id="restart-without-replaying-history">Restart without replaying history</h2>
+<p>Change a line quantity from 2 to 3 with A and back to 2 with B. A still reports order revision 5, while the latest order is revision 6. Opening the old copy with the current witness fails. Include <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Operations/Business.cs">the decision code</a> in the same project.</p>
+<p>This example uses Linux with system SQLite 3.37 or newer (<code>libsqlite3.so.0</code>). <strong>Restoring both the data and its witness together defeats rollback detection.</strong> The sample runs in a temporary directory with simulated orders.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Recovery</span>;
+<span class="k">using</span> <span class="nf">Operations</span>;
+<span class="k">using</span> <span class="nf">Journal</span> = <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Recovery</span>.<span class="nf">OperationJournal</span>&lt;<span class="nf">Operations</span>.<span class="nf">Edit</span>.<span class="nf">Order</span>, <span class="nf">Operations</span>.<span class="nf">Edit</span>.<span class="nf">Change</span>, <span class="nf">Operations</span>.<span class="nf">Edit</span>.<span class="nf">SaveOrder</span>&gt;;
+
+<span class="k">var</span> initial = <span class="k">new</span> <span class="nf">Edit</span>.<span class="nf">Order</span>(<span class="m">4</span>, <span class="m">50</span>, <span class="k">new</span>(<span class="m">5</span>, <span class="k">new</span>(<span class="m">2</span>, <span class="m">10</span>), <span class="k">new</span>(<span class="m">1</span>, <span class="m">5</span>)));
+<span class="k">var</span> edit = <span class="k">new</span> <span class="nf">Operation</span>&lt;<span class="nf">Edit</span>.<span class="nf">Order</span>, <span class="nf">Edit</span>.<span class="nf">Change</span>, <span class="nf">Edit</span>.<span class="nf">SaveOrder</span>&gt;(
+    <span class="k">new</span>(initial, <span class="nf">Edit</span>.<span class="nf">Decide</span>), <span class="s">&quot;edit/v1&quot;</span>);
+<span class="k">var</span> receiver = <span class="k">new</span> <span class="nf">OrderService</span>(initial);
+<span class="k">var</span> demo = <span class="nf">Directory</span>.<span class="nf">CreateTempSubdirectory</span>();
+<span class="k">var</span> data = <span class="nf">Path</span>.<span class="nf">Join</span>(demo.<span class="nf">FullName</span>, <span class="s">&quot;orders.db&quot;</span>);
+<span class="k">var</span> witness = <span class="nf">Path</span>.<span class="nf">Join</span>(demo.<span class="nf">FullName</span>, <span class="s">&quot;protected.db&quot;</span>);
+try
+{
+    <span class="k">using</span> (<span class="k">var</span> journal = <span class="nf">Journal</span>.<span class="nf">CreateIndexed</span>(data, witness, <span class="s">&quot;order-7&quot;</span>, initial))
+    {
+        <span class="k">var</span> app = edit.<span class="nf">Bind</span>(journal, receiver);
+        <span class="k">var</span> a = app.<span class="nf">Execute</span>(<span class="s">&quot;A&quot;</span>, <span class="m">0</span>, <span class="k">new</span>(<span class="m">4</span>, <span class="m">0</span>, <span class="m">3</span>));
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;A {a.Status} revision={a.State.Revision}&quot;</span>);
+    }
+
+    <span class="c">// Copy only a closed database. A real service protects the witness independently.</span>
+    <span class="k">var</span> old = <span class="nf">Path</span>.<span class="nf">Join</span>(demo.<span class="nf">FullName</span>, <span class="s">&quot;old.db&quot;</span>);
+    <span class="nf">File</span>.<span class="nf">Copy</span>(data, old);
+    <span class="k">using</span> (<span class="k">var</span> journal = <span class="nf">Journal</span>.<span class="nf">OpenIndexed</span>(data, witness, <span class="s">&quot;order-7&quot;</span>, initial))
+    {
+        <span class="k">var</span> app = edit.<span class="nf">Bind</span>(journal, receiver);
+        <span class="k">var</span> b = await app.<span class="nf">ExecuteAsync</span>(<span class="s">&quot;B&quot;</span>, <span class="m">1</span>, <span class="k">new</span>(<span class="m">5</span>, <span class="m">0</span>, <span class="m">2</span>));
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;B {b.Status} revision={b.State.Revision}&quot;</span>);
+    }
+
+    <span class="k">using</span> (<span class="k">var</span> journal = <span class="nf">Journal</span>.<span class="nf">OpenIndexed</span>(data, witness, <span class="s">&quot;order-7&quot;</span>, initial))
+    {
+        <span class="k">var</span> app = edit.<span class="nf">Bind</span>(journal, receiver);
+        <span class="k">var</span> historical = app.<span class="nf">Resume</span>(<span class="s">&quot;A&quot;</span>);
+        <span class="k">var</span> current = app.<span class="nf">Current</span>;
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;A receipt={historical.State.Revision} current={current.State.Revision} writes={receiver.Writes}&quot;</span>);
+        if (current.<span class="nf">Version</span> != <span class="m">2</span> || current.<span class="nf">State</span>.<span class="nf">Group</span> != initial.<span class="nf">Group</span> || current.<span class="nf">State</span>.<span class="nf">Revision</span> != <span class="m">6</span> ||
+            app.<span class="nf">Execute</span>(<span class="s">&quot;C&quot;</span>, <span class="m">0</span>, <span class="k">new</span>(<span class="m">4</span>, <span class="m">0</span>, <span class="m">1</span>)).<span class="nf">Status</span> != <span class="nf">ExecutionStatus</span>.<span class="nf">Conflict</span> || receiver.<span class="nf">Writes</span> != <span class="m">2</span>)
+            throw <span class="k">new</span> <span class="nf">InvalidOperationException</span>(<span class="s">&quot;Stale update&quot;</span>);
+    }
+
+    try
+    {
+        <span class="k">using</span> <span class="k">var</span> stale = <span class="nf">Journal</span>.<span class="nf">OpenIndexed</span>(old, witness, <span class="s">&quot;order-7&quot;</span>, initial);
+        throw <span class="k">new</span> <span class="nf">InvalidOperationException</span>(<span class="s">&quot;Accepted an old snapshot&quot;</span>);
+    }
+    catch (<span class="nf">InvalidDataException</span>) { <span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="s">&quot;Stale snapshot refused&quot;</span>); }
+}
+finally { demo.<span class="nf">Delete</span>(recursive: true); } <span class="c">// Only the demo discards its files.</span>
+
+<span class="k">sealed</span> <span class="k">class</span> <span class="nf">OrderService</span>(<span class="nf">Edit</span>.<span class="nf">Order</span> order) : <span class="nf">IReceiver</span>&lt;<span class="nf">Edit</span>.<span class="nf">SaveOrder</span>&gt;
+{
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Writes</span> { <span class="k">get</span>; <span class="k">private</span> set; }
+    <span class="k">public</span> <span class="nf">ReceiverContract</span> <span class="nf">Contract</span> =&gt; <span class="k">new</span>(<span class="nf">ReplaySafety</span>.<span class="nf">None</span>);
+    <span class="k">public</span> <span class="nf">EffectOutcome</span> <span class="nf">Apply</span>(<span class="nf">RequestKey</span> key, <span class="nf">Edit</span>.<span class="nf">SaveOrder</span> save, <span class="nf">CancellationToken</span> token)
+    {
+        if (order.<span class="nf">Revision</span> != save.<span class="nf">ExpectedRevision</span>) throw <span class="k">new</span> <span class="nf">InvalidOperationException</span>(<span class="s">&quot;Wrong revision&quot;</span>);
+        order = save.<span class="nf">Value</span>;
+        <span class="nf">Writes</span>++;
+        return <span class="nf">EffectOutcome</span>.<span class="nf">Confirmed</span>;
+    }
+}</code></pre>
+<pre tabindex="0"><code>A Completed revision=5
+B Completed revision=6
+A receipt=5 current=6 writes=2
+Stale snapshot refused</code></pre>
+<h3 id="storage-assumptions">Storage assumptions</h3>
+<ul><li>Use <code>CreateIndexed</code> only with two new files. <code>OpenIndexed</code> checks the initial state, resource and model types. One row holds the committed state and any outstanding plan, available through <code>Pending</code>. Historical results use indexed lookups by ID. Storage grows with the number of IDs.</li><li>An ordinary request commits twice. Each transaction conditionally advances the current row and the separate witness using their previous stamp. Completion inserts the receipt in the same transaction. Every admission and review gets a fresh identifier even when the business version stays the same. Equal values and forks from the same version remain distinguishable.</li><li>The witness contains the SHA-256 of the current row including its identifier. Protect the freshness of this separate file. Restoring just the primary database to a coherent old snapshot causes reopening to fail. Simultaneous rollback, hostile edits and missing or spliced historical rows are outside this guarantee. A receipt checksum is verified on lookup. On failure stop and reconcile the authoritative storage with the receiver before continuing.</li><li>Use one trusted local filesystem supporting SQLite atomic multi-file commits, DELETE journaling and FULL synchronization on both databases. WAL, shared network storage and multiple hosts are out of scope. Keep the witness outside primary backup restores. Never replace files while running or recovering, or discard SQLite recovery files.</li><li>Use one owner per resource and stable private paths without hard links or aliases. Keep both <code>.owner</code> files under exclusive ownership and never remove active locks. Data is plaintext. Lossless JSON equality and the 16 MiB limit apply to the whole current row. Async calls still write synchronously. Physical power loss remains untested.</li></ul>
+<h2 id="keep-shipping-when-one-warehouse-loses-a-reply">Keep shipping when one warehouse loses a reply</h2>
+<p>Two warehouses have separate stocks. In the <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Group/Program.cs">sample</a>, West ships order 17 and loses the reply. After reopening the files, East can ship order 18. West waits for reconciliation of order 17 without sending it again. A simulated external ledger lives in memory across the reopen.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Recovery</span>;
+<span class="k">using</span> <span class="nf">Group</span> = <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Recovery</span>.<span class="nf">IndependentGroup</span>&lt;<span class="k">int</span>, <span class="k">int</span>, <span class="k">int</span>&gt;;
+<span class="k">using</span> <span class="k">static</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>.<span class="nf">Decision</span>;
+
+<span class="k">var</span> stock = <span class="k">new</span> <span class="nf">Dictionary</span>&lt;<span class="k">string</span>, <span class="k">int</span>&gt; { [<span class="s">&quot;East&quot;</span>] = <span class="m">8</span>, [<span class="s">&quot;West&quot;</span>] = <span class="m">5</span> };
+<span class="k">var</span> release = <span class="k">new</span> <span class="nf">Operation</span>&lt;<span class="k">int</span>, <span class="k">int</span>, <span class="k">int</span>&gt;(
+    <span class="k">new</span>(<span class="m">0</span>, (s, qty) =&gt; qty &gt; <span class="m">0</span>
+        ? <span class="nf">Accept</span>(s - qty, qty)
+        : <span class="nf">Reject</span>(<span class="s">&quot;Positive quantity required&quot;</span>), s =&gt; s &gt;= <span class="m">0</span>),
+    <span class="s">&quot;release/v1&quot;</span>);
+<span class="k">var</span> warehouse = <span class="k">new</span> <span class="nf">Warehouse</span>();
+<span class="k">var</span> demo = <span class="nf">Directory</span>.<span class="nf">CreateTempSubdirectory</span>();
+<span class="k">var</span> data = <span class="nf">Path</span>.<span class="nf">Join</span>(demo.<span class="nf">FullName</span>, <span class="s">&quot;stock.db&quot;</span>);
+<span class="k">var</span> witness = <span class="nf">Path</span>.<span class="nf">Join</span>(demo.<span class="nf">FullName</span>, <span class="s">&quot;protected.db&quot;</span>);
+try
+{
+    <span class="k">using</span> (<span class="k">var</span> group = <span class="nf">Group</span>.<span class="nf">Create</span>(data, witness, stock, release, warehouse))
+    {
+        <span class="k">var</span> first = group.<span class="nf">Execute</span>(<span class="k">new</span>(<span class="s">&quot;East&quot;</span>, <span class="s">&quot;order-17&quot;</span>, <span class="m">0</span>, <span class="m">3</span>), <span class="k">new</span>(<span class="s">&quot;West&quot;</span>, <span class="s">&quot;order-17&quot;</span>, <span class="m">0</span>, <span class="m">2</span>));
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;East {first[0].Status}, West {first[1].Status}&quot;</span>);
+    }
+
+    <span class="k">using</span> (<span class="k">var</span> group = <span class="nf">Group</span>.<span class="nf">Open</span>(data, witness, stock, release, warehouse))
+    {
+        <span class="k">var</span> next = group.<span class="nf">Execute</span>(<span class="k">new</span>(<span class="s">&quot;East&quot;</span>, <span class="s">&quot;order-18&quot;</span>, <span class="m">1</span>, <span class="m">1</span>), <span class="k">new</span>(<span class="s">&quot;West&quot;</span>, <span class="s">&quot;order-18&quot;</span>, <span class="m">0</span>, <span class="m">1</span>));
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;East {next[0].Status}, West {next[1].Status}&quot;</span>);
+        <span class="k">var</span> west = group.<span class="nf">For</span>(<span class="s">&quot;West&quot;</span>);
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;West {west.Resume(&quot;</span>order-<span class="m">17</span><span class="s">&quot;).Status}&quot;</span>);
+        if (group.<span class="nf">Pending</span>(<span class="s">&quot;West&quot;</span>) is { } plan &amp;&amp;
+            warehouse.<span class="nf">Shipped</span>.<span class="nf">TryGetValue</span>(plan.<span class="nf">Key</span>, <span class="k">out</span> <span class="k">var</span> shipment) &amp;&amp; shipment.<span class="nf">Units</span> == plan.<span class="nf">Effect</span>)
+        {
+            <span class="k">var</span> result = west.<span class="nf">Resolve</span>(<span class="k">new</span>(plan.<span class="nf">Key</span>, plan.<span class="nf">Version</span>, <span class="nf">Resolution</span>.<span class="nf">Applied</span>, shipment.<span class="nf">Receipt</span>));
+            <span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;West {result.Status}, units={result.State}, calls={warehouse.Calls}&quot;</span>);
+        }
+    }
+}
+finally { demo.<span class="nf">Delete</span>(recursive: true); } <span class="c">// Only the demo discards its files.</span>
+
+<span class="k">sealed</span> <span class="k">class</span> <span class="nf">Warehouse</span> : <span class="nf">IReceiver</span>&lt;<span class="k">int</span>&gt;
+{
+    <span class="k">public</span> <span class="nf">ReceiverContract</span> <span class="nf">Contract</span> =&gt; <span class="k">new</span>(<span class="nf">ReplaySafety</span>.<span class="nf">None</span>);
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Calls</span> { <span class="k">get</span>; <span class="k">private</span> set; }
+    <span class="k">public</span> <span class="nf">Dictionary</span>&lt;<span class="nf">RequestKey</span>, (<span class="k">int</span> <span class="nf">Units</span>, <span class="k">string</span> <span class="nf">Receipt</span>)&gt; <span class="nf">Shipped</span> { <span class="k">get</span>; } = [];
+
+    <span class="k">public</span> <span class="nf">EffectOutcome</span> <span class="nf">Apply</span>(<span class="nf">RequestKey</span> key, <span class="k">int</span> units, <span class="nf">CancellationToken</span> token)
+    {
+        <span class="nf">Shipped</span>.<span class="nf">Add</span>(key, (units, $<span class="s">&quot;shipment-{++Calls}&quot;</span>));
+        return key.<span class="nf">ResourceId</span> == <span class="s">&quot;West&quot;</span> ? <span class="nf">EffectOutcome</span>.<span class="nf">Unknown</span> : <span class="nf">EffectOutcome</span>.<span class="nf">Confirmed</span>;
+    }
+}</code></pre>
+<pre tabindex="0"><code>East Completed, West Uncertain
+East Completed, West Busy
+West NeedsReview
+West Completed, units=3, calls=3</code></pre>
+<p>West has three units left after a single shipment. East sent twice. West returned <code>Busy</code> for order 18 and never admitted it. Read the new version and decide whether to submit it after reconciliation. In a service, require an authoritative shipment record matching the resource, request ID and quantity. Leave the request pending if the evidence is unavailable.</p>
+<h3 id="choosing-requests-to-group">Choosing requests to group</h3>
+<ul><li><strong>Keep requests that draw from the same stock or limit on one resource.</strong> Giving one unit two independent names allows two withdrawals. The application must establish independence, including external effects. Transfers requiring all items to succeed are out of scope.</li><li>Use two new files under the indexed storage assumptions above. Keep one owner, operation, receiver and fixed roster. <code>Open</code> checks each initial state and head, so startup cost grows with the resource count. Rolling back both files defeats detection.</li><li>Submit ready items as <code>(resource, request ID, expected version, input)</code>. IDs are local to each resource. Unknown or repeated resources throw before dispatch. Business rejections and stale versions produce individual results. Overlapping writes return <code>Busy</code> across the group.</li><li>Group execution is synchronous. One commit records all admitted plans, calls run in input order and a final commit saves the confirmed results. All results return together in input order. One slow call delays the first result. Include persistence and time spent on earlier calls in bound D.</li><li>An unknown response allows later calls to proceed. A receiver exception stops dispatch, saves earlier confirmations and propagates. The remaining admitted items stay pending, including unsent work. If the receiver contract changes, even a <code>Conflict</code> can have a saved plan. After a persistence error dispose and reopen the entire pair and inspect <code>Pending</code> and <code>Current</code> for each resource.</li><li>A repeated pending submission in a group only returns its status. Use individual <code>For(id).Resume</code> or <code>ResumeAsync</code> to evaluate retry safety. Use <code>RequestReview</code> to stop retries and <code>Resolve</code> with independent evidence.</li></ul>
+<p><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines/samples/Independent/Program.cs">Two independent counters</a> use separate journals and <code>Task.WhenEach</code> to consume results in completion order. East can commit twice while West stalls. The default <code>ApplyAsync</code> calls synchronous <code>Apply</code> inline. Implement asynchronous I/O for real waits and bound concurrency. A <code>CancellationTokenSource</code> deadline requests cooperative cancellation. The device may continue running and the effect may already have occurred.</p>
+<h2 id="reproducing-a-counterexample-as-a-test">Reproducing a counterexample as a test</h2>
+<p><code>Immutive.StateMachines.Testing.ReplayExplorer.Explore</code> runs shorter sequences first, given the operation, the declared contract and the simulated actual behavior. It reloads the journal between attempts and probes whether B is blocked. See the <a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Integration/Search.cs">search</a> and the <a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Generated/ReplayRegression.cs">generated regression</a>.</p>
+<ul><li>At most three attempts with nondecreasing times from 0, 23, 24 and 48 hours exercise request loss, reply loss and confirmation. With truthful 24-hour retention, 111 traces yield 17 completions, 60 reviews and 34 unresolved traces. With 72 hours, 147 traces yield 49 completions and 98 unresolved traces. Early stops prune the tree. Counts are not probabilities.</li><li>Claiming 72 hours of retention with an actual 24 hours yields a shortest two-call violation in this set. Lose a reply after applying the effect and retry at 24 hours. Compile the output of <code>GenerateRegression</code> to show how correcting the declaration prevents the duplicate for both dispensing and additive imports.</li><li>Exploration models immediate arrivals for the selected input and times. <code>WithinBounds</code> applies only to that set. An exhausted budget returns <code>BudgetExceeded</code> and an inapplicable input returns <code>RejectedInput</code>. A separate counterexample has identical revisions and summary counts, yet the number of paid and shipped items can be 2 or 0 if the populations differ. Aggregate counts alone cannot establish shared identity.</li></ul>
+<h2 id="repeating-short-transitions">Repeating short transitions</h2>
+<p>If measurements show that call overhead matters, put the decision in a small value type. <code>Step</code> applies the same checks. No initial value is retained, so the first value is checked on the first call.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StateMachines</span>;
+
+<span class="k">var</span> rule = <span class="k">new</span> <span class="nf">CounterRule</span>();
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(rule.<span class="nf">Step</span>(<span class="m">2</span>, <span class="m">1</span>).<span class="nf">State</span>);
+
+readonly struct <span class="nf">CounterRule</span> : <span class="nf">ITransitionRule</span>&lt;<span class="k">int</span>, <span class="k">int</span>&gt;
+{
+    <span class="k">public</span> <span class="k">bool</span> <span class="nf">IsValid</span>(<span class="k">int</span> count) =&gt; count is &gt;= <span class="m">0</span> and &lt;= <span class="m">3</span>;
+    <span class="k">public</span> <span class="nf">Decision</span>&lt;<span class="k">int</span>&gt; <span class="nf">Decide</span>(<span class="k">int</span> count, <span class="k">int</span> delta) =&gt; delta is -<span class="m">1</span> or <span class="m">1</span>
+        ? <span class="nf">Decision</span>.<span class="nf">Accept</span>(count + delta)
+        : <span class="nf">Decision</span>.<span class="nf">Reject</span>(<span class="s">&quot;Use +1 or -1.&quot;</span>);
+}</code></pre>
+<pre tabindex="0"><code>3</code></pre>
+<h2 id="verification-and-performance">Verification and performance</h2>
+<p>Run these commands in the checkout&#x27;s <code>products/StateMachines</code> directory, which contains <a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/verify.py">verify.py</a> and its test data. Use the SDK above and Python 3.10+ to verify a source build, verify the local package or measure again. The optional fourth command requires Z3 and an Immutive checkout for the analyzers.</p>
+<pre tabindex="0"><code>python3 -B verify.py
+python3 -B verify.py --package packages/Immutive.StateMachines.1.0.0-rc.1.nupkg
+python3 -B verify.py --measure artifacts/measurements
+python3 -B verify.py --z3 z3 --repo /path/to/Immutive</code></pre>
+<p>The verifier restores the package into new projects, compares the loaded DLL, checks the bilingual examples and type errors, exercises recovery and cancellation, and runs the generated regression test. Linux runs all seven programs shown here and the SQLite failure tests.</p>
+<ul><li><a href="https://github.com/Immutive/Immutive/tree/main/products/StateMachines/tests/Upgrade">Upgrade checks</a> read two confirmed requests and one lost reply from an older file, distinguishing historical receipts from the latest state. Pack a trusted copy of the <a href="https://github.com/Immutive/Immutive/tree/36fef220bc986afcd274f8f60bd410b9677cb7a570a7b6a339c50de3b1a60773/products/StateMachines">beta source</a> separately and run <code>python3 -B verify.py --upgrade-from /path/to/Immutive.StateMachines.0.1.0-beta.1.nupkg</code> to write with the beta, then read with the migrated, rebuilt app. You can also use a 0.1.0-rc.3 or 0.1.0-rc.4 package as the source. Swapping DLLs is unsupported. Linux also checks indexed storage. Review the <a href="./api/">upgrade requirements</a> before deploying.</li><li><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Workflows/Checks.cs">Workflow checks</a> kill a child process after publication in each of the four domains and recover using the receipt for that request. Physical devices and power loss remain untested.</li><li><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/tests/Assumptions/README.md">Admission and replay</a> compare the implementation with independent models across 10,000 command sequences and 1,008 timing cases. <a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Proof/README.md">Z3 checks</a> cover a mathematical model of delivery order and delay and compare 504 runtime decisions.</li><li><a href="https://github.com/Immutive/Immutive/blob/main/products/StateMachines/analysis/Static/README.md">Compile-time checks</a> use Immutability and Purity to detect mutable references and clock reads. Purity of the typed decisions from an external assembly remains unverified. Code generation is limited to regression tests for observed counterexamples.</li><li><a href="./performance/">Performance and trade-offs</a> compares equivalent handwritten checks, storage choices and limits of the measurements.</li></ul>
+<p>This development build targets single-owner .NET 10 applications. Distributed consensus, atomicity across multiple effects, automatic journal pruning and automatic storage migration are outside its scope. Resolve outstanding requests with their original version and test migration before upgrading, including to a stable release.</p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>Review examples and checks in the source revision used for this guide.</p><p>Behavior and measurements can change during development.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StateMachines">Source for this revision</a></nav></section>
+</article>
+<nav class="toc" aria-label="Contents"><strong>On this page</strong>
+<a href="#keep-the-last-value-when-a-limit-is-exceeded">Keep the last value when a limit is exceeded</a><a href="#check-a-state-machine">Check a state machine</a><a href="#keep-redo-available-when-a-save-falls-through">Keep redo available when a save falls through</a><a href="#run-and-install">Run and install</a><a href="#when-the-device-stops-responding">When the device stops responding</a><a href="#responsibilities">Responsibilities</a><a href="#matching-assumptions-to-guarantees">Matching assumptions to guarantees</a><a href="#reopen-the-file-and-resolve-an-uncertain-request">Reopen the file and resolve an uncertain request</a><a href="#restart-without-replaying-history">Restart without replaying history</a><a href="#storage-assumptions">Storage assumptions</a><a href="#keep-shipping-when-one-warehouse-loses-a-reply">Keep shipping when one warehouse loses a reply</a><a href="#choosing-requests-to-group">Choosing requests to group</a><a href="#reproducing-a-counterexample-as-a-test">Reproducing a counterexample as a test</a><a href="#repeating-short-transitions">Repeating short transitions</a><a href="#verification-and-performance">Verification and performance</a></nav></main>
+<footer class="wrap"><span><a href="../../">Immutive</a> / StateMachines</span><a href="../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

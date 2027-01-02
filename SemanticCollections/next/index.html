@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Find a range in a sorted sequence · SemanticCollections · Immutive</title>
+<link rel="stylesheet" href="../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">SemanticCollections</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../StructuralView/">StructuralView</a><a href="../../Invariants/">Invariants</a><a href="../../ValueCollections/">ValueCollections</a><a href="../../Immutability/">Immutability</a><a href="../../Purity/">Purity</a><a href="../../Interning/next/">Interning</a><a href="../../Memoization/next/">Memoization</a><a href="../../Optimize/next/">Optimize</a><a href="../../RollingStatistics/next/">RollingStatistics</a><a href="../../SemanticCollections/next/">SemanticCollections</a><a href="../../StateMachines/next/">StateMachines</a></div></details><a href="../../#libraries">Compare libraries</a><a href="#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../SemanticCollections/" data-route="">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../SemanticCollections/next/ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">Development build (main). Features may differ from released versions.</div><script defer src="../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides, apps and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="SemanticCollections"><details open>
+<summary>SemanticCollections guides</summary><a href="./" aria-current="page">Get started</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/README.md">View source<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../#development">Libraries in development</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">Development (main)</span> Immutive.SemanticCollections</div>
+<h1 id="title">Find a range in a sorted sequence</h1>
+<p>Search a sorted sequence after a correction and count all ties at both ends of a range.</p>
+<h2 id="query-times-and-scores-with-the-same-function">Query times and scores with the same function</h2>
+<p>Moving frame 4 (zero-based) from 1 to 1.125 seconds changes the first frame at or after 1.0625 seconds from 5 to 4. Scores are in descending order and both people who scored 60 count.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Collections</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">SemanticCollections</span>;
+
+<span class="k">var</span> frames = <span class="nf">SteppedSequence</span>.<span class="nf">Create</span>(start: <span class="m">0</span>, step: <span class="m">0</span>.<span class="m">25</span>, count: <span class="m">9</span>);
+<span class="k">var</span> corrected = frames.<span class="nf">WithValue</span>(<span class="m">4</span>, <span class="m">1</span>.<span class="m">125</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(frames.<span class="nf">LowerBound</span>(<span class="m">1</span>.<span class="m">0625</span>));    <span class="c">// 5</span>
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(corrected.<span class="nf">LowerBound</span>(<span class="m">1</span>.<span class="m">0625</span>)); <span class="c">// 4</span>
+
+<span class="k">var</span> scores = <span class="nf">StoredSequence</span>.<span class="nf">Copy</span>([<span class="m">90</span>, <span class="m">72</span>, <span class="m">60</span>, <span class="m">60</span>, <span class="m">45</span>],
+    descending: true, allowDuplicates: true);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">CountInRange</span>(scores, <span class="m">60</span>, <span class="m">72</span>));      <span class="c">// 3</span>
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">CountInRange</span>(corrected, <span class="m">1</span>, <span class="m">1</span>.<span class="m">0625</span>)); <span class="c">// 0</span>
+
+<span class="k">static</span> <span class="k">int</span> <span class="nf">CountInRange</span>&lt;<span class="nf">T</span>&gt;(<span class="nf">ISortedSequence</span>&lt;<span class="nf">T</span>&gt; source, <span class="nf">T</span> a, <span class="nf">T</span> b)
+{
+    if (source.<span class="nf">OrderingComparer</span>.<span class="nf">Compare</span>(a, b) &gt; <span class="m">0</span>) (a, b) = (b, a);
+    return source.<span class="nf">UpperBound</span>(b) - source.<span class="nf">LowerBound</span>(a);
+}</code></pre>
+<p>In either direction, <code>LowerBound</code> counts elements before the key and <code>UpperBound</code> also counts ties. Both follow the sequence&#x27;s comparer. A position of <code>Count</code> is past the end. The function orders the endpoints before subtracting the two bounds.</p>
+<h2 id="recover-from-an-invalid-edit">Recover from an invalid edit</h2>
+<p>Continue the example by changing 72 to 95. The edit exceeds the first score of 90, so it fails and you can retry from the original sequence.</p>
+<pre tabindex="0"><code>try
+{
+    _ = scores.<span class="nf">WithValue</span>(<span class="m">1</span>, <span class="m">95</span>);
+}
+catch (<span class="nf">ArgumentException</span>)
+{
+    <span class="k">var</span> revised = scores.<span class="nf">WithValue</span>(<span class="m">1</span>, <span class="m">75</span>);
+    <span class="nf">Console</span>.<span class="nf">WriteLine</span>((scores[<span class="m">1</span>], revised[<span class="m">1</span>])); <span class="c">// (72, 75)</span>
+}</code></pre>
+<p><code>WithValue</code> enforces order and the duplicate policy and always returns a <code>StoredSequence</code>. You cannot access <code>Step</code> after correcting a generated sequence. Use the returned sequence for subsequent searches.</p>
+<h3 id="catch-a-lost-correction-at-build-time">Catch a lost correction at build time</h3>
+<p>Calling <code>frames.WithValue(4, 1.125);</code> on its own leaves the search on the original sequence at 5. Keep the result in <code>corrected</code> and search it to get 4.</p>
+<p>The <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/sample/.editorconfig">sample .editorconfig</a> adds this method&#x27;s signature to the SDK&#x27;s CA1806 rule. To opt in, add these settings to your application&#x27;s <code>.editorconfig</code>. Choose the file scope carefully because the warning also applies to the rule&#x27;s built-in checks.</p>
+<pre tabindex="0"><code>[*.cs]
+dotnet_diagnostic.CA1806.severity = warning
+dotnet_code_quality.CA1806.additional_use_results_methods = M:Immutive.SemanticCollections.SortedSequence.WithValue(System.Int32,System.Double)</code></pre>
+<p>Run <code>dotnet build sample -p:DefineConstants=IGNORED_UPDATE</code> here to see CA1806 on the discarded correction.</p>
+<p>SDKs 10.0.405 and 11.0.101 miss discarded results in <code>frames?.WithValue(4, 1.125);</code>. For nullable inputs, keep the result and check for null before searching. Use <code>_ =</code> for an intentional discard, as in the exception check above.</p>
+<h2 id="choose-a-project-reference">Choose a project reference</h2>
+<ul><li><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/src/Immutive.Collections.Abstractions/Immutive.Collections.Abstractions.csproj">Immutive.Collections.Abstractions</a> defines the .NET Standard 2.0 contracts. The <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/sample/Queries/Search.cs">query assembly</a> references only this project. <code>ISortedSequence<wbr>&lt;T&gt;</code> supports reading, ordering and boundary searches. <code>ISteppedSequence</code> also describes the generation rule for finite doubles.</li><li><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/src/Immutive.SemanticCollections/Immutive.SemanticCollections.csproj">Immutive.SemanticCollections</a> constructs and updates sequences on .NET 10 and 11. It references the contracts. For the examples above, reference this project and enable the standard implicit usings.</li><li>Both are development projects for use from source. If you used Axes, update the project reference and namespace. Replace OrderedAxis, UniformAxis and SampledAxis with SortedSequence, SteppedSequence and StoredSequence respectively.</li></ul>
+<h2 id="create-a-sequence">Create a sequence</h2>
+<ul><li><code>SteppedSequence.Create</code> generates each value with <code>Math.FusedMultiplyAdd(step, i, start)</code>. Negative steps give descending order. Zero steps, negative counts, nonfinite values and ties after rounding are rejected. Rounding can change adjacent differences. Regenerating a slice from its first value can shift subsequent values. Read them by index.</li><li><code>StoredSequence.Copy</code> copies the input and validates the requested order without sorting or approximation. The default is strictly ascending. Avoid concurrent writes during the copy.</li><li>Both implementations support empty sequences. Elements and search keys must be finite doubles. Signed zeros compare equal. For <code>SortedSequence.Range(low, high)</code> <strong>pass the smaller numeric endpoint first even in descending order</strong>. It returns the starting position and count in the original order, including both endpoints. An empty match has count zero.</li></ul>
+<h2 id="trust-and-limitations">Trust and limitations</h2>
+<p>Implementers must keep contents, enumeration order and comparisons stable and document the supported key domain. An external implementation can declare an interface without enforcing order or ownership. For untrusted doubles, copy and validate the data when the input is stable. Callers manage units and alignment with other data.</p>
+<p>Elements that tie under the ordering comparer can have different values. For content equality and hashing, see the <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/ValueCollections/README.md">ValueCollections contracts</a>. Neither project depends on ValueCollections.</p>
+<h2 id="verification-and-costs">Verification and costs</h2>
+<p>With SDK 11 and the .NET 10 and 11 runtimes, run <code>python3 eng/ci.py</code> here. It runs the <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/sample/Program.cs">example</a> and <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/tests/Program.cs">checks against linear searches</a> on both runtimes.</p>
+<p>A generated sequence uses constant storage. Construction scans all points if the formula alone cannot rule out ties after rounding. Searches check the estimated boundary and fall back to binary search. Stored values use binary search. <code>Slice</code> retains the original formula and offset or the entire backing array. <code>ToArray()</code> and <code>WithValue</code> allocate an array proportional to the length, which can fail for very large sequences. Check costs separately for external implementations.</p>
+<p><a href="https://github.com/Immutive/Immutive/issues/270">Generation and correction study</a> · <a href="https://github.com/Immutive/Immutive/issues/618">Contract separation study and limitations</a></p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>Review examples and checks in the source revision used for this guide.</p><p>Behavior and measurements can change during development.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections">Source for this revision</a></nav></section>
+</article>
+<nav class="toc" aria-label="Contents"><strong>On this page</strong>
+<a href="#query-times-and-scores-with-the-same-function">Query times and scores with the same function</a><a href="#recover-from-an-invalid-edit">Recover from an invalid edit</a><a href="#catch-a-lost-correction-at-build-time">Catch a lost correction at build time</a><a href="#choose-a-project-reference">Choose a project reference</a><a href="#create-a-sequence">Create a sequence</a><a href="#trust-and-limitations">Trust and limitations</a><a href="#verification-and-costs">Verification and costs</a></nav></main>
+<footer class="wrap"><span><a href="../../">Immutive</a> / SemanticCollections</span><a href="../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

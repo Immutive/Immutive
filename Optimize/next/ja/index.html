@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>不変リストを編集した後も合計を再利用する · Optimize · Immutive</title>
+<link rel="stylesheet" href="../../../portal.css"></head><body>
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../ja/"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Optimize</span>
+<nav id="primary" aria-label="メイン"><details class="switcher"><summary>製品</summary><div><a href="../../../StructuralView/ja/">StructuralView</a><a href="../../../Invariants/ja/">Invariants</a><a href="../../../ValueCollections/ja/">ValueCollections</a><a href="../../../Immutability/ja/">Immutability</a><a href="../../../Purity/ja/">Purity</a><a href="../../../Interning/next/ja/">Interning</a><a href="../../../Memoization/next/ja/">Memoization</a><a href="../../../Optimize/next/ja/">Optimize</a><a href="../../../RollingStatistics/next/ja/">RollingStatistics</a><a href="../../../SemanticCollections/next/ja/">SemanticCollections</a><a href="../../../StateMachines/next/ja/">StateMachines</a></div></details><a href="../../../ja/#libraries">製品を比較</a><a href="#quality">品質評価</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled
+ data-root="../../../Optimize/" data-route="ja/">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../../Optimize/next/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">開発版（main）です。公開版と仕様が異なる場合があります。</div><script defer src="../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">製品・ガイド・アプリ・品質評価を検索</label>
+<button type="button" aria-label="閉じる" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="例　差分、TryCreate、ValueList" maxlength="100">
+<select id="stage" aria-label="対象の版">
+<option value="all">すべての版</option>
+<option value="stable">安定版</option><option value="preview">公開プレビュー</option><option value="dev">開発版</option>
+<option value="archive">旧版（非推奨）</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>さらに表示</button></form></dialog>
+<script defer src="../../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="Optimize"><details open>
+<summary>Optimize のガイド</summary><a href="./" aria-current="page">使い始める</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Optimize/README.ja.md">原文<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../../ja/#development">開発中の製品</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">開発版（main）</span> Immutive.Optimize</div>
+<h1 id="title">不変リストを編集した後も合計を再利用する</h1>
+<p>不変リストの明細を1件編集したとき、キャッシュや差分式を手書きせずに整数の合計を再利用できます。このローカルβ版は .NET 10 と C# 14 の一部の LINQ 呼び出しに対応します。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+
+<span class="k">public</span> readonly <span class="k">record</span> struct <span class="nf">Line</span>(<span class="k">int</span> <span class="nf">Units</span>, <span class="k">int</span> <span class="nf">Shelf</span>);
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Orders</span>
+{
+    <span class="k">static</span> <span class="k">long</span> <span class="nf">Total</span>(<span class="nf">ImmutableList</span>&lt;<span class="nf">Line</span>&gt; lines) =&gt; lines.<span class="nf">Sum</span>(x =&gt; (<span class="k">long</span>)x.<span class="nf">Units</span>);
+
+    <span class="k">public</span> <span class="k">static</span> void <span class="nf">Main</span>()
+    {
+        <span class="k">var</span> lines = <span class="nf">ImmutableList</span>.<span class="nf">CreateRange</span>(<span class="nf">Enumerable</span>.<span class="nf">Repeat</span>(<span class="k">new</span> <span class="nf">Line</span>(<span class="m">2</span>, <span class="m">1</span>), 100_000));
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">Total</span>(lines));                     <span class="c">// 200000</span>
+        <span class="k">var</span> next = lines.<span class="nf">SetItem</span>(<span class="m">0</span>, lines[<span class="m">0</span>] with { <span class="nf">Units</span> = <span class="m">5</span> });
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">Total</span>(next));                      <span class="c">// 200003</span>
+    }
+}</code></pre>
+<p>最初は全件を読みます。元の版が残っていれば、次は2を引いて5を足します。棚番号だけを変えた場合は加算する値が変わりません。ラムダから読む項目を導くので、式を <code>x.Shelf</code> に変えると追跡する項目も変わります。パッケージを外しても同じ例を実行できます。</p>
+<h2 id="try-it">試す</h2>
+<p>SDK 10.0.405 を使用します。ソースの <code>products/Optimize</code> で実行してください。対話例では毎回、全件を読んだ結果と照合します。行番号と数量を空白で区切って入力し、空行で終了します。</p>
+<pre tabindex="0"><code>dotnet pack src/Immutive.Optimize -c Release -o artifacts/feed
+dotnet run --project examples/Orders -c Release -- --edit</code></pre>
+<p>既存の net10.0 プロジェクトでは下のパスをローカルのパッケージ置き場に替えます。未公開の版です。呼び出しをコンパイルするプロジェクトから直接参照してください。手元で同一版を作り直したときは新しいパッケージキャッシュで試してください。</p>
+<pre tabindex="0"><code>dotnet add package Immutive.Optimize --version 0.2.0-beta.2 --source /path/to/feed
+dotnet build -c Release</code></pre>
+<h2 id="which-calls-qualify">適用できる呼び出し</h2>
+<ul><li>System.Collections.Immutable 10.0.0.0 の具体型 <code>ImmutableList<wbr>&lt;T&gt;</code> を使います。任意で Immutive.ValueCollections のアセンブリ 1.1.1.0 を加えると <code>ValueList<wbr>&lt;T&gt;</code> と <code>ValueArray<wbr>&lt;T&gt;</code> も対象になります。他の Immutive 製品は不要です。</li><li>int・long 自体、または値型の行の整数フィールドやソースで定義された自動プロパティを直接読むラムダに対応します。int から long へ拡張できます。Sum、Min、Max と Average（入力は int 限定）が対象です。Count、Any、All では <code>rows.Any(r =&gt; r.Units <wbr>&lt; 0)</code> のように整数定数と組み込み演算子で比較します。通常の拡張メソッド形式で書きます。</li><li>SetItem、Insert、Add、RemoveAt から1回の変更を得ます。集計前に2回編集すると対応が失われて全件を読むことがあります。履歴は蓄積しません。更新自体は木で O(log n)、配列で O(n) です。集計は同じ版なら O(1)、確認できた変更なら木で O(log n)、配列で O(1)、通常処理に戻ると最大 O(n) です。</li><li>合計は途中和が収まる範囲を記録します。途中であふれる可能性があれば元の順序で検査付き加算を行います。最終値が範囲内でも例外になることがあります。件数なら数値1つ、Any と All なら結論が決まる最初の行を記録します。その行や極値を失うと再探索が必要な場合があります。空の入力は LINQ と同じ動作です。</li><li>参照型の行、外部変数、独自の getter、メソッド呼び出し、decimal や浮動小数点の演算、未知のオーバーロード、式木では元の処理を保ちます。結果オブジェクトは共有しません。属性だけから任意の処理の純粋性を推定したり、外部 DLL 内部の呼び出しを置換したりする機能はありません。</li></ul>
+<h2 id="inspect-row-lookups-in-structuralview">StructuralView の行検索を確認する</h2>
+<p>StructuralView は元の行位置を自動で再利用できます。Core と Editing を対応する開発版にそろえ、C# 14 でビルドします。Optimize の導入も Immutive.Immutability の <code>[Immutable]</code> 属性も不要です。配布済みの StructuralView 1.1.0 では通常の検索を使います。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StructuralView</span>;
+
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">Item</span>([property: <span class="nf">StructureSchemaKey</span>] <span class="k">int</span> <span class="nf">Id</span>, <span class="k">int</span> <span class="nf">Units</span>);
+
+[<span class="nf">GenerateStructureSchema</span>(<span class="s">&quot;cart&quot;</span>), <span class="nf">GenerateStructureEdits</span>]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">Cart</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Item</span>&gt; <span class="nf">Items</span>);
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">CartExample</span>
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Read</span>()
+    {
+        <span class="k">var</span> cart = <span class="k">new</span> <span class="nf">Cart</span>([.. <span class="nf">Enumerable</span>.<span class="nf">Range</span>(<span class="m">1</span>, <span class="m">100</span>).<span class="nf">Select</span>(i =&gt; <span class="k">new</span> <span class="nf">Item</span>(i, <span class="m">3</span>))]);
+        <span class="k">var</span> edit = <span class="nf">Cart</span>.<span class="nf">StructureSchema</span>.<span class="nf">BeginEdit</span>(cart);
+        edit.<span class="nf">Fields</span>.<span class="nf">Items</span>.<span class="nf">ByKey</span>(<span class="m">7</span>).<span class="nf">Units</span>.<span class="nf">Set</span>(<span class="m">5</span>);
+        return edit.<span class="nf">Fields</span>.<span class="nf">Items</span>.<span class="nf">ByKey</span>(<span class="m">7</span>).<span class="nf">Units</span>.<span class="nf">Value</span>; <span class="c">// 5</span>
+    }
+}</code></pre>
+<p>生成器は、再帰しないルートモデル直下の <code>ImmutableArray<wbr>&lt;T&gt;</code> について、行の型とキーを確認します。元のスナップショットは変更しないでください。行はモデルと同じアセンブリに宣言し、基底レコードや <code>partial</code> を使わない位置指定の <code>sealed record class</code> にします。キーは <code>[property: StructureSchemaKey]</code> を付けた位置指定の <code>int</code> で、コンパイラーが生成した getter を使います。ほかの一覧には <code>EditScope.Rows</code> を使います。</p>
+<p>元の表が16～8,192行の場合、初回の検索でキーを走査します。キーが一定の間隔で増加または減少していれば、次回から先頭のキーと間隔を基に行位置を計算し、位置配列を確保しません。それ以外では、次の検索で最大32 KiBの位置データを持つ <code>short[]</code> を作る場合があります。不規則なキーで幅（最大値 − 最小値 + 1）が16,384または行数の8倍を超える場合は通常の検索を使います。ホットリロードが利用できる環境では、どのキーでも通常の検索を使います。</p>
+<p>下書きごとに保持するのは直近の1表分です。元の配列とキー取得関数がどちらも同じ場合に行位置を再利用します。準備は O(n)、その後の元行の検索は O(1) です。追加行は毎回走査し、削除、保留中の入力、検証は従来どおり確認します。検索回数が少ない場合や表を頻繁に切り替える場合は、かえって遅くなることがあります。</p>
+<p>このβ版を導入すると、<code>explain</code> で生成された <code>*.Editing.g.cs</code> の <code>// Optimize</code> に選択理由が出ます。<code>IndexedRows</code> は再利用の候補です。行検索は LINQ の実行回数に含みません。<code>-p:ImmutiveOptimize=off</code> を指定すると、プロジェクト全体でこの行位置の共有を無効にできます。Optimize を外すと StructuralView の既定の動作に戻ります。ファイル単位の除外は Optimize がなくても使えます。ルートスキーマの宣言ファイルに指定してください。<a href="https://github.com/Immutive/Immutive/issues/482">以前の実アプリ測定</a></p>
+<h2 id="inspect-or-disable">確認と無効化</h2>
+<pre tabindex="0"><code>dotnet build -c Release -p:ImmutiveOptimize=explain -p:EmitCompilerGeneratedFiles=true
+dotnet build -c Release -p:ImmutiveOptimize=off
+dotnet remove package Immutive.Optimize</code></pre>
+<p>explain では <code>obj/Release/net10.0/generated</code> 配下の <code>Immutive.Optimize.g.cs</code> で場所・読む項目・見送り理由を確認できます。既定の警告は増やしません。同じスレッドで操作前後の <code>Immutive.Optimize.Optimization.Current</code> を比べると、Scans は新たな評価、Hits は同じ版の再利用、Updates は変更からの更新、Bypasses は採算の判断で LINQ に戻った回数です。Bypasses には委譲先で例外が発生した場合も含みます。他の回数は成功時だけで、検出対象外の処理は含みません。既定の auto では集計しません。ファイルを除外する場合は .editorconfig に書きます。</p>
+<pre tabindex="0"><code>[Orders.cs]
+immutive_optimize = off</code></pre>
+<h2 id="limits-and-verification">制限と検証</h2>
+<p>利用側のアセンブリごとに、各スレッドで集計箇所ごとに1件の結果のキーと行型ごとに1組の編集元・先を弱参照で持ちます。スレッドの切り替わり、分岐、GC による回収で再走査することがあります。128件未満では LINQ を使います。4回連続で再走査すると次の対象8回は記録を休みます。採算の判断で業務処理を二重実行したり、時間を計ったりしません。初回や再利用の少ない用途では負担が増えます。対応する版の信頼できるアセンブリ、不変なスナップショット、実行中にプログラムを変えないことを前提とします。依存先の変更後は再ビルドしてください。.NET がホットリロード可能と報告した場合は再利用しません。式を変えたら再起動してください。他のインターセプターと競合した場合は該当ファイルを除外してください。</p>
+<p>製品ディレクトリの <code>python3 eng/ci.py</code> でパッケージを作り、実物の NuGet の検査、新規プロジェクトでの追加・無効化・削除を試します。対象は .NET 10 CLI です。トリミング、Native AOT、Blazor WebAssembly 構成では置換を無効にします。他の SDK、IDE の性能、一般の外部コードの自動最適化はこのβ版の保証外です。CompilerServices 名前空間の型は生成コード専用です。</p>
+<p><a href="https://github.com/Immutive/Immutive/issues/463">製品の範囲と計測</a> · <a href="https://github.com/Immutive/Immutive/issues/464">アプリの検査</a></p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">品質評価と制約</h2><p>このガイドと同じ時点のソースで、使用例と検査条件を確認できます。</p><p>開発版の仕様や測定結果は変更されることがあります。</p><nav class="start-links" aria-label="品質評価と制約"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Optimize">この版のソース</a></nav></section>
+</article>
+<nav class="toc" aria-label="目次"><strong>このページの内容</strong>
+<a href="#try-it">試す</a><a href="#which-calls-qualify">適用できる呼び出し</a><a href="#inspect-row-lookups-in-structuralview">StructuralView の行検索を確認する</a><a href="#inspect-or-disable">確認と無効化</a><a href="#limits-and-verification">制限と検証</a></nav></main>
+<footer class="wrap"><span><a href="../../../ja/">Immutive</a> / Optimize</span><a href="../../../ja/#libraries">製品一覧</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">品質保証方針</a></footer></body></html>

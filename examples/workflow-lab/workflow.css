@@ -1,0 +1,103 @@
+* { box-sizing: border-box }
+body { margin: 0; color: var(--body); background: var(--soft); font: var(--text)/var(--leading) var(--sans) }
+.wrap { width: min(var(--page), 94%); margin-inline: auto }
+.row, footer, .fields, nav { display: flex; align-items: center; gap: var(--space-3) }
+.row, footer { justify-content: space-between; flex-wrap: wrap }
+header { background: var(--paper); border-bottom: var(--border) }
+header .row { padding-block: var(--space-3); justify-content: start }
+header .brand { font-size: 19px; color: var(--ink) }
+.product { border-left: var(--border); padding-left: var(--space-3); font-size: var(--label); color: var(--muted) }
+#lab-language { margin-inline-start: auto }
+button, input, textarea {
+  border: var(--border); border-radius: var(--radius); min-width: 0; padding: var(--space-2) var(--space-3);
+  font: inherit; color: var(--ink); background: var(--paper); max-width: 100%;
+}
+button { font-size: var(--label); font-weight: var(--semibold); cursor: pointer; min-height: 40px }
+button:hover:enabled { color: var(--pressed); border-color: var(--blue); background: var(--hover) }
+button:disabled { color: var(--muted); background: var(--soft); cursor: default }
+button.primary { display: block; width: 100%; min-height: 46px; margin-top: var(--space-5); font-size: var(--text) }
+button.primary:enabled { color: var(--paper); background: var(--blue); border-color: var(--blue) }
+button.primary:hover:enabled { background: var(--pressed) }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+a { color: var(--blue); text-underline-offset: 3px }
+nav { border-bottom: var(--border); padding-top: var(--space-3); gap: var(--space-1) }
+nav button {
+  background: transparent; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
+  padding: var(--space-3) var(--space-4); font-size: var(--text); color: var(--muted);
+}
+nav button[aria-pressed=true] { color: var(--blue); border-color: var(--blue) }
+h1, h2, h3 { margin: 0; line-height: var(--heading); color: var(--ink) }
+h1 { font-size: var(--title); letter-spacing: -.03em }
+h2 { font-size: 21px }
+h3 { font-size: var(--text) }
+.intro { padding-block: var(--space-6) }
+p { margin: var(--space-2) 0 0; line-height: var(--reading) }
+.intro p { max-width: var(--measure) }
+.workspace { display: grid; grid-template-columns: 2fr 3fr; gap: var(--space-5); align-items: start }
+.controls, .result {
+  min-width: 0; padding: var(--space-6); border-radius: var(--radius-lg);
+  border: var(--border); background: var(--paper); box-shadow: var(--shadow); font-size: var(--label);
+}
+.controls h2 { margin-bottom: var(--space-5) }
+.fields { align-items: start }
+.fields label { min-width: 0; flex: 1 }
+label { display: block; font-weight: var(--semibold); color: var(--body) }
+small { display: block; color: var(--muted); font-size: var(--small); font-weight: normal; margin-top: var(--space-1) }
+input:not([type=checkbox]), textarea {
+  display: block; width: 100%; margin-top: var(--space-1); border-color: var(--control-line);
+  font-weight: var(--medium); font-size: var(--text); font-variant-numeric: tabular-nums;
+}
+textarea { font-family: var(--mono); resize: vertical; min-height: 6rem }
+.option { display: flex; gap: var(--space-2); align-items: center; cursor: pointer; min-height: 40px }
+.fields + .option { margin-top: var(--space-3) }
+input[type=checkbox] { accent-color: var(--blue); margin: 0; width: 18px; height: 18px; cursor: pointer }
+fieldset { border: 0; padding: 0; margin: var(--space-4) 0 0; min-width: 0 }
+legend { padding: 0; margin: 0 0 var(--space-2); font-weight: var(--bold); color: var(--ink) }
+fieldset label { font-size: var(--small); color: var(--muted) }
+.notice { margin-top: var(--space-4); padding: var(--space-3); color: var(--muted); border-radius: var(--radius); background: var(--soft) }
+.notice[data-state=rejected] { color: var(--danger); background: var(--danger-bg) }
+.notice[data-state=pending] { color: var(--warning); background: var(--warning-bg) }
+.notice[data-state=confirmed], .notice[data-state=reconciled] { color: var(--success); background: var(--success-bg) }
+.tag { color: var(--pressed); font-size: var(--small); font-weight: var(--semibold); background: var(--hover); padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm) }
+.metrics { display: flex; margin: var(--space-6) 0; color: var(--muted) }
+.metrics div { flex: 1; min-width: 0; padding-inline: var(--space-4); font-size: var(--small); overflow-wrap: anywhere }
+.metrics div:first-child { padding-left: 0 }
+.metrics div + div { border-left: var(--border) }
+.metrics output { display: block; color: var(--ink); font-size: 28px; font-weight: var(--semibold); font-variant-numeric: tabular-nums }
+.metrics div:first-child output { color: var(--blue) }
+.axis, .preview { background: var(--dark); color: var(--code); border-radius: var(--radius); padding: var(--space-5); margin: var(--space-5) 0 }
+.axis svg { display: block; width: 100% }
+.axis text { font: 16px var(--mono); fill: var(--code) }
+.axis div { display: flex; justify-content: center; gap: var(--space-5); font-size: var(--small) }
+.axis span:first-child, .preview strong { color: var(--syntax-string) }
+.axis span:last-child { color: var(--syntax-number) }
+.trace { font: var(--text)/1.8 var(--mono); color: var(--ink) }
+.preview strong { display: block; font-size: var(--display); font-variant-numeric: tabular-nums; overflow-wrap: anywhere }
+.transformation { padding: var(--space-3) 0; margin-top: var(--space-3); border-radius: var(--radius); background: var(--soft) }
+.transformation div { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font: var(--text)/2 var(--mono) }
+.transformation strong { color: var(--blue) }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; text-align: right; margin-block: var(--space-3) }
+td, th { padding: var(--space-2); border-bottom: var(--border) }
+td:first-child, th:first-child { text-align: left }
+th { background: var(--soft); color: var(--muted) }
+footer { border-top: var(--border); color: var(--muted); font-size: var(--small); padding-block: var(--space-4); margin-top: var(--space-6) }
+@media (max-width: 920px) {
+  .workspace { grid-template-columns: 1fr 1.2fr; gap: var(--space-3) }
+  .controls, .result { padding: var(--space-4) }
+  .metrics div { padding-inline: var(--space-2) }
+  .metrics output { font-size: 22px }
+  .fields { gap: var(--space-2) }
+  .axis { padding: var(--space-3) }
+  td, th { padding: var(--space-1); font-size: var(--small) }
+}
+@media (max-width: 700px) {
+  .workspace { grid-template-columns: 1fr }
+  .product { display: none }
+  nav { display: grid; grid-template-columns: 1fr 1fr 1.25fr; align-items: stretch }
+  nav button { font-size: var(--small); padding: var(--space-2) var(--space-1); overflow-wrap: anywhere }
+  .intro { padding-block: var(--space-4); font-size: var(--label) }
+  .metrics { margin-block: var(--space-4) }
+  .metrics div { flex: 1 1 auto }
+  .result { overflow-wrap: anywhere }
+  footer { flex-wrap: wrap }
+}

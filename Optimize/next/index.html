@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reuse totals after editing an immutable list · Optimize · Immutive</title>
+<link rel="stylesheet" href="../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Optimize</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../StructuralView/">StructuralView</a><a href="../../Invariants/">Invariants</a><a href="../../ValueCollections/">ValueCollections</a><a href="../../Immutability/">Immutability</a><a href="../../Purity/">Purity</a><a href="../../Interning/next/">Interning</a><a href="../../Memoization/next/">Memoization</a><a href="../../Optimize/next/">Optimize</a><a href="../../RollingStatistics/next/">RollingStatistics</a><a href="../../SemanticCollections/next/">SemanticCollections</a><a href="../../StateMachines/next/">StateMachines</a></div></details><a href="../../#libraries">Compare libraries</a><a href="#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../Optimize/" data-route="">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../Optimize/next/ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">Development build (main). Features may differ from released versions.</div><script defer src="../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides, apps and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="Optimize"><details open>
+<summary>Optimize guides</summary><a href="./" aria-current="page">Get started</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Optimize/README.md">View source<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../#development">Libraries in development</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">Development (main)</span> Immutive.Optimize</div>
+<h1 id="title">Reuse totals after editing an immutable list</h1>
+<p>Edit one row of an immutable list and reuse an integer total without writing a cache or an update formula. This local beta recognizes a limited set of LINQ calls in C# 14 on .NET 10.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+
+<span class="k">public</span> readonly <span class="k">record</span> struct <span class="nf">Line</span>(<span class="k">int</span> <span class="nf">Units</span>, <span class="k">int</span> <span class="nf">Shelf</span>);
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Orders</span>
+{
+    <span class="k">static</span> <span class="k">long</span> <span class="nf">Total</span>(<span class="nf">ImmutableList</span>&lt;<span class="nf">Line</span>&gt; lines) =&gt; lines.<span class="nf">Sum</span>(x =&gt; (<span class="k">long</span>)x.<span class="nf">Units</span>);
+
+    <span class="k">public</span> <span class="k">static</span> void <span class="nf">Main</span>()
+    {
+        <span class="k">var</span> lines = <span class="nf">ImmutableList</span>.<span class="nf">CreateRange</span>(<span class="nf">Enumerable</span>.<span class="nf">Repeat</span>(<span class="k">new</span> <span class="nf">Line</span>(<span class="m">2</span>, <span class="m">1</span>), 100_000));
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">Total</span>(lines));                     <span class="c">// 200000</span>
+        <span class="k">var</span> next = lines.<span class="nf">SetItem</span>(<span class="m">0</span>, lines[<span class="m">0</span>] with { <span class="nf">Units</span> = <span class="m">5</span> });
+        <span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">Total</span>(next));                      <span class="c">// 200003</span>
+    }
+}</code></pre>
+<p>The first call reads all rows. If the original snapshot is still available, the next call subtracts 2 and adds 5. Moving an item to another shelf leaves the contribution unchanged. The compiler derives the projection from the lambda. Changing it to <code>x.Shelf</code> changes what is tracked. The example also runs without the package.</p>
+<h2 id="try-it">Try it</h2>
+<p>Use SDK 10.0.405. In the source tree, start in <code>products/Optimize</code>. The interactive example compares each result with a full traversal. Enter a row and quantity, or press Enter to exit.</p>
+<pre tabindex="0"><code>dotnet pack src/Immutive.Optimize -c Release -o artifacts/feed
+dotnet run --project examples/Orders -c Release -- --edit</code></pre>
+<p>In an existing net10.0 project, replace the path below with the local feed. This version has no public release. Reference it directly in the project compiling the calls. Use a fresh package cache when replacing a local build of the same version.</p>
+<pre tabindex="0"><code>dotnet add package Immutive.Optimize --version 0.2.0-beta.2 --source /path/to/feed
+dotnet build -c Release</code></pre>
+<h2 id="which-calls-qualify">Which calls qualify?</h2>
+<ul><li>Use a concrete <code>ImmutableList<wbr>&lt;T&gt;</code> from System.Collections.Immutable 10.0.0.0. The optional Immutive.ValueCollections assembly 1.1.1.0 also enables <code>ValueList<wbr>&lt;T&gt;</code> and <code>ValueArray<wbr>&lt;T&gt;</code>. No other Immutive package is required.</li><li>Read an int or long directly, or use a single lambda returning a value-type row&#x27;s integer field or source auto-property. Widening int to long is allowed. Supported operations are Sum, Min, Max and Average (int input only). Count, Any and All accept a built-in integer comparison against a constant, such as <code>rows.Any(r =&gt; r.Units <wbr>&lt; 0)</code>. Use normal extension syntax.</li><li>SetItem, Insert, Add and RemoveAt provide one edit. A second edit before the query can lose the link and cause a scan. There is no persistent history. An edit still costs O(log n) for a tree or O(n) for an array. Reading the aggregate takes O(1) for an identical snapshot, O(log n) on a verified tree edit or O(1) on an array edit, and up to O(n) on fallback.</li><li>A sum keeps bounds on every intermediate total. When a prefix might overflow, checked addition runs in the original order. Even a final total in range can throw. A count stores one number. Any and All track the first decisive row. Losing that row or an extremum can require another search. Empty inputs retain LINQ behavior.</li><li>Reference-type rows, captured state, custom getters, method calls, decimal and floating-point arithmetic, unknown overloads and expression trees keep the original behavior. No result objects are shared. The generator does not infer arbitrary purity from attributes or intercept calls inside third-party DLLs.</li></ul>
+<h2 id="inspect-row-lookups-in-structuralview">Inspect row lookups in StructuralView</h2>
+<p>StructuralView can reuse row positions automatically. Use matching development builds of Core and Editing with C# 14. This works without Optimize or the Immutive.Immutability <code>[Immutable]</code> attribute. StructuralView 1.1.0 uses ordinary lookups.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">StructuralView</span>;
+
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">Item</span>([property: <span class="nf">StructureSchemaKey</span>] <span class="k">int</span> <span class="nf">Id</span>, <span class="k">int</span> <span class="nf">Units</span>);
+
+[<span class="nf">GenerateStructureSchema</span>(<span class="s">&quot;cart&quot;</span>), <span class="nf">GenerateStructureEdits</span>]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">Cart</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Item</span>&gt; <span class="nf">Items</span>);
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">CartExample</span>
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Read</span>()
+    {
+        <span class="k">var</span> cart = <span class="k">new</span> <span class="nf">Cart</span>([.. <span class="nf">Enumerable</span>.<span class="nf">Range</span>(<span class="m">1</span>, <span class="m">100</span>).<span class="nf">Select</span>(i =&gt; <span class="k">new</span> <span class="nf">Item</span>(i, <span class="m">3</span>))]);
+        <span class="k">var</span> edit = <span class="nf">Cart</span>.<span class="nf">StructureSchema</span>.<span class="nf">BeginEdit</span>(cart);
+        edit.<span class="nf">Fields</span>.<span class="nf">Items</span>.<span class="nf">ByKey</span>(<span class="m">7</span>).<span class="nf">Units</span>.<span class="nf">Set</span>(<span class="m">5</span>);
+        return edit.<span class="nf">Fields</span>.<span class="nf">Items</span>.<span class="nf">ByKey</span>(<span class="m">7</span>).<span class="nf">Units</span>.<span class="nf">Value</span>; <span class="c">// 5</span>
+    }
+}</code></pre>
+<p>For an <code>ImmutableArray<wbr>&lt;T&gt;</code> directly on a nonrecursive root model, the generator checks the row type and key. Keep the original snapshot immutable. Declare the row in the same assembly as the model. Use a positional <code>sealed record class</code> with no base record or <code>partial</code> modifier. Mark the positional <code>int</code> key with <code>[property: StructureSchemaKey]</code> and keep its compiler-generated getter. Other lists use <code>EditScope.Rows</code>.</p>
+<p>For 16–8,192 original rows, the first lookup scans the keys. If they increase or decrease by a constant step, later lookups compute the position from the first key and the step without a position array. Otherwise, the next lookup can build a <code>short[]</code> with up to 32 KiB of position data. For irregular keys, a range (maximum − minimum + 1) over 16,384 or over eight times the row count falls back to ordinary lookups. Runtimes with Hot Reload support always use ordinary lookups.</p>
+<p>Each draft reuses positions for one table at a time, only with the same backing array and key selector. Setup takes O(n), then locating an original row takes O(1). Added rows still require a scan. Removals, pending input and validation are checked as usual. Occasional lookups or frequent switches between tables may cost more.</p>
+<p>With this beta installed, <code>explain</code> adds selection reasons as <code>// Optimize</code> comments in <code>*.Editing.g.cs</code>. An <code>IndexedRows</code> binding indicates eligibility. LINQ counters exclude row lookups. Set <code>-p:ImmutiveOptimize=off</code> to disable this sharing of row positions across the project. Removing Optimize restores StructuralView defaults. File exclusions still work without Optimize and apply to the file declaring the root schema. <a href="https://github.com/Immutive/Immutive/issues/482">Earlier application measurements</a></p>
+<h2 id="inspect-or-disable">Inspect or disable</h2>
+<pre tabindex="0"><code>dotnet build -c Release -p:ImmutiveOptimize=explain -p:EmitCompilerGeneratedFiles=true
+dotnet build -c Release -p:ImmutiveOptimize=off
+dotnet remove package Immutive.Optimize</code></pre>
+<p>In explain mode open <code>Immutive.Optimize.g.cs</code> under <code>obj/Release/net10.0/generated</code> for locations, projections and reasons for skipping candidates. No warning is required. Compare <code>Immutive.Optimize.Optimization.Current</code> before and after an operation on the same thread. Scans counts fresh evaluations, Hits identical inputs, Updates verified edits and Bypasses policy decisions to use LINQ. Bypasses includes delegated calls that throw. Other counts record successes. Unrecognized calls are not counted. Default auto mode does not collect counts. To exclude one file use this in .editorconfig.</p>
+<pre tabindex="0"><code>[Orders.cs]
+immutive_optimize = off</code></pre>
+<h2 id="limits-and-verification">Limits and verification</h2>
+<p>A thread keeps one weak result key per query and one pair of weak edit keys per row type in the consumer assembly. Switching threads, branching or a collection by the GC may require a scan. Lists smaller than 128 go to LINQ. Four consecutive scans suspend caching for the next eight eligible calls. This heuristic does not time or execute a user&#x27;s calculation twice. A cold or rarely reused query can cost more. It assumes trusted assemblies with the supported identities, immutable snapshots and an unchanged program during execution. Rebuild after changing dependencies. The runtime skips reuse when .NET reports Hot Reload support. Restart after changing a projection. Conflicting interceptors require excluding the affected file.</p>
+<p>Run <code>python3 eng/ci.py</code> in the product directory to pack, test the actual NuGet and exercise addition, disabling and removal in a fresh project. The target is the .NET 10 CLI. Interception is disabled for trimming, Native AOT and Blazor WebAssembly builds. Other SDKs, IDE performance and general-purpose automatic optimization of external code are outside this beta. Types under CompilerServices support generated code only.</p>
+<p><a href="https://github.com/Immutive/Immutive/issues/463">Product scope and measurements</a> · <a href="https://github.com/Immutive/Immutive/issues/464">Application checks</a></p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>Review examples and checks in the source revision used for this guide.</p><p>Behavior and measurements can change during development.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Optimize">Source for this revision</a></nav></section>
+</article>
+<nav class="toc" aria-label="Contents"><strong>On this page</strong>
+<a href="#try-it">Try it</a><a href="#which-calls-qualify">Which calls qualify?</a><a href="#inspect-row-lookups-in-structuralview">Inspect row lookups in StructuralView</a><a href="#inspect-or-disable">Inspect or disable</a><a href="#limits-and-verification">Limits and verification</a></nav></main>
+<footer class="wrap"><span><a href="../../">Immutive</a> / Optimize</span><a href="../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

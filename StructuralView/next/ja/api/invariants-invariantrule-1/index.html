@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja" data-version="next" data-base="../../../" data-search="58b70df60b3b462a">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>InvariantRule&lt;TInput&gt; · StructuralView</title>
+<meta name="description" content="InvariantRule&lt;TInput&gt; · モデルのどこが変わったか、一目でわかる。同じ差分をツリーや表、多言語レポートで確認できます。元のモデルを変えずに下書きを編集・検証できます。">
+<link rel="icon" href="../../../assets/mark.svg">
+<link rel="preload" href="../../../assets/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../../styles.css?rev=dcd9f4bd12cdd805">
+<script defer src="../../../site.js?rev=0a1e568eb0f68a1d"></script>
+<script defer src="../../../versions.js?rev=62689e6367194a4d"></script>
+<link rel="canonical" href="https://immutive.github.io/Immutive/StructuralView/next/ja/api/invariants-invariantrule-1/"><meta name="sv-revision" content="109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce"><meta name="robots" content="noindex,follow"></head>
+<body class="docs">
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../ja/"><img width="31" height="31" src="../../../assets/mark.svg" alt="">StructuralView</a>
+
+<nav id="primary" aria-label="メイン"><a href="../../../ja/#demo" >チュートリアル</a>
+<a href="../../../ja/overview/" >ガイド</a>
+<a href="../../../ja/api/" aria-current="page">API</a>
+<a href="../../../ja/#quality">品質評価</a>
+<details class="switcher"><summary>製品</summary><div><a href="https://immutive.github.io/Immutive/ja/">Immutive</a><a href="https://immutive.github.io/Immutive/StructuralView/ja/">StructuralView</a><a href="https://immutive.github.io/Immutive/Invariants/ja/">Invariants</a><a href="https://immutive.github.io/Immutive/ValueCollections/ja/">ValueCollections</a><a href="https://immutive.github.io/Immutive/Immutability/ja/">Immutability</a><a href="https://immutive.github.io/Immutive/Purity/ja/">Purity</a></div></details>
+</nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled><option>next</option></select>
+
+<a id="locale-switch" href="../../../api/invariants-invariantrule-1/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+<a class="git" href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView" aria-label="GitHub"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="currentColor" stroke="none" d="M12 .7C5.6.7.4 5.9.4 12.3c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2.1c-3.2.7-3.9-1.3-3.9-1.3-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.2.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0C17 5.3 18 5.6 18 5.6c.7 1.6.3 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.3.8 1.1.8 2.1v3c0 .4.2.7.8.6a11.6 11.6 0 0 0-3.6-22.6Z"/></svg></a>
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header>
+<aside id="version-note">開発版（main）です。公開版と仕様が異なる場合があります。</aside>
+<main id="main" class="wrap" tabindex="-1">
+  <div class="reading">
+    <nav class="sidebar" aria-label="ドキュメント">
+      <details open><summary>ガイド</summary>
+      <a href="../../../ja/#demo">チュートリアル</a>
+        <strong>はじめに</strong>
+          <a href="../../../ja/overview/" >パッケージを選ぶ</a>
+          <a href="../../../ja/guide/" >導入と実行</a>
+        <strong>パッケージ</strong>
+          <a href="../../../ja/core/" >Core</a>
+          <a href="../../../ja/concepts/" class="topic">スキーマとデータ</a>
+          <a href="../../../ja/selection/" class="topic">選択と読み取り</a>
+          <a href="../../../ja/comparison/" class="topic">比較</a>
+          <a href="../../../ja/display/" class="topic">表示と出力</a>
+          <a href="../../../ja/invariants/" >Invariants</a>
+          <a href="../../../ja/validation/" >Validation</a>
+          <a href="../../../ja/editing/" >Editing</a>
+        <strong>画面を作る</strong>
+          <a href="../../../ja/ui/" >UI の選び方</a>
+          <a href="../../../ja/blazor/" >Blazor</a>
+          <a href="../../../ja/wpf/" >WPF</a>
+          <a href="../../../ja/winforms/" >WinForms</a>
+        <strong>活用と評価</strong>
+          <a href="../../../ja/examples/" >目的別の実行例</a>
+          <a href="../../../ja/performance/" >性能とメモリ</a>
+          <a href="../../../ja/adoption/" >採用の判断</a>
+          <a href="../../../ja/migration/" >移行</a>
+      <a href="../../../ja/api/" aria-current="page">API リファレンス</a>
+      <a class="download" href="../../../sample.zip?rev=4eefab8cd61d0be3" download><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5m-13 5v5h16v-5"/></svg> サンプル一式</a>
+      </details>
+    </nav>
+    <article class="prose">
+<a href="../../../ja/api/">← API リファレンス</a>      <h1>InvariantRule&lt;TInput&gt;</h1>
+      <p><a href="../#Invariants">API</a> · <a href="../../invariants/">生成前に不変条件を検証する</a> · <a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/src/Immutive.Invariants">ソース</a></p><p>生成されたモデルの Rules に含まれる宣言 1 件です。単独の成功ではモデル全体の成立を保証できません。</p><p>NuGet · <code>Immutive.Invariants</code><br/>namespace · <code>Immutive.Invariants</code></p><pre class="api-signature"><code>class InvariantRule&lt;TInput&gt; where TInput : struct</code></pre><div class="api-use" id="use-invariant-rules"><p><strong>個々の規則を調べる</strong></p><p>モデルで GenerateRules を有効にすると、特定の項目を受け取る規則を一覧から探せます。</p><p><strong>操作例</strong> · 開始 30、終了 20 の時間帯で、Rules から Members に Start を含む宣言を選びます。範囲は満たしても Order に違反します。全体の結果は Input.Evaluate() で確認します。</p><p><a href="../../invariants/#model">ガイド · 個々の規則を調べる</a> · <a href="../../api/invariants-generateinvariantfactoryattribute/#member-generaterules">GenerateInvariantFactoryAttribute</a></p><p><a href="#member-code">Code</a> · <a href="#member-invariantrule">InvariantRule</a> · <a href="#member-issatisfied">IsSatisfied</a> · <a href="#member-members">Members</a></p></div><p class="api-evidence"><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/src/Immutive.Invariants/InvariantRule.cs#L6">定義 · InvariantRule.cs · L6</a>　<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/tests/InvariantsContracts/PartialContracts.cs#L53">関連テスト · PartialContracts.cs · L53</a></p><h2 id="member-code">Code</h2><section class="api-entry" id="member-code-41a081924c"><pre class="api-signature"><code>string Code { get; }</code></pre><p>診断のコードです。複数の宣言が同じコードと対象項目を持つことがあります。</p><p><a href="#use-invariant-rules">使い分けと操作例 · 個々の規則を調べる</a> · <a href="../../invariants/#model">ガイド</a></p><p class="api-evidence"><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/src/Immutive.Invariants/InvariantRule.cs#L23">定義 · InvariantRule.cs · L23</a>　<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/tests/InvariantsContracts/RuleContracts.cs#L125">関連テスト · RuleContracts.cs · L125</a></p></section><h2 id="member-declaredrange">DeclaredRange</h2><div class="api-use" id="use-invariant-range"><p><strong>宣言された範囲の取得</strong></p><p>診断文を解析せずに範囲の両端を確認します。</p><p><strong>操作例</strong> · 開始を 61 としたとき、規則と範囲違反の両方から 0～60 を取得できます。前後関係によって選択肢はさらに絞られます。</p><p><a href="../../invariants/#model">ガイド · 宣言された範囲の取得</a> · <a href="../../api/invariants-violation/#member-declaredrange">Violation</a></p></div><section class="api-entry" id="member-declaredrange-d35342f60f"><pre class="api-signature"><code>(int Minimum, int Maximum)? DeclaredRange { get; init; }</code></pre><p>生成器が設定した場合に、この Range 宣言の両端を含む整数範囲を示します。他の規則でさらに制限される場合があります。</p><p><a href="#use-invariant-range">使い分けと操作例 · 宣言された範囲の取得</a> · <a href="../../invariants/#model">ガイド</a></p><p class="api-evidence"><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/src/Immutive.Invariants/InvariantRule.cs#L29">定義 · InvariantRule.cs · L29</a>　<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/tests/InvariantsContracts/PartialContracts.cs#L53">関連テスト · PartialContracts.cs · L53</a></p></section><h2 id="member-invariantrule">InvariantRule</h2><section class="api-entry" id="member-invariantrule-3a73b0cdaa"><pre class="api-signature"><code>InvariantRule(string code, ReadOnlySpan&lt;string&gt; members, Func&lt;TInput, bool?&gt; predicate)</code></pre><p>生成コードで使います。引数の順で項目名をコピーします。</p><p><code>EditorBrowsable</code> · 生成コード向けの API です。モデルに生成される入口を優先します。</p><p><a href="#use-invariant-rules">使い分けと操作例 · 個々の規則を調べる</a> · <a href="../../invariants/#model">ガイド</a></p><p class="api-evidence"><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/src/Immutive.Invariants/InvariantRule.cs#L12">定義 · InvariantRule.cs · L12</a></p></section><h2 id="member-issatisfied">IsSatisfied</h2><section class="api-entry" id="member-issatisfied-a3caf215cb"><pre class="api-signature"><code>bool? IsSatisfied(TInput input)</code></pre><p>成立は true、違反は false、必須の参照が null でこの規則を実行できないときは null を返します。</p><p><a href="#use-invariant-rules">使い分けと操作例 · 個々の規則を調べる</a> · <a href="../../invariants/#model">ガイド</a></p><p class="api-evidence"><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/src/Immutive.Invariants/InvariantRule.cs#L32">定義 · InvariantRule.cs · L32</a>　<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/tests/InvariantsContracts/RuleContracts.cs#L74">関連テスト · RuleContracts.cs · L74</a></p></section><h2 id="member-members">Members</h2><section class="api-entry" id="member-members-faa0854b3a"><pre class="api-signature"><code>IReadOnlyList&lt;string&gt; Members { get; }</code></pre><p>宣言した入力項目を引数の順で返します。編集権限はアプリで確認します。</p><p><a href="#use-invariant-rules">使い分けと操作例 · 個々の規則を調べる</a> · <a href="../../invariants/#model">ガイド</a></p><p class="api-evidence"><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/src/Immutive.Invariants/InvariantRule.cs#L26">定義 · InvariantRule.cs · L26</a>　<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/tests/InvariantsContracts/RuleContracts.cs#L86">関連テスト · RuleContracts.cs · L86</a></p></section>
+      <div class="article-source"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/src">原稿・ソース ↗</a></div>
+    </article>
+<nav class="toc" aria-label="このページの内容">
+      <strong>このページの内容</strong>
+<a href="#member-code">Code</a><a href="#member-declaredrange">DeclaredRange</a><a href="#member-invariantrule">InvariantRule</a><a href="#member-issatisfied">IsSatisfied</a><a href="#member-members">Members</a>    </nav>  </div>
+</main>
+<footer class="wrap">
+  <span><a href="https://immutive.github.io/Immutive/ja/">Immutive</a> / StructuralView</span>
+  <a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView">ビルド 109fa991</a>
+  <a href="https://github.com/Immutive/Immutive/releases">リリース</a>
+  <a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView">GitHub</a>
+  <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/StructuralView/LICENSE">MIT</a>
+</footer>
+<dialog id="search" aria-label="この版を検索">
+  <div><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input id="search-input" type="search" autocomplete="off" placeholder="ガイド・API を検索" aria-label="検索語">
+  <button aria-label="閉じる"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+  <p role="status"></p><ul id="search-results"></ul>
+</dialog>
+</body></html>

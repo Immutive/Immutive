@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>属性と診断 · Purity next · Immutive</title>
+<link rel="stylesheet" href="../../../../portal.css"></head><body>
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../../ja/"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Purity</span>
+<nav id="primary" aria-label="メイン"><details class="switcher"><summary>製品</summary><div><a href="../../../../StructuralView/ja/">StructuralView</a><a href="../../../../Invariants/ja/">Invariants</a><a href="../../../../ValueCollections/ja/">ValueCollections</a><a href="../../../../Immutability/ja/">Immutability</a><a href="../../../../Purity/ja/">Purity</a><a href="../../../../Interning/next/ja/">Interning</a><a href="../../../../Memoization/next/ja/">Memoization</a><a href="../../../../Optimize/next/ja/">Optimize</a><a href="../../../../RollingStatistics/next/ja/">RollingStatistics</a><a href="../../../../SemanticCollections/next/ja/">SemanticCollections</a><a href="../../../../StateMachines/next/ja/">StateMachines</a></div></details><a href="../../../../ja/#libraries">製品を比較</a><a href="../#quality">品質評価</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled
+ data-root="../../../../Purity/" data-route="ja/api/">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../../../Purity/next/api/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">開発版（main）です。公開版と仕様が異なる場合があります。</div><script defer src="../../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">製品・ガイド・アプリ・品質評価を検索</label>
+<button type="button" aria-label="閉じる" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="例　差分、TryCreate、ValueList" maxlength="100">
+<select id="stage" aria-label="対象の版">
+<option value="all">すべての版</option>
+<option value="stable">安定版</option><option value="preview">公開プレビュー</option><option value="dev">開発版</option>
+<option value="archive">旧版（非推奨）</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>さらに表示</button></form></dialog>
+<script defer src="../../../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="Purity">
+<details open><summary>Purity のガイドと API</summary><a href="../">使い始める</a><a href="../api/" aria-current="page">属性と診断</a><a href="../guide/">実行例と検査の限界</a>
+<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Purity/API.ja.md">原文<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">開発版（main）</span> Immutive.Purity</div>
+<h1 id="title">属性と診断</h1>
+<h2 id="select-what-to-check">検査する範囲を選ぶ</h2>
+<p><code>using Immutive.Purity;</code> で次の5つの属性を使用できます。ソース生成器がコンパイルごとに生成する <code>internal</code> 型です。他の名前空間の同名属性は検査を有効にしません。</p>
+<div class="table-scroll" role="region" aria-labelledby="select-what-to-check" tabindex="0"><table class="contracts"><thead><tr><th scope="col">属性</th><th scope="col">指定先</th><th scope="col">効果</th></tr></thead><tbody><tr><th scope="row"><code>[Pure]</code></th><td><span class="cell-label" aria-hidden="true">指定先</span><span>通常メソッド、ラムダ、インスタンスコンストラクター、プロパティ、getter、クラス、構造体</span></td><td><span class="cell-label" aria-hidden="true">効果</span><span>指定した計算と、たどれる呼び出し先を調べます。属性だけで呼び出し先を信頼することはありません。</span></td></tr><tr><th scope="row"><code>[Impure]</code></th><td><span class="cell-label" aria-hidden="true">指定先</span><span>メソッド、インスタンスコンストラクター、プロパティ、getter、クラス、構造体など</span></td><td><span class="cell-label" aria-hidden="true">効果</span><span>入出力など、副作用を許す境界です。検査対象からその境界を呼ぶと PURE001 です。</span></td></tr><tr><th scope="row"><code>[assembly: PureByDefault]</code></th><td><span class="cell-label" aria-hidden="true">指定先</span><span>アセンブリ</span></td><td><span class="cell-label" aria-hidden="true">効果</span><span>通常メソッド、主コンストラクターを含むインスタンスコンストラクター、実装のある getter を原則として検査します。</span></td></tr><tr><th scope="row"><code>[assembly: AssumePure(...)]</code></th><td><span class="cell-label" aria-hidden="true">指定先</span><span>利用側アセンブリ</span></td><td><span class="cell-label" aria-hidden="true">効果</span><span>利用者が確認した外部静的メソッドの1つのオーバーロードを信頼します。</span></td></tr><tr><th scope="row"><code>[assembly: AssumePureWhen(...)]</code></th><td><span class="cell-label" aria-hidden="true">指定先</span><span>利用側アセンブリ</span></td><td><span class="cell-label" aria-hidden="true">効果</span><span>1つまたは2つの引数が指定の値を取ると確認できた呼び出しだけを信頼します。</span></td></tr></tbody></table></div>
+<ul><li><code>[Pure]</code> と <code>[Impure]</code> は、メンバー、直接宣言した型、アセンブリの既定値の順に適用します。getter では getter 自身の指定がプロパティより優先されます。同じ宣言で両方を指定すると PURE006 です。</li><li>型の指定は partial の各部分を含み、入れ子の型や継承先には引き継ぎません。自動 getter の単独検査には個別指定が必要です。読み出す側でも保存状態を調べます。</li><li>トップレベル文、静的コンストラクター、setter、ローカル関数、ラムダ、生成コードは既定の独立した検査対象から外れます。呼び出し先として調べる場合があります。入出力を行う明示的な <code>Main</code> には <code>[Impure]</code> を指定します。</li></ul>
+<h2 id="read-and-fix-diagnostics">診断を読んで直す</h2>
+<div class="table-scroll" role="region" aria-labelledby="read-and-fix-diagnostics" tabindex="0"><table class="facts"><thead><tr><th scope="col">ID</th><th scope="col">通常</th><th scope="col">PureByDefault</th><th scope="col">意味と対応</th></tr></thead><tbody><tr><th scope="row">PURE001</th><td><span>警告</span></td><td><span>エラー</span></td><td><span><code>[Impure]</code> の呼び出し、可変の静的フィールドや自動プロパティ、時計へのアクセス、コンソール出力、呼び出し側の配列の更新などがあります。必要な時点の値を引数にし、書き込みは呼び出し側に移します。</span></td></tr><tr><th scope="row">PURE002</th><td><span>情報</span></td><td><span>情報</span></td><td><span>明示的な throw、算術例外、null 参照などで計算が中断する場合があります。int 同士の積は <code>checked((long)p * q)</code> で乗算前に拡張します。<code>checked((long)(p * q))</code> は拡張の前にあふれる可能性があります。</span></td></tr><tr><th scope="row">PURE003</th><td><span>警告</span></td><td><span>エラー</span></td><td><span>純粋性を確認できません。表示されたシグネチャ、呼び出し先、演算を確認します。<code>HashCode.Combine(x)</code> などの外部呼び出しは未確認です。</span></td></tr><tr><th scope="row">PURE004</th><td><span>警告</span></td><td><span>エラー</span></td><td><span>信頼宣言を適用できません。メソッドの引数型と順序、条件の引数名と値の型、宣言の重複を確認します。</span></td></tr><tr><th scope="row">PURE005</th><td><span>情報</span></td><td><span>情報</span></td><td><span>この呼び出しは利用者の信頼宣言に依存しています。関連箇所から宣言に戻り、実装が契約を守るか確認します。</span></td></tr><tr><th scope="row">PURE006</th><td><span>エラー</span></td><td><span>エラー</span></td><td><span>同じ宣言に <code>[Pure]</code> と <code>[Impure]</code> があります。片方を外します。</span></td></tr></tbody></table></div>
+<p><code>.editorconfig</code> の個別設定で重大度を変更できます。<a href="../#choose-what-should-stop-a-build">段階的な導入</a>では未確認と例外の可能性を提案に残せます。両方ともビルドで止めるには、代わりに次の設定を使います。</p>
+<pre tabindex="0"><code>[*.cs]
+dotnet_diagnostic.PURE001.severity = error
+dotnet_diagnostic.PURE002.severity = error
+dotnet_diagnostic.PURE003.severity = error
+dotnet_diagnostic.PURE004.severity = error</code></pre>
+<p>信頼宣言に依存する呼び出しも止めるには <code>dotnet_diagnostic.PURE005.severity = error</code> を追加します。情報レベルの診断は端末に出ないことがあります。</p>
+<h3 id="when-there-is-more-than-one-finding">複数の問題がある場合</h3>
+<p>検査対象のメンバーやラムダごとに PURE001、PURE003、PURE002 の優先順で主診断を1件報告します。PURE004 は未使用の宣言にも出ます。PURE005 は検査でたどった信頼宣言の使用箇所ごとに別途出ます。</p>
+<p>PURE001 では主位置に加え、別の副作用を重複を除いて最大16か所、Roslyn の <code>Diagnostic.AdditionalLocations</code> に記録します。端末で主位置しか見えないときは、プロジェクトのディレクトリで <code>dotnet build --no-incremental -p:ErrorLog=purity.sarif%2Cversion=2.1</code> を実行し、<code>purity.sarif</code> の <code>relatedLocations</code> を確認します。修正後に再ビルドしてください。</p>
+<h3 id="how-to-handle-exceptions">例外をどう扱うか</h3>
+<p>例外を許す計算では PURE002 を情報のままにできます。Purity は実行時に例外を捕捉したり、再送出したりしません。元の例外とスタックトレースを呼び出し側で確認できます。</p>
+<p>Roslyn の修正機能が使える環境では、<code>checked((long)(p * q))</code> のように int の積・和・差を long に明示変換する箇所で、計算前に long に広げる修正を選べます。従来のあふれ例外を必要とする場合は適用しません。個別にプレビューしてください。</p>
+<p>符号付き整数の除算では、ゼロを除外しても <code>MinValue / -1</code> が残ります。除算と剰余では、同じ int または long 引数が正のときだけ計算する <code>q &gt; 0 &amp;&amp; p / q <wbr>&lt;= limit</code>、<code>q &gt; 0 ? p / q : 0</code> や、最後の return の直前にある <code>if (q <wbr>&lt;= 0) return false;</code> を判別できます。正でないときに何を返すかは業務規則に合わせます。負の除数も使う場合は、例えば <code>q != 0 &amp;&amp; q != -1</code> で危険な2値を除外した経路も判別できます。複雑な事前判定では PURE002 が残ることがあります。</p>
+<h3 id="how-built-in-rules-apply">組み込み規則の適用</h3>
+<p>標準 API の規則は解決されたメンバーに適用します。純粋なメソッドでも引数と受け手を検査します。<code>string.Equals(a, b, mode)</code> では現在のカルチャを使う2種類の比較が PURE001 の対象です。序数比較と固定カルチャの比較は現在のカルチャを暗黙に参照しません。比較方法が不明な場合は PURE003 になり得ます。比較方法を固定すると意味が変わる場合があるので、先に用途を確認してください。</p>
+<p>警告をエラーにする前に PURE001 を確認してください。文字列のハッシュ値は <code>StringComparison.Ordinal</code> でもプロセス間で変わり得ます。<code>OperatingSystem.IsLinux()</code> は同じ環境内では一定でも、環境が変わると結果が変わります。こうした判断は計算の外で行います。例外の可能性は別に PURE002 で報告します。診断がなくても、スレッド安全性や戻り値を共有できることまでは保証しません。</p>
+<h2 id="limit-trust-in-external-implementations">外部実装の信頼を限定する</h2>
+<p><a href="../guide/#trust-specific-calls-into-another-dll">別の DLL の例</a> では、利用側の <code>App/Program.cs</code> と外部の <code>Vendor/Rules.cs</code> を照合します。通常のビルドで DLL しか見えない場合、実装を検査できなかった呼び出しは PURE003 です。値を引数で渡せる場合は、まず計算の外で取得することを検討してください。</p>
+<p><code>AssumePure</code> と <code>AssumePureWhen</code> のコンストラクター引数は共通です。</p>
+<div class="table-scroll" role="region" aria-labelledby="limit-trust-in-external-implementations" tabindex="0"><table class="facts"><thead><tr><th scope="col">引数</th><th scope="col">指定する値</th></tr></thead><tbody><tr><th scope="row"><code>Type declaringType</code></th><td><span>外部メソッドを宣言した公開非ジェネリック型</span></td></tr><tr><th scope="row"><code>string methodName</code></th><td><span>公開静的な通常の非ジェネリックメソッドの名前</span></td></tr><tr><th scope="row"><code>params Type[] parameterTypes</code></th><td><span>すべての引数型を宣言順に指定。引数がない場合にだけ省略可</span></td></tr></tbody></table></div>
+<p>引数と戻り値は値渡しのスカラーに限ります。対応するのは <code>bool</code>、符号付き・符号なしの8～64ビット整数、<code>char</code>、<code>float</code>、<code>double</code>、<code>decimal</code>、<code>string</code>、列挙型です。自分のソース、.NET 中核ライブラリ、明示された <code>[Impure]</code> 境界の検査を上書きする用途には使えません。</p>
+<div class="table-scroll" role="region" aria-labelledby="limit-trust-in-external-implementations" tabindex="0"><table class="contracts"><thead><tr><th scope="col">名前付き引数</th><th scope="col">対象</th><th scope="col">指定する値</th></tr></thead><tbody><tr><th scope="row"><code>string WhenParameter</code> と <code>object Is</code></th><td><span class="cell-label" aria-hidden="true">対象</span><span>AssumePureWhen で必須</span></td><td><span class="cell-label" aria-hidden="true">指定する値</span><span>パラメーターの正確な名前と同じ型の非 null 定数</span></td></tr><tr><th scope="row"><code>string AndParameter</code> と <code>object AndIs</code></th><td><span class="cell-label" aria-hidden="true">対象</span><span>AssumePureWhen で任意</span></td><td><span class="cell-label" aria-hidden="true">指定する値</span><span>同時に成立させる別のパラメーター名と定数。2つを一緒に指定</span></td></tr><tr><th scope="row"><code>string ModuleVersionId</code></th><td><span class="cell-label" aria-hidden="true">対象</span><span>両方で任意</span></td><td><span class="cell-label" aria-hidden="true">指定する値</span><span>検討した実装 DLL のモジュール ID を GUID 文字列で指定</span></td></tr></tbody></table></div>
+<p><strong>条件値に使える型</strong> は <code>bool</code>、<code>byte</code>、<code>sbyte</code>、<code>short</code>、<code>ushort</code>、<code>int</code>、<code>uint</code>、<code>long</code>、<code>ulong</code>、<code>char</code>、<code>string</code>、列挙型です。例えば <code>byte</code> には <code>Is = (byte)1</code> を指定します。<code>Is = 1</code> は <code>int</code> なので一致しません。<code>float</code>、<code>double</code>、<code>decimal</code> は条件値に使えません。</p>
+<p>価格と税率の組が <code>(100, 8)</code> の場合にだけ、次のように信頼します。<code>examples/ExternalRules/App/Program.cs</code> で <code>using Immutive.Purity;</code> と <code>using Vendor;</code> の後にある <code>Pricing.Tax</code> の無条件の宣言を置き換えます。</p>
+<pre tabindex="0"><code>[assembly: <span class="nf">AssumePureWhen</span>(typeof(<span class="nf">Pricing</span>), nameof(<span class="nf">Pricing</span>.<span class="nf">Tax</span>), typeof(<span class="k">int</span>), typeof(<span class="k">int</span>),
+    <span class="nf">WhenParameter</span> = <span class="s">&quot;price&quot;</span>, <span class="nf">Is</span> = <span class="m">100</span>, <span class="nf">AndParameter</span> = <span class="s">&quot;rate&quot;</span>, <span class="nf">AndIs</span> = <span class="m">8</span>)]</code></pre>
+<p>同じ引数名の組で属性を繰り返すと別の候補を追加できます。<code>(200, 10)</code> を追加しても <code>(100, 10)</code> は対象外です。条件の重複、引数名の組の不一致、無条件宣言との混在はそのオーバーロードの宣言全体を無効にします。</p>
+<p><strong>外部の本体と初期化は利用者が確認します。</strong> 信頼宣言の適用中も引数を検査し、例外は伝播します。モジュール ID は署名ではありません。参照 DLL と実際に配布される DLL を照合し、依存先の更新時に再確認してください。</p>
+
+</article>
+<nav class="toc" aria-label="目次"><strong>このページの内容</strong>
+<a href="#select-what-to-check">検査する範囲を選ぶ</a><a href="#read-and-fix-diagnostics">診断を読んで直す</a><a href="#when-there-is-more-than-one-finding">複数の問題がある場合</a><a href="#how-to-handle-exceptions">例外をどう扱うか</a><a href="#how-built-in-rules-apply">組み込み規則の適用</a><a href="#limit-trust-in-external-implementations">外部実装の信頼を限定する</a></nav></main>
+<footer class="wrap"><span><a href="../../../../ja/">Immutive</a> / Purity</span><a href="../../../../ja/#libraries">製品一覧</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">品質保証方針</a></footer></body></html>

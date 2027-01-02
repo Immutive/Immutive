@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Examples and analysis limits · Purity 1.0.0 · Immutive</title>
+<link rel="stylesheet" href="../../../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Purity</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../../../StructuralView/">StructuralView</a><a href="../../../../Invariants/">Invariants</a><a href="../../../../ValueCollections/">ValueCollections</a><a href="../../../../Immutability/">Immutability</a><a href="../../../../Purity/">Purity</a></div></details><a href="../../../../#libraries">Compare libraries</a><a href="../#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../../../Purity/" data-route="guide/">
+<option value="1.0.0">1.0.0</option></select>
+<a id="locale-switch" href="../../../../Purity/v/1.0.0/ja/guide/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note" hidden></div><script defer src="../../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides, apps and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="Purity">
+<details open><summary>Purity guides and API</summary><a href="../">Get started</a><a href="../api/">Attributes and diagnostics</a><a href="../guide/" aria-current="page">Examples and analysis limits</a>
+<a href="https://github.com/Immutive/Immutive/blob/b5ec9566187934cf16d0fe5509d525a4a54ad54b0bb9ce649ee89bccb7978cff/products/Purity/Guide.md">View source<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge stable">Stable 1.0.0</span> Immutive.Purity</div>
+<h1 id="title">Examples and analysis limits</h1>
+<p>Run the commands from <code>products/Purity</code> or from the sample bundle. Start by preparing <code>bin/feed</code> as described in <a href="../">Get started</a>. Commands that build a sibling product or run the quality checks require a full checkout. In the bundle you can skip the pack commands and use the supplied packages.</p>
+<div class="table-scroll" role="region" aria-labelledby="title" tabindex="0"><table class="facts"><thead><tr><th scope="col">Goal</th><th scope="col">Examples</th></tr></thead><tbody><tr><th scope="row">Find external inputs even in unverified code</th><td><span><a href="#find-a-hidden-input-in-a-helper">Follow a call</a> · <a href="#catch-effects-in-unverified-code">Check an existing calculation</a></span></td></tr><tr><th scope="row">Check a data transformation</th><td><span><a href="#check-strings-and-compound-conditions">Strings</a> · <a href="#build-a-value-and-read-its-result">Construction</a> · <a href="#return-updated-line-items-as-an-immutable-collection">Immutable collections</a></span></td></tr><tr><th scope="row">Use another library</th><td><span><a href="#trust-specific-calls-into-another-dll">Trust a specific call</a> · <a href="#check-an-invariants-rule">Invariants</a> · <a href="#check-calculations-and-data-by-default">Immutability</a></span></td></tr><tr><th scope="row">Review the guarantees</th><td><span><a href="#exceptions-and-stack-traces">Exceptions</a> · <a href="#scope-and-verification">Limits</a> · <a href="#upgrade-notes">Upgrade notes</a></span></td></tr></tbody></table></div>
+<h2 id="find-a-hidden-input-in-a-helper">Find a hidden input in a helper</h2>
+<p>The QuickStart program uses explicit inputs. Restore it and run it to see four results.</p>
+<pre tabindex="0"><code>dotnet restore examples/QuickStart --source ./bin/feed
+dotnet run --project examples/QuickStart --no-restore</code></pre>
+<p>The output is <code>Tax: 800 cents</code>, <code>Duration: 480 minutes</code>, <code>Name: Ada Lovelace</code>, <code>Code and unit check: True</code>.</p>
+<p>The price is in whole dollars and the rate is a whole percentage. Multiplying them gives cents. The first calculation reads mutable state. The second takes the rate as an argument.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Settings</span> { <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Rate</span> = <span class="m">8</span>; }
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Invoice</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Tax</span>(<span class="k">int</span> price) =&gt; <span class="nf">Calculate</span>(price);
+
+    <span class="k">private</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Calculate</span>(<span class="k">int</span> price) =&gt; (<span class="k">long</span>)price * <span class="nf">Settings</span>.<span class="nf">Rate</span>;
+    <span class="c">// PURE001  Invoice.Tax -&gt; Invoice.Calculate reads Settings.Rate</span>
+
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Tax</span>(<span class="k">int</span> price, <span class="k">int</span> rate) =&gt; (<span class="k">long</span>)price * rate;
+    <span class="c">// Tax(100, 8) returns 800</span>
+}</code></pre>
+<h2 id="catch-effects-in-unverified-code">Catch effects in unverified code</h2>
+<p>Use the <a href="../#choose-what-should-stop-a-build">gradual adoption settings</a> in <code>.editorconfig</code> to stop on detected effects while leaving unverified code as a suggestion.</p>
+<p>Suppose an existing pricing API reads the order amount through an interface. Build both calculations in one file.</p>
+<pre tabindex="0"><code>interface <span class="nf">IOrder</span> { <span class="k">int</span> <span class="nf">Cents</span> { <span class="k">get</span>; } }
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Pricing</span>
+{
+    [<span class="nf">Immutive</span>.<span class="nf">Purity</span>.<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Quote</span>(<span class="nf">IOrder</span> order) =&gt;
+        order.<span class="nf">Cents</span> + (<span class="nf">System</span>.<span class="nf">DateTime</span>.<span class="nf">Today</span>.<span class="nf">DayOfWeek</span> == <span class="nf">System</span>.<span class="nf">DayOfWeek</span>.<span class="nf">Sunday</span> ? <span class="m">0</span> : <span class="m">50</span>);
+
+    [<span class="nf">Immutive</span>.<span class="nf">Purity</span>.<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">GivenDay</span>(<span class="nf">IOrder</span> order, <span class="nf">System</span>.<span class="nf">DayOfWeek</span> day) =&gt;
+        order.<span class="nf">Cents</span> + (day == <span class="nf">System</span>.<span class="nf">DayOfWeek</span>.<span class="nf">Sunday</span> ? <span class="m">0</span> : <span class="m">50</span>);
+}</code></pre>
+<ul><li>Even with an unverified input, <code>Quote</code> reports PURE001 at <code>System.DateTime.Today</code> and fails the build.</li><li>In <code>GivenDay</code>, the caller supplies the day, removing the dependency on the clock. PURE003 remains for the unverified input. Removing <code>Quote</code> lets this profile build. Replacing <code>IOrder order</code> with <code>int cents</code> and <code>order.Cents</code> with <code>cents</code> also clears PURE003 in this example.</li></ul>
+<p>Checks cover reachable clocks and GUIDs, shared state, direct writes to caller arrays or fields, <code>Console.WriteLine</code>, <code>File.WriteAllText</code>, environment variables and <code>Random.Shared</code>, among others. Some invoked local functions and lambdas in stable locals are followed. Built-in short circuits, constant branches and some unreachable statements exclude effects that cannot run. A plain property assignment checks the setter.</p>
+<p>Aliases, runtime dispatch, deferred callbacks, filters and control flow are only partially covered. An <code>out</code> result or parameter update inside a helper can remain unverified. Repeated calls to the same helper may share one finding. Analysis limits can hide later effects. Calls omitted by <code>ConditionalAttribute</code> also omit argument evaluation. Absence of PURE001 alone cannot establish purity. Make PURE003 an error when verification is required.</p>
+<h2 id="check-strings-and-compound-conditions">Check strings and compound conditions</h2>
+<p>QuickStart joins names with <code>first + &quot; &quot; + last</code>. The order example rejects empty codes and checks the integer part of the unit price only for quantities from 1 to 100. A separate rule must report quantities outside that range.</p>
+<pre tabindex="0"><code>[<span class="nf">Pure</span>]
+<span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">CodeAndUnitFit</span>(<span class="k">string</span>? code, <span class="k">int</span> q, <span class="k">int</span> amount) =&gt;
+    !<span class="k">string</span>.<span class="nf">IsNullOrEmpty</span>(code) &amp;&amp; code.<span class="nf">Length</span> &lt;= <span class="m">8</span> &amp;&amp; (q &lt; <span class="m">1</span> || q &gt; <span class="m">100</span> || amount / q &lt;= <span class="m">100</span>);
+
+[<span class="nf">Pure</span>]
+<span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">MatchesCode</span>(<span class="k">string</span> a, <span class="k">string</span> b, <span class="nf">StringComparison</span> mode) =&gt;
+    (mode == <span class="nf">StringComparison</span>.<span class="nf">Ordinal</span> || mode == <span class="nf">StringComparison</span>.<span class="nf">OrdinalIgnoreCase</span>)
+    &amp;&amp; <span class="k">string</span>.<span class="nf">Equals</span>(a, b, mode);</code></pre>
+<ul><li><code>CodeAndUnitFit(&quot;PO-7&quot;, 2, 200)</code> returns true. Changing <code>&amp;&amp;</code> to <code>&amp;</code> reads the length even for null. Replacing both quantity checks&#x27; <code>||</code> with <code>|</code> divides even at zero. Each edit causes PURE002. Use <code>code?.Length ?? 0</code> if a missing code should count as zero characters. A non-nullable annotation or <code>!</code> alone cannot rule out null.</li><li><code>MatchesCode(&quot;ab&quot;, &quot;AB&quot;, StringComparison.OrdinalIgnoreCase)</code> returns true. This rule rejects other comparison modes outside the two ordinal options. Calling <code>string.Equals(a, b, mode)</code> without checking the mode produces PURE003 because the comparison can depend on the current culture. The analyzer checks each call separately.</li></ul>
+<h2 id="trusted-standard-library-operations">Trusted standard library operations</h2>
+<p>The analyzer checks the resolved .NET core library method and inspects its arguments. These contracts exclude namesakes in other DLLs and intercepted calls.</p>
+<div class="table-scroll" role="region" aria-labelledby="trusted-standard-library-operations" tabindex="0"><table class="facts"><thead><tr><th scope="col">Operation</th><th scope="col">Conditions</th></tr></thead><tbody><tr><th scope="row">Strings</th><td><span>Supports string-only <code>+</code>, <code>==</code>, <code>!=</code>, <code>??</code>, <code>string.Empty</code>, <code>Length</code>, <code>IsNullOrEmpty</code>, <code>IsNullOrWhiteSpace</code> and <code>Concat</code> with two to four strings. Implicit numeric formatting and <code>ToUpper()</code> remain unverified.</span></td></tr><tr><th scope="row">Comparison</th><td><span>Supports two-string <code>string.CompareOrdinal</code> and static <code>string.Equals</code>. The latter also accepts a third argument proven to be <code>Ordinal</code> or <code>OrdinalIgnoreCase</code>.</span></td></tr><tr><th scope="row">Integers</th><td><span>Supports <code>Math.Min</code>, <code>Max</code>, <code>Abs</code> and <code>Clamp</code> on matching int or long inputs. <code>Abs</code> produces PURE002 if the minimum value is possible. For int, widen first with <code>Math.Abs((long)x)</code>. For <code>Clamp</code>, establish <code>min <wbr>&lt;= max</code> with constants, a comparison, short-circuiting or an early return.</span></td></tr></tbody></table></div>
+<p>Setting <code>dotnet_diagnostic.PURE003.severity = none</code> suppresses that finding. The implementation remains unverified.</p>
+<h2 id="check-an-invariants-rule">Check an Invariants rule</h2>
+<p>The optional order example reports both bad quantity and bad discount in one call. A failed <code>[Range(1, 100)]</code> on Quantity still lets the rule receive zero. Add <code>[Pure]</code> to check the rule at build time. For nonpositive quantities, leave the error to Range. For positive quantities, compare the integer quotient with a limit of at least zero.</p>
+<pre tabindex="0"><code>[<span class="nf">Invariant</span>(nameof(<span class="nf">Amount</span>), nameof(<span class="nf">Quantity</span>), nameof(<span class="nf">Limit</span>)), <span class="nf">Pure</span>]
+<span class="k">private</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">Unit</span>(<span class="k">int</span> amount, <span class="k">int</span> quantity, <span class="k">int</span> limit) =&gt;
+    quantity &lt;= <span class="m">0</span> || amount / quantity &lt;= <span class="nf">Math</span>.<span class="nf">Max</span>(<span class="m">0</span>, limit);</code></pre>
+<p>Changing <code>||</code> to <code>|</code> evaluates the division even at zero. This triggers PURE002, which the example treats as a build error. After packing Purity as above, run these commands from the same directory in the repository.</p>
+<pre tabindex="0"><code>dotnet pack ../StructuralView/src/Immutive.Invariants -c Release -o ./bin/feed
+dotnet restore examples/InvariantRules --source ./bin/feed
+dotnet run --project examples/InvariantRules --no-restore</code></pre>
+<pre tabindex="0"><code>RangeAttribute:Quantity / RangeAttribute:Discount
+RangeAttribute:Quantity
+Accepted
+Unit:Amount,Quantity,Limit</code></pre>
+<h2 id="trust-specific-calls-into-another-dll">Trust specific calls into another DLL</h2>
+<p>The tax and product code example trusts the two-argument tax calculation in a separate DLL (<code>examples/ExternalRules/Vendor/Rules.cs</code>). The one-argument overload reads a mutable default rate. The code comparison is trusted only for the two specified modes.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+<span class="k">using</span> <span class="nf">Vendor</span>;
+
+[assembly: <span class="nf">AssumePure</span>(typeof(<span class="nf">Pricing</span>), nameof(<span class="nf">Pricing</span>.<span class="nf">Tax</span>), typeof(<span class="k">int</span>), typeof(<span class="k">int</span>))]
+[assembly: <span class="nf">AssumePureWhen</span>(typeof(<span class="nf">Codes</span>), nameof(<span class="nf">Codes</span>.<span class="nf">Match</span>), typeof(<span class="k">string</span>), typeof(<span class="k">string</span>), typeof(<span class="nf">CodeMode</span>),
+    <span class="nf">WhenParameter</span> = <span class="s">&quot;mode&quot;</span>, <span class="nf">Is</span> = <span class="nf">CodeMode</span>.<span class="nf">Exact</span>)]
+[assembly: <span class="nf">AssumePureWhen</span>(typeof(<span class="nf">Codes</span>), nameof(<span class="nf">Codes</span>.<span class="nf">Match</span>), typeof(<span class="k">string</span>), typeof(<span class="k">string</span>), typeof(<span class="nf">CodeMode</span>),
+    <span class="nf">WhenParameter</span> = <span class="s">&quot;mode&quot;</span>, <span class="nf">Is</span> = <span class="nf">CodeMode</span>.<span class="nf">IgnoreCase</span>)]
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Rules</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Tax</span>(<span class="k">int</span> price, <span class="k">int</span> rate) =&gt; <span class="nf">Pricing</span>.<span class="nf">Tax</span>(price, rate);
+
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">Matches</span>(<span class="k">string</span> a, <span class="k">string</span> b, <span class="nf">CodeMode</span> mode) =&gt;
+        (mode == <span class="nf">CodeMode</span>.<span class="nf">Exact</span> || mode == <span class="nf">CodeMode</span>.<span class="nf">IgnoreCase</span>) &amp;&amp; <span class="nf">Codes</span>.<span class="nf">Match</span>(a, b, mode);
+}</code></pre>
+<p>Run these commands from the directory where you packed Purity. The vendor library has no Purity dependency.</p>
+<pre tabindex="0"><code>dotnet restore examples/ExternalRules/App --source ./bin/feed
+dotnet run --project examples/ExternalRules/App --no-restore</code></pre>
+<pre tabindex="0"><code>Tax: 800 cents
+Ignore case: True
+Rejected culture mode: False
+ArgumentOutOfRangeException: rate</code></pre>
+<ul><li>Changing the call to <code>Pricing.Tax(price)</code> selects a different overload and produces PURE003. Removing the mode check also produces PURE003 on <code>Codes.Match(a, b, mode)</code>. Guard the call or pass an allowed constant.</li><li>For both assembly attributes, specify the declaring type, method name and every parameter type in declaration order in the consumer. Omit the list only for a parameterless method. Targets are public ordinary static methods on public types in a separate assembly. Both the type and method must be non-generic. Parameters and results must be by-value scalars listed below. These declarations cannot override source inspection or core library contracts.</li><li>For <code>AssumePureWhen</code>, set <code>WhenParameter</code> to the exact parameter name and <code>Is</code> to a non-null constant of the same type (<code>bool</code>, an 8–64 bit integer, <code>char</code>, <code>string</code> or an enum, see <a href="../api/#limit-trust-in-external-implementations">condition values</a>). To require two simultaneous conditions, add <code>AndParameter</code> and <code>AndIs</code>. Repeat declarations to specify alternatives using the same set of parameter names. For example, allowing the pairs <code>(price, rate) = (100, 8)</code> and <code>(200, 10)</code> leaves <code>Pricing.Tax(100, 10)</code> unverified. Use <code>WhenParameter = &quot;price&quot;, Is = 100, AndParameter = &quot;rate&quot;, AndIs = 8</code> for the first pair. Replace the unconditional declaration for that overload. Different parameter sets, duplicate conditions or mixed unconditional and conditional declarations invalidate the group. Local aliases and general expression equivalence are outside the guard analysis.</li><li>You can also use <code>mode is CodeMode.Exact or CodeMode.IgnoreCase</code>. Omitted arguments are checked against the default value bound at the call site. A guard cannot establish a condition on a parameter written or captured anywhere in the method.</li><li>When a helper makes the call, PURE005 appears on the marked method name. The related locations include the actual call and the declarations. Build the project for complete results.</li><li><strong>Review the trusted implementation yourself.</strong> Assumptions apply only in this compilation. The analyzer checks argument expressions but does not inspect the external body or type initialization. Recheck dependencies after updates because implementation changes can retain the same signature. Even correct assumptions allow exceptions. This example verifies the original parameter name and throwing frame for a negative rate.</li></ul>
+<h2 id="checking-orders-with-immutable-inputs">Checking orders with immutable inputs</h2>
+<p>The order example checks a line total, stock availability, a bulk order and a quantity limit. On the line model, <code>[Immutable]</code> asks Immutive.Immutability to check stored data and <code>[Pure]</code> asks Purity to check the calculations.</p>
+<pre tabindex="0"><code>[<span class="nf">Immutable</span>, <span class="nf">Pure</span>]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">Line</span>(<span class="k">int</span> <span class="nf">Price</span>, <span class="k">int</span> <span class="nf">Quantity</span>)
+{
+    <span class="k">public</span> <span class="k">long</span> <span class="nf">Total</span>() =&gt; (<span class="k">long</span>)<span class="nf">Price</span> * <span class="nf">Quantity</span>;
+}
+
+<span class="k">public</span> readonly <span class="k">record</span> struct <span class="nf">Stock</span>(<span class="k">int</span> <span class="nf">Available</span>)
+{
+    [<span class="nf">Pure</span>] <span class="k">public</span> <span class="k">bool</span> <span class="nf">HasEnough</span>(<span class="k">int</span> quantity) =&gt; <span class="nf">Available</span> &gt;= quantity;
+}
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Orders</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">HasBulk</span>(<span class="nf">ImmutableArray</span>&lt;<span class="k">int</span>&gt; quantities, <span class="k">int</span> minimum) =&gt;
+        !quantities.<span class="nf">IsDefault</span> &amp;&amp; quantities.<span class="nf">Any</span>(x =&gt; x &gt; minimum);
+
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Limit</span>(<span class="k">int</span> requested, <span class="k">int</span> min, <span class="k">int</span> max) =&gt;
+        min &lt;= max ? <span class="nf">Math</span>.<span class="nf">Clamp</span>(requested, min, max) : <span class="m">0</span>;
+}</code></pre>
+<p>Pack Purity first, then run these commands in the same directory. This example also uses Immutability. Purity alone can check readonly structs, LINQ and conditions relating arguments.</p>
+<pre tabindex="0"><code>dotnet pack ../Immutability/src/Immutive.Immutability -c Release -o ./bin/feed
+dotnet restore examples/SnapshotRules --source ./bin/feed
+dotnet run --project examples/SnapshotRules --no-restore</code></pre>
+<pre tabindex="0"><code>Total: 1200 cents
+In stock: True
+Bulk order: True
+Limited quantity: 12</code></pre>
+<h3 id="where-to-place-the-attribute">Where to place the attribute</h3>
+<ul><li>Put <code>[Pure]</code> on a single calculation. This includes methods on readonly structs and <code>readonly</code> methods on structs with readonly fields. For example, <code>[Pure] public readonly int Age(int start) =&gt; Environment.TickCount - start;</code> produces PURE001 because it reads the clock.</li><li>Put <code>[Pure]</code> on a class or struct to check its declared ordinary methods, instance constructors and getters with bodies across partial declarations. A member marked individually is still checked once. Nested and derived types have their own selection.</li><li><code>[Immutable]</code> alone does not select any calculations. A sealed class marked <code>[Immutable]</code> in this compilation can be an input if its direct base is object and Purity can check the type and readonly storage of every instance field. Guard reference inputs with a check such as <code>s is not null</code> before accessing a member. Suppressing diagnostics or adding <code>[AssumeImmutable]</code> does not bypass these checks.</li><li>Reading <code>Environment.TickCount</code> in <code>Line.Total</code> produces PURE001. Adding a mutable array to the line produces IMM001 from Immutability and leaves the calculation unverified in Purity. Pass prices and times as arguments and use <code>ImmutableArray<wbr>&lt;int&gt;</code> for quantities.</li></ul>
+<h3 id="linq-and-lambdas">LINQ and lambdas</h3>
+<ul><li>Start with a by-value <code>ImmutableArray<wbr>&lt;T&gt;</code> or <code>ImmutableList<wbr>&lt;T&gt;</code> parameter, a local assigned once, or a verified readonly field or automatic property. Check the same source you enumerate. You can chain <code>Where</code> and <code>Select</code> before <code>Any</code>, <code>All</code>, <code>Count</code> or <code>LongCount</code>. Removing <code>!quantities.IsDefault</code> in the example produces PURE002.</li><li>Inline one-parameter lambdas in immediate queries can capture unchanged scalar parameters of the enclosing method and scalar locals initialized at declaration and never reassigned. Replacing <code>minimum</code> with <code>Environment.TickCount</code> produces PURE001.</li><li>Check standalone lambdas with <code>Func<wbr>&lt;int, int&gt; twice = [Pure] static (int x) =&gt; x * 2;</code>. Pass captured variables as parameters because their values could change before evaluation.</li></ul>
+<h2 id="check-calculations-and-data-by-default">Check calculations and data by default</h2>
+<p>In the order editing example, the order saved with four items still costs 1,200 cents after the draft changes to five. To decide whether the order is current, the caller reads the clock once and passes the year to the calculation.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Model</span> = <span class="nf">Immutive</span>.<span class="nf">Immutability</span>.<span class="nf">ModelContracts</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+[assembly: <span class="nf">PureByDefault</span>]
+[assembly: <span class="nf">Model</span>.<span class="nf">ByDefault</span>]
+
+<span class="k">var</span> draft = <span class="k">new</span> <span class="nf">Draft</span> { <span class="nf">Quantity</span> = <span class="m">4</span> };
+<span class="k">var</span> year = <span class="nf">Clock</span>.<span class="nf">Year</span>();
+<span class="k">var</span> saved = <span class="k">new</span> <span class="nf">Order</span>(<span class="m">300</span>, draft.<span class="nf">Quantity</span>, year);
+draft.<span class="nf">Quantity</span> = <span class="m">5</span>;
+
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Saved total: {saved.Total()} cents&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Edited quantity: {draft.Quantity}&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Current year: {saved.IsCurrent(year)}&quot;</span>);
+
+[<span class="nf">Model</span>.<span class="nf">Mutable</span>]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="nf">Draft</span>
+{
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Quantity</span> { <span class="k">get</span>; set; }
+}
+
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">Order</span>(<span class="k">int</span> <span class="nf">Price</span>, <span class="k">int</span> <span class="nf">Quantity</span>, <span class="k">int</span> <span class="nf">Year</span>)
+{
+    <span class="k">public</span> <span class="k">long</span> <span class="nf">Total</span>() =&gt; (<span class="k">long</span>)<span class="nf">Price</span> * <span class="nf">Quantity</span>;
+    <span class="k">public</span> <span class="k">bool</span> <span class="nf">IsCurrent</span>(<span class="k">int</span> year) =&gt; <span class="nf">Year</span> == year;
+}
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Clock</span>
+{
+    [<span class="nf">Impure</span>] <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Year</span>() =&gt; <span class="nf">DateTime</span>.<span class="nf">UtcNow</span>.<span class="nf">Year</span>;
+}</code></pre>
+<p>With Purity alone, place <code>[assembly: PureByDefault]</code> once after the using directives and before types or top-level statements. To enable data checks by default too, add Immutive.Immutability 1.1.0 and use the namespace alias and <code>[assembly: Model.ByDefault]</code> above. When migrating both packages, update Purity first. This version also recognizes the markers generated by Immutability 1.1.0. Replace its <code>[assembly: ImmutableByDefault]</code> and <code>[Mutable]</code> with the qualified forms when updating Immutability. Run the combined example from this directory.</p>
+<pre tabindex="0"><code>dotnet pack ../Immutability/src/Immutive.Immutability -c Release -o ./bin/feed
+dotnet restore examples/DefaultRules --source ./bin/feed
+dotnet run --project examples/DefaultRules --no-restore</code></pre>
+<pre tabindex="0"><code>Saved total: 1200 cents
+Edited quantity: 5
+Current year: True</code></pre>
+<h3 id="scope-and-exclusions">Scope and exclusions</h3>
+<ul><li>The method takes precedence over its declaring type, then the assembly default. Mark an individual calculation <code>[Pure]</code> even inside an <code>[Impure]</code> type. The two attributes conflict on the same declaration. Nested types have their own settings and use the assembly default.</li><li><code>[PureByDefault]</code> selects source-declared ordinary methods, instance constructors including primary constructors, and expression or block getters. This can reveal errors even in unused declarations. An automatic getter gets its own check only when marked individually. Reads also check its storage. Mark a regular Main method performing I/O with <code>[Impure]</code>. Top-level statements, static constructors, setters, local functions, lambdas and generated code are outside automatic selection. Calls still follow helpers and supported lambdas.</li><li>On a <code>partial</code> property split across files, <code>[Pure]</code> on the defining property or its getter also checks the implementation, even in a generated file. A Roslyn diagnostic request for just the implementation document reports PURE001 on reads such as <code>Environment.TickCount</code>. The editor controls when it displays diagnostics.</li></ul>
+<ul><li><code>[Impure]</code> marks a boundary where effects are allowed. Changing Order.IsCurrent to use <code>Year == Clock.Year()</code> produces PURE001. Even a call that currently returns a constant is rejected. A type-wide <code>[Impure]</code> includes automatic getters. On data models, mark just the methods that perform I/O. With assembly checks enabled, an indirect dependency is reported at the calling expression with a related location pointing to the cause. An explicit boundary preserved in another assembly&#x27;s metadata also applies and cannot be overridden by <code>AssumePure</code>. An external <code>[Pure]</code> marker alone does not grant trust.</li><li><code>[Model.Mutable]</code> excludes the type itself from immutability checks. Models holding that type and calculations using it remain subject to checks. Remove <code>[Model.Mutable]</code> from Draft and IMM001 reports the writable Quantity property. Purity applies the same field checks to a sealed class selected by default as to one marked <code>[Immutable]</code>.</li><li>Neither assembly default flows to consumers. To revert a default, remove the corresponding assembly attribute. Individual <code>[Pure]</code> and <code>[Immutable]</code> checks still run.</li></ul>
+<h2 id="build-a-value-and-read-its-result">Build a value and read its result</h2>
+<p>A member qualifies when the assessment year minus the joining year is at least five. Assessing a 2018 membership as of 2024 gives six years whenever the code runs. This rule uses calendar years only. The example requires only Purity.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+[assembly: <span class="nf">PureByDefault</span>]
+
+<span class="k">var</span> member = <span class="nf">Membership</span>.<span class="nf">AsOf</span>(<span class="m">2018</span>, <span class="m">2024</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Years: {member.Years}&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Eligible: {Membership.IsEligible(member)}&quot;</span>);
+
+<span class="k">public</span> readonly struct <span class="nf">Membership</span>
+{
+    <span class="k">public</span> <span class="nf">Membership</span>(<span class="k">int</span> joinedYear, <span class="k">int</span> currentYear)
+    {
+        <span class="nf">JoinedYear</span> = joinedYear;
+        <span class="nf">CurrentYear</span> = currentYear;
+    }
+
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">JoinedYear</span> { <span class="k">get</span>; }
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">CurrentYear</span> { <span class="k">get</span>; }
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Years</span> =&gt; <span class="nf">CurrentYear</span> - <span class="nf">JoinedYear</span>;
+
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">Membership</span> <span class="nf">AsOf</span>(<span class="k">int</span> joinedYear, <span class="k">int</span> currentYear) =&gt; <span class="k">new</span>(joinedYear, currentYear);
+    <span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">IsEligible</span>(<span class="nf">Membership</span> member) =&gt; member.<span class="nf">Years</span> &gt;= <span class="m">5</span>;
+}</code></pre>
+<pre tabindex="0"><code>dotnet restore examples/ConstructionRules --source ./bin/feed
+dotnet run --project examples/ConstructionRules --no-restore</code></pre>
+<pre tabindex="0"><code>Years: 6
+Eligible: True</code></pre>
+<ul><li>Change the assignment in the constructor to <code>CurrentYear = DateTime.UtcNow.Year;</code>. PURE001 appears at the clock read and at <code>new</code> in <code>AsOf</code>. Pass the assessment year from the caller.</li><li>Change the expression in <code>Years</code> to <code>DateTime.UtcNow.Year - JoinedYear</code>. PURE001 appears at the getter and the read in <code>IsEligible</code>. Use the stored <code>CurrentYear</code> for a consistent assessment date.</li><li>To opt in individually, mark a constructor, a property or the getter itself with <code>[Pure]</code>, as in <code>[Pure] get</code>. Use <code>[method: Pure]</code> on the type declaration for its primary constructor. The same locations accept <code>[Impure]</code>. The getter takes precedence over the property, then the declaring type, then the assembly.</li></ul>
+<h3 id="what-gets-checked-during-construction">What gets checked during construction</h3>
+<ul><li>Both <code>new Membership(...)</code> and target-typed <code>new(...)</code> check arguments, the constructor body, delegation via <code>this(...)</code>, and instance field and property initializers across partial declarations. Implicit parameterless class constructors also run initializers. Diagnostics for initializers point to the constructor or type name and link to the cause. Zero-initializing a struct skips them.</li><li>A constructor can initialize its own readonly fields and automatic properties. An object initializer can assign an automatic <code>init</code> property on the fresh instance. The assigned expressions are checked too. Writing an external mutable static field produces PURE001. Custom <code>init</code> accessors, collection initializers, unverified base classes and types with finalizers remain unverified (PURE003).</li><li>Verified models and supported <code>ImmutableArray<wbr>&lt;T&gt;</code> and <code>ImmutableList<wbr>&lt;T&gt;</code> values can be locals and results. A custom getter may return an array, but separate reads cannot be assumed to identify the same array for LINQ guards. Reference types require a sealed class or sealed record in this compilation, the immutability selection above and verified storage. Each allocation has a distinct identity. Comparisons that rely on reference identity remain unverified. Sharing the returned instance may change behavior.</li></ul>
+<h3 id="return-a-typed-decision">Return a typed decision</h3>
+<p>For example, a method returning <code>Decision<wbr>&lt;Order, SaveOrder&gt;</code> can describe both the next order and the change to save. Mark the decision method with <code>[Pure]</code>. Let the caller perform the write.</p>
+<ul><li>For a <code>readonly struct</code> defined in this compilation with one to eight type arguments and no enclosing generic type, Purity checks the actual type arguments and the stored values. It can follow a factory that forwards its type arguments directly to another type and inspect the constructor it invokes. Reading a clock during construction produces PURE001.</li><li>Unavailable storage in a separate DLL, unresolved type arguments and mutable references can still produce PURE003. A call with concrete arguments can pass even when checking the generic factory itself under <code>[PureByDefault]</code> remains inconclusive.</li><li>Check whether <code>default</code> is a valid decision in your application. A pure operation can still throw. Enable PURE002 to see potential exceptions the analyzer can identify.</li></ul>
+<h2 id="return-updated-line-items-as-an-immutable-collection">Return updated line items as an immutable collection</h2>
+<p><code>ProjectionRules</code> keeps lines with positive quantities and adds three to each quantity. The original order stays intact. This example treats an uninitialized input as an empty order. It uses Purity alone.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+[assembly: <span class="nf">PureByDefault</span>]
+
+<span class="k">var</span> original = <span class="nf">Orders</span>.<span class="nf">Sample</span>();
+<span class="k">var</span> adjusted = <span class="nf">Orders</span>.<span class="nf">Adjust</span>(original, <span class="m">3</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="s">&quot;Original: &quot;</span> + <span class="k">string</span>.<span class="nf">Join</span>(<span class="s">&quot;, &quot;</span>, original.<span class="nf">Select</span>(x =&gt; $<span class="s">&quot;{x.Code}={x.Quantity}&quot;</span>)));
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="s">&quot;Adjusted: &quot;</span> + <span class="k">string</span>.<span class="nf">Join</span>(<span class="s">&quot;, &quot;</span>, adjusted.<span class="nf">Select</span>(x =&gt; $<span class="s">&quot;{x.Code}={x.Quantity}&quot;</span>)));
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Default input: {Orders.Adjust(default, 3).Length} lines&quot;</span>);
+
+<span class="k">public</span> readonly <span class="k">record</span> struct <span class="nf">Line</span>(<span class="k">string</span> <span class="nf">Code</span>, <span class="k">int</span> <span class="nf">Quantity</span>);
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Orders</span>
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; <span class="nf">Sample</span>() =&gt;
+        <span class="nf">ImmutableArray</span>.<span class="nf">Create</span>(<span class="k">new</span> <span class="nf">Line</span>(<span class="s">&quot;A&quot;</span>, <span class="m">2</span>), <span class="k">new</span> <span class="nf">Line</span>(<span class="s">&quot;B&quot;</span>, <span class="m">0</span>), <span class="k">new</span> <span class="nf">Line</span>(<span class="s">&quot;C&quot;</span>, <span class="m">4</span>));
+
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; <span class="nf">Adjust</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; lines, <span class="k">int</span> extra) =&gt;
+        lines.<span class="nf">IsDefaultOrEmpty</span> ? <span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt;.<span class="nf">Empty</span> :
+        lines.<span class="nf">Where</span>(line =&gt; line.<span class="nf">Quantity</span> &gt; <span class="m">0</span>)
+             .<span class="nf">Select</span>(line =&gt; line with { <span class="nf">Quantity</span> = line.<span class="nf">Quantity</span> + extra })
+             .<span class="nf">ToImmutableArray</span>();
+}</code></pre>
+<pre tabindex="0"><code>dotnet restore examples/ProjectionRules --source ./bin/feed
+dotnet run --project examples/ProjectionRules --no-restore</code></pre>
+<pre tabindex="0"><code>Original: A=2, B=0, C=4
+Adjusted: A=5, C=7
+Default input: 0 lines</code></pre>
+<h3 id="copying-and-immutable-collections">Copying and immutable collections</h3>
+<div class="table-scroll" role="region" aria-labelledby="copying-and-immutable-collections" tabindex="0"><table class="facts"><thead><tr><th scope="col">Operation</th><th scope="col">Scope</th></tr></thead><tbody><tr><th scope="row"><code>with</code></th><td><span>Copy a verified struct and check expressions assigned to automatic <code>init</code> properties. Struct copies skip constructors. For a sealed record class, the immutability selection and storage rules above apply. The analyzer follows an explicit copy constructor and skips the original field initializers. A custom <code>init</code> remains unverified.</span></td></tr><tr><th scope="row">Creation and updates</th><td><span>Use supported scalars or verified models as elements. Supported overloads include <code>Empty</code>, <code>Create</code>, <code>CreateRange</code>, <code>Add</code>, <code>AddRange</code> and <code>SetItem</code> on immutable arrays and lists. With C# 12 or later you can spread a verified immutable collection, as in <code>ImmutableArray<wbr>&lt;int&gt; next = [..items, 3];</code>.</span></td></tr><tr><th scope="row">Reads</th><td><span><code>default(ImmutableArray<wbr>&lt;T&gt;)</code> is uninitialized. Guard with <code>IsDefault</code> before enumerating or reading <code>Length</code> and with <code>IsDefaultOrEmpty</code> before reading the first item. For lists, exclude null and check <code>IsEmpty</code> before reading the first item. An unproved index can still produce PURE002.</span></td></tr><tr><th scope="row">Materialization</th><td><span>Chain <code>Where</code>, <code>Select</code>, integer <code>Skip</code> and <code>Take</code>, <code>Reverse()</code> or a simple <code>from … where … select</code> directly into <code>ToImmutableArray()</code> or <code>ToImmutableList()</code>. You can also pass a verified sequence to <code>CreateRange</code>.</span></td></tr></tbody></table></div>
+<p>Replace <code>extra</code> inside the projection with <code>Environment.TickCount</code> to see PURE001 at the clock read. Remove the <code>lines.IsDefaultOrEmpty</code> branch to see PURE002 at <code>lines</code>. With this example&#x27;s <code>default</code> input, the unguarded call throws a <code>NullReferenceException</code>. The package test checks the exception type and the <code>Orders.Adjust</code> frame.</p>
+<p>Arbitrary <code>IEnumerable<wbr>&lt;T&gt;</code> inputs, supplied arrays or spans, builders, indexed lambdas, custom comparers and escaping deferred results remain unverified. For PURE003, try enumerating external data at the caller and passing an immutable collection. Read a custom getter once into a local and check that same local before using it.</p>
+<h2 id="count-deliveries-by-date">Count deliveries by date</h2>
+<p><code>DeliveryRules</code> counts two parcels per box on the requested day. Three and two boxes on February 29 give ten parcels. The four boxes on the next day do not contribute. An invalid index returns missing. The example uses Purity alone.</p>
+<pre tabindex="0"><code>dotnet restore examples/DeliveryRules --source ./bin/feed
+dotnet run --project examples/DeliveryRules --no-restore</code></pre>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+[assembly: <span class="nf">PureByDefault</span>]
+
+<span class="k">var</span> day = <span class="k">new</span> <span class="nf">DateOnly</span>(<span class="m">2028</span>, <span class="m">2</span>, <span class="m">29</span>);
+<span class="k">var</span> jobs = <span class="nf">ImmutableArray</span>.<span class="nf">Create</span>(<span class="k">new</span> <span class="nf">Delivery</span>(day, <span class="m">3</span>), <span class="k">new</span> <span class="nf">Delivery</span>(day.<span class="nf">AddDays</span>(<span class="m">1</span>), <span class="m">4</span>),
+                                 <span class="k">new</span> <span class="nf">Delivery</span>(day, <span class="m">2</span>));
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Today: {Dispatch.Parcels(jobs, day)} parcels&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Label: {Dispatch.Label(jobs, 1)}&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Missing: {Dispatch.Label(jobs, 3)}&quot;</span>);
+
+<span class="k">public</span> readonly <span class="k">record</span> struct <span class="nf">Delivery</span>(<span class="nf">DateOnly</span> <span class="nf">Day</span>, <span class="k">int</span> <span class="nf">Boxes</span>);
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Dispatch</span>
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">TResult</span> <span class="nf">Apply</span>&lt;<span class="nf">T</span>, <span class="nf">TResult</span>&gt;(<span class="nf">T</span> item, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="nf">TResult</span>&gt; transform) =&gt; transform(item);
+
+    <span class="k">public</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Parcels</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Delivery</span>&gt; jobs, <span class="nf">DateOnly</span> day) =&gt;
+        jobs.<span class="nf">IsDefault</span> ? 0L : jobs.<span class="nf">Where</span>(job =&gt; job.<span class="nf">Day</span> == day)
+            .<span class="nf">Select</span>(job =&gt; <span class="nf">Apply</span>(job.<span class="nf">Boxes</span>, <span class="k">static</span> n =&gt; (<span class="k">long</span>)n * <span class="m">2</span>))
+            .<span class="nf">Aggregate</span>(0L, (total, count) =&gt; total + count);
+
+    <span class="k">public</span> <span class="k">static</span> <span class="k">string</span> <span class="nf">Label</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Delivery</span>&gt; jobs, <span class="k">int</span> index)
+    {
+        if (jobs.<span class="nf">IsDefault</span> || index &lt; <span class="m">0</span> || index &gt;= jobs.<span class="nf">Length</span>) return <span class="s">&quot;missing&quot;</span>;
+        return jobs[index].<span class="nf">Boxes</span> switch { &lt;= <span class="m">0</span> =&gt; <span class="s">&quot;empty&quot;</span>, <span class="m">1</span> =&gt; <span class="s">&quot;single&quot;</span>, _ =&gt; <span class="s">&quot;batch&quot;</span> };
+    }
+}</code></pre>
+<pre tabindex="0"><code>Today: 10 parcels
+Label: batch
+Missing: missing</code></pre>
+<h3 id="conditions-checked">Conditions checked</h3>
+<ul><li><code>Apply</code> requires a checked caller to provide supported values and an inspectable callback. This works for a source-defined static generic helper that passes opaque values through and invokes a function argument directly. Each checked call verifies the concrete types and function. Replacing <code>2</code> with <code>Environment.TickCount</code> produces PURE001. Unchecked callers, storing or returning callbacks and general polymorphic dispatch have no such guarantee.</li><li>Test both bounds of the same index against the same collection. Changing <code>&gt;=</code> to <code>&gt;</code> permits the first position past the end and produces PURE002. Guards include branching, early exits, integer switches, limited loops, stable locals and some conditions flowing directly from <code>Where</code> into <code>Select</code>. Termination is outside the contract.</li><li>Use <code>FirstOrDefault</code>, <code>Aggregate</code>, numeric <code>Sum</code>, <code>Min</code> and <code>Max</code>. Possible integer sum overflow, an unseeded reduction or a minimum or maximum on a possibly empty sequence can cause PURE002. The example uses ordinary long addition. Check application limits explicitly when overflow must be ruled out.</li><li>Use scalar <code>ImmutableDictionary</code> and <code>ImmutableHashSet</code> operations built with default comparers from <code>Empty</code> or supported <code>Create</code> calls. Comparers from arbitrary input dictionaries or sets remain unverified. A fresh local <code>StringBuilder</code> that stays inside a calculation can use selected Append and ToString calls.</li></ul>
+<h2 id="check-a-price-with-an-optional-fee">Check a price with an optional fee</h2>
+<p><code>ShippingRules</code> uses the saved units even when a draft is edited.</p>
+<pre tabindex="0"><code>dotnet restore examples/ShippingRules --source ./bin/feed
+dotnet run --project examples/ShippingRules --no-restore</code></pre>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="k">var</span> invoice = <span class="k">new</span> <span class="nf">Invoice</span>(<span class="m">200</span>, <span class="m">3</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(invoice.<span class="nf">Total</span>(<span class="k">new</span> <span class="nf">Shipping</span>(true)));
+invoice.<span class="nf">DraftUnits</span> = <span class="m">5</span>;
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(invoice.<span class="nf">Total</span>(<span class="k">new</span> <span class="nf">Shipping</span>(false)));
+
+<span class="k">sealed</span> <span class="k">class</span> <span class="nf">Invoice</span>(<span class="k">int</span> price, <span class="k">int</span> units)
+{
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Price</span> { <span class="k">get</span>; } = price;
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Units</span> { <span class="k">get</span>; } = units;
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">DraftUnits</span> { <span class="k">get</span>; set; }
+
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Total</span>(<span class="nf">Shipping</span> shipping) =&gt; <span class="nf">Price</span> * <span class="nf">Units</span> + shipping.<span class="nf">Pick</span>(<span class="nf">Fees</span>.<span class="nf">Flat</span>, <span class="m">0</span>);
+}
+
+readonly <span class="k">record</span> struct <span class="nf">Shipping</span>(<span class="k">bool</span> <span class="nf">Required</span>)
+{
+    <span class="k">public</span> <span class="nf">T</span> <span class="nf">Pick</span>&lt;<span class="nf">T</span>&gt;(<span class="nf">T</span> charge, <span class="nf">T</span> none) =&gt; <span class="nf">Required</span> ? charge : none;
+}
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Fees</span>
+{
+    <span class="k">public</span> <span class="k">static</span> readonly <span class="k">int</span> <span class="nf">Flat</span> = <span class="nf">Packing</span>.<span class="nf">Cost</span> + <span class="m">1</span>;
+}
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Packing</span>
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Cost</span> { <span class="k">get</span>; } = <span class="m">7</span>;
+}</code></pre>
+<p>The first price includes 8 for shipping. The second uses the original three units with no shipping.</p>
+<pre tabindex="0"><code>608
+600</code></pre>
+<ul><li><code>Invoice.Total</code> uses direct reads of stored values in a sealed, non-generic source class. This also works for supported non-virtual methods and simple getters on a parameter. The analyzer checks the actual read, possible null access and the called body. The object may have other mutable fields. You cannot infer that the entire object can safely be returned or cached. Replacing <code>Units</code> with <code>DraftUnits</code> reads mutable state and produces PURE003.</li><li><code>Shipping.Pick<wbr>&lt;T&gt;</code> runs on a verified value. Purity checks the receiver and each concrete type argument. It can also follow a generic helper returning a supported readonly struct with directly forwarded type arguments. In a static factory returning its own readonly struct, an open type parameter can be passed through, stored or null-checked. This cannot establish that every possible argument is immutable. Each checked caller must supply supported values. Unchecked callers and general virtual dispatch remain outside this guarantee.</li><li><code>Fees.Flat</code> depends on <code>Packing.Cost</code>. Purity checks the implicit static initialization of each referenced source type, including other parts of a partial type. It accepts a limited set of scalar expressions over readonly fields and stored get-only properties. Within a type, dependencies must precede the use in the same part. Explicit static constructors, cycles, unsupported calls and possibly throwing initializers remain unverified. Replace <code>7</code> with <code>Environment.TickCount</code> to see PURE003.</li></ul>
+<h2 id="project-values-through-a-generic-helper">Project values through a generic helper</h2>
+<p><code>InvoiceRules</code> checks a filter and projection for a particular call.</p>
+<pre tabindex="0"><code>dotnet restore examples/InvoiceRules --source ./bin/feed
+dotnet run --project examples/InvoiceRules --no-restore</code></pre>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>;
+<span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+<span class="k">using</span> <span class="nf">System</span>.<span class="nf">Linq</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; order = [<span class="k">new</span>(<span class="m">3</span>, <span class="m">60</span>), <span class="k">new</span>(<span class="m">1</span>, <span class="m">40</span>), <span class="k">new</span>(<span class="m">2</span>, <span class="m">50</span>)];
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="k">string</span>.<span class="nf">Join</span>(<span class="s">&quot;, &quot;</span>, <span class="nf">Totals</span>.<span class="nf">Invoice</span>(order, <span class="m">1</span>)));
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">Totals</span>.<span class="nf">Invoice</span>(default, <span class="m">1</span>).<span class="nf">Length</span>);
+
+readonly <span class="k">record</span> struct <span class="nf">Line</span>(<span class="k">int</span> <span class="nf">Count</span>, <span class="k">int</span> <span class="nf">Price</span>);
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Totals</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">ImmutableArray</span>&lt;<span class="k">int</span>&gt; <span class="nf">Invoice</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; items, <span class="k">int</span> minimum) =&gt;
+        <span class="nf">Project</span>(items, line =&gt; line.<span class="nf">Count</span> &gt; minimum, line =&gt; line.<span class="nf">Count</span> * line.<span class="nf">Price</span>);
+
+    <span class="k">static</span> <span class="nf">ImmutableArray</span>&lt;<span class="nf">R</span>&gt; <span class="nf">Project</span>&lt;<span class="nf">T</span>, <span class="nf">R</span>&gt;(<span class="nf">ImmutableArray</span>&lt;<span class="nf">T</span>&gt; items, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="k">bool</span>&gt; keep, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="nf">R</span>&gt; select) =&gt;
+        items.<span class="nf">IsDefault</span> ? <span class="nf">ImmutableArray</span>&lt;<span class="nf">R</span>&gt;.<span class="nf">Empty</span> : items.<span class="nf">Where</span>(keep).<span class="nf">Select</span>(select).<span class="nf">ToImmutableArray</span>();
+}</code></pre>
+<pre tabindex="0"><code>180, 100
+0</code></pre>
+<p>Both callbacks are obligations of the caller. The helper checks for a default array and materializes the result before returning it. Replacing <code>line.Price</code> with <code>Environment.TickCount</code> produces PURE001. Removing the default guard produces PURE002. Results of a successful call do not authorize another callback. A caller outside the checked scope can still supply an impure function.</p>
+<p>A method such as <code>Project</code> is conditional on the actual types and functions supplied by checked callers. A helper can forward opaque values and pass its callback unchanged to another checked helper. Supported LINQ operators accept inline lambdas and exact static method groups from the same compilation. Instance method groups, arbitrary delegate storage and functions created outside this scope are not covered.</p>
+<h2 id="switch-between-recorded-and-live-values">Switch between recorded and live values</h2>
+<p><code>ReplayRules</code> passes two functions to a generic helper. One returns a recorded value and the other reads the clock.</p>
+<pre tabindex="0"><code>dotnet restore examples/ReplayRules --source ./bin/feed
+dotnet run --project examples/ReplayRules --no-restore</code></pre>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">Sampling</span>.<span class="nf">Replay</span>(<span class="m">120</span>));
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Sampling</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Replay</span>(<span class="k">int</span> saved) =&gt;
+        <span class="nf">Pick</span>(true, saved, value =&gt; value, _ =&gt; <span class="nf">Environment</span>.<span class="nf">TickCount</span>);
+
+    <span class="k">static</span> <span class="nf">T</span> <span class="nf">Pick</span>&lt;<span class="nf">T</span>&gt;(<span class="k">bool</span> recorded, <span class="nf">T</span> input, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="nf">T</span>&gt; stored, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="nf">T</span>&gt; live) =&gt;
+        recorded ? stored(input) : live(input);
+}</code></pre>
+<pre tabindex="0"><code>120</code></pre>
+<p>With <code>true</code>, the helper cannot invoke <code>live</code>. Replacing <code>true</code> with <code>false</code> or <code>saved &gt; 0</code> makes the clock reachable and produces PURE001.</p>
+<p>Purity can omit the body of an inline lambda only when all uses are excluded. It still checks argument evaluation, the helper body and the actual type arguments. Replacing the <code>saved</code> argument with <code>Environment.TickCount</code> produces PURE001 even with <code>true</code>. If the condition or the uses cannot be established, all callbacks must pass inspection. These obligations apply to checked callers only.</p>
+<h2 id="framework-values-and-external-implementations">Framework values and external implementations</h2>
+<ul><li>Supported operations include signed and unsigned 8–64 bit integers, char, float, double, decimal, selected Math and MathF overloads, ordinal text searches, selected invariant numeric conversions and value operations on DateOnly, TimeOnly, DateTime, DateTimeOffset, TimeSpan and Guid. Nullable, value tuples and KeyValuePair require supported elements. Clock reads, randomness, ambient culture and local time-zone conversions have no blanket exemption.</li><li>The types float and double support same-type <code>Equals</code> and parameterless <code>GetHashCode()</code>. This excludes calls through object, Nullable and interfaces. Hashes can collide and can vary across processes. For <code>new string(char, int)</code>, PURE002 flags potential exceptions unless the length is a compile-time constant from 0 through 0x3FFFFFDF.</li><li>With a live Roslyn compilation reference, Purity can recheck public static methods and getter bodies on non-generic types. Callers can request a fresh body check even if the referenced C# project has no Purity markers. A producer with Purity selects the member with <code>[Pure]</code> on the member or type, or with <code>[assembly: PureByDefault]</code>. The check requires scalar by-value inputs and a scalar result or a synchronous void method. It follows up to three project edges within the original analysis budget. The caller must directly reference the same live compilation of each dependency. No external assumptions or suppressions carry over.</li><li>Public static generic methods on non-generic types in a live project reference can also be checked in the producer for supported scalar type arguments, inputs and results. Unsupported constraints or dispatch remain unverified.</li><li>For example, a display library can expose <code>public static string Pressed(bool active) =&gt; active ? &quot;true&quot; : &quot;false&quot;;</code> under PureByDefault. A client can verify a call through a source reference. Changing the getter or method to read the clock reports PURE001 at the client call. A build with only DLL references can still report PURE003. Check the reference form used by the IDE and the command line. In a live project a previous PURE003 can become PURE001. Suppressing PURE003 alone will no longer hide a detected effect.</li><li>The inspection covers the selected method and the calls it follows. Review assembly loading, module initializers and code that runs before entry separately. For example, a module initializer can write to a log even when the method itself only doubles a number.</li><li>CheckBody can also inspect a limited set of static helpers on the same type and restricted static initialization. Offline results do not automatically change compiler diagnostics.</li><li>Even a ProjectReference can yield only a DLL during a build. The optional <a href="https://github.com/Immutive/Immutive/blob/b5ec9566187934cf16d0fe5509d525a4a54ad54b0bb9ce649ee89bccb7978cff/products/Purity/tools/CheckBody/README.md">CheckBody tool</a> inspects a trusted implementation DLL. For a method within its small IL subset, pass a reviewed SHA-256 and <code>--assume</code> to print a declaration for that exact signature and module ID. Review it before adding it to the consumer. You still get PURE005 on use. A stale module ID or reference assembly causes PURE004. Check the bytes you deploy separately.</li><li>To pin a reviewed implementation DLL, run <code>dotnet run --file eng/ModuleId.cs -- path/to/Library.dll</code> and add <code>ModuleVersionId = &quot;returned GUID&quot;</code> to <code>AssumePure</code> or each <code>AssumePureWhen</code> alternative. Reference assemblies or mismatches cause PURE004. Trusted uses still produce PURE005. An ID supplies neither authentication nor a proof of purity. Check the implementation you deploy against the one you reviewed.</li></ul>
+<h3 id="deciding-how-to-use-an-external-calculation">Deciding how to use an external calculation</h3>
+<div class="table-scroll" role="region" aria-labelledby="deciding-how-to-use-an-external-calculation" tabindex="0"><table class="facts"><thead><tr><th scope="col">Evidence in the consumer</th><th scope="col">Diagnosis and next step</th></tr></thead><tbody><tr><th scope="row">Source body or a framework contract supported by Purity</th><td><span>Purity checks the call and its inputs. PURE002 indicates a possible exception. An effect has its own diagnostic.</span></td></tr><tr><th scope="row">Only a DLL reference with no supported contract</th><td><span>PURE003 remains. Consider running the external operation outside the checked calculation and passing in its result.</span></td></tr><tr><th scope="row">A valid assumption about a reviewed implementation</th><td><span>PURE005 identifies reliance on that assumption. Review the implementation again when upgrading.</span></td></tr><tr><th scope="row">A reference with a different module ID from the one pinned</th><td><span>PURE004 invalidates the declaration. Without other evidence the call returns to PURE003.</span></td></tr></tbody></table></div>
+<p>For example, a caller can evaluate <code>SyntaxFacts.GetKeywordKind(name)</code> and pass a <code>bool isKeyword</code> into a calculation. Purity can check the calculation on that input. The lookup and the identity of the DLL loaded at runtime remain outside this guarantee. The <a href="https://github.com/Immutive/Immutive/blob/b5ec9566187934cf16d0fe5509d525a4a54ad54b0bb9ce649ee89bccb7978cff/products/Purity/tests/Field/README.md">field study</a> retains all 17 original methods and also separates them by direct external calls. Assumptions and offline checks do not add automatic successes.</p>
+<h2 id="exceptions-and-stack-traces">Exceptions and stack traces</h2>
+<p>Allow for exceptional exits at every call. PURE002 highlights a visible cause. An intentional <code>throw new ArgumentOutOfRangeException(nameof(n))</code> can be appropriate even when the calculation depends only on its arguments. No diagnostic guarantees that execution will return normally.</p>
+<p>The analyzer never wraps a method, catches or rethrows an exception, or caches a result. A caller can inspect the original exception and stack. Inlining and other runtime optimizations still affect which frames are visible. The package test disables inlining on the throwing method, constructor and getter and checks the exception type, parameter name and frame.</p>
+<p>The analyzer recognizes direct construction of System.Exception, InvalidOperationException, ArgumentException, ArgumentNullException, ArgumentOutOfRangeException, OverflowException, NotSupportedException and DivideByZeroException with no arguments or string parameters. For the three-argument ArgumentOutOfRangeException constructor, the actual value must be an implicitly boxed scalar. The analyzer checks each argument expression for effects. Other exception constructors, handlers and rethrows remain unverified.</p>
+<h2 id="scope-and-verification">Scope and verification</h2>
+<ul><li>Apply <code>Immutive.Purity.PureAttribute</code> to ordinary methods, instance constructors, properties, getters, lambdas, classes or structs. Other attributes with the same short name are ignored. The analyzer follows source helpers and supported getters in the current compilation even without the attribute.</li><li>Supported results include bool, the numeric and framework values above, string, enums and verified models. The analyzer accepts by-value scalars and the inputs described above. Other generic models, cyclic models and unsupported field types remain unverified. The input check allows up to 256 model types, type arguments and fields combined. It includes local variables, branching and built-in arithmetic. Unchecked overflow can wrap without a diagnostic.</li><li>Unsupported signatures, unrecognized external implementations, unsupported type initialization, recursive calls and exhausted analysis budgets produce PURE003. The limit per selected member or lambda is 4,096 visited operations and 128 levels of traversal. Each guard check follows by-value parameters with a budget of 256 traversal steps and 64 levels of logical nesting. An unproved condition can leave a diagnostic.</li><li>A clean result depends on running the analyzer without suppressions. It does not establish business correctness, justify caching or allow evaluation order to change. Keep runtime validation and tests.</li><li>Run <code>python3 -B eng/ci.py</code> from this directory to check diagnostics, the package contents and isolated consumers. The package targets Roslyn 4.14 or later. Use a fresh NuGet cache when rebuilding the same development version.</li></ul>
+<h3 id="check-how-a-calculation-uses-its-inputs">Check how a calculation uses its inputs</h3>
+<p>A calculation can check whether a parcel is present even when the parcel is mutable. Neither method below produces a diagnostic.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="nf">Parcel</span> { <span class="k">public</span> <span class="k">string</span>? <span class="nf">Label</span> { <span class="k">get</span>; set; } }
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">ShipmentId</span>
+{
+    <span class="k">public</span> <span class="nf">ShipmentId</span>(<span class="k">string</span> text) =&gt; <span class="nf">Text</span> = text;
+    <span class="k">public</span> <span class="k">string</span> <span class="nf">Text</span> { <span class="k">get</span>; }
+}
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Shipping</span>
+{
+    [<span class="nf">Pure</span>] <span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">IsMissing</span>(<span class="nf">Parcel</span>? parcel) =&gt; parcel is null;
+    [<span class="nf">Pure</span>] <span class="k">public</span> <span class="k">static</span> <span class="k">string</span> <span class="nf">Label</span>(<span class="nf">ShipmentId</span>? id) =&gt; id is null ? <span class="s">&quot;&quot;</span> : id.<span class="nf">Text</span>;
+}</code></pre>
+<ul><li>Change <code>IsMissing</code> to <code>parcel is null || parcel.Label is null</code>. Reading mutable state now produces PURE003. If the decision needs the label, pass the string read by the caller. Preserve the number of evaluations and the order of exceptions.</li><li>Ordinary methods returning a basic scalar or void can ignore a by-value reference input, use direct null patterns, call <code>ArgumentNullException.ThrowIfNull</code> or test for a sealed class in the same compilation. Interface tests and custom equality operators are outside this rule. Actual argument expressions are checked at the call site. A body that never uses its instance requires no immutable receiver.</li><li><code>Label</code> reads a scalar through get-only automatic properties of sealed records in this compilation. A possible null along the path produces PURE002. This does not authorize constructing or returning the record or calling arbitrary getters. Reading storage on a closed generic sealed class requires <code>[Immutable]</code> or <code>[assembly: Model.ByDefault]</code> and checking all instance fields after type substitution. The projection check excludes types marked <code>[Model.Mutable]</code> or annotated with <code>StructLayout</code>. The extra checks have a budget of 4,096 steps across the search.</li><li>When several callers in an IDE request diagnostics for the same referenced project, the analyzer can reuse declarations and semantic models within the exact same compilation. Each caller retains its own diagnostics, call path and cancellation. A DLL alone still cannot establish the implementation.</li></ul>
+<h3 id="additional-checks">Additional checks</h3>
+<ul><li>Start with a synchronous validator such as <code>[Pure] static void Require(int n, string name) { if (n <wbr>&lt; 0) throw new ArgumentOutOfRangeException(name, n, null); }</code>. PURE002 flags the throw. Substituting <code>Environment.TickCount</code> for the actual value triggers PURE001. A caller can reuse the same guard without suppressing diagnostics. The runtime still receives the original parameter name, actual value and stack trace.</li><li>Ordinary void methods still require supported inputs, a verified receiver for instance methods, and a checked body. A static, non-generic <code>void Required(object? value, string name)</code> can test <code>value is null</code>. Reading members of that object remains unverified. This rule does not extend to void lambdas or external assumptions.</li><li>The analyzer checks arguments to <code>ArgumentException.ThrowIfNullOrEmpty</code>, <code>ThrowIfNullOrWhiteSpace</code> and selected <code>ArgumentOutOfRangeException</code> guards on int and long, including <code>ThrowIfNegative</code> and <code>ThrowIfLessThan</code>. It retains PURE002. A direct <code>typeof(T) == typeof(int)</code> or <code>!=</code> comparison is supported. Arbitrary reflection remains unverified.</li><li>When PURE003 identifies a parameter such as <code>entries</code>, try passing the scalar count or a verified snapshot needed by the calculation. Keep enumeration, custom comparers and writes outside that calculation. A signature diagnostic can also identify a receiver, result, generic constraint or dispatch issue. Recheck the body after resolving the first finding.</li></ul>
+<ul><li>In a constructor, <code>(Id, Price, Quantity) = (id, price, quantity)</code> can initialize the object&#x27;s own readonly fields or get-only automatic properties. The analyzer checks the values on the right. It requires a verified model, a flat tuple of two to seven matching elements and direct storage. Custom setters, conversions and user-defined deconstruction remain outside this rule.</li><li>A numeric expression such as <code>value.ToString(&quot;0.##&quot;, CultureInfo.InvariantCulture)</code> has a fixed culture. Unverified format strings can still produce PURE002. Omitting the provider can introduce a culture dependency.</li><li>UTF-8 byte counts and a byte loop over <code>GetBytes(text)</code> are supported for a restricted static class with one readonly field initialized directly by the framework UTF8Encoding constructor with literal flags. Other static initializers, derived encoders and mutable clones are unverified. Invalid input can still throw.</li><li>Checking a helper from several files can reuse up to 128 Roslyn semantic models and 1,024 statement reachability results within a compilation. Edited compilations get fresh state. Each entry still has its own analysis budget, call path and assumptions audit.</li></ul>
+<h2 id="upgrade-notes">Upgrade notes</h2>
+<h3 id="from-rc3-through-rc5">From rc.3 through rc.5</h3>
+<p>Since rc.4, PURE001 can include additional locations. Omitted conditional calls and more unreachable branches are excluded. Version 1.0.0 preserves the analyzer rules, five attributes and six diagnostic IDs of rc.5. Update the package version in the consumer and restore before rebuilding.</p>
+<h3 id="upgrading-from-rc1">Upgrading from rc.1</h3>
+<p>Purity can recognize an ordinary method whose only statement returns a literal <code>null</code> for an explicitly nullable class or interface, even if the unused by-value inputs or receiver are opaque. It still checks type initialization and argument evaluation. Some switch expressions that only test sealed types and have a fallback are also supported. Each arm and guard still requires inspection.</p>
+<p>Conditional callback analysis tracks constants passed to unchanged Boolean parameters and follows one forwarding step. Beyond 32 arguments or a 1,024-step condition search, Purity falls back to inspecting all callbacks.</p>
+<h3 id="upgrading-from-beta9">Upgrading from beta.9</h3>
+<p>The package retains the same five generated attributes and six diagnostic IDs. Some calls now reach the body of a user-defined function even when its name matches a framework API. A PURE003 may become a PURE001 for a hidden effect or a PURE002 for an exception. In a project suppressing only PURE003 the new diagnostic can appear during a build. Review these calls before changing suppressions. With PureByDefault, a detected effect is an error.</p>
+<p>Purity can follow a stored value through a small static helper that takes a sealed record. On some sealed generic types it checks which members the method reads. It also recognizes the string overload of <code>Equals</code> on <code>StringComparer.Ordinal</code> and <code>StringComparer.OrdinalIgnoreCase</code>. For static initialization it can check certain immutable <code>Empty</code> values and constructors that only store their arguments. Storing <code>EqualityComparer<wbr>&lt;T&gt;.Default</code> does not establish that invoking it is pure.</p>
+<h2 id="compatibility-and-quality-checks-for-v1">Compatibility and quality checks for v1</h2>
+<p>Version 1.0.0 establishes the compatibility baseline for attribute names, arguments and targets, along with the IDs and default severities of PURE001 through PURE006. Diagnostic wording and analysis precision can change. Use IDs for automation. Tests cover Roslyn workspaces and an automated Linux VS Code session with the Microsoft C# extension, including unsaved edits, undo and the overflow fix. Other IDEs have yet to be tested.</p>
+<p>The <a href="https://github.com/Immutive/Immutive/blob/b5ec9566187934cf16d0fe5509d525a4a54ad54b0bb9ce649ee89bccb7978cff/products/Purity/tests/Field/README.md">field census</a> records overlapping declaration requirements behind a single PURE003. For tool authors, the optional global Roslyn setting <code>immutive_purity_include_blockers = true</code> enables an additional declaration pass and puts details in <code>Diagnostic.Properties[&quot;Immutive.Purity.Blockers&quot;]</code> where available. This is off by default. It keeps the original message, severity and location.</p>
+<p>On Linux, use a full checkout, build the package as above and install <code>dotnet-coverage</code> 18.12.0. Run <code>python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.0.0.nupkg --out bin/quality</code> to create a fresh report directory. Open <code>index.html</code> for selected calculations and build times. The effect verification count includes PURE002. Check each target separately after measurement completes.</p>
+<p>Add <code>--baseline /path/to/Immutive.Purity.1.0.0-rc.4.nupkg</code> with a trusted local build to run six balanced rounds with no Purity, rc.4 and 1.0.0. The comparison uses 8 and 128 callers and a copy of the LegacyOrders project. All three LegacyOrders builds use Immutability. Both versions use the same ModelContracts.ByDefault marker. Also supply <code>--companion /path/to/Immutive.Immutability.Analyzers.dll</code> from a trusted Immutability 1.1.0 build. Check <code>legacy.immutability_sha256</code> in both performance reports. Both versions keep the default diagnostic severities. The report separates the first build after restore from the six rebuilds and records elapsed time, CPU time and peak RSS. The Roslyn measurements separate the first diagnostic request from later edits and include managed allocation for each phase. The <a href="https://github.com/Immutive/Immutive/blob/b5ec9566187934cf16d0fe5509d525a4a54ad54b0bb9ce649ee89bccb7978cff/products/Purity/tests/Field/README.md">field study</a> counts the original 17 separately from new samples and from reviewed external assumptions.</p>
+<p>The quality report includes <code>census.json</code> for ordinary methods across four products. With a baseline, it compares the same inputs and writes <code>baseline-census.json</code>. Read primary reasons separately from overlapping signature features. These counts include methods that deliberately perform I/O or mutate state.</p>
+
+</article>
+<nav class="toc" aria-label="Contents"><strong>On this page</strong>
+<a href="#find-a-hidden-input-in-a-helper">Find a hidden input in a helper</a><a href="#catch-effects-in-unverified-code">Catch effects in unverified code</a><a href="#check-strings-and-compound-conditions">Check strings and compound conditions</a><a href="#trusted-standard-library-operations">Trusted standard library operations</a><a href="#check-an-invariants-rule">Check an Invariants rule</a><a href="#trust-specific-calls-into-another-dll">Trust specific calls into another DLL</a><a href="#checking-orders-with-immutable-inputs">Checking orders with immutable inputs</a><a href="#where-to-place-the-attribute">Where to place the attribute</a><a href="#linq-and-lambdas">LINQ and lambdas</a><a href="#check-calculations-and-data-by-default">Check calculations and data by default</a><a href="#scope-and-exclusions">Scope and exclusions</a><a href="#build-a-value-and-read-its-result">Build a value and read its result</a><a href="#what-gets-checked-during-construction">What gets checked during construction</a><a href="#return-a-typed-decision">Return a typed decision</a><a href="#return-updated-line-items-as-an-immutable-collection">Return updated line items as an immutable collection</a><a href="#copying-and-immutable-collections">Copying and immutable collections</a><a href="#count-deliveries-by-date">Count deliveries by date</a><a href="#conditions-checked">Conditions checked</a><a href="#check-a-price-with-an-optional-fee">Check a price with an optional fee</a><a href="#project-values-through-a-generic-helper">Project values through a generic helper</a><a href="#switch-between-recorded-and-live-values">Switch between recorded and live values</a><a href="#framework-values-and-external-implementations">Framework values and external implementations</a><a href="#deciding-how-to-use-an-external-calculation">Deciding how to use an external calculation</a><a href="#exceptions-and-stack-traces">Exceptions and stack traces</a><a href="#scope-and-verification">Scope and verification</a><a href="#check-how-a-calculation-uses-its-inputs">Check how a calculation uses its inputs</a><a href="#additional-checks">Additional checks</a><a href="#upgrade-notes">Upgrade notes</a><a href="#from-rc3-through-rc5">From rc.3 through rc.5</a><a href="#upgrading-from-rc1">Upgrading from rc.1</a><a href="#upgrading-from-beta9">Upgrading from beta.9</a><a href="#compatibility-and-quality-checks-for-v1">Compatibility and quality checks for v1</a></nav></main>
+<footer class="wrap"><span><a href="../../../../">Immutive</a> / Purity</span><a href="../../../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

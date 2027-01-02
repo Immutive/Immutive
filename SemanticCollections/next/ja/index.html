@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>整列済みの列から範囲を探す · SemanticCollections · Immutive</title>
+<link rel="stylesheet" href="../../../portal.css"></head><body>
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../ja/"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">SemanticCollections</span>
+<nav id="primary" aria-label="メイン"><details class="switcher"><summary>製品</summary><div><a href="../../../StructuralView/ja/">StructuralView</a><a href="../../../Invariants/ja/">Invariants</a><a href="../../../ValueCollections/ja/">ValueCollections</a><a href="../../../Immutability/ja/">Immutability</a><a href="../../../Purity/ja/">Purity</a><a href="../../../Interning/next/ja/">Interning</a><a href="../../../Memoization/next/ja/">Memoization</a><a href="../../../Optimize/next/ja/">Optimize</a><a href="../../../RollingStatistics/next/ja/">RollingStatistics</a><a href="../../../SemanticCollections/next/ja/">SemanticCollections</a><a href="../../../StateMachines/next/ja/">StateMachines</a></div></details><a href="../../../ja/#libraries">製品を比較</a><a href="#quality">品質評価</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled
+ data-root="../../../SemanticCollections/" data-route="ja/">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../../SemanticCollections/next/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">開発版（main）です。公開版と仕様が異なる場合があります。</div><script defer src="../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">製品・ガイド・アプリ・品質評価を検索</label>
+<button type="button" aria-label="閉じる" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="例　差分、TryCreate、ValueList" maxlength="100">
+<select id="stage" aria-label="対象の版">
+<option value="all">すべての版</option>
+<option value="stable">安定版</option><option value="preview">公開プレビュー</option><option value="dev">開発版</option>
+<option value="archive">旧版（非推奨）</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>さらに表示</button></form></dialog>
+<script defer src="../../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="SemanticCollections"><details open>
+<summary>SemanticCollections のガイド</summary><a href="./" aria-current="page">使い始める</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/README.ja.md">原文<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../../ja/#development">開発中の製品</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">開発版（main）</span> Immutive.SemanticCollections</div>
+<h1 id="title">整列済みの列から範囲を探す</h1>
+<p>整列済みの列を補正しても正しい位置を検索でき、範囲の両端と同じ値も漏れなく数えられます。</p>
+<h2 id="query-times-and-scores-with-the-same-function">時刻と得点を同じ方法で調べる</h2>
+<p>映像のインデックス 4（0 始まり）の時刻を 1 秒から 1.125 秒に直すと、1.0625 秒以降の最初の位置は 5 から 4 に変わります。得点は降順で、60 点の2人も数えます。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Collections</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">SemanticCollections</span>;
+
+<span class="k">var</span> frames = <span class="nf">SteppedSequence</span>.<span class="nf">Create</span>(start: <span class="m">0</span>, step: <span class="m">0</span>.<span class="m">25</span>, count: <span class="m">9</span>);
+<span class="k">var</span> corrected = frames.<span class="nf">WithValue</span>(<span class="m">4</span>, <span class="m">1</span>.<span class="m">125</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(frames.<span class="nf">LowerBound</span>(<span class="m">1</span>.<span class="m">0625</span>));    <span class="c">// 5</span>
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(corrected.<span class="nf">LowerBound</span>(<span class="m">1</span>.<span class="m">0625</span>)); <span class="c">// 4</span>
+
+<span class="k">var</span> scores = <span class="nf">StoredSequence</span>.<span class="nf">Copy</span>([<span class="m">90</span>, <span class="m">72</span>, <span class="m">60</span>, <span class="m">60</span>, <span class="m">45</span>],
+    descending: true, allowDuplicates: true);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">CountInRange</span>(scores, <span class="m">60</span>, <span class="m">72</span>));      <span class="c">// 3</span>
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">CountInRange</span>(corrected, <span class="m">1</span>, <span class="m">1</span>.<span class="m">0625</span>)); <span class="c">// 0</span>
+
+<span class="k">static</span> <span class="k">int</span> <span class="nf">CountInRange</span>&lt;<span class="nf">T</span>&gt;(<span class="nf">ISortedSequence</span>&lt;<span class="nf">T</span>&gt; source, <span class="nf">T</span> a, <span class="nf">T</span> b)
+{
+    if (source.<span class="nf">OrderingComparer</span>.<span class="nf">Compare</span>(a, b) &gt; <span class="m">0</span>) (a, b) = (b, a);
+    return source.<span class="nf">UpperBound</span>(b) - source.<span class="nf">LowerBound</span>(a);
+}</code></pre>
+<p>昇順でも降順でも、<code>LowerBound</code> は指定値より前の件数、<code>UpperBound</code> は同順位も含めた件数です。どちらも列の比較器に従います。位置が <code>Count</code> なら末尾に達しています。例の関数は両端を比較順に並べてから差を取ります。</p>
+<h2 id="recover-from-an-invalid-edit">変更を訂正する</h2>
+<p>上の例に続けて、72 点を 95 点に変えてみます。先頭の 90 点を超えるため拒否され、元の列から再試行できます。</p>
+<pre tabindex="0"><code>try
+{
+    _ = scores.<span class="nf">WithValue</span>(<span class="m">1</span>, <span class="m">95</span>);
+}
+catch (<span class="nf">ArgumentException</span>)
+{
+    <span class="k">var</span> revised = scores.<span class="nf">WithValue</span>(<span class="m">1</span>, <span class="m">75</span>);
+    <span class="nf">Console</span>.<span class="nf">WriteLine</span>((scores[<span class="m">1</span>], revised[<span class="m">1</span>])); <span class="c">// (72, 75)</span>
+}</code></pre>
+<p><code>WithValue</code> は順序と重複の指定を守り、常に <code>StoredSequence</code> を返します。生成列を補正した後は <code>Step</code> を参照できません。以後の検索には戻り値を使います。</p>
+<h3 id="catch-a-lost-correction-at-build-time">補正結果の使い忘れをビルドで見つける</h3>
+<p><code>frames.WithValue(4, 1.125);</code> とだけ書くと、元の列を検索するため結果は 5 のままです。上の例のように戻り値を <code>corrected</code> に受けて検索すると 4 になります。</p>
+<p><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/sample/.editorconfig">サンプルの .editorconfig</a> では、SDK 標準の CA1806 にこのメソッドのシグネチャを追加しています。利用側で同じ警告を出すには、次の設定をアプリの <code>.editorconfig</code> に追加します。CA1806 の既定の検査対象にも警告が出るため、適用するファイルの範囲を選んでください。</p>
+<pre tabindex="0"><code>[*.cs]
+dotnet_diagnostic.CA1806.severity = warning
+dotnet_code_quality.CA1806.additional_use_results_methods = M:Immutive.SemanticCollections.SortedSequence.WithValue(System.Int32,System.Double)</code></pre>
+<p>このディレクトリで <code>dotnet build sample -p:DefineConstants=IGNORED_UPDATE</code> を実行すると、補正結果を捨てた行で CA1806 を確認できます。</p>
+<p>SDK 10.0.405 と 11.0.101 では、<code>frames?.WithValue(4, 1.125);</code> の使い忘れは検出できません。入力が null になり得る場合は、戻り値を受けて null かどうかを確認してから検索します。例外の確認など意図的な破棄には、上の例のように <code>_ =</code> を使えます。</p>
+<h2 id="choose-a-project-reference">参照先を選ぶ</h2>
+<ul><li><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/src/Immutive.Collections.Abstractions/Immutive.Collections.Abstractions.csproj">Immutive.Collections.Abstractions</a> は .NET Standard 2.0 の契約です。<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/sample/Queries/Search.cs">検索関数の DLL</a> はこのプロジェクトだけを参照します。<code>ISortedSequence<wbr>&lt;T&gt;</code> は読み取りと順序・境界検索を、<code>ISteppedSequence</code> は有限な double の生成規則も表します。</li><li><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/src/Immutive.SemanticCollections/Immutive.SemanticCollections.csproj">Immutive.SemanticCollections</a> は .NET 10・11 で列を作成・更新する実装です。契約を参照しています。上の例にはこのプロジェクトを参照し、標準の暗黙的な using を有効にします。</li><li>いずれもソース参照用の開発版です。旧 Axes を使っていた場合は参照先と名前空間を変更し、OrderedAxis、UniformAxis、SampledAxis を順に SortedSequence、SteppedSequence、StoredSequence に置き換えます。</li></ul>
+<h2 id="create-a-sequence">列を作る</h2>
+<ul><li><code>SteppedSequence.Create</code> は各点を <code>Math.FusedMultiplyAdd(step, i, start)</code> で生成します。負の刻みは降順です。刻み 0、負の個数、非有限値、丸め後の重複を拒否します。隣接差は丸めで変わります。切り出した列の先頭から式を組み直すと元の値がずれるため、各点は添字で読みます。</li><li><code>StoredSequence.Copy</code> はコピーしてから指定された順序を検査します。自動整列や近似はしません。既定は重複なしの昇順です。入力の変更とコピーを同時に行わないでください。</li><li>両実装は空列を扱えます。要素と検索値は有限の double に限り、符号付きゼロは同順位です。共通の <code>SortedSequence.Range(low, high)</code> は<strong>降順でも数値の小さい端から</strong>指定します。閉区間の先頭位置と件数が元の並びで返ります。該当なしなら件数は 0 です。</li></ul>
+<h2 id="trust-and-limitations">契約を信頼できる範囲</h2>
+<p>実装者は列の内容、列挙順、比較結果を安定させ、サポートするキーの範囲を明示します。外部実装が契約を名乗るだけでは正しい順序や所有権は確認できません。信頼できない double 列は入力が安定した時点でコピーして検査します。単位や他のデータとの対応は利用側の責務です。</p>
+<p>比較器が同順位とみなす要素でも、値が等しいとは限りません。内容による等価性やハッシュが必要な場合は <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/ValueCollections/README.ja.md">ValueCollections</a> の契約を確認してください。今回の2つのプロジェクトは ValueCollections に依存しません。</p>
+<h2 id="verification-and-costs">検査と費用</h2>
+<p>SDK 11 と .NET 10・11 のランタイムで、このディレクトリから <code>python3 eng/ci.py</code> を実行します。<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/sample/Program.cs">利用例</a> と <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections/tests/Program.cs">線形探索との照合</a> が両方で動きます。</p>
+<p>生成列の保持は定数です。丸めの衝突を式だけで除外できない場合は構築時に全点を調べます。検索は逆算した位置を検査し、必要なら二分探索します。保存列は二分探索を使います。<code>Slice</code> は元の生成式と位置、または元の配列全体を保持します。<code>ToArray()</code> と <code>WithValue</code> は長さに比例した配列を確保し、大きすぎる列では失敗することがあります。外部実装の計算量は別途確認してください。</p>
+<p><a href="https://github.com/Immutive/Immutive/issues/270">生成と補正の比較</a> ・ <a href="https://github.com/Immutive/Immutive/issues/618">契約分離の比較と限界</a></p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">品質評価と制約</h2><p>このガイドと同じ時点のソースで、使用例と検査条件を確認できます。</p><p>開発版の仕様や測定結果は変更されることがあります。</p><nav class="start-links" aria-label="品質評価と制約"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/SemanticCollections">この版のソース</a></nav></section>
+</article>
+<nav class="toc" aria-label="目次"><strong>このページの内容</strong>
+<a href="#query-times-and-scores-with-the-same-function">時刻と得点を同じ方法で調べる</a><a href="#recover-from-an-invalid-edit">変更を訂正する</a><a href="#catch-a-lost-correction-at-build-time">補正結果の使い忘れをビルドで見つける</a><a href="#choose-a-project-reference">参照先を選ぶ</a><a href="#create-a-sequence">列を作る</a><a href="#trust-and-limitations">契約を信頼できる範囲</a><a href="#verification-and-costs">検査と費用</a></nav></main>
+<footer class="wrap"><span><a href="../../../ja/">Immutive</a> / SemanticCollections</span><a href="../../../ja/#libraries">製品一覧</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">品質保証方針</a></footer></body></html>

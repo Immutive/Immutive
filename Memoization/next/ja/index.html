@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同じ入力の計算結果を再利用する · Memoization · Immutive</title>
+<link rel="stylesheet" href="../../../portal.css"></head><body>
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../ja/"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Memoization</span>
+<nav id="primary" aria-label="メイン"><details class="switcher"><summary>製品</summary><div><a href="../../../StructuralView/ja/">StructuralView</a><a href="../../../Invariants/ja/">Invariants</a><a href="../../../ValueCollections/ja/">ValueCollections</a><a href="../../../Immutability/ja/">Immutability</a><a href="../../../Purity/ja/">Purity</a><a href="../../../Interning/next/ja/">Interning</a><a href="../../../Memoization/next/ja/">Memoization</a><a href="../../../Optimize/next/ja/">Optimize</a><a href="../../../RollingStatistics/next/ja/">RollingStatistics</a><a href="../../../SemanticCollections/next/ja/">SemanticCollections</a><a href="../../../StateMachines/next/ja/">StateMachines</a></div></details><a href="../../../ja/#libraries">製品を比較</a><a href="#quality">品質評価</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled
+ data-root="../../../Memoization/" data-route="ja/">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../../Memoization/next/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">開発版（main）です。公開版と仕様が異なる場合があります。</div><script defer src="../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">製品・ガイド・アプリ・品質評価を検索</label>
+<button type="button" aria-label="閉じる" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="例　差分、TryCreate、ValueList" maxlength="100">
+<select id="stage" aria-label="対象の版">
+<option value="all">すべての版</option>
+<option value="stable">安定版</option><option value="preview">公開プレビュー</option><option value="dev">開発版</option>
+<option value="archive">旧版（非推奨）</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>さらに表示</button></form></dialog>
+<script defer src="../../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="Memoization"><details open>
+<summary>Memoization のガイド</summary><a href="./" aria-current="page">使い始める</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization/README.ja.md">原文<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../../ja/#development">開発中の製品</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">開発版（main）</span> Immutive.Memoization</div>
+<h1 id="title">同じ入力の計算結果を再利用する</h1>
+<p>不変な入力に対する同期計算の結果を、関数や一致条件、保持期間を取り違えずに再利用できます。</p>
+<h2 id="choose-what-matches">一致条件を選ぶ</h2>
+<p>同じ文書を再び開くと解析結果を再利用できます。同じ内容でも別のレコードなら再計算します。編集を続ける間は同じメモを使います。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Memoization</span>;
+
+<span class="k">var</span> original = <span class="k">new</span> <span class="nf">Document</span>(<span class="s">&quot;one\ntwo&quot;</span>);
+<span class="k">var</span> reload = original with { <span class="nf">Text</span> = <span class="k">new</span> <span class="k">string</span>(original.<span class="nf">Text</span>.<span class="nf">AsSpan</span>()) };
+<span class="k">var</span> documents = <span class="nf">Memoize</span>.<span class="nf">ByIdentity</span>&lt;<span class="nf">Document</span>, <span class="nf">Report</span>&gt;(d =&gt; <span class="nf">Analyze</span>(d.<span class="nf">Text</span>));
+<span class="k">var</span> first = documents.<span class="nf">Get</span>(original);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(first, documents.<span class="nf">Get</span>(original))); <span class="c">// True</span>
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(first, documents.<span class="nf">Get</span>(reload)));   <span class="c">// False</span>
+
+<span class="k">var</span> texts = <span class="nf">Memoize</span>.<span class="nf">ByValue</span>&lt;<span class="k">string</span>, <span class="nf">Report</span>&gt;(<span class="nf">Analyze</span>, <span class="nf">StringComparer</span>.<span class="nf">Ordinal</span>, capacity: <span class="m">32</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(texts.<span class="nf">Get</span>(original.<span class="nf">Text</span>), texts.<span class="nf">Get</span>(reload.<span class="nf">Text</span>))); <span class="c">// True</span>
+
+<span class="k">static</span> <span class="nf">Report</span> <span class="nf">Analyze</span>(<span class="k">string</span> text)
+{
+    <span class="k">int</span> lines = <span class="m">0</span>;
+    foreach (<span class="k">var</span> line in text.<span class="nf">AsSpan</span>().<span class="nf">EnumerateLines</span>()) lines++;
+    return <span class="k">new</span> <span class="nf">Report</span>(lines);
+}
+
+<span class="k">sealed</span> <span class="k">record</span> <span class="nf">Document</span>(<span class="k">string</span> <span class="nf">Text</span>);
+<span class="k">sealed</span> <span class="k">record</span> <span class="nf">Report</span>(<span class="k">int</span> <span class="nf">Lines</span>);</code></pre>
+<p>後半は文字列だけで結果が決まるため、同じ内容を読み直したときも結果を共有できます。計算と不変の設定の組ごとにメモを作ります。<code>Get(key)</code> には別の計算を渡せません。規則が変わる場合は別のメモを使うか、結果を左右する設定をすべてキーに含めます。</p>
+<div class="table-scroll" role="region" aria-labelledby="choose-what-matches" tabindex="0"><table class="contracts"><thead><tr><th scope="col">作成方法</th><th scope="col">一致条件</th><th scope="col">保持のしかた</th></tr></thead><tbody><tr><th scope="row"><code>ByIdentity</code></th><td><span class="cell-label" aria-hidden="true">一致条件</span><span>null でない同一参照。型独自の等価判定を使わない</span></td><td><span class="cell-label" aria-hidden="true">保持のしかた</span><span>弱参照テーブルでキーの生存中に結果を関連付ける。結果からキーへの逆参照だけでは両者は生き残らない。件数の上限なし</span></td></tr><tr><th scope="row"><code>ByValue</code></th><td><span class="cell-label" aria-hidden="true">一致条件</span><span>値型を含む null でないキーを指定の比較器で照合</span></td><td><span class="cell-label" aria-hidden="true">保持のしかた</span><span>最大 <code>capacity</code> 件を強参照し、挿入が古い順に除く。ヒットしても順序は変わらない。バイト数や計算中の件数は制限しない</span></td></tr></tbody></table></div>
+<p>メモは関数とそのキャプチャを保持します。クロージャ、履歴、呼び出し側が持つ結果からキーが生き残ることがあります。利用期間が終わればメモを手放します。GC の回収時期は保証しません。null の引数では <code>ArgumentNullException</code>、正でない上限では <code>ArgumentOutOfRangeException</code> が発生します。結果は null も値型も保存できます。</p>
+<h2 id="try-the-development-source">開発版を試す</h2>
+<p><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization/src/Immutive.Memoization/Immutive.Memoization.csproj">プロジェクト</a>を直接参照します。パッケージ、生成器、他の Immutive 製品は不要です。指定版の .NET 11 SDK と .NET 10・11 のランタイム、Python 3 を用意し、このディレクトリから<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization/samples/Program.cs">使用例</a>と<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization/tests/Contracts.cs">契約試験</a>を実行します。</p>
+<pre tabindex="0"><code>python3 eng/ci.py</code></pre>
+<p>価格の木では子の計算にも同じメモを使います。原版から別々に編集し、原版に戻ると合計は 140、130、150、140 セント、追加計算は順に 4、2、2、0 ノードです。変更しなかった部分の参照が同じなので、前版を渡す必要はありません。ノードの合計が親や位置に依存しないことが前提です。値型を毎回ボックス化すると別の参照になり、再利用できません。訪問回数は単一スレッドの検証用に数えます。上の文書を再読込した結果は 2 行です。</p>
+<h2 id="safety-and-recovery">安全に使い、失敗から回復する</h2>
+<ul><li>深く不変な入力、決定的で繰り返しや並行実行が安全な関数、共有してよい結果を利用側で用意します。レコードの <code>with</code> でも内部の可変オブジェクトは共有されるため、先に不変な値に写します。配列を返すと利用側の書き換えで次の結果も壊れます。不変な値を返し、時計、変化するカルチャ、可変なキャプチャへの依存を避けます。これらは自動判定されません。</li><li>等しいキーなら失敗を含め観測結果が一致する必要があります。例えば double の既定の等価判定は正負のゼロを同一視します。符号が重要ならビット表現をキーにします。比較器は等価判定とハッシュが安定して整合し、並行動作でき、ブロック、例外、メモへの再入がないものを使います。</li><li>同時に結果が見つからないと、ロックの外で複数回計算できます。保存中の結果があれば成功した競合呼び出しもその値を返します。追い出された後は再び別の結果を保存できます。例外や取消はその呼び出しに伝わり、失敗は保存されません。別の呼び出しは独立に成功でき、結果がなければ次回に再試行します。一度だけの副作用や破棄が必要な結果には使えません。</li><li>同一スレッドで同じメモの計算中のキーに再入すると <code>InvalidOperationException</code> が発生します。別キーは計算できます。スレッドをまたぐ循環、再帰の深さ、非同期の完了は検出しません。<code>Task</code> を返すと後から失敗してもそのオブジェクト自体が保存されるため、同期の結果だけを使います。</li></ul>
+<h2 id="evaluate-the-cost">費用を判断する</h2>
+<p>実際の履歴とヒット率で、省ける処理と検索、競合、割当、生存メモリを比べます。<a href="https://github.com/Immutive/Immutive/issues/566">#566 の比較</a>では長さの取得だけなら 100% ヒットしても遅くなりました。64 文字を 16 回走査する単一スレッドで参照方式が有利になる境界は .NET 10 で 25〜50%、.NET 11 で 10〜25% の間でした。研究版で観測した値であり、用途ごとに変わります。多数の版を残すと大きな結果とその参照先が生き残るため、計算が軽い場合や安全に共有できない場合は直接計算します。</p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">品質評価と制約</h2><p>このガイドと同じ時点のソースで、使用例と検査条件を確認できます。</p><p>開発版の仕様や測定結果は変更されることがあります。</p><nav class="start-links" aria-label="品質評価と制約"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization">この版のソース</a></nav></section>
+</article>
+<nav class="toc" aria-label="目次"><strong>このページの内容</strong>
+<a href="#choose-what-matches">一致条件を選ぶ</a><a href="#try-the-development-source">開発版を試す</a><a href="#safety-and-recovery">安全に使い、失敗から回復する</a><a href="#evaluate-the-cost">費用を判断する</a></nav></main>
+<footer class="wrap"><span><a href="../../../ja/">Immutive</a> / Memoization</span><a href="../../../ja/#libraries">製品一覧</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">品質保証方針</a></footer></body></html>

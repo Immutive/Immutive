@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Reuse calculations for matching inputs · Memoization · Immutive</title>
+<link rel="stylesheet" href="../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Memoization</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../StructuralView/">StructuralView</a><a href="../../Invariants/">Invariants</a><a href="../../ValueCollections/">ValueCollections</a><a href="../../Immutability/">Immutability</a><a href="../../Purity/">Purity</a><a href="../../Interning/next/">Interning</a><a href="../../Memoization/next/">Memoization</a><a href="../../Optimize/next/">Optimize</a><a href="../../RollingStatistics/next/">RollingStatistics</a><a href="../../SemanticCollections/next/">SemanticCollections</a><a href="../../StateMachines/next/">StateMachines</a></div></details><a href="../../#libraries">Compare libraries</a><a href="#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../Memoization/" data-route="">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../Memoization/next/ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">Development build (main). Features may differ from released versions.</div><script defer src="../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides, apps and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="Memoization"><details open>
+<summary>Memoization guides</summary><a href="./" aria-current="page">Get started</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization/README.md">View source<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../#development">Libraries in development</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">Development (main)</span> Immutive.Memoization</div>
+<h1 id="title">Reuse calculations for matching inputs</h1>
+<p>Reuse a synchronous calculation on immutable inputs without mixing up functions, equality rules or cache lifetimes.</p>
+<h2 id="choose-what-matches">Choose what matches</h2>
+<p>Revisiting the same document reuses its report. A new record gets its own report, even if the text is unchanged. Keep the memo for the duration of the editing session.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Memoization</span>;
+
+<span class="k">var</span> original = <span class="k">new</span> <span class="nf">Document</span>(<span class="s">&quot;one\ntwo&quot;</span>);
+<span class="k">var</span> reload = original with { <span class="nf">Text</span> = <span class="k">new</span> <span class="k">string</span>(original.<span class="nf">Text</span>.<span class="nf">AsSpan</span>()) };
+<span class="k">var</span> documents = <span class="nf">Memoize</span>.<span class="nf">ByIdentity</span>&lt;<span class="nf">Document</span>, <span class="nf">Report</span>&gt;(d =&gt; <span class="nf">Analyze</span>(d.<span class="nf">Text</span>));
+<span class="k">var</span> first = documents.<span class="nf">Get</span>(original);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(first, documents.<span class="nf">Get</span>(original))); <span class="c">// True</span>
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(first, documents.<span class="nf">Get</span>(reload)));   <span class="c">// False</span>
+
+<span class="k">var</span> texts = <span class="nf">Memoize</span>.<span class="nf">ByValue</span>&lt;<span class="k">string</span>, <span class="nf">Report</span>&gt;(<span class="nf">Analyze</span>, <span class="nf">StringComparer</span>.<span class="nf">Ordinal</span>, capacity: <span class="m">32</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(texts.<span class="nf">Get</span>(original.<span class="nf">Text</span>), texts.<span class="nf">Get</span>(reload.<span class="nf">Text</span>))); <span class="c">// True</span>
+
+<span class="k">static</span> <span class="nf">Report</span> <span class="nf">Analyze</span>(<span class="k">string</span> text)
+{
+    <span class="k">int</span> lines = <span class="m">0</span>;
+    foreach (<span class="k">var</span> line in text.<span class="nf">AsSpan</span>().<span class="nf">EnumerateLines</span>()) lines++;
+    return <span class="k">new</span> <span class="nf">Report</span>(lines);
+}
+
+<span class="k">sealed</span> <span class="k">record</span> <span class="nf">Document</span>(<span class="k">string</span> <span class="nf">Text</span>);
+<span class="k">sealed</span> <span class="k">record</span> <span class="nf">Report</span>(<span class="k">int</span> <span class="nf">Lines</span>);</code></pre>
+<p>The second memo can reuse a result across reloads because the report depends only on the exact text. Bind one calculation and immutable configuration per memo. <code>Get(key)</code> has no factory argument. Use a separate memo when the rule changes, or include all relevant settings in the key.</p>
+<div class="table-scroll" role="region" aria-labelledby="choose-what-matches" tabindex="0"><table class="contracts"><thead><tr><th scope="col">Factory</th><th scope="col">Match</th><th scope="col">Retention</th></tr></thead><tbody><tr><th scope="row"><code>ByIdentity</code></th><td><span class="cell-label" aria-hidden="true">Match</span><span>Same non-null reference, ignoring overrides of equality</span></td><td><span class="cell-label" aria-hidden="true">Retention</span><span>A weak table associates the result with the live key. Even a result pointing back to its key does not by itself keep that pair alive. No entry limit.</span></td></tr><tr><th scope="row"><code>ByValue</code></th><td><span class="cell-label" aria-hidden="true">Match</span><span>Non-null key, including structs, with an explicit comparer</span></td><td><span class="cell-label" aria-hidden="true">Retention</span><span>Strong references to at most <code>capacity</code> entries. The oldest insertion leaves first. Hits do not refresh it. The limit counts entries, not bytes or work in flight.</span></td></tr></tbody></table></div>
+<p>The memo retains the delegate and its captures. A closure, a history or a caller retaining a result can keep keys alive. Release the memo when the scope ends. Garbage collection has no deadline. Null arguments throw <code>ArgumentNullException</code>, a non-positive capacity throws <code>ArgumentOutOfRangeException</code>. Successful null results and value types are supported.</p>
+<h2 id="try-the-development-source">Try the development source</h2>
+<p>Reference <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization/src/Immutive.Memoization/Immutive.Memoization.csproj">the project</a> directly. No package, generator or other Immutive product is required. From this directory with the pinned .NET 11 SDK, .NET 10 and 11 runtimes and Python 3, run both <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization/samples/Program.cs">consumers</a> and <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization/tests/Contracts.cs">contract tests</a>.</p>
+<pre tabindex="0"><code>python3 eng/ci.py</code></pre>
+<p>A price tree calls the same memo for each child. Updating two branches from the original version and returning to it produces totals of 140, 130, 150 and 140 cents. Only 4, 2, 2 and 0 nodes are computed respectively. This works without supplying a previous version because untouched nodes keep their identity. This requires a node’s total to be independent of its parent and position. Boxing a value anew for every lookup loses identity. The visit counter is single-threaded test instrumentation. Reloading the text above yields two lines.</p>
+<h2 id="safety-and-recovery">Safety and recovery</h2>
+<ul><li>The caller must supply deeply immutable inputs, a deterministic, thread-safe function safe to repeat, and results safe to share. Copying a record with <code>with</code> still shares nested mutable objects. Snapshot them first. A mutable array returned to a caller can corrupt all future hits. Return immutable values. Avoid clocks, changing culture and mutable captures. These properties are not checked automatically.</li><li>Equal keys must agree on every observable outcome, including failures. For example, default double equality merges signed zeros. Key by the bits if the sign matters. A comparer must implement stable equality and consistent hashing, be thread-safe, non-blocking, non-throwing and never call back into the memo.</li><li>Concurrent misses can run the function repeatedly outside the cache lock. While an entry stays resident, successful contenders use the published result. Eviction permits another publication. A throwing or cancelled call propagates its exception and publishes nothing. Another call can succeed independently. A later miss retries. Do not rely on exactly-once effects or return objects needing disposal.</li><li>Re-entering an active key of the same memo on the same thread throws <code>InvalidOperationException</code>. Calls for other keys are allowed. Cross-thread cycles, stack depth and asynchronous completion are outside this guard. A returned <code>Task</code> is cached as an ordinary value, including later failure. Use synchronous results only.</li></ul>
+<h2 id="evaluate-the-cost">Evaluate the cost</h2>
+<p>Measure saved work against lookup, contention, allocation and live memory for your own history and hit rate. In the <a href="https://github.com/Immutive/Immutive/issues/566">#566 comparison</a>, caching a length alone lost even at 100% hits. For 16 scans of 64 characters on one thread, the identity crossover was between 25% and 50% on .NET 10 and between 10% and 25% on .NET 11. Those are observations on the research build, not defaults. Retaining more versions can keep large result graphs alive. Use direct calculation for cheap work or when reuse is unsafe.</p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>Review examples and checks in the source revision used for this guide.</p><p>Behavior and measurements can change during development.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Memoization">Source for this revision</a></nav></section>
+</article>
+<nav class="toc" aria-label="Contents"><strong>On this page</strong>
+<a href="#choose-what-matches">Choose what matches</a><a href="#try-the-development-source">Try the development source</a><a href="#safety-and-recovery">Safety and recovery</a><a href="#evaluate-the-cost">Evaluate the cost</a></nav></main>
+<footer class="wrap"><span><a href="../../">Immutive</a> / Memoization</span><a href="../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

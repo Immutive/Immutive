@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Share repeated records and their children · Interning · Immutive</title>
+<link rel="stylesheet" href="../../portal.css"></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Interning</span>
+<nav id="primary" aria-label="Main"><details class="switcher"><summary>Products</summary><div><a href="../../StructuralView/">StructuralView</a><a href="../../Invariants/">Invariants</a><a href="../../ValueCollections/">ValueCollections</a><a href="../../Immutability/">Immutability</a><a href="../../Purity/">Purity</a><a href="../../Interning/next/">Interning</a><a href="../../Memoization/next/">Memoization</a><a href="../../Optimize/next/">Optimize</a><a href="../../RollingStatistics/next/">RollingStatistics</a><a href="../../SemanticCollections/next/">SemanticCollections</a><a href="../../StateMachines/next/">StateMachines</a></div></details><a href="../../#libraries">Compare libraries</a><a href="#quality">Quality</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="Search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>Search</span><kbd>/</kbd></button>
+<select id="version" aria-label="Version" disabled
+ data-root="../../Interning/" data-route="">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../Interning/next/ja/" hreflang="ja" lang="ja"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>日本語</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="Menu"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">Development build (main). Features may differ from released versions.</div><script defer src="../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">Search products, guides, apps and quality reports</label>
+<button type="button" aria-label="Close" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="Try diff, TryCreate or ValueList" maxlength="100">
+<select id="stage" aria-label="Version scope">
+<option value="all">All versions</option>
+<option value="stable">Stable</option><option value="preview">Public preview</option><option value="dev">Development</option>
+<option value="archive">Deprecated</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>Show more</button></form></dialog>
+<script defer src="../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="Interning"><details open>
+<summary>Interning guides</summary><a href="./" aria-current="page">Get started</a><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Interning/README.md">View source<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../#development">Libraries in development</a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">Development (main)</span> Immutive.Interning</div>
+<h1 id="title">Share repeated records and their children</h1>
+<p>Share repeated records and their children within a chosen scope while preserving differences such as decimal scale.</p>
+<h2 id="import-a-batch">Import a batch</h2>
+<p>Suppose a quote must keep the exact amount as entered. Two different product codes can still share a price. Define these types in the <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Interning/sample/Models/Models.csproj">model project</a>.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Interning</span>;
+
+namespace <span class="nf">Catalog</span>;
+
+[<span class="nf">Internable</span>]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">partial</span> <span class="k">record</span> <span class="nf">Price</span>(<span class="k">string</span> <span class="nf">Currency</span>, decimal <span class="nf">Amount</span>);
+
+[<span class="nf">Internable</span>]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">partial</span> <span class="k">record</span> <span class="nf">Quote</span>(<span class="k">string</span> <span class="nf">Code</span>, <span class="nf">Price</span> <span class="nf">Price</span>);</code></pre>
+<p>An <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Interning/sample/Program.cs">application</a> referencing the compiled model can now share fully constructed values. Keep the returned reference.</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Catalog</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Interning</span>;
+
+<span class="k">var</span> batch = <span class="nf">InterningContext</span>.<span class="nf">CreateStrong</span>();
+<span class="k">var</span> a = batch.<span class="nf">Intern</span>(<span class="k">new</span> <span class="nf">Quote</span>(<span class="s">&quot;A&quot;</span>, <span class="k">new</span> <span class="nf">Price</span>(<span class="s">&quot;USD&quot;</span>, <span class="m">1</span>.00m)));
+<span class="k">var</span> b = batch.<span class="nf">Intern</span>(<span class="k">new</span> <span class="nf">Quote</span>(<span class="s">&quot;B&quot;</span>, <span class="k">new</span> <span class="nf">Price</span>(<span class="s">&quot;USD&quot;</span>, <span class="m">1</span>.00m)));
+<span class="k">var</span> c = batch.<span class="nf">Intern</span>(a with { <span class="nf">Price</span> = <span class="k">new</span> <span class="nf">Price</span>(<span class="s">&quot;USD&quot;</span>, <span class="m">1</span>.0m) });
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(a.<span class="nf">Price</span>, b.<span class="nf">Price</span>)); <span class="c">// True</span>
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(a == c);                           <span class="c">// True</span>
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(a, c));             <span class="c">// False</span></code></pre>
+<p>Every positional field participates, including future additions. Record equality, constructors, validation and serialization keep their usual behavior. Calling <code>new</code> or <code>with</code> alone never interns the result.</p>
+<p>Importing another quote at the same price leaves the input reference unchanged. Keep the returned quote to use the shared price.</p>
+<pre tabindex="0"><code><span class="k">var</span> input = <span class="k">new</span> <span class="nf">Quote</span>(<span class="s">&quot;D&quot;</span>, <span class="k">new</span> <span class="nf">Price</span>(<span class="s">&quot;USD&quot;</span>, <span class="m">1</span>.00m));
+_ = batch.<span class="nf">Intern</span>(input);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(a.<span class="nf">Price</span>, input.<span class="nf">Price</span>));  <span class="c">// False</span>
+<span class="k">var</span> shared = batch.<span class="nf">Intern</span>(input);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">ReferenceEquals</span>(a.<span class="nf">Price</span>, shared.<span class="nf">Price</span>)); <span class="c">// True</span></code></pre>
+<p>Discarding the result can still populate a strong pool. Use <code>_ =</code> as above when you intend only to preload the pool.</p>
+<h2 id="choose-the-lifetime">Choose the lifetime</h2>
+<ul><li><code>CreateStrong()</code> retains every representative for the life of the context. Use a short scope such as one import. There is no capacity limit.</li><li><code>CreateWeak()</code> allows a representative to disappear when no longer referenced. While a parent lives it keeps its children alive. Dead slots can remain until a sweep or <code>Trim()</code>. Neither evicts live values. Trim does not force GC.</li><li>Only live results of the same context can be compared by identity for structural equality. A new context starts a new scope. Incoming children are interned again in that scope before their parent. The returned parent can be a copy. Concurrent calls share the same table.</li><li>Use a separate revision for change detection. After A → B → A the original reference can return. <a href="./../../Memoization/">Memoization</a> caches a calculation. A calculation keyed by a weak representative can run again after collection.</li></ul>
+<h2 id="supported-models-and-diagnostics">Supported models and diagnostics</h2>
+<p>Use a single public or internal, top-level, sealed partial positional record class with at least one parameter, no base list, extra members or type parameters. Use plain parameters without modifiers or attributes. All child records must follow the same rules in the same compilation. The application may be a different assembly.</p>
+<p>Supported fields are <code>int</code>, <code>long</code>, <code>bool</code>, ordinal strings, <code>float</code> and <code>double</code> compared by bits, <code>decimal</code> compared by all four words, and supported child records. Strings and children can be null. Child order matters. Cycles, paths deeper than 64 record levels and expansions beyond 4,096 visits are rejected. A shared child can be visited through multiple paths.</p>
+<ul><li><strong>INTERN001</strong> rejects unsupported shapes. Move mutable inputs to immutable values first. If the record needs hidden state or behavior, leave it outside this scope. No adapter is produced for an invalid shape.</li><li><strong>INTERN002</strong> catches unexpected partial declarations or manual implementations. Remove the competing declaration. Install the generator in the model project if the call fails with CS0311. Keep analyzers enabled.</li><li>Only opt in if equal values can be exchanged. Avoid entities, identity-sensitive persistence and resources. The generator can inspect the shape, not external observations. Manual adapters, disabled diagnostics, reflection and unsafe mutation are outside the guarantee. The generated interface and decimal helpers exist for cross-assembly calls.</li></ul>
+<p>In <a href="https://github.com/Immutive/Immutive/tree/95fb2b0007e75c496f5fcc84108eae933a0004baba047d65d351ce74027d3611/docs/experiments/interning/reevaluation/report.ja.md">editor tests</a>, Neovim with roslyn-language-server recovered after edits. With csharp-ls 0.30.0, CS0311 remained after a valid edit. Confirm with <code>dotnet build</code> if the editor still reports a missing adapter.</p>
+<h2 id="run-from-source">Run from source</h2>
+<p>This is a development build for .NET 10 and 11. Copy both project references from <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Interning/sample/Models/Models.csproj">Models.csproj</a>, adjusting paths. The generator and analyzer run at build time only. No other Immutive product is required. Use the pinned SDK, both runtimes and Python 3 from this directory.</p>
+<pre tabindex="0"><code>python3 eng/ci.py</code></pre>
+<p>The <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Interning/compiler/Program.cs">compiler checks</a> test invalid shapes and edits. The <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Interning/tests/Program.cs">runtime checks</a> cover collisions, nested imports, concurrency and garbage collection.</p>
+<h2 id="when-sharing-pays-off">When sharing pays off</h2>
+<p>In the <a href="https://github.com/Immutive/Immutive/issues/314">#314 comparison</a>, retaining eight price versions used about 377 KB unshared, 159 KB with a strong context and 144 KB with a dedicated set. For small edits with existing child sharing, the strong context increased retention from 49 KB to 71 KB. These are synthetic observations. A correct dedicated set can be faster. Measure repetition, object lifetime, allocations and lookup costs. This API receives already constructed values, so it does not avoid their initial construction.</p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">Quality and limitations</h2><p>Review examples and checks in the source revision used for this guide.</p><p>Behavior and measurements can change during development.</p><nav class="start-links" aria-label="Quality and limitations"><a href="https://github.com/Immutive/Immutive/tree/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Interning">Source for this revision</a></nav></section>
+</article>
+<nav class="toc" aria-label="Contents"><strong>On this page</strong>
+<a href="#import-a-batch">Import a batch</a><a href="#choose-the-lifetime">Choose the lifetime</a><a href="#supported-models-and-diagnostics">Supported models and diagnostics</a><a href="#run-from-source">Run from source</a><a href="#when-sharing-pays-off">When sharing pays off</a></nav></main>
+<footer class="wrap"><span><a href="../../">Immutive</a> / Interning</span><a href="../../#libraries">Libraries</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">Quality policy</a></footer></body></html>

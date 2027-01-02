@@ -1,0 +1,53 @@
+/* Shared by the two interactive examples in Server and WebAssembly. */
+.brand { display: inline-flex; align-items: center; gap: var(--space-2); text-decoration: none }
+.brand:hover strong, .guide summary { color: var(--blue) }
+.guide { line-height: var(--reading); margin-bottom: var(--space-2) }
+.guide strong { color: var(--ink); margin-right: var(--space-2) }
+.guide summary { width: fit-content; cursor: pointer; font-weight: var(--semibold) }
+.guide p { margin: var(--space-1) 0; max-width: var(--measure) }
+
+.sv-editor .sv-report, .sv-editor > .sv-error { display: block; margin-block: var(--space-2) }
+.review-tip { display: none; margin: var(--space-3) 0; color: var(--muted) }
+.review-tip:has(+ .sv-editor .sv-review[aria-pressed="true"]) { display: block }
+.sv-editor:not(:has(.sv-diff tbody tr)) :is(.sv-report, .sv-diff) { display: none }
+/* Keep the comparison columns stable even with an unbroken name or a validation message. */
+.sv-editor .sv-diff { table-layout: fixed; font-variant-numeric: tabular-nums }
+.sv-editor .sv-diff thead th:first-child { width: 40% }
+.sv-editor .sv-diff tbody :is(th,td) { vertical-align: top }
+.sv-editor .sv-diff tbody th { background: var(--soft) }
+.sv-editor .sv-diff button { padding-inline: var(--space-1); overflow-wrap: anywhere; text-align: start }
+.sv-editor .sv-diff td + td { border-inline-start: var(--border) }
+.sv-editor .sv-diff [data-sv-operation] th { color: var(--ink) }
+[data-sv-operation="added"] .sv-operation { color: var(--success); background: var(--success-bg) }
+[data-sv-operation="removed"] .sv-operation { color: var(--danger); background: var(--danger-bg) }
+[data-sv-operation="moved"] .sv-operation { color: var(--pressed); background: var(--hover) }
+
+/* The sample grids have two read-only identifiers and two editable columns.
+   Keep the input on the first line, with room for restore and original value below. */
+.sv-editor .sv-table { table-layout: fixed }
+.sv-sheet .sv-table th, .sv-sheet .sv-table td { overflow-wrap: anywhere; white-space: normal; vertical-align: top }
+.sv-sheet .sv-table thead th:is(:first-child,:nth-child(2)) { width: 12.5% }
+.sv-sheet .sv-table :is(th,td .sv-control) { padding: var(--space-1) }
+.sv-sheet .sv-table td .sv-control {
+  min-width: 0; align-content: start; gap: var(--space-1);
+}
+.sv-sheet .sv-table td .sv-control:has([aria-invalid=true]) { border: 0; outline: 2px solid var(--danger); outline-offset: -2px }
+.sv-sheet .sv-table td .sv-control:has(input) { min-height: 5.25rem }
+.sv-sheet .sv-table .sv-control input:not([type=checkbox]) {
+  flex-basis: 100%; width: 100%; min-width: 0; padding-inline: var(--space-1);
+}
+.sv-sheet .sv-table .sv-control > label, .sv-sheet .sv-row-count {
+  position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap
+}
+.sv-editor .sv-undo { display: grid; place-items: center; padding: 0; width: 2.25rem }
+.sv-editor .sv-table .sv-undo { min-height: 2rem; width: 2rem }
+.sv-sheet .sv-table .sv-control details { min-width: 0; max-width: 100%; font-size: var(--small) }
+.sv-table .sv-control summary { padding-block: var(--space-1) }
+@media (max-width: 700px) {
+  .sv-sheet .sv-table .sv-control input:not([type=checkbox]) { font-size: var(--text) }
+  .sv-editor .sv-sheet .sv-scroll { max-height: 24rem }
+}
+@media (max-width: 360px) {
+  .sv-editor .sv-table .sv-undo { width: 1.75rem }
+  .sv-sheet .sv-table .sv-control details { font-size: var(--caption) }
+}

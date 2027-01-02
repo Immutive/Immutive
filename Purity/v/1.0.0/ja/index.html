@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>計算結果を変える隠れた入力を見つける · Purity 1.0.0 · Immutive</title>
+<link rel="stylesheet" href="../../../../portal.css"></head><body>
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../../ja/"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Purity</span>
+<nav id="primary" aria-label="メイン"><details class="switcher"><summary>製品</summary><div><a href="../../../../StructuralView/ja/">StructuralView</a><a href="../../../../Invariants/ja/">Invariants</a><a href="../../../../ValueCollections/ja/">ValueCollections</a><a href="../../../../Immutability/ja/">Immutability</a><a href="../../../../Purity/ja/">Purity</a></div></details><a href="../../../../ja/#libraries">製品を比較</a><a href="#quality">品質評価</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled
+ data-root="../../../../Purity/" data-route="ja/">
+<option value="1.0.0">1.0.0</option></select>
+<a id="locale-switch" href="../../../../Purity/v/1.0.0/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note" hidden></div><script defer src="../../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">製品・ガイド・アプリ・品質評価を検索</label>
+<button type="button" aria-label="閉じる" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="例　差分、TryCreate、ValueList" maxlength="100">
+<select id="stage" aria-label="対象の版">
+<option value="all">すべての版</option>
+<option value="stable">安定版</option><option value="preview">公開プレビュー</option><option value="dev">開発版</option>
+<option value="archive">旧版（非推奨）</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>さらに表示</button></form></dialog>
+<script defer src="../../../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="Purity">
+<details open><summary>Purity のガイドと API</summary><a href="./" aria-current="page">使い始める</a><a href="./api/">属性と診断</a><a href="./guide/">実行例と検査の限界</a><a href="https://github.com/Immutive/Immutive/releases/tag/purity/v1.0.0">配布物<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a><a href="../../../../Purity/next/ja/">開発版（main）<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+<a href="https://github.com/Immutive/Immutive/blob/b5ec9566187934cf16d0fe5509d525a4a54ad54b0bb9ce649ee89bccb7978cff/products/Purity/README.ja.md">原文<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge stable">安定版 1.0.0</span> Immutive.Purity</div>
+<h1 id="title">計算結果を変える隠れた入力を見つける</h1>
+<p>Immutive.Purity は C# 用の Roslyn アナライザーです。計算が引数にない時刻や変更可能な設定を読んでいないか、ビルド時に検査します。呼び出し先で読み取った場合も、診断から原因と呼び出し経路を確認できます。共有データの更新やコンソール出力などの副作用も見つけます。</p><figure class="preview"><figcaption>[Pure] を付けた計算での比較</figcaption>
+<div class="source-file"><div>実行日の曜日に依存</div><pre tabindex="0"><code><span class="nf">DateTime</span>.<span class="nf">Today</span>.<span class="nf">DayOfWeek</span> == <span class="nf">DayOfWeek</span>.<span class="nf">Sunday</span></code></pre></div>
+<div class="source-file"><div>引数で受け取った曜日を使用</div><pre tabindex="0"><code>day == <span class="nf">DayOfWeek</span>.<span class="nf">Sunday</span></code></pre></div>
+<div class="output"><code>PURE001</code> → 修正後の料金 <code>250</code></div>
+</figure>
+<p>たとえば過去の見積もりを再計算するとき、送料の計算が今日の曜日を読んでいると、同じ注文でも結果が変わります。注文時の曜日を引数にすれば、いつの条件で計算するかを呼び出し側で選べます。</p>
+<p><strong>既存コードでは1つの関数から始められます。</strong> 入力型を完全に検査できなくても、計算に加わった時計の読み取りなどを検出できます。検出できる範囲には限りがあります。警告がないだけで、すべての副作用がないとは判断できません。</p>
+<h2 id="check-your-first-calculation">最初の計算を検査する</h2>
+<p><a href="https://github.com/Immutive/Immutive/releases/tag/purity/v1.0.0">GitHub Releases</a> から <code>Immutive.Purity.1.0.0.nupkg</code> を取得するか、ソースからビルドします。最初の例は .NET 10 のコンソールアプリです。次のうち該当する手順で準備してください。</p>
+<p><strong>サンプル一式を展開した場合</strong>　.NET 10 SDK または .NET 10 をビルド・実行できる新しい SDK を使います。<code>bin/feed</code> にパッケージがあるので、展開先で <a href="#run-the-calculation">復元と実行</a> に進みます。</p>
+<p><strong>リポジトリから試す場合</strong>　SDK 10.0.405 と 11.0.101 を用意し、<code>products/Purity</code> で次のコマンドを実行します。</p>
+<pre tabindex="0"><code>dotnet pack src/Immutive.Purity -c Release -o ./bin/feed</code></pre>
+<p><strong>パッケージだけを入手した場合</strong>　空の作業フォルダーに <code>bin/feed</code> を作り、<code>.nupkg</code> を置きます。次のコマンドでプロジェクトを作り、<a href="#use-purity-in-your-project">下記のパッケージ参照</a> を <code>FirstCheck.csproj</code> に追加します。<code>Program.cs</code> をこのページのコードに置き換えてください。</p>
+<pre tabindex="0"><code>dotnet new console --framework net10.0 --no-restore -o examples/FirstCheck</code></pre>
+<h3 id="run-the-calculation">実行結果を確認する</h3>
+<p><code>examples/FirstCheck/Program.cs</code> の全コードです。<code>[Pure]</code> を付けた <code>Total</code> が検査対象です。結果の表示は計算の外に置きます。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">Fees</span>.<span class="nf">Total</span>(<span class="m">200</span>, <span class="nf">DayOfWeek</span>.<span class="nf">Monday</span>));
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Fees</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Total</span>(<span class="k">int</span> cents, <span class="nf">DayOfWeek</span> day) =&gt;
+        cents + (day == <span class="nf">DayOfWeek</span>.<span class="nf">Sunday</span> ? <span class="m">0</span> : <span class="m">50</span>);
+}</code></pre>
+<p>サンプルを復元して実行します。</p>
+<pre tabindex="0"><code>dotnet restore examples/FirstCheck --source ./bin/feed
+dotnet run --project examples/FirstCheck --no-restore</code></pre>
+<p>月曜日の料金 <code>250</code> が表示されます。商品代金 200 と送料 50 の合計です。</p>
+<h3 id="introduce-a-hidden-input-and-fix-it">隠れた入力を加えてから直す</h3>
+<p><code>examples/FirstCheck/Program.cs</code> の <code>day ==</code> を <code>DateTime.Today.DayOfWeek ==</code> に変えます。引数を使わずに実行日の曜日を読む変更です。</p>
+<p><code>[Pure]</code> を付けたメソッドでは、既定で PURE001 は警告です。今回は次のコマンドでエラーとして扱います。</p>
+<pre tabindex="0"><code>dotnet build examples/FirstCheck --no-restore -p:WarningsAsErrors=PURE001</code></pre>
+<p><code>DateTime.Today</code> に <code>error PURE001: Fees.Total reads DateTime.Today.</code> が出てビルドが止まります。計算の外で日付を選び、その曜日を渡せば解消できます。</p>
+<p>変更した箇所を <code>day ==</code> に戻し、もう一度同じビルドを実行します。成功したら <code>dotnet run --project examples/FirstCheck --no-build</code> で <code>250</code> を確認します。</p>
+<h2 id="use-purity-in-your-project">自分のプロジェクトで使う</h2>
+<p>Roslyn 4.14 以降を対象とする C# 用のアナライザーです。ソース生成器が属性をプロジェクト内に生成します。Purity 単体では、実行時の製品 DLL も他の Immutive 製品も不要です。</p>
+<p>プロジェクトファイルの <code><wbr>&lt;Project&gt;</code> 内に次の参照を追加します。</p>
+<pre tabindex="0"><code>&lt;ItemGroup&gt;
+  &lt;PackageReference Include=&quot;Immutive.Purity&quot; Version=&quot;1.0.0&quot; PrivateAssets=&quot;all&quot; /&gt;
+&lt;/ItemGroup&gt;</code></pre>
+<p><code>.nupkg</code> のあるフォルダーを NuGet のパッケージソースに追加し、プロジェクトのディレクトリで <code>dotnet restore</code> を実行します。既存の依存関係の復元先も残してください。</p>
+<p><code>using Immutive.Purity;</code> を追加し、最初に守りたい計算に <code>[Pure]</code> を付けて <code>dotnet build</code> を実行します。同名の属性がある場合は <code>[Immutive.Purity.Pure]</code> と書けます。</p>
+<h3 id="choose-what-should-stop-a-build">何をビルドエラーにするか</h3>
+<div class="table-scroll" role="region" aria-labelledby="choose-what-should-stop-a-build" tabindex="0"><table class="facts"><thead><tr><th scope="col">目的</th><th scope="col">選ぶ設定</th></tr></thead><tbody><tr><th scope="row">既存の計算に副作用が混ざるのを防ぐ</th><td><span><code>[Pure]</code> と下の設定で始めます。未確認の箇所は IDE で確認できます。</span></td></tr><tr><th scope="row">未確認の処理も見直す</th><td><span>下の PURE003 を <code>error</code> に変更します。例外の可能性を示す PURE002 は別に選べます。</span></td></tr><tr><th scope="row">新しいプロジェクトで検査の付け忘れを防ぐ</th><td><span><code>[assembly: PureByDefault]</code> を使い、入出力を担当するメソッドには <code>[Impure]</code> を付けます。既定では未確認もエラーになります。</span></td></tr></tbody></table></div>
+<p>段階的な導入には、プロジェクトの <code>.editorconfig</code> に次を追加します。個別の設定はアセンブリの既定値にも優先します。</p>
+<pre tabindex="0"><code>[*.cs]
+dotnet_diagnostic.PURE001.severity = error
+dotnet_diagnostic.PURE002.severity = suggestion
+dotnet_diagnostic.PURE003.severity = suggestion
+dotnet_diagnostic.PURE004.severity = error
+dotnet_diagnostic.PURE005.severity = suggestion</code></pre>
+<h2 id="choose-an-example">目的から例を選ぶ</h2>
+<div class="table-scroll" role="region" aria-labelledby="choose-an-example" tabindex="0"><table class="facts"><thead><tr><th scope="col">やりたいこと</th><th scope="col">最初に見る例</th></tr></thead><tbody><tr><th scope="row">可変の税率を読むヘルパーを見つける</th><td><span><a href="./guide/#find-a-hidden-input-in-a-helper">呼び出し経路を確認する</a></span></td></tr><tr><th scope="row">外部の型が未確認でも、計算の変更を検査する</th><td><span><a href="./guide/#catch-effects-in-unverified-code">既存のコードに混ざった副作用を検出する</a></span></td></tr><tr><th scope="row">記録済みの入力で処理を再現する</th><td><span><a href="./guide/#switch-between-recorded-and-live-values">実行されるラムダを切り替える</a></span></td></tr><tr><th scope="row">明細の絞り込みと集計を検査する</th><td><span><a href="./guide/#project-values-through-a-generic-helper">LINQ と不変コレクションを使う</a></span></td></tr><tr><th scope="row">データの不変性と計算の両方を検査する</th><td><span><a href="./guide/#check-calculations-and-data-by-default">Immutability と併用する</a></span></td></tr><tr><th scope="row">外部 DLL で確認済みの呼び方だけを許す</th><td><span><a href="./guide/#trust-specific-calls-into-another-dll">信頼する条件を指定する</a></span></td></tr></tbody></table></div>
+<p><a href="./api/">5つの属性と6つの診断</a> ・ <a href="./guide/">実行例と検査の限界</a> ・ <a href="./guide/#find-a-hidden-input-in-a-helper">QuickStart の計算例</a></p>
+<section class="product-quality" aria-labelledby="quality"><h2 id="quality" tabindex="-1">品質評価と制約</h2><p>検出した副作用は PURE001、純粋性を確認できない処理は PURE003 で区別します。</p><p>例外の可能性は PURE002 で別に通知します。実行時の例外やスタックトレースは変更しません。</p><nav class="start-links" aria-label="品質評価と制約"><a href="guide/#scope-and-verification">検査範囲と再現手順</a><a href="https://github.com/Immutive/Immutive/blob/b5ec9566187934cf16d0fe5509d525a4a54ad54b0bb9ce649ee89bccb7978cff/products/Purity/tests/Field/README.md">実コードでの検証</a><a href="https://github.com/Immutive/Immutive/releases/download/purity/v1.0.0/Immutive.Purity.json">この版の品質報告（JSON）</a></nav></section>
+</article>
+<nav class="toc" aria-label="目次"><strong>このページの内容</strong>
+<a href="#check-your-first-calculation">最初の計算を検査する</a><a href="#run-the-calculation">実行結果を確認する</a><a href="#introduce-a-hidden-input-and-fix-it">隠れた入力を加えてから直す</a><a href="#use-purity-in-your-project">自分のプロジェクトで使う</a><a href="#choose-what-should-stop-a-build">何をビルドエラーにするか</a><a href="#choose-an-example">目的から例を選ぶ</a></nav></main>
+<footer class="wrap"><span><a href="../../../../ja/">Immutive</a> / Purity</span><a href="../../../../ja/#libraries">製品一覧</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">品質保証方針</a></footer></body></html>

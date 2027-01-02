@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>実行例と検査の限界 · Purity next · Immutive</title>
+<link rel="stylesheet" href="../../../../portal.css"></head><body>
+<a class="skip" href="#main">本文へ移動</a>
+<header><div class="wrap bar">
+<a class="brand" href="../../../../ja/"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a><span class="product-name">Purity</span>
+<nav id="primary" aria-label="メイン"><details class="switcher"><summary>製品</summary><div><a href="../../../../StructuralView/ja/">StructuralView</a><a href="../../../../Invariants/ja/">Invariants</a><a href="../../../../ValueCollections/ja/">ValueCollections</a><a href="../../../../Immutability/ja/">Immutability</a><a href="../../../../Purity/ja/">Purity</a><a href="../../../../Interning/next/ja/">Interning</a><a href="../../../../Memoization/next/ja/">Memoization</a><a href="../../../../Optimize/next/ja/">Optimize</a><a href="../../../../RollingStatistics/next/ja/">RollingStatistics</a><a href="../../../../SemanticCollections/next/ja/">SemanticCollections</a><a href="../../../../StateMachines/next/ja/">StateMachines</a></div></details><a href="../../../../ja/#libraries">製品を比較</a><a href="../#quality">品質評価</a></nav>
+<div class="tools">
+<button id="search-open" aria-label="検索"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><span>検索</span><kbd>/</kbd></button>
+<select id="version" aria-label="バージョン" disabled
+ data-root="../../../../Purity/" data-route="ja/guide/">
+<option value="next">next</option></select>
+<a id="locale-switch" href="../../../../Purity/next/guide/" hreflang="en" lang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>EN</a><script>(() => {
+  const link = document.currentScript.previousElementSibling;
+  const sync = () => { link.hash = location.hash; };
+  sync();
+  window.addEventListener("hashchange", sync);
+})();</script>
+
+<button id="menu" aria-controls="primary" aria-expanded="false" aria-label="メニュー"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
+</div></div></header><div id="version-note" role="note">開発版（main）です。公開版と仕様が異なる場合があります。</div><script defer src="../../../../versions.js"></script><dialog id="search" aria-labelledby="search-title">
+<form role="search" id="lookup" data-root="../../../../" hidden>
+<div class="search-heading"><label id="search-title" for="query">製品・ガイド・アプリ・品質評価を検索</label>
+<button type="button" aria-label="閉じる" id="close-search"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M5 19 19 5"/></svg></button></div>
+<div class="fields"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" id="query" placeholder="例　差分、TryCreate、ValueList" maxlength="100">
+<select id="stage" aria-label="対象の版">
+<option value="all">すべての版</option>
+<option value="stable">安定版</option><option value="preview">公開プレビュー</option><option value="dev">開発版</option>
+<option value="archive">旧版（非推奨）</option></select></div>
+<p role="status" id="found"></p><ul id="hits"></ul>
+<button type="button" id="more" hidden>さらに表示</button></form></dialog>
+<script defer src="../../../../lookup.js"></script>
+<main class="wrap reading" id="main" tabindex="-1">
+<nav class="sidebar" aria-label="Purity">
+<details open><summary>Purity のガイドと API</summary><a href="../">使い始める</a><a href="../api/">属性と診断</a><a href="../guide/" aria-current="page">実行例と検査の限界</a>
+<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Purity/Guide.ja.md">原文<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a></details></nav>
+<article class="prose reference">
+<div class="report-heading"><span class="badge">開発版（main）</span> Immutive.Purity</div>
+<h1 id="title">実行例と検査の限界</h1>
+<p>コマンドは <code>products/Purity</code> またはサンプル一式の展開先で実行します。<a href="../">導入手順</a> に従って <code>bin/feed</code> を用意してください。他製品のビルドと品質検査にはリポジトリ全体が必要です。サンプル一式ではパッケージ作成を省いて同梱版を使えます。</p>
+<div class="table-scroll" role="region" aria-labelledby="title" tabindex="0"><table class="facts"><thead><tr><th scope="col">目的</th><th scope="col">参照先</th></tr></thead><tbody><tr><th scope="row">未確認のコードでも外部への依存を見つける</th><td><span><a href="#find-a-hidden-input-in-a-helper">呼び出し経路</a> ・ <a href="#catch-effects-in-unverified-code">既存の計算</a></span></td></tr><tr><th scope="row">データの変換を検査する</th><td><span><a href="#check-strings-and-compound-conditions">文字列</a> ・ <a href="#build-a-value-and-read-its-result">値の生成</a> ・ <a href="#return-updated-line-items-as-an-immutable-collection">不変コレクション</a></span></td></tr><tr><th scope="row">別のライブラリを使う</th><td><span><a href="#trust-specific-calls-into-another-dll">外部呼び出しの信頼</a> ・ <a href="#check-an-invariants-rule">Invariants</a> ・ <a href="#check-calculations-and-data-by-default">Immutability</a></span></td></tr><tr><th scope="row">保証の範囲を確認する</th><td><span><a href="#exceptions-and-stack-traces">例外</a> ・ <a href="#scope-and-verification">検査の限界</a> ・ <a href="#upgrade-notes">移行時の注意</a></span></td></tr></tbody></table></div>
+<h2 id="find-a-hidden-input-in-a-helper">呼び出し先の隠れた入力を見つける</h2>
+<p><code>QuickStart</code> は入力を引数で受け取ります。復元して実行すると、4つの結果が表示されます。</p>
+<pre tabindex="0"><code>dotnet restore examples/QuickStart --source ./bin/feed
+dotnet run --project examples/QuickStart --no-restore</code></pre>
+<p>出力は <code>Tax: 800 cents</code>, <code>Duration: 480 minutes</code>, <code>Name: Ada Lovelace</code>, <code>Code and unit check: True</code> です。</p>
+<p>価格は整数ドル、税率は整数パーセントで、積がセント単位の税額になります。最初の計算は可変の税率を参照します。次の計算では税率を引数で受け取ります。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Settings</span> { <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Rate</span> = <span class="m">8</span>; }
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Invoice</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Tax</span>(<span class="k">int</span> price) =&gt; <span class="nf">Calculate</span>(price);
+
+    <span class="k">private</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Calculate</span>(<span class="k">int</span> price) =&gt; (<span class="k">long</span>)price * <span class="nf">Settings</span>.<span class="nf">Rate</span>;
+    <span class="c">// PURE001  Invoice.Tax -&gt; Invoice.Calculate reads Settings.Rate</span>
+
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Tax</span>(<span class="k">int</span> price, <span class="k">int</span> rate) =&gt; (<span class="k">long</span>)price * rate;
+    <span class="c">// Tax(100, 8) returns 800</span>
+}</code></pre>
+<h2 id="catch-effects-in-unverified-code">未確認のコードに混ざった副作用を検出する</h2>
+<p><a href="../#choose-what-should-stop-a-build">段階的な導入の設定</a> を <code>.editorconfig</code> に追加します。検出した副作用でビルドを止め、未確認の箇所は提案に残します。</p>
+<p>既存の見積関数がインターフェイスを通じて注文金額を取得しているとします。次の2つの計算を同じファイルに置いてビルドします。</p>
+<pre tabindex="0"><code>interface <span class="nf">IOrder</span> { <span class="k">int</span> <span class="nf">Cents</span> { <span class="k">get</span>; } }
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Pricing</span>
+{
+    [<span class="nf">Immutive</span>.<span class="nf">Purity</span>.<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Quote</span>(<span class="nf">IOrder</span> order) =&gt;
+        order.<span class="nf">Cents</span> + (<span class="nf">System</span>.<span class="nf">DateTime</span>.<span class="nf">Today</span>.<span class="nf">DayOfWeek</span> == <span class="nf">System</span>.<span class="nf">DayOfWeek</span>.<span class="nf">Sunday</span> ? <span class="m">0</span> : <span class="m">50</span>);
+
+    [<span class="nf">Immutive</span>.<span class="nf">Purity</span>.<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">GivenDay</span>(<span class="nf">IOrder</span> order, <span class="nf">System</span>.<span class="nf">DayOfWeek</span> day) =&gt;
+        order.<span class="nf">Cents</span> + (day == <span class="nf">System</span>.<span class="nf">DayOfWeek</span>.<span class="nf">Sunday</span> ? <span class="m">0</span> : <span class="m">50</span>);
+}</code></pre>
+<ul><li><code>Quote</code> は型を検証できないままでも <code>System.DateTime.Today</code> に PURE001 を報告し、ビルドが失敗します。</li><li><code>GivenDay</code> は呼び出し側が曜日を指定するため、時計への依存が消えます。未確認の入力に対する PURE003 は残ります。<code>Quote</code> を削除すると上の設定でビルドできます。さらに <code>IOrder order</code> を <code>int cents</code> に変更し、<code>order.Cents</code> を <code>cents</code> に置き換えれば、この例では PURE003 も消えます。</li></ul>
+<p>到達し得る時計や GUID、共有状態、引数の配列やフィールドへの直接の書き込み、<code>Console.WriteLine</code>、<code>File.WriteAllText</code>、環境変数、<code>Random.Shared</code> などを確認します。呼び出したローカル関数や安定したローカル変数に保持したラムダも一部追跡します。組み込みの短絡演算、定数分岐、実行されない文の一部では副作用を報告しません。プロパティの単純代入では setter を調べます。</p>
+<p>すべての別名、実行時の呼び出し先、後で実行される関数、フィルターや制御フローを網羅できません。<code>out</code> の結果や呼び出し先だけで見える引数の更新は未確認になることがあります。同じヘルパーへの複数の呼び出しは1件にまとまることがあります。解析上限の先に別の原因が残る場合もあります。<code>ConditionalAttribute</code> によって省かれる呼び出しでは引数も評価されません。PURE001 がないだけでは純粋性を保証できません。保証が必要な計算では PURE003 もエラーにします。</p>
+<h2 id="check-strings-and-compound-conditions">文字列と複合条件を検査する</h2>
+<p>QuickStart では <code>first + &quot; &quot; + last</code> で氏名を作ります。次の注文例では、空のコードを拒否し、数量が 1～100 のときだけ単価の整数部分を調べます。範囲外の数量は別の規則で報告する想定です。</p>
+<pre tabindex="0"><code>[<span class="nf">Pure</span>]
+<span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">CodeAndUnitFit</span>(<span class="k">string</span>? code, <span class="k">int</span> q, <span class="k">int</span> amount) =&gt;
+    !<span class="k">string</span>.<span class="nf">IsNullOrEmpty</span>(code) &amp;&amp; code.<span class="nf">Length</span> &lt;= <span class="m">8</span> &amp;&amp; (q &lt; <span class="m">1</span> || q &gt; <span class="m">100</span> || amount / q &lt;= <span class="m">100</span>);
+
+[<span class="nf">Pure</span>]
+<span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">MatchesCode</span>(<span class="k">string</span> a, <span class="k">string</span> b, <span class="nf">StringComparison</span> mode) =&gt;
+    (mode == <span class="nf">StringComparison</span>.<span class="nf">Ordinal</span> || mode == <span class="nf">StringComparison</span>.<span class="nf">OrdinalIgnoreCase</span>)
+    &amp;&amp; <span class="k">string</span>.<span class="nf">Equals</span>(a, b, mode);</code></pre>
+<ul><li><code>CodeAndUnitFit(&quot;PO-7&quot;, 2, 200)</code> は true です。<code>&amp;&amp;</code> を <code>&amp;</code> に変えると null でも長さを読み、数量の判定の <code>||</code> を両方 <code>|</code> にすると 0 でも除算するので、それぞれ PURE002 が出ます。長さを 0 と扱える場合は <code>code?.Length ?? 0</code> も使えます。<code>string</code> の非 null 注釈や <code>!</code> だけでは null を除外しません。</li><li><code>MatchesCode(&quot;ab&quot;, &quot;AB&quot;, StringComparison.OrdinalIgnoreCase)</code> は true です。序数比較以外は false にする規則です。比較方法を調べずに <code>string.Equals(a, b, mode)</code> を呼ぶと、現在のカルチャーに依存する可能性があり PURE003 が出ます。同じメソッドでも呼び出し箇所ごとに条件を確認します。</li></ul>
+<h2 id="trusted-standard-library-operations">信頼する標準ライブラリの範囲</h2>
+<p>.NET 中核ライブラリの実際の呼び出し先を照合し、引数も検査します。別の DLL の同名メソッドやインターセプターはこの契約に含みません。</p>
+<div class="table-scroll" role="region" aria-labelledby="trusted-standard-library-operations" tabindex="0"><table class="facts"><thead><tr><th scope="col">処理</th><th scope="col">適用条件</th></tr></thead><tbody><tr><th scope="row">文字列</th><td><span>文字列同士の <code>+</code>、<code>==</code>、<code>!=</code>、<code>??</code>、<code>string.Empty</code>、<code>Length</code>、<code>IsNullOrEmpty</code>、<code>IsNullOrWhiteSpace</code>、文字列2～4個の <code>Concat</code> に対応します。<code>ToUpper()</code> は現在のカルチャに依存するため PURE001 になります。仕様に合えば <code>ToUpperInvariant()</code> を使います。数値の暗黙の書式化は未確認になり得ます。</span></td></tr><tr><th scope="row">比較</th><td><span>文字列2個の <code>string.CompareOrdinal</code> と静的な <code>string.Equals</code>、および後者に序数比較か固定カルチャでの比較を指定する呼び出しが対象です。現在のカルチャは隠れた入力になります。</span></td></tr><tr><th scope="row">整数</th><td><span>同じ型の int または long に対する <code>Math.Min</code>、<code>Max</code>、<code>Abs</code>、<code>Clamp</code> を扱います。<code>Abs</code> は最小値を除外できないと PURE002 が出ます。int の場合は <code>Math.Abs((long)x)</code> で先に拡張できます。<code>Clamp</code> では定数のほか、比較・短絡評価・早期 return で <code>min <wbr>&lt;= max</code> を確認できます。</span></td></tr></tbody></table></div>
+<p><code>dotnet_diagnostic.PURE003.severity = none</code> で診断を抑制しても、実装は未確認のままです。</p>
+<h2 id="check-an-invariants-rule">Invariants の規則を検査する</h2>
+<p>任意で Invariants と併用する注文の例では、数量と割引率の誤りを一度に返します。Quantity の <code>[Range(1, 100)]</code> が失敗しても、規則には 0 が渡ります。<code>[Pure]</code> を併記するとビルド時にこの規則を検査できます。数量が 0 以下なら報告を Range に任せます。正のときだけ単価の整数部分を求め、下限を 0 にした限度額と比較します。</p>
+<pre tabindex="0"><code>[<span class="nf">Invariant</span>(nameof(<span class="nf">Amount</span>), nameof(<span class="nf">Quantity</span>), nameof(<span class="nf">Limit</span>)), <span class="nf">Pure</span>]
+<span class="k">private</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">Unit</span>(<span class="k">int</span> amount, <span class="k">int</span> quantity, <span class="k">int</span> limit) =&gt;
+    quantity &lt;= <span class="m">0</span> || amount / quantity &lt;= <span class="nf">Math</span>.<span class="nf">Max</span>(<span class="m">0</span>, limit);</code></pre>
+<p><code>||</code> を <code>|</code> に変えると、数量が 0 でも除算を実行するため PURE002 が出ます。この例ではビルドエラーに設定しています。先ほどの手順で Purity をパッケージ化した後、リポジトリの同じディレクトリで実行します。</p>
+<pre tabindex="0"><code>dotnet pack ../StructuralView/src/Immutive.Invariants -c Release -o ./bin/feed
+dotnet restore examples/InvariantRules --source ./bin/feed
+dotnet run --project examples/InvariantRules --no-restore</code></pre>
+<pre tabindex="0"><code>RangeAttribute:Quantity / RangeAttribute:Discount
+RangeAttribute:Quantity
+Accepted
+Unit:Amount,Quantity,Limit</code></pre>
+<h2 id="trust-specific-calls-into-another-dll">別の DLL の処理を条件付きで信頼する</h2>
+<p>税額と商品コードの例では、別 DLL（<code>examples/ExternalRules/Vendor/Rules.cs</code>） の2引数の税額計算だけを信頼します。税率を省略する版は可変の既定値を読むため対象外です。コード比較は2つの比較方法に限定します。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+<span class="k">using</span> <span class="nf">Vendor</span>;
+
+[assembly: <span class="nf">AssumePure</span>(typeof(<span class="nf">Pricing</span>), nameof(<span class="nf">Pricing</span>.<span class="nf">Tax</span>), typeof(<span class="k">int</span>), typeof(<span class="k">int</span>))]
+[assembly: <span class="nf">AssumePureWhen</span>(typeof(<span class="nf">Codes</span>), nameof(<span class="nf">Codes</span>.<span class="nf">Match</span>), typeof(<span class="k">string</span>), typeof(<span class="k">string</span>), typeof(<span class="nf">CodeMode</span>),
+    <span class="nf">WhenParameter</span> = <span class="s">&quot;mode&quot;</span>, <span class="nf">Is</span> = <span class="nf">CodeMode</span>.<span class="nf">Exact</span>)]
+[assembly: <span class="nf">AssumePureWhen</span>(typeof(<span class="nf">Codes</span>), nameof(<span class="nf">Codes</span>.<span class="nf">Match</span>), typeof(<span class="k">string</span>), typeof(<span class="k">string</span>), typeof(<span class="nf">CodeMode</span>),
+    <span class="nf">WhenParameter</span> = <span class="s">&quot;mode&quot;</span>, <span class="nf">Is</span> = <span class="nf">CodeMode</span>.<span class="nf">IgnoreCase</span>)]
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Rules</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Tax</span>(<span class="k">int</span> price, <span class="k">int</span> rate) =&gt; <span class="nf">Pricing</span>.<span class="nf">Tax</span>(price, rate);
+
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">Matches</span>(<span class="k">string</span> a, <span class="k">string</span> b, <span class="nf">CodeMode</span> mode) =&gt;
+        (mode == <span class="nf">CodeMode</span>.<span class="nf">Exact</span> || mode == <span class="nf">CodeMode</span>.<span class="nf">IgnoreCase</span>) &amp;&amp; <span class="nf">Codes</span>.<span class="nf">Match</span>(a, b, mode);
+}</code></pre>
+<p>単独パッケージを作ったディレクトリで実行します。Vendor 側に Purity は不要です。</p>
+<pre tabindex="0"><code>dotnet restore examples/ExternalRules/App --source ./bin/feed
+dotnet run --project examples/ExternalRules/App --no-restore</code></pre>
+<pre tabindex="0"><code>Tax: 800 cents
+Ignore case: True
+Rejected culture mode: False
+ArgumentOutOfRangeException: rate</code></pre>
+<ul><li><code>Pricing.Tax(price)</code> に変えると、宣言と異なるオーバーロードなので PURE003 が出ます。比較方法の確認を外すと <code>Codes.Match(a, b, mode)</code> も PURE003 です。呼び出しの直前に値が確定する条件を置くか、許可した定数を渡します。</li><li>両属性とも利用側で、宣言型、メソッド名、すべての引数型を宣言順に指定します。引数の型を省けるのは引数なしの場合です。対象は別アセンブリにある公開された非ジェネリック型の、通常の公開静的メソッドです。引数は値渡し、戻り値も含めて下記のスカラー型に限ります。自分のソースや .NET 中核ライブラリの契約は上書きできません。</li><li><code>AssumePureWhen</code> は <code>WhenParameter</code> に実際の引数名、<code>Is</code> に同じ型の非 null 定数（<code>bool</code>、8～64ビット整数、<code>char</code>、<code>string</code>、列挙型。<a href="../api/#limit-trust-in-external-implementations">条件値の型</a>を参照）を指定します。2つの条件を同時に要求するときは <code>AndParameter</code> と <code>AndIs</code> を追加します。別の候補は同じ引数名の組み合わせで宣言を繰り返します。たとえば無条件の宣言を外し、<code>(price, rate)</code> に <code>(100, 8)</code> と <code>(200, 10)</code> だけを許すと <code>Pricing.Tax(100, 10)</code> は未確認です。最初の組は <code>WhenParameter = &quot;price&quot;, Is = 100, AndParameter = &quot;rate&quot;, AndIs = 8</code> と指定します。引数名の集合の不一致、条件の重複、無条件宣言との混在はそのオーバーロードの宣言全体を無効にします。別名の局所変数や任意の式の等価性は推論しません。</li><li><code>mode is CodeMode.Exact or CodeMode.IgnoreCase</code> も使えます。省略された引数は呼び出し側で決まる既定値を検査します。メソッド内で対象の引数に代入したり、ラムダ式などが引数をキャプチャしたりすると、事前の条件判定は使いません。</li><li>ヘルパーを経由する場合、PURE005 は検査対象のメソッド名に表示され、関連箇所に実際の呼び出しと宣言が含まれます。プロジェクト全体の結果はビルドで確認してください。</li><li><strong>信頼する実装の確認は利用者の責任です。</strong> 宣言は現在のコンパイルにだけ有効です。呼び出しの引数は検査しますが、外部の本体や初期化は検証しません。同じシグネチャで実装が変わっても検出できないので、依存先の更新時は再確認します。宣言が正しくても例外は伝播します。例では負の税率に対して元の引数名と発生元を確認しています。</li></ul>
+<h2 id="checking-orders-with-immutable-inputs">不変なデータを使って注文を判定する</h2>
+<p>注文の実行例では、明細の合計、在庫の確認、大口注文の判定、数量の制限を検査します。明細の <code>[Immutable]</code> は Immutive.Immutability にデータの検査を依頼し、<code>[Pure]</code> は Purity に計算の検査を依頼します。</p>
+<pre tabindex="0"><code>[<span class="nf">Immutable</span>, <span class="nf">Pure</span>]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">Line</span>(<span class="k">int</span> <span class="nf">Price</span>, <span class="k">int</span> <span class="nf">Quantity</span>)
+{
+    <span class="k">public</span> <span class="k">long</span> <span class="nf">Total</span>() =&gt; (<span class="k">long</span>)<span class="nf">Price</span> * <span class="nf">Quantity</span>;
+}
+
+<span class="k">public</span> readonly <span class="k">record</span> struct <span class="nf">Stock</span>(<span class="k">int</span> <span class="nf">Available</span>)
+{
+    [<span class="nf">Pure</span>] <span class="k">public</span> <span class="k">bool</span> <span class="nf">HasEnough</span>(<span class="k">int</span> quantity) =&gt; <span class="nf">Available</span> &gt;= quantity;
+}
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Orders</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">HasBulk</span>(<span class="nf">ImmutableArray</span>&lt;<span class="k">int</span>&gt; quantities, <span class="k">int</span> minimum) =&gt;
+        !quantities.<span class="nf">IsDefault</span> &amp;&amp; quantities.<span class="nf">Any</span>(x =&gt; x &gt; minimum);
+
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Limit</span>(<span class="k">int</span> requested, <span class="k">int</span> min, <span class="k">int</span> max) =&gt;
+        min &lt;= max ? <span class="nf">Math</span>.<span class="nf">Clamp</span>(requested, min, max) : <span class="m">0</span>;
+}</code></pre>
+<p>Purity を先にパッケージ化し、同じディレクトリで実行します。Immutability はこの併用例で使用します。Purity 単独で readonly 構造体、LINQ、引数の関係を検査できます。</p>
+<pre tabindex="0"><code>dotnet pack ../Immutability/src/Immutive.Immutability -c Release -o ./bin/feed
+dotnet restore examples/SnapshotRules --source ./bin/feed
+dotnet run --project examples/SnapshotRules --no-restore</code></pre>
+<pre tabindex="0"><code>Total: 1200 cents
+In stock: True
+Bulk order: True
+Limited quantity: 12</code></pre>
+<h3 id="where-to-place-the-attribute">どこに属性を付けるか</h3>
+<ul><li>1つの計算には <code>[Pure]</code> を直接付けます。readonly 構造体、または読み取り専用のフィールドを持つ構造体の <code>readonly</code> メソッドを検査できます。たとえば <code>[Pure] public readonly int Age(int start) =&gt; Environment.TickCount - start;</code> では時計を読むため PURE001 が出ます。</li><li>クラスや構造体に <code>[Pure]</code> を付けると、partial を含め、その型が直接宣言した通常のメソッド、インスタンスコンストラクター、実装を持つ getter を検査します。個別指定があっても同じ宣言は1回だけ検査します。入れ子の型や継承先には引き継ぎません。</li><li><code>[Immutable]</code> だけでは各メソッドの検査は始まりません。現在のコンパイルで定義した <code>[Immutable]</code> の付いた sealed クラスは、基底が object で、Purity が各フィールドの型と読み取り専用であることを確認できた場合に入力として使えます。参照型の引数は <code>s is not null</code> などで確認してからメンバーを読みます。検査を抑制したり <code>[AssumeImmutable]</code> を付けたりしても Purity の検査を省略できません。</li><li>例の <code>Line.Total</code> に <code>Environment.TickCount</code> を混ぜると PURE001 が出ます。明細に可変の配列を追加すると Immutability は IMM001 を出し、Purity はその明細を使う計算を未確認とします。価格や時刻は引数、複数の数量は <code>ImmutableArray<wbr>&lt;int&gt;</code> で渡せます。</li></ul>
+<h3 id="linq-and-lambdas">LINQ とラムダ式</h3>
+<ul><li><code>ImmutableArray<wbr>&lt;T&gt;</code> や <code>ImmutableList<wbr>&lt;T&gt;</code> の値渡し引数、再代入のないローカル変数、検査済みの読み取り専用フィールドや自動プロパティが対象です。同じ入力の初期化を確認し、<code>Where</code> や <code>Select</code> から <code>Any</code>、<code>All</code>、<code>Count</code>、<code>LongCount</code> で結果を得られます。上の例で <code>!quantities.IsDefault</code> を外すと PURE002 が出ます。</li><li>その場で使う1引数のラムダ式では、外側のメソッドの変更されないスカラー引数や、宣言時に初期化して再代入しないスカラー変数を使えます。<code>minimum</code> を <code>Environment.TickCount</code> に変えると PURE001 が出ます。</li><li>単独のラムダ式も <code>Func<wbr>&lt;int, int&gt; twice = [Pure] static (int x) =&gt; x * 2;</code> のように指定できます。捕捉した値が後で変わり得るため、外側の変数は引数にします。</li></ul>
+<h2 id="check-calculations-and-data-by-default">計算とデータを既定で検査する</h2>
+<p>注文の編集例では、数量4個で保存した後に下書きを5個に変更しても、保存した金額は1,200セントのままです。今年の注文かどうかを判定するため、時計は呼び出し側で一度だけ読み、年を引数で渡します。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Model</span> = <span class="nf">Immutive</span>.<span class="nf">Immutability</span>.<span class="nf">ModelContracts</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+[assembly: <span class="nf">PureByDefault</span>]
+[assembly: <span class="nf">Model</span>.<span class="nf">ByDefault</span>]
+
+<span class="k">var</span> draft = <span class="k">new</span> <span class="nf">Draft</span> { <span class="nf">Quantity</span> = <span class="m">4</span> };
+<span class="k">var</span> year = <span class="nf">Clock</span>.<span class="nf">Year</span>();
+<span class="k">var</span> saved = <span class="k">new</span> <span class="nf">Order</span>(<span class="m">300</span>, draft.<span class="nf">Quantity</span>, year);
+draft.<span class="nf">Quantity</span> = <span class="m">5</span>;
+
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Saved total: {saved.Total()} cents&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Edited quantity: {draft.Quantity}&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Current year: {saved.IsCurrent(year)}&quot;</span>);
+
+[<span class="nf">Model</span>.<span class="nf">Mutable</span>]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="nf">Draft</span>
+{
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Quantity</span> { <span class="k">get</span>; set; }
+}
+
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">Order</span>(<span class="k">int</span> <span class="nf">Price</span>, <span class="k">int</span> <span class="nf">Quantity</span>, <span class="k">int</span> <span class="nf">Year</span>)
+{
+    <span class="k">public</span> <span class="k">long</span> <span class="nf">Total</span>() =&gt; (<span class="k">long</span>)<span class="nf">Price</span> * <span class="nf">Quantity</span>;
+    <span class="k">public</span> <span class="k">bool</span> <span class="nf">IsCurrent</span>(<span class="k">int</span> year) =&gt; <span class="nf">Year</span> == year;
+}
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Clock</span>
+{
+    [<span class="nf">Impure</span>] <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Year</span>() =&gt; <span class="nf">DateTime</span>.<span class="nf">UtcNow</span>.<span class="nf">Year</span>;
+}</code></pre>
+<p>Purity だけを使う場合は、using の後、型やトップレベルの文の前に <code>[assembly: PureByDefault]</code> を1回書きます。データの検査も既定で有効にするには Immutive.Immutability 1.1.0 と上記の別名、<code>[assembly: Model.ByDefault]</code> を追加します。併用時は先に Purity を更新してください。この版は Immutability 1.1.0 の生成する属性も認識します。Immutability を更新するときに旧指定の <code>[assembly: ImmutableByDefault]</code> と <code>[Mutable]</code> を上記の別名を使った指定に変更します。両方を使う例をこのディレクトリから実行できます。</p>
+<pre tabindex="0"><code>dotnet pack ../Immutability/src/Immutive.Immutability -c Release -o ./bin/feed
+dotnet restore examples/DefaultRules --source ./bin/feed
+dotnet run --project examples/DefaultRules --no-restore</code></pre>
+<pre tabindex="0"><code>Saved total: 1200 cents
+Edited quantity: 5
+Current year: True</code></pre>
+<h3 id="scope-and-exclusions">検査する範囲と例外の指定</h3>
+<ul><li>メソッド、直接宣言した型、アセンブリの順に指定を探します。<code>[Impure]</code> の型の中でも、計算するメソッドに <code>[Pure]</code> を付けて検査できます。同じ宣言の <code>[Pure]</code> と <code>[Impure]</code> は競合します。入れ子の型には独自の指定とアセンブリの既定値が適用されます。</li><li><code>[PureByDefault]</code> はソースで宣言した通常メソッド、主コンストラクターを含むインスタンスコンストラクター、式やブロックで実装した getter を選びます。未使用の宣言にもエラーが出る場合があります。自動 getter は個別に指定した場合に単独で検査し、読み出す側でも格納状態を調べます。入出力を行う Main には <code>[Impure]</code> を付けます。トップレベルの文、静的コンストラクター、setter、ローカル関数、ラムダ式、生成コードは既定の個別検査の対象外です。呼び出されたヘルパーや対応するラムダ式はたどります。</li><li>別ファイルに実装した <code>partial</code> プロパティでは、宣言側のプロパティや getter に <code>[Pure]</code> があれば実装側の式を検査します。生成ファイルでも明示指定は有効です。実装文書だけを求めた Roslyn の診断でも、たとえば <code>Environment.TickCount</code> に PURE001 が出ます。IDE での表示時期はホストによります。</li></ul>
+<ul><li><code>[Impure]</code> は副作用を許す境界です。上の <code>IsCurrent</code> で <code>Year == Clock.Year()</code> と書くと PURE001 が出ます。呼び出し先が定数を返すだけでも同じです。型全体の <code>[Impure]</code> は自動プロパティの getter も含みます。計算が保存済みの値を使う型では、入出力を行うメソッドだけに付けます。既定検査では間接的な依存を呼び出し元の式に表示し、関連箇所に原因を残します。別 DLL のメタデータに残っている明示的な境界も尊重し、<code>AssumePure</code> で上書きできません。別 DLL の <code>[Pure]</code> だけでは外部実装を信頼しません。</li><li><code>[Model.Mutable]</code> は型自身の不変性検査を外します。その型を保存するモデルの検査や計算の検査は残ります。下書きから <code>[Model.Mutable]</code> を外すと、書き換え可能な Quantity に対して IMM001 が出ます。既定で検査する sealed クラスにも、Purity は明示的な <code>[Immutable]</code> と同じフィールド検査を行います。</li><li>どちらの既定値も参照側のアセンブリには伝わりません。移行を取りやめる場合は該当するアセンブリ属性を外します。個別に付けた <code>[Pure]</code> や <code>[Immutable]</code> の検査は続きます。</li></ul>
+<h2 id="build-a-value-and-read-its-result">値を組み立てて結果を読み出す</h2>
+<p>入会年と判定年の差が5以上なら対象とします。2018年に入会した人を2024年時点で判定するので、いつ実行しても差は6です。月日は使いません。この例は Purity 単独で動きます。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+[assembly: <span class="nf">PureByDefault</span>]
+
+<span class="k">var</span> member = <span class="nf">Membership</span>.<span class="nf">AsOf</span>(<span class="m">2018</span>, <span class="m">2024</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Years: {member.Years}&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Eligible: {Membership.IsEligible(member)}&quot;</span>);
+
+<span class="k">public</span> readonly struct <span class="nf">Membership</span>
+{
+    <span class="k">public</span> <span class="nf">Membership</span>(<span class="k">int</span> joinedYear, <span class="k">int</span> currentYear)
+    {
+        <span class="nf">JoinedYear</span> = joinedYear;
+        <span class="nf">CurrentYear</span> = currentYear;
+    }
+
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">JoinedYear</span> { <span class="k">get</span>; }
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">CurrentYear</span> { <span class="k">get</span>; }
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Years</span> =&gt; <span class="nf">CurrentYear</span> - <span class="nf">JoinedYear</span>;
+
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">Membership</span> <span class="nf">AsOf</span>(<span class="k">int</span> joinedYear, <span class="k">int</span> currentYear) =&gt; <span class="k">new</span>(joinedYear, currentYear);
+    <span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">IsEligible</span>(<span class="nf">Membership</span> member) =&gt; member.<span class="nf">Years</span> &gt;= <span class="m">5</span>;
+}</code></pre>
+<pre tabindex="0"><code>dotnet restore examples/ConstructionRules --source ./bin/feed
+dotnet run --project examples/ConstructionRules --no-restore</code></pre>
+<pre tabindex="0"><code>Years: 6
+Eligible: True</code></pre>
+<ul><li>コンストラクターの代入を <code>CurrentYear = DateTime.UtcNow.Year;</code> に変えると、時計を読む箇所と <code>AsOf</code> の <code>new</code> に PURE001 が出ます。判定年は呼び出し側から渡します。</li><li><code>Years</code> を <code>DateTime.UtcNow.Year - JoinedYear</code> に変えると、getter と <code>IsEligible</code> の読み出しに PURE001 が出ます。保存した <code>CurrentYear</code> を使うと同じ時点で判定できます。</li><li>検査を個別に選ぶ場合はコンストラクター、プロパティ、または <code>[Pure] get</code> のように getter に指定します。主コンストラクターには型宣言の前に <code>[method: Pure]</code> を付けます。<code>[Impure]</code> も同じ場所で使えます。getter、プロパティ、直接の宣言型、アセンブリの順で指定が優先されます。</li></ul>
+<h3 id="what-gets-checked-during-construction">生成時に確認すること</h3>
+<ul><li>明示的な <code>new Membership(...)</code> と型を省略した <code>new(...)</code> のどちらでも、引数、コンストラクター本体、<code>this(...)</code> の委譲先、各 partial 宣言にあるインスタンスのフィールドとプロパティの初期化式を検査します。引数のない暗黙のクラスコンストラクターでも初期化式をたどります。初期化式の問題はコンストラクターまたは型の名前に表示し、関連箇所に原因を示します。構造体のゼロ初期化では初期化式は実行されません。</li><li>readonly フィールドや自動プロパティへの自分自身の初期代入と、生成直後のオブジェクト初期化子による自動 <code>init</code> への代入を扱います。代入する式も検査します。外部の可変な静的フィールドへの書き込みは PURE001 です。独自の <code>init</code>、コレクション初期化子、未確認の基底型、ファイナライザーを持つ型は PURE003 の対象です。</li><li>検証したモデルと対応する <code>ImmutableArray<wbr>&lt;T&gt;</code>、<code>ImmutableList<wbr>&lt;T&gt;</code> はローカル変数や戻り値に使えます。独自の getter が配列を返せても、別々に読み出した配列が同一であることを前提に LINQ の事前判定を省略することはできません。参照型にはこのコンパイルの sealed クラスまたは sealed record と、前述の不変性の指定と格納状態の検査が必要です。生成のたびに参照は異なります。参照同一性に依存する比較は未確認です。結果を共有しても同じ振る舞いになるとは限りません。</li></ul>
+<h3 id="return-a-typed-decision">型付きの判断結果を返す</h3>
+<p>たとえば <code>Decision<wbr>&lt;Order, SaveOrder&gt;</code> で、次の注文と保存する内容を一緒に返せます。検査したい判断メソッドに <code>[Pure]</code> を付けます。保存処理自体は呼び出し側で行います。</p>
+<ul><li>同じコンパイルに定義した <code>readonly struct</code> が対象です。型引数が1〜8個で、外側にジェネリック型がない場合に、実際の型引数と内部の格納先を検査します。ファクトリから別の型へ型引数を直接渡す呼び出しや、その先のコンストラクターも調べます。構築中に時計を読めば PURE001 が出ます。</li><li>別 DLL 内の格納先や、未確定の型引数、可変な参照を確認できない場合は PURE003 が残ります。具体的な型での呼び出しが通っても、<code>[PureByDefault]</code> で型引数を固定せずにファクトリ自体を検査すると未確認になる場合があります。</li><li><code>default</code> が有効な判断結果かどうかは利用側で検査してください。純粋な処理でも例外は起こり得ます。検査できた送出の可能性は PURE002 で確認できます。</li></ul>
+<h2 id="return-updated-line-items-as-an-immutable-collection">明細を更新して不変コレクションを返す</h2>
+<p><code>ProjectionRules</code> では、数量が正の明細だけを選び、各数量に 3 を加えた新しい明細を返します。元の注文は残ります。未初期化の入力を空の注文として扱うのは、この例での取り決めです。Purity 単体で実行できます。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+[assembly: <span class="nf">PureByDefault</span>]
+
+<span class="k">var</span> original = <span class="nf">Orders</span>.<span class="nf">Sample</span>();
+<span class="k">var</span> adjusted = <span class="nf">Orders</span>.<span class="nf">Adjust</span>(original, <span class="m">3</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="s">&quot;Original: &quot;</span> + <span class="k">string</span>.<span class="nf">Join</span>(<span class="s">&quot;, &quot;</span>, original.<span class="nf">Select</span>(x =&gt; $<span class="s">&quot;{x.Code}={x.Quantity}&quot;</span>)));
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="s">&quot;Adjusted: &quot;</span> + <span class="k">string</span>.<span class="nf">Join</span>(<span class="s">&quot;, &quot;</span>, adjusted.<span class="nf">Select</span>(x =&gt; $<span class="s">&quot;{x.Code}={x.Quantity}&quot;</span>)));
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Default input: {Orders.Adjust(default, 3).Length} lines&quot;</span>);
+
+<span class="k">public</span> readonly <span class="k">record</span> struct <span class="nf">Line</span>(<span class="k">string</span> <span class="nf">Code</span>, <span class="k">int</span> <span class="nf">Quantity</span>);
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Orders</span>
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; <span class="nf">Sample</span>() =&gt;
+        <span class="nf">ImmutableArray</span>.<span class="nf">Create</span>(<span class="k">new</span> <span class="nf">Line</span>(<span class="s">&quot;A&quot;</span>, <span class="m">2</span>), <span class="k">new</span> <span class="nf">Line</span>(<span class="s">&quot;B&quot;</span>, <span class="m">0</span>), <span class="k">new</span> <span class="nf">Line</span>(<span class="s">&quot;C&quot;</span>, <span class="m">4</span>));
+
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; <span class="nf">Adjust</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; lines, <span class="k">int</span> extra) =&gt;
+        lines.<span class="nf">IsDefaultOrEmpty</span> ? <span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt;.<span class="nf">Empty</span> :
+        lines.<span class="nf">Where</span>(line =&gt; line.<span class="nf">Quantity</span> &gt; <span class="m">0</span>)
+             .<span class="nf">Select</span>(line =&gt; line with { <span class="nf">Quantity</span> = line.<span class="nf">Quantity</span> + extra })
+             .<span class="nf">ToImmutableArray</span>();
+}</code></pre>
+<pre tabindex="0"><code>dotnet restore examples/ProjectionRules --source ./bin/feed
+dotnet run --project examples/ProjectionRules --no-restore</code></pre>
+<pre tabindex="0"><code>Original: A=2, B=0, C=4
+Adjusted: A=5, C=7
+Default input: 0 lines</code></pre>
+<h3 id="copying-and-immutable-collections">不変コレクションとコピーの検査</h3>
+<div class="table-scroll" role="region" aria-labelledby="copying-and-immutable-collections" tabindex="0"><table class="facts"><thead><tr><th scope="col">操作</th><th scope="col">確認すること</th></tr></thead><tbody><tr><th scope="row"><code>with</code></th><td><span>検査できる構造体の値をコピーし、自動 <code>init</code> への代入式を調べます。構造体のコンストラクターは通りません。参照型では前述の不変性の指定と格納状態を確認できる sealed record が対象です。独自のコピーコンストラクターをたどり、元のフィールド初期化式は再実行しません。独自の <code>init</code> は未確認です。</span></td></tr><tr><th scope="row">生成と更新</th><td><span>要素は対応するスカラーまたは検査済みのモデルです。<code>ImmutableArray</code> と <code>ImmutableList</code> の <code>Empty</code>、<code>Create</code>、<code>CreateRange</code>、<code>Add</code>、<code>AddRange</code>、<code>SetItem</code> の対応するオーバーロードを使えます。C# 12 以降では <code>ImmutableArray<wbr>&lt;int&gt; next = [..items, 3];</code> のように検査できる不変コレクションを展開できます。</span></td></tr><tr><th scope="row">参照</th><td><span><code>default(ImmutableArray<wbr>&lt;T&gt;)</code> は未初期化です。列挙や <code>Length</code> の前に <code>IsDefault</code>、先頭を読む前に <code>IsDefaultOrEmpty</code> で除外します。リストは null を除外し、先頭を読む前には <code>IsEmpty</code> も調べます。添字の範囲を確認できないと PURE002 が残ります。</span></td></tr><tr><th scope="row">実体化</th><td><span><code>Where</code>、<code>Select</code>、整数の <code>Skip</code> と <code>Take</code>、<code>Reverse()</code> や単純な <code>from … where … select</code> から <code>ToImmutableArray()</code> や <code>ToImmutableList()</code> へ直接つなぎます。<code>CreateRange</code> も検査できる列挙元を受け取れます。</span></td></tr></tbody></table></div>
+<p>上の <code>extra</code> を投影の中で <code>Environment.TickCount</code> に置き換えると、その読み取りに PURE001 が出ます。<code>lines.IsDefaultOrEmpty</code> の分岐を外すと <code>lines</code> に PURE002 が出ます。この例の <code>default</code> 入力では実行時に <code>NullReferenceException</code> が発生します。パッケージ試験では例外の型と <code>Orders.Adjust</code> のフレームも確認します。</p>
+<p>任意の <code>IEnumerable<wbr>&lt;T&gt;</code>、配列や Span の持ち込み、ビルダー、添字付きラムダ、独自の比較、後で列挙する遅延結果は未確認です。PURE003 が出たら、例えば外部データの列挙を呼び出し側に移し、不変コレクションを渡してください。独自の getter は一度だけ読んでローカル変数に保存し、その変数を検査して使います。</p>
+<h2 id="count-deliveries-by-date">日付別の配送数を集計する</h2>
+<p><code>DeliveryRules</code> は指定日の箱だけを選び、1箱を2個口として合計します。2月29日の3箱と2箱から10個口を得ます。翌日の4箱を除き、範囲外の添字には missing を返します。Purity 単体で実行できます。</p>
+<pre tabindex="0"><code>dotnet restore examples/DeliveryRules --source ./bin/feed
+dotnet run --project examples/DeliveryRules --no-restore</code></pre>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+[assembly: <span class="nf">PureByDefault</span>]
+
+<span class="k">var</span> day = <span class="k">new</span> <span class="nf">DateOnly</span>(<span class="m">2028</span>, <span class="m">2</span>, <span class="m">29</span>);
+<span class="k">var</span> jobs = <span class="nf">ImmutableArray</span>.<span class="nf">Create</span>(<span class="k">new</span> <span class="nf">Delivery</span>(day, <span class="m">3</span>), <span class="k">new</span> <span class="nf">Delivery</span>(day.<span class="nf">AddDays</span>(<span class="m">1</span>), <span class="m">4</span>),
+                                 <span class="k">new</span> <span class="nf">Delivery</span>(day, <span class="m">2</span>));
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Today: {Dispatch.Parcels(jobs, day)} parcels&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Label: {Dispatch.Label(jobs, 1)}&quot;</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>($<span class="s">&quot;Missing: {Dispatch.Label(jobs, 3)}&quot;</span>);
+
+<span class="k">public</span> readonly <span class="k">record</span> struct <span class="nf">Delivery</span>(<span class="nf">DateOnly</span> <span class="nf">Day</span>, <span class="k">int</span> <span class="nf">Boxes</span>);
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Dispatch</span>
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">TResult</span> <span class="nf">Apply</span>&lt;<span class="nf">T</span>, <span class="nf">TResult</span>&gt;(<span class="nf">T</span> item, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="nf">TResult</span>&gt; transform) =&gt; transform(item);
+
+    <span class="k">public</span> <span class="k">static</span> <span class="k">long</span> <span class="nf">Parcels</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Delivery</span>&gt; jobs, <span class="nf">DateOnly</span> day) =&gt;
+        jobs.<span class="nf">IsDefault</span> ? 0L : jobs.<span class="nf">Where</span>(job =&gt; job.<span class="nf">Day</span> == day)
+            .<span class="nf">Select</span>(job =&gt; <span class="nf">Apply</span>(job.<span class="nf">Boxes</span>, <span class="k">static</span> n =&gt; (<span class="k">long</span>)n * <span class="m">2</span>))
+            .<span class="nf">Aggregate</span>(0L, (total, count) =&gt; total + count);
+
+    <span class="k">public</span> <span class="k">static</span> <span class="k">string</span> <span class="nf">Label</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Delivery</span>&gt; jobs, <span class="k">int</span> index)
+    {
+        if (jobs.<span class="nf">IsDefault</span> || index &lt; <span class="m">0</span> || index &gt;= jobs.<span class="nf">Length</span>) return <span class="s">&quot;missing&quot;</span>;
+        return jobs[index].<span class="nf">Boxes</span> switch { &lt;= <span class="m">0</span> =&gt; <span class="s">&quot;empty&quot;</span>, <span class="m">1</span> =&gt; <span class="s">&quot;single&quot;</span>, _ =&gt; <span class="s">&quot;batch&quot;</span> };
+    }
+}</code></pre>
+<pre tabindex="0"><code>Today: 10 parcels
+Label: batch
+Missing: missing</code></pre>
+<h3 id="conditions-checked">検査する条件</h3>
+<ul><li><code>Apply</code> は、検査する呼び出し側が対応する値と検査できる関数を渡すという条件で成立します。ソースがある静的なジェネリック関数で、型引数をそのまま扱い、関数引数を直接呼ぶ例が対象です。呼び出しごとに型と関数を検査します。上の <code>2</code> を <code>Environment.TickCount</code> に変えると PURE001 です。検査対象外の呼び出し側からの引数、関数の保存や返却、多相ディスパッチ全般は保証しません。</li><li>同じコレクションの長さと同じ添字の両端を調べます。<code>&gt;=</code> を <code>&gt;</code> に変えると末尾の次を読めるため PURE002 です。分岐、早期終了、整数の switch、限定したループ、再代入のないローカル変数、直接つながる <code>Where</code> から <code>Select</code> への条件を扱います。終了性は保証しません。</li><li><code>FirstOrDefault</code>、<code>Aggregate</code>、数値の <code>Sum</code>、<code>Min</code>、<code>Max</code> を扱います。整数の合計のあふれ、空かもしれない列への最小値・最大値や初期値なしの集約は PURE002 の対象です。例の集計は long の通常の加算です。業務上あふれを禁止する場合は別途上限を検証します。</li><li><code>ImmutableDictionary</code> と <code>ImmutableHashSet</code> の操作はスカラーを使い、<code>Empty</code> または対応する <code>Create</code> から既定の比較方法で構築した場合に限定します。外部の辞書や集合に持ち込まれた比較器は信頼しません。外に渡らないローカルの <code>StringBuilder</code> には限定した Append と ToString を使えます。</li></ul>
+<h2 id="check-a-price-with-an-optional-fee">送料を含む金額を検査する</h2>
+<p><code>ShippingRules</code> は下書きの数量を変更しても、確定済みの数量で計算します。</p>
+<pre tabindex="0"><code>dotnet restore examples/ShippingRules --source ./bin/feed
+dotnet run --project examples/ShippingRules --no-restore</code></pre>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="k">var</span> invoice = <span class="k">new</span> <span class="nf">Invoice</span>(<span class="m">200</span>, <span class="m">3</span>);
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(invoice.<span class="nf">Total</span>(<span class="k">new</span> <span class="nf">Shipping</span>(true)));
+invoice.<span class="nf">DraftUnits</span> = <span class="m">5</span>;
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(invoice.<span class="nf">Total</span>(<span class="k">new</span> <span class="nf">Shipping</span>(false)));
+
+<span class="k">sealed</span> <span class="k">class</span> <span class="nf">Invoice</span>(<span class="k">int</span> price, <span class="k">int</span> units)
+{
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Price</span> { <span class="k">get</span>; } = price;
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Units</span> { <span class="k">get</span>; } = units;
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">DraftUnits</span> { <span class="k">get</span>; set; }
+
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">int</span> <span class="nf">Total</span>(<span class="nf">Shipping</span> shipping) =&gt; <span class="nf">Price</span> * <span class="nf">Units</span> + shipping.<span class="nf">Pick</span>(<span class="nf">Fees</span>.<span class="nf">Flat</span>, <span class="m">0</span>);
+}
+
+readonly <span class="k">record</span> struct <span class="nf">Shipping</span>(<span class="k">bool</span> <span class="nf">Required</span>)
+{
+    <span class="k">public</span> <span class="nf">T</span> <span class="nf">Pick</span>&lt;<span class="nf">T</span>&gt;(<span class="nf">T</span> charge, <span class="nf">T</span> none) =&gt; <span class="nf">Required</span> ? charge : none;
+}
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Fees</span>
+{
+    <span class="k">public</span> <span class="k">static</span> readonly <span class="k">int</span> <span class="nf">Flat</span> = <span class="nf">Packing</span>.<span class="nf">Cost</span> + <span class="m">1</span>;
+}
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Packing</span>
+{
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Cost</span> { <span class="k">get</span>; } = <span class="m">7</span>;
+}</code></pre>
+<p>1回目は送料8を加えます。2回目は元の3個を使い、送料を加えません。</p>
+<pre tabindex="0"><code>608
+600</code></pre>
+<ul><li><code>Invoice.Total</code> は同じコンパイルの非ジェネリックな sealed クラスで保存値を直接読みます。引数に対する一部の非仮想メソッドや getter にも対応します。実際の読み取り、null の可能性、呼び出した本体を検査します。他のフィールドは可変でも構いません。オブジェクト全体を返したりキャッシュしたりできる保証はありません。<code>Units</code> を <code>DraftUnits</code> に置き換えると可変状態を読み、PURE003 が出ます。</li><li><code>Shipping.Pick<wbr>&lt;T&gt;</code> では検証済みの受信者と具体的な型引数を呼び出しごとに調べます。型引数をそのまま渡して対応する readonly struct を返す汎用ヘルパーもたどれます。自分自身の readonly struct を返す静的ファクトリでは、未確定の型引数を受け渡し、格納、null 検査に使えます。任意の型引数の不変性は保証しません。検査する呼び出し側では具体的な値の型を確認します。検査していない呼び出し元や一般の仮想呼び出しは保証外です。</li><li><code>Fees.Flat</code> は <code>Packing.Cost</code> に依存します。partial の別の宣言も含め、参照先のソース型ごとに暗黙の静的初期化を検査します。readonly フィールドや get 専用の自動プロパティを使う一部のスカラー式に対応します。同じ型の中では同じ部分宣言内で先に初期化した値だけを参照できます。明示的な静的コンストラクター、循環、未対応の呼び出し、例外の可能性がある初期化は未確認です。<code>7</code> を <code>Environment.TickCount</code> に変えると PURE003 が出ます。</li></ul>
+<h2 id="project-values-through-a-generic-helper">ジェネリックメソッドを通して値を抽出する</h2>
+<p><code>InvoiceRules</code> は絞り込みと金額の計算を呼び出しごとに検査します。</p>
+<pre tabindex="0"><code>dotnet restore examples/InvoiceRules --source ./bin/feed
+dotnet run --project examples/InvoiceRules --no-restore</code></pre>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>;
+<span class="k">using</span> <span class="nf">System</span>.<span class="nf">Collections</span>.<span class="nf">Immutable</span>;
+<span class="k">using</span> <span class="nf">System</span>.<span class="nf">Linq</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; order = [<span class="k">new</span>(<span class="m">3</span>, <span class="m">60</span>), <span class="k">new</span>(<span class="m">1</span>, <span class="m">40</span>), <span class="k">new</span>(<span class="m">2</span>, <span class="m">50</span>)];
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="k">string</span>.<span class="nf">Join</span>(<span class="s">&quot;, &quot;</span>, <span class="nf">Totals</span>.<span class="nf">Invoice</span>(order, <span class="m">1</span>)));
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">Totals</span>.<span class="nf">Invoice</span>(default, <span class="m">1</span>).<span class="nf">Length</span>);
+
+readonly <span class="k">record</span> struct <span class="nf">Line</span>(<span class="k">int</span> <span class="nf">Count</span>, <span class="k">int</span> <span class="nf">Price</span>);
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Totals</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="nf">ImmutableArray</span>&lt;<span class="k">int</span>&gt; <span class="nf">Invoice</span>(<span class="nf">ImmutableArray</span>&lt;<span class="nf">Line</span>&gt; items, <span class="k">int</span> minimum) =&gt;
+        <span class="nf">Project</span>(items, line =&gt; line.<span class="nf">Count</span> &gt; minimum, line =&gt; line.<span class="nf">Count</span> * line.<span class="nf">Price</span>);
+
+    <span class="k">static</span> <span class="nf">ImmutableArray</span>&lt;<span class="nf">R</span>&gt; <span class="nf">Project</span>&lt;<span class="nf">T</span>, <span class="nf">R</span>&gt;(<span class="nf">ImmutableArray</span>&lt;<span class="nf">T</span>&gt; items, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="k">bool</span>&gt; keep, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="nf">R</span>&gt; select) =&gt;
+        items.<span class="nf">IsDefault</span> ? <span class="nf">ImmutableArray</span>&lt;<span class="nf">R</span>&gt;.<span class="nf">Empty</span> : items.<span class="nf">Where</span>(keep).<span class="nf">Select</span>(select).<span class="nf">ToImmutableArray</span>();
+}</code></pre>
+<pre tabindex="0"><code>180, 100
+0</code></pre>
+<p>呼び出し側で2つの関数を検査します。ヘルパーは配列が既定値かどうかを確認して、結果を実体化してから返します。<code>line.Price</code> を <code>Environment.TickCount</code> に変更すると PURE001、既定値の検査を外すと PURE002 が出ます。他の呼び出しでも関数を個別に検査します。検査対象外の呼び出し元が副作用のある関数を渡す可能性は残ります。</p>
+<p><code>Project</code> のようなメソッドには、検証する呼び出し元から具体的な型引数と関数を渡すという条件があります。型引数に対応する値をそのまま転送することや、受け取った関数を変更せずに別の検査済みヘルパーで使うことができます。対応する LINQ では、インラインのラムダに加えて、同一コンパイルで署名が一致する静的メソッドグループも対象です。インスタンスメソッドのグループ、任意のデリゲートの保存、外部で作った関数の挙動は保証しません。</p>
+<h2 id="switch-between-recorded-and-live-values">記録済みの値と時計を切り替える</h2>
+<p><code>ReplayRules</code> では同じ汎用関数に記録値を返す処理と時計を読む処理を渡します。</p>
+<pre tabindex="0"><code>dotnet restore examples/ReplayRules --source ./bin/feed
+dotnet run --project examples/ReplayRules --no-restore</code></pre>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">System</span>;
+<span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="nf">Console</span>.<span class="nf">WriteLine</span>(<span class="nf">Sampling</span>.<span class="nf">Replay</span>(<span class="m">120</span>));
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Sampling</span>
+{
+    [<span class="nf">Pure</span>]
+    <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Replay</span>(<span class="k">int</span> saved) =&gt;
+        <span class="nf">Pick</span>(true, saved, value =&gt; value, _ =&gt; <span class="nf">Environment</span>.<span class="nf">TickCount</span>);
+
+    <span class="k">static</span> <span class="nf">T</span> <span class="nf">Pick</span>&lt;<span class="nf">T</span>&gt;(<span class="k">bool</span> recorded, <span class="nf">T</span> input, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="nf">T</span>&gt; stored, <span class="nf">Func</span>&lt;<span class="nf">T</span>, <span class="nf">T</span>&gt; live) =&gt;
+        recorded ? stored(input) : live(input);
+}</code></pre>
+<pre tabindex="0"><code>120</code></pre>
+<p><code>true</code> の呼び出しでは <code>live</code> が実行されないことを確認できます。<code>false</code> または <code>saved &gt; 0</code> に変更すると、時計に到達し得るため PURE001 が出ます。</p>
+<p>省けるのは、使用されないと確認できたインラインラムダの本体だけです。引数の評価、ヘルパー本体、呼び出し時の型はそれぞれ検査します。例えば引数の <code>saved</code> を <code>Environment.TickCount</code> に変えると、<code>true</code> のままでも PURE001 が出ます。条件や関数の利用箇所を追い切れない場合は、すべての関数が必要なものとして検査します。検査対象外の呼び出し元にはこの保証は及びません。</p>
+<h2 id="framework-values-and-external-implementations">標準の値と外部の実装</h2>
+<ul><li>符号付き・符号なしの8～64ビット整数、char、float、double、decimal、Math と MathF の一部、Ordinal 系の検索、固定カルチャーの一部の数値変換、DateOnly、TimeOnly、DateTime、DateTimeOffset、TimeSpan、Guid の値操作に対応します。Nullable、値タプル、KeyValuePair は要素も調べます。時刻、乱数、現在のカルチャーやローカルタイムゾーンに依存する処理を一括で許可しません。</li><li>float と double の同じ型同士の <code>Equals</code> と引数なしの <code>GetHashCode()</code> を扱います。object、Nullable、インターフェイスを経由する呼び出しには適用しません。ハッシュ値の衝突はあり、プロセスをまたいだ安定性は保証しません。<code>new string(char, int)</code> の長さが 0～0x3FFFFFDF のコンパイル時定数でない場合、例外の可能性を PURE002 で知らせます。</li><li>Roslyn が参照先のコンパイルを直接提供するときは、非ジェネリック型の公開静的メソッドと getter の本体を再検査できます。Purity 未導入の C# プロジェクトも、呼び出しごとに実装を検査します。導入済みの参照先ではメンバーや型に付けた <code>[Pure]</code> または参照先の <code>[assembly: PureByDefault]</code> で対象を選びます。引数は値渡しのスカラー型が対象です。戻り値はスカラー型または同期メソッドの void に限ります。元の解析上限の範囲でプロジェクト参照を最大3段までたどります。各依存先について、呼び出し元も同じコンパイルを直接参照していることが条件です。参照先の信頼宣言や診断の抑制は引き継ぎません。</li><li>参照先の非ジェネリック型で公開されている静的ジェネリックメソッドも、対応するスカラーの型引数と入出力なら、参照先のコンパイルで検査できます。型の制約や呼び出す実装を確定できない場合は未確認です。</li><li>例えば表示用ライブラリで PureByDefault を有効にし、<code>public static string Pressed(bool active) =&gt; active ? &quot;true&quot; : &quot;false&quot;;</code> を公開すると、ソースを参照できる利用側で呼び出しを検査できます。実装を時計の読み取りに変更すると、利用側の呼び出し位置で PURE001 を報告します。DLL だけを参照するビルドでは PURE003 が残ることがあります。IDE とコマンドラインの参照形式を確認してください。ソース参照で従来の PURE003 が PURE001 に変わることがあります。PURE003 だけを抑制していた場合、検出された副作用が新たに報告されます。</li><li>検査範囲は選んだメソッドとそこからたどる呼び出しです。アセンブリの読み込み、モジュール初期化子、呼び出し前に動くコードは別に確認します。例えば、数値を2倍するだけのメソッドでも、モジュールの初期化時にログが書かれる場合があります。</li><li>通常のビルドでは ProjectReference でも DLL しか見えない場合があります。信頼できる実装 DLL を <a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Purity/tools/CheckBody/README.ja.md">CheckBody</a> で検査できます。対応する命令だけを使うメソッドに限り、確認した SHA-256 と <code>--assume</code> を渡すと署名とモジュール ID を固定した宣言を出力します。内容を確認して利用側に追加してください。使用時に PURE005、モジュール ID の不一致や参照専用 DLL では PURE004 が出ます。配布時のファイルは別途照合してください。</li><li>CheckBody では同じ型で完結する静的ヘルパーや限定された静的初期化も調べます。別途 DLL を確認した結果が、通常のビルドで自動的に使われることはありません。</li><li>検討済みの実装 DLL に信頼を限定するには <code>dotnet run --file eng/ModuleId.cs -- path/to/Library.dll</code> でモジュール ID を読み、<code>AssumePure</code> または各 <code>AssumePureWhen</code> の末尾に <code>ModuleVersionId = &quot;取得したGUID&quot;</code> を追加します。参照専用 DLL や不一致は PURE004、信頼を使う呼び出しは PURE005 です。ID は実装の証明や署名ではありません。参照した実物と実行時の配布物は利用側でも照合してください。</li></ul>
+<h3 id="deciding-how-to-use-an-external-calculation">外部の計算を使うときの判断</h3>
+<div class="table-scroll" role="region" aria-labelledby="deciding-how-to-use-an-external-calculation" tabindex="0"><table class="facts"><thead><tr><th scope="col">利用側から見えるもの</th><th scope="col">診断と次の作業</th></tr></thead><tbody><tr><th scope="row">ソース本体、または Purity が扱う標準 API の契約</th><td><span>呼び出しと引数を検査します。PURE002 は例外の可能性を示し、副作用の検出とは別です。</span></td></tr><tr><th scope="row">未対応の DLL 参照だけ</th><td><span>PURE003 が残ります。外部の計算を検査対象の外で実行し、その結果を値として渡す方法があります。</span></td></tr><tr><th scope="row">確認した実装に対する有効な信頼宣言</th><td><span>その仮定を使うと PURE005 が出ます。実装の更新時には再確認します。</span></td></tr><tr><th scope="row">固定したモジュール ID と異なる参照</th><td><span>宣言に PURE004 が出ます。他の根拠がなければ呼び出しは PURE003 に戻ります。</span></td></tr></tbody></table></div>
+<p>例えば <code>SyntaxFacts.GetKeywordKind(name)</code> の結果を判定に使うなら、呼び出し元で取得して <code>bool isKeyword</code> を渡せます。この場合、検査できるのは渡された値からの計算です。キーワード検索や実行時に読み込まれる DLL の同一性は保証しません。<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Purity/tests/Field/README.md">実コードの測定</a>では、元の17件を維持し、外部への直接呼び出しの有無も分けて表示します。仮定と個別の DLL 検査は自動検証の成功件数に含めません。</p>
+<h2 id="exceptions-and-stack-traces">例外とスタックトレース</h2>
+<p>どの呼び出しでも、例外で呼び出し元へ制御が移る可能性を残します。PURE002 はコードからわかる原因を知らせます。引数だけに依存する計算で、意図して <code>throw new ArgumentOutOfRangeException(nameof(n))</code> と書く場合もあります。診断がなくても正常終了は保証されません。</p>
+<p>Analyzer はメソッドをラップせず、例外の捕捉・再送出や結果のキャッシュも行いません。呼び出し側で元の例外とスタックを調べられます。実際に見えるフレームはインライン化などの影響を受けます。パッケージ試験ではメソッド、コンストラクター、getter のインライン化を止め、例外型、引数名、発生元のフレームを照合します。</p>
+<p>System.Exception、InvalidOperationException、ArgumentException、ArgumentNullException、ArgumentOutOfRangeException、OverflowException、NotSupportedException、DivideByZeroException を、引数なしまたは文字列引数で直接生成して投げる場合に対応します。引数が3つの ArgumentOutOfRangeException では、実際の値に暗黙にボックス化されるスカラー値を指定できます。すべての引数式の副作用を検査します。その他の例外コンストラクター、例外処理、再送出は未確認です。</p>
+<h2 id="scope-and-verification">対応範囲と検証</h2>
+<ul><li>通常のメソッド、インスタンスコンストラクター、プロパティ、getter、ラムダ式、クラス、構造体に <code>Immutive.Purity.PureAttribute</code> を付けます。同じ短い名前の別属性は対象外です。同じコンパイル内のヘルパーや対応する getter は属性がなくてもたどります。</li><li>bool、前述の数値と標準型、string、列挙型、検証したモデルの戻り値、これらの型の値渡し引数と前述の入力に対応します。上記の範囲外のジェネリック型、循環を含むモデル、未対応のフィールドは未確認です。入力の検査では型、型引数とフィールドを合わせて256件まで調べます。局所変数、分岐、組み込みの算術を扱います。unchecked 演算はあふれても診断なしで値が折り返す場合があります。</li><li>未対応のシグネチャや外部実装、未対応の型初期化、再帰、解析の上限到達は PURE003 です。検査対象のメンバーやラムダ式ごとに演算4,096件、探索の深さ128段を上限とします。個々の事前判定は値渡し引数について、最大256ステップ、論理条件の深さ64まで調べます。条件を確認できない場合は診断が残ります。</li><li>診断の有無を判断に使う前に、解析が実行されており診断の抑制がないことを確認します。業務上の正しさやキャッシュの可否、評価順の変更までは保証しません。実行時の検証とテストは維持します。</li><li>このディレクトリで <code>python3 -B eng/ci.py</code> を実行すると、診断、パッケージの内容、独立した利用側のビルドと動作を検査できます。Roslyn 4.14 以降を対象とします。同じ開発版を作り直して試す場合は新しい NuGet キャッシュを使います。</li></ul>
+<h3 id="check-how-a-calculation-uses-its-inputs">入力の使い方を検査する</h3>
+<p>荷物の有無だけを調べるときは、配送ラベルが書き換え可能でも検査できます。
+次の2つのメソッドには診断が出ません。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">class</span> <span class="nf">Parcel</span> { <span class="k">public</span> <span class="k">string</span>? <span class="nf">Label</span> { <span class="k">get</span>; set; } }
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">record</span> <span class="nf">ShipmentId</span>
+{
+    <span class="k">public</span> <span class="nf">ShipmentId</span>(<span class="k">string</span> text) =&gt; <span class="nf">Text</span> = text;
+    <span class="k">public</span> <span class="k">string</span> <span class="nf">Text</span> { <span class="k">get</span>; }
+}
+
+<span class="k">public</span> <span class="k">static</span> <span class="k">class</span> <span class="nf">Shipping</span>
+{
+    [<span class="nf">Pure</span>] <span class="k">public</span> <span class="k">static</span> <span class="k">bool</span> <span class="nf">IsMissing</span>(<span class="nf">Parcel</span>? parcel) =&gt; parcel is null;
+    [<span class="nf">Pure</span>] <span class="k">public</span> <span class="k">static</span> <span class="k">string</span> <span class="nf">Label</span>(<span class="nf">ShipmentId</span>? id) =&gt; id is null ? <span class="s">&quot;&quot;</span> : id.<span class="nf">Text</span>;
+}</code></pre>
+<ul><li><code>IsMissing</code> を <code>parcel is null || parcel.Label is null</code> に変えると、可変な入力の読み取りが加わるため PURE003 が出ます。検査する値がラベルなら、呼び出し側で読み出した文字列を渡せます。取得回数と例外の発生順を保ってください。</li><li>戻り値が基本スカラーまたは void の通常メソッドで、値渡しの参照型引数を使わない場合、直接の null パターン、<code>ArgumentNullException.ThrowIfNull</code>、同じコンパイル内の sealed クラスとの型テストを扱います。インターフェイスへの型テストや独自の等価演算子は含みません。引数式は呼び出し側で検査します。インスタンスに触れない本体では、呼び出し対象の不変性を必要としません。</li><li><code>Label</code> は同じコンパイルの sealed record の get 専用自動プロパティをたどってスカラーを読みます。途中の null の可能性は PURE002 です。レコード全体の生成、返却、任意の getter の承認には使いません。型引数が決まったジェネリックな sealed クラスの読み取りでは、<code>[Immutable]</code> または <code>[assembly: Model.ByDefault]</code> と、型引数を適用した全格納フィールドの検査を必要とします。<code>[Model.Mutable]</code> を付けた型や、メモリ配置を属性で指定した型は対象外です。この追加の検査には呼び出し経路を含めて4,096の確認回数の上限があります。</li><li>IDE で参照元の複数の呼び出しが同じ参照先プロジェクトを検査するとき、同一のコンパイルに限り宣言やセマンティックモデルを再利用します。診断、呼び出し経路、取り消しは個別に処理します。DLL だけの参照を検証済みにはしません。</li></ul>
+<h3 id="additional-checks">その他の計算</h3>
+<ul><li>まずは <code>[Pure] static void Require(int n, string name) { if (n <wbr>&lt; 0) throw new ArgumentOutOfRangeException(name, n, null); }</code> のような同期の入力検証から始めます。例外を投げる位置に PURE002 が付きます。実際の値を <code>Environment.TickCount</code> に置き換えると PURE001 になります。呼び出し側は診断を抑制せずに同じ検証を再利用でき、実行時には元の引数名、値、スタックトレースを確認できます。</li><li>戻り値が void の通常メソッドでも、入力、インスタンスメソッドの呼び出し対象、本体を検査します。非ジェネリックな静的メソッド <code>void Required(object? value, string name)</code> は <code>value is null</code> を検査できます。オブジェクトのメンバーを読むと未確認です。void のラムダや外部実装への仮定はこの拡張の対象外です。</li><li><code>ArgumentException.ThrowIfNullOrEmpty</code>、<code>ThrowIfNullOrWhiteSpace</code> や int と long に対する <code>ArgumentOutOfRangeException</code> の <code>ThrowIfNegative</code>、<code>ThrowIfLessThan</code> などの引数を調べ、PURE002 を残します。<code>typeof(T) == typeof(int)</code> や <code>!=</code> のような直接比較にも対応します。一般のリフレクションは未確認です。</li><li>PURE003 に引数名 <code>entries</code> が出たら、計算に必要な件数や検査できるスナップショットだけを渡せるか確認します。列挙、独自の比較処理や書き込みは計算の外に分けます。呼び出し対象、戻り値、ジェネリック制約、仮想呼び出しが理由になる場合もあります。最初の指摘に対処したら本体を再検査します。</li></ul>
+<ul><li>コンストラクターで <code>(Id, Price, Quantity) = (id, price, quantity)</code> と書くと、自分の readonly フィールドや取得専用の自動プロパティに代入する値を検査します。検査できるモデルで、型が一致する2～7要素の平らなタプルを直接代入する場合が対象です。独自の setter、型変換、ユーザー定義の分解は対象外です。</li><li>数値の <code>value.ToString(&quot;0.##&quot;, CultureInfo.InvariantCulture)</code> はカルチャーが固定されています。書式の妥当性を確認できない場合は PURE002 が残ります。プロバイダーを省くと現在のカルチャーに依存する場合があります。</li><li>UTF-8 のバイト数取得と <code>GetBytes(text)</code> の結果を byte で順に読むループに対応します。静的クラスが readonly フィールドを1つだけ持ち、標準の UTF8Encoding を真偽値リテラルの引数で直接初期化する場合に限定します。別の静的初期化、派生型、変更できる複製は未確認です。入力によって例外が出る可能性も残ります。</li><li>複数のファイルからヘルパーを呼ぶとき、同じコンパイルで Roslyn の意味モデルを最大128件、文の到達可否を最大1,024件再利用します。編集後のコンパイルには引き継ぎません。解析の上限、呼び出し経路、信頼宣言の監査は起点ごとに管理します。</li></ul>
+<h2 id="upgrade-notes">移行時の注意</h2>
+<h3 id="from-110-alpha2-to-110-alpha3">1.1.0-alpha.2 から 1.1.0-alpha.3 への更新</h3>
+<p>プレビュー版を復元し、新たな PURE001 の警告を確認してください。文字列の <code>GetHashCode()</code> は序数比較でもプロセスが変わると結果が変わり得ます。永続化するキーには元の識別子を使います。OS に依存する判断は計算の外で行い、選んだ方針を引数で渡します。</p>
+<pre tabindex="0"><code><span class="k">using</span> <span class="nf">Immutive</span>.<span class="nf">Purity</span>;
+
+<span class="k">static</span> <span class="k">class</span> <span class="nf">Names</span>
+{
+    [<span class="nf">Pure</span>] <span class="k">public</span> <span class="k">static</span> <span class="k">int</span> <span class="nf">Key</span>(<span class="k">string</span> id) =&gt; id.<span class="nf">GetHashCode</span>(); <span class="c">// PURE001</span>
+    [<span class="nf">Pure</span>] <span class="k">public</span> <span class="k">static</span> <span class="k">string</span> <span class="nf">File</span>(<span class="k">string</span> id, <span class="k">bool</span> appendExtension) =&gt;
+        appendExtension ? id + <span class="s">&quot;.txt&quot;</span> : id;
+}</code></pre>
+<p><code>OperatingSystem.IsLinux()</code> が特定のランタイムで定数を返していても、対象の OS には依存します。比較方法によっては現在のカルチャを介して利用者のコードが実行されます。実装が単純でも読み取り専用の署名でも、スレッド安全性は保証できません。<code>Ascii.IsValid(byte)</code>、<code>byte.Sign(byte)</code>、<code>BinaryPrimitives.ReverseEndianness(int)</code> などの単一値を扱う呼び出しに契約を追加しました。Span に書き込むオーバーロードには別途検査が必要です。</p>
+<h3 id="from-110-alpha1-to-110-alpha2">1.1.0-alpha.1 から 1.1.0-alpha.2 への更新</h3>
+<p><code>&quot;i&quot;.ToUpper()</code> は現在のカルチャを読みます。同じ入力が英語では <code>I</code>、トルコ語では <code>İ</code> になります。識別子には序数比較、言語の規則が必要な文章には目的に合うカルチャを選びます。<code>StringComparison.InvariantCultureIgnoreCase</code> は固定の言語規則を使い、<code>OrdinalIgnoreCase</code> は言語ごとの並べ替えを使いません。固定の規則でもランタイムや言語データのバージョンにより結果が変わる場合があります。<code>&quot;i&quot;.ToUpper(null)</code> でも現在のカルチャが使われます。一方、<code>char.ToUpper(&#x27;i&#x27;, null)</code> は例外を投げます。画面表示に現在のカルチャが必要な場合は、表示側で判断し、計算に必要な値を引数で渡してください。</p>
+<p>数値変換、ビット表現の変換、数学関数、文字列検索、<code>CultureInfo.InvariantCulture</code> を指定した大文字・小文字変換への対応を広げました。<code>Convert.ToInt64(uint)</code> は安全で、<code>Convert.ToInt32(long)</code> は範囲を超える可能性があります（PURE002）。非負の整数定数の既定の文字列化には符号が不要です。負の定数は現在の負号に依存します（PURE001）。符号が不明な整数は PURE003 が残る場合があります。警告をエラーにする前に <code>GC.GetAllocatedBytesForCurrentThread()</code> など新たな外部依存の警告を確認してください。既存の属性と重大度は維持しています。</p>
+<h3 id="reproduce-the-framework-inventory">標準ライブラリの棚卸しを再現する</h3>
+<p>SDK 10.0.405 と 11.0.101 を同じ場所に用意し、<code>products/Purity</code> で新しい出力先を指定して <code>python3 -B eng/framework_inventory.py --out bin/framework --check</code> を実行します。<code>10.0.16.tsv</code> または <code>11.0.1.tsv</code> を開き、宣言 ID で検索します。名前空間別の集計と <code>changes.tsv</code> で未登録の範囲や版の差分を調べられます。利用側のビルドで参照パックや実装 DLL 全体を走査することはありません。</p>
+<ul><li><code>Category</code> と <code>Rule</code> は共用辞書の判定です。<code>Basis</code> は全宣言について、定数、保存先、仮想呼び出し先、コールバック、実装本体などの根拠や主な確認事項を示します。<code>Shape</code> で他の条件も確認できます。<code>out</code> 引数は書き込みの可能性を示します。</li><li><code>Scope</code> は呼び出し、フィールド読み取り、getter、アクセサーのどれを説明しているかを示します。<code>Read</code> は主な入力、<code>Write</code> は外から観測できる書き込み先の候補です。getter の契約を setter には適用しません。引数の評価も別に検査します。</li><li><code>Determinism</code> は実行環境を固定した場合の決定性、プロセス依存、OS 依存、変動、条件付き、未確認を区別します。実行環境の固定には同じプラットフォームと言語データを想定します。プロセスに依存するハッシュ値は、比較方法によって現在のカルチャにも依存します。<code>Exception</code> は解析で扱う例外リスク、<code>Condition</code> は呼び出しごとの確認事項です。<code>Unknown</code> でも副作用があり得ます。</li></ul>
+<p>信頼できるローカルのランタイムを調べるには、新しい出力先で <code>--runtime</code> を追加します。対象コードを実行せずにメタデータと IL を読みます。<code>*-runtime.tsv</code> のランタイム、対象環境、アセンブリ、SHA-256、トークンでメソッドを特定できます。<code>*-review.tsv</code> は宣言 ID で実装候補と照合し、次に調べる点を示します。ID の一致だけでは実際に読み込む DLL は確定しません。<code>Getter</code> は setter を除外します。<code>Accessors</code> では書き込み元をトークン別に確認してください。<code>NoMatch</code>、<code>Abstract</code>、<code>NoIL</code> では実装が未確認です。</p>
+<p>例えば <code>List<wbr>&lt;T&gt;.Add</code> にはインスタンスへの書き込みがあります。計算の外から観測できるかどうかは書き込み先に依存します。<code>IntegerLeafIL</code> は入力を読み込んで分岐せずに整数を処理する限定的な候補です。命令の到達可能性、呼び出し先の作用、JIT による置換、スレッド安全性は判定しません。検査結果から契約を自動承認することもありません。</p>
+<div class="table-scroll" role="region" aria-labelledby="reproduce-the-framework-inventory" tabindex="0"><table class="metrics"><thead><tr><th scope="col">Microsoft.NETCore.App.Ref</th><th scope="col">アセンブリ</th><th scope="col">公開メンバー</th><th scope="col">純粋</th><th scope="col">非純粋</th><th scope="col">条件付き</th><th scope="col">未登録</th></tr></thead><tbody><tr><th scope="row">10.0.16</th><td><span>167</span></td><td><span>52,442</span></td><td><span>695</span></td><td><span>436</span></td><td><span>197</span></td><td><span>51,114</span></td></tr><tr><th scope="row">11.0.1</th><td><span>176</span></td><td><span>56,427</span></td><td><span>695</span></td><td><span>436</span></td><td><span>199</span></td><td><span>55,097</span></td></tr></tbody></table></div>
+<p>公開型で宣言された公開メンバーをアセンブリごとに数え、コンストラクター、演算子、フィールド、イベントを含めます。アクセサーはプロパティやイベントにまとめ、暗黙のメンバー、型自体、継承による重複、対象パック外の製品は除きます。純粋でも例外の可能性があります。条件付きでは受け手や引数、例外条件を呼び出しごとに確認します。未登録でも LINQ、日時型、ローカルのビルダーなどの専用解析が扱える場合があります。この集計は辞書の登録状況を表します。実コードでの検証成功率は別に測ります。</p>
+<h3 id="from-100-to-110-alpha1">1.0.0 から 1.1.0-alpha.1 への更新</h3>
+<p>新しいパッケージを復元し、CI でエラーに設定する前に、新たな PURE001 の警告を確認してください。<code>TimeProvider.System.GetUtcNow()</code> は、未確認の引数があるメソッドでも PURE001 になります。計算には必要な時刻を引数で渡します。引数で受け取る <code>TimeProvider</code> は固定時刻を返す可能性があるので未確認のままです。タイムスタンプやローカル時刻も同様です。ファイルの更新日時、ランダムなファイル名、<code>Environment.ProcessorCount</code> など実行環境への依存も PURE001 の対象に加わります。</p>
+<p><code>Math.Sign(int)</code>、<code>BitOperations.PopCount(uint)</code>、ASCII 文字判定、<code>(text ?? &quot;&quot;).PadLeft(4, &#x27;0&#x27;)</code> などは仮定を追加せずに検証できます。<code>Math.Sign(double)</code> は NaN で例外を投げるため PURE002 です。変数で指定した幅も負の値になり得ます。文字列の置換には空でない検索文字列リテラルと序数比較を使います。<code>StartsWith(string)</code>、<code>int.Parse(string)</code>、<code>double.ToString()</code> は現在のカルチャに依存するため PURE001 の対象です。仕様に合えば <code>StringComparison.Ordinal</code> や <code>CultureInfo.InvariantCulture</code> を使います。比較方法が不明な場合は PURE003 になり得ます。解決されたオーバーロードと引数を検査するので、引数の中に副作用があれば PURE001 になります。</p>
+<h3 id="from-rc3-through-rc5">rc.3 から rc.5 までの候補版からの更新</h3>
+<p>rc.4 以降は PURE001 の関連位置に追加の副作用が入ります。条件によって省かれた呼び出しや到達できない分岐の一部は検査から外れます。1.0.0 の解析規則、5属性、6つの診断 ID は rc.5 と同じです。利用側の参照バージョンを更新し、復元してから再ビルドしてください。</p>
+<h3 id="upgrading-from-rc1">rc.1 からの更新</h3>
+<p>入力型全体を検査できない場合でも、通常のメソッドが値渡しの引数やインスタンスを使わず、明示的に null を許容するクラスまたはインターフェイスに対して <code>null</code> だけを返すことを確認できます。型初期化や引数の評価は検査します。sealed 型の判定と既定の分岐だけを使う一部の switch 式にも対応します。各分岐やガード内の処理は引き続き検査対象です。</p>
+<p>コールバックの条件は、変更されない bool 引数に渡した定数と、そのまま転送する1段先までを対象にします。32引数を超える場合や、条件の探索が1,024ステップを超える場合は省略せずに検査します。</p>
+<h3 id="upgrading-from-beta9">beta.9 からの更新</h3>
+<p>生成する属性5種と診断 ID 6種を維持しています。標準ライブラリと同名の自作関数などで、呼び出し先の本体まで検査できる場合があります。従来の PURE003 が副作用の PURE001、または例外の可能性を示す PURE002 に変わることがあります。PURE003 だけを抑制していたプロジェクトでは新たな診断が出ます。抑制設定を変更する前に対象の呼び出しを確認してください。PureByDefault では副作用はエラーです。</p>
+<p>sealed レコードを受け取る小さな静的メソッドを経由して、読み取った値を追跡できます。一部の sealed ジェネリック型でも実際に読むメンバーを検査します。<code>StringComparer.Ordinal</code> と <code>StringComparer.OrdinalIgnoreCase</code> の文字列用 <code>Equals</code> にも対応します。静的初期化では一部の不変コレクションの <code>Empty</code> と引数を格納するだけのコンストラクターを検査できます。<code>EqualityComparer<wbr>&lt;T&gt;.Default</code> を格納できても、その呼び出しの純粋性は別途検査が必要です。</p>
+<h2 id="compatibility-and-quality-checks-for-v1">v1 に向けた互換性と品質の確認</h2>
+<p>1.0.0 を互換性の基準とし、属性の名前・引数・適用先と PURE001～PURE006 の ID・既定の重大度を互換性の基準として検査します。診断文の表現や解析の精度は変わり得ます。診断を機械処理するときは ID を使ってください。Roslyn のワークスペースに加え、Linux の VS Code と Microsoft 製 C# 拡張で、未保存の変更、取り消し、あふれの修正を自動検査しました。他の IDE は未確認です。</p>
+<p><a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Purity/tests/Field/README.md">実コードの集計</a>では、1つの PURE003 の背景にある複数の宣言上の条件を記録します。通常は無効です。Roslyn のグローバル設定で <code>immutive_purity_include_blockers = true</code> を設定すると、診断を受け取るツールが <code>Diagnostic.Properties[&quot;Immutive.Purity.Blockers&quot;]</code> から追加情報を読めます。調査のためにメソッドの宣言を再検査します。メッセージ、重大度、位置は変えません。詳細情報のない診断もあります。</p>
+<p>Linux のソース一式で、上のビルド後に <code>dotnet-coverage</code> 18.12.0 を用意し、<code>python3 -B eng/quality.py --package bin/feed/Immutive.Purity.1.1.0-alpha.3.nupkg --out bin/quality</code> を実行すると、新しいフォルダーに品質記録を作成します。<code>index.html</code> から選定した計算の診断とビルド時間を確認できます。副作用を検証できた件数には PURE002 も含みます。測定の完了と目標の達成は別々に確認してください。</p>
+<p>信頼できる手元のビルドを <code>--baseline /path/to/Immutive.Purity.1.0.0-rc.4.nupkg</code> で指定すると、未導入・rc.4・候補版 の実行順を全6通りに入れ替えて比較します。呼び出し元が8か所と128か所の例に加え、受注プロジェクト LegacyOrders のコピーを測ります。受注例の3条件とも Immutability を使い、両版で既定の重大度を維持します。同じ既定指定を両版で認識するため、信頼できる Immutability 1.1.0 の DLL も <code>--companion /path/to/Immutive.Immutability.Analyzers.dll</code> で指定し、両方の測定結果で <code>legacy.immutability_sha256</code> の一致を確認してください。復元直後の初回と6組の再ビルドを分け、経過時間、CPU 時間、最大常駐メモリを記録します。Roslyn での診断時間とメモリ割り当ても初回と編集時に分けます。<a href="https://github.com/Immutive/Immutive/blob/109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce/products/Purity/tests/Field/README.md">実コードの選定条件</a> に従い、元の17件、追加例、外部に置いた仮定は分けて集計します。</p>
+<p>品質記録の <code>census.json</code> には4製品の通常メソッドごとの診断が入ります。比較版を指定すると、同じ入力を照合して <code>baseline-census.json</code> も作成します。主な理由と重複する署名の特徴は別々に読んでください。意図的に入出力や状態変更を行うメソッドも含まれます。</p>
+
+</article>
+<nav class="toc" aria-label="目次"><strong>このページの内容</strong>
+<a href="#find-a-hidden-input-in-a-helper">呼び出し先の隠れた入力を見つける</a><a href="#catch-effects-in-unverified-code">未確認のコードに混ざった副作用を検出する</a><a href="#check-strings-and-compound-conditions">文字列と複合条件を検査する</a><a href="#trusted-standard-library-operations">信頼する標準ライブラリの範囲</a><a href="#check-an-invariants-rule">Invariants の規則を検査する</a><a href="#trust-specific-calls-into-another-dll">別の DLL の処理を条件付きで信頼する</a><a href="#checking-orders-with-immutable-inputs">不変なデータを使って注文を判定する</a><a href="#where-to-place-the-attribute">どこに属性を付けるか</a><a href="#linq-and-lambdas">LINQ とラムダ式</a><a href="#check-calculations-and-data-by-default">計算とデータを既定で検査する</a><a href="#scope-and-exclusions">検査する範囲と例外の指定</a><a href="#build-a-value-and-read-its-result">値を組み立てて結果を読み出す</a><a href="#what-gets-checked-during-construction">生成時に確認すること</a><a href="#return-a-typed-decision">型付きの判断結果を返す</a><a href="#return-updated-line-items-as-an-immutable-collection">明細を更新して不変コレクションを返す</a><a href="#copying-and-immutable-collections">不変コレクションとコピーの検査</a><a href="#count-deliveries-by-date">日付別の配送数を集計する</a><a href="#conditions-checked">検査する条件</a><a href="#check-a-price-with-an-optional-fee">送料を含む金額を検査する</a><a href="#project-values-through-a-generic-helper">ジェネリックメソッドを通して値を抽出する</a><a href="#switch-between-recorded-and-live-values">記録済みの値と時計を切り替える</a><a href="#framework-values-and-external-implementations">標準の値と外部の実装</a><a href="#deciding-how-to-use-an-external-calculation">外部の計算を使うときの判断</a><a href="#exceptions-and-stack-traces">例外とスタックトレース</a><a href="#scope-and-verification">対応範囲と検証</a><a href="#check-how-a-calculation-uses-its-inputs">入力の使い方を検査する</a><a href="#additional-checks">その他の計算</a><a href="#upgrade-notes">移行時の注意</a><a href="#from-110-alpha2-to-110-alpha3">1.1.0-alpha.2 から 1.1.0-alpha.3 への更新</a><a href="#from-110-alpha1-to-110-alpha2">1.1.0-alpha.1 から 1.1.0-alpha.2 への更新</a><a href="#reproduce-the-framework-inventory">標準ライブラリの棚卸しを再現する</a><a href="#from-100-to-110-alpha1">1.0.0 から 1.1.0-alpha.1 への更新</a><a href="#from-rc3-through-rc5">rc.3 から rc.5 までの候補版からの更新</a><a href="#upgrading-from-rc1">rc.1 からの更新</a><a href="#upgrading-from-beta9">beta.9 からの更新</a><a href="#compatibility-and-quality-checks-for-v1">v1 に向けた互換性と品質の確認</a></nav></main>
+<footer class="wrap"><span><a href="../../../../ja/">Immutive</a> / Purity</span><a href="../../../../ja/#libraries">製品一覧</a><a href="https://github.com/Immutive">GitHub</a><a href="https://github.com/Immutive/Immutive/blob/main/docs/quality.md">品質保証方針</a></footer></body></html>

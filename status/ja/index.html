@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>開発状況 · Immutive</title>
+<link rel="stylesheet" href="../../portal.css">
+<link rel="stylesheet" href="../status.css">
+<script defer src="../status.js"></script>
+</head>
+<body data-revision="109fa9918c378fdd5cd9d0bffb8fa504f62b14208494e6bd66aa5f8c1bacf6ce">
+<a class="skip" href="#main">本文へ</a>
+<header id="top">
+  <div class="wrap bar">
+    <a class="brand" href="../../ja/"><span aria-hidden="true" class="immutive-mark"></span>Immutive</a>
+    <nav aria-label="開発情報">
+      <a href="https://github.com/Immutive/Immutive/issues/247">Immutive の理念</a>
+      <a href="https://github.com/Immutive/Immutive">GitHub ↗</a>
+    </nav>
+    <button id="refresh" class="button" type="button" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 4v6h-6M3 20v-6h6M4 9a8.5 8.5 0 0 1 16-1l1 2M3 14l1 2a8.5 8.5 0 0 0 16-1"/></svg>
+      更新
+    </button>
+  </div>
+</header>
+<main class="wrap" id="main" tabindex="-1">
+  <div class="mast">
+    <h1>開発状況</h1>
+    <span role="status" id="fresh">GitHub を確認中</span>
+  </div>
+  <noscript>最新の状況を表示するには JavaScript を有効にしてください。<a href="https://github.com/Immutive/Immutive/issues">GitHub で確認</a></noscript>
+  <div id="notice" role="alert"></div>
+  <nav class="metrics" aria-label="件数から移動">
+    <a href="#work">未完了 Issue<strong id="open-issues">—</strong></a>
+    <a href="#backlog">Backlog<strong id="backlog-count">—</strong></a>
+    <a href="#attention">判断待ち<strong id="decide">—</strong></a>
+    <a href="#work">作業中<strong id="started">—</strong></a>
+    <a href="#work">着手候補<strong id="ready">—</strong></a>
+    <a href="#work">未統合 PR<strong id="pulls">—</strong></a>
+    <a href="#attention">外部待ち<strong id="blocked">—</strong></a>
+  </nav>
+  <p id="inventory-note" class="note" role="status">未取得です。表示の「—」は0件を意味しません。</p>
+  <section id="availability" class="panel" aria-label="着手候補と再開条件">
+    <p id="work-status">作業一覧を確認中です。</p>
+    <details id="priority-guide">
+      <summary>着手の優先度と PoC の目的</summary>
+      <p class="note">着手できる改善を選ぶ基準です。保留中のラベルだけでは効果や実現性を判断できません。</p>
+      <p><strong>S</strong>　効果と実現性がともに高いものを最優先で実行します。</p>
+      <p><strong>A</strong>　片方が高く、もう片方が不明な場合は、小さな試作（PoC）で不明な点を確かめます。</p>
+      <ul>
+        <li>実現性が不明なら、必要な条件を満たせるか試します。</li>
+        <li>効果が不明なら、現状と比べてどれだけ改善するか測ります。</li>
+      </ul>
+      <p class="note">2種類の PoC は同順位です。目的は「次の作業」に記し、結果を基に優先度を見直します。<a href="https://github.com/Immutive/Immutive/blob/main/docs/development.md#作業を選ぶ">着手条件と再評価の手順 ↗</a></p>
+    </details>
+    <details id="relations" hidden>
+      <summary id="relations-summary">Issue の関係</summary>
+      <p class="note">未完了 Issue から、未完了の子を持つ親を一度ずつ除いて集計します。単独の Issue も含みます。関係のある項目を下に示します。終了した Issue は直近の履歴に含まれる分だけ表示します。</p>
+      <div id="relation-items"></div>
+    </details>
+    <details id="waiting" hidden>
+      <summary id="waiting-summary">待機理由と再開条件</summary>
+      <p class="note">ラベルの状態を表示します。保留理由や再開条件が未記載の場合は、Issue 本文で確認してください。</p>
+      <div id="waiting-items"></div>
+    </details>
+  </section>
+  <section id="attention" aria-label="重大障害と判断・外部条件待ち"></section>
+  <nav class="jump" aria-label="このページの項目">
+    <a id="purpose-jump" href="#purposes" hidden>目的と手段</a>
+    <a href="#changes">前回から</a><a href="#work">作業</a><a href="#ci">CI</a>
+    <a href="#products">製品</a><a href="#activity">履歴</a><a href="#decisions">設計判断</a>
+  </nav>
+  <section id="purposes" class="panel" aria-labelledby="purpose-title" hidden>
+    <div class="line">
+      <h2 id="purpose-title">目的と手段</h2>
+      <label class="archive"><input type="checkbox" id="include-closed" autocomplete="off"> 終了した Issue を含める</label>
+      <a id="all-goals" href="#purposes" hidden>全体に戻る</a>
+      <div class="tree-actions" id="tree-actions">
+        <button type="button" id="expand-goals" aria-controls="purpose-tree">すべて開く</button>
+        <button type="button" id="collapse-goals" aria-controls="purpose-tree">すべて閉じる</button>
+      </div>
+    </div>
+    <p class="note" id="purpose-scope"></p>
+    <p class="note problem" id="missing-purpose" role="status" hidden></p>
+    <ul id="purpose-tree"></ul>
+    <div id="unlinked-issues"></div>
+  </section>
+  <div class="columns">
+    <div class="column">
+      <section id="changes" class="panel">
+        <h2>前回からの変更</h2>
+        <p id="baseline" class="note"></p>
+        <div id="difference"></div>
+      </section>
+      <section id="work" class="panel">
+        <div class="line"><h2>進行中と着手候補</h2><a href="https://github.com/Immutive/Immutive/issues">Issue 一覧 ↗</a></div>
+        <p class="note">PR の背景と妥当性の根拠は、作成者が冒頭に記した説明です。CI は先端と一致した実行のみ。全検査とレビューは GitHub で確認できます。</p>
+        <div id="tasks"></div>
+        <div id="work-warnings"></div>
+        <details id="backlog">
+          <summary id="backlog-summary">Backlog · 未取得</summary>
+          <p class="note">作業状態のラベルがない未完了 Issue です。優先度だけでは着手候補になりません。</p>
+          <div id="other-issues"></div>
+        </details>
+      </section>
+      <section id="activity" class="panel">
+        <div class="line"><h2>開発タイムライン</h2><a href="https://github.com/Immutive/Immutive/pulls?q=is%3Apr+sort%3Aupdated-desc">PR 一覧 ↗</a></div>
+        <p id="extent" class="note"></p>
+        <div class="filter" role="group" aria-label="履歴の絞り込み">
+          <button aria-pressed="true" data-kind="all">すべて</button>
+          <button aria-pressed="false" data-kind="merged">統合済み</button>
+          <button aria-pressed="false" data-kind="issue">Issue</button>
+        </div>
+        <div id="events"></div>
+      </section>
+    </div>
+    <div class="column">
+      <section id="ci" class="panel">
+        <div class="line"><h2>CI と配信</h2><a href="https://github.com/Immutive/Immutive/actions">Actions ↗</a></div>
+        <div id="runs"></div>
+      </section>
+      <section id="products" class="panel" data-products="StructuralView Invariants ValueCollections Immutability Purity" data-development="{&quot;SemanticCollections&quot;: &quot;ソースのみ&quot;, &quot;Interning&quot;: &quot;ソースのみ&quot;, &quot;Memoization&quot;: &quot;ソースのみ&quot;, &quot;Optimize&quot;: &quot;ローカル β 版&quot;, &quot;StateMachines&quot;: &quot;公開プレビュー 1.0.0-rc.1&quot;, &quot;RollingStatistics&quot;: &quot;公開プレビュー 1.0.0-alpha.1&quot;}">
+        <div class="line"><h2>製品の状況</h2><a href="https://github.com/Immutive/Immutive/releases">Releases ↗</a></div>
+        <p class="note">安定版または開発状況と、製品ラベル別の未完了 Issue</p>
+        <div id="versions"></div>
+      </section>
+      <section id="decisions" class="panel">
+        <div class="line"><h2>設計判断</h2><a href="https://github.com/Immutive/Immutive/commits/main/docs/decisions.json">変更履歴 ↗</a></div>
+        <div id="recent-decisions"></div>
+        <h3>継続中の判断と見直し条件</h3>
+        <details><summary><span class="tag">採用</span> 4製品の開発場所</summary><p>開発先をモノレポに集約。検査と採番は製品単位で維持。</p><p>見直す条件　独立リリースを維持できない場合。</p><a href="https://github.com/Immutive/Immutive/blob/main/docs/routing.md">根拠を開く</a></details>
+<details><summary><span class="tag">試行</span> 人への設計相談</summary><p>同時に提示する通常の判断は1件。既決・検証可能な事項はAIが処理。</p><p>見直す条件　重要な判断漏れ、再判断増加、または待ち時間の悪化。</p><a href="https://github.com/Immutive/Immutive/blob/main/docs/immutability-gap.md">根拠を開く</a></details>
+<details><summary><span class="tag">採用</span> 旧2製品の正式切替</summary><p>既存2製品の開発先と共通方針の反映先を Immutive/Immutive に統一。</p><p>見直す条件　方針の反映漏れ、旧製品の差分や製品別検査の欠落が生じた場合。</p><a href="https://github.com/Immutive/Immutive/blob/main/docs/transition.md">根拠を開く</a></details>
+<details><summary><span class="tag">採用</span> Immutability の判定と利用者の宣言</summary><p>構築後の論理値の不変性を定義し、宣言型と全型引数を検査する。AssumeImmutable は当該コンパイルでのみ内部の検査を省く。</p><p>見直す条件　新しい信頼対象、ValueCollections の次のメジャー版、検査規則や前提の変更時。</p><a href="https://github.com/Immutive/Immutive/blob/main/products/Immutability/README.ja.md">根拠を開く</a></details>
+<details><summary><span class="tag">採用</span> 製品別の GitHub Release 公開承認</summary><p>main で製品タグ名と先端の完全な SHA を指定して手動実行するか、先端に製品タグを push して公開を承認する。4製品の alpha.N、beta.N、rc.N を含め、共通の検査・添付照合後に公開し、Pages を更新する。</p><p>見直す条件　配布先、許可する版、検査要件、権限や承認単位を変更する場合。</p><a href="https://github.com/Immutive/Immutive/blob/main/docs/release-route.md">根拠を開く</a></details>
+<details><summary><span class="tag">採用</span> Immutive.Immutability の初回配布</summary><p>初回の一般試用版は 1.0.0-alpha.1。承認済みの版を検査後に GitHub Releases でプレリリースとして公開する。4製品共通のタグを使用し、旧 preview の例外は廃止。</p><p>見直す条件　次の版、配布先、安定版の保証範囲を決める時点。GitHub Packages と NuGet.org は別途判断する。</p><a href="https://github.com/Immutive/Immutive/blob/main/docs/immutability-release.md">根拠を開く</a></details>
+<details><summary><span class="tag">保留</span> 配布権限とレジストリ</summary><p>GitHub Release の承認範囲にレジストリへの送信、権限変更、既存版の削除を含めない。</p><p>見直す条件　候補の同一性、権限、RC保持の検証と明示承認が揃うとき。</p><a href="https://github.com/Immutive/Immutive/blob/main/docs/release-route.md">根拠を開く</a></details>
+<details><summary><span class="tag">採用</span> 4製品の日英ドキュメントの自動配信</summary><p>公開済み Release と main の開発版を同じ CI で検査し、成功後に /Immutive/ へ反映する。</p><p>見直す条件　ホスト、公開製品、配布物の扱いを変更する場合。</p><a href="https://github.com/Immutive/Immutive/blob/main/docs/pages-route.md">根拠を開く</a></details>
+<details><summary><span class="tag">採用</span> 旧リポジトリの凍結</summary><p>履歴はアーカイブに残し、開発と配信はモノレポで行う。</p><p>見直す条件　アーカイブの削除や公開先の再変更を検討する場合。</p><a href="https://github.com/Immutive/Immutive/blob/main/docs/transition.md">根拠を開く</a></details>
+      </section>
+    </div>
+  </div>
+  <details class="about">
+    <summary>データの範囲と更新間隔</summary>
+    <p>作業状態と対象版は Issue のラベルから集計します。定型の Issue では冒頭の現状と次の作業、判断事項または再開条件を表示します。受入条件の件数は作業量の割合を示しません。PR との関連は未統合と直近の PR の冒頭に明記した Refs・Closes が対象です。未統合 PR の先端をまとめて6分ごとに確認し、直近40実行から PR 番号とコミットが一致した検査を表示します。取得できない場合は未確認です。公開リポジトリの記録を日本時間で表示します。画面の表示中は Issue と PR を1分、Actions と main を3分、サイトの安定版を10分ごとに確認します。検索の反映やキャッシュには遅れがあり、利用制限時は更新を休止します。GitHub に記録される前の作業は含みません。</p>
+    <p>各 Issue の「目的」と「関係」欄の親を結び、理念 #247 から手段をたどります。経路上に目的や親の未記載、判断待ち、外部待ち、終了、未取得、関係の不備や循環があれば要確認です。手段が目的に合っているかは着手・統合前に確認します。終了分は選択時だけツリーに加え、5分ごとに更新します。GitHub 検索の上限は未完了・終了それぞれ直近の更新から1,000件です。</p>
+    <p>先行・関連は目的の階層に含めません。未完了の子がある親、先行 Issue の完了を確認できない作業、関係の不備や目的の確認が必要な作業は着手候補から除きます。取得範囲外の参照先は未確認です。</p>
+    <p>前回の閲覧時刻だけをこのブラウザーに記録します。履歴は直近の Issue・PR の最終更新で、すべての操作の記録ではありません。未完了 Issue 合計に PR は含みません。Backlog は ready・in-progress・blocked・decision・incident のいずれもない Issue です。着手候補は ready、担当分野、優先度がそろい、状態の競合がないものを数えます。各状態の件数には同じ Issue が含まれる場合があり、合計には使えません。</p>
+  </details>
+  <div class="line end"><a href="https://github.com/Immutive/Immutive/issues">Issue 一覧 ↗</a><a href="#main">先頭へ ↑</a></div>
+</main>
+</body>
+</html>

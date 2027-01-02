@@ -1,0 +1,21 @@
+:root{
+  color-scheme:light;
+  --blue:#2156df;--ink:#101a32;--body:#34425b;--muted:#52617b;
+  --paper:#fff;--soft:#f5f8fd;--dark:#111d35;--line:#dbe2ee;
+  --hover:#eff4ff;--pressed:#1641b7;--focus:#4276e6;--control-line:#8292ac;
+  --success:#086449;--success-bg:#e6f7f1;--warning:#85420b;--warning-bg:#fff6e1;
+  --danger:#a72a3a;--danger-bg:#fff0f2;
+  --code:#e6eeff;--code-label:#a9c6fe;--syntax-keyword:#bdabff;--syntax-name:#ebf1fc;
+  --syntax-function:#72c9ff;--syntax-string:#93e5bc;--syntax-number:#f9c587;--syntax-comment:#9cb0cf;
+  --header-bg:#fffffff7;--dialog-bg:#15234063;--underline:#a1b8ee;
+  --shadow:0 1px 2px #23366b0c;--shadow-menu:0 12px 26px #101a3214;--shadow-dialog:0 20px 60px #111d3533;
+  --sans:Inter,"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic UI",Meiryo,sans-serif;
+  --mono:JetBrains,"JetBrains Mono",Consolas,monospace;
+  --caption:12px;--small:13px;--label:14px;--text:16px;--section:25px;
+  --display:clamp(36px,4.1vw,56px);--title:clamp(30px,3vw,40px);
+  --medium:550;--semibold:650;--bold:700;
+  --leading:1.55;--reading:1.76;--heading:1.3;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;--space-8:32px;--space-12:48px;
+  --page:1160px;--docs:1370px;--measure:760px;
+  --radius-sm:4px;--radius:6px;--radius-lg:10px;--border:1px solid var(--line);
+}
