@@ -30,7 +30,7 @@ Try comparing values in the [Playground](https://immutive.github.io/Immutive/Str
 
 - **Changes** · [Match items after a reorder](keys.md) → [choose the comparison scope](selection.md).
 - **Reports** · [Set labels and language](display-defaults.md) → [export a table](rendering.md).
-- **Saved settings** · [Restore a preset](restart.md) → [handle a changed definition](stable-ids.md)· [Blazor grid layout and filters](grid-layout.md) |
+- **Saved settings** · [Restore a preset](restart.md) → [handle a changed definition](stable-ids.md) · [Blazor grid layout and filters](grid-layout.md)
 - **Existing classes** · [Use an unannotated type](views.md#use-a-model-without-attributes) → [customize its rules](type-rules.md).
 
 | Goal | Start here |
