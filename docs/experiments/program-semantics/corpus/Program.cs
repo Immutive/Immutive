@@ -5,6 +5,11 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
+if (args is [var corpusSource, "--storage-declaration-corpus", var pack, var sdkDir, var mathBytes])
+{
+    OssSurvey.RunMathNet(corpusSource, pack, args[1], Path.GetFullPath(sdkDir), mathBytes);
+    return;
+}
 if (args is ["--storage-declarations" or "--storage-resolution", var runtime, var baseline])
 {
     StorageDeclarations.Run(runtime, baseline, args[0] == "--storage-resolution");

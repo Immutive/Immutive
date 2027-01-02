@@ -12,7 +12,8 @@ internal static partial class OssSurvey
 {
     // Separate Roslyn model for the selected Math.NET declarations. Keep the two
     // additional files for binding only. Never load or execute the emitted image.
-    internal static void RunMathNet(string sourceRoot, string references, string selection, string? sdk = null)
+    internal static void RunMathNet(string sourceRoot, string references, string selection, string? sdk = null,
+        string? mathBytes = null)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
         var watch = Stopwatch.StartNew();
@@ -33,6 +34,11 @@ internal static partial class OssSurvey
             .Where(d => d.Severity == DiagnosticSeverity.Error).Take(5)));
         byte[] image = stream.ToArray();
         Console.Error.WriteLine($"emit_ms={watch.Elapsed.TotalMilliseconds:F2} sha256={Convert.ToHexStringLower(SHA256.HashData(image))}");
+        if (selection == "--storage-declaration-corpus")
+        {
+            StorageDeclarationSurvey.Report(image, sdk!, mathBytes!);
+            return;
+        }
         if (selection is "--storage-flow" or "--storage-trace" or "--storage-receivers")
         {
             StorageFlowSurvey.Report(image, sdk!, selection != "--storage-flow", selection == "--storage-receivers");
