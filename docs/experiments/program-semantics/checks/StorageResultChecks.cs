@@ -90,8 +90,12 @@ internal static class StorageResultChecks
             Expect("Native", Write, store, [], "n", receiver);
             Expect("NativeUnsigned", Write, store, [], "n", receiver);
 
-            foreach (var name in new[] { "StructArg", "ClosedArg", "ArrayArg", "MatrixArg", "RefArg",
-                "NativeArg", "ByrefResult", "NullReceiver", "ThrowsFirst", "TooDeep" })
+            Expect("StructArg", Read, [0, 1], [DefaultValue], "pair", receiver);
+            foreach (var name in new[] { "ClosedArg", "ArrayArg", "MatrixArg" })
+                Expect(name, Read, [0, 1], [Null], "pair", receiver);
+            Expect("NativeArg", Read, [0, 1], [Zero], "pair", receiver);
+
+            foreach (var name in new[] { "RefArg", "ByrefResult", "NullReceiver", "ThrowsFirst", "TooDeep" })
             {
                 var subject = Subject(name);
                 var check = subject.CheckFirstAccess(new(2000));

@@ -458,3 +458,41 @@ python3 -B check_storage_refinement.py extra "$replica" "$work/extra"
 python3 -B check_storage_refinement.py known "$work/base" "$work/known" "$previous/known"
 python3 -B check_storage_refinement.py extra "$replica" "$work/extra" "$previous/extra"
 ```
+
+## 値渡し引数を構成した後の反証と偏り
+
+[検査前の条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8300288049) ・ [値の選び方](../heap.ja.md#値渡し引数の初期値と参照を区別する) ・ [前版](https://github.com/Immutive/Immutive/blob/dfd705947554f2c9b2bcd3fe5655c29d42e277842529cf517e9aec028bb57d88/docs/experiments/program-semantics/corpus/oss.ja.md#構造体と局所継承先の反例を照合する) ・ [生成属性と重み付け](https://github.com/Immutive/Immutive/blob/2824dfd70f388ca76528711ce0ffb9789b72604c895a929561480dfb188895f2/docs/experiments/program-semantics/corpus/storage-validation.ja.md#生成属性と宣言型への集中を分ける)。同じ既知3群の全入口を比較した。未確認と分母外の新しい回答を加点しない。
+
+|予算と方式|読取りの反証（既存8・追加3・別16）|書込みの反証（同順）|部分込みの下限（同順）|
+|---|---:|---:|---:|
+|256 通常|3,840・108・277|391・18・49|39,325・1,951・3,136|
+|256 軽量|5,053・142・343|405・18・52|50,904・2,238・3,791|
+|2,000 通常|4,926・136・364|401・18・51|48,208・2,248・3,777|
+|2,000 軽量|5,405・147・375|408・18・52|53,131・2,309・3,935|
+
+- 543,984行で独立の予測と照合。制御例992行が同一。残る旧確定50,921行の喪失なし、旧反証19,771行は位置と費用を含む全列が同一。新しい反証3,350行のうち3,313行を固定の正解で確認した。これは2方式・2予算を含む延べ件数。
+- 残り37行は Math.NET の12メソッド。署名と先頭命令から、引数0に長さ1の同じ要素型の配列を置く。10件は位置1の ldlen、0600045E・0600046D は ldarg.1、ldarg.0、ldc.i4.0 に続く位置3の ldelem.r4 と ldelem.r8。配列と添字が一致し、その下の値は使わない。これらは今回追加で確認した入力であり、元の正解に含めず、実行による再生とも区別する。
+- 軽量版2,000の読取りは3群で878・20・30問増えた。各群で最多の画像を抜いても632・10・23問増。生成属性が見えない層では3,746 / 4,276、77 / 105、206 / 278。全層の画像等重みでは84.07%・80.64%・87.87%、宣言型等重みでは79.09%・82.88%・91.90%。この3群と正解に限る。未使用の対象でも同様になるとは限らない。
+- 軽量版2,000で null を渡した配列からの操作51件、this 以外の受け手からのフィールド操作302件は保留した。読取りの既知の偽のうち、管理ポインターで止まる185・10・8問も分母に残す。3群で宣言型の検査で止まる読取りは308・15・35問。
+- 軽量版2,000の要約と探索の総作業は4,908,650 → 4,975,279、109,043 → 110,589、271,703 → 273,990。追加探索の予算超過は0。軽量版256では69 → 127、4 → 4、5 → 11件、通常版2,000の既存群で7 → 9件。全署名を調べ始めた後で未対応の型に達する費用を含む。
+- 同じ別16画像で ABBA BAAB、各版4回。全出力が各版の基準と一致した。軽量版2,000の15画像の探索時間合計の中央値173.4 → 171.9 ms、範囲127.4–254.8 → 160.5–208.1 ms。現スレッド割当の中央値11,592,776 → 11,676,920 B、プロセス全体の最大常駐量の中央値200,994 → 200,478 KiB。速度差は未確認。
+
+追試は前節の手順で `previous` に #713、`work` に今回の出力を指定する。属性別は[同じ検査](https://github.com/Immutive/Immutive/blob/2824dfd70f388ca76528711ce0ffb9789b72604c895a929561480dfb188895f2/docs/experiments/program-semantics/corpus/check_storage_origins.py)の凍結した正解と署名を維持し、比較する2版だけを進める。以下はそのファイルがあるディレクトリで、前節の全件照合後に実行する。
+
+```bash
+python3 -B - "$known" "$out" "$previous" "$work" <<'PY'
+from pathlib import Path
+import sys
+from check_storage_origins import compare, frozen
+
+known, extra, previous, work = map(Path, sys.argv[1:])
+for group, root, digest in [
+    ("known", known, "7d5699607b3e113312b8b426f36ac39613fe127592cfdd6eff098047e5f18f8c"),
+    ("extra", extra, "bdce57a8fdd77c5afffa9d058b5d7517d67bf62713203df9bd29ce8a3e4522d9"),
+]:
+    old = frozen[group]
+    frozen[group] = (*old[:2], old[3], digest, old[4])
+    compare(group, root / "origins.tsv", root / "fields.tsv", previous / group / "demand.tsv",
+            work / group / "demand.tsv", root / "prefix-data.tsv")
+PY
+```
