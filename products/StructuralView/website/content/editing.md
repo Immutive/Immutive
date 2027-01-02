@@ -224,6 +224,12 @@ Reuse `view` for header commands and a separate summary. The next operation keep
 
 {{code:headerQuery}}
 
+**Match several values in one column.** [`FilterAny`](../api/editing-editrowview/#member-filterany) accepts up to 100 exact inputs. Here **only A** matches. The accepted list still contains 30, even though no row has that value.
+
+{{code:multipleValues}}
+
+Pass a `null` element for a missing value, `""` for an empty string and `"null"` for the literal text. Equivalent values count as one. If `FilterValues(x)` is empty, read `FilterText(x)` for a single condition. An empty input list clears that column. An invalid value or more than 100 inputs leaves the previous filter in place.
+
 Conditions on different columns are combined with AND. Use the storage type and display culture for numbers and dates. Filters support comparisons, `null`, `!null` and substring matching such as `~pen`. Clear with empty input. Invalid input preserves the last filter. For a millisecond column showing 2.25 seconds, enter `>=2250`. Sorting and grouping also use unrounded storage values. Ascending order places null first and preserves query order on ties. Each `GroupBy` adds a level.
 
 Pass the current access, row visibility and culture to `Project`. `Rows()` includes collapsed and off-screen matches. Apply application permissions before aggregating. Refresh on both `view.Changed` and `session.Changed`, then unsubscribe when done.

@@ -27,7 +27,8 @@ internal sealed record Item(EditMember Member, string Label, string Tab, string 
 }
 
 internal sealed record RowReview(string Path, string Kind, string Label, string Before, string After);
-internal sealed record ChoiceRequest(EditRowView View, string Id, string Search = "");
+internal sealed record ChoiceRequest(EditRowView View, string Id, string Search = "",
+    EditRowView.ValueSet? Selection = null);
 
 internal sealed class Projection<T, F> : IEditVisitor where T : class where F : IEditFields
 {

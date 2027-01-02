@@ -103,6 +103,14 @@ internal readonly struct EditorText(CultureInfo language, StructureLabels? label
     internal string FilterHelp => Get("e.g. >=10, =Tokyo, null", "入力例　>=10、=Tokyo、null");
     internal string InvalidFilter => Get("Invalid condition. Previous filter retained.", "条件を確認してください。前の条件を維持しています。");
     internal string ChooseValue => Get("Choose a value", "値を選択");
+    internal string Multiple => Get("Select multiple values", "複数の値を選択");
+    internal string SelectShown => Get("Select all shown", "表示中の候補をすべて選択");
+    internal string Uncheck => Get("Uncheck all", "チェックをすべて外す");
+    internal string ApplyValues => Get("Apply selection", "選択を適用");
+    internal string LimitValues => Get("Select up to 100 values.", "選択できるのは 100 件までです。");
+    internal string SelectedValues(int count) => Get($"{count} selected", $"{count} 件を選択");
+    internal string FilterSummary(EditRowView view, string id) =>
+        view.FilterValues(id).Count is > 0 and var count ? SelectedValues(count) : view.FilterText(id);
     internal string HideValues => Get("Hide values", "候補を閉じる");
     internal string SearchValues => Get("Search choices", "候補を検索");
     internal string ManyValues => Get("More than 100 values. Narrow the search.", "100 種類を超えています。候補を検索して絞り込んでください。");

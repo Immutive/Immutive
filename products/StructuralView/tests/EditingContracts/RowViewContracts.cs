@@ -77,6 +77,34 @@ internal static class RowViewContracts
         Check(view.Search("null", city) && Keys().Length == 0, "search treats null as text, not a missing value");
         view.Clear();
 
+        Check(view.FilterAny(city, ["", "null"]) && Keys().Length == 0 &&
+            view.FilterAny(city, ["", "null", null]) && view.FilterValues(city).Count == 3 &&
+            Keys().SequenceEqual([4]), "distinguish empty, literal null and missing");
+        string?[] chosen = ["East", null, "East"];
+        Check(view.FilterAny(city, chosen), "select missing and non-missing values together");
+        chosen[0] = "West";
+        Check(Keys().SequenceEqual([2, 4]) && view.FilterValues(city).Count == 2 &&
+            view.FilterText(city) == "" && view.Filter(paid, "true") && Keys().SequenceEqual([4]),
+            "snapshot choices, match any in the column and intersect with other columns");
+        view.Project(table, access: m => new(EditMode.Editable, m.Id != city));
+        Check(view.FilterValues(city).Count == 0 && !view.FilterAny(city, ["East", "West"]) &&
+            Keys().SequenceEqual([8, 3, 4]), "copy denial removes the whole set and rejects replacement");
+        view.Clear();
+        view.Project(table, culture: fr);
+        Check(view.FilterAny(price, ["10,5", "10,50", "9"]) && view.FilterValues(price).Count == 2 &&
+            Keys().SequenceEqual([8, 5, 3]), "deduplicate typed values, not their display text");
+        accepted = changes;
+        Check(!view.FilterAny(price, ["2", "invalid"]) && changes == accepted &&
+            view.Project(table, culture: en)!.Select(r => r.Key).SequenceEqual([8, 5, 3]),
+            "a bad replacement or culture change cannot reinterpret an accepted set");
+        var limit = Enumerable.Range(1, 100).Select(x => x.ToString(en)).ToArray();
+        Check(view.FilterAny(price, limit) && !view.FilterAny(price, [.. limit, "10.5"]) &&
+            view.FilterValues(price).Count == 100 && Keys().SequenceEqual([2, 4]),
+            "accept 100 and reject 101 without partial application");
+        Check(view.FilterAny(price, ["2"]) && view.FilterValues(price).Count == 0 && view.FilterText(price) == "=2" &&
+            view.FilterAny(price, []) && Keys().Length == 5 && !edit.HasChanges && !edit.CanUndo,
+            "one choice is an equality filter, empty clears, header changes stay out of draft history");
+
         view.GroupBy(city, true);
         view.GroupBy(paid, true);
         var grouped = view.Project(table)!;
@@ -292,6 +320,10 @@ internal static class RowViewContracts
             Check(Direct().SequenceEqual(Interactive()), "different keys, order or group headings");
             MeasureQuery("typed", Direct);
             MeasureQuery("headers", Interactive);
+            var prices = Enumerable.Range(10, 100).Select(i => i.ToString(CultureInfo.InvariantCulture)).ToArray();
+            Check(headers.FilterAny(price, prices) && Direct().SequenceEqual(Interactive()),
+                "100 selected prices must preserve the same matches, sort and groups");
+            MeasureQuery("100 values", Interactive);
 
             var rows = edit.RowView(f => f.Parcels).Rows();
             var conversions = new EditConversions();

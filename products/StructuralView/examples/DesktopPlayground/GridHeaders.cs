@@ -152,6 +152,12 @@ internal static partial class Program
             left.Columns[1].HeaderText.Contains(">100"), "No-match filter remains accessible");
         Command(1, "ClearGrid");
         Assert(left.RowCount == 3 && right.Items.Count == 3 && !session.HasChanges, "Reset header operations");
+        Assert(view.FilterAny(price, ["6", "100"]) && left.RowCount == 2 && right.Items.Count == 2 &&
+            left.Columns[1].HeaderText.Contains("2 selected") && right.Columns[1].Header is string applied &&
+            applied.Contains("2 selected"), "Identify a host-supplied multi-value filter in both grids");
+        Command(1, "ClearFilter");
+        Assert(view.FilterValues(price).Count == 0 && left.RowCount == 3 && right.Items.Count == 3 &&
+            !session.HasChanges, "Clear a host-supplied selection without editing the draft");
 
         // Native drag changes DisplayIndex, not the collection index used by a binding.
         left.Columns[2].DisplayIndex = right.Columns[2].DisplayIndex = 1;

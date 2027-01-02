@@ -316,9 +316,17 @@ async Task CheckMixedGridChoices()
         await renderer.Choose("0");
         ExpectRows("=10", "2", "4");
         await renderer.Click("sv-browse-values", distance.Id);
+        await renderer.Click("sv-multiple", distance.Id);
+        await renderer.Click("sv-select-shown", distance.Id);
+        ExpectRows("=10", "2", "4");
+        await renderer.Click("sv-apply-values", distance.Id);
+        ExpectRows("", "1", "2", "4");
+        await renderer.Click("sv-browse-values", distance.Id);
         allowCopy = false;
         edit.Refresh();
+        ExpectRows("", "1", "2", "3", "4", "5");
         if (query.CanQuery(distance.Id) || query.FilterText(distance.Id) != "" || root.ToHtmlString().Contains(skipped) ||
+            root.ToHtmlString().Contains("sv-check-value") ||
             root.ToHtmlString().Contains("class=\"sv-values\""))
             throw new Exception("Denying copy on even an unselectable distance must clear the column filter and choices.");
     });
