@@ -84,6 +84,13 @@ public sealed class StorageEffectSummary : ISemanticSummary
         CancellationToken cancellationToken = default) =>
         new(this, options ?? this.options, cancellationToken);
 
+    /// <summary>Try the same input through direct calls and their actual returns.
+    /// Can enter a body omitted by a local or demand-driven summary. Refutes
+    /// only whole-execution absence. Check the method at each path position.</summary>
+    public StorageTraceCheck CheckFirstAccessAcrossCalls(AnalysisOptions? options = null,
+        CancellationToken cancellationToken = default) =>
+        new(this, options ?? this.options, cancellationToken);
+
     /// <summary>If a body access requires a return, at least one of the listed
     /// first transfers must have returned. No callee is assumed to return.
     /// The flow graph is temporary and charged to a separate budget.</summary>
