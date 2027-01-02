@@ -5,9 +5,10 @@ using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
 using Immutive.SemanticsAnalysis;
 
-if (args is [var sdkRoot, "--storage-holdout", var mode])
+if (args is [var sdkRoot, "--storage-holdout" or "--storage-families", var mode])
 {
-    var images = StorageHoldout.Images(Path.GetFullPath(sdkRoot));
+    var folder = Path.GetFullPath(sdkRoot);
+    var images = args[1] == "--storage-holdout" ? StorageHoldout.Images(folder) : StorageHoldout.Families(folder);
     switch (mode)
     {
         case "fields": StorageFieldPrefixes.Report(images); break;

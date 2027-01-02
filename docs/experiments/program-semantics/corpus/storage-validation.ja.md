@@ -135,3 +135,35 @@ for cohort in known extra; do
         "$before/$cohort/demand.tsv" "$after/$cohort/demand.tsv" "$root/prefix-data.tsv"
 done
 ```
+
+## 新しい対象で全問が未確認になった理由
+
+[選定と比較の事前条件](https://github.com/Immutive/Immutive/issues/626#issuecomment-8300455957) ・ [#713](https://github.com/Immutive/Immutive/blob/dfd705947554f2c9b2bcd3fe5655c29d42e277842529cf517e9aec028bb57d88/docs/experiments/program-semantics/corpus/oss.ja.md#構造体と局所継承先の反例を照合する) ・ [#714](https://github.com/Immutive/Immutive/blob/fbeba17b62db9eb7eb270fef0bee992540b5562dba2aa409c7c5ad09e68ce6ae/docs/experiments/program-semantics/corpus/oss.ja.md#値渡し引数を構成した後の反証と偏り)。SDK 10.0.405 の Linux x64 環境で、[ASP.NET Core](https://github.com/dotnet/aspnetcore) 10.0.16 の HTTP 7画像と、[VSTest](https://github.com/microsoft/vstest) の TestPlatform 10画像（vstest.console.deps.json の 18.7.1-hotfix-26570-119 系列）を別々に調べた。ともに MIT。配布済みの実装をデータとして読み、実行・再配布をしない。既知3群に混ぜない。RVA 非ゼロ、SpecialName なしの全入口を使った。
+
+|系列|入口|読取りの真 / 偽|書込みの真 / 偽|全体を未確認 / 全問|部分込みの確認済み下限|
+|---|---:|---:|---:|---:|---:|
+|HTTP|2,263|60 / 245|54 / 10|4,526 / 4,526|0%|
+|VSTest|2,471|73 / 366|74 / 32|4,942 / 4,942|0%|
+
+- 正解は以前と同じ初期化済み逐次 IL の規則に限る。対象の真偽のどちらも確認できない問を分母に足さない。読取りの偽のうち生成属性なしは130・225問、書込みは6・10問。全問・属性別・画像・宣言型の等重みとも、分母がある層は反証率0%。判別不能な属性の層は分母0。
+- 両版、2方式、2予算で全問が unsupported。追加探索に進まない。各版37,872行（制御例を除く）の判定はすべて Unknown、作業1。両版の出力は制御例を含めて方式ごとにバイト一致。誤りが観測されないことから判定の信頼性を推定できない。
+- いずれも CLI フラグは 0x0C、ILOnly がなく、ManagedNativeHeaderDirectory の中に [ReadyToRun 16.0 のヘッダー](https://github.com/dotnet/runtime/blob/v10.0.0/src/coreclr/inc/readytorun.h)がある。[従来の入口](https://github.com/Immutive/Immutive/blob/fbeba17b62db9eb7eb270fef0bee992540b5562dba2aa409c7c5ad09e68ce6ae/docs/experiments/program-semantics/src/IlModule.cs)はこの両条件で停止する。時間・予算を増やしても改善しない。API で画像を選べることと、入力が規定の形式であることを別々に測る必要がある。
+- 17画像すべてでメタデータと非空の CIL 本体を確認した。列挙した入口の tiny 形式は2,507、fat 形式は2,227。正解に含む偽653問の先頭フィールド操作を別途照合した。格納された CIL の検査は、配布されたネイティブコードの実行や実際の実行方式との等価性を保証しない。今後この対象は既知。既定の結果を残し、異なる意味モデルは別に報告する。
+
+### 2系列の追試
+
+このブランチで Release ビルドした Corpus の出力を2つのディレクトリに複製し、Immutive.SemanticsAnalysis.dll だけを上記2版の Release ビルドで置き換える。前と同じく SDK とファイル一覧を照合する。既存の16画像については #713 の demand.tsv と同じことも確認した。正解はすべて同じドライバーで作る。
+
+```bash
+# before, after はそれぞれ上記2版の DLL を置いたドライバーのディレクトリ
+mkdir -p "$work/before" "$work/after"
+for mode in fields entries leaves origins witness demand; do
+    dotnet "$before/Corpus.dll" "$DOTNET_ROOT" --storage-families "$mode" \
+        > "$work/before/$mode.tsv" 2> "$work/before/$mode.err"
+done
+for mode in witness demand; do
+    dotnet "$after/Corpus.dll" "$DOTNET_ROOT" --storage-families "$mode" \
+        > "$work/after/$mode.tsv" 2> "$work/after/$mode.err"
+done
+python3 -B check_storage_families.py "$work"
+```

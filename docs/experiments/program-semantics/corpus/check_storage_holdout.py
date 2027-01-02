@@ -20,13 +20,13 @@ digests = {
 }
 
 
-def collect(root):
-    paths = {name: root / (name + ".tsv") for name in digests}
+def collect(root, *, expected=digests, groups=("validation",), images=16, entries_count=4517):
+    paths = {name: root / (name + ".tsv") for name in expected}
     for name, path in paths.items():
-        require(hashlib.sha256(path.read_bytes()).hexdigest() == digests[name], name)
+        require(hashlib.sha256(path.read_bytes()).hexdigest() == expected[name], name)
     with (root / "fields.err").open() as log:
         selection = {x[1]: int(x[2]) for x in map(str.split, log) if x[0] == "selected"}
-    require(len(selection) == 16 and sum(selection.values()) == 4517, selection)
+    require(len(selection) == images and sum(selection.values()) == entries_count, selection)
     print("zero entries", [i for i, n in selection.items() if n == 0])
     entries, calls, events = ({key(r): r for r in rows(paths[k])} for k in ("entries", "leaves", "fields"))
     require(entries.keys() == events.keys() == calls.keys() and
@@ -37,7 +37,7 @@ def collect(root):
         g, i, limit, _, q = list(a.values())[:5]
         if g == "control":
             continue
-        require(g == "validation", g)
+        require(g in groups, g)
         if a["reason"] not in ("budget", "unsupported"):
             require(int(b["cuts"]) >= 0 and int(b["work"]) + int(b["cuts"]) <= int(a["work"]) and
                     a["body"] == b["body"], (a, b))
@@ -77,7 +77,7 @@ def collect(root):
     return counts
 
 
-def report(counts):
+def report(counts, entries_count=4517):
     cols = "n true proved oldF oldR false verified partial useful unmatched rawP rawU budget".split()
     print("mode image limit question", *cols)
     for mode in ("usual", "demand"):
@@ -88,7 +88,7 @@ def report(counts):
                     if m == mode and b == limit and question in (q, "both"):
                         images[i].update(c)
                 total = sum(images.values(), Counter())
-                require(total["n"] == (9034 if question == "both" else 4517), total)
+                require(total["n"] == entries_count * (2 if question == "both" else 1), total)
                 for i, c in [*sorted(images.items()), ("all", total)]:
                     print(mode, i, limit, question, *(c[k] for k in cols))
                 rated = [c for c in images.values() if c["false"]]
