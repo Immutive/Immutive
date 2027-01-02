@@ -37,11 +37,11 @@ python3 -B eng/mixed_trial.py --feed artifacts/local-feed
 python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed artifacts/local-feed
 ```
 
-The integration run uses the package lists in `eng/products.json` at the repository root to check Source Link and consumer behavior across products. Only the six StructuralView packages share this release version. The mixed-version check exercises Validation with the published Invariants 1.0.0 minimum and an upgraded dependency.
+The integration run uses the package lists in `eng/products.json` at the repository root to check Source Link and consumer behavior across products. Only the six StructuralView packages share this release version. The mixed-version check exercises Validation with the published Invariants 1.0.0 minimum and a newer version built during the same integration run.
 
 ## Debug the version you installed
 
-Core embeds the debug symbols for both the library and the source generator. Enable Source Link in your debugger. If your IDE skips external code, allow stepping into library code. The debugger can fetch the source from GitHub at the recorded commit. Generated files are in the embedded PDB. You do not need a separate symbol package. Local paths are normalized to `/_/src/`, and the CodeView entry contains only the PDB file name.
+Core embeds the debug symbols for both the library and the source generator. Enable Source Link in your debugger. If your IDE skips external code, allow stepping into library code. The debugger can fetch the source from GitHub at the recorded commit. Generated files are in the embedded PDB. You do not need a separate symbol package. Paths for source files tracked in Git start with `/_/products/StructuralView/src/`. The CodeView entry contains only the PDB file name.
 
 After publication, check out the tag, place the downloaded file in `products/StructuralView/packages` and run this from `products/StructuralView`.
 

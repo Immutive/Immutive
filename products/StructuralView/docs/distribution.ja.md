@@ -37,11 +37,11 @@ python3 -B eng/mixed_trial.py --feed artifacts/local-feed
 python3 -B eng/release_route.py rehearse --commit "$(git rev-parse HEAD)" --feed artifacts/local-feed
 ```
 
-リポジトリのルートにある `eng/products.json` から各製品のパッケージを選び、組み合わせて Source Link と利用側からの動作を検査します。StructuralView の配布対象は同一版の 6 パッケージです。Validation の依存下限には公開済みの Invariants 1.0.0 を使用し、更新した依存先でも利用側が動くことを確認します。
+リポジトリのルートにある `eng/products.json` から各製品のパッケージを選び、組み合わせて Source Link と利用側からの動作を検査します。StructuralView の配布対象は同一版の 6 パッケージです。Validation の依存下限には公開済みの Invariants 1.0.0 を使用し、今回の統合ビルドで作成した上位版でも利用側が動くことを確認します。
 
 ## インストールした版をデバッグする
 
-Core では本体とソース生成器のそれぞれにデバッグ情報を埋め込んでいます。デバッガーで Source Link を有効にしてください。IDE が外部コードをスキップする場合は、ライブラリ内にステップインできるように設定します。デバッガーはビルド時のコミットを指定して GitHub からソースを取得できます。生成ファイルは埋め込んだ PDB に含まれます。別途シンボルパッケージを用意する必要はありません。ソースのパスは `/_/src/` で始まるように正規化し、CodeView には PDB のファイル名だけを記録します。
+Core では本体とソース生成器のそれぞれにデバッグ情報を埋め込んでいます。デバッガーで Source Link を有効にしてください。IDE が外部コードをスキップする場合は、ライブラリ内にステップインできるように設定します。デバッガーはビルド時のコミットを指定して GitHub からソースを取得できます。生成ファイルは埋め込んだ PDB に含まれます。別途シンボルパッケージを用意する必要はありません。Git で管理するソースのパスは `/_/products/StructuralView/src/` で始まります。CodeView には PDB のファイル名だけを記録します。
 
 公開後に同じ版のタグをチェックアウトし、取得したファイルを `products/StructuralView/packages` に置いて `products/StructuralView` で実行します。
 
