@@ -299,12 +299,12 @@ internal static class EditTour
             throw new InvalidOperationException("Filter all matching rows without editing them.");
 
         // <snippet multipleValues>
-        bool applied = view.FilterAny(x, ["10", "30"]);
+        bool matchedAny = view.FilterAny(x, ["10", "30"]);
         var accepted = view.FilterValues(x);
         var visible = view.Rows();
         view.FilterAny(x, []);
         // </snippet>
-        if (!applied || !accepted.SequenceEqual(["10", "30"]) || visible.Count != 1 ||
+        if (!matchedAny || !accepted.SequenceEqual(["10", "30"]) || visible.Count != 1 ||
             visible[0].Key != "A" || view.Rows().Count != 2 || session.HasChanges)
             throw new InvalidOperationException("Keep accepted values even if they currently have no matches.");
 
